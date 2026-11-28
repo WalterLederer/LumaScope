@@ -35,6 +35,7 @@ interface ObfBoundsPreview {
 }
 
 type RouteProfile = 'driving-car' | 'cycling-regular' | 'foot-walking';
+type OfflineMapListFilter = 'all' | 'mbtiles' | 'obf' | 'map' | 'hillshade' | 'valhalla' | 'osmandResources' | 'mapsforgeTheme' | 'inUse' | 'active' | 'inactive' | 'missing' | 'updates' | 'current' | 'noMatch';
 type RouteProviderId = 'openrouteservice' | 'offline-valhalla';
 interface RouteCalculationRequest {
   points: Array<Pick<RouteWaypoint, 'latitude' | 'longitude'>>;
@@ -569,7 +570,13 @@ export class MapWindow implements OnInit, OnDestroy {
     kind: BoundsMapKind; pointerId: number; startX: number; startY: number;
     startView: BoundsMapView; rect: DOMRect;
   } | null = null;
-  protected readonly offlineMapListFilter = signal<'all' | 'mbtiles' | 'obf' | 'map' | 'hillshade' | 'valhalla' | 'osmandResources' | 'mapsforgeTheme' | 'inUse' | 'active' | 'inactive' | 'missing' | 'updates' | 'current' | 'noMatch'>('all');
+  protected readonly offlineMapListFilter = signal<OfflineMapListFilter>(this.readEnumSetting<OfflineMapListFilter>('offlineMapListFilter', 'all', ['all', 'mbtiles', 'obf', 'map', 'hillshade', 'valhalla', 'osmandResources', 'mapsforgeTheme', 'inUse', 'active', 'inactive', 'missing', 'updates', 'current', 'noMatch']));
+  protected readonly changeOfflineMapListFilter = (value: string): void => {
+    const allowed: readonly OfflineMapListFilter[] = ['all', 'mbtiles', 'obf', 'map', 'hillshade', 'valhalla', 'osmandResources', 'mapsforgeTheme', 'inUse', 'active', 'inactive', 'missing', 'updates', 'current', 'noMatch'];
+    if (!allowed.includes(value as OfflineMapListFilter)) return;
+    this.offlineMapListFilter.set(value as OfflineMapListFilter);
+    this.saveSetting('offlineMapListFilter', value);
+  };
   protected readonly filteredResourcePackageEntries = computed(() => {
     const entries = this.resourcePackageEntries();
     const filter = this.offlineMapListFilter();
@@ -1430,8 +1437,8 @@ export class MapWindow implements OnInit, OnDestroy {
     return -1;
   });
   protected readonly routeWaypointMarkersVisible = signal(this.readSetting('routeWaypointMarkersVisible', 'true') !== 'false');
-  protected readonly routeProfile = signal<RouteProfile>('driving-car');
-  protected readonly routeProvider = signal<RouteProviderId>('offline-valhalla');
+  protected readonly routeProfile = signal<RouteProfile>(this.readEnumSetting<RouteProfile>('routeProfile', 'driving-car', ['driving-car', 'cycling-regular', 'foot-walking']));
+  protected readonly routeProvider = signal<RouteProviderId>(this.readEnumSetting<RouteProviderId>('routeProvider', 'offline-valhalla', ['offline-valhalla', 'openrouteservice']));
   protected readonly routeValhallaConfigPath = signal(this.readSetting('valhallaConfigPath', ''));
   protected readonly valhallaConfigurations = signal<Array<{ path: string; name: string; available: boolean }>>([]);
   protected readonly routeConfigBusy = signal(false);
@@ -2967,6 +2974,10 @@ export class MapWindow implements OnInit, OnDestroy {
 
   private readSetting(key: string, fallback: string): string {
     try { return localStorage.getItem(this.storagePrefix + key) ?? fallback; } catch { return fallback; }
+  }
+  private readEnumSetting<T extends string>(key: string, fallback: T, allowed: readonly T[]): T {
+    const value = this.readSetting(key, fallback);
+    return allowed.includes(value as T) ? value as T : fallback;
   }
   private readWalkingFigureSymbolSettings(): Record<string, TimeSliderSymbolSettings> {
     try {
@@ -6931,12 +6942,20 @@ export class MapWindow implements OnInit, OnDestroy {
       ? 'openrouteservice'
       : 'offline-valhalla|' + this.routeValhallaConfigPath();
 
+  protected readonly changeRouteProfile = (value: string): void => {
+    if (value !== 'driving-car' && value !== 'cycling-regular' && value !== 'foot-walking') return;
+    this.routeProfile.set(value);
+    this.saveSetting('routeProfile', value);
+  };
+
   protected readonly changeRouteProviderSelection = (value: string): void => {
     if (value === 'openrouteservice') {
       this.routeProvider.set('openrouteservice');
+      this.saveSetting('routeProvider', 'openrouteservice');
       return;
     }
     this.routeProvider.set('offline-valhalla');
+    this.saveSetting('routeProvider', 'offline-valhalla');
     const path = value.startsWith('offline-valhalla|') ? value.slice('offline-valhalla|'.length) : '';
     if (path) {
       this.routeValhallaConfigPath.set(path);
@@ -6960,6 +6979,7 @@ export class MapWindow implements OnInit, OnDestroy {
   protected readonly setActiveValhallaConfig = async (path: string): Promise<void> => {
     this.routeValhallaConfigPath.set(path);
     this.routeProvider.set('offline-valhalla');
+    this.saveSetting('routeProvider', 'offline-valhalla');
     await this.applyValhallaConfigPath();
   };
 
