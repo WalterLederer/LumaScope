@@ -78,15 +78,23 @@
             <div class="capture-folder-path">{{ destinationFolder() || 'No folder selected' }}</div>
           </div>
           <div class="capture-destination-actions">
-            <button type="button" class="capture-secondary-button capture-inline-button capture-preview-action-button" (click)="previewNow()" [disabled]="capturing() || previewing() || loadingSources() || !selectedTarget()">
-              {{ previewing() ? 'Previewing…' : 'Preview' }}
-            </button>
-            <button type="button" class="capture-secondary-button capture-inline-button capture-preview-action-button" (click)="savePreviewNow()" [disabled]="capturing() || previewing() || !previewFrame() || !destinationFolder()" title="Save the currently displayed preview without capturing again.">Save preview</button>
-            <button type="button" class="capture-secondary-button capture-inline-button" (click)="chooseFolder()" [disabled]="capturing() || previewing()">Choose output folder...</button>
-            <button type="button" class="capture-primary-button capture-inline-button" (click)="captureNow()" [disabled]="capturing() || previewing() || loadingSources() || !selectedTarget() || !destinationFolder()">
-              {{ capturing() ? 'Saving…' : 'Save' }}
-            </button>
-            <button type="button" class="capture-secondary-button capture-inline-button capture-ocr-button" (click)="runFileOcr()" [disabled]="capturing() || previewing() || fileOcrBusy() || !previewFrame()"><svg class="ocr-button-icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M2.5 2.5h11v11h-11zM5 5.25h6M5 7.75h6M5 10.25h3.5" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"/></svg> {{ fileOcrBusy() ? 'Recognizing…' : 'OCR...' }}</button>
+            <table class="capture-action-layout" role="presentation">
+              <tbody><tr>
+                <td class="capture-action-buttons">
+                  <button type="button" class="capture-secondary-button capture-inline-button capture-preview-action-button" (click)="previewNow()" [disabled]="capturing() || previewing() || loadingSources() || !selectedTarget()">
+                    {{ previewing() ? 'Previewing…' : 'Preview' }}
+                  </button>
+                  <button type="button" class="capture-secondary-button capture-inline-button capture-preview-action-button" (click)="savePreviewNow()" [disabled]="capturing() || previewing() || !previewFrame() || !destinationFolder()" title="Save the currently displayed preview without capturing again.">Save preview</button>
+                  <button type="button" class="capture-secondary-button capture-inline-button" (click)="chooseFolder()" [disabled]="capturing() || previewing()">Choose output folder...</button>
+                  <button type="button" class="capture-primary-button capture-inline-button" (click)="captureNow()" [disabled]="capturing() || previewing() || loadingSources() || !selectedTarget() || !destinationFolder()">
+                    {{ capturing() ? 'Saving…' : 'Save' }}
+                  </button>
+                </td>
+                <td class="capture-action-ocr">
+                  <button type="button" class="capture-secondary-button capture-inline-button capture-ocr-button" (click)="runFileOcr()" [disabled]="capturing() || previewing() || fileOcrBusy() || !previewFrame()"><svg class="ocr-button-icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M2.5 2.5h11v11h-11zM5 5.25h6M5 7.75h6M5 10.25h3.5" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"/></svg> {{ fileOcrBusy() ? 'Recognizing…' : 'OCR...' }}</button>
+                </td>
+              </tr></tbody>
+            </table>
           </div>
           @if (status().startsWith('Saved ')) {
             <p class="capture-status" role="status">{{ status() }}</p>
@@ -117,22 +125,30 @@
           <button type="button" class="capture-brightness-reset" (click)="setCaptureBrightness(1)" [disabled]="capturing() || previewing()" title="Reset brightness to 1.00×" aria-label="Reset brightness to 1.00×">Reset</button>
         </label>
         <div class="capture-clipboard-actions">
-          <button type="button" class="capture-secondary-button capture-inline-button capture-preview-action-button" (click)="previewNow()" [disabled]="capturing() || previewing() || loadingSources() || !selectedTarget()">
-            {{ previewing() ? 'Previewing…' : 'Preview' }}
-          </button>
-          <button type="button" class="capture-secondary-button capture-inline-button capture-preview-action-button" (click)="copyPreviewToClipboardNow()" [disabled]="capturing() || previewing() || !previewFrame()" title="Copy the already displayed, brightness-corrected SDR preview without capturing again.">
-            Clipboard copy preview
-          </button>
-          <button type="button" class="capture-secondary-button capture-inline-button capture-clipboard-button" (click)="copyToClipboard()" [disabled]="capturing() || previewing() || loadingSources() || !selectedTarget()">
-            {{ capturing() ? 'Copying…' : 'Clipboard copy' }}
-          </button>
-          <button type="button" class="capture-secondary-button capture-inline-button" (click)="copyToClipboardTopWindow()" [disabled]="capturing() || previewing() || loadingSources()" title="Copy the topmost visible window to the clipboard. Shortcut: Ctrl + Win + PrtScn.">
-            TOP WINDOW copy
-          </button>
-          <button type="button" class="capture-secondary-button capture-inline-button" (click)="copyToClipboardRectangle()" [disabled]="capturing() || previewing() || loadingSources()" title="Select a screen rectangle and copy it to the clipboard. Shortcut: Ctrl + Shift + Win + PrtScn.">
-            RECTANGLE copy
-          </button>
-          <button type="button" class="capture-secondary-button capture-inline-button capture-ocr-button" (click)="runClipboardOcr()" [disabled]="capturing() || previewing() || clipboardOcrBusy() || !previewFrame()"><svg class="ocr-button-icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M2.5 2.5h11v11h-11zM5 5.25h6M5 7.75h6M5 10.25h3.5" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"/></svg> {{ clipboardOcrBusy() ? 'Recognizing…' : 'OCR...' }}</button>
+          <table class="capture-action-layout" role="presentation">
+            <tbody><tr>
+              <td class="capture-action-buttons">
+                <button type="button" class="capture-secondary-button capture-inline-button capture-preview-action-button" (click)="previewNow()" [disabled]="capturing() || previewing() || loadingSources() || !selectedTarget()">
+                  {{ previewing() ? 'Previewing…' : 'Preview' }}
+                </button>
+                <button type="button" class="capture-secondary-button capture-inline-button capture-preview-action-button" (click)="copyPreviewToClipboardNow()" [disabled]="capturing() || previewing() || !previewFrame()" title="Copy the already displayed, brightness-corrected SDR preview without capturing again.">
+                  Clipboard copy preview
+                </button>
+                <button type="button" class="capture-secondary-button capture-inline-button capture-clipboard-button" (click)="copyToClipboard()" [disabled]="capturing() || previewing() || loadingSources() || !selectedTarget()">
+                  {{ capturing() ? 'Copying…' : 'Clipboard copy' }}
+                </button>
+                <button type="button" class="capture-secondary-button capture-inline-button" (click)="copyToClipboardTopWindow()" [disabled]="capturing() || previewing() || loadingSources()" title="Copy the topmost visible window to the clipboard. Shortcut: Ctrl + Win + PrtScn.">
+                  TOP WINDOW copy
+                </button>
+                <button type="button" class="capture-secondary-button capture-inline-button" (click)="copyToClipboardRectangle()" [disabled]="capturing() || previewing() || loadingSources()" title="Select a screen rectangle and copy it to the clipboard. Shortcut: Ctrl + Shift + Win + PrtScn.">
+                  RECTANGLE copy
+                </button>
+              </td>
+              <td class="capture-action-ocr">
+                <button type="button" class="capture-secondary-button capture-inline-button capture-ocr-button" (click)="runClipboardOcr()" [disabled]="capturing() || previewing() || clipboardOcrBusy() || !previewFrame()"><svg class="ocr-button-icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M2.5 2.5h11v11h-11zM5 5.25h6M5 7.75h6M5 10.25h3.5" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"/></svg> {{ clipboardOcrBusy() ? 'Recognizing…' : 'OCR...' }}</button>
+              </td>
+            </tr></tbody>
+          </table>
         </div>
         @if (status().startsWith('Copied ')) {
           <p class="capture-status" role="status">{{ status() }}</p>
