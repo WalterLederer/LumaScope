@@ -72,8 +72,8 @@ export class ReverseGeocodingManager {
               valhallaDiagnostic = `Valhalla admin lookup: ${lookup.available ? 'available' : 'admin database unavailable'}; areas=${lookup.admin_areas.length}; levels=${levels}`;
               if (lookup.available) {
                 valhallaAreas = lookup.admin_areas
-                  .filter(area => area.admin_level === 2 || area.admin_level === 4)
-                  .map(area => ({ admin_level: area.admin_level, name: area.name }));
+                  .map(area => ({ admin_level: Number(area.admin_level), name: area.name }))
+                  .filter(area => area.admin_level === 2 || area.admin_level === 4);
               }
             }
           } catch (error) {
