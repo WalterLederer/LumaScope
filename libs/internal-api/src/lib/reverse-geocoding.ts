@@ -21,6 +21,9 @@ interface NominatimReverseResponse {
     state?: string;
     region?: string;
     state_district?: string;
+    city_district?: string;
+    district?: string;
+    borough?: string;
     city?: string;
     town?: string;
     house_number?: string;
@@ -192,7 +195,8 @@ export const lookupReverseGeocoding = (
         municipality: address.municipality ?? null,
         street,
         houseNumber: address.house_number ?? null,
-        district: address.state_district ?? address.county ?? null,
+        district: address.city_district ?? address.district ?? address.borough
+          ?? address.suburb ?? address.state_district ?? address.county ?? null,
         postcode: address.postcode ?? null,
         country: address.country ?? null
       };
