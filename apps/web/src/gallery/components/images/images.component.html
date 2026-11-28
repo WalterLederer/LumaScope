@@ -176,7 +176,7 @@
               (clicked)="selectThumbnail($event)"\n              (doubleClicked)="openThumbnail($event)"></tr>
         }
         @if (detailVirtualBottomSpacer() > 0) {
-          <tr class="detail-virtual-spacer" aria-hidden="true" [style.height.px]="detailVirtualBottomSpacer()"><td colspan="14"></td></tr>
+          <tr class="detail-virtual-spacer" aria-hidden="true" [style.height.px]="detailVirtualBottomSpacer()"><td [attr.colspan]="viewMode() === 'details-no-thumbnails' ? 13 : 14"></td></tr>
         }
       </tbody>
     </table>
