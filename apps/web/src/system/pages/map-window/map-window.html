@@ -39,12 +39,12 @@
                 <form (submit)="$event.preventDefault(); searchOfflineAddresses()">
                   <div class="location-actions">
                     <div class="offline-address-input-wrap">
-                      <input id="offline-address-query" type="search" [value]="offlineAddressQuery()" (input)="updateOfflineAddressQuery($any($event.target).value)" (focus)="showOfflineAddressHistory()" (blur)="hideOfflineAddressHistory()" (keydown.escape)="hideOfflineAddressHistory()"
+                      <input id="offline-address-query" type="search" [value]="offlineAddressQuery()" (input)="updateOfflineAddressQuery($any($event.target).value)" (focus)="showOfflineAddressHistory()" (blur)="hideOfflineAddressHistory()" (keydown)="handleOfflineAddressHistoryKeydown($event)" [attr.aria-expanded]="offlineAddressHistoryOpen() && filteredOfflineAddressSearchHistory().length > 0" [attr.aria-controls]="'offline-address-history-list'"
                              placeholder="Street, house number, city or postcode…" autocomplete="off">
                       @if (offlineAddressHistoryOpen() && filteredOfflineAddressSearchHistory().length > 0) {
-                        <div class="offline-address-history" role="listbox" aria-label="Recent address searches">
-                          @for (query of filteredOfflineAddressSearchHistory(); track query) {
-                            <button type="button" role="option" class="offline-address-history-option" (mousedown)="$event.preventDefault()" (click)="selectOfflineAddressHistory(query)">{{ query }}</button>
+                        <div id="offline-address-history-list" class="offline-address-history" role="listbox" aria-label="Recent address searches">
+                          @for (query of filteredOfflineAddressSearchHistory(); track query; let i = $index) {
+                            <button type="button" [id]="'offline-address-history-option-' + i" role="option" [attr.aria-selected]="offlineAddressHistoryActiveIndex() === i" [class.active]="offlineAddressHistoryActiveIndex() === i" class="offline-address-history-option" (mousedown)="$event.preventDefault()" (click)="selectOfflineAddressHistory(query)">{{ query }}</button>
                           }
                         </div>
                       }
