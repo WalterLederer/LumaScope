@@ -1739,3 +1739,42 @@
   width: max-content;
   margin: 0 auto !important;
 }
+
+/* The no-thumbnail details mode is the same table with its thumbnail track removed. */
+.detail-native-table.without-thumbnails {
+  --detail-grid-columns:
+    var(--detail-actions-width, 66px)
+    var(--detail-col-1-width, 210px)
+    var(--detail-col-2-width, 150px)
+    var(--detail-col-3-width, 150px)
+    var(--detail-col-4-width, 130px)
+    var(--detail-col-5-width, 100px)
+    var(--detail-col-6-width, 75px)
+    var(--detail-col-7-width, 65px)
+    var(--detail-col-8-width, 65px)
+    var(--detail-col-9-width, 150px)
+    var(--detail-col-10-width, 150px)
+    var(--detail-col-11-width, 240px)
+    var(--detail-col-12-width, 220px);
+}
+.detail-native-table.without-thumbnails.actions-column-right {
+  --detail-grid-columns:
+    var(--detail-col-1-width, 210px)
+    var(--detail-col-2-width, 150px)
+    var(--detail-col-3-width, 150px)
+    var(--detail-col-4-width, 130px)
+    var(--detail-col-5-width, 100px)
+    var(--detail-col-6-width, 75px)
+    var(--detail-col-7-width, 65px)
+    var(--detail-col-8-width, 65px)
+    var(--detail-col-9-width, 150px)
+    var(--detail-col-10-width, 150px)
+    var(--detail-col-11-width, 240px)
+    var(--detail-col-12-width, 220px)
+    var(--detail-actions-width, 66px);
+}
+/* Render one actions cell and place it at the selected edge. */
+.detail-native-table > thead > tr > th.detail-actions-right,
+.detail-native-table > tbody.images.details-list > tr > td.detail-actions-right {
+  grid-column: -1;
+}
