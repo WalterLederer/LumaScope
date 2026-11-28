@@ -67,6 +67,7 @@ The Image section is divided into focused sub-tabs:
 - **Highlight** — image highlight and pixel-inspection controls.
 - **Zoom** — image zoom and fit controls.
 - **Corrections** — brightness, contrast, gamma, colour intensity, black/white point and RGB channel adjustments.
+- **OCR** — extract text from the currently selected image with the bundled Tesseract OCR engine; results are shown in a text box.
 - **Cache** — source/cache information and the SQLite photo record.
 
 ### Image information
@@ -93,12 +94,26 @@ Screen Capture is available in its own window.
 
 The exact available output and HDR path depend on the selected source and Windows display/capture capabilities.
 
+### OCR in Screen Capture
+
+Both **FILE Capture** and **CLIPBOARD Capture** provide an **OCR...** button and a separate read-only result text box. Generate a capture preview first, then run OCR for the corresponding section. The FILE section uses the SDR rendering of the FP16/scRGB preview; the CLIPBOARD section uses the SDR rendering with the configured capture brightness. OCR therefore operates on the visible SDR preview rather than attempting to recognize raw HDR pixel values.
+
+## OCR
+
+LumaScope uses the bundled **Tesseract.js 7** OCR engine with the German (`deu`) and English (`eng`) trained-data models. Both language models are loaded together (`deu+eng`), allowing mixed German and English text to be recognized in one pass.
+
+- The Image View **OCR** sub-tab recognizes text from the currently selected image when **OCR...** is pressed.
+- Screen Capture offers separate OCR actions and result fields in **FILE Capture** and **CLIPBOARD Capture**.
+- The OCR worker, WebAssembly core and language data are intended to be shipped as local application assets. OCR does not require a separate Tesseract installation or a language-model download at runtime.
+- OCR is performed in the renderer using Tesseract.js; it is separate from Windows.Media.Ocr. There is currently one supported engine, so no engine selector is shown.
+- Recognition results are displayed in the relevant text box and are not automatically written to the source image or capture file.
+
 ## Location and GPX
 
 The Location tab connects image metadata to geographic context.
 
 - Read GPS coordinates embedded in image metadata.
-- **Fix location MANUAL** is for correcting the currently selected photo when its position can be identified visually. Enable **Show crosshair**, move the map so the fixed centre crosshair is over the photo's actual location, optionally use **Show address** for either the crosshair or the selected photo's existing GPS coordinates, and choose **Save GPS position...**. Each **Show address** action queries enabled local OsmAnd OBF maps and the online reverse-geocoding provider in parallel, displaying both results without writing location records to the cache database. LumaScope writes the crosshair latitude/longitude to that image's GPS EXIF fields. This is a deliberate, one-photo-at-a-time correction; it does not infer a position from a timestamp or modify other photos.
+- **Fix location MANUAL** is for correcting the currently selected photo when its position can be identified visually. Enable **Show crosshair**, move the map so the fixed centre crosshair is over the photo's actual location, optionally inspect **Show address** for either the crosshair or the selected photo's existing GPS coordinates, and choose **Save GPS position...**. Each **Show address** action queries the two independent reverse-geocoding sources in parallel and displays separate **Offline (OsmAnd)** and **Online (Nominatim)** results. The lookup is informational and does not write location records to the cache database. LumaScope writes the crosshair latitude/longitude to that image's GPS EXIF fields. This is a deliberate, one-photo-at-a-time correction; it does not infer a position from a timestamp or modify other photos.
 - **Fix location AUTOMATIC** applies timestamp-based geotagging to a selected photo folder. It recursively scans the folder and matches photos without GPS coordinates against timestamped points in GPX tracks and timestamped GPS positions from already geotagged images stored in the cache database for the photo drive and all drives represented by Browse favorite folders. Favorite drives are searched even when their folders are not currently open. The closest valid GPX-track or geotagged-image reference candidate is selected by time deviation.
   - Matching requires a valid photo timestamp and either a pair of bracketing GPX points from the **same GPX track segment**, two bracketing cached geotagged images, or one nearby cached geotagged image. Positions are interpolated between a pair; a single image reference supplies its exact position without interpolation or extrapolation. A single image reference is accepted only within the configured maximum time difference.
   - The photo timestamp priority is EXIF `GPSDateTime`, XMP `GPSDateTime`, camera timestamp in the filename (`YYYYMMDD_HHmmss`, for example `IMG_20261009_093728.jpg`), EXIF `DateTimeOriginal`, XMP `DateCreated`, then EXIF `CreateDate`. If none is usable, GPS Auto Fix falls back to filesystem last-modified time.
@@ -113,13 +128,28 @@ The Location tab connects image metadata to geographic context.
 - GPS fixing uses the existing map renderer and current map-source settings; it does not switch map sources or introduce a separate map service. The map source must be available and able to initialize normally.
 - Display the current image position on the map.
 - Inspect and copy coordinates.
-- Resolve or enrich location names where a geocoding provider is configured and available.
+- Resolve or enrich location names through the two reverse-geocoding sources described below.
 - Import individual GPX tracks for immediate map display.
 - In **Track → Advanced**, recursively import all GPX files below a selected folder into the drive-local SQLite cache database; the adjacent counters show the database totals for files, segments and track points.
 - Re-import safely: unchanged files are detected by SHA-256 content hash, changed files are re-indexed, and identical GPX content is stored only once per drive database.
 - Control GPX track visibility and presentation, including track colour.
 
 The folder import is an additive database import, not a move operation: source GPX files remain untouched. See [GPX cache database](gpx-cache.md) for the schema, indexing, duplicate rules, parser scope and current limitations.
+
+### Reverse geocoding: two independent sources
+
+The **Show address** result table presents two provider rows for the same coordinates:
+
+| Result source | Data source | Address and administrative information |
+| --- | --- | --- |
+| **Offline (OsmAnd)** | Enabled local OsmAnd OBF maps, queried through the OsmAnd Atlas renderer; administrative boundaries are supplemented by the active Valhalla `admin.sqlite`. | OsmAnd supplies street and place information. Valhalla supplies administrative polygons through point-in-polygon lookup. |
+| **Online (Nominatim)** | OpenStreetMap Nominatim reverse-geocoding service. | Returns the online address hierarchy and place details. An internet connection is required. |
+
+The offline result combines the OsmAnd address with Valhalla administrative areas. The Valhalla levels used for the displayed hierarchy are **2 (country), 4 (state), 6 (district) and 8 (municipality)**. If Valhalla returns one of these levels, its value takes precedence over an OsmAnd value at the same level; OsmAnd administrative areas remain as fallback for levels not supplied by Valhalla. Street and place details continue to come from OsmAnd.
+
+The online result maps Nominatim's address fields independently. The district field uses this fallback order: `city_district`, `district`, `borough`, `suburb`, `state_district`, then `county`. This allows city districts such as **Neubau** in Vienna to appear even when Nominatim does not return a `state_district` or `county` value. The online provider serializes requests and spaces them by at least one second to respect the public service's rate limit.
+
+The two rows are intentionally shown separately: differences between the offline map data and the current online OpenStreetMap data remain visible instead of one provider silently overwriting the other.
 - Open the detached Location window.
 - Use map navigation and zoom controls; arrow-key behaviour is map-aware when the pointer is over the map.
 - Use the map time slider and playback controls where the selected map/track view supports time-based display, including animation speed, walking animation, rotation and symbol-size settings.
