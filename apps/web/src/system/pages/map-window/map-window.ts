@@ -3654,7 +3654,12 @@ export class MapWindow implements OnInit, OnDestroy {
         if (generation === this.mapSourceGeneration && this.offlineRenderer === renderer) this.applyMapOpacity();
       });
       renderer.map.once('idle', () => {
-        if (generation === this.mapSourceGeneration && this.offlineRenderer === renderer) this.applyOpacitySettings();
+        if (generation === this.mapSourceGeneration && this.offlineRenderer === renderer) {
+          this.applyOpacitySettings();
+          // Attach the MBTiles label overlay only after the initial Mapsforge
+          // viewport has rendered, so its label-anchor features are queryable.
+          void this.updateOnlineMbtilesLabelSource(renderer);
+        }
       });
       this.applyMapBoundsVisibility();
       const latestLatitude = this.currentLatitude ?? latitude;
@@ -3665,7 +3670,6 @@ export class MapWindow implements OnInit, OnDestroy {
       this.applyMapColor();
       this.applyMapOpacity();
       this.applyHillshadeSettings(renderer);
-      void this.updateOnlineMbtilesLabelSource(renderer);
       renderer.map.on('zoomend', () => this.persistZoom(renderer.map.getZoom()));
       renderer.map.on('moveend', () => { this.updateCrosshairCoordinates(); this.scheduleGpxDatabaseViewportRefresh(); });
       renderer.map.on('moveend', () => { void this.updateOnlineMbtilesLabelSource(renderer); });
