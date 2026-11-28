@@ -2479,9 +2479,9 @@ export class MapWindow implements OnInit, OnDestroy {
     const input = this.crosshairCoordinateInput().trim();
     const parts = input.includes(',') || input.includes(';')
       ? input.split(/[,;]/).map(value => value.trim()).filter(Boolean)
-      : input.split(/\\s+/).filter(Boolean);
+      : input.split(/\s+/).filter(Boolean);
     const parseCoordinate = (value: string, axis: 'latitude' | 'longitude'): number | null => {
-      const match = value.match(/^([+-]?(?:\\d+(?:\\.\\d*)?|\\.\\d+))\\s*°?\\s*([NSEW])?$/i);
+      const match = value.match(/^([+-]?(?:\d+(?:\.\d*)?|\.\d+))\s*°?\s*([NSEW])?$/i);
       if (!match) return null;
       const number = Number(match[1]);
       if (!Number.isFinite(number)) return null;
