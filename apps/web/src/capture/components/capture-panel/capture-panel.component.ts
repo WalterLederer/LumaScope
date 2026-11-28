@@ -10,6 +10,7 @@ import { CaptureHotkeyService } from '../../capture-hotkey.service';
 import { GalleryLocations } from '../../../gallery/services/gallery-locations/gallery-locations';
 import { GalleryState } from '../../../gallery/services/gallery-state/gallery-state';
 import { ThemeService } from '../../../system/services/theme/theme.service';
+import { OcrService } from '../../../system/services/ocr/ocr.service';
 import { formatNumber } from '../../../ui/utils/format-number';
 
 // Half-float lookup used to convert the captured FP16/scRGB frame directly to SDR.
@@ -58,6 +59,7 @@ export class CapturePanelComponent {
   protected readonly formatNumber = formatNumber;
   protected readonly themeService = inject(ThemeService);
   private readonly captureService = inject(CaptureService);
+  private readonly ocrService = inject(OcrService);
   private readonly capturePreviewStore = inject(CapturePreviewStore);
   private readonly captureHotkeyService = inject(CaptureHotkeyService);
   private readonly galleryState = inject(GalleryState);
@@ -78,6 +80,12 @@ export class CapturePanelComponent {
   protected readonly capturing = signal(false);
   protected readonly previewing = signal(false);
   protected readonly previewFrame = signal<CapturePreview | null>(null);
+  protected readonly fileOcrText = signal('');
+  protected readonly fileOcrStatus = signal('Generate a preview, then run OCR.');
+  protected readonly fileOcrBusy = signal(false);
+  protected readonly clipboardOcrText = signal('');
+  protected readonly clipboardOcrStatus = signal('Generate a preview, then run OCR.');
+  protected readonly clipboardOcrBusy = signal(false);
   protected readonly captureBrightness = signal<number>(this.readSavedCaptureBrightness());
   protected readonly previewSize = signal('');
   protected readonly sdrPreviewCanvas = viewChild<ElementRef<HTMLCanvasElement>>('sdrPreviewCanvas');
@@ -867,15 +875,51 @@ export class CapturePanelComponent {
     }
   };
 
-  private readonly createSdrClipboardPng = async (frame: CapturePreview): Promise<Uint8Array> => {
+  private readonly createSdrClipboardPng = async (frame: CapturePreview, brightness = 1): Promise<Uint8Array> => {
     const canvas = document.createElement('canvas');
-    this.renderSdrImage(canvas, frame);
+    this.renderSdrImage(canvas, frame, brightness);
     const blob = await new Promise<Blob>((resolve, reject) => {
       canvas.toBlob(result => result
         ? resolve(result)
         : reject(new Error('Could not encode the adjusted SDR image as PNG.')), 'image/png');
     });
     return new Uint8Array(await blob.arrayBuffer());
+  };
+
+  protected readonly runFileOcr = async (): Promise<void> => {
+    const frame = this.previewFrame();
+    if (!frame || this.fileOcrBusy()) return;
+    this.fileOcrBusy.set(true);
+    this.fileOcrStatus.set('Recognizing text from the SDR preview…');
+    this.fileOcrText.set('');
+    try {
+      const png = await this.createSdrClipboardPng(frame, 1);
+      const text = await this.ocrService.recognizeBlob(new Blob([png], { type: 'image/png' }));
+      this.fileOcrText.set(text);
+      this.fileOcrStatus.set(text ? 'OCR completed.' : 'No text detected.');
+    } catch (error) {
+      this.fileOcrStatus.set(error instanceof Error ? error.message : String(error));
+    } finally {
+      this.fileOcrBusy.set(false);
+    }
+  };
+
+  protected readonly runClipboardOcr = async (): Promise<void> => {
+    const frame = this.previewFrame();
+    if (!frame || this.clipboardOcrBusy()) return;
+    this.clipboardOcrBusy.set(true);
+    this.clipboardOcrStatus.set('Recognizing text from the SDR preview…');
+    this.clipboardOcrText.set('');
+    try {
+      const png = await this.createSdrClipboardPng(frame, this.captureBrightness());
+      const text = await this.ocrService.recognizeBlob(new Blob([png], { type: 'image/png' }));
+      this.clipboardOcrText.set(text);
+      this.clipboardOcrStatus.set(text ? 'OCR completed.' : 'No text detected.');
+    } catch (error) {
+      this.clipboardOcrStatus.set(error instanceof Error ? error.message : String(error));
+    } finally {
+      this.clipboardOcrBusy.set(false);
+    }
   };
 
   protected readonly copyToClipboard = async (targetOverride?: CaptureTarget, playFeedback = false): Promise<void> => {
