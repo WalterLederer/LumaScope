@@ -112,7 +112,14 @@
                           <td class="fix-location-toggle-cell">
                             <div class="fix-location-source-cell"><span class="fix-location-source-heading"><svg class="fix-location-large-symbol crosshair-symbol" viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="9" fill="none" stroke="currentColor" stroke-width="2.5"/><path d="M20 1v11M20 28v11M1 20h11M28 20h11" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/><circle cx="20" cy="20" r="2.5" fill="currentColor"/></svg><strong>Crosshair</strong></span><button type="button" class="map-toolbar-button" (click)="showCrosshairAddress()" [disabled]="!fixLocationEnabled()"><span aria-hidden="true">⌖</span> Show address</button></div>
                           </td>
-                          <td class="fix-location-coordinate-value" role="status">{{ crosshairCoordinates() }}</td>
+                          <td class="fix-location-coordinate-value crosshair-coordinate-entry">
+                            <div class="crosshair-coordinate-input-row">
+                              <input type="text" inputmode="decimal" aria-label="Crosshair coordinates in decimal degrees" placeholder="Latitude, longitude" [value]="crosshairCoordinateInput()" (input)="crosshairCoordinateInput.set($any($event.target).value)" (keydown.enter)="goToCrosshairCoordinates()">
+                              <button type="button" class="map-toolbar-button" (click)="goToCrosshairCoordinates()">Go to</button>
+                            </div>
+                            @if (crosshairCoordinateError()) { <span class="crosshair-coordinate-error" role="alert">{{ crosshairCoordinateError() }}</span> }
+                            <span class="crosshair-coordinate-current" role="status">{{ crosshairCoordinates() }}</span>
+                          </td>
                           <td class="fix-location-address-cell">
                             @if (crosshairAddressParts().length > 0 || crosshairOnlineAddressParts().length > 0 || useOnlineReverseGeocoding()) {
                               <div class="reverse-geocode-table-wrap"><table class="reverse-geocode-values-table" aria-label="Crosshair address values">
