@@ -2177,9 +2177,12 @@ export class MapWindow implements OnInit, OnDestroy {
       this.photoAddressComments.set([]);
       this.locationAddress.set('');
       this.bearing.set(typeof location.bearing === 'number' && Number.isFinite(location.bearing) ? location.bearing : null);
-      if (this.mapSource() === 'offline' || this.mapSource() === 'osmand' || this.mapSource() === 'osmand-atlas' || this.mapSource() === 'mapsforge') {
-        // Re-evaluate the geographic coverage for every selected photo. This
-        // also handles transitions between offline maps and the online fallback.
+      if (this.mapSource() === 'mapsforge' && this.offlineRenderer) {
+        // Update the selected-photo marker without moving the user's map
+        // viewport. Selecting another image must not recenter Mapsforge.
+        this.updateCurrentMapLocation(nextLatitude!, nextLongitude!);
+      } else if (this.mapSource() === 'offline' || this.mapSource() === 'osmand' || this.mapSource() === 'osmand-atlas' || this.mapSource() === 'mapsforge') {
+        // Re-evaluate geographic coverage when the active renderer requires it.
         void this.initialize(nextLatitude!, nextLongitude!);
       } else if (this.offlineRenderer) {
         this.updateCurrentMapLocation(nextLatitude!, nextLongitude!);
@@ -3268,7 +3271,6 @@ export class MapWindow implements OnInit, OnDestroy {
     if (this.mapSource() === 'mapsforge') {
       if (this.offlineRenderer) {
         this.updateCurrentMapLocation(latitude, longitude);
-        this.centerMapAt(latitude, longitude);
         return;
       }
       if (this.mapInitialization) await this.mapInitialization;
@@ -3658,7 +3660,18 @@ export class MapWindow implements OnInit, OnDestroy {
           this.applyOpacitySettings();
           // Attach the MBTiles label overlay only after the initial Mapsforge
           // viewport has rendered, so its label-anchor features are queryable.
-          void this.updateOnlineMbtilesLabelSource(renderer);
+          void this.updateOnlineMbtilesLabelSource(renderer).then(() => {
+            if (generation === this.mapSourceGeneration && this.offlineRenderer === renderer) {
+              // Reapply visibility after the label source and its anchor layers
+              // have been attached to the newly created Mapsforge style.
+              renderer.setTextLabelOpacity(this.labelsVisible() ? this.labelOpacity() / 100 : 0);
+              renderer.map.once('idle', () => {
+                if (generation === this.mapSourceGeneration && this.offlineRenderer === renderer) {
+                  renderer.setTextLabelOpacity(this.labelsVisible() ? this.labelOpacity() / 100 : 0);
+                }
+              });
+            }
+          });
         }
       });
       this.applyMapBoundsVisibility();
@@ -3666,7 +3679,8 @@ export class MapWindow implements OnInit, OnDestroy {
       const latestLongitude = this.currentLongitude ?? longitude;
       renderer.setCurrentLocation(latestLatitude, latestLongitude, this.currentMarkerColor(),
         (this.locationVisible() ? this.locationOpacity() / 100 : 0), this.currentMarkerShape());
-      renderer.map.jumpTo({ center: [latestLongitude, latestLatitude] });
+      // The map was created at the preserved viewport coordinates (latitude,
+      // longitude). Do not jump to the selected photo's GPS position here.
       this.applyMapColor();
       this.applyMapOpacity();
       this.applyHillshadeSettings(renderer);
