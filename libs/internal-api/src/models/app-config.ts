@@ -150,6 +150,8 @@ export interface AppConfigV1System {
   gpxTrackActionsColumnPosition?: 'left' | 'right';
   /** Left/right position of the OfflineFiles table actions column. */
   offlineFilesActionsColumnPosition?: 'left' | 'right';
+  /** Most recent offline address-search queries, newest first. */
+  offlineAddressSearchHistory?: string[];
   /** Expanded/collapsed sections in the image-view controls sidebar. */
   imageSidebarSections?: Record<string, boolean>;
   /** Reusable GPX track appearance presets shown in the Track Settings dialog. */
@@ -199,6 +201,7 @@ export const isAppConfig: (input: unknown) => input is AppConfigV1 = (() => {
     && (undefined === input.galleryFavoritesActionsColumnPosition || 'left' === input.galleryFavoritesActionsColumnPosition || 'right' === input.galleryFavoritesActionsColumnPosition)
     && (undefined === input.gpxTrackActionsColumnPosition || 'left' === input.gpxTrackActionsColumnPosition || 'right' === input.gpxTrackActionsColumnPosition)
     && (undefined === input.offlineFilesActionsColumnPosition || 'left' === input.offlineFilesActionsColumnPosition || 'right' === input.offlineFilesActionsColumnPosition)
+    && (undefined === input.offlineAddressSearchHistory || Array.isArray(input.offlineAddressSearchHistory) && input.offlineAddressSearchHistory.length <= 15 && input.offlineAddressSearchHistory.every((elem: any) => 'string' === typeof elem && elem.trim().length > 0 && elem.length <= 500))
     && (undefined === input.gpxTrackSettingsFavorites || Array.isArray(input.gpxTrackSettingsFavorites) && input.gpxTrackSettingsFavorites.every((elem: any) => 'object' === typeof elem && null !== elem && 'string' === typeof elem.name && 'object' === typeof elem.settings && null !== elem.settings && !Array.isArray(elem.settings)))
     && (undefined === input.galleryDetailPreferencesFavorites || Array.isArray(input.galleryDetailPreferencesFavorites) && input.galleryDetailPreferencesFavorites.every((elem: any) => 'object' === typeof elem && null !== elem && 'string' === typeof elem.name && 'object' === typeof elem.settings && null !== elem.settings && !Array.isArray(elem.settings)))
     && (undefined === input.galleryDetailPreferenceSections || 'object' === typeof input.galleryDetailPreferenceSections && null !== input.galleryDetailPreferenceSections && Object.values(input.galleryDetailPreferenceSections).every((elem: any) => 'boolean' === typeof elem))
