@@ -158,7 +158,7 @@
     <button class="show-controls-sidebar" type="button" title="Show image controls" aria-label="Show image controls" (click)="toggleControlsSidebar()">⚙</button>
   }
   @if (!fullScreen && controlsSidebarVisible()) {
-    <aside class="image-controls-sidebar" [class.sidebar-left]="sidebarOnLeft()" [class.location-tab-active]="activeImageSidebarTab() === 'location'" [class.help-tab-active]="activeImageSidebarTab() === 'help'" [class.hex-tab-active]="activeImageSidebarTab() === 'image' && activeImageSubTab() === 'hex'" aria-label="Image controls" [style.width.px]="sidebarWidth()">
+    <aside class="image-controls-sidebar" [class.sidebar-left]="sidebarOnLeft()" [class.location-tab-active]="activeImageSidebarTab() === 'location'" [class.help-tab-active]="activeImageSidebarTab() === 'help'" [class.hex-tab-active]="activeImageSidebarTab() === 'image' && activeImageSubTab() === 'hex'" [class.ocr-tab-active]="activeImageSidebarTab() === 'image' && activeImageSubTab() === 'ocr'" aria-label="Image controls" [style.width.px]="sidebarWidth()">
       <ng-container [ngTemplateOutlet]="imageSidebarTabBar" [ngTemplateOutletContext]="{ closeSidebar: toggleControlsSidebar }" />
       @if (activeImageSidebarTab() === 'image') { <nav class="image-sidebar-tabs image-sidebar-subtabs" role="tablist" aria-label="Image detail tabs">@for (tab of imageSubTabs; track tab.id) { <button type="button" role="tab" [class.active]="activeImageSubTab() === tab.id" [class.image-neutral-tab]="tab.id === 'view'" [attr.aria-selected]="activeImageSubTab() === tab.id" (click)="setActiveImageSubTab(tab.id)">{{tab.label}}</button> }</nav> }
       <div class="sidebar-resize-handle" role="separator" aria-orientation="vertical" aria-label="Resize sidebar" title="Drag to resize sidebar" (pointerdown)="startSidebarResize($event)"></div>
@@ -588,6 +588,17 @@
                             [startCacheBuild]="galleryCacheBuild.startManualCacheBuild"
                             [startRecursiveCacheBuild]="galleryCacheBuild.startManualRecursiveCacheBuild"
                             [cancelCacheBuild]="galleryCacheBuild.cancelCacheBuild" />
+      }
+      @if (activeImageSidebarTab() === 'image' && activeImageSubTab() === 'ocr') {
+        <section class="image-ocr-viewer" aria-label="Optical character recognition">
+          <div class="image-ocr-toolbar">
+            <button type="button" class="image-database-refresh-button" (click)="runImageOcr()" [disabled]="imageOcrBusy() || !selected">
+              {{ imageOcrBusy() ? 'Recognizing…' : 'OCR...' }}
+            </button>
+            <span role="status">{{ imageOcrStatus() }}</span>
+          </div>
+          <textarea class="image-ocr-text" aria-label="Recognized text" readonly [value]="imageOcrText()" placeholder="Recognized text will appear here." rows="16"></textarea>
+        </section>
       }
       @if (activeImageSidebarTab() === 'image' && activeImageSubTab() === 'summary') {
         <app-exif-info [exif]="exif" [dimensions]="dimensions" [fileSize]="selected.size" [bitDepth]="imageBitDepth()" [path]="selected.path" [decoderName]="decoderForPath(selected.path)" [modifiedAt]="selected.modifiedAt" [loadDuration]="loadDuration()" [decodeDuration]="imageDecodeDuration()" [totalDuration]="imageTotalDuration()" [conversionDuration]="conversionDuration()" [fullSizeFromCache]="fullSizeFromCache()" [requiresConversion]="requiresConversion(selected.path)" />
