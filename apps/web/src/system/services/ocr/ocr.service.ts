@@ -15,7 +15,7 @@ export class OcrService {
       this.workerPromise = createWorker('deu+eng', 1, {
         workerPath, corePath, langPath,
         workerBlobURL: false, gzip: true, cacheMethod: 'none'
-      }).catch(error => {
+      }).catch((error: unknown) => {
         this.workerPromise = null;
         throw error;
       });
