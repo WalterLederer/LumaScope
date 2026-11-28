@@ -136,6 +136,23 @@ The Location tab connects image metadata to geographic context.
 
 The folder import is an additive database import, not a move operation: source GPX files remain untouched. See [GPX cache database](gpx-cache.md) for the schema, indexing, duplicate rules, parser scope and current limitations.
 
+#### Photo marker timestamps
+
+The timestamp used for a photo marker and the map time slider is selected in this order:
+
+1. EXIF `GPSDateTime`.
+2. XMP `GPSDateTime`.
+3. Camera timestamp in the filename (`YYYYMMDD_HHmmss`, e.g. `IMG_20261009_093728.jpg`).
+4. EXIF `DateTimeOriginal`.
+5. XMP `DateCreated`.
+6. EXIF `CreateDate`.
+
+  During a normal GPS Auto Fix run, this selected timestamp is also synchronized to the SQLite `photos.gps_timestamp` field for every scanned photo. **Check only** does not modify the database. Filesystem last-modified time is used only when none of the metadata or filename timestamps is available.
+
+For GPS Auto Fix only, if none of these values is available, the source file's filesystem last-modified time is used as the final fallback. Filename timestamps are interpreted as camera-local time and take precedence over Windows filesystem dates because Android/ADB copies can set those dates to the transfer time.
+
+GPS date/time values are treated as UTC. Embedded capture dates without timezone information are interpreted in the computer's local timezone. The selected timestamp is stored with the photo's location record and is used for map time filtering and playback. A photo without valid latitude and longitude cannot be shown as a location marker and therefore has no marker timestamp.
+
 ### Reverse geocoding: two independent sources
 
 The **Show address** result table presents two provider rows for the same coordinates:
@@ -156,22 +173,6 @@ The two rows are intentionally shown separately: differences between the offline
 
 Location data is associated with the image record in the local database. Coordinate sources include EXIF, XMP, GPX, manual and external sources.
 
-#### Photo marker timestamps
-
-The timestamp used for a photo marker and the map time slider is selected in this order:
-
-1. EXIF `GPSDateTime`.
-2. XMP `GPSDateTime`.
-3. Camera timestamp in the filename (`YYYYMMDD_HHmmss`, e.g. `IMG_20261009_093728.jpg`).
-4. EXIF `DateTimeOriginal`.
-5. XMP `DateCreated`.
-6. EXIF `CreateDate`.
-
-  During a normal GPS Auto Fix run, this selected timestamp is also synchronized to the SQLite `photos.gps_timestamp` field for every scanned photo. **Check only** does not modify the database. Filesystem last-modified time is used only when none of the metadata or filename timestamps is available.
-
-For GPS Auto Fix only, if none of these values is available, the source file's filesystem last-modified time is used as the final fallback. Filename timestamps are interpreted as camera-local time and take precedence over Windows filesystem dates because Android/ADB copies can set those dates to the transfer time.
-
-GPS date/time values are treated as UTC. Embedded capture dates without timezone information are interpreted in the computer's local timezone. The selected timestamp is stored with the photo's location record and is used for map time filtering and playback. A photo without valid latitude and longitude cannot be shown as a location marker and therefore has no marker timestamp.
 
 ## Maps and offline map data
 
