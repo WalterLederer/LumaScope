@@ -566,6 +566,11 @@ app-map-window {
     .location-reverse-geocoding .fix-location-position-table{width:100%;table-layout:auto}
     .location-reverse-geocoding .fix-location-position-table .fix-location-toggle-cell{width:1%;white-space:nowrap;vertical-align:top}.location-reverse-geocoding .fix-location-position-table .fix-location-source-cell{display:flex;flex-direction:column;align-items:flex-start;gap:5px}.location-reverse-geocoding .fix-location-position-table .fix-location-source-cell>strong{font-size:15px;line-height:1.25;font-weight:750;color:var(--color-content-default-high,#eee)}.location-reverse-geocoding .fix-location-position-table .fix-location-toggle-cell .map-toolbar-button{display:block;margin:0;white-space:nowrap}.location-reverse-geocoding .fix-location-position-table .fix-location-toggle-cell .fix-location-toggle{display:flex;align-items:center;gap:6px;white-space:nowrap}
     .location-reverse-geocoding .fix-location-position-table .fix-location-coordinate-value,.location-reverse-geocoding .fix-location-position-table .fix-location-photo-coordinates{min-width:180px}
+    .location-reverse-geocoding .crosshair-coordinate-entry{min-width:230px}
+    .location-reverse-geocoding .crosshair-coordinate-input-row{display:flex;align-items:center;gap:6px;min-width:0}
+    .location-reverse-geocoding .crosshair-coordinate-input-row input{flex:1 1 180px;width:180px;min-width:120px;max-width:260px;height:30px;box-sizing:border-box;padding:4px 8px;color:var(--color-content-default-high,#eee);background:var(--color-surface-default-high,#303238);border:1px solid var(--color-content-default-low,#626a75);border-radius:4px;font:inherit;font-variant-numeric:tabular-nums}
+    .location-reverse-geocoding .crosshair-coordinate-current{display:block;margin-top:4px;font-size:11px;color:var(--color-content-default-medium,#aaa)}
+    .location-reverse-geocoding .crosshair-coordinate-error{display:block;margin-top:4px;color:#e35b62;font-size:11px;white-space:normal}
     .location-reverse-geocoding .fix-location-position-table .fix-location-address-cell{display:table-cell!important;vertical-align:top;min-width:0;white-space:normal}
     .location-reverse-geocoding .fix-location-position-table .fix-location-address-cell .fix-location-address{min-width:0;overflow-wrap:anywhere}
 
