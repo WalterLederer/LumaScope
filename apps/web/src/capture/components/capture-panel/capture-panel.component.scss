@@ -631,3 +631,6 @@
   padding: 3px 8px;
   font-size: 12px;
 }
+
+.capture-ocr-result { display:flex; flex-direction:column; gap:6px; min-width:0; }
+.capture-ocr-result textarea { box-sizing:border-box; width:100%; min-height:90px; resize:vertical; padding:8px; color:inherit; background:rgb(128 128 128 / 8%); border:1px solid rgb(128 128 128 / 35%); border-radius:4px; font:.84em/1.45 Consolas,'Courier New',monospace; white-space:pre-wrap; }
