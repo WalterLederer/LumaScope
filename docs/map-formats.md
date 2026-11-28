@@ -20,13 +20,13 @@ The Location tab's **Fix location** feature reuses whichever map source is curre
 
 ### OsmAnd
 
-The OsmAnd Atlas renderer reads selected OBF map files, an external OsmAnd resources folder and the selected rendering-style XML. It renders native 256×256 XYZ tiles as RGBA pixels, applies display-density scaling and caches rendered tiles on disk.
+The standard **OsmAnd** renderer uses the native tile helper to render OBF vector-map tiles. The separate **OsmAnd Atlas** renderer keeps an OsmAnd Core Atlas instance alive in a dedicated helper process and returns RGBA frames for the current map viewport; its frame dimensions follow the map-window size rather than being limited to a fixed 256×256 tile. Both paths use the selected OBF files, external OsmAnd resources and rendering-style XML, and apply display-density scaling. Rendered map tiles/frames are cached for reuse.
 
-The separate OsmAnd hillshade renderer reads elevation data directly from selected SQLite hillshade databases and returns rendered raster tiles.
+SQLite hillshade databases are a separate map overlay source and are not part of the OsmAnd Core OBF renderer.
 
 ### OBF search and renderer selection
 
-The Location controls provide an **Offline address search** across all enabled, available OsmAnd OBF files. Matching addresses are shown in a result list so the user can choose the intended match; selecting a result moves the map to its coordinates.
+The Location controls provide an **Offline address search** across all enabled, available OsmAnd OBF files. A dedicated `osmand_search_helper.exe` process uses OsmAnd Core's AddressIndex reader to find matching street/address records and returns structured matches. Matching addresses are shown in a result list so the user can choose the intended match; selecting a result moves the map to its coordinates. The native SDK integration preserves AddressIndex tag/name attributes in `StreetGroup` so LumaScope can expose those details in search results.
 
 The View control **Optimize OBF selection by bounds** determines which enabled OBF files are passed to the OsmAnd and OsmAnd Atlas renderers:
 
