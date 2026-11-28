@@ -171,7 +171,7 @@
   }
 
   &.view-details-no-thumbnails {
-    /* Keep the empty thumbnail column for alignment, but never size rows by it. */
+    /* Text-only detail rows have no thumbnail cell or thumbnail-sized row height. */
     grid-template-columns: none;
     min-height: 0;
     height: auto;
@@ -327,7 +327,6 @@
   object-fit: contain;
   margin: 0 auto;
 }
-:host(.view-details-no-thumbnails) > .detail-thumb-empty { width: var(--detail-thumb-width, 36px); min-width: var(--detail-thumb-width, 36px); padding: 0; }
 :host(.view-details) > .detail-actions,
 :host(.view-details-no-thumbnails) > .detail-actions { position: relative; width: var(--detail-actions-width,66px); min-width: 66px; padding: 2px; overflow: visible; text-align: center; }
 /* The hamburger cell is the first column, so it does not need sticky positioning. */
