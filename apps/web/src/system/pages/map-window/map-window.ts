@@ -2476,16 +2476,31 @@ export class MapWindow implements OnInit, OnDestroy {
   };
 
   protected readonly goToCrosshairCoordinates = (): void => {
-    const values = this.crosshairCoordinateInput().trim().split(/[,;\s]+/).filter(Boolean);
-    if (values.length !== 2) {
-      this.crosshairCoordinateError.set('Enter latitude and longitude separated by a comma.');
+    const input = this.crosshairCoordinateInput().trim();
+    const parts = input.includes(',') || input.includes(';')
+      ? input.split(/[,;]/).map(value => value.trim()).filter(Boolean)
+      : input.split(/\\s+/).filter(Boolean);
+    const parseCoordinate = (value: string, axis: 'latitude' | 'longitude'): number | null => {
+      const match = value.match(/^([+-]?(?:\\d+(?:\\.\\d*)?|\\.\\d+))\\s*°?\\s*([NSEW])?$/i);
+      if (!match) return null;
+      const number = Number(match[1]);
+      if (!Number.isFinite(number)) return null;
+      const hemisphere = match[2]?.toUpperCase();
+      if (hemisphere && (axis === 'latitude' ? !'NS'.includes(hemisphere) : !'EW'.includes(hemisphere))) return null;
+      const absolute = Math.abs(number);
+      return hemisphere
+        ? (hemisphere === 'S' || hemisphere === 'W' ? -absolute : absolute)
+        : number;
+    };
+    if (parts.length !== 2) {
+      this.crosshairCoordinateError.set('Enter latitude and longitude, e.g. 48.38513° N, 16.21005° E.');
       return;
     }
-    const latitude = Number(values[0]);
-    const longitude = Number(values[1]);
-    if (!Number.isFinite(latitude) || !Number.isFinite(longitude)
+    const latitude = parseCoordinate(parts[0], 'latitude');
+    const longitude = parseCoordinate(parts[1], 'longitude');
+    if (latitude === null || longitude === null
       || latitude < -90 || latitude > 90 || longitude < -180 || longitude > 180) {
-      this.crosshairCoordinateError.set('Enter valid decimal coordinates (latitude −90…90, longitude −180…180).');
+      this.crosshairCoordinateError.set('Enter valid coordinates (latitude −90…90 N/S, longitude −180…180 E/W).');
       return;
     }
     if (!this.offlineRenderer) {
