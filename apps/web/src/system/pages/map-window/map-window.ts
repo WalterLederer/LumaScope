@@ -1619,6 +1619,8 @@ export class MapWindow implements OnInit, OnDestroy {
   };
   protected readonly crosshairCoordinates = signal('—');
   protected readonly crosshairPosition = signal<{ lat: number; lng: number } | null>(null);
+  protected readonly crosshairCoordinateInput = signal('');
+  protected readonly crosshairCoordinateError = signal('');
   protected readonly photoGpsCoordinates = signal('Photo GPS position unavailable');
   protected readonly gpsRefreshBusy = signal(false);
   protected readonly offlineAddressQuery = signal('');
@@ -2436,6 +2438,7 @@ export class MapWindow implements OnInit, OnDestroy {
     const center = this.currentMapCenter();
     this.crosshairPosition.set(center);
     this.crosshairCoordinates.set(center ? formatManualGpsPosition(center.lat, center.lng) : '—');
+    if (center) this.crosshairCoordinateInput.set(`${center.lat.toFixed(6)}, ${center.lng.toFixed(6)}`);
   }
 
   protected readonly offlineAddressDistance = (result: import('internal-api').OsmAndAddressSearchResult): string => {
@@ -2470,6 +2473,32 @@ export class MapWindow implements OnInit, OnDestroy {
   protected readonly offlineAddressBearingLabel = (result: import('internal-api').OsmAndAddressSearchResult): string => {
     const bearing = this.offlineAddressBearing(result);
     return bearing === null ? '—' : `${Math.round(bearing)}°`;
+  };
+
+  protected readonly goToCrosshairCoordinates = (): void => {
+    const values = this.crosshairCoordinateInput().trim().split(/[,;\\s]+/).filter(Boolean);
+    if (values.length !== 2) {
+      this.crosshairCoordinateError.set('Enter latitude and longitude separated by a comma.');
+      return;
+    }
+    const latitude = Number(values[0]);
+    const longitude = Number(values[1]);
+    if (!Number.isFinite(latitude) || !Number.isFinite(longitude)
+      || latitude < -90 || latitude > 90 || longitude < -180 || longitude > 180) {
+      this.crosshairCoordinateError.set('Enter valid decimal coordinates (latitude −90…90, longitude −180…180).');
+      return;
+    }
+    if (!this.offlineRenderer) {
+      this.crosshairCoordinateError.set('The map is not ready.');
+      return;
+    }
+    this.crosshairCoordinateError.set('');
+    this.crosshairAddress.set('');
+    this.crosshairAddressParts.set([]);
+    this.crosshairOnlineAddressParts.set([]);
+    this.crosshairAddressComments.set([]);
+    this.centerMapAt(latitude, longitude);
+    this.updateCrosshairCoordinates();
   };
 
   private centerMapAt(latitude: number, longitude: number): void {
