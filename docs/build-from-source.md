@@ -212,6 +212,34 @@ The output directory contains `valhalla_route_helper.exe` and its runtime DLL de
 
 Valhalla routing tiles/graph data and JSON configuration files are runtime inputs. Compiling Valhalla or the LumaScope helper does not create regional routing data. The configuration must refer to available Valhalla tiles and the selected travel profile.
 
+### 4.4 Build the administrative boundary database
+
+The offline reverse-geocoding path uses a Valhalla **`admin.sqlite`** database in addition to the OsmAnd OBF address lookup. The administrative database contains polygon geometries and names for OSM administrative boundaries. The LumaScope Valhalla helper queries these polygons for the supplied coordinate; it does not derive these boundaries from the routing graph tiles.
+
+The upstream `lua/admin.lua` configuration must retain the administrative levels needed by LumaScope. The current local configuration accepts levels **2, 3, 4, 6 and 8**. After changing this Lua configuration, rebuild the admin builder target so the updated Lua logic is compiled into the generated Valhalla build:
+
+```powershell
+cmake --build .\build-release --config Release --target valhalla_build_admins
+```
+
+Run the resulting `valhalla_build_admins.exe` against the regional OSM PBF and the intended Valhalla data directory, following the command-line options for the checked-out Valhalla revision. The generated `admin.sqlite` belongs in that region's data directory. Rebuilding this database does **not** require rebuilding the routing graph tiles when the routing PBF/tiles themselves have not changed. The LumaScope route helper also does not need rebuilding solely because the administrative database contents changed; it reads the database at runtime.
+
+#### Verified Austria database
+
+The Austria administrative database was rebuilt from the Austria OSM PBF after extending the admin-level selection. The resulting database contains **2,196 administrative areas**, all with non-null geometries:
+
+| Admin level | Areas |
+| --- | ---: |
+| 2 | 1 |
+| 4 | 9 |
+| 6 | 93 |
+| 8 | 2,093 |
+| **Total** | **2,196** |
+
+A spatial point-in-polygon check confirmed the expected hierarchy for a test coordinate in Stockerau: Austria (level 2) → Niederösterreich (level 4) → Bezirk Korneuburg (level 6) → Stockerau (level 8).
+
+The LumaScope reverse-geocoding integration consumes levels **2, 4, 6 and 8** and maps them to Country, State, District and Municipality respectively. Level 3 is retained by the admin builder configuration but is not currently displayed in those columns. Regional databases must be rebuilt separately from their own PBF; the Austria counts above must not be assumed for Europe or other regions.
+
 ## 5. Mapsforge Java renderer
 
 The Mapsforge renderer is a standalone Java application implemented in `tools/mapsforge-renderer/`. It uses Mapsforge 0.25.0 libraries and packages its Java library dependencies into one executable JAR. The Windows production packages include both this JAR and a minimized Java runtime image generated with `jlink`. The runtime is staged locally and is not committed to GitHub. Target PCs do not need a separate Java installation.
