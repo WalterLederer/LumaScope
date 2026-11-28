@@ -48,6 +48,9 @@
     "maplibre-gl": "6.11.2",
     "nanoid": "5.1.16",
     "tslib": "2.8.1",
+    "tesseract.js": "7.0.0",
+    "@tesseract.js-data/deu": "1.0.0",
+    "@tesseract.js-data/eng": "1.0.0",
     "wasm-vips": "0.0.18",
     "yargs": "18.0.0",
     "@colorhythm/libraw-wasm": "1.1.1"
