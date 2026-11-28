@@ -642,96 +642,73 @@
 .capture-ocr-result textarea { box-sizing:border-box; width:100%; min-height:90px; resize:vertical; padding:8px; color:inherit; background:rgb(128 128 128 / 8%); border:1px solid rgb(128 128 128 / 35%); border-radius:4px; font:.84em/1.45 Consolas,'Courier New',monospace; white-space:pre-wrap; }
 
 
-.capture-panel button.capture-secondary-button.capture-ocr-button {
-  order: 99;
-  flex: 0 0 96px;
-  width: 96px;
-  min-width: 96px;
-  max-width: 96px;
-  height: 32px;
-  min-height: 32px;
-  margin-left: auto;
-  box-sizing: border-box;
-  padding: 5px 8px;
+/* Two-column invisible table keeps all capture actions on the left and OCR at the far right. */
+.capture-action-layout {
+  width: 100%;
+  table-layout: auto;
+  border: 0;
+  border-collapse: collapse;
+  border-spacing: 0;
+  background: transparent;
+}
+
+.capture-action-layout > tbody > tr > td {
+  border: 0;
+  padding: 0;
+  vertical-align: middle;
+  background: transparent;
+}
+
+.capture-action-layout > tbody > tr > td.capture-action-buttons {
+  width: 100%;
+  text-align: left;
+}
+
+.capture-action-layout > tbody > tr > td.capture-action-ocr {
+  width: 1%;
+  white-space: nowrap;
+  text-align: right;
+}
+
+.capture-action-buttons > button {
   display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 5px;
-  background-color: rgba(190, 55, 55, 0.62) !important;
-  border: 1px solid rgba(235, 90, 90, 0.98) !important;
-  border-radius: 4px;
-  font-size: 11px;
-  line-height: 1;
+  width: auto;
+  margin: 3px 4px;
 }
 
-.capture-panel button.capture-secondary-button.capture-ocr-button:hover:not(:disabled) {
-  background-color: rgba(205, 65, 65, 0.82) !important;
-  border-color: rgba(255, 110, 110, 1) !important;
-}
-
-
-.capture-clipboard-actions > .capture-ocr-button { order: 99; }
-
-:host .capture-panel .capture-destination-actions > button.capture-ocr-button,
-:host .capture-panel .capture-clipboard-actions > button.capture-ocr-button {
-  margin-left: auto !important;
-  margin-inline-start: auto !important;
-  flex: 0 0 96px !important;
+.capture-action-ocr > button.capture-ocr-button {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 5px !important;
+  box-sizing: border-box !important;
   width: 96px !important;
   min-width: 96px !important;
   max-width: 96px !important;
-  align-self: flex-end;
+  height: 32px !important;
+  min-height: 32px !important;
+  margin: 3px 0 3px 8px !important;
+  padding: 5px 8px !important;
   color: #fff !important;
+  -webkit-text-fill-color: #fff !important;
   background: #a92b32 !important;
   background-color: #a92b32 !important;
   background-image: none !important;
   border: 1px solid #e66a70 !important;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18), 0 1px 3px rgba(0, 0, 0, 0.35) !important;
+  border-radius: 4px !important;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 18%), 0 1px 3px rgb(0 0 0 / 35%) !important;
+  font-size: 11px !important;
+  line-height: 1 !important;
+  text-shadow: none !important;
 }
 
-:host .capture-panel .capture-destination-actions > button.capture-ocr-button:hover:not(:disabled),
-:host .capture-panel .capture-clipboard-actions > button.capture-ocr-button:hover:not(:disabled) {
-  color: #fff !important;
+.capture-action-ocr > button.capture-ocr-button:hover:not(:disabled) {
   background: #c7353d !important;
   background-color: #c7353d !important;
-  background-image: none !important;
+  border-color: #ff6e6e !important;
 }
 
-/* Keep the OCR controls visually distinct from theme-colored action buttons. */
-:host ::ng-deep .capture-panel .capture-destination-actions > button.capture-ocr-button,
-:host ::ng-deep .capture-panel .capture-clipboard-actions > button.capture-ocr-button,
-:host ::ng-deep .capture-panel .capture-destination-actions > button.capture-ocr-button:hover,
-:host ::ng-deep .capture-panel .capture-clipboard-actions > button.capture-ocr-button:hover,
-:host ::ng-deep .capture-panel .capture-destination-actions > button.capture-ocr-button:focus,
-:host ::ng-deep .capture-panel .capture-clipboard-actions > button.capture-ocr-button:focus,
-:host ::ng-deep .capture-panel .capture-destination-actions > button.capture-ocr-button:active,
-:host ::ng-deep .capture-panel .capture-clipboard-actions > button.capture-ocr-button:active,
-:host ::ng-deep .capture-panel .capture-destination-actions > button.capture-ocr-button:disabled,
-:host ::ng-deep .capture-panel .capture-clipboard-actions > button.capture-ocr-button:disabled {
-  margin-left: auto !important;
-  margin-inline-start: auto !important;
-  flex: 0 0 96px !important;
-  width: 96px !important;
-  min-width: 96px !important;
-  max-width: 96px !important;
-  align-self: flex-end;
-  color: #fff !important;
-  background: #a92b32 !important;
-  background-color: #a92b32 !important;
-  background-image: none !important;
-  border: 1px solid #e66a70 !important;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18), 0 1px 3px rgba(0, 0, 0, 0.35) !important;
-}
-
-:host ::ng-deep .capture-panel .capture-destination-actions > button.capture-ocr-button:hover:not(:disabled),
-:host ::ng-deep .capture-panel .capture-clipboard-actions > button.capture-ocr-button:hover:not(:disabled) {
-  background: #c7353d !important;
-  background-color: #c7353d !important;
-  background-image: none !important;
-}
-
-:host ::ng-deep .capture-panel .capture-destination-actions > button.capture-ocr-button > svg.ocr-button-icon,
-:host ::ng-deep .capture-panel .capture-clipboard-actions > button.capture-ocr-button > svg.ocr-button-icon {
+.capture-action-ocr > button.capture-ocr-button > svg.ocr-button-icon {
   display: block !important;
   flex: 0 0 14px !important;
   width: 14px !important;
@@ -740,6 +717,4 @@
   height: 14px !important;
   min-height: 14px !important;
   max-height: 14px !important;
-  overflow: hidden;
-  vertical-align: middle;
 }
