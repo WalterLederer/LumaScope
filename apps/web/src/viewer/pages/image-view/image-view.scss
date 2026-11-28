@@ -3163,3 +3163,12 @@
   font-weight: 800;
   line-height: 1;
 }
+
+.image-controls-sidebar.ocr-tab-active { display:flex; flex-direction:column; overflow:hidden; }
+.image-controls-sidebar.ocr-tab-active > .image-sidebar-tabs { flex:0 0 auto; }
+.image-controls-sidebar.ocr-tab-active > .image-sidebar-subtabs { flex:0 0 auto; }
+.image-controls-sidebar.ocr-tab-active > .image-ocr-viewer { flex:1 1 auto; min-height:0; }
+.image-ocr-viewer { display:flex; flex:1 1 auto; flex-direction:column; gap:8px; min-height:0; padding:8px; overflow:hidden; }
+.image-ocr-toolbar { display:flex; align-items:center; flex-wrap:wrap; gap:8px; min-width:0; }
+.image-ocr-toolbar > span { min-width:0; overflow-wrap:anywhere; font-size:.82em; opacity:.8; }
+.image-ocr-text { flex:1 1 auto; width:100%; min-height:120px; resize:vertical; box-sizing:border-box; padding:8px; color:inherit; background:rgb(128 128 128 / 8%); border:1px solid rgb(128 128 128 / 35%); border-radius:4px; font:.86em/1.45 Consolas,'Courier New',monospace; white-space:pre-wrap; }
