@@ -774,10 +774,9 @@ export class ImagesComponent {
     const headers = Array.from(table.querySelectorAll<HTMLTableCellElement>('thead tr.detail-header-labels > th'));
     const rows = Array.from(table.querySelectorAll<HTMLElement>('tbody.images > tr'));
     let maximum = 40;
-    // Logical column 0 is the thumbnail column. The DOM has an additional
-    // leading actions cell (hidden when actions are on the right), so shift
-    // logical column indexes by one when reading header and row cells.
-    const domColumn = column + 1;
+    // The single actions cell remains first in the DOM in both layouts.
+    // The thumbnail cell exists only in the regular Details layout.
+    const domColumn = column + (this.viewMode() === 'details-no-thumbnails' ? 0 : 1);
     const cells = [headers[domColumn], ...rows.map(row => row.children.item(domColumn) as HTMLElement | null)];
     for (const cell of cells) {
       if (!cell) continue;
