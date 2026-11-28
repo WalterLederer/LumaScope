@@ -729,7 +729,6 @@
   text-align: center;
 }
 .detail-native-table .detail-thumb img { display: block; max-width: 100%; max-height: var(--detail-thumb-height, 27px); object-fit: contain; margin: 0 auto; }
-.detail-native-table .detail-thumb-empty { padding: 0; }
 .detail-native-table .detail-name { color: var(--color-content-primary-high); font-weight: 600; }
 .detail-native-table .detail-suffix { margin-left: 0; }
 .detail-native-table .detail-gps,
@@ -1523,8 +1522,7 @@
   line-height: 0 !important;
   font-size: 0 !important;
 }
-.detail-native-table .detail-thumb,
-.detail-native-table .detail-thumb-empty {
+.detail-native-table .detail-thumb {
   width: auto !important;
   min-width: 0 !important;
 }
