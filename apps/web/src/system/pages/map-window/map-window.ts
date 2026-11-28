@@ -2177,11 +2177,7 @@ export class MapWindow implements OnInit, OnDestroy {
       this.photoAddressComments.set([]);
       this.locationAddress.set('');
       this.bearing.set(typeof location.bearing === 'number' && Number.isFinite(location.bearing) ? location.bearing : null);
-      if (this.mapSource() === 'mapsforge' && this.offlineRenderer) {
-        // Update the selected-photo marker without moving the user's map
-        // viewport. Selecting another image must not recenter Mapsforge.
-        this.updateCurrentMapLocation(nextLatitude!, nextLongitude!);
-      } else if (this.mapSource() === 'offline' || this.mapSource() === 'osmand' || this.mapSource() === 'osmand-atlas' || this.mapSource() === 'mapsforge') {
+      if (this.mapSource() === 'offline' || this.mapSource() === 'osmand' || this.mapSource() === 'osmand-atlas' || this.mapSource() === 'mapsforge') {
         // Re-evaluate geographic coverage when the active renderer requires it.
         void this.initialize(nextLatitude!, nextLongitude!);
       } else if (this.offlineRenderer) {
@@ -3271,6 +3267,7 @@ export class MapWindow implements OnInit, OnDestroy {
     if (this.mapSource() === 'mapsforge') {
       if (this.offlineRenderer) {
         this.updateCurrentMapLocation(latitude, longitude);
+        this.centerMapAt(latitude, longitude);
         return;
       }
       if (this.mapInitialization) await this.mapInitialization;
