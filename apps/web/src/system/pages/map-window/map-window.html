@@ -38,8 +38,17 @@
                 <button type="button" class="routing-help-button location-section-help" (click)="openOfflineAddressSearchHelp()" title="Open offline address search help" aria-label="Open offline address search help"><span aria-hidden="true">?</span></button>
                 <form (submit)="$event.preventDefault(); searchOfflineAddresses()">
                   <div class="location-actions">
-                    <input id="offline-address-query" type="search" [value]="offlineAddressQuery()" (input)="offlineAddressQuery.set($any($event.target).value)"
-                           placeholder="Street, house number, city or postcode…" autocomplete="off">
+                    <div class="offline-address-input-wrap">
+                      <input id="offline-address-query" type="search" [value]="offlineAddressQuery()" (input)="updateOfflineAddressQuery($any($event.target).value)" (focus)="showOfflineAddressHistory()" (blur)="hideOfflineAddressHistory()" (keydown.escape)="hideOfflineAddressHistory()"
+                             placeholder="Street, house number, city or postcode…" autocomplete="off">
+                      @if (offlineAddressHistoryOpen() && filteredOfflineAddressSearchHistory().length > 0) {
+                        <div class="offline-address-history" role="listbox" aria-label="Recent address searches">
+                          @for (query of filteredOfflineAddressSearchHistory(); track query) {
+                            <button type="button" role="option" class="offline-address-history-option" (mousedown)="$event.preventDefault()" (click)="selectOfflineAddressHistory(query)">{{ query }}</button>
+                          }
+                        </div>
+                      }
+                    </div>
                     <button type="submit" class="map-toolbar-button" [disabled]="offlineAddressSearchBusy() || offlineAddressQuery().trim().length < 2">
                       {{ offlineAddressSearchBusy() ? 'Searching…' : 'Search' }}
                     </button>
