@@ -691,10 +691,10 @@
   padding: 5px 8px !important;
   color: #fff !important;
   -webkit-text-fill-color: #fff !important;
-  background: #a92b32 !important;
-  background-color: #a92b32 !important;
-  background-image: none !important;
-  border: 1px solid #e66a70 !important;
+  background: linear-gradient(180deg, #d73540 0%, #b51f2a 55%, #861720 100%) !important;
+  background-color: #b51f2a !important;
+  background-image: linear-gradient(180deg, #d73540 0%, #b51f2a 55%, #861720 100%) !important;
+  border: 1px solid #8f1520 !important;
   border-radius: 4px !important;
   box-shadow: inset 0 1px 0 rgb(255 255 255 / 18%), 0 1px 3px rgb(0 0 0 / 35%) !important;
   font-size: 11px !important;
@@ -703,9 +703,10 @@
 }
 
 .capture-action-ocr > button.capture-ocr-button:hover:not(:disabled) {
-  background: #c7353d !important;
-  background-color: #c7353d !important;
-  border-color: #ff6e6e !important;
+  background: linear-gradient(180deg, #ed4650 0%, #ca2935 55%, #991c27 100%) !important;
+  background-color: #ca2935 !important;
+  background-image: linear-gradient(180deg, #ed4650 0%, #ca2935 55%, #991c27 100%) !important;
+  border-color: #a91c27 !important;
 }
 
 .capture-action-ocr > button.capture-ocr-button > svg.ocr-button-icon {
