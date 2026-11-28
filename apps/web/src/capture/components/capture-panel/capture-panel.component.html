@@ -83,6 +83,7 @@
             </button>
             <button type="button" class="capture-secondary-button capture-inline-button capture-preview-action-button" (click)="savePreviewNow()" [disabled]="capturing() || previewing() || !previewFrame() || !destinationFolder()" title="Save the currently displayed preview without capturing again.">Save preview</button>
             <button type="button" class="capture-secondary-button capture-inline-button" (click)="chooseFolder()" [disabled]="capturing() || previewing()">Choose output folder...</button>
+            <button type="button" class="capture-secondary-button capture-inline-button" (click)="runFileOcr()" [disabled]="capturing() || previewing() || fileOcrBusy() || !previewFrame()">{{ fileOcrBusy() ? 'Recognizing…' : 'OCR...' }}</button>
             <button type="button" class="capture-primary-button capture-inline-button" (click)="captureNow()" [disabled]="capturing() || previewing() || loadingSources() || !selectedTarget() || !destinationFolder()">
               {{ capturing() ? 'Saving…' : 'Save' }}
             </button>
@@ -101,6 +102,10 @@
           <canvas #previewCanvas aria-label="Live HDR capture preview"></canvas>
           <figcaption>HDR FP16/scRGB · {{ previewSize() || 'Preview not generated' }} · WebGPU</figcaption>
         </figure>
+        <div class="capture-ocr-result">
+          <p class="capture-status" role="status">{{ fileOcrStatus() }}</p>
+          <textarea aria-label="File capture recognized text" readonly [value]="fileOcrText()" placeholder="Recognized text will appear here." rows="6"></textarea>
+        </div>
       </details>
 
       <details class="capture-section capture-clipboard-section" open>
@@ -118,6 +123,7 @@
           <button type="button" class="capture-secondary-button capture-inline-button capture-preview-action-button" (click)="copyPreviewToClipboardNow()" [disabled]="capturing() || previewing() || !previewFrame()" title="Copy the already displayed, brightness-corrected SDR preview without capturing again.">
             Clipboard copy preview
           </button>
+          <button type="button" class="capture-secondary-button capture-inline-button" (click)="runClipboardOcr()" [disabled]="capturing() || previewing() || clipboardOcrBusy() || !previewFrame()">{{ clipboardOcrBusy() ? 'Recognizing…' : 'OCR...' }}</button>
           <button type="button" class="capture-secondary-button capture-inline-button capture-clipboard-button" (click)="copyToClipboard()" [disabled]="capturing() || previewing() || loadingSources() || !selectedTarget()">
             {{ capturing() ? 'Copying…' : 'Clipboard copy' }}
           </button>
@@ -138,6 +144,10 @@
           <canvas #sdrPreviewCanvas aria-label="Tone-mapped SDR clipboard preview"></canvas>
           <figcaption>SDR tone-mapped directly from FP16/scRGB · {{ previewSize() || 'Preview not generated' }} · clipboard output</figcaption>
         </figure>
+        <div class="capture-ocr-result">
+          <p class="capture-status" role="status">{{ clipboardOcrStatus() }}</p>
+          <textarea aria-label="Clipboard capture recognized text" readonly [value]="clipboardOcrText()" placeholder="Recognized text will appear here." rows="6"></textarea>
+        </div>
       </details>
 
       @if (status() && !status().toLowerCase().includes('capture ready') && !status().startsWith('Copied ') && !status().startsWith('Saved ')) {
