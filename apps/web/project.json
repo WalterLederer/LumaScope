@@ -36,6 +36,26 @@
             "glob": "maplibre-gl-shared.mjs",
             "input": "node_modules/maplibre-gl/dist",
             "output": "/"
+          },
+          {
+            "glob": "worker.min.js",
+            "input": "node_modules/tesseract.js/dist",
+            "output": "/assets/ocr"
+          },
+          {
+            "glob": "tesseract-core*",
+            "input": "node_modules/tesseract.js-core",
+            "output": "/assets/ocr/core"
+          },
+          {
+            "glob": "deu.traineddata.gz",
+            "input": "node_modules/@tesseract.js-data/deu/4.0.0_best_int",
+            "output": "/assets/ocr/lang"
+          },
+          {
+            "glob": "eng.traineddata.gz",
+            "input": "node_modules/@tesseract.js-data/eng/4.0.0_best_int",
+            "output": "/assets/ocr/lang"
           }
         ],
         "styles": [
