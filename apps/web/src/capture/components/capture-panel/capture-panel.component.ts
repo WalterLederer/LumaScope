@@ -894,7 +894,9 @@ export class CapturePanelComponent {
     this.fileOcrText.set('');
     try {
       const png = await this.createSdrClipboardPng(frame, 1);
-      const text = await this.ocrService.recognizeBlob(new Blob([png], { type: 'image/png' }));
+      const pngBuffer = new ArrayBuffer(png.byteLength);
+      new Uint8Array(pngBuffer).set(png);
+      const text = await this.ocrService.recognizeBlob(new Blob([pngBuffer], { type: 'image/png' }));
       this.fileOcrText.set(text);
       this.fileOcrStatus.set(text ? 'OCR completed.' : 'No text detected.');
     } catch (error) {
@@ -912,7 +914,9 @@ export class CapturePanelComponent {
     this.clipboardOcrText.set('');
     try {
       const png = await this.createSdrClipboardPng(frame, this.captureBrightness());
-      const text = await this.ocrService.recognizeBlob(new Blob([png], { type: 'image/png' }));
+      const pngBuffer = new ArrayBuffer(png.byteLength);
+      new Uint8Array(pngBuffer).set(png);
+      const text = await this.ocrService.recognizeBlob(new Blob([pngBuffer], { type: 'image/png' }));
       this.clipboardOcrText.set(text);
       this.clipboardOcrStatus.set(text ? 'OCR completed.' : 'No text detected.');
     } catch (error) {
