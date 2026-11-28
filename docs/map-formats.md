@@ -63,3 +63,20 @@ The Java Mapsforge renderer (version 0.25.0) reads selected MAP vector files. It
 ### Valhalla routing
 
 Valhalla is the routing engine and is configured separately from the map renderers. Routing configuration files describe how routing is performed; they do not replace the routing graph tiles. The required Valhalla tiles and supporting resources must be available locally for route calculation.
+
+#### Administrative boundary database
+
+In addition to route calculation, LumaScope uses Valhalla's separate **`admin.sqlite`** database to resolve administrative areas for offline reverse geocoding. The helper performs a coordinate lookup against the stored administrative polygons; this is separate from route-graph tile lookup and does not require the routing tiles to be rebuilt when only administrative boundaries change.
+
+The administrative build configuration in `lua/admin.lua` is extended to retain administrative levels **2, 3, 4, 6 and 8**. The LumaScope reverse-geocoding integration currently selects levels **2, 4, 6 and 8** for its displayed hierarchy:
+
+| Valhalla admin level | LumaScope field |
+| --- | --- |
+| 2 | Country |
+| 4 | State |
+| 6 | District |
+| 8 | Municipality |
+
+Level 3 is retained in the generated administrative data but is not currently mapped to one of these four result columns. When Valhalla supplies a level already present in the OsmAnd result, the Valhalla polygon result takes precedence; OsmAnd remains the fallback for missing levels.
+
+The administrative database must be generated from the matching regional OSM PBF and placed in the corresponding Valhalla data directory as `admin.sqlite`. It is not created by the LumaScope routing helper and is not interchangeable with the routing graph tiles. See [Valhalla administrative database build](build-from-source.md#44-build-the-administrative-boundary-database) for the build procedure and the verified Austria database counts.
