@@ -592,7 +592,7 @@
       @if (activeImageSidebarTab() === 'image' && activeImageSubTab() === 'ocr') {
         <section class="image-ocr-viewer" aria-label="Optical character recognition">
           <div class="image-ocr-toolbar">
-            <button type="button" class="image-database-refresh-button" (click)="runImageOcr()" [disabled]="imageOcrBusy() || !selected">
+            <button type="button" class="image-database-refresh-button image-ocr-button" (click)="runImageOcr()" [disabled]="imageOcrBusy() || !selected">
               {{ imageOcrBusy() ? 'Recognizing…' : 'OCR...' }}
             </button>
             <span role="status">{{ imageOcrStatus() }}</span>
