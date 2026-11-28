@@ -73,15 +73,16 @@ export class ReverseGeocodingManager {
               if (lookup.available) {
                 valhallaAreas = lookup.admin_areas
                   .map(area => ({ admin_level: Number(area.admin_level), name: area.name }))
-                  .filter(area => area.admin_level === 2 || area.admin_level === 4);
+                  .filter(area => [2, 4, 6, 8].includes(area.admin_level));
               }
             }
           } catch (error) {
             valhallaDiagnostic = `Valhalla admin lookup error: ${error instanceof Error ? error.message : String(error)}`;
           }
 
+          const valhallaLevels = new Set(valhallaAreas.map(area => area.admin_level));
           const areas = [
-            ...(result.administrative_areas ?? []).filter(area => area.admin_level !== 2 && area.admin_level !== 4),
+            ...(result.administrative_areas ?? []).filter(area => !valhallaLevels.has(area.admin_level)),
             ...valhallaAreas
           ];
           const areaForLevel = (level: number): string => areas
