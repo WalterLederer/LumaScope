@@ -8,6 +8,7 @@ import { CapturePreview, Desktop, ExifTags, HexReadRow, ImageHistogram, PhotoDat
 import { catchError, distinctUntilChanged, filter, firstValueFrom, from, fromEvent, map, of, startWith, switchMap, take, tap } from 'rxjs';
 import { ExifService } from '../../../ipc/exif';
 import { HistogramService } from '../../../ipc/histogram';
+import { OcrService } from '../../../system/services/ocr/ocr.service';
 import { ProcessManager } from '../../../ipc/process-manager';
 import { CacheManager } from '../../../ipc/cache-manager';
 import { FileSystem } from '../../../ipc/file-system';
@@ -323,6 +324,7 @@ export class ImageView {
   private readonly cacheManager = inject(CacheManager);
 
   private readonly fileSystem = inject(FileSystem);
+  private readonly ocrService = inject(OcrService);
 
 
   private readonly imagePositioningService = inject(ImagePositioningService);
@@ -734,7 +736,7 @@ export class ImageView {
     this.sidebarResizeCleanup = onUp;
   };
   protected readonly imageSidebarTabs = [{"id":"gallery","label":"Browse"},{"id":"image","label":"Image"},{"id":"location","label":"Location"},{"id":"capture","label":"Capture"},{"id":"general","label":"General"},{"id":"cache","label":"Cache"},{"id":"memory","label":"Memory"},{"id":"help","label":"Help"}];
-  protected readonly imageSubTabs = [{"id":"summary","label":"Summary"},{"id":"actions","label":"Actions"},{"id":"histogram","label":"Histogram"},{"id":"view","label":"View"},{"id":"highlight","label":"Highlight"},{"id":"zoom","label":"Zoom"},{"id":"corrections","label":"Corrections"},{"id":"hex","label":"Hex"},{"id":"cache","label":"Cache"}];
+  protected readonly imageSubTabs = [{"id":"summary","label":"Summary"},{"id":"actions","label":"Actions"},{"id":"histogram","label":"Histogram"},{"id":"view","label":"View"},{"id":"highlight","label":"Highlight"},{"id":"zoom","label":"Zoom"},{"id":"corrections","label":"Corrections"},{"id":"ocr","label":"OCR"},{"id":"hex","label":"Hex"},{"id":"cache","label":"Cache"}];
   private readActiveImageSidebarTab(): string {
     try { const saved = this.document.defaultView?.localStorage.getItem('activeImageSidebarTab'); return this.imageSubTabs.some(tab => tab.id === saved) ? 'image' : this.imageSidebarTabs.some(tab => tab.id === saved) ? saved! : 'gallery'; }
     catch { return 'gallery'; }
@@ -752,6 +754,32 @@ export class ImageView {
     } catch { return 'summary'; }
   }
   protected readonly activeImageSubTab = signal(this.readActiveImageSubTab());
+  protected readonly imageOcrText = signal('');
+  protected readonly imageOcrStatus = signal('Select an image and click OCR...');
+  protected readonly imageOcrBusy = signal(false);
+  private imageOcrRequest = 0;
+  protected readonly runImageOcr = async (): Promise<void> => {
+    const image = this.selectedImageSignal();
+    if (!image) {
+      this.imageOcrStatus.set('No image selected.');
+      return;
+    }
+    const request = ++this.imageOcrRequest;
+    this.imageOcrBusy.set(true);
+    this.imageOcrStatus.set('Recognizing text…');
+    this.imageOcrText.set('');
+    try {
+      const text = await this.ocrService.recognizeImageUrl(image.url);
+      if (request !== this.imageOcrRequest) return;
+      this.imageOcrText.set(text);
+      this.imageOcrStatus.set(text ? 'OCR completed.' : 'No text detected.');
+    } catch (error) {
+      if (request !== this.imageOcrRequest) return;
+      this.imageOcrStatus.set(error instanceof Error ? error.message : String(error));
+    } finally {
+      if (request === this.imageOcrRequest) this.imageOcrBusy.set(false);
+    }
+  };
   protected readonly hexFilePath = signal<string | null>(null);
   protected readonly hexFileName = computed(() => this.hexFilePath()?.split(/[\\/]/).pop() ?? 'No file selected');
   protected readonly hexRows = signal<HexReadRow[]>([]);
