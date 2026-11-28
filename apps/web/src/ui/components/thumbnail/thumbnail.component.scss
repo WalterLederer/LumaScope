@@ -514,8 +514,7 @@
   min-width: 0 !important;
   vertical-align: middle !important;
 }
-:host(.view-details) > .detail-thumb,
-:host(.view-details-no-thumbnails) > .detail-thumb-empty {
+:host(.view-details) > .detail-thumb {
   width: auto !important;
   min-width: 0 !important;
 }
