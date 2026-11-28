@@ -7,7 +7,7 @@
   </div>
 } @else if (viewMode() === 'details' || viewMode() === 'details-no-thumbnails') {
   <div class="detail-table" [class.without-thumbnails]="viewMode() === 'details-no-thumbnails'">
-    <table class="detail-native-table" [class.actions-column-right]="detailActionsColumnPosition() === 'right'" aria-label="Image details"
+    <table class="detail-native-table" [class.actions-column-right]="detailActionsColumnPosition() === 'right'" [class.without-thumbnails]="viewMode() === 'details-no-thumbnails'" aria-label="Image details"
       [style.--detail-col-0-delta.px]="detailColumnWidths()[0]"
       [style.--detail-thumb-width.px]="detailThumbnailWidth()"
       [style.--detail-thumb-height.px]="detailThumbnailHeight()"
@@ -44,7 +44,7 @@
       </colgroup>
       <thead>
         <tr class="detail-header detail-header-labels" [class.cache-build-active]="cacheRunActive()">
-          <th class="detail-actions-heading folder-actions-heading" scope="col" [hidden]="detailActionsColumnPosition() !== 'left'" aria-label="Folder actions">
+          <th class="detail-actions-heading folder-actions-heading" scope="col" [class.detail-actions-right]="detailActionsColumnPosition() === 'right'" aria-label="Folder actions">
             <button type="button" class="file-row-menu-trigger detail-row-menu-trigger folder-actions-menu-trigger"
                     [cdkMenuTriggerFor]="folderActionsMenu"
                     aria-label="Folder actions" title="Folder actions">☰</button>
@@ -64,10 +64,12 @@
               </div>
             </ng-template>
           </th>
+          @if (viewMode() === 'details') {
           <th class="thumb-column-heading" scope="col">
             <span>Thumb</span>
             <button type="button" class="column-resizer" role="separator" aria-orientation="vertical" aria-label="Resize thumbnail column" (pointerdown)="startColumnResize($event, 0)" (dblclick)="autofitDetailColumn($event, 0)"></button>
           </th>
+          }
           <th class="detail-column-heading" scope="col" [attr.aria-sort]="detailSortAriaSort('name')">
             <button type="button" (click)="sortDetailBy('name')">@if (detailSortAriaSort('name') !== 'none') {<span class="sort-indicator" aria-hidden="true">{{ detailSortIndicator('name') }}</span>}<span class="sort-label">Name</span></button>
             <button type="button" class="column-resizer" role="separator" aria-orientation="vertical" aria-label="Resize name column" (pointerdown)="startColumnResize($event, 1)" (dblclick)="autofitDetailColumn($event, 1)"></button>
@@ -116,16 +118,15 @@
             <button type="button" (click)="sortDetailBy('path')">@if (detailSortAriaSort('path') !== 'none') {<span class="sort-indicator" aria-hidden="true">{{ detailSortIndicator('path') }}</span>}<span class="sort-label">Path</span></button>
             <button type="button" class="column-resizer" role="separator" aria-orientation="vertical" aria-label="Resize path column" (pointerdown)="startColumnResize($event, 12)" (dblclick)="autofitDetailColumn($event, 12)"></button>
           </th>
-          <th class="detail-actions-heading folder-actions-heading detail-actions-heading-right" scope="col" [hidden]="detailActionsColumnPosition() !== 'right'" aria-label="Folder actions">
-            <button type="button" class="file-row-menu-trigger detail-row-menu-trigger folder-actions-menu-trigger" [cdkMenuTriggerFor]="folderActionsMenu" aria-label="Folder actions" title="Folder actions">☰</button>
-          </th>
         </tr>
         <tr class="detail-header detail-header-statistics" [class.cache-build-active]="cacheRunActive() || !cacheStatsLoaded()">
-          <th class="detail-actions-statistics" scope="col" [hidden]="detailActionsColumnPosition() !== 'left'" aria-label="Folder actions statistics"><span class="column-count" [attr.aria-label]="totalFileCountKnown() ? totalFileCount() + ' image rows' : 'Image row count is being calculated'">{{ totalFileCountKnown() ? formatNumber(totalFileCount()) : '?' }}</span></th>
+          <th class="detail-actions-statistics" scope="col" [class.detail-actions-right]="detailActionsColumnPosition() === 'right'" aria-label="Folder actions statistics"><span class="column-count" [attr.aria-label]="totalFileCountKnown() ? totalFileCount() + ' image rows' : 'Image row count is being calculated'">{{ totalFileCountKnown() ? formatNumber(totalFileCount()) : '?' }}</span></th>
+          @if (viewMode() === 'details') {
           <th class="thumb-statistics" scope="col">
             <small>{{ formatNumber(dimensions().width) }} × {{ formatNumber(dimensions().height) }}</small>
             <small class="thumbnail-resolution-percent">{{ thumbnailResolutionPercent() }}%</small>
           </th>
+          }
           <th scope="col" class="name-filter-header">@if (nameFilterActive()) {<small class="column-count" [class.incomplete]="!totalFileCountKnown() || unfilteredFileCount() === null">{{ nameFilterCountLabel() }}</small>}</th>
           <th scope="col"><small class="column-summary"><span>Min: {{ detailSummary().date[0] }}</span><span>Max: {{ detailSummary().date[1] }}</span></small></th>
           <th scope="col">
@@ -148,14 +149,13 @@
             }
           </th>
           <th scope="col"></th>
-          <th class="detail-actions-statistics" scope="col" [hidden]="detailActionsColumnPosition() !== 'right'" aria-label="Folder actions statistics"><span class="column-count" [attr.aria-label]="totalFileCountKnown() ? totalFileCount() + ' image rows' : 'Image row count is being calculated'">{{ totalFileCountKnown() ? formatNumber(totalFileCount()) : '?' }}</span></th>
         </tr>
       </thead>
       <tbody class="images details-list" [class.without-thumbnails]="viewMode() === 'details-no-thumbnails'">
         @if (imageList === null || imageList.length === 0) {
-          <tr class="detail-empty-state"><td colspan="14">{{ includeFilesRecursive() ? 'No files found in this folder and subfolders.' : 'No files found in this folder.' }}</td></tr>
+          <tr class="detail-empty-state"><td [attr.colspan]="viewMode() === 'details-no-thumbnails' ? 13 : 14">{{ includeFilesRecursive() ? 'No files found in this folder and subfolders.' : 'No files found in this folder.' }}</td></tr>
         } @else if (detailVirtualTopSpacer() > 0) {
-          <tr class="detail-virtual-spacer" aria-hidden="true" [style.height.px]="detailVirtualTopSpacer()"><td colspan="14"></td></tr>
+          <tr class="detail-virtual-spacer" aria-hidden="true" [style.height.px]="detailVirtualTopSpacer()"><td [attr.colspan]="viewMode() === 'details-no-thumbnails' ? 13 : 14"></td></tr>
         }
         @for (image of visibleDetailImages(); track image.path; let rowIndex = $index) {
           <tr app-thumbnail class="detail-virtual-row" [attr.data-image-path]="image.path" [class.selected-image]="activeSelectionPath() === image.path" [class.detail-virtual-even]="(windowStart() + detailVirtualStart() + rowIndex) % 2 === 1" [class.detail-virtual-odd]="(windowStart() + detailVirtualStart() + rowIndex) % 2 === 0" [class.detail-filter-active]="nameFilterActive()" [class.detail-alternate-rows]="detailPreferenceValues().alternateRows" [class.detail-progress-date-disabled]="!detailPreferenceValues().dateProgressEnabled" [class.detail-progress-gps-date-disabled]="!detailPreferenceValues().gpsDateProgressEnabled" [class.detail-progress-dimensions-disabled]="!detailPreferenceValues().dimensionsProgressEnabled" [class.detail-progress-size-disabled]="!detailPreferenceValues().sizeProgressEnabled" [image]="image" [viewMode]="viewMode()" [actionsColumnPosition]="detailActionsColumnPosition()"
