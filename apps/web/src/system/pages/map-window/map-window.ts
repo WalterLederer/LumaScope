@@ -2689,7 +2689,7 @@ export class MapWindow implements OnInit, OnDestroy {
     void this.searchOfflineAddresses();
   };
   private persistOfflineAddressSearchQuery(query: string): void {
-    const normalized = query.trim().replace(/\\s+/g, ' ');
+    const normalized = query.trim().replace(/\s+/g, ' ');
     if (!normalized) return;
     const history = [normalized, ...this.offlineAddressSearchHistory().filter(item => item.toLocaleLowerCase() !== normalized.toLocaleLowerCase())].slice(0, 15);
     this.offlineAddressSearchHistory.set(history);
