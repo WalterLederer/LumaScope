@@ -1442,3 +1442,10 @@ app-map-window .location-reverse-geocoding .fix-location-position-table tr.fix-l
 .map-window .slider-setting-box.label-opacity-surface-box {
   background: rgb(167 139 250 / 5%);
 }
+
+    .location-tab .offline-address-results table{width:100%;table-layout:auto}
+    .location-tab .offline-address-results .offline-address-result-name{width:1%;white-space:nowrap}
+    .location-tab .offline-address-results .offline-address-result-fill{width:100%;min-width:0;padding:0;border:0;background:transparent}
+    .location-reverse-geocoding .reverse-geocode-values-table{width:100%;table-layout:auto}
+    .location-reverse-geocoding .reverse-geocode-values-table .reverse-geocode-location-column{width:1%;white-space:nowrap}
+    .location-reverse-geocoding .reverse-geocode-values-table .reverse-geocode-fill{width:100%;min-width:0;padding:0;border:0;background:transparent}
