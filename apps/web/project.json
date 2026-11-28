@@ -12,6 +12,9 @@
         "{options.outputPath}"
       ],
       "options": {
+        "allowedCommonJsDependencies": [
+          "tesseract.js"
+        ],
         "outputPath": {
           "base": "dist/apps/web",
           "browser": ""
