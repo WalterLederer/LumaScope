@@ -2476,7 +2476,7 @@ export class MapWindow implements OnInit, OnDestroy {
   };
 
   protected readonly goToCrosshairCoordinates = (): void => {
-    const values = this.crosshairCoordinateInput().trim().split(/[,;\\s]+/).filter(Boolean);
+    const values = this.crosshairCoordinateInput().trim().split(/[,;\s]+/).filter(Boolean);
     if (values.length !== 2) {
       this.crosshairCoordinateError.set('Enter latitude and longitude separated by a comma.');
       return;
