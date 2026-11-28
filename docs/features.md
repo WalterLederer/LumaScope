@@ -180,13 +180,19 @@ The map workspace can combine online and offline sources.
 
 - Online XYZ tile sources rendered through MapLibre.
 - MBTiles databases for offline raster or vector tiles.
-- OsmAnd OBF vector maps through the native OsmAnd renderer.
+- OsmAnd OBF vector maps through two native OsmAnd Core paths: the standard tile renderer and the separate persistent **OsmAnd Atlas** renderer.
 - Mapsforge MAP vector maps through the Java Mapsforge renderer.
 - External Mapsforge XML render themes.
 - External OsmAnd resources and rendering styles.
 - SQLite hillshade databases for shaded-relief overlays.
 - Offline map and hillshade file management through the Offline Files settings.
 - Automatic discovery of supported maps, hillshade databases, Valhalla JSON configurations, OsmAnd resources and Mapsforge themes from an extracted resource-package folder. Region folder names are not fixed; existing resource paths are confirmed before replacement.
+
+### OsmAnd Core rendering and address search
+
+LumaScope keeps the standard OBF tile renderer and **OsmAnd Atlas** as separate rendering paths. Atlas runs in a persistent native helper process and supplies RGBA frames sized for the map viewport; the standard renderer continues to supply regular OBF map tiles. A separate native search helper queries OsmAnd Core AddressIndex data for offline address search. The SDK integration preserves AddressIndex tag/name attributes in street groups so address matches can include the available address details.
+
+The native helper build validates that the selected OsmAnd Core checkout contains this AddressIndex attribute support. It also applies a focused Atlas OpenGL framebuffer patch so the clear alpha can be controlled through `OSMAND_ATLAS_TRANSPARENT_BACKGROUND`; this is used for transparent Atlas frames and does not change the default opaque rendering behavior.
 
 The **Geocoding offline (Address search, Location name -> Position)** section in the Location controls searches all enabled, available OsmAnd OBF files and displays the matching addresses as a selectable result list. Selecting a result moves the map to that location; the search does not automatically jump to the first match. In the map **View** controls, **Optimize OBF selection by bounds** controls which enabled OBF files are supplied to the OsmAnd renderers: when enabled, LumaScope selects files whose geographic bounds and zoom-level coverage match the current viewport, while retaining applicable world basemaps. When disabled, every enabled, available OBF file is supplied, restoring the previous all-enabled-files behavior. The setting is saved between sessions and applies to both OsmAnd and OsmAnd Atlas. Renderer-specific resources and themes affect available labels, symbols and map appearance. The **Show map bounds** option in the View controls outlines the geographic extents of enabled MBTiles and OsmAnd OBF maps (including OsmAnd Atlas) when valid bounds metadata is available. The overlay is visible only at zoom level 10 or lower. It is unavailable for online XYZ sources, Mapsforge MAP files and hillshade databases. The OfflineFiles list combines offline map files, hillshade databases and the supporting resource folders in one table. Resource rows use dedicated types for **Valhalla (offline routing)**, **OsmAnd resources (rendering)** and **Mapsforge XML theme**. Their folder paths and recursive file sizes are shown alongside the map files. See [Supported map formats](map-formats.md) and the [Offline resource package format](resource-package-format.md).
 
