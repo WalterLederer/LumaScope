@@ -3170,5 +3170,8 @@
 .image-controls-sidebar.ocr-tab-active > .image-ocr-viewer { flex:1 1 auto; min-height:0; }
 .image-ocr-viewer { display:flex; flex:1 1 auto; flex-direction:column; gap:8px; min-height:0; padding:8px; overflow:hidden; }
 .image-ocr-toolbar { display:flex; align-items:center; flex-wrap:wrap; gap:8px; min-width:0; }
+.image-ocr-toolbar > span { order:1; margin-right:auto; }
+.image-ocr-toolbar > .image-ocr-button { order:2; margin-left:auto; background:rgb(190 55 55 / 22%); border-color:rgb(205 75 75 / 70%); }
+.image-ocr-toolbar > .image-ocr-button:hover:not(:disabled) { background:rgb(205 65 65 / 34%); border-color:rgb(220 90 90 / 85%); }
 .image-ocr-toolbar > span { min-width:0; overflow-wrap:anywhere; font-size:.82em; opacity:.8; }
 .image-ocr-text { flex:1 1 auto; width:100%; min-height:120px; resize:vertical; box-sizing:border-box; padding:8px; color:inherit; background:rgb(128 128 128 / 8%); border:1px solid rgb(128 128 128 / 35%); border-radius:4px; font:.86em/1.45 Consolas,'Courier New',monospace; white-space:pre-wrap; }
