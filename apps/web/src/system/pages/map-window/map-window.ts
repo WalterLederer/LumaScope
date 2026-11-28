@@ -1633,6 +1633,7 @@ export class MapWindow implements OnInit, OnDestroy {
   protected readonly offlineAddressQuery = signal('');
   protected readonly offlineAddressSearchHistory = signal<string[]>([]);
   protected readonly offlineAddressHistoryOpen = signal(false);
+  protected readonly offlineAddressHistoryActiveIndex = signal(-1);
   protected readonly filteredOfflineAddressSearchHistory = computed(() => {
     const query = this.offlineAddressQuery().trim().toLocaleLowerCase();
     return this.offlineAddressSearchHistory().filter(item => !query || item.toLocaleLowerCase().startsWith(query));
@@ -2676,15 +2677,47 @@ export class MapWindow implements OnInit, OnDestroy {
     try { await navigator.clipboard.writeText(formatSystemGpsCoordinates(latitude, longitude)); }
     catch (error) { console.error('Failed to copy GPS coordinates', error); }
   };
-  protected readonly showOfflineAddressHistory = (): void => this.offlineAddressHistoryOpen.set(true);
-  protected readonly hideOfflineAddressHistory = (): void => this.offlineAddressHistoryOpen.set(false);
+  protected readonly showOfflineAddressHistory = (): void => {
+    this.offlineAddressHistoryActiveIndex.set(-1);
+    this.offlineAddressHistoryOpen.set(true);
+  };
+  protected readonly hideOfflineAddressHistory = (): void => {
+    this.offlineAddressHistoryOpen.set(false);
+    this.offlineAddressHistoryActiveIndex.set(-1);
+  };
   protected readonly updateOfflineAddressQuery = (value: string): void => {
     this.offlineAddressQuery.set(value);
+    this.offlineAddressHistoryActiveIndex.set(-1);
     this.offlineAddressHistoryOpen.set(true);
+  };
+  protected readonly handleOfflineAddressHistoryKeydown = (event: KeyboardEvent): void => {
+    const suggestions = this.filteredOfflineAddressSearchHistory();
+    if (event.key === 'Escape') {
+      this.hideOfflineAddressHistory();
+      return;
+    }
+    if (!suggestions.length) return;
+    if (event.key === 'ArrowDown') {
+      event.preventDefault();
+      this.offlineAddressHistoryOpen.set(true);
+      this.offlineAddressHistoryActiveIndex.update(index => (index + 1) % suggestions.length);
+      return;
+    }
+    if (event.key === 'ArrowUp') {
+      event.preventDefault();
+      this.offlineAddressHistoryOpen.set(true);
+      this.offlineAddressHistoryActiveIndex.update(index => index <= 0 ? suggestions.length - 1 : index - 1);
+      return;
+    }
+    if (event.key === 'Enter' && this.offlineAddressHistoryOpen() && this.offlineAddressHistoryActiveIndex() >= 0) {
+      event.preventDefault();
+      const query = suggestions[this.offlineAddressHistoryActiveIndex()];
+      if (query) this.selectOfflineAddressHistory(query);
+    }
   };
   protected readonly selectOfflineAddressHistory = (query: string): void => {
     this.offlineAddressQuery.set(query);
-    this.offlineAddressHistoryOpen.set(false);
+    this.hideOfflineAddressHistory();
     void this.searchOfflineAddresses();
   };
   private persistOfflineAddressSearchQuery(query: string): void {
