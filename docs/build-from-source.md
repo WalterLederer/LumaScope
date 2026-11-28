@@ -15,7 +15,7 @@ The production build combines several independently compiled components:
 | Component | Source | Build system | Output / purpose |
 | --- | --- | --- | --- |
 | LumaScope renderer and desktop app | `apps/`, `libs/` | Nx, Angular, Electron | Main application |
-| OsmAnd native SDK integration | Upstream OsmAnd Core sources in local `vendor/osmand/`, plus `tools/osmand_render_helper_native/` | CMake, Qt 6, MinGW | OBF map renderer and Atlas helper executables |
+| OsmAnd native SDK integration | Upstream OsmAnd Core sources in the separate local `OsmAnd-SDK` checkout, plus `tools/osmand_render_helper_native/` | CMake, Qt 6, MinGW | OBF tile renderer, persistent Atlas renderer and offline address-search helper |
 | Valhalla routing engine | Separate local Valhalla checkout | CMake, Visual Studio, vcpkg | Valhalla libraries and routing helper |
 | Mapsforge renderer | `tools/mapsforge-renderer/` | Maven, Java | Self-contained Java renderer JAR |
 | JPEG XR WIC encoder | `tools/jxr-wic-prototype/` | CMake, MSVC | Windows FP16-to-JPEG-XR encoder |
@@ -73,14 +73,19 @@ vendor/
 
 Both `core/CMakeLists.txt` and `core-legacy/CMakeLists.txt` must exist. The source is not compiled from a Java OsmAnd SDK artifact: LumaScope links against the native **OsmAnd Core** C++ libraries.
 
-The repository's helper implementation is in `tools/osmand_render_helper_native/`. Its top-level CMake project includes the upstream OsmAnd build utilities and core CMake files, configures system Qt, and builds these targets:
+The repository's helper implementation is in `tools/osmand_render_helper_native/`.
 
-- `osmand_render_helper` — command-line OBF tile renderer.
-- `osmand_atlas_render_helper` — persistent Atlas rendering process used by the map window.
+The CMake integration also validates the OsmAnd Core revision before building. `StreetGroup.h` must expose the `attributes` map, and `ObfAddressSectionReader_P.cpp` must parse and copy AddressIndex tag/name attributes into each street group. This is required by LumaScope's offline address-search results; the build fails early when the selected SDK checkout lacks that support. The integration does not silently patch these AddressIndex files during configuration.
+
+For Atlas rendering, CMake applies a narrowly scoped compatibility patch to `core/src/Map/OpenGL/AtlasMapRenderer_OpenGL.cpp`: the framebuffer clear alpha is controlled by the `OSMAND_ATLAS_TRANSPARENT_BACKGROUND` environment variable. This allows transparent Atlas frames where required without changing the normal opaque background behavior. The change is applied to the local SDK source tree during CMake configuration; keep the SDK checkout under version control and review its working-tree status when updating the SDK. Its top-level CMake project includes the upstream OsmAnd build utilities and core CMake files, configures system Qt, and builds these targets:
+
+- `osmand_render_helper` — OBF tile renderer used by the standard OsmAnd renderer path.
+- `osmand_atlas_render_helper` — persistent OsmAnd Atlas renderer. It keeps the Atlas renderer alive and returns variable-size RGBA frames to the map window.
+- `osmand_search_helper` — native offline address-search process using OsmAnd Core AddressIndex data.
 - `osmand_atlas_frame_poc` — separate framebuffer proof-of-concept executable.
 - `osmand_native_widget` — native widget library used by the experimental native-widget path.
 
-The production package currently stages the command-line renderer and persistent Atlas helper. The proof-of-concept executable and native widget DLL are deliberately excluded from the production staging directory.
+The production package stages the tile renderer, persistent Atlas renderer and address-search helper. The framebuffer proof-of-concept executable and native widget DLL are deliberately excluded from production staging.
 
 ### 3.2 Windows toolchain
 
@@ -113,16 +118,18 @@ pwsh -NoProfile -ExecutionPolicy Bypass -File .\tools\osmand_render_helper_nativ
 
 The script:
 
-1. Verifies Git Bash, Qt, MinGW, CMake and the two OsmAnd source trees.
-2. Adds Git Bash, Qt and MinGW to the process `PATH`.
-3. Configures CMake with the MinGW compiler and the local `vendor/osmand` source tree.
-4. Builds all four targets listed above.
-5. Writes the executables and runtime dependencies to `tools/osmand_render_helper_native/dist/`.
+1. Resolves the separate OsmAnd SDK checkout (by default `%LOCALAPPDATA%\\LumaScope\\OsmAnd-SDK`, with the repository-adjacent checkout as fallback) and records its Git revision in the helper build.
+2. Verifies Git Bash, Qt, MinGW, CMake and the two OsmAnd Core source trees.
+3. Adds Git Bash, Qt and MinGW to the process `PATH`.
+4. Configures CMake with the MinGW compiler and the local `vendor/osmand` source tree.
+5. Builds the five targets listed above.
+6. Writes the executables and runtime dependencies to `tools/osmand_render_helper_native/dist/`.
 
 Expected production helper files include:
 
 - `osmand_render_helper.exe`
 - `osmand_atlas_render_helper.exe`
+- `osmand_search_helper.exe`
 - Qt 6 runtime DLLs
 - MinGW runtime DLLs (`libgcc_s_seh-1.dll`, `libstdc++-6.dll`, `libwinpthread-1.dll`)
 
@@ -142,7 +149,7 @@ This synchronises the required helper executables and runtime DLLs to:
 tools/osmand-runtime/stage/helpers/
 ```
 
-The staging script checks that the Atlas helper accepts the current display-scale argument. An older executable is rejected rather than silently packaged.
+The staging script verifies all three production helper executables. It checks that the Atlas helper accepts the current display-scale argument and its `--obf-metadata` mode, and that the search helper exposes its `--search` mode. An older executable is rejected rather than silently packaged. The stage directory is synchronized incrementally; the proof-of-concept EXE and native widget DLL are excluded.
 
 ### 3.5 OsmAnd resources are data, not SDK binaries
 
