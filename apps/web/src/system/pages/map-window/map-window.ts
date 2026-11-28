@@ -1631,6 +1631,12 @@ export class MapWindow implements OnInit, OnDestroy {
   protected readonly photoGpsCoordinates = signal('Photo GPS position unavailable');
   protected readonly gpsRefreshBusy = signal(false);
   protected readonly offlineAddressQuery = signal('');
+  protected readonly offlineAddressSearchHistory = signal<string[]>([]);
+  protected readonly offlineAddressHistoryOpen = signal(false);
+  protected readonly filteredOfflineAddressSearchHistory = computed(() => {
+    const query = this.offlineAddressQuery().trim().toLocaleLowerCase();
+    return this.offlineAddressSearchHistory().filter(item => !query || item.toLocaleLowerCase().startsWith(query));
+  });
   protected readonly offlineAddressActiveObfFiles = computed(() => this.offlineMaps()
     .filter(map => map.type === 'obf' && map.enabled && map.available && !!map.filePath)
     .map(map => map.filePath)
@@ -1789,6 +1795,7 @@ export class MapWindow implements OnInit, OnDestroy {
     this.configuration.config().pipe(take(1)).subscribe(config => {
       this.gpxActionsColumnPosition.set(config.system.gpxTrackActionsColumnPosition === 'right' ? 'right' : 'left');
       this.offlineActionsColumnPosition.set(config.system.offlineFilesActionsColumnPosition === 'right' ? 'right' : 'left');
+      this.offlineAddressSearchHistory.set((config.system.offlineAddressSearchHistory ?? []).filter(value => typeof value === 'string' && value.trim().length > 0).slice(0, 15));
     });
     const favoriteLocationsSubscription = this.galleryLocations.locations().subscribe(locations => {
       const keys = [...new Set(locations.map(path => path.slice(0, 2).toUpperCase()).filter(key => /^[A-Z]:$/.test(key)))].sort();
@@ -2670,9 +2677,29 @@ export class MapWindow implements OnInit, OnDestroy {
     try { await navigator.clipboard.writeText(formatSystemGpsCoordinates(latitude, longitude)); }
     catch (error) { console.error('Failed to copy GPS coordinates', error); }
   };
+  protected readonly showOfflineAddressHistory = (): void => this.offlineAddressHistoryOpen.set(true);
+  protected readonly hideOfflineAddressHistory = (): void => this.offlineAddressHistoryOpen.set(false);
+  protected readonly updateOfflineAddressQuery = (value: string): void => {
+    this.offlineAddressQuery.set(value);
+    this.offlineAddressHistoryOpen.set(true);
+  };
+  protected readonly selectOfflineAddressHistory = (query: string): void => {
+    this.offlineAddressQuery.set(query);
+    this.offlineAddressHistoryOpen.set(false);
+    void this.searchOfflineAddresses();
+  };
+  private persistOfflineAddressSearchQuery(query: string): void {
+    const normalized = query.trim().replace(/\\s+/g, ' ');
+    if (!normalized) return;
+    const history = [normalized, ...this.offlineAddressSearchHistory().filter(item => item.toLocaleLowerCase() !== normalized.toLocaleLowerCase())].slice(0, 15);
+    this.offlineAddressSearchHistory.set(history);
+    this.configuration.updateSystemConfig({ offlineAddressSearchHistory: history });
+  }
   protected readonly searchOfflineAddresses = async (): Promise<void> => {
     const query = this.offlineAddressQuery().trim();
     if (query.length < 2 || !this.desktop || this.offlineAddressSearchBusy()) return;
+    this.offlineAddressHistoryOpen.set(false);
+    this.persistOfflineAddressSearchQuery(query);
     this.offlineAddressSearchBusy.set(true);
     this.offlineAddressSearchError.set('');
     this.offlineAddressSearchResults.set([]);
