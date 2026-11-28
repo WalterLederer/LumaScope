@@ -310,7 +310,13 @@ export class ValhallaManager {
     const available = response.available === true || response.available === 'true';
     return {
       available,
-      admin_areas: Array.isArray(response.admin_areas) ? response.admin_areas : []
+      // Boost.PropertyTree writes JSON scalar values as strings. Normalize
+      // admin_level here so callers can safely compare it as a number.
+      admin_areas: Array.isArray(response.admin_areas)
+        ? response.admin_areas
+          .map(area => ({ ...area, admin_level: Number(area.admin_level) }))
+          .filter(area => Number.isFinite(area.admin_level))
+        : []
     };
   }
 
