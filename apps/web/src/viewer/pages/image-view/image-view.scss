@@ -3171,8 +3171,8 @@
 .image-ocr-viewer { display:flex; flex:1 1 auto; flex-direction:column; gap:8px; min-height:0; padding:8px; overflow:hidden; }
 .image-ocr-toolbar { display:flex; align-items:center; flex-wrap:wrap; gap:8px; min-width:0; }
 .image-ocr-toolbar > span { order:1; margin-right:auto; }
-.image-controls-sidebar .image-ocr-toolbar > .image-ocr-button { order:2; margin-left:auto; width:auto; min-width:84px; min-height:30px; padding:5px 8px; display:inline-flex; align-items:center; justify-content:center; gap:5px; color:inherit; background:rgb(190 55 55 / 28%); border:1px solid rgb(205 75 75 / 85%); border-radius:4px; font:inherit; font-size:11px; }
-.image-controls-sidebar .image-ocr-toolbar > .image-ocr-button:hover:not(:disabled) { background:rgb(205 65 65 / 42%); border-color:rgb(220 90 90 / 95%); }
+.image-controls-sidebar .image-ocr-toolbar > button.image-database-refresh-button.image-ocr-button { order:2; margin-left:auto; flex:0 0 96px; width:96px; min-width:96px; max-width:96px; height:32px; min-height:32px; box-sizing:border-box; padding:5px 8px; display:inline-flex; align-items:center; justify-content:center; gap:5px; color:inherit; background-color:rgba(190, 55, 55, 0.62) !important; border:1px solid rgba(235, 90, 90, 0.98) !important; border-radius:4px; font:inherit; font-size:11px; line-height:1; }
+.image-controls-sidebar .image-ocr-toolbar > button.image-database-refresh-button.image-ocr-button:hover:not(:disabled) { background-color:rgba(205, 65, 65, 0.82) !important; border-color:rgba(255, 110, 110, 1) !important; }
 .ocr-button-icon { display:inline-block; flex:0 0 14px; width:14px; height:14px; vertical-align:middle; }
 .image-ocr-toolbar > span { min-width:0; overflow-wrap:anywhere; font-size:.82em; opacity:.8; }
 .image-ocr-text { flex:1 1 auto; width:100%; min-height:120px; resize:vertical; box-sizing:border-box; padding:8px; color:inherit; background:rgb(128 128 128 / 8%); border:1px solid rgb(128 128 128 / 35%); border-radius:4px; font:.86em/1.45 Consolas,'Courier New',monospace; white-space:pre-wrap; }
