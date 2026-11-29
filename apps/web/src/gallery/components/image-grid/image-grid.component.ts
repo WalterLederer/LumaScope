@@ -61,7 +61,6 @@ export class ImageGridComponent {
   readonly images = input.required<FileInfo[] | null>();
 
   readonly selectedImagePath = input<string | null>(null);
-  readonly preferredSelectionPath = input<string | null>(null);
 
   readonly selectedLocation = input.required<string | null>();
 
