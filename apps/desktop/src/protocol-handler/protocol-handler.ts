@@ -337,25 +337,6 @@ const thumb = async (params: URLSearchParams, signal?: AbortSignal): Promise<Glo
       return notFound();
     }
 
-    // Small Chromium-native images can be displayed directly. Avoid creating a
-    // redundant thumbnail derivative when the longest source edge is <= 1024 px.
-    if (!isOhsp && await canStreamOriginalThumbnail(fileName, thumbManager)) {
-      if (signal?.aborted) return notFound();
-      await persistMissingPhotoDimensions().catch(error =>
-        console.warn('[Thumbnail] Could not persist source dimensions:', fileName, error)
-      );
-      if (params.get('status') === '1') {
-        return new Response(JSON.stringify({ cached: true, direct: true }), {
-          headers: {
-            'Content-Type': 'application/json',
-            'Access-Control-Allow-Origin': '*',
-            'Cache-Control': 'no-store'
-          }
-        });
-      }
-      return streamFile(fileName);
-    }
-
     // OHSP has one canonical Ultra HDR derivative. Gallery previews stream the
     // same full-size JPEG instead of creating a second, reduced thumbnail file.
     if (isOhsp) {
@@ -421,6 +402,18 @@ const thumb = async (params: URLSearchParams, signal?: AbortSignal): Promise<Glo
           'Cache-Control': 'no-store'
         }
       });
+    }
+
+    // Only the actual image request needs to inspect source dimensions to decide
+    // whether Chromium can stream the original file directly. Keeping that
+    // decoder probe out of the status-only request prevents an 8-second
+    // preflight timeout while many thumbnails are being requested together.
+    if (!isOhsp && await canStreamOriginalThumbnail(fileName, thumbManager)) {
+      if (signal?.aborted) return notFound();
+      await persistMissingPhotoDimensions().catch(error =>
+        console.warn('[Thumbnail] Could not persist source dimensions:', fileName, error)
+      );
+      return streamFile(fileName);
     }
 
     const result = await cacheManager.get(
