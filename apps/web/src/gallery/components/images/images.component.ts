@@ -212,7 +212,7 @@ export class ImagesComponent {
           folder, false, true, 'name', 'asc', offset, 500, '', 'ImagesComponent.refreshCurrentDirectory'
         );
         images.push(...page.files.filter(file =>
-          supportedFileExtensions.includes(file.ext.toLowerCase().replace(/^\\./, ''))
+          supportedFileExtensions.includes(file.ext.toLowerCase().replace(/^\./, ''))
         ));
         this.cacheRunProgress.set({ completed: Math.min(scan.files, offset + page.files.length), total: scan.files });
         if (page.files.length < 500) break;
@@ -233,7 +233,9 @@ export class ImagesComponent {
         const statusByPath = new Map(statuses.map(status => [status.sourceName, status]));
         missingGpsImages.push(...batch.filter(image => {
           const status = statusByPath.get(image.path);
-          return !status || status.latitude === null || status.longitude === null;
+          return !status || (
+            status.latitude === null && status.longitude === null && status.gpsTimestamp === null
+          );
         }));
       }
 
@@ -260,11 +262,8 @@ export class ImagesComponent {
       };
       await Promise.all(Array.from({ length: Math.min(8, missingGpsImages.length) }, () => gpsWorker()));
 
-      if (!controller.signal.aborted && this.folderPath()?.trim() === folder) {
-        this.galleryState.navigateTo(folder, false, true).subscribe({
-          error: error => console.error('Failed to refresh current gallery directory', folder, error)
-        });
-      }
+      // scanGalleryDirectory emits the gallery-files-changed notification;
+      // GalleryState coalesces it into the single current-directory refresh.
       if (!scan.complete) {
         console.warn('Current gallery directory scan was incomplete; stale database records were preserved:', folder);
       }
