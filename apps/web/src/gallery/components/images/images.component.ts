@@ -322,7 +322,6 @@ export class ImagesComponent {
   readonly detailScrollTop = input(0);
   readonly detailViewportHeight = input(1200);
   readonly detailHeaderHeight = input(0);
-  readonly detailTableTop = input(0);
   readonly windowStart = input(0);
   readonly totalFileCount = input(0);
   readonly totalFileCountKnown = input(false);
@@ -576,7 +575,7 @@ export class ImagesComponent {
     // The scroll position is relative to the wrapper, while the virtual rows
     // start below the gallery controls and sticky table header.
     const bodyOffset = Math.max(0,
-      this.detailScrollTop() - this.detailTableTop() - this.detailHeaderHeight()
+      this.detailScrollTop() - this.detailHeaderHeight()
     );
     const globalRequested = Math.max(0, Math.floor(bodyOffset / this.detailVirtualRowHeight()) - this.detailVirtualOverscan);
     const localRequested = Math.max(0, globalRequested - this.windowStart());
