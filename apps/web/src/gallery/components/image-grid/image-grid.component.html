@@ -147,8 +147,8 @@
       <span>Location <strong class="status-count" [class.incomplete]="cacheStatsLoaded() && cacheStats().location < cacheStats().total">{{ cacheStatsLoaded() ? formatNumber(cacheStats().location) : '?' }}</strong></span>
     </div>
     <ui-text [title]="hoverStatusText()">{{ hoverStatusText() }}</ui-text>
+    <aside class="status-dimensions-slot"><ui-text [title]="hoverDimensionsText()">{{ hoverDimensionsText() }}</ui-text></aside>
   </ui-toolbar>
-  <div class="status-dimensions-slot"><ui-text [title]="hoverDimensionsText()">{{ hoverDimensionsText() }}</ui-text></div>
 </div>
 
 <ng-template #viewModeMenu>
