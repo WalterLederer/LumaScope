@@ -1296,17 +1296,12 @@ export class ImageView {
     if (this.gallerySelectionRestorePending()) {
       const restoredPath = this.galleryActiveSelectionPath();
       const normalize = (value: string | null): string => (value ?? '').replace(/\\\\/g, '/').toLocaleLowerCase();
-      const restoredPathIsInCurrentList = Boolean(restoredPath)
-        && currentImages.some(image => normalize(image.path) === normalize(restoredPath));
       if (path && normalize(path) === normalize(restoredPath)) {
         this.gallerySelectionRestorePending.set(false);
-      } else if (restoredPathIsInCurrentList || currentImages.length === 0) {
-        // Ignore the grid's initial default-row emission until it applies the
-        // saved selection. A real user click after restoration is accepted.
-        return;
       } else {
-        // The saved file is no longer in this folder/list; accept the grid's fallback.
-        this.gallerySelectionRestorePending.set(false);
+        // Wait for the saved file's absolute gallery page to load. This also
+        // prevents the initial first-row emission from overwriting the setting.
+        return;
       }
     }
     this.galleryActiveSelectionPath.set(path);
@@ -2680,6 +2675,28 @@ export class ImageView {
       this.galleryActiveSelectionPath.set(restoredPath);
       this.gallerySelectionRestorePending.set(Boolean(restoredPath));
       this.gallerySelectionPersistenceReady.set(true);
+      if (restoredPath) {
+        void firstValueFrom(this.galleryState.selectedLocation().pipe(
+          filter((location): location is string => Boolean(location)),
+          take(1)
+        )).then(async () => {
+          const position = await this.galleryState.getGalleryFilePosition(restoredPath);
+          if (position > 0) {
+            const windowOffset = Math.floor((position - 1) / 250) * 250;
+            if (windowOffset !== this.galleryState.galleryWindowStart()) {
+              this.galleryState.loadGalleryWindow(windowOffset);
+            }
+            return;
+          }
+          // The saved file is no longer present in the current gallery result.
+          this.gallerySelectionRestorePending.set(false);
+          const fallbackPath = this.galleryDiagnosticImages()[0]?.path ?? null;
+          if (fallbackPath) this.onGalleryActiveSelectionChanged(fallbackPath);
+        }).catch(error => {
+          console.warn('[Browse] Could not restore the previously selected file:', restoredPath, error);
+          this.gallerySelectionRestorePending.set(false);
+        });
+      }
     });
 
     this.selectedImage$
