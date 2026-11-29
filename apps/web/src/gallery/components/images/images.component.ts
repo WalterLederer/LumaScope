@@ -1743,33 +1743,40 @@ export class ImagesComponent {
           return;
         }
 
-        // Thumbnails and Tiles use a row-virtualized grid. scrollIntoView()
-        // cannot help while the selected tile is outside the rendered window,
-        // so first position the scrollport from its global image index.
+        // Keep the selected tile visible, but do not move it when it is
+        // already inside the viewport. Scrolling is only a correction when
+        // the target row would otherwise be clipped.
         const localIndex = images.findIndex(image => image.path === selectedPath);
         if (localIndex < 0) return;
         const globalIndex = windowStart + localIndex;
-        const targetRow = Math.floor(globalIndex / Math.max(1, columns));
-        viewport.scrollTop = targetRow * Math.max(1, rowHeight);
+        const targetTop = Math.floor(globalIndex / Math.max(1, columns)) * Math.max(1, rowHeight);
+        const targetBottom = targetTop + Math.max(1, rowHeight);
+        const visibleTop = viewport.scrollTop;
+        const visibleBottom = visibleTop + viewport.clientHeight;
+        if (targetTop < visibleTop) {
+          viewport.scrollTop = targetTop;
+        } else if (targetBottom > visibleBottom) {
+          viewport.scrollTop = targetBottom - viewport.clientHeight;
+        }
 
-        // Scrolling updates the virtual slice asynchronously. Retry briefly
-        // until Angular has rendered the selected tile, then align its top
-        // edge with the visible scrollport.
+        // Use actual tile bounds for padding and row gaps. A visible tile is
+        // never aligned to the top of the scrollport.
         const win = viewport.ownerDocument.defaultView;
         if (!win) return;
-        let attempts = 0;
         const alignRenderedTile = (): void => {
           if (!viewport.isConnected || viewport.clientHeight <= 0 ||
               this.selectedImagePath() !== selectedPath || this.viewMode() !== mode) return;
           const tile = rendered();
-          if (tile) {
-            const delta = tile.getBoundingClientRect().top - viewport.getBoundingClientRect().top;
-            if (Math.abs(delta) > 1) viewport.scrollTop += delta;
-            return;
+          if (!tile) return;
+          const viewportRect = viewport.getBoundingClientRect();
+          const tileRect = tile.getBoundingClientRect();
+          if (tileRect.top < viewportRect.top) {
+            viewport.scrollTop -= viewportRect.top - tileRect.top;
+          } else if (tileRect.bottom > viewportRect.bottom) {
+            viewport.scrollTop += tileRect.bottom - viewportRect.bottom;
           }
-          if (++attempts < 8) win.requestAnimationFrame(alignRenderedTile);
         };
-        win.requestAnimationFrame(() => win.requestAnimationFrame(alignRenderedTile));
+        win.requestAnimationFrame(alignRenderedTile);
       }, { injector: this.injector });
     });
 
@@ -1897,12 +1904,6 @@ export class ImagesComponent {
       queueMicrotask(() => {
         this.setupObserver();
       });
-    });
-
-    effect(() => {
-      const path = this.selectedImagePath();
-      const images = this.displayedImages();
-      this.selectedImagePathChanged.emit(path && images.some(image => image.path === path) ? path : null);
     });
 
     effect(() => {
