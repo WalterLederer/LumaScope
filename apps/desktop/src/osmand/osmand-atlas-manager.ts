@@ -81,7 +81,10 @@ function getAtlasPixelDiagnostics(pixels: Buffer, tileSize = ATLAS_TILE_SIZE): {
     if (unique.size <= 4096) unique.add((red << 16) | (green << 8) | blue);
     const rgbaKey = ((red << 24) | (green << 16) | (blue << 8) | alpha) >>> 0;
     if (uniqueRgba.size <= 4096) uniqueRgba.add(rgbaKey);
-    colorCounts.set(rgbaKey, (colorCounts.get(rgbaKey) ?? 0) + 1);
+    // Large 1024px tiles can contain over a million distinct pixels. Keep
+    // diagnostic memory bounded while retaining a useful dominant-color sample.
+    if (colorCounts.has(rgbaKey)) colorCounts.set(rgbaKey, colorCounts.get(rgbaKey)! + 1);
+    else if (colorCounts.size < 4096) colorCounts.set(rgbaKey, 1);
   }
 
   const dominantRgba = [...colorCounts.entries()]
