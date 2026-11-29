@@ -1886,12 +1886,11 @@ export class ImagesComponent {
       }
       // Apply a restored path once when it arrives from the persisted config.
       // Later user selections must not be overridden by the unchanged input.
-      if (preferredPath && preferredPath !== this.lastAppliedPreferredSelectionPath()) {
+      if (preferredPath && preferredPath !== this.lastAppliedPreferredSelectionPath()
+        && images.some(image => image.path === preferredPath)) {
         this.lastAppliedPreferredSelectionPath.set(preferredPath);
-        if (images.some(image => image.path === preferredPath)) {
-          this.activeSelectionPath.set(preferredPath);
-          return;
-        }
+        this.activeSelectionPath.set(preferredPath);
+        return;
       }
       if (activePath && images.some(image => image.path === activePath)) return;
       this.activeSelectionPath.set(
