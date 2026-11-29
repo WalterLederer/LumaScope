@@ -13,7 +13,7 @@ import {
   TreeLoadRequest,
   TreeNode,
   VerticalStackComponent, ButtonTooltipDirective} from '@light-matter/ui';
-import { defaultThumbnailSize, Desktop, FileInfo, SortDirection, SortType } from 'internal-api';
+import { defaultThumbnailSize, Desktop, FileInfo, SortDirection, SortType, supportedFileExtensions } from 'internal-api';
 import { combineLatest, map, shareReplay, switchMap, take } from 'rxjs';
 import { ImageGridComponent } from '../../../gallery/components/image-grid/image-grid.component';
 import { GalleryLocations } from '../../../gallery/services/gallery-locations/gallery-locations';
@@ -391,6 +391,16 @@ export class GalleryPage {
     this.galleryState.navigateTo(node.id).subscribe();
 
   protected readonly openImage = (file: FileInfo): void => {
+    const extension = (file.ext ?? '').toLocaleLowerCase().replace(/^\./, '');
+    if (!supportedFileExtensions.includes(extension)) {
+      void this.processManager.openPath(file.path).then(error => {
+        if (error) this.document.defaultView?.alert(error);
+      }).catch(error => {
+        this.document.defaultView?.alert(error instanceof Error ? error.message : String(error));
+      });
+      return;
+    }
+
     this.viewNavigator
       .selectImage(file.path)
       .subscribe(selected => {
