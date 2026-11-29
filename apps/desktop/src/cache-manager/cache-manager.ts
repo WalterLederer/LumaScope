@@ -69,6 +69,8 @@ interface PhotoRow {
   file_name: string;
   file_size: number;
   modified_at: number;
+  width: number | null;
+  height: number | null;
   gps_timestamp: number | null;
   is_hdr: number;
   thumbnail_cache_id: number | null;
@@ -1569,6 +1571,8 @@ export class CacheManager {
         thumbnail_failure_version = CASE WHEN photos.file_size != excluded.file_size OR photos.modified_at != excluded.modified_at THEN NULL ELSE photos.thumbnail_failure_version END,
         fullsize_cache_id = CASE WHEN photos.file_size != excluded.file_size OR photos.modified_at != excluded.modified_at THEN NULL ELSE photos.fullsize_cache_id END,
         fullsize_cache_version = CASE WHEN photos.file_size != excluded.file_size OR photos.modified_at != excluded.modified_at THEN NULL ELSE photos.fullsize_cache_version END,
+        width = CASE WHEN photos.file_size != excluded.file_size OR photos.modified_at != excluded.modified_at THEN NULL ELSE photos.width END,
+        height = CASE WHEN photos.file_size != excluded.file_size OR photos.modified_at != excluded.modified_at THEN NULL ELSE photos.height END,
         latitude = CASE WHEN photos.file_size != excluded.file_size OR photos.modified_at != excluded.modified_at THEN NULL ELSE photos.latitude END,
         longitude = CASE WHEN photos.file_size != excluded.file_size OR photos.modified_at != excluded.modified_at THEN NULL ELSE photos.longitude END,
         altitude_m = CASE WHEN photos.file_size != excluded.file_size OR photos.modified_at != excluded.modified_at THEN NULL ELSE photos.altitude_m END,
@@ -1805,6 +1809,8 @@ export class CacheManager {
         thumbnail_failure_version = CASE WHEN photos.file_size != excluded.file_size OR photos.modified_at != excluded.modified_at THEN NULL ELSE photos.thumbnail_failure_version END,
         fullsize_cache_id = CASE WHEN photos.file_size != excluded.file_size OR photos.modified_at != excluded.modified_at THEN NULL ELSE photos.fullsize_cache_id END,
         fullsize_cache_version = CASE WHEN photos.file_size != excluded.file_size OR photos.modified_at != excluded.modified_at THEN NULL ELSE photos.fullsize_cache_version END,
+        width = CASE WHEN photos.file_size != excluded.file_size OR photos.modified_at != excluded.modified_at THEN NULL ELSE photos.width END,
+        height = CASE WHEN photos.file_size != excluded.file_size OR photos.modified_at != excluded.modified_at THEN NULL ELSE photos.height END,
         latitude = CASE WHEN photos.file_size != excluded.file_size OR photos.modified_at != excluded.modified_at THEN NULL ELSE photos.latitude END,
         longitude = CASE WHEN photos.file_size != excluded.file_size OR photos.modified_at != excluded.modified_at THEN NULL ELSE photos.longitude END,
         altitude_m = CASE WHEN photos.file_size != excluded.file_size OR photos.modified_at != excluded.modified_at THEN NULL ELSE photos.altitude_m END,
@@ -2788,6 +2794,26 @@ export class CacheManager {
     this.ensurePhoto(sourceName, Number(sourceStats.size), Number(sourceStats.mtimeMs), db);
   };
 
+  @IpcHandler({ name: 'CacheManager.updatePhotoDimensions' })
+  readonly updatePhotoDimensions = async (
+    _event: IpcMainInvokeEvent,
+    sourceName: string,
+    width: number,
+    height: number
+  ): Promise<void> => {
+    if (typeof sourceName !== 'string' || !sourceName.trim()
+      || !Number.isSafeInteger(width) || width <= 0
+      || !Number.isSafeInteger(height) || height <= 0) {
+      throw new Error('A valid image path and positive pixel dimensions are required.');
+    }
+    const db = this.databaseForPath(sourceName);
+    const sourceStats = await stat(sourceName);
+    if (!sourceStats.isFile()) throw new Error('The selected image file is not available.');
+    const row = this.ensurePhoto(sourceName, Number(sourceStats.size), Number(sourceStats.mtimeMs), db);
+    db.prepare('UPDATE photos SET width = COALESCE(width, :width), height = COALESCE(height, :height) WHERE id = :id')
+      .run({ width, height, id: row.id });
+  };
+
   readonly updatePhotoMetadata = async (sourceName: string, isHdr: boolean, gps: Awaited<ReturnType<Exif['readPhotoMetadata']>>): Promise<void> => {
     const db = this.databaseForPath(sourceName);
     const sourceStats = await stat(sourceName);
@@ -3003,6 +3029,8 @@ export class CacheManager {
         thumbnail_failure_version = CASE WHEN photos.file_size != excluded.file_size OR photos.modified_at != excluded.modified_at THEN NULL ELSE photos.thumbnail_failure_version END,
         fullsize_cache_id = CASE WHEN photos.file_size != excluded.file_size OR photos.modified_at != excluded.modified_at THEN NULL ELSE photos.fullsize_cache_id END,
         fullsize_cache_version = CASE WHEN photos.file_size != excluded.file_size OR photos.modified_at != excluded.modified_at THEN NULL ELSE photos.fullsize_cache_version END,
+        width = CASE WHEN photos.file_size != excluded.file_size OR photos.modified_at != excluded.modified_at THEN NULL ELSE photos.width END,
+        height = CASE WHEN photos.file_size != excluded.file_size OR photos.modified_at != excluded.modified_at THEN NULL ELSE photos.height END,
         latitude = CASE WHEN photos.file_size != excluded.file_size OR photos.modified_at != excluded.modified_at THEN NULL ELSE photos.latitude END,
         longitude = CASE WHEN photos.file_size != excluded.file_size OR photos.modified_at != excluded.modified_at THEN NULL ELSE photos.longitude END,
         altitude_m = CASE WHEN photos.file_size != excluded.file_size OR photos.modified_at != excluded.modified_at THEN NULL ELSE photos.altitude_m END,
