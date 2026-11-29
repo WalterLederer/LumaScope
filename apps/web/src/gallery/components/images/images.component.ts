@@ -969,7 +969,8 @@ export class ImagesComponent {
       const baseIndex = currentIndex < 0 ? (delta > 0 ? -1 : 0) : currentIndex;
       const nextIndex = Math.max(0, Math.min(images.length - 1, baseIndex + delta));
       const next = images[nextIndex];
-        queueMicrotask(() => {
+      this.activeSelectionChanged.emit(next.path);
+      queueMicrotask(() => {
         const host = this.elementRef.nativeElement as HTMLElement;
         const elements = host.querySelectorAll<HTMLElement>('[data-image-path]');
         const rendered = Array.from(elements).find(element => element.dataset['imagePath'] === next.path);
@@ -1696,9 +1697,7 @@ export class ImagesComponent {
     });
 
     effect(() => {
-      // The active list selection is independent of the image currently open
-      // in the viewer. Scroll to the restored/user-selected row, not merely
-      // to the opened image (which may still be the first item after startup).
+      // Scroll the persisted selected row into view after its page is rendered.
       const selectedPath = this.selectedImagePath();
       const images = this.images() ?? [];
       if (!selectedPath || !images.some(image => image.path === selectedPath)) return;
