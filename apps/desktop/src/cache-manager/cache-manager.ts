@@ -2699,6 +2699,16 @@ export class CacheManager {
     return result.changes > 0;
   };
 
+  @IpcHandler({ name: 'CacheManager.getPhotoDimensions' })
+  readonly getPhotoDimensions = async (
+    _event: IpcMainInvokeEvent,
+    sourceName: string
+  ): Promise<{ width: number | null; height: number | null } | null> => {
+    if (typeof sourceName !== 'string' || !sourceName.trim()) throw new Error('A valid image path is required.');
+    const row = this.getPhoto(sourceName);
+    return row ? { width: row.width, height: row.height } : null;
+  };
+
   @IpcHandler({ name: 'CacheManager.getPhotoDatabaseRecord' })
   readonly getPhotoDatabaseRecord = async (_event: IpcMainInvokeEvent, sourceName: string): Promise<Record<string, string | number | null> | null> => {
     if (typeof sourceName !== 'string' || !sourceName.trim()) throw new Error('A valid image path is required.');
