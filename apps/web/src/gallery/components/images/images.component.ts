@@ -963,13 +963,18 @@ export class ImagesComponent {
     if (images.length === 0) return;
     const activePath = this.selectedImagePath();
     const currentIndex = activePath ? images.findIndex(image => image.path === activePath) : -1;
-    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+    const isThumbnailGrid = this.viewMode() === 'thumbnails';
+    const isDetails = this.viewMode() === 'details' || this.viewMode() === 'details-no-thumbnails';
+    const arrowDelta = event.key === 'ArrowLeft' ? -1
+      : event.key === 'ArrowRight' ? 1
+      : event.key === 'ArrowUp' ? -(isThumbnailGrid ? Math.max(1, this.thumbnailColumns()) : 1)
+      : event.key === 'ArrowDown' ? (isThumbnailGrid ? Math.max(1, this.thumbnailColumns()) : 1)
+      : 0;
+    if (arrowDelta !== 0) {
       event.preventDefault();
       event.stopPropagation();
-      const verticalStep = this.viewMode() === 'thumbnails' ? Math.max(1, this.thumbnailColumns()) : 1;
-      const delta = event.key === 'ArrowDown' ? verticalStep : -verticalStep;
-      const baseIndex = currentIndex < 0 ? (delta > 0 ? -1 : 0) : currentIndex;
-      const nextIndex = Math.max(0, Math.min(images.length - 1, baseIndex + delta));
+      const baseIndex = currentIndex < 0 ? (arrowDelta > 0 ? -1 : 0) : currentIndex;
+      const nextIndex = Math.max(0, Math.min(images.length - 1, baseIndex + arrowDelta));
       const next = images[nextIndex];
       this.selectedImagePathChanged.emit(next.path);
       queueMicrotask(() => {
@@ -977,20 +982,19 @@ export class ImagesComponent {
         const elements = host.querySelectorAll<HTMLElement>('[data-image-path]');
         const rendered = Array.from(elements).find(element => element.dataset['imagePath'] === next.path);
         const viewport = host.closest<HTMLElement>('.wrapper');
-        if (viewport && (this.viewMode() === 'details' || this.viewMode() === 'details-no-thumbnails')) {
-          const header = viewport.querySelector<HTMLElement>('.detail-native-table thead');
-          const headerBottom = header?.getBoundingClientRect().bottom ?? viewport.getBoundingClientRect().top;
-          const viewportRect = viewport.getBoundingClientRect();
-          if (rendered) {
-            const rowRect = rendered.getBoundingClientRect();
-            if (rowRect.top < headerBottom) {
-              viewport.scrollTop -= headerBottom - rowRect.top;
-            } else if (rowRect.bottom > viewportRect.bottom) {
-              viewport.scrollTop += rowRect.bottom - viewportRect.bottom;
-            }
-          } else {
-            this.scrollDetailIndexToTop(viewport, nextIndex);
-          }
+        if (!viewport || !rendered) {
+          if (viewport && isDetails) this.scrollDetailIndexToTop(viewport, nextIndex);
+          return;
+        }
+        const itemRect = rendered.getBoundingClientRect();
+        const viewportRect = viewport.getBoundingClientRect();
+        const visibleTop = isDetails
+          ? viewport.querySelector<HTMLElement>('.detail-native-table thead')?.getBoundingClientRect().bottom ?? viewportRect.top
+          : viewportRect.top;
+        if (itemRect.top < visibleTop) {
+          viewport.scrollTop -= visibleTop - itemRect.top;
+        } else if (itemRect.bottom > viewportRect.bottom) {
+          viewport.scrollTop += itemRect.bottom - viewportRect.bottom;
         }
       });
       return;
