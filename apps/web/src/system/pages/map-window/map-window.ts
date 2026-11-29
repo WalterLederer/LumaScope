@@ -309,7 +309,7 @@ export class MapWindow implements OnInit, OnDestroy {
     this.persistLocationUiState({ optimizedObfSelectionEnabled: enabled });
     const renderer = this.offlineRenderer;
     const source = this.mapSource();
-    if (!renderer || (source !== 'osmand' && source !== 'osmand-atlas')) return;
+    if (!renderer || (source !== 'osmand' && !this.isOsmAndAtlasSource(source))) return;
     void this.updateActiveObfMapsForViewport(renderer, source).then(() => {
       renderer.refreshVisibleTiles();
     }).catch(error => console.warn('[OsmAnd] Could not apply OBF selection mode:', error));
@@ -325,7 +325,7 @@ export class MapWindow implements OnInit, OnDestroy {
   }
   private getActiveOfflineMapBounds(): Array<{ bounds: [number, number, number, number]; name: string }> {
     const supportedMapType = this.mapSource() === 'offline' ? 'mbtiles'
-      : this.mapSource() === 'osmand' || this.mapSource() === 'osmand-atlas' ? 'obf' : null;
+      : this.mapSource() === 'osmand' || this.isOsmAndAtlasSource() ? 'obf' : null;
     if (!supportedMapType) return [];
     return this.offlineMaps().flatMap(map => {
       if (map.type !== supportedMapType || !map.enabled || !map.bounds || this.isWorldMapBounds(map)) return [];
@@ -404,12 +404,12 @@ export class MapWindow implements OnInit, OnDestroy {
   }
 
   private isOsmAndAtlasSource(source: string = this.mapSource()): boolean {
-    return source === 'osmand-atlas' || source === 'osmand-atlas-large';
+    return this.isOsmAndAtlasSource(source) || source === 'osmand-atlas-large';
   }
 
   private readonly onOsmAndTileStatus = (event: Event): void => {
     const detail = (event as CustomEvent<{ protocol?: string; status?: string; error?: string; zoom?: number; column?: number; row?: number; totalDurationMs?: number; queueWaitMs?: number }>).detail;
-    const expectedProtocol = this.mapSource() === 'osmand-atlas-large' ? 'osmand-atlas-large' : this.mapSource() === 'osmand-atlas' ? 'osmand-atlas' : this.mapSource() === 'osmand' ? 'osmand' : this.mapSource() === 'mapsforge' ? 'mapsforge' : null;
+    const expectedProtocol = this.mapSource() === 'osmand-atlas-large' ? 'osmand-atlas-large' : this.isOsmAndAtlasSource() ? 'osmand-atlas' : this.mapSource() === 'osmand' ? 'osmand' : this.mapSource() === 'mapsforge' ? 'mapsforge' : null;
     if (detail?.status === 'diagnostic' && (detail.protocol === 'osmand-atlas' || detail.protocol === 'osmand-atlas-large') && detail.error) {
       this.recordMapError('OsmAnd Atlas helper', detail.error);
       return;
@@ -822,7 +822,7 @@ export class MapWindow implements OnInit, OnDestroy {
   protected readonly mapColor = signal<MapColor>(this.readSetting('color', 'original') as MapColor);
   protected readonly mapOpacity = signal(this.readNumber('opacity', 100, 0, 100));
   protected readonly labelOpacity = signal(this.readNumber('labelOpacity', 100, 0, 100));
-  protected readonly labelsVisible = signal(this.mapSource() === 'osmand-atlas' ? true : this.mapSource() === 'osmand' ? false : this.readSetting('labelsVisible', 'true') === 'true');
+  protected readonly labelsVisible = signal(this.isOsmAndAtlasSource() ? true : this.mapSource() === 'osmand' ? false : this.readSetting('labelsVisible', 'true') === 'true');
   protected readonly displayDensityFactor = signal(this.readNumber('displayDensityFactor', this.readNumber('atlasDisplayDensityFactor', window.devicePixelRatio || 1, 1, 3), 1, 3));
   protected readonly overlayOpacity = signal(this.readNumber('overlayOpacity', 100, 0, 100));
   protected readonly mapVisible = signal(this.readSetting('mapVisible', 'true') === 'true');
@@ -2024,7 +2024,7 @@ export class MapWindow implements OnInit, OnDestroy {
           const configuredStyle = typeof osmand?.['renderingStyle'] === 'string'
             ? osmand['renderingStyle'] as string : 'default.render.xml';
           this.osmAndStyle.set(configuredStyle);
-          if (this.mapSource() === 'osmand' || this.mapSource() === 'osmand-atlas') {
+          if (this.mapSource() === 'osmand' || this.isOsmAndAtlasSource()) {
             const styles = await this.desktop!.OsmAndAtlas.getRenderingStyles();
             const selectedStyle = styles.find(style => style.fileName === configuredStyle)
               ?? styles.find(style => style.fileName === 'default.render.xml')
@@ -2066,7 +2066,7 @@ export class MapWindow implements OnInit, OnDestroy {
       this.downloadSources.set(valid);
     }).catch(error => console.error('Could not load download source settings:', error));
     void this.desktop?.OfflineMap.getMaps().then(async maps => {
-      const mapsWithMetadata = this.mapSource() === 'osmand' || this.mapSource() === 'osmand-atlas'
+      const mapsWithMetadata = this.mapSource() === 'osmand' || this.isOsmAndAtlasSource()
         ? await this.enrichObfMetadata(maps) : maps;
       this.offlineMaps.set(mapsWithMetadata);
       this.offlineMapsLoaded.set(true);
@@ -2184,7 +2184,7 @@ export class MapWindow implements OnInit, OnDestroy {
       this.photoAddressComments.set([]);
       this.locationAddress.set('');
       this.bearing.set(typeof location.bearing === 'number' && Number.isFinite(location.bearing) ? location.bearing : null);
-      if (this.mapSource() === 'offline' || this.mapSource() === 'osmand' || this.mapSource() === 'osmand-atlas' || this.mapSource() === 'mapsforge') {
+      if (this.mapSource() === 'offline' || this.mapSource() === 'osmand' || this.isOsmAndAtlasSource() || this.mapSource() === 'mapsforge') {
         // Re-evaluate geographic coverage when the active renderer requires it.
         void this.initialize(nextLatitude!, nextLongitude!);
       } else if (this.offlineRenderer) {
@@ -2254,7 +2254,7 @@ export class MapWindow implements OnInit, OnDestroy {
     this.offlineRenderer?.remove(); this.offlineRenderer = null;
     // Native OsmAnd render helpers are persistent main-process workers. Stop them
     // when their map window goes away so they cannot keep GPU contexts alive.
-    if (this.mapSource() === 'osmand-atlas') {
+    if (this.isOsmAndAtlasSource()) {
       void (async () => {
         try {
           await this.desktop?.OsmAndAtlas.cancelRendering();
@@ -3316,7 +3316,7 @@ export class MapWindow implements OnInit, OnDestroy {
       try { await initialization; } finally { if (this.mapInitialization === initialization) this.mapInitialization = null; }
       return;
     }
-    if (this.mapSource() === 'osmand-atlas') {
+    if (this.isOsmAndAtlasSource()) {
       if (this.offlineRenderer) {
         this.updateCurrentMapLocation(latitude, longitude);
         this.centerMapAt(latitude, longitude);
@@ -3488,7 +3488,7 @@ export class MapWindow implements OnInit, OnDestroy {
   }
 
   private async createOsmAndAtlasMap(latitude: number, longitude: number, generation: number): Promise<void> {
-    if (generation !== this.mapSourceGeneration || this.mapSource() !== 'osmand-atlas') return;
+    if (generation !== this.mapSourceGeneration || !this.isOsmAndAtlasSource()) return;
     this.renderInitStatus.set('Render init …');
     if (!this.desktop) {
       this.renderInitStatus.set('');
@@ -3510,7 +3510,7 @@ export class MapWindow implements OnInit, OnDestroy {
       }
       return;
     }
-    if (generation !== this.mapSourceGeneration || this.mapSource() !== 'osmand-atlas') return;
+    if (generation !== this.mapSourceGeneration || !this.isOsmAndAtlasSource()) return;
     this.mapDisplayNotice.set(!runtime.resourcesAvailable ? 'The OsmAnd resources folder is missing or invalid. Select the extracted resources folder in the Download tab; it must contain rendering_styles/default.render.xml.' : '');
     const missing = [
       !runtime.helperAvailable ? 'render helper: ' + runtime.helperPath : '',
@@ -3524,7 +3524,11 @@ export class MapWindow implements OnInit, OnDestroy {
       return;
     }
 
-    registerOsmAndAtlasTileProtocol(this.desktop, () => this.displayDensityFactor());
+    if (this.mapSource() === 'osmand-atlas-large') {
+      registerOsmAndAtlasLargeTileProtocol(this.desktop, () => this.displayDensityFactor());
+    } else {
+      registerOsmAndAtlasTileProtocol(this.desktop, () => this.displayDensityFactor());
+    }
     registerOsmAndLabelsTileProtocol(this.desktop, () => this.displayDensityFactor());
     const renderer = new OfflineMapRenderer(
       this.mapElement().nativeElement,
@@ -3536,7 +3540,7 @@ export class MapWindow implements OnInit, OnDestroy {
         this.recordMapError('OsmAnd Atlas rendering', message);
         console.error('[OsmAnd Atlas] Tile rendering error:', message);
       },
-      'lumascope', '', 2, 22, undefined, 'shortbread', [], createOsmAndAtlasMapStyle()
+      'lumascope', '', 2, 22, undefined, 'shortbread', [], this.mapSource() === 'osmand-atlas-large' ? createOsmAndAtlasLargeMapStyle() : createOsmAndAtlasMapStyle()
     );
     this.offlineRenderer = renderer;
     window.dispatchEvent(new CustomEvent('lumascope-osmand-tile-visuals', { detail: { enabled: this.renderVisualsEnabled() } }));
@@ -3553,7 +3557,7 @@ export class MapWindow implements OnInit, OnDestroy {
       }
       return;
     }
-    if (generation !== this.mapSourceGeneration || this.mapSource() !== 'osmand-atlas') {
+    if (generation !== this.mapSourceGeneration || !this.isOsmAndAtlasSource()) {
       renderer.remove();
       if (this.offlineRenderer === renderer) this.offlineRenderer = null;
       return;
@@ -3569,7 +3573,7 @@ export class MapWindow implements OnInit, OnDestroy {
     // first fully rendered Atlas viewport still uses the style defaults.
     renderer.map.once('idle', () => {
       if (generation !== this.mapSourceGeneration
-        || this.mapSource() !== 'osmand-atlas'
+        || !this.isOsmAndAtlasSource()
         || this.offlineRenderer !== renderer) return;
       this.applyOpacitySettings();
     });
@@ -3581,7 +3585,7 @@ export class MapWindow implements OnInit, OnDestroy {
       (this.locationVisible() ? this.locationOpacity() / 100 : 0), this.currentMarkerShape()
     );
     renderer.map.jumpTo({ center: [latestLongitude, latestLatitude] });
-    await this.updateActiveObfMapsForViewport(renderer, 'osmand-atlas');
+    await this.updateActiveObfMapsForViewport(renderer, this.mapSource() as 'osmand-atlas' | 'osmand-atlas-large');
     try { renderer.refreshVisibleTiles(); } catch (error) { console.warn('[OsmAnd Atlas] Initial visible-tile refresh failed:', error); }
     this.applyMapColor();
     this.applyMapOpacity();
@@ -3610,9 +3614,10 @@ export class MapWindow implements OnInit, OnDestroy {
         const cancel = cancelObsolete
           ? this.desktop?.OsmAndAtlas.cancelRendering() ?? Promise.resolve()
           : Promise.resolve();
-        void cancel.then(() => this.updateActiveObfMapsForViewport(renderer, 'osmand-atlas')).then(() => {
-          const source = renderer.map.getSource('osmand-atlas') as { setTiles?: (tiles: string[]) => unknown } | undefined;
-          if (source?.setTiles) source.setTiles(['osmand-atlas://{z}/{x}/{y}?refresh=' + Date.now()]);
+        void cancel.then(() => this.updateActiveObfMapsForViewport(renderer, this.mapSource() as 'osmand-atlas' | 'osmand-atlas-large')).then(() => {
+          const sourceId = this.mapSource() === 'osmand-atlas-large' ? 'osmand-atlas-large' : 'osmand-atlas';
+          const source = renderer.map.getSource(sourceId) as { setTiles?: (tiles: string[]) => unknown } | undefined;
+          if (source?.setTiles) source.setTiles([sourceId + '://{z}/{x}/{y}?refresh=' + Date.now()]);
         }).catch(error => console.warn('[OsmAnd Atlas] Could not refresh viewport OBF tiles:', error));
       }, 180);
     });
@@ -4157,7 +4162,7 @@ export class MapWindow implements OnInit, OnDestroy {
       if (changeGeneration !== this.osmAndStyleChangeGeneration) return;
       this.osmAndStyle.set(fileName);
       this.osmAndStyles.update(styles => styles.map(style => ({ ...style, selected: style.fileName === fileName })));
-      if ((this.mapSource() === 'osmand' || this.mapSource() === 'osmand-atlas')
+      if ((this.mapSource() === 'osmand' || this.isOsmAndAtlasSource())
         && this.currentLatitude !== null && this.currentLongitude !== null) {
         this.mapSourceGeneration++;
         this.mapInitialization = null;
@@ -4179,7 +4184,7 @@ export class MapWindow implements OnInit, OnDestroy {
     // OBF metadata is needed only by the OsmAnd renderers (viewport and
     // zoom-level selection). Mapsforge, MBTiles and online startup must not
     // launch the native OsmAnd metadata helper in the background.
-    if (this.mapSource() !== 'osmand' && this.mapSource() !== 'osmand-atlas') return maps;
+    if (this.mapSource() !== 'osmand' && !this.isOsmAndAtlasSource()) return maps;
     const obfMaps = maps.filter(map => map.type === 'obf' && map.available);
     if (!obfMaps.length || obfMaps.every(map => map.obfMetadataAvailable !== undefined)) return maps;
     try {
@@ -4663,7 +4668,7 @@ export class MapWindow implements OnInit, OnDestroy {
     this.offlineMapImportErrors.set(result.errors);
     if (this.mapSource() === 'offline' && !result.maps.some(map => map.enabled && (map.type === 'mbtiles' || !map.type))) this.changeMapSource('online');
     else if (result.maps.length === 0 && this.mapSource() === 'offline') this.changeMapSource('online');
-    else if (this.currentLatitude !== null && this.currentLongitude !== null && (this.mapSource() === 'offline' || this.mapSource() === 'osmand' || this.mapSource() === 'osmand-atlas' || this.mapSource() === 'mapsforge')) {
+    else if (this.currentLatitude !== null && this.currentLongitude !== null && (this.mapSource() === 'offline' || this.mapSource() === 'osmand' || this.isOsmAndAtlasSource() || this.mapSource() === 'mapsforge')) {
       this.mapSourceGeneration++; this.mapInitialization = null;
       this.offlineRenderer?.remove(); this.offlineRenderer = null;
       this.currentOfflineMapId = null;
@@ -4772,7 +4777,7 @@ export class MapWindow implements OnInit, OnDestroy {
     }
   };
   protected readonly canRerenderVisibleTiles = (): boolean =>
-    !!this.offlineRenderer && (this.mapSource() === 'osmand-atlas' || this.mapSource() === 'osmand');
+    !!this.offlineRenderer && (this.isOsmAndAtlasSource() || this.mapSource() === 'osmand');
 
   protected readonly isMapRenderingActive = (): boolean =>
     this.renderActiveCount() > 0 || this.hillshadeActiveCount() > 0
@@ -4783,7 +4788,7 @@ export class MapWindow implements OnInit, OnDestroy {
     // Stop any camera animation and cancel queued/in-flight Atlas helper work.
     this.offlineRenderer?.map.stop();
     try {
-      if (this.mapSource() === 'osmand-atlas' || this.rerenderingOsmAndLabels()) {
+      if (this.isOsmAndAtlasSource() || this.rerenderingOsmAndLabels()) {
         await this.desktop?.OsmAndAtlas.cancelRendering();
       }
     } catch (error) {
@@ -4857,7 +4862,7 @@ export class MapWindow implements OnInit, OnDestroy {
     // renderer as a permanent failure: join the in-flight initialization,
     // then explicitly start it if no initialization was pending.
     let renderer = this.offlineRenderer;
-    if (!renderer && (this.mapSource() === 'osmand-atlas' || this.mapSource() === 'osmand')) {
+    if (!renderer && (this.isOsmAndAtlasSource() || this.mapSource() === 'osmand')) {
       this.rerenderOsmAndLabelsStatus.set('Waiting for the OsmAnd map renderer…');
       const pendingInitialization = this.mapInitialization;
       console.info('[OsmAnd Labels] Renderer readiness check', {
@@ -5097,7 +5102,7 @@ export class MapWindow implements OnInit, OnDestroy {
   private calculateOfflineMapInUse(map: import('internal-api').OfflineMapStatus): boolean {
     if (!map.enabled) return false;
     if (map.type === 'obf') {
-      return (this.mapSource() === 'osmand' || this.mapSource() === 'osmand-atlas')
+      return (this.mapSource() === 'osmand' || this.isOsmAndAtlasSource())
         && this.obfMapMatchesPreset(map);
     }
     if (map.type === 'mapsforge') return this.mapSource() === 'mapsforge';
@@ -5163,7 +5168,7 @@ export class MapWindow implements OnInit, OnDestroy {
 
   private refreshOfflineMapRendering(): void {
     if (this.currentLatitude !== null && this.currentLongitude !== null
-      && (this.mapSource() === 'offline' || this.mapSource() === 'osmand' || this.mapSource() === 'osmand-atlas' || this.mapSource() === 'mapsforge')) {
+      && (this.mapSource() === 'offline' || this.mapSource() === 'osmand' || this.isOsmAndAtlasSource() || this.mapSource() === 'mapsforge')) {
       this.mapSourceGeneration++; this.mapInitialization = null;
       this.offlineRenderer?.remove(); this.offlineRenderer = null;
       this.currentOfflineMapId = null;
@@ -5279,7 +5284,7 @@ export class MapWindow implements OnInit, OnDestroy {
       if (activatedMap) this.obfBoundsPreview.set(this.createObfBoundsPreview(activatedMap));
     }
     this.offlineMapPreset.set(this.getOfflineMapPresetForMaps(updated) ?? 'custom');
-    if (this.currentLatitude !== null && this.currentLongitude !== null && (this.mapSource() === 'offline' || this.mapSource() === 'osmand' || this.mapSource() === 'osmand-atlas' || this.mapSource() === 'mapsforge')) {
+    if (this.currentLatitude !== null && this.currentLongitude !== null && (this.mapSource() === 'offline' || this.mapSource() === 'osmand' || this.isOsmAndAtlasSource() || this.mapSource() === 'mapsforge')) {
       this.mapSourceGeneration++; this.mapInitialization = null;
       this.offlineRenderer?.remove(); this.offlineRenderer = null;
       this.currentOfflineMapId = null;
@@ -5362,7 +5367,7 @@ export class MapWindow implements OnInit, OnDestroy {
         return;
       }
       if (this.currentLatitude !== null && this.currentLongitude !== null
-        && (this.mapSource() === 'offline' || this.mapSource() === 'osmand' || this.mapSource() === 'osmand-atlas' || this.mapSource() === 'mapsforge')) {
+        && (this.mapSource() === 'offline' || this.mapSource() === 'osmand' || this.isOsmAndAtlasSource() || this.mapSource() === 'mapsforge')) {
         this.mapSourceGeneration++; this.mapInitialization = null;
         this.offlineRenderer?.remove(); this.offlineRenderer = null;
         this.currentOfflineMapId = null;
@@ -5383,7 +5388,7 @@ export class MapWindow implements OnInit, OnDestroy {
       this.changeMapSource('online');
       return;
     }
-    if (this.currentLatitude !== null && this.currentLongitude !== null && (this.mapSource() === 'offline' || this.mapSource() === 'osmand' || this.mapSource() === 'osmand-atlas' || this.mapSource() === 'mapsforge')) {
+    if (this.currentLatitude !== null && this.currentLongitude !== null && (this.mapSource() === 'offline' || this.mapSource() === 'osmand' || this.isOsmAndAtlasSource() || this.mapSource() === 'mapsforge')) {
       this.mapSourceGeneration++; this.mapInitialization = null;
       this.offlineRenderer?.remove(); this.offlineRenderer = null;
       this.currentOfflineMapId = null;
@@ -5466,7 +5471,7 @@ export class MapWindow implements OnInit, OnDestroy {
       await this.desktop.OsmAnd.setResourcesPath(result.data);
       this.osmAndResourcesPath.set(result.data);
       this.osmAndStyles.set(await this.desktop.OsmAndAtlas.getRenderingStyles());
-      if ((this.mapSource() === 'osmand-atlas' || this.mapSource() === 'mapsforge') && this.currentLatitude !== null && this.currentLongitude !== null) {
+      if ((this.isOsmAndAtlasSource() || this.mapSource() === 'mapsforge') && this.currentLatitude !== null && this.currentLongitude !== null) {
         this.refreshOfflineMapRendering();
       }
     } catch (error) {
@@ -5725,7 +5730,7 @@ export class MapWindow implements OnInit, OnDestroy {
     const next = Math.round(Math.max(1, Math.min(3, density)) * 20) / 20;
     this.displayDensityFactor.set(next);
     this.saveSetting('displayDensityFactor', next);
-    if ((this.mapSource() === 'osmand-atlas' || this.mapSource() === 'mapsforge') && this.currentLatitude !== null && this.currentLongitude !== null) {
+    if ((this.isOsmAndAtlasSource() || this.mapSource() === 'mapsforge') && this.currentLatitude !== null && this.currentLongitude !== null) {
       this.mapSourceGeneration++;
       this.mapInitialization = null;
       this.offlineRenderer?.remove();
@@ -5739,7 +5744,7 @@ export class MapWindow implements OnInit, OnDestroy {
   };
   protected readonly changeZoom = (value: string | number): void => {
     const zoom = Number(value); if (!Number.isFinite(zoom)) return;
-    const next = Math.max(this.mapSource() === 'osmand' || this.mapSource() === 'osmand-atlas' ? 2 : 1, this.validZoom(zoom));
+    const next = Math.max(this.mapSource() === 'osmand' || this.isOsmAndAtlasSource() ? 2 : 1, this.validZoom(zoom));
     // Keep queued Atlas work intact during zoom changes for the same reason
     // as panning: the worker queue is shared by all visible tile requests.
     this.persistZoom(next); this.offlineRenderer?.map.setZoom(next);
