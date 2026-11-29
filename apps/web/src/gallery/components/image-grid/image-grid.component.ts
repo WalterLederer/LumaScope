@@ -103,13 +103,21 @@ export class ImageGridComponent {
     const tiles = Array.from(viewport.querySelectorAll<HTMLElement>('.images > app-thumbnail'));
     const first = tiles[0];
     if (!first) return;
-    const firstTop = first.offsetTop;
-    const nextRow = tiles.find(tile => tile.offsetTop > firstTop);
+    // offsetTop is relative to each tile's offsetParent and becomes unreliable
+    // when the gallery is grouped by date/month. Use viewport coordinates so
+    // tiles in the same visual row are counted together across all groups.
+    const firstTop = first.getBoundingClientRect().top;
+    const sameRowTolerance = 1;
+    const nextRow = tiles.find(tile => tile.getBoundingClientRect().top > firstTop + sameRowTolerance);
     const styles = this.document.defaultView?.getComputedStyle(grid ?? first);
     const rowGap = Number.parseFloat(styles?.rowGap ?? '') || 0;
     const measuredHeight = first.getBoundingClientRect().height;
-    const rowHeight = nextRow ? nextRow.offsetTop - firstTop : measuredHeight + rowGap;
-    const columns = Math.max(1, tiles.filter(tile => tile.offsetTop === firstTop).length);
+    const rowHeight = nextRow
+      ? nextRow.getBoundingClientRect().top - firstTop
+      : measuredHeight + rowGap;
+    const columns = Math.max(1, tiles.filter(tile =>
+      Math.abs(tile.getBoundingClientRect().top - firstTop) <= sameRowTolerance
+    ).length);
     const nextRowHeight = Math.max(1, rowHeight);
     const previousColumns = Math.max(1, this.thumbnailColumns());
     const previousRowHeight = Math.max(1, this.thumbnailRowHeight());
