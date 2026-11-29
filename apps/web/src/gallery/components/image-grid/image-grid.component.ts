@@ -541,6 +541,7 @@ export class ImageGridComponent {
   };
 
   private lastSelectionRestoreKey: string | null = null;
+  private userScrolledSelectionScope: string | null = null;
 
   /* Constructor */
   constructor() {
@@ -558,6 +559,13 @@ export class ImageGridComponent {
 
       const restoreKey = JSON.stringify([location, selectedPath, mode]);
       if (restoreKey === this.lastSelectionRestoreKey) return;
+      // Once the user has scrolled this selection scope, a later 250-file
+      // window replacement must never trigger a delayed jump back to the
+      // previously selected file.
+      if (this.userScrolledSelectionScope === restoreKey) {
+        this.lastSelectionRestoreKey = restoreKey;
+        return;
+      }
       const localIndex = files.findIndex(file => file.path === selectedPath);
       if (localIndex < 0) return;
 
