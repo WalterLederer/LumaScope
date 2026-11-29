@@ -1566,7 +1566,7 @@
   background: color-mix(in srgb, var(--color-accent-default, #2688e8) 22%, transparent) !important;
   outline: none;
 }
-/* The movable actions track is always compact, regardless of which side hosts it. */
+/* Keep the movable actions track at the shared width on either side. */
 .detail-native-table.actions-column-right {
   --detail-grid-columns:
     max(28px, calc(var(--detail-thumb-width, 36px) + 4px + var(--detail-col-0-delta, 0px)))
@@ -1609,24 +1609,17 @@
   border-right: 1px solid var(--lumascope-table-line-color, var(--color-border-default, rgb(128 128 128 / 65%))) !important;
 }
 
-/* The right-hand actions column uses exactly the same 66px track as the
-   left-hand actions column. Constrain the column, header and body cells. */
+
 
 
 /* A hidden COL must be removed from the native table layout as well. The
    generic table-column display rule above otherwise overrides the browser's
-   [hidden] behavior and leaves the unused 66px actions track in the table. */
+   [hidden] behavior and leaves the unused actions track in the table. */
 .detail-native-table > colgroup > col[hidden] {
   display: none !important;
 }
 
-/* Keep whichever actions track is visible at exactly 66px. */
-.detail-native-table > colgroup > col:first-child:not([hidden]),
-.detail-native-table > colgroup > col:last-child:not([hidden]) {
-  width: 92px !important;
-  min-width: 92px !important;
-  max-width: 92px !important;
-}
+
 
 
 
