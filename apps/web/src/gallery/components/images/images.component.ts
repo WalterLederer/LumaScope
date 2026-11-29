@@ -1702,11 +1702,14 @@ export class ImagesComponent {
     });
 
     effect(() => {
-      const selectedPath = this.selectedImagePath();
+      // The active list selection is independent of the image currently open
+      // in the viewer. Scroll to the restored/user-selected row, not merely
+      // to the opened image (which may still be the first item after startup).
+      const selectedPath = this.activeSelectionPath() ?? this.selectedImagePath();
       const images = this.images() ?? [];
       if (!selectedPath || !images.some(image => image.path === selectedPath)) return;
       afterNextRender(() => {
-        if (this.selectedImagePath() !== selectedPath) return;
+        if ((this.activeSelectionPath() ?? this.selectedImagePath()) !== selectedPath) return;
         const host = this.elementRef.nativeElement as HTMLElement;
         const elements = host.querySelectorAll<HTMLElement>('[data-image-path]');
         const rendered = Array.from(elements).find(element => element.dataset['imagePath'] === selectedPath);
