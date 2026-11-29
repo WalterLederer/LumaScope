@@ -966,7 +966,8 @@ export class ImagesComponent {
     if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
       event.preventDefault();
       event.stopPropagation();
-      const delta = event.key === 'ArrowDown' ? 1 : -1;
+      const verticalStep = this.viewMode() === 'thumbnails' ? Math.max(1, this.thumbnailColumns()) : 1;
+      const delta = event.key === 'ArrowDown' ? verticalStep : -verticalStep;
       const baseIndex = currentIndex < 0 ? (delta > 0 ? -1 : 0) : currentIndex;
       const nextIndex = Math.max(0, Math.min(images.length - 1, baseIndex + delta));
       const next = images[nextIndex];
