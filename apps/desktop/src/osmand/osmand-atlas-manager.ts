@@ -1648,7 +1648,7 @@ export class OsmAndAtlasManager {
     // from the native helper or from the PNG disk cache.
     if (forceRender || !this.diagnosedTiles.has(cacheFile)) {
       this.diagnosedTiles.add(cacheFile);
-      console.info('[OsmAnd Atlas] tile pixel diagnostics', {
+      const diagnostic = {
         source: cacheHit ? 'disk-cache' : 'native-renderer',
         zoom: z,
         tileX,
@@ -1656,7 +1656,8 @@ export class OsmAndAtlasManager {
         width: tileSize,
         height: tileSize,
         ...getAtlasPixelDiagnostics(tilePixels, tileSize)
-      });
+      };
+      console.info('[OsmAnd Atlas] tile pixel diagnostics ' + JSON.stringify(diagnostic));
     }
 
     return {
