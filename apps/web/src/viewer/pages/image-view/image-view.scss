@@ -1386,8 +1386,19 @@
 :host .image-status-bar {
   display: flex;
   flex: 0 0 auto;
+  width: calc(100% - var(--status-sidebar-reservation, 0px));
+  max-width: calc(100% - var(--status-sidebar-reservation, 0px));
+  align-self: flex-start;
+  box-sizing: border-box;
   min-width: 0;
   min-height: 38px;
+  margin-left: 0;
+  margin-right: 0;
+}
+:host .image-status-bar.sidebar-left {
+  align-self: flex-end;
+}
+:host .image-status-bar .status-control-groups {
   align-items: center;
   padding: 3px 8px;
   border-top: 1px solid var(--color-content-default-low);
