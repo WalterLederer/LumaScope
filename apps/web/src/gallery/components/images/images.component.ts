@@ -646,6 +646,11 @@ export class ImagesComponent {
       : (this.images() ?? [])
   );
 
+  protected readonly imageRowNumber = (image: FileInfo): number => {
+    const index = this.sortedDetailImages().findIndex(item => item.path === image.path);
+    return index >= 0 ? index + 1 : this.windowStart() + 1;
+  };
+
   protected readonly selectThumbnail = (image: FileInfo): void => {
     // Forward the selected path immediately; the parent Image tab can be
     // clicked before the signal-driven synchronization effect runs.
