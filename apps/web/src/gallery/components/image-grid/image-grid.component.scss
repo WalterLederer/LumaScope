@@ -321,7 +321,21 @@ ui-toolbar {
   flex-wrap: nowrap !important;
   align-items: center !important;
 
-  /* ui-toolbar projects this slot inside its internal .primary wrapper. */
+  /* ui-toolbar places projected aside content after its flex spacer.
+     The generic gallery toolbar aside rules must not make this status slot
+     full-width or move it back into the left-hand content area. */
+  > aside {
+    display: flex !important;
+    flex: 0 0 132px !important;
+    width: 132px !important;
+    min-width: 132px !important;
+    max-width: 132px !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    justify-content: flex-end !important;
+    box-sizing: border-box !important;
+  }
+
   .status-dimensions-slot {
     display: block !important;
     flex: 0 0 132px !important;
