@@ -597,6 +597,10 @@ export class ImageGridComponent {
             || this.selectedLocation() !== location
             || this.selectedImagePath() !== selectedPath
             || this.viewMode() !== mode) return;
+          if (this.userScrolledSelectionScope === restoreKey) {
+            this.lastSelectionRestoreKey = restoreKey;
+            return;
+          }
 
           const globalIndex = this.galleryWindowStart() + localIndex;
           const groupedLayout = viewport.querySelector<HTMLElement>('.groups-container');
