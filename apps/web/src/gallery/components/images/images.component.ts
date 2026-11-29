@@ -307,7 +307,7 @@ export class ImagesComponent {
   readonly detailFontSize = input(12);
   readonly detailFontSizeChanged = output<number>();
   readonly selectedImagePath = input<string | null>(null);
-  readonly activeSelectionChanged = output<string | null>();
+  readonly selectedImagePathChanged = output<string | null>();
   readonly cacheStats = input<CacheDirectoryStats>({ total: 0, thumbnails: 0, fullSizeConversions: 0, fullSizeConversionTotal: 0, gps: 0, hdr: 0, location: 0, thumbnailPaths: [], fullSizePaths: [] });
   readonly cacheStatsLoaded = input(false);
   readonly folderPath = input<string | null>(null);
@@ -649,7 +649,7 @@ export class ImagesComponent {
   protected readonly selectThumbnail = (image: FileInfo): void => {
     // Forward the selected path immediately; the parent Image tab can be
     // clicked before the signal-driven synchronization effect runs.
-    this.activeSelectionChanged.emit(image.path);
+    this.selectedImagePathChanged.emit(image.path);
     (this.elementRef.nativeElement as HTMLElement).focus({ preventScroll: true });
     this.selected.emit(image);
   };
@@ -661,7 +661,7 @@ export class ImagesComponent {
 
   protected readonly onDetailRowSelected = (image: FileInfo): void => {
     // Keep the Image tab's explicit-open target in sync with row selection.
-    this.activeSelectionChanged.emit(image.path);
+    this.selectedImagePathChanged.emit(image.path);
     (this.elementRef.nativeElement as HTMLElement).focus({ preventScroll: true });
     this.selected.emit(image);
   };
@@ -969,7 +969,7 @@ export class ImagesComponent {
       const baseIndex = currentIndex < 0 ? (delta > 0 ? -1 : 0) : currentIndex;
       const nextIndex = Math.max(0, Math.min(images.length - 1, baseIndex + delta));
       const next = images[nextIndex];
-      this.activeSelectionChanged.emit(next.path);
+      this.selectedImagePathChanged.emit(next.path);
       queueMicrotask(() => {
         const host = this.elementRef.nativeElement as HTMLElement;
         const elements = host.querySelectorAll<HTMLElement>('[data-image-path]');
@@ -1868,7 +1868,7 @@ export class ImagesComponent {
     effect(() => {
       const path = this.selectedImagePath();
       const images = this.displayedImages();
-      this.activeSelectionChanged.emit(path && images.some(image => image.path === path) ? path : null);
+      this.selectedImagePathChanged.emit(path && images.some(image => image.path === path) ? path : null);
     });
 
     effect(() => {
@@ -1877,7 +1877,7 @@ export class ImagesComponent {
       if (images.length === 0 || selectedPath && images.some(image => image.path === selectedPath)) return;
       // If no row is selected yet, select the first available item. A saved
       // path outside this page remains authoritative while its page is loading.
-      if (!selectedPath) this.activeSelectionChanged.emit(images[0].path);
+      if (!selectedPath) this.selectedImagePathChanged.emit(images[0].path);
     });
 
     this.destroyRef.onDestroy(() => {
