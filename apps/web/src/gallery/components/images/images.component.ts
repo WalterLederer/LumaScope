@@ -322,7 +322,7 @@ export class ImagesComponent {
   readonly detailScrollTop = input(0);
   readonly detailViewportHeight = input(1200);
   readonly detailHeaderHeight = input(0);
-  readonly detailTableTop = input(0);
+  readonly detailFirstVisibleIndex = input(0);
   readonly windowStart = input(0);
   readonly totalFileCount = input(0);
   readonly totalFileCountKnown = input(false);
@@ -573,12 +573,9 @@ export class ImagesComponent {
     Math.max(1, Math.ceil(Math.max(200, this.detailViewportHeight()) / this.detailVirtualRowHeight()) + this.detailVirtualOverscan * 2)
   );
   readonly detailVirtualStart = computed(() => {
-    // The scroll position is relative to the wrapper, while the virtual rows
-    // start below the gallery controls and sticky table header.
-    const bodyOffset = Math.max(0,
-      this.detailScrollTop() - this.detailTableTop() - this.detailHeaderHeight()
-    );
-    const globalRequested = Math.max(0, Math.floor(bodyOffset / this.detailVirtualRowHeight()) - this.detailVirtualOverscan);
+    // Anchor virtualization to the first actual visible row. This remains
+    // stable when a 250-file window is replaced by another window.
+    const globalRequested = Math.max(0, this.detailFirstVisibleIndex() - this.detailVirtualOverscan);
     const localRequested = Math.max(0, globalRequested - this.windowStart());
     return Math.min(localRequested, Math.max(0, this.sortedDetailImages().length - this.detailVirtualCount()));
   });
