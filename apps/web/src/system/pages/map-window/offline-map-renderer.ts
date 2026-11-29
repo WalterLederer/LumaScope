@@ -2997,14 +2997,15 @@ export class OfflineMapRenderer {
     displayScale: number,
     onProgress?: (completed: number, total: number) => void
   ): Promise<number> {
-    if (this.tileProtocol !== 'osmand' && this.tileProtocol !== 'osmand-atlas') {
+    if (this.tileProtocol !== 'osmand' && this.tileProtocol !== 'osmand-atlas' && this.tileProtocol !== 'osmand-atlas-large') {
       throw new Error('Visible tile rerendering is only available for OsmAnd renderers.');
     }
 
     // MapLibre raster sources use the integer zoom level below the current
     // fractional camera zoom. Calculate the complete viewport coverage in XYZ.
-    const zoom = Math.max(2, Math.min(this.tileProtocol === 'osmand-atlas-large' ? 20 : this.tileProtocol === 'osmand-atlas' ? 21 : 18,
-      Math.floor(this.map.getZoom())));
+    const largeAtlas = this.tileProtocol === 'osmand-atlas-large';
+    const zoom = Math.max(largeAtlas ? 1 : 2, Math.min(largeAtlas ? 20 : this.tileProtocol === 'osmand-atlas' ? 21 : 18,
+      Math.floor(this.map.getZoom()) - (largeAtlas ? 1 : 0)));
     const tileCount = 2 ** zoom;
     const bounds = this.map.getBounds();
     const clampLatitude = (latitude: number): number =>
