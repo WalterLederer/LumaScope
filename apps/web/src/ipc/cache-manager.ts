@@ -177,6 +177,9 @@ export class CacheManager implements DesktopCacheManager {
   readonly registerMissingPhotoRecord = (sourceName: string, fileSize: number, modifiedAt: number): Promise<boolean> =>
     window.desktop.CacheManager.registerMissingPhotoRecord(sourceName, fileSize, modifiedAt);
 
+  readonly updatePhotoDimensions: DesktopCacheManager['updatePhotoDimensions'] = (sourceName, width, height) =>
+    window.desktop.CacheManager.updatePhotoDimensions(sourceName, width, height);
+
   readonly updatePhotoMetadata: DesktopCacheManager['updatePhotoMetadata'] = (sourceName, isHdr, gps) =>
     window.desktop.CacheManager.updatePhotoMetadata(sourceName, isHdr, gps);
 
