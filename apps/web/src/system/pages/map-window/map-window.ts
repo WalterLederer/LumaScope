@@ -2763,7 +2763,18 @@ export class MapWindow implements OnInit, OnDestroy {
         .map(map => map.filePath);
       if (!activePaths.length) throw new Error('No enabled and available OsmAnd OBF files are configured in Offline Files.');
       const searchQuery = query.replace(/[,;]+/g, ' ').replace(/\s+/g, ' ').trim();
-      const results = await this.desktop.OsmAndAtlas.searchAddresses(activePaths, searchQuery, 0);
+      let results = await this.desktop.OsmAndAtlas.searchAddresses(activePaths, searchQuery, 0);
+
+      // OsmAnd's native name matcher treats the complete query as one name.
+      // When a comma separates a feature name from its locality, retry the
+      // feature name alone if the combined query did not match anything.
+      if (!results.length && /[,;]/.test(query)) {
+        const featureQuery = query.split(/[,;]/, 1)[0].trim();
+        if (featureQuery.length >= 2 && featureQuery.toLocaleLowerCase() !== searchQuery.toLocaleLowerCase()) {
+          results = await this.desktop.OsmAndAtlas.searchAddresses(activePaths, featureQuery, 0);
+        }
+      }
+
       this.offlineAddressSearchResults.set(results);
       if (!results.length) this.offlineAddressSearchError.set('No matching address was found in the enabled OBF files.');
     } catch (error) {
