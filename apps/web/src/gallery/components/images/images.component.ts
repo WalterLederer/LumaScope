@@ -163,6 +163,7 @@ export class ImagesComponent {
   private cacheStatusRequest = 0;
   private cacheAbortController: AbortController | null = null;
   private readonly cacheStatusPathRequests = new Map<string, number>();
+  private keyboardNavigationRequest = 0;
   readonly cacheStatuses = signal<Map<string, CacheImageStatus>>(new Map());
   readonly cacheStatusLoading = signal(false);
   readonly cacheRunActive = signal(false);
@@ -967,18 +968,53 @@ export class ImagesComponent {
     if (target instanceof Node && !host.contains(target)
       && target !== host.ownerDocument.body && target !== host.ownerDocument.documentElement) return;
 
-    const images = this.displayedImages();
-    if (images.length === 0) return;
     const activePath = this.selectedImagePath();
-    const currentIndex = activePath ? images.findIndex(image => image.path === activePath) : -1;
     const isThumbnailGrid = this.viewMode() === 'thumbnails' || this.viewMode() === 'tiles';
     const isDetails = this.viewMode() === 'details' || this.viewMode() === 'details-no-thumbnails';
+    const columns = Math.max(1, this.thumbnailColumns());
     const arrowDelta = event.key === 'ArrowLeft' ? -1
       : event.key === 'ArrowRight' ? 1
-      : event.key === 'ArrowUp' ? -(isThumbnailGrid ? Math.max(1, this.thumbnailColumns()) : 1)
-      : event.key === 'ArrowDown' ? (isThumbnailGrid ? Math.max(1, this.thumbnailColumns()) : 1)
+      : event.key === 'ArrowUp' ? -(isThumbnailGrid ? columns : 1)
+      : event.key === 'ArrowDown' ? (isThumbnailGrid ? columns : 1)
       : 0;
-    if (arrowDelta !== 0) {
+
+    if (arrowDelta !== 0 && isThumbnailGrid) {
+      event.preventDefault();
+      event.stopPropagation();
+      const request = ++this.keyboardNavigationRequest;
+      void (async () => {
+        let currentPosition = activePath
+          ? this.galleryState.getLoadedGalleryFilePosition(activePath)
+          : null;
+        if (activePath && currentPosition === null) {
+          currentPosition = await this.galleryState.getGalleryFilePosition(activePath);
+        }
+        if (request !== this.keyboardNavigationRequest) return;
+
+        const total = this.galleryState.totalFileCount();
+        if (total <= 0) return;
+        const nextPosition = activePath && currentPosition && currentPosition > 0
+          ? Math.max(1, Math.min(total, currentPosition + arrowDelta))
+          : 1;
+        if (activePath && currentPosition === nextPosition) return;
+
+        const next = await this.galleryState.getGalleryFileAtPosition(nextPosition);
+        if (!next || request !== this.keyboardNavigationRequest) return;
+
+        const windowOffset = Math.floor((nextPosition - 1) / this.galleryState.galleryWindowSize)
+          * this.galleryState.galleryWindowSize;
+        if (windowOffset !== this.galleryState.galleryWindowStart()) {
+          this.galleryState.loadGalleryWindow(windowOffset);
+        }
+        this.selectedImagePathChanged.emit(next.path);
+      })().catch(error => console.warn('[Gallery] Keyboard navigation failed:', error));
+      return;
+    }
+
+    if (arrowDelta !== 0 && isDetails) {
+      const images = this.displayedImages();
+      if (images.length === 0) return;
+      const currentIndex = activePath ? images.findIndex(image => image.path === activePath) : -1;
       event.preventDefault();
       event.stopPropagation();
       const baseIndex = currentIndex < 0 ? (arrowDelta > 0 ? -1 : 0) : currentIndex;
@@ -986,31 +1022,30 @@ export class ImagesComponent {
       const next = images[nextIndex];
       this.selectedImagePathChanged.emit(next.path);
       queueMicrotask(() => {
-        const host = this.elementRef.nativeElement as HTMLElement;
-        const elements = host.querySelectorAll<HTMLElement>('[data-image-path]');
-        const rendered = Array.from(elements).find(element => element.dataset['imagePath'] === next.path);
+        const rendered = Array.from(host.querySelectorAll<HTMLElement>('[data-image-path]'))
+          .find(element => element.dataset['imagePath'] === next.path);
         const viewport = host.closest<HTMLElement>('.wrapper');
         if (!viewport || !rendered) {
-          if (viewport && isDetails) this.scrollDetailIndexToTop(viewport, nextIndex);
+          if (viewport) this.scrollDetailIndexToTop(viewport, nextIndex);
           return;
         }
         const itemRect = rendered.getBoundingClientRect();
         const viewportRect = viewport.getBoundingClientRect();
-        const visibleTop = isDetails
-          ? viewport.querySelector<HTMLElement>('.detail-native-table thead')?.getBoundingClientRect().bottom ?? viewportRect.top
-          : viewportRect.top;
-        if (itemRect.top < visibleTop) {
-          viewport.scrollTop -= visibleTop - itemRect.top;
-        } else if (itemRect.bottom > viewportRect.bottom) {
-          viewport.scrollTop += itemRect.bottom - viewportRect.bottom;
-        }
+        const visibleTop = viewport.querySelector<HTMLElement>('.detail-native-table thead')?.getBoundingClientRect().bottom ?? viewportRect.top;
+        if (itemRect.top < visibleTop) viewport.scrollTop -= visibleTop - itemRect.top;
+        else if (itemRect.bottom > viewportRect.bottom) viewport.scrollTop += itemRect.bottom - viewportRect.bottom;
       });
       return;
     }
-    if (event.key === 'Enter' && currentIndex >= 0) {
-      event.preventDefault();
-      event.stopPropagation();
-      this.openRequested.emit(images[currentIndex]);
+
+    if (event.key === 'Enter' && activePath) {
+      const images = this.displayedImages();
+      const current = images.find(image => image.path === activePath);
+      if (current) {
+        event.preventDefault();
+        event.stopPropagation();
+        this.openRequested.emit(current);
+      }
     }
   }
 
