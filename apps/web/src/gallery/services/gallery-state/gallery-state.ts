@@ -96,7 +96,7 @@ export class GalleryState {
         const currentFolder = this.selectedLocation$.value;
         if (!currentFolder) return;
         this.refreshLoadedGalleryPages(currentFolder);
-      }, 150);
+      }, 750);
     });
     this.configuration.config()
       .pipe(take(1))
@@ -480,7 +480,7 @@ export class GalleryState {
     this.galleryPageLoading = true;
     void this.cacheManager.getGalleryFilesPage(
       directory, this.includeFilesRecursive$.value, this.includeUnsupportedFiles$.value,
-      sort.sortBy, sort.sortDir, offset, this.galleryWindowSize, (this.nameFilterActive$.value ? this.nameFilter$.value : ''), 'GalleryState.loadGalleryWindow'
+      sort.sortBy, sort.sortDir, offset, this.galleryWindowSize, (this.nameFilterActive$.value ? this.nameFilter$.value : ''), 'GalleryState.loadGalleryWindow', true
     ).then(page => {
       if (request !== this.navigationRequest || directory !== this.selectedLocation$.value) return;
       this.galleryWindowStart.set(offset);
@@ -523,7 +523,7 @@ export class GalleryState {
     try {
       const page = await this.cacheManager.getGalleryFilesPage(
         directory, this.includeFilesRecursive$.value, this.includeUnsupportedFiles$.value,
-        sort.sortBy, sort.sortDir, offset, this.galleryWindowSize, (this.nameFilterActive$.value ? this.nameFilter$.value : ''), 'GalleryState.refreshLoadedPages'
+        sort.sortBy, sort.sortDir, offset, this.galleryWindowSize, (this.nameFilterActive$.value ? this.nameFilter$.value : ''), 'GalleryState.refreshLoadedPages', true
       );
       if (request !== this.navigationRequest) return;
       this.galleryLoadedCount = page.files.length;
