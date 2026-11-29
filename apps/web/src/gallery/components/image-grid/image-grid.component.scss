@@ -329,7 +329,7 @@ ui-toolbar {
 }
 
 :host ::ng-deep ui-toolbar.image-status > .primary {
-  flex: 1 1 auto !important;
+  flex: 0 1 auto !important;
   width: auto !important;
   min-width: 0 !important;
   box-sizing: border-box !important;
