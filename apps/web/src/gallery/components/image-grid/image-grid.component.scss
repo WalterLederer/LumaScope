@@ -316,17 +316,25 @@ ui-toolbar {
 
   /* Reserve space only for dimensions. Keep the existing intrinsic widths
      and layout of the statistics and hover-information areas unchanged. */
-  .status-dimensions {
-    display: inline-block;
+  .status-dimensions-slot {
+    display: block;
     flex: 0 0 132px;
     width: 132px;
     min-width: 132px;
     max-width: 132px;
     box-sizing: border-box;
     overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    font-variant-numeric: tabular-nums;
+
+    ui-text {
+      display: block;
+      width: 100%;
+      min-width: 0;
+      max-width: 100%;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      font-variant-numeric: tabular-nums;
+    }
   }
 
   .status-actions {
