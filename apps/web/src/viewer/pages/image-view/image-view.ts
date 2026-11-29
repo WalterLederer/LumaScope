@@ -1253,7 +1253,7 @@ export class ImageView {
   protected readonly gallerySelectedDimensions = signal<ImageDimensions>({ width: 0, height: 0 });
   protected readonly gallerySelectedPosition = signal(0);
 
-  private readonly galleryLocationSelectionRestoreEffect = effect(() => {
+  private readonly galleryLocationSelectionRestoreEffect = effect(onCleanup => {
     const location = this.gallerySelectedLocation();
     if (!location || !this.gallerySelectionPersistenceReady()) return;
 
@@ -1291,7 +1291,7 @@ export class ImageView {
       this.gallerySelectionRestorePending.set(false);
     });
 
-    return () => { cancelled = true; };
+    onCleanup(() => { cancelled = true; });
   });
 
   private readonly normalizeGalleryLocationKey = (location: string): string =>
