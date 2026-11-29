@@ -544,7 +544,7 @@ export class MapWindow implements OnInit, OnDestroy {
     offline: 'MBTiles',
     osmand: 'OsmAnd (no labels)',
     'osmand-atlas': 'OsmAnd Atlas (tile 256)',
-    'osmand-atlas-large': 'OsmAnd Atlas (1024px tiles)',
+    'osmand-atlas-large': 'OsmAnd Atlas (tile 1024)',
     mapsforge: 'Mapsforge'
   })[this.mapSource()]);
   protected readonly selectMapSource = (source: MapSourceId): void => {
