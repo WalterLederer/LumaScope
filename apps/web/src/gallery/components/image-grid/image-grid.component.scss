@@ -530,25 +530,30 @@ ui-toolbar {
 
 
 
-.gallery-update-cache-button {
-  flex: 0 0 auto;
+.gallery-refresh-directory-button {
+  flex: 0 0 30px;
+  width: 30px;
+  height: 30px;
   margin-left: auto;
-  padding: 5px 12px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   border: 1px solid var(--color-border-default, #999);
   border-radius: 4px;
   background: var(--color-surface-default-low, #fff);
   color: var(--color-content-primary-high, inherit);
   font: inherit;
-  font-size: 12px;
-  font-weight: 600;
+  font-size: 21px;
+  line-height: 1;
   cursor: pointer;
 }
 
-.gallery-update-cache-button:hover:not(:disabled) {
+.gallery-refresh-directory-button:hover:not(:disabled) {
   background: var(--color-surface-default-medium, #e6e6e6);
 }
 
-.gallery-update-cache-button:disabled {
+.gallery-refresh-directory-button:disabled {
   opacity: 0.55;
   cursor: default;
 }
