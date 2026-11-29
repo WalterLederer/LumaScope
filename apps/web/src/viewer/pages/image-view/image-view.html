@@ -39,7 +39,7 @@
 <div class="browse-workspace" [class.sidebar-left]="sidebarOnLeft()" [style.display]="activeImageSidebarTab() === 'gallery' ? 'grid' : 'none'" [style.--browse-sidebar-width.px]="controlsSidebarVisible() ? sidebarWidth() : 0" [style.grid-template-rows]="'minmax(0, 1fr)'" [style.width]="'100%'" [style.min-width]="'0'" [style.min-height]="'0'">
   <app-gallery class="gallery-tab-content"
                  [selectedImagePath]="selected?.path ?? null"
-                 [preferredSelectionPath]="galleryActiveSelectionPath()"
+                 [preferredSelectionPath]="gallerySelectedFilePath()"
                  [showFolderTree]="false"
                  [showImageGrid]="true"
                  [alwaysShowStatusBar]="true"
@@ -48,7 +48,7 @@
                  [style.width]="'100%'"
                  [style.min-width]="'0'"
                  [style.margin-right.px]="0"
-                 (activeSelectionChanged)="onGalleryActiveSelectionChanged($event)"
+                 (activeSelectionChanged)="onGallerySelectedFileChanged($event)"
                  (imageSelected)="onGalleryImageOpened()"
                  (locationSelected)="onGalleryFolderSelected()" />
   @if (controlsSidebarVisible()) {
@@ -823,7 +823,7 @@
       <div class="status-control-groups">
         <div class="status-control-group status-left">
           @if (viewNavigator.standalone() && activeImageSidebarTab() !== 'gallery') { <button type="button" class="status-icon-button" (click)="goBack()" title="Close image" aria-label="Close image">✕</button> }
-          @if (activeImageSidebarTab() === 'gallery' && galleryActiveSelectionPath()) {
+          @if (activeImageSidebarTab() === 'gallery' && gallerySelectedFilePath()) {
             @if (gallerySelectedDimensions().width > 0 && gallerySelectedDimensions().height > 0) {
               <span class="status-image-size">{{ gallerySelectedDimensions().width }} × {{ gallerySelectedDimensions().height }}</span>
             }
@@ -848,7 +848,7 @@
         <div class="status-control-group status-navigation">
           <button type="button" class="status-icon-button" [disabled]="!(hasPrevious$ | async)" (click)="prevPhoto()" title="Previous image (←, PageUp)" aria-label="Previous image">‹</button>
           <button type="button" class="status-icon-button" [disabled]="!(hasNext$ | async)" (click)="nextPhoto()" title="Next image (→, Space, PageDown)" aria-label="Next image">›</button>
-          @let statusPosition = activeImageSidebarTab() === 'gallery' && galleryActiveSelectionPath() ? gallerySelectedPosition() : (imagePosition?.position ?? 0);
+          @let statusPosition = activeImageSidebarTab() === 'gallery' && gallerySelectedFilePath() ? gallerySelectedPosition() : (imagePosition?.position ?? 0);
           @let statusTotal = imagePosition?.total ?? 0;
           <div class="status-position-slider" [title]="statusPosition + ' / ' + statusTotal">
             <ui-slider [min]="1" [max]="statusTotal || 1" [step]="1" [value]="statusPosition || 1"
