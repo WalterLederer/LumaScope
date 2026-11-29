@@ -108,14 +108,20 @@ export class ImageGridComponent {
     // tiles in the same visual row are counted together across all groups.
     const firstTop = first.getBoundingClientRect().top;
     const sameRowTolerance = 1;
-    const nextRow = tiles.find(tile => tile.getBoundingClientRect().top > firstTop + sameRowTolerance);
+    // Measure within the first flex container only. Group headers and gaps
+    // between month containers must not be mistaken for a thumbnail row.
+    const firstContainerTiles = Array.from(
+      first.parentElement?.querySelectorAll<HTMLElement>(':scope > app-thumbnail') ?? []
+    );
+    const rowTiles = firstContainerTiles.length > 0 ? firstContainerTiles : tiles;
+    const nextRow = rowTiles.find(tile => tile.getBoundingClientRect().top > firstTop + sameRowTolerance);
     const styles = this.document.defaultView?.getComputedStyle(grid ?? first);
     const rowGap = Number.parseFloat(styles?.rowGap ?? '') || 0;
     const measuredHeight = first.getBoundingClientRect().height;
     const rowHeight = nextRow
       ? nextRow.getBoundingClientRect().top - firstTop
       : measuredHeight + rowGap;
-    const columns = Math.max(1, tiles.filter(tile =>
+    const columns = Math.max(1, rowTiles.filter(tile =>
       Math.abs(tile.getBoundingClientRect().top - firstTop) <= sameRowTolerance
     ).length);
     const nextRowHeight = Math.max(1, rowHeight);
