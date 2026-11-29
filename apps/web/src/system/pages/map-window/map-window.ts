@@ -17,7 +17,7 @@ import { Configuration } from '../../services/configuration/configuration';
 import { take } from 'rxjs';
 import { formatNumber } from '../../../ui/utils/format-number';
 import { buildGpxSymbolTransform, GPX_SYMBOLS, GPX_VEHICLE_SYMBOLS, gpxAnimationDuration, normalizeGpxSymbolSettings } from './gpx-animation';
-import { OfflineMapRenderer, createOnlineMapStyle, createOsmAndMapStyle, createOsmAndAtlasMapStyle, cacheHillshadeTile, createHillshadeTileCacheKey, getCachedHillshadeTile, registerOsmAndAtlasTileProtocol, registerOsmAndLabelsTileProtocol, emitOsmAndLabelsTileStatus, registerOsmAndHillshadeTileProtocol, registerOsmAndTileProtocol, registerMapsforgeTileProtocol, setMapsforgeTileProtocolActive, createMapsforgeMapStyle, setOfflineRenderConcurrency, runOfflineRenderTask, subscribeOfflineRenderStatus, type OfflineRenderTaskStatus, type OfflinePhotoMarker, type OfflineMapStyle } from './offline-map-renderer';
+import { OfflineMapRenderer, createOnlineMapStyle, createOsmAndMapStyle, createOsmAndAtlasMapStyle, createOsmAndAtlasLargeMapStyle, cacheHillshadeTile, createHillshadeTileCacheKey, getCachedHillshadeTile, registerOsmAndAtlasTileProtocol, registerOsmAndAtlasLargeTileProtocol, registerOsmAndLabelsTileProtocol, emitOsmAndLabelsTileStatus, registerOsmAndHillshadeTileProtocol, registerOsmAndTileProtocol, registerMapsforgeTileProtocol, setMapsforgeTileProtocolActive, createMapsforgeMapStyle, setOfflineRenderConcurrency, runOfflineRenderTask, subscribeOfflineRenderStatus, type OfflineRenderTaskStatus, type OfflinePhotoMarker, type OfflineMapStyle } from './offline-map-renderer';
 
 interface MapPresetOption { id: string; name: string; osmAndRegex: string; mapsForgeRegex?: string; hillshadeRegex?: string; }
 type MapStyle = 'standard' | 'satellite' | 'cycling' | 'topographic' | 'humanitarian' | 'basemap-standard' | 'basemap-gray' | 'basemap-orthofoto';
@@ -25,6 +25,7 @@ type MapColor = 'original' | 'light' | 'extra-light' | 'ultra-light' | 'dark' | 
 type MarkerShape = 'double-circle' | 'hexagon' | 'circle' | 'square';
 type CurrentMarkerShape = 'pin' | 'circle' | 'square' | 'diamond';
 type BoundsMapKind = 'world' | 'europe';
+type MapSourceId = 'online' | 'offline' | 'osmand' | 'osmand-atlas' | 'osmand-atlas-large' | 'mapsforge';
 interface BoundsMapView { x: number; y: number; width: number; height: number; }
 interface ObfBoundsPreview {
   name: string;
@@ -182,7 +183,7 @@ export class MapWindow implements OnInit, OnDestroy {
   protected readonly optimizedObfSelectionEnabled = signal(this.readSetting('optimizedObfSelectionEnabled', 'true') === 'true');
   protected readonly canShowMapBounds = computed(() => {
     const supportedMapType = this.mapSource() === 'offline' ? 'mbtiles'
-      : this.mapSource() === 'osmand' || this.mapSource() === 'osmand-atlas' ? 'obf' : null;
+      : this.mapSource() === 'osmand' || this.isOsmAndAtlasSource() ? 'obf' : null;
     return this.zoomLevel() <= 10 && supportedMapType !== null
       && this.offlineMaps().some(map => map.type === supportedMapType && map.enabled && !!map.bounds
         && !this.isWorldMapBounds(map));
@@ -402,14 +403,18 @@ export class MapWindow implements OnInit, OnDestroy {
     this.renderTotalCount.set(0);
   }
 
+  private isOsmAndAtlasSource(source: string = this.mapSource()): boolean {
+    return source === 'osmand-atlas' || source === 'osmand-atlas-large';
+  }
+
   private readonly onOsmAndTileStatus = (event: Event): void => {
     const detail = (event as CustomEvent<{ protocol?: string; status?: string; error?: string; zoom?: number; column?: number; row?: number; totalDurationMs?: number; queueWaitMs?: number }>).detail;
-    const expectedProtocol = this.mapSource() === 'osmand-atlas' ? 'osmand-atlas' : this.mapSource() === 'osmand' ? 'osmand' : this.mapSource() === 'mapsforge' ? 'mapsforge' : null;
-    if (detail?.status === 'diagnostic' && detail.protocol === 'osmand-atlas' && detail.error) {
+    const expectedProtocol = this.mapSource() === 'osmand-atlas-large' ? 'osmand-atlas-large' : this.mapSource() === 'osmand-atlas' ? 'osmand-atlas' : this.mapSource() === 'osmand' ? 'osmand' : this.mapSource() === 'mapsforge' ? 'mapsforge' : null;
+    if (detail?.status === 'diagnostic' && (detail.protocol === 'osmand-atlas' || detail.protocol === 'osmand-atlas-large') && detail.error) {
       this.recordMapError('OsmAnd Atlas helper', detail.error);
       return;
     }
-    if (!detail || (detail.protocol !== 'osmand' && detail.protocol !== 'osmand-atlas' && detail.protocol !== 'osmand-labels' && detail.protocol !== 'mapsforge')) return;
+    if (!detail || (detail.protocol !== 'osmand' && detail.protocol !== 'osmand-atlas' && detail.protocol !== 'osmand-atlas-large' && detail.protocol !== 'osmand-labels' && detail.protocol !== 'mapsforge')) return;
     const key = `${detail.protocol}/${detail.zoom}/${detail.column}/${detail.row}`;
     if (detail.status === 'loading' || detail.status === 'rerendering') {
       this.clearRenderDisplayFallback();
@@ -446,7 +451,7 @@ export class MapWindow implements OnInit, OnDestroy {
     } else if (detail.status === 'error') {
       if (detail.protocol !== 'mapsforge') {
         this.recordMapError(
-          detail.protocol === 'osmand-atlas' ? 'OsmAnd Atlas tile' : 'OsmAnd tile',
+          (detail.protocol === 'osmand-atlas' || detail.protocol === 'osmand-atlas-large') ? 'OsmAnd Atlas tile' : 'OsmAnd tile',
           (detail.error || 'Tile rendering failed') + ' [z=' + detail.zoom + ', x=' + detail.column + ', y=' + detail.row + ']'
         );
       }
@@ -539,16 +544,17 @@ export class MapWindow implements OnInit, OnDestroy {
     offline: 'MBTiles',
     osmand: 'OsmAnd (no labels)',
     'osmand-atlas': 'OsmAnd Atlas',
+    'osmand-atlas-large': 'OsmAnd Atlas (1024px tiles)',
     mapsforge: 'Mapsforge'
   })[this.mapSource()]);
-  protected readonly selectMapSource = (source: 'online' | 'offline' | 'osmand' | 'osmand-atlas' | 'mapsforge'): void => {
+  protected readonly selectMapSource = (source: MapSourceId): void => {
     this.mapSourceMenuOpen.set(false);
     this.changeMapSource(source);
   };
   protected readonly alwaysOnTop = signal(this.readSetting('alwaysOnTop', 'false') === 'true');
   protected readonly mapStyle = signal<MapStyle>(this.readSetting('style', 'standard') as MapStyle);
   protected readonly onlineCenterTileUrl = signal('');
-  protected readonly mapSource = signal<'online' | 'offline' | 'osmand' | 'osmand-atlas' | 'mapsforge'>(this.readSetting('source', 'online') === 'offline' ? 'offline' : this.readSetting('source', 'online') === 'osmand' ? 'osmand' : this.readSetting('source', 'online') === 'osmand-atlas' ? 'osmand-atlas' : this.readSetting('source', 'online') === 'mapsforge' ? 'mapsforge' : 'online');
+  protected readonly mapSource = signal<MapSourceId>((['online', 'offline', 'osmand', 'osmand-atlas', 'osmand-atlas-large', 'mapsforge'] as string[]).includes(this.readSetting('source', 'online')) ? this.readSetting('source', 'online') as MapSourceId : 'online');
   protected readonly offlineMapStyle = signal<OfflineMapStyle>(this.readSetting('offlineStyle', 'lumascope') as OfflineMapStyle);
   protected readonly osmAndStyle = signal('default.render.xml');
   protected readonly osmAndStyles = signal<import('internal-api').OsmAndRenderingStyle[]>([]);
@@ -627,7 +633,7 @@ export class MapWindow implements OnInit, OnDestroy {
   protected readonly activeOsmandMapCount = computed(() => this.viewportObfMapIds().length);
   protected readonly configuredOsmandMapCount = computed(() => this.offlineMaps().filter(map => map.type === 'obf' && map.enabled && map.available).length);
   protected readonly configuredMbtilesMapCount = computed(() => this.offlineMaps().filter(map => (map.type === 'mbtiles' || !map.type) && map.enabled && map.available).length);
-  protected readonly canShowMbtilesLabels = computed(() => ['offline', 'online', 'mapsforge', 'osmand', 'osmand-atlas'].includes(this.mapSource()) && this.configuredMbtilesMapCount() > 0);
+  protected readonly canShowMbtilesLabels = computed(() => ['offline', 'online', 'mapsforge', 'osmand', 'osmand-atlas', 'osmand-atlas-large'].includes(this.mapSource()) && this.configuredMbtilesMapCount() > 0);
   protected readonly inUseOfflineMapCount = computed(() => this.offlineMapStats().inUseIds.size);
   protected readonly filteredOffline = computed(() => {
     const maps = this.offlineMaps();
@@ -2817,7 +2823,7 @@ export class MapWindow implements OnInit, OnDestroy {
       'osmand-atlas': 'OsmAnd Atlas renderer',
       mapsforge: 'Mapsforge renderer'
     } as const)[mapSource] ?? 'Unknown';
-    const style = mapSource === 'osmand' || mapSource === 'osmand-atlas'
+    const style = mapSource === 'osmand' || this.isOsmAndAtlasSource(mapSource)
       ? this.osmAndStyle()
       : mapSource === 'offline'
         ? this.offlineMapStyle()
@@ -3288,7 +3294,7 @@ export class MapWindow implements OnInit, OnDestroy {
     // OsmAnd style restoration is irrelevant to Mapsforge, MBTiles and
     // online maps. Do not make those renderers wait for OsmAnd resource scans.
     const sourceBeforeRenderer = this.mapSource();
-    if (sourceBeforeRenderer === 'osmand' || sourceBeforeRenderer === 'osmand-atlas') {
+    if (sourceBeforeRenderer === 'osmand' || this.isOsmAndAtlasSource(sourceBeforeRenderer)) {
       await this.osmAndStyleRestore;
       if (this.offlineMapsLoaded()) {
         const mapsWithMetadata = await this.enrichObfMetadata(this.offlineMaps());
@@ -3317,7 +3323,7 @@ export class MapWindow implements OnInit, OnDestroy {
         return;
       }
       if (this.mapInitialization) await this.mapInitialization;
-      if (generation !== this.mapSourceGeneration || this.mapSource() !== 'osmand-atlas' || this.offlineRenderer) return;
+      if (generation !== this.mapSourceGeneration || !this.isOsmAndAtlasSource() || this.offlineRenderer) return;
       const initialization = this.createOsmAndAtlasMap(latitude, longitude, generation);
       this.mapInitialization = initialization;
       try { await initialization; } finally { if (this.mapInitialization === initialization) this.mapInitialization = null; }
@@ -3896,7 +3902,7 @@ export class MapWindow implements OnInit, OnDestroy {
 
   private async updateOnlineMbtilesLabelSource(renderer: OfflineMapRenderer): Promise<void> {
     const request = ++this.onlineMbtilesLabelRequest;
-    if (!['online', 'mapsforge', 'osmand', 'osmand-atlas'].includes(this.mapSource()) || this.offlineRenderer !== renderer) return;
+    if (!['online', 'mapsforge', 'osmand', 'osmand-atlas', 'osmand-atlas-large'].includes(this.mapSource()) || this.offlineRenderer !== renderer) return;
     if (!this.desktop) {
       this.onlineMbtilesLabelMapId = null;
       renderer.setOnlineMbtilesLabelSource(null);
@@ -3910,7 +3916,7 @@ export class MapWindow implements OnInit, OnDestroy {
       console.warn('[OnlineMap] Could not select MBTiles label source:', error);
       return;
     }
-    if (request !== this.onlineMbtilesLabelRequest || !['online', 'mapsforge', 'osmand', 'osmand-atlas'].includes(this.mapSource()) || this.offlineRenderer !== renderer) return;
+    if (request !== this.onlineMbtilesLabelRequest || !['online', 'mapsforge', 'osmand', 'osmand-atlas', 'osmand-atlas-large'].includes(this.mapSource()) || this.offlineRenderer !== renderer) return;
     const nextId = selected?.id ?? null;
     console.info('[MBTiles Labels] Map source selection:', {
       mapSource: this.mapSource(),
@@ -4047,7 +4053,7 @@ export class MapWindow implements OnInit, OnDestroy {
   };
 
   protected readonly changeMapSource = (value: string): void => {
-    if (value !== 'online' && value !== 'offline' && value !== 'osmand' && value !== 'osmand-atlas' && value !== 'mapsforge') return;
+    if (value !== 'online' && value !== 'offline' && value !== 'osmand' && value !== 'osmand-atlas' && value !== 'osmand-atlas-large' && value !== 'mapsforge') return;
     // MBTiles selection is validated against enabled maps and geographic bounds during initialization.
     const nextSource = value;
     const previousSource = this.mapSource();
@@ -4076,7 +4082,7 @@ export class MapWindow implements OnInit, OnDestroy {
       // Serialize teardown before the next renderer initializes. Atlas may have
       // many queued OBF tiles; Mapsforge must not wait for their 30-second timeout.
       this.rendererTransition = this.rendererTransition.then(async () => {
-        if (previousSource === 'osmand-atlas' && nextSource !== 'osmand-atlas') {
+        if (this.isOsmAndAtlasSource(previousSource) && !this.isOsmAndAtlasSource(nextSource)) {
           await this.desktop?.OsmAndAtlas.cancelRendering();
           await this.desktop?.OsmAndAtlas.shutdown();
         }
@@ -4092,12 +4098,12 @@ export class MapWindow implements OnInit, OnDestroy {
     this.mapInitialization = null;
     this.mapSource.set(nextSource); this.saveSetting('source', nextSource);
     if (nextSource !== 'online') this.onlineCenterTileUrl.set('');
-    if (nextSource === 'osmand-atlas' || nextSource === 'osmand') {
+    if (this.isOsmAndAtlasSource(nextSource) || nextSource === 'osmand') {
       // When the app started in Mapsforge/online mode, defer the OsmAnd style
       // directory scan until the user explicitly switches to an OsmAnd source.
       if (!this.osmAndStyles().length && this.desktop) {
         void this.desktop.OsmAndAtlas.getRenderingStyles().then(styles => {
-          if (this.mapSource() !== 'osmand' && this.mapSource() !== 'osmand-atlas') return;
+          if (this.mapSource() !== 'osmand' && !this.isOsmAndAtlasSource()) return;
           const selectedStyle = styles.find(style => style.fileName === this.osmAndStyle())
             ?? styles.find(style => style.fileName === 'default.render.xml')
             ?? styles[0];
@@ -4109,7 +4115,7 @@ export class MapWindow implements OnInit, OnDestroy {
           console.warn('[OsmAnd Atlas] Could not load rendering styles:', error);
         });
       }
-      const labelsEnabled = nextSource === 'osmand-atlas';
+      const labelsEnabled = this.isOsmAndAtlasSource(nextSource);
       this.labelsVisible.set(labelsEnabled);
       this.saveSetting('labelsVisible', labelsEnabled);
     }
@@ -4231,7 +4237,7 @@ export class MapWindow implements OnInit, OnDestroy {
 
   private async updateActiveObfMapsForViewport(
     renderer: OfflineMapRenderer,
-    source: 'osmand' | 'osmand-atlas'
+    source: 'osmand' | 'osmand-atlas' | 'osmand-atlas-large'
   ): Promise<void> {
     const desktop = this.desktop;
     if (!desktop || this.offlineRenderer !== renderer || this.mapSource() !== source) return;
@@ -4308,7 +4314,7 @@ export class MapWindow implements OnInit, OnDestroy {
     this.viewportObfMapIds.set(selectedIds);
     const paths = selected.map(map => map.filePath);
     try {
-      if (source === 'osmand-atlas') await desktop.OsmAndAtlas.setActiveObfMaps(paths);
+      if (this.isOsmAndAtlasSource(source)) await desktop.OsmAndAtlas.setActiveObfMaps(paths);
       else await desktop.OsmAnd.setActiveObfMaps(paths);
     } catch (error) {
       console.warn('[OsmAnd] Could not update viewport OBF selection:', error);
@@ -4751,7 +4757,7 @@ export class MapWindow implements OnInit, OnDestroy {
   protected readonly refreshVisibleTiles = (): void => {
     const renderer = this.offlineRenderer;
     const source = this.mapSource();
-    if (!renderer || (source !== 'osmand-atlas' && source !== 'osmand') || this.rerenderVisibleTilesBusy()) return;
+    if (!renderer || (!this.isOsmAndAtlasSource(source) && source !== 'osmand') || this.rerenderVisibleTilesBusy()) return;
     this.currentTileRequestResults.clear();
     this.lastRenderTileCounts.set({ rendered: 0, cached: 0, failed: 0 });
     this.lastRenderDurationSamples.set([]);
@@ -4932,12 +4938,12 @@ export class MapWindow implements OnInit, OnDestroy {
     this.currentTileRequestResults.clear();
     this.lastRenderTileCounts.set({ rendered: 0, cached: 0, failed: 0 });
     this.rerenderVisibleTilesBusy.set(true);
-    this.rerenderVisibleTilesStatus.set(`Rendering visible ${source === 'osmand-atlas' ? 'Atlas' : 'no-label'} tiles without using the disk cache…`);
+    this.rerenderVisibleTilesStatus.set(`Rendering visible ${this.isOsmAndAtlasSource(source) ? 'Atlas' : 'no-label'} tiles without using the disk cache…`);
     try {
       const count = await renderer.rerenderVisibleTiles(
         (z, x, y, forceRender) => runOfflineRenderTask(() => this.desktop!.OsmAnd.renderTile(z, x, y, forceRender), 'OsmAnd', `Rerender z${z}/${x}/${y}`),
         (z, x, y, displayScale, forceRender) =>
-          runOfflineRenderTask(() => this.desktop!.OsmAndAtlas.renderTile(z, x, y, displayScale, forceRender), 'OsmAnd Atlas', `Rerender z${z}/${x}/${y}`),
+          runOfflineRenderTask(() => (this.isOsmAndAtlasSource(source) && source === 'osmand-atlas-large' ? this.desktop!.OsmAndAtlas.renderLargeTile(z, x, y, displayScale, forceRender) : this.desktop!.OsmAndAtlas.renderTile(z, x, y, displayScale, forceRender)), 'OsmAnd Atlas', `Rerender z${z}/${x}/${y}`),
         this.displayDensityFactor(),
         (completed, total) => this.rerenderVisibleTilesProgress.set({ completed, total })
       );
