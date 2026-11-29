@@ -1274,7 +1274,7 @@ export class ImageView {
       if (metadata.success) {
         const parseDimension = (value: unknown): number => {
           const text = String(value ?? '').trim();
-          const normalized = /^\\d{1,3}(?:,\\d{3})+$/.test(text) ? text.replace(/,/g, '') : text;
+          const normalized = /^\d{1,3}(?:,\d{3})+$/.test(text) ? text.replace(/,/g, '') : text;
           const number = Number(normalized);
           return Number.isFinite(number) && number > 0 ? Math.trunc(number) : 0;
         };
