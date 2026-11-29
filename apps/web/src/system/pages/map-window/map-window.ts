@@ -822,7 +822,7 @@ export class MapWindow implements OnInit, OnDestroy {
   protected readonly mapColor = signal<MapColor>(this.readSetting('color', 'original') as MapColor);
   protected readonly mapOpacity = signal(this.readNumber('opacity', 100, 0, 100));
   protected readonly labelOpacity = signal(this.readNumber('labelOpacity', 100, 0, 100));
-  protected readonly labelsVisible = signal(this.isOsmAndAtlasSource() ? true : this.mapSource() === 'osmand' ? false : this.readSetting('labelsVisible', 'true') === 'true');
+  protected readonly labelsVisible = signal(this.readSetting('labelsVisible', 'true') === 'true');
   protected readonly displayDensityFactor = signal(this.readNumber('displayDensityFactor', this.readNumber('atlasDisplayDensityFactor', window.devicePixelRatio || 1, 1, 3), 1, 3));
   protected readonly overlayOpacity = signal(this.readNumber('overlayOpacity', 100, 0, 100));
   protected readonly mapVisible = signal(this.readSetting('mapVisible', 'true') === 'true');
@@ -4121,9 +4121,8 @@ export class MapWindow implements OnInit, OnDestroy {
           console.warn('[OsmAnd Atlas] Could not load rendering styles:', error);
         });
       }
-      const labelsEnabled = this.isOsmAndAtlasSource(nextSource);
-      this.labelsVisible.set(labelsEnabled);
-      this.saveSetting('labelsVisible', labelsEnabled);
+      // MBTiles label visibility is a user preference and must not be reset
+      // automatically when switching map sources.
     }
     if (nextSource !== 'offline') {
       this.currentOfflineMapId = null;
