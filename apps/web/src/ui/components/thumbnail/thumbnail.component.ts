@@ -277,7 +277,7 @@ export class ThumbnailComponent implements OnDestroy {
     `Dimensions: ${this.imageDimensions()}`,
     `Size: ${this.formattedFileSize()}`,
     `Date: ${this.formatOsDateTime(this.image().modifiedAt)}`
-  ].join('\\n'));
+  ].join('\n'));
 
   private cacheEntryLabel(entry: CacheImageStatus['thumbnail']): string {
     if (entry?.status === 'valid') {
