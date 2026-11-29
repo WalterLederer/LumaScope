@@ -110,19 +110,21 @@ export class ImageGridComponent {
     const sameRowTolerance = 1;
     // Measure within the first flex container only. Group headers and gaps
     // between month containers must not be mistaken for a thumbnail row.
-    const firstContainerTiles = Array.from(
-      first.parentElement?.querySelectorAll<HTMLElement>(':scope > app-thumbnail') ?? []
+    const firstContainerItems = Array.from(
+      first.parentElement?.querySelectorAll<HTMLElement>(':scope > app-thumbnail, :scope > .gallery-window-leading-spacer') ?? []
     );
-    const rowTiles = firstContainerTiles.length > 0 ? firstContainerTiles : tiles;
-    const nextRow = rowTiles.find(tile => tile.getBoundingClientRect().top > firstTop + sameRowTolerance);
+    // Count invisible leading cells too: they occupy real flex columns even
+    // though they do not represent selectable files.
+    const rowItems = firstContainerItems.length > 0 ? firstContainerItems : tiles;
+    const nextRow = rowItems.find(item => item.getBoundingClientRect().top > firstTop + sameRowTolerance);
     const styles = this.document.defaultView?.getComputedStyle(grid ?? first);
     const rowGap = Number.parseFloat(styles?.rowGap ?? '') || 0;
     const measuredHeight = first.getBoundingClientRect().height;
     const rowHeight = nextRow
       ? nextRow.getBoundingClientRect().top - firstTop
       : measuredHeight + rowGap;
-    const columns = Math.max(1, rowTiles.filter(tile =>
-      Math.abs(tile.getBoundingClientRect().top - firstTop) <= sameRowTolerance
+    const columns = Math.max(1, rowItems.filter(item =>
+      Math.abs(item.getBoundingClientRect().top - firstTop) <= sameRowTolerance
     ).length);
     const nextRowHeight = Math.max(1, rowHeight);
     const previousColumns = Math.max(1, this.thumbnailColumns());
