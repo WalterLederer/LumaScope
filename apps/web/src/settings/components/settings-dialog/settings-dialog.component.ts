@@ -424,7 +424,7 @@ export class SettingsPanelComponent {
     { keys: 'S', action: 'Open the Screen Capture window', global: false, id: null },
     { keys: 'M', action: 'Toggle the magnifier (loupe)', global: false, id: null },
     { keys: 'H', action: 'Toggle the histogram', global: false, id: null },
-    { keys: 'Delete', action: 'Delete the current image', global: false, id: null },
+    { keys: 'Delete', action: 'Delete the selected Gallery file or current image', global: false, id: null },
     { keys: 'F / F11', action: 'Toggle fullscreen mode', global: false, id: null }
   ] as const;
 
