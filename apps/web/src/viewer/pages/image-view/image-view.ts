@@ -1247,6 +1247,7 @@ export class ImageView {
     });
   };
   protected readonly galleryActiveSelectionPath = signal<string | null>(null);
+  protected readonly gallerySelectionPersistenceReady = signal(false);
   protected readonly gallerySelectedDimensions = signal<ImageDimensions>({ width: 0, height: 0 });
   protected readonly gallerySelectedPosition = signal(0);
 
@@ -1287,7 +1288,13 @@ export class ImageView {
   });
 
   protected readonly onGalleryActiveSelectionChanged = (path: string | null): void => {
+    // The grid emits null while its folder is being populated. Keep the last
+    // persisted path until the restored/current folder has actual rows.
+    if (path === null && this.galleryDiagnosticImages().length === 0) return;
     this.galleryActiveSelectionPath.set(path);
+    if (this.gallerySelectionPersistenceReady()) {
+      this.configuration.updateGalleryConfig({ selectedFilePath: path ?? '' });
+    }
     const titlePath = path ?? this.selectedImageSignal()?.path ?? this.gallerySelectedLocation() ?? '';
     this.processManager.setWindowTitle(this.makeWindowTitle(titlePath)).catch(() => undefined);
   };
@@ -2650,6 +2657,11 @@ export class ImageView {
   };
 
   constructor() {
+    this.configuration.config().pipe(take(1)).subscribe(config => {
+      this.galleryActiveSelectionPath.set(config.gallery.selectedFilePath || null);
+      this.gallerySelectionPersistenceReady.set(true);
+    });
+
     this.selectedImage$
       .pipe(distinctUntilChanged((previous, current) => previous?.path === current?.path), takeUntilDestroyed(this.destroyRef))
       .subscribe(image => {
