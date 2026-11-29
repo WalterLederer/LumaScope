@@ -1267,7 +1267,7 @@ export class ImageView {
     this.gallerySelectedDimensions.set({ width: 0, height: 0 });
     this.gallerySelectedPosition.set(0);
     void Promise.all([
-      this.cacheManager.getPhotoDatabaseRecord(path),
+      this.cacheManager.getPhotoDimensions(path),
       this.galleryState.getGalleryFilePosition(path)
     ]).then(([record, position]) => {
       if (cancelled || this.galleryActiveSelectionPath() !== path) return;
