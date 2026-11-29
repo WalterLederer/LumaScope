@@ -292,7 +292,31 @@ const thumb = async (params: URLSearchParams, signal?: AbortSignal): Promise<Glo
       const storedHeight = Number(record?.height);
       if (Number.isSafeInteger(storedWidth) && storedWidth > 0
         && Number.isSafeInteger(storedHeight) && storedHeight > 0) return;
-      const dimensions = await thumbManager.getImageDimensions(fileName, true);
+      // Read dimensions from container metadata first. In particular, decoding a
+      // DNG through LibRaw just to obtain width/height performs a full RAW
+      // development and allocates a large RGB16 buffer, even though the
+      // thumbnail request may already have decoded a reduced preview.
+      const exifResult = await injector.inject('Exif').read(undefined as never, fileName);
+      const exifTags = exifResult.success
+        ? exifResult.data as unknown as Record<string, unknown>
+        : null;
+      const parseDimension = (value: unknown): number | null => {
+        if (typeof value === 'number' && Number.isSafeInteger(value) && value > 0) return value;
+        if (typeof value !== 'string') return null;
+        const parsed = Number(value.trim().replace(/,/g, ''));
+        return Number.isSafeInteger(parsed) && parsed > 0 ? parsed : null;
+      };
+      const widthFromMetadata = parseDimension(
+        exifTags?.ImageWidth ?? exifTags?.ExifImageWidth ?? exifTags?.PixelXDimension
+      );
+      const heightFromMetadata = parseDimension(
+        exifTags?.ImageHeight ?? exifTags?.ExifImageHeight ?? exifTags?.PixelYDimension
+      );
+      // Keep the decoder fallback for formats/files whose container metadata
+      // does not expose usable dimensions.
+      const dimensions = widthFromMetadata !== null && heightFromMetadata !== null
+        ? { width: widthFromMetadata, height: heightFromMetadata }
+        : await thumbManager.getImageDimensions(fileName, true);
       if (dimensions && dimensions.width > 0 && dimensions.height > 0) {
         await cacheManager.updatePhotoDimensions(undefined as never, fileName, Math.trunc(dimensions.width), Math.trunc(dimensions.height));
       }
