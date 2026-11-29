@@ -53,12 +53,16 @@
   height: 100%;
 }
 
-:host .thumbnail-preview > button.thumbnail-image-button:not([role='option']):not(.app-disclosure-heading):not([aria-expanded]):not(:disabled) {
+:host .thumbnail-preview > .thumbnail-image-button {
   /* This button is only an image hit target, not an application action button.
      Global button theming applies filters/transforms to the whole subtree and
      can flatten Ultra HDR gain-map rendering and desaturate the preview. */
   appearance: none !important;
   -webkit-appearance: none !important;
+  outline: none !important;
+  outline-offset: 0 !important;
+  border: 0 !important;
+  border-color: transparent !important;
   width: 100%;
   height: 100%;
   min-width: 0 !important;
@@ -78,6 +82,8 @@
   isolation: auto !important;
   cursor: pointer;
   position: relative;
+  display: block;
+  overflow: hidden;
   opacity: 1 !important;
 
   &::before,
@@ -86,8 +92,8 @@
     content: none !important;
   }
 
-  &:hover:not(:disabled),
-  &:active:not(:disabled),
+  &:hover,
+  &:active,
   &:focus-visible {
     filter: none !important;
     transform: none !important;
