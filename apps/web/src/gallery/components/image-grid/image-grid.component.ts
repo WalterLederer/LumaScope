@@ -573,6 +573,9 @@ export class ImageGridComponent {
       if (!location || !selectedPath || !viewport || files.length === 0) return;
 
       const restoreKey = JSON.stringify([location, selectedPath, mode]);
+      if (this.userScrolledSelectionScope !== null && this.userScrolledSelectionScope !== restoreKey) {
+        this.userScrolledSelectionScope = null;
+      }
       if (restoreKey === this.lastSelectionRestoreKey) return;
       // Once the user has scrolled this selection scope, a later 250-file
       // window replacement must never trigger a delayed jump back to the
