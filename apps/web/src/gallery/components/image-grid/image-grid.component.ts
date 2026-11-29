@@ -636,6 +636,32 @@ export class ImageGridComponent {
             const currentStart = this.galleryWindowStart();
             const currentEnd = currentStart + files.length;
             if (targetIndex >= currentStart && targetIndex < currentEnd) return;
+
+            if (mode === 'details' || mode === 'details-no-thumbnails') {
+              // The detail table uses absolute-height spacers. When the
+              // selected file is in a later 250-file window, moving the
+              // virtual anchor without moving the scrollport leaves the
+              // rendered rows hundreds of rows below the viewport (a blank
+              // list until the user scrolls). Position both together before
+              // requesting the replacement window.
+              const table = viewport.querySelector<HTMLElement>('.detail-native-table');
+              const viewportRect = viewport.getBoundingClientRect();
+              const tableTop = table
+                ? table.getBoundingClientRect().top - viewportRect.top + viewport.scrollTop
+                : 0;
+              const headerHeight = table?.querySelector<HTMLElement>('thead')?.getBoundingClientRect().height ?? 0;
+              const rowPitch = Math.max(1, this.imagesComponent()?.detailVirtualRowHeight() ?? 36);
+              const visibleRows = Math.max(1, Math.ceil(
+                Math.max(0, viewport.clientHeight - headerHeight) / rowPitch
+              ));
+              const firstVisibleIndex = Math.max(0, targetIndex - visibleRows + 1);
+              this.detailHeaderHeight.set(headerHeight);
+              this.detailViewportHeight.set(viewport.clientHeight);
+              this.detailFirstVisibleIndex.set(firstVisibleIndex);
+              viewport.scrollTop = tableTop + headerHeight + firstVisibleIndex * rowPitch;
+              this.detailScrollTop.set(viewport.scrollTop);
+            }
+
             const centeredOffset = Math.max(0,
               targetIndex - Math.floor(this.galleryState.galleryWindowSize / 2)
             );
