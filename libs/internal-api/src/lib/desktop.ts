@@ -284,6 +284,7 @@ export interface DesktopCacheManager {
   readonly getPhotoLocationsInBounds: (bounds: { west: number; south: number; east: number; north: number }, databaseKey: string) => Promise<PhotoLocation[]>;
   readonly checkPhotoDatabaseCoverage: (directory: string, recursive?: boolean) => Promise<{ total: number; missingCount: number }>;
   readonly getPhotoDatabaseRecord: (sourceName: string) => Promise<PhotoDatabaseRecord | null>;
+  readonly getPhotoDimensions: (sourceName: string) => Promise<{ width: number | null; height: number | null } | null>;
   readonly resolvePhotoLocation: (sourceName: string, latitude: number, longitude: number) => Promise<string | null>;
 }
 
