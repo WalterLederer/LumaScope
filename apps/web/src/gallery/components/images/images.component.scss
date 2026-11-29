@@ -1439,7 +1439,7 @@
   min-width: 0 !important;
   table-layout: fixed !important;
   border-collapse: separate !important;
-  border-spacing: 0 !important;
+  border-spacing: 0 var(--detail-row-gap, 0px) !important;
 }
 .detail-native-table > colgroup {
   display: table-column-group !important;
