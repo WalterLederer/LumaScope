@@ -258,7 +258,7 @@ export function registerOsmAndAtlasTileProtocol(desktop: Desktop, getDisplayScal
   osmAndAtlasDisplayScaleProvider = getDisplayScale;
   if (osmAndAtlasProtocolRegistered) return;
   addProtocol('osmand-atlas', async (request, abortController) => {
-    const match = /^osmand-atlas-large:\/\/(\d+)\/(\d+)\/(\d+)(?:\?refresh=\d+)?$/.exec(request.url);
+    const match = /^osmand-atlas:\/\/(\d+)\/(\d+)\/(\d+)(?:\?refresh=\d+)?$/.exec(request.url);
     if (!match) throw new Error('Invalid OsmAnd Atlas XYZ tile URL: ' + request.url);
     const [, zoomText, columnText, rowText] = match;
     const zoom = Number(zoomText);
@@ -357,7 +357,7 @@ export function registerOsmAndAtlasLargeTileProtocol(desktop: Desktop, getDispla
   osmAndAtlasDisplayScaleProvider = getDisplayScale;
   if (osmAndAtlasLargeProtocolRegistered) return;
   addProtocol('osmand-atlas-large', async (request, abortController) => {
-    const match = /^osmand-atlas:\/\/(\d+)\/(\d+)\/(\d+)(?:\?refresh=\d+)?$/.exec(request.url);
+    const match = /^osmand-atlas-large:\/\/(\d+)\/(\d+)\/(\d+)(?:\?refresh=\d+)?$/.exec(request.url);
     if (!match) throw new Error('Invalid OsmAnd Atlas XYZ tile URL: ' + request.url);
     const [, zoomText, columnText, rowText] = match;
     const zoom = Number(zoomText);
