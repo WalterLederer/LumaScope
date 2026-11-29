@@ -173,14 +173,24 @@ export class ImageGridComponent {
     }
 
     this.updateThumbnailGridGeometry(viewport);
-    const rowHeight = this.thumbnailRowHeight();
-    const columns = this.thumbnailColumns();
-    const targetIndex = Math.max(0, Math.floor(viewport.scrollTop / Math.max(1, rowHeight)) * columns);
-    const threshold = Math.max(100, Math.floor(images.length * 0.2));
-    if (targetIndex < windowStart + threshold || targetIndex > windowStart + images.length - threshold) {
-      const desiredStart = Math.max(0, targetIndex - Math.floor(images.length / 2));
-      const alignedStart = Math.floor(desiredStart / Math.max(1, columns)) * Math.max(1, columns);
-      this.galleryState.loadGalleryWindow(alignedStart);
+    const rowHeight = Math.max(1, this.thumbnailRowHeight());
+    const columns = Math.max(1, this.thumbnailColumns());
+    const firstVisibleIndex = Math.max(0, Math.floor(viewport.scrollTop / rowHeight) * columns);
+    const visibleRows = Math.max(1, Math.ceil(viewport.clientHeight / rowHeight));
+    const visibleEndIndex = firstVisibleIndex + visibleRows * columns;
+    const windowEnd = windowStart + images.length;
+    const prefetchItems = Math.min(Math.floor(images.length / 4), columns * 4);
+    const nearWindowStart = firstVisibleIndex < windowStart + prefetchItems;
+    const nearWindowEnd = visibleEndIndex > windowEnd - prefetchItems;
+
+    if (nearWindowStart || nearWindowEnd) {
+      // Keep the viewport's absolute scrollTop unchanged. Move the bounded
+      // 250-file window around the visible global range, not around a local
+      // index within the currently loaded page.
+      const spareItems = Math.max(0, this.galleryState.galleryWindowSize - visibleRows * columns);
+      const desiredStart = Math.max(0, firstVisibleIndex - Math.floor(spareItems / 2));
+      const alignedStart = Math.floor(desiredStart / columns) * columns;
+      if (alignedStart !== windowStart) this.galleryState.loadGalleryWindow(alignedStart);
     }
   };
 
