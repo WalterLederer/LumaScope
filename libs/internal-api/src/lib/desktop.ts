@@ -599,6 +599,7 @@ export interface DesktopOsmAnd {
   readonly setResourcesPath: (resourcesPath: string) => Promise<OsmAndRuntimeStatus>;
   readonly renderTile: (z: number, x: number, y: number, forceRender?: boolean) => Promise<OsmAndTileResult>;
   readonly setActiveObfMaps: (paths: string[]) => Promise<string[]>;
+  readonly cancelPendingRendering: () => Promise<void>;
   readonly cancelRendering: () => Promise<void>;
   readonly shutdown: () => Promise<void>;
 }
