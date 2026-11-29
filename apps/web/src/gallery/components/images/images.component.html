@@ -149,6 +149,7 @@
               [locationDisplayName]="locationDisplayNames().get(image.path) ?? null"
               [detailPath]="relativeDetailPath(image)"
               [refreshToken]="thumbnailRefreshToken()"
+              (click)="onDetailRowSelected(image)"
               (cacheUpdated)="refreshCacheStatus($event); cacheUpdated.emit($event)"
               (cacheFolderRequested)="cacheDisplayedFiles()"
               (reCacheFileRequested)="reCacheFile($event)"
