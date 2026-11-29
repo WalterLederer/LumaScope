@@ -7,7 +7,7 @@ LumaScope uses dedicated helper processes for selected native or third-party tas
 | Program | Function |
 | --- | --- |
 | `osmand_render_helper.exe` | Native C++ OsmAnd Core OBF tile renderer. Loads the selected OBF map data and rendering resources and renders standard vector-map tiles. |
-| `osmand_atlas_render_helper.exe` | Persistent native C++ OsmAnd Core Atlas renderer. Keeps the Atlas instance alive, renders variable-size viewport frames as RGBA pixels and supports OBF metadata queries used by the map-bounds overlay. |
+| `osmand_atlas_render_helper.exe` | Persistent native C++ OsmAnd Core Atlas renderer. Keeps the Atlas instance alive, renders variable-size XYZ images (256px standard tiles or 1024px large tiles) as RGBA pixels and supports OBF metadata queries used by the map-bounds overlay. |
 | `osmand_search_helper.exe` | Native OsmAnd Core AddressIndex search process. Searches enabled OBF files for offline street/address matches and returns structured results for the Location search list. |
 | Bundled Java runtime (`mapsforge/runtime/bin/java.exe`) | Minimal Java runtime image generated from the build machine's JDK with `jlink` and shipped inside both Windows package formats. Mapsforge prefers this runtime; `JAVA_HOME` and `PATH` are only fallbacks for development or packages created without the staged runtime. The persistent worker reads selected MAP files and renders 256×256 vector-map tiles using an external XML theme or the built-in default theme. Windows display density is applied to text and symbols. |
 | `jxr-wic-encoder.exe` | Encodes an FP16 HDR capture as JPEG XR using the native Windows Imaging Component encoder. |
