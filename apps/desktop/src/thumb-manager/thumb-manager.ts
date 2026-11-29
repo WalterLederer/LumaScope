@@ -164,17 +164,17 @@ export class ThumbManager {
     });
   };
 
-  readonly getImageDimensions = (source: string): Promise<{ width: number; height: number } | null> =>
-    this.enqueue(() => this.runWorkerOperation(source, () => this.metadataQueued(source)));
+  readonly getImageDimensions = (source: string, includeHdr = false): Promise<{ width: number; height: number } | null> =>
+    this.enqueue(() => this.runWorkerOperation(source, () => this.metadataQueued(source, includeHdr)));
 
-  private readonly metadataQueued = async (source: string): Promise<{ width: number; height: number } | null> => {
+  private readonly metadataQueued = async (source: string, includeHdr = false): Promise<{ width: number; height: number } | null> => {
     if (!this.worker) this.initWorker();
     if (!this.worker) return null;
 
     return new Promise(resolve => {
       const id = randomUUID();
       this.pendingRequests.set(id, response => {
-        resolve(response.success && !response.isHdr
+        resolve(response.success && (includeHdr || !response.isHdr)
           && Number.isFinite(response.width) && Number.isFinite(response.height)
           ? { width: response.width!, height: response.height! }
           : null);
