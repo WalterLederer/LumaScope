@@ -346,7 +346,7 @@ export function registerOsmAndAtlasTileProtocol(desktop: Desktop, getDisplayScal
 }
 
 
-let osmAndLabelsProtocolRegistered = false;
+
 
 /** Transparent OBF symbol tiles, independent of the active base-map source. */
 
