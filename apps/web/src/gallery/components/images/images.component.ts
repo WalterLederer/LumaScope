@@ -1709,15 +1709,7 @@ export class ImagesComponent {
           const headerBottom = header?.getBoundingClientRect().bottom ?? viewport.getBoundingClientRect().top;
           const viewportBottom = viewport.getBoundingClientRect().bottom;
           if (rendered) {
-            // scrollIntoView({ block: 'nearest' }) treats the sticky table header
-            // as part of the visible area, so a row hidden underneath it is not
-            // scrolled. Compare against the header's bottom edge explicitly.
-            const rowRect = rendered.getBoundingClientRect();
-            if (rowRect.top < headerBottom) {
-              viewport.scrollTop -= headerBottom - rowRect.top;
-            } else if (rowRect.bottom > viewportBottom) {
-              viewport.scrollTop += rowRect.bottom - viewportBottom;
-            }
+            this.alignDetailRowBelowHeader(viewport, selectedPath);
             return;
           }
           // The target may be outside the currently rendered virtual window.
@@ -1726,6 +1718,9 @@ export class ImagesComponent {
           const index = this.sortedDetailImages().findIndex(image => image.path === selectedPath);
           if (index >= 0) {
             this.scrollDetailIndexToTop(viewport, index);
+            // The first scroll can change the virtual window. Align again
+            // after Angular has rendered the target row in its final position.
+            this.alignDetailRowBelowHeader(viewport, selectedPath);
           }
           return;
         }
@@ -1878,6 +1873,28 @@ export class ImagesComponent {
       this.cacheStatusRequest++;
       this.cleanupObserver();
     });
+  }
+
+  private alignDetailRowBelowHeader(viewport: HTMLElement, selectedPath: string): void {
+    const win = viewport.ownerDocument.defaultView;
+    if (!win) return;
+
+    // Wait for the virtual list to settle after its scroll position changes.
+    // Two animation frames allow the scroll event and Angular's resulting
+    // virtual-row update to complete before measuring the selected row.
+    win.requestAnimationFrame(() => win.requestAnimationFrame(() => {
+      if (!viewport.isConnected || this.selectedImagePath() !== selectedPath) return;
+      const host = this.elementRef.nativeElement as HTMLElement;
+      const rendered = Array.from(host.querySelectorAll<HTMLElement>('[data-image-path]'))
+        .find(element => element.dataset['imagePath'] === selectedPath);
+      if (!rendered) return;
+
+      const header = viewport.querySelector<HTMLElement>('.detail-native-table thead');
+      const headerBottom = header?.getBoundingClientRect().bottom ?? viewport.getBoundingClientRect().top;
+      const rowTop = rendered.getBoundingClientRect().top;
+      const delta = rowTop - headerBottom;
+      if (Math.abs(delta) > 1) viewport.scrollTop += delta;
+    }));
   }
 
   private scrollDetailIndexToTop(viewport: HTMLElement, index: number): void {
