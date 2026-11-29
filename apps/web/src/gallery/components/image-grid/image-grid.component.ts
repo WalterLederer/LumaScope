@@ -512,14 +512,35 @@ export class ImageGridComponent {
         this.detailViewportHeight.set(viewport.clientHeight);
         this.updateThumbnailGridGeometry(viewport);
       };
-      updateGeometry();
+      const win = viewport.ownerDocument.defaultView;
+      let frame = 0;
+      const scheduleGeometryUpdate = (): void => {
+        if (!win) {
+          updateGeometry();
+          return;
+        }
+        if (frame) win.cancelAnimationFrame(frame);
+        frame = win.requestAnimationFrame(() => {
+          frame = 0;
+          updateGeometry();
+        });
+      };
+      // The first effect pass can run before @for has inserted the thumbnail
+      // hosts. Re-measure after Angular's DOM mutations, not only on scrolling.
+      scheduleGeometryUpdate();
 
-      if (typeof ResizeObserver === 'undefined') return;
-      const observer = new ResizeObserver(updateGeometry);
-      observer.observe(viewport);
-      const firstTile = viewport.querySelector<HTMLElement>('.images > app-thumbnail');
-      if (firstTile) observer.observe(firstTile);
-      onCleanup(() => observer.disconnect());
+      const resizeObserver = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(scheduleGeometryUpdate);
+      resizeObserver?.observe(viewport);
+      const gridElement = viewport.querySelector<HTMLElement>('.images');
+      if (gridElement) resizeObserver?.observe(gridElement);
+
+      const mutationObserver = typeof MutationObserver === 'undefined' ? null : new MutationObserver(scheduleGeometryUpdate);
+      mutationObserver?.observe(viewport, { childList: true, subtree: true });
+      onCleanup(() => {
+        if (frame && win) win.cancelAnimationFrame(frame);
+        resizeObserver?.disconnect();
+        mutationObserver?.disconnect();
+      });
     });
 
     const normalizeDirectory = (value: string): string =>
