@@ -50,6 +50,7 @@ const supportedThumbnailExtensions = new Set([
     '[class.view-tiles]': "viewMode() === 'tiles'",
     '[class.view-details]': "viewMode() === 'details'",
     '[class.view-details-no-thumbnails]': "viewMode() === 'details-no-thumbnails'",
+    '[class.actions-column-right]': "actionsColumnPosition() === 'right'",
     '(mouseenter)': 'hovered.emit(image())',
     '(mouseleave)': 'hovered.emit(null)',
     '(click)': 'rowSelected.emit(image())',
