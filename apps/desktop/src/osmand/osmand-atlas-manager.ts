@@ -1539,7 +1539,9 @@ export class OsmAndAtlasManager {
     await this.styleChange;
     // OBF selection is refreshed by getRuntimeStatus() during map initialization.
     // Do not reread settings and stat every selected OBF for every tile request.
-    if (!Number.isInteger(z) || z < 2 || z > 22) throw new Error('OsmAnd Atlas zoom must be an integer between 2 and 22.');
+    const minimumZoom = tileSize === LARGE_ATLAS_TILE_SIZE ? 1 : 2;
+    const maximumZoom = tileSize === LARGE_ATLAS_TILE_SIZE ? 20 : 22;
+    if (!Number.isInteger(z) || z < minimumZoom || z > maximumZoom) throw new Error(`OsmAnd Atlas zoom must be an integer between ${minimumZoom} and ${maximumZoom}.`);
     const tileCount = 2 ** z;
     if (!Number.isInteger(x) || !Number.isInteger(y) || x < 0 || y < 0 || x >= tileCount || y >= tileCount) {
       throw new Error('Invalid XYZ tile coordinates.');
