@@ -264,7 +264,7 @@ export function registerOsmAndAtlasTileProtocol(desktop: Desktop, getDisplayScal
     const zoom = Number(zoomText);
     const requestedColumn = Number(columnText);
     const row = Number(rowText);
-    if (!Number.isInteger(zoom) || zoom < 1 || zoom > 20
+    if (!Number.isInteger(zoom) || zoom < 2 || zoom > 21
       || !Number.isInteger(requestedColumn) || !Number.isInteger(row)) {
       throw new Error('Invalid OsmAnd Atlas tile coordinates.');
     }
@@ -363,7 +363,7 @@ export function registerOsmAndAtlasLargeTileProtocol(desktop: Desktop, getDispla
     const zoom = Number(zoomText);
     const requestedColumn = Number(columnText);
     const row = Number(rowText);
-    if (!Number.isInteger(zoom) || zoom < 2 || zoom > 21
+    if (!Number.isInteger(zoom) || zoom < 1 || zoom > 20
       || !Number.isInteger(requestedColumn) || !Number.isInteger(row)) {
       throw new Error('Invalid OsmAnd Atlas tile coordinates.');
     }
@@ -1479,9 +1479,11 @@ export class OfflineMapRenderer {
       scaleControl.style.boxShadow = 'none';
       this.map.getContainer().appendChild(scaleControl);
     }
-    this.tileProtocol = styleOverride?.name === 'LumaScope OsmAnd Atlas'
-      ? 'osmand-atlas'
-      : styleOverride?.name === 'LumaScope OsmAnd OBF' ? 'osmand' : null;
+    this.tileProtocol = styleOverride?.name === 'LumaScope OsmAnd Atlas Large Tiles'
+      ? 'osmand-atlas-large'
+      : styleOverride?.name === 'LumaScope OsmAnd Atlas'
+        ? 'osmand-atlas'
+        : styleOverride?.name === 'LumaScope OsmAnd OBF' ? 'osmand' : null;
     this.tileStatusLayer = document.createElement('div');
     this.tileStatusLayer.className = 'osmand-tile-status-layer';
     this.tileStatusLayer.style.cssText = 'position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:15;';
@@ -2916,7 +2918,7 @@ export class OfflineMapRenderer {
   }
 
   refreshVisibleTiles(): void {
-    if (this.tileProtocol !== 'osmand' && this.tileProtocol !== 'osmand-atlas') {
+    if (this.tileProtocol !== 'osmand' && this.tileProtocol !== 'osmand-atlas' && this.tileProtocol !== 'osmand-atlas-large') {
       throw new Error('Visible tile refresh is only available for OsmAnd renderers.');
     }
     const sourceId = this.tileProtocol;
@@ -3001,7 +3003,7 @@ export class OfflineMapRenderer {
 
     // MapLibre raster sources use the integer zoom level below the current
     // fractional camera zoom. Calculate the complete viewport coverage in XYZ.
-    const zoom = Math.max(2, Math.min(this.tileProtocol === 'osmand-atlas' ? 21 : 18,
+    const zoom = Math.max(2, Math.min(this.tileProtocol === 'osmand-atlas-large' ? 20 : this.tileProtocol === 'osmand-atlas' ? 21 : 18,
       Math.floor(this.map.getZoom())));
     const tileCount = 2 ** zoom;
     const bounds = this.map.getBounds();
@@ -3028,12 +3030,12 @@ export class OfflineMapRenderer {
     }
     if (!visibleTiles.length) return 0;
 
-    if (this.tileProtocol === 'osmand-atlas') {
+    if (this.tileProtocol === 'osmand-atlas' || this.tileProtocol === 'osmand-atlas-large') {
       // One MapLibre tile maps directly to one 256px Atlas tile.
       onProgress?.(0, visibleTiles.length);
       let completed = 0;
       const forcedResults = await Promise.all(visibleTiles.map(async ({ x, y }) => {
-        const tileCoordinates = { protocol: 'osmand-atlas' as const, zoom, column: x, row: y };
+        const tileCoordinates = { protocol: this.tileProtocol as 'osmand-atlas' | 'osmand-atlas-large', zoom, column: x, row: y };
         emitOsmAndTileStatus({ ...tileCoordinates, status: 'rerendering' });
         try {
           const result = await renderAtlasTile(zoom, x, y, displayScale, true);
@@ -3095,7 +3097,7 @@ export class OfflineMapRenderer {
       }));
     }
 
-    const sourceId = this.tileProtocol === 'osmand-atlas' ? 'osmand-atlas' : 'osmand';
+    const sourceId = this.tileProtocol === 'osmand-atlas-large' ? 'osmand-atlas-large' : this.tileProtocol === 'osmand-atlas' ? 'osmand-atlas' : 'osmand';
     const protocol = this.tileProtocol;
     const style = this.map.getStyle();
     const sourceSpec = style.sources[sourceId];
@@ -3130,7 +3132,7 @@ export class OfflineMapRenderer {
       zoom,
       count: visibleTiles.length,
       nativeTileCount: this.tileProtocol === 'osmand' ? visibleTiles.length * 4 : visibleTiles.length,
-      displayScale: this.tileProtocol === 'osmand-atlas' ? displayScale : undefined
+      displayScale: this.tileProtocol === 'osmand-atlas' || this.tileProtocol === 'osmand-atlas-large' ? displayScale : undefined
     });
     return visibleTiles.length;
   }
