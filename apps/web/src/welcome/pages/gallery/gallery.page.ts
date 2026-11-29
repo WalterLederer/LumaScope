@@ -82,7 +82,6 @@ export class GalleryPage {
   readonly showFolderTree = input(true);
 
   readonly showImageGrid = input(true);
-  readonly alwaysShowStatusBar = input(false);
   readonly selectedImagePath = input<string | null>(null);
   readonly actionsColumnPosition = signal<'left' | 'right'>('left');
   protected readonly toggleActionsColumnPosition = (): void => {
@@ -169,14 +168,11 @@ export class GalleryPage {
     shareReplay({ bufferSize: 1, refCount: true })
   );
 
-  readonly hoveredFolderPath = signal<string | null>(null);
 
   protected readonly galleryLocationError = signal<string | null>(null);
   protected readonly isWindows = signal(false);
 
-  protected readonly onTreeNodeHovered = (node: TreeNode<string> | null): void => {
-    this.hoveredFolderPath.set(node?.id || null);
-  };
+
 
   readonly images$ = this.galleryState.images();
 
