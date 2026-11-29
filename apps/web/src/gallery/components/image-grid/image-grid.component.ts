@@ -12,7 +12,7 @@ import {
   TextComponent,
   TitleComponent,
   ToolbarComponent, ButtonTooltipDirective} from '@light-matter/ui';
-import { CacheDirectoryStats, ExifTags, formatOsDateTime as formatSystemDateTime } from 'internal-api';
+import { CacheDirectoryStats } from 'internal-api';
 import {
   allSortDirections,
   allSortTypes,
@@ -24,11 +24,9 @@ import {
   ThumbnailSize
 } from 'internal-api';
 import { ImagesComponent } from '../images/images.component';
-import { ExifService } from '../../../ipc/exif';
 import { CacheManager } from '../../../ipc/cache-manager';
 import { ProcessManager } from '../../../ipc/process-manager';
 import { GalleryCacheBuild } from '../../services/gallery-cache-build/gallery-cache-build';
-import { imageDynamicRange } from '../../../viewer/utils/image-dynamic-range';
 import { GalleryViewMode } from '../images/images.component.types';
 import { GalleryState } from '../../services/gallery-state/gallery-state';
 import { formatNumber } from '../../../ui/utils/format-number';
@@ -62,8 +60,6 @@ export class ImageGridComponent {
 
   readonly selectedLocation = input.required<string | null>();
 
-  readonly hoveredFolderPath = input<string | null>(null);
-  readonly alwaysShowStatusBar = input(false);
 
   readonly sortBy = input<SortType>(allSortTypes[0]);
 
@@ -276,76 +272,6 @@ export class ImageGridComponent {
 
   readonly sortDirChanged = output<SortDirection>();
 
-  readonly hoveredImage = signal<FileInfo | null>(null);
-
-  readonly hoveredTags = signal<ExifTags | null>(null);
-  readonly hoveredDimensions = signal<{ width: number | null; height: number | null } | null>(null);
-
-  readonly hoverDimensionsText = computed(() => {
-    const dimensions = this.hoveredDimensions();
-    const width = dimensions?.width;
-    const height = dimensions?.height;
-    return width !== null && width !== undefined && height !== null && height !== undefined
-      && Number.isFinite(width) && Number.isFinite(height) && width > 0 && height > 0
-      ? `${this.formatPixelDimension(width)} × ${this.formatPixelDimension(height)}`
-      : '—';
-  });
-
-  readonly hoverStatusText = computed(() => {
-    const image = this.hoveredImage();
-    if (!image) return '';
-    const tags = this.hoveredTags();
-    const date = image.modifiedAt ?? image.createdAt;
-    const modified = Number.isFinite(date) ? this.formatOsDateTime(date) : '';
-    const size = this.formatFileSize(image.size);
-    const bits = tags?.BitsPerSample ?? tags?.BitDepth ?? tags?.ImagePixelDepth ?? null;
-    const range = imageDynamicRange(image.path, tags, bits === null ? null : `${bits}-bit`);
-    const latitude = tags?.GPSLatitude;
-    const longitude = tags?.GPSLongitude;
-    const gps = latitude !== undefined && longitude !== undefined
-      ? `GPS: ${String(latitude)}${tags?.GPSLatitudeRef ? ` ${String(tags.GPSLatitudeRef)}` : ''}, ${String(longitude)}${tags?.GPSLongitudeRef ? ` ${String(tags.GPSLongitudeRef)}` : ''}`
-      : '';
-    const locationTags = tags as Record<string, unknown> | null;
-    const locationParts = [
-      locationTags?.['Sublocation'],
-      locationTags?.['Sub-location'],
-      locationTags?.['Location'],
-      locationTags?.['City'],
-      locationTags?.['State'],
-      locationTags?.['Country']
-    ]
-      .filter(value => value !== undefined && value !== null && String(value).trim() !== '')
-      .map(value => String(value).trim());
-    const location = locationParts.length ? `Location: ${[...new Set(locationParts)].join(', ')}` : '';
-    return [image.path, modified, size, range, gps, location].filter(Boolean).join('  ·  ');
-  });
-
-  protected readonly formatOsDateTime = (value: number | Date): string => formatSystemDateTime(value);
-
-  private readonly formatFileSize = (bytes: number): string => {
-    if (!Number.isFinite(bytes) || bytes < 0) return '';
-    if (bytes < 1024) return `${bytes} B`;
-    const units = ['KB', 'MB', 'GB', 'TB'];
-    let value = bytes / 1024;
-    let unit = 0;
-    while (value >= 1024 && unit < units.length - 1) { value /= 1024; unit++; }
-    return `${value.toFixed(1)} ${units[unit]}`;
-  };
-
-  protected readonly imageDynamicRange = imageDynamicRange;
-
-  protected readonly formatPixelDimension = (value: unknown): string => {
-    if (typeof value === 'number' && Number.isFinite(value)) return Math.trunc(value).toString();
-    const text = String(value ?? '').trim();
-    // EXIF values may already contain locale-style grouping (for example "3,840").
-    const normalized = /^\d{1,3}(?:,\d{3})+$/.test(text) ? text.replace(/,/g, '') : text;
-    const numeric = Number(normalized);
-    return Number.isFinite(numeric) ? Math.trunc(numeric).toString() : text;
-  };
-
-
-  private readonly exif = inject(ExifService);
-
   private readonly cacheManager = inject(CacheManager);
   private readonly galleryState = inject(GalleryState);
   readonly galleryWindowStart = this.galleryState.galleryWindowStart;
@@ -458,7 +384,6 @@ export class ImageGridComponent {
   protected readonly detailFontSizeMin = 10;
   protected readonly detailFontSizeMax = 24;
 
-  private hoverClearTimer: ReturnType<typeof setTimeout> | null = null;
 
   /* State */
   private readonly scrollBox = viewChild<ElementRef<HTMLDivElement>>('scrollBox');
@@ -512,48 +437,6 @@ export class ImageGridComponent {
     void this.refreshDirectoryCacheStats();
   };
 
-  readonly onThumbnailHovered = async (image: FileInfo | null) => {
-    if (image === null) {
-      if (this.hoverClearTimer !== null) {
-        clearTimeout(this.hoverClearTimer);
-      }
-
-      this.hoverClearTimer = setTimeout(() => {
-        this.hoverClearTimer = null;
-        this.hoveredImage.set(null);
-        this.hoveredTags.set(null);
-        this.hoveredDimensions.set(null);
-      }, 120);
-      return;
-    }
-
-    if (this.hoverClearTimer !== null) {
-      clearTimeout(this.hoverClearTimer);
-      this.hoverClearTimer = null;
-    }
-
-    if (this.hoveredImage()?.path === image.path) {
-      return;
-    }
-
-    this.hoveredImage.set(image);
-    this.hoveredTags.set(null);
-    // Keep the previous fixed-slot value until the next database lookup
-    // completes. Clearing it here makes the status row briefly collapse
-    // visually while the pointer moves between detail rows.
-
-    const currentPath = image.path;
-    void this.cacheManager.getPhotoDimensions(currentPath).then(dimensions => {
-      if (this.hoveredImage()?.path === currentPath) this.hoveredDimensions.set(dimensions);
-    }).catch(error => {
-      console.warn('Could not read photo dimensions from the cache database:', currentPath, error);
-    });
-    const result = await this.exif.read(currentPath);
-
-    if (this.hoveredImage()?.path === currentPath && result.success) {
-      this.hoveredTags.set(result.data);
-    }
-  };
 
   protected readonly adjustThumbnailSize = (direction: -1 | 1): void => {
     const currentIndex = allThumbnailSizes.indexOf(this.thumbSize());
@@ -965,12 +848,6 @@ export class ImageGridComponent {
           /* Keep the selected font size for the current session if storage is unavailable. */
         }
       });
-
-    this.destroyRef.onDestroy(() => {
-      if (this.hoverClearTimer !== null) {
-        clearTimeout(this.hoverClearTimer);
-      }
-    });
 
     effect(() => {
       this.selectedLocation();
