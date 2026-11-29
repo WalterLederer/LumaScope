@@ -1590,7 +1590,7 @@
   position: static !important;
 }
 .detail-native-table.actions-column-right > colgroup > col:last-child {
-  width: 66px !important;
+  width: 92px !important;
 }
 /* Draw header dividers on the actual cells, not on a row-wide pseudo-element.
    The row-wide ::after lines extended beyond the final column. */
@@ -1622,9 +1622,9 @@
 /* Keep whichever actions track is visible at exactly 66px. */
 .detail-native-table > colgroup > col:first-child:not([hidden]),
 .detail-native-table > colgroup > col:last-child:not([hidden]) {
-  width: 66px !important;
-  min-width: 66px !important;
-  max-width: 66px !important;
+  width: 92px !important;
+  min-width: 92px !important;
+  max-width: 92px !important;
 }
 
 
@@ -1702,15 +1702,15 @@
    other column. The label and statistics cells are separate grid cells;
    each owns only the divider belonging to its own header row. */
 .detail-native-table {
-  --detail-actions-width: 80px !important;
+  --detail-actions-width: 92px !important;
 }
 .detail-native-table > tbody.images.details-list > tr > td.detail-actions,
 .detail-native-table.actions-column-right > tbody.images.details-list > tr > td.detail-actions,
 .detail-native-table > colgroup > col:first-child:not([hidden]),
 .detail-native-table > colgroup > col:last-child:not([hidden]) {
-  width: 66px !important;
-  min-width: 66px !important;
-  max-width: 66px !important;
+  width: 92px !important;
+  min-width: 92px !important;
+  max-width: 92px !important;
 }
 
 
@@ -1721,9 +1721,9 @@
 .detail-native-table > thead > tr > th.detail-actions-heading,
 .detail-native-table > thead > tr > th.detail-actions-statistics,
 .detail-native-table > tbody.images.details-list > tr > td.detail-actions {
-  width: 66px !important;
-  min-width: 66px !important;
-  max-width: 66px !important;
+  width: 92px !important;
+  min-width: 92px !important;
+  max-width: 92px !important;
 }
 
 
