@@ -217,6 +217,7 @@ export interface GpxElevationProfile {
 export interface DesktopCacheManager {
   readonly getMissingPhotoFileNames: (directory: string, fileNames: string[]) => Promise<string[]>;
   readonly registerMissingPhotoRecord: (sourceName: string, fileSize: number, modifiedAt: number) => Promise<boolean>;
+  readonly updatePhotoDimensions: (sourceName: string, width: number, height: number) => Promise<void>;
   readonly updatePhotoMetadata: (sourceName: string, isHdr: boolean, gps: {
     latitude: number | null;
     longitude: number | null;
