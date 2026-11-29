@@ -273,6 +273,7 @@ export class ThumbnailComponent implements OnDestroy {
   });
 
   readonly tooltipText = computed(() => [
+    `File: ${this.image().name}`,
     `Number: ${this.rowNumber() === null ? '—' : formatNumber(this.rowNumber()!)}`,
     `Dimensions: ${this.imageDimensions()}`,
     `Size: ${this.formattedFileSize()}`,
