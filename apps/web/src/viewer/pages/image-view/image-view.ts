@@ -1250,6 +1250,7 @@ export class ImageView {
   protected readonly gallerySelectionPersistenceReady = signal(false);
   private readonly gallerySelectionRestorePending = signal(false);
   private readonly gallerySelectionsByLocation = signal<Record<string, string>>({});
+  private readonly gallerySelectionRestoreLocation = signal<string | null>(null);
   protected readonly gallerySelectedDimensions = signal<ImageDimensions>({ width: 0, height: 0 });
   protected readonly gallerySelectedPosition = signal(0);
 
@@ -1257,7 +1258,13 @@ export class ImageView {
     const location = this.gallerySelectedLocation();
     if (!location || !this.gallerySelectionPersistenceReady()) return;
 
-    const savedPath = this.gallerySelectionsByLocation()[this.normalizeGalleryLocationKey(location)] ?? null;
+    const locationKey = this.normalizeGalleryLocationKey(location);
+    // Persisting a newly clicked file also updates the map. Do not treat that
+    // update as a folder switch and restart restoration for the same folder.
+    if (this.gallerySelectionRestoreLocation() === locationKey) return;
+    this.gallerySelectionRestoreLocation.set(locationKey);
+
+    const savedPath = this.gallerySelectionsByLocation()[locationKey] ?? null;
     this.gallerySelectedFilePath.set(savedPath);
     this.gallerySelectionRestorePending.set(Boolean(savedPath));
     if (!savedPath) return;
