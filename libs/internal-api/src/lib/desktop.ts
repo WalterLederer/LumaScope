@@ -254,7 +254,7 @@ export interface DesktopCacheManager {
   readonly pauseBackgroundReverseGeocoding: () => Promise<boolean>;
   readonly resumeBackgroundReverseGeocoding: () => Promise<boolean>;
   readonly abortBackgroundReverseGeocoding: () => Promise<boolean>;
-  readonly getBackgroundReverseGeocodingStatus: () => Promise<BackgroundReverseGeocodingStatus>;
+  readonly getBackgroundReverseGeocodingStatus: (directory?: string) => Promise<BackgroundReverseGeocodingStatus>;
   readonly onBackgroundReverseGeocodingStatusChanged: (callback: () => void) => () => void;
   readonly onDirectoryPhotoLocationsChanged: (callback: (directory: string) => void) => () => void;
   readonly cacheInfo: (directory?: string, recursive?: boolean) => Promise<CacheInfo>;

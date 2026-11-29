@@ -1661,7 +1661,7 @@ export class ImagesComponent {
     }
 
     const refreshReverseGeocodingStatus = (): void => {
-      void this.cacheManager.getBackgroundReverseGeocodingStatus().then(status => {
+      void this.cacheManager.getBackgroundReverseGeocodingStatus(this.folderPath() ?? undefined).then(status => {
         this.reverseGeocodingStatus.set(status);
       }).catch(error => console.error('Failed to retrieve Browse reverse-geocoding status', error));
     };

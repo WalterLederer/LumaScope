@@ -431,8 +431,12 @@ export class CacheManager {
   };
 
   @IpcHandler({ name: 'CacheManager.getBackgroundReverseGeocodingStatus' })
-  readonly getBackgroundReverseGeocodingStatus = async (): Promise<import('internal-api').BackgroundReverseGeocodingStatus> => {
-    const db = this.activeDatabase();
+  readonly getBackgroundReverseGeocodingStatus = async (_event?: IpcMainInvokeEvent, directory?: string): Promise<import('internal-api').BackgroundReverseGeocodingStatus> => {
+    // Browse can be opened on a drive different from the currently selected
+    // gallery database. Resolve the status database from its folder instead
+    // of requiring a global active gallery selection.
+    const databaseKey = directory ? this.databaseKeyForPath(directory) : this.activeDatabaseKey;
+    const db = directory ? this.databaseForPath(directory) : this.activeDatabase();
     const totals = db.prepare(`SELECT
         COUNT(*) AS total,
         SUM(CASE WHEN location_names.id IS NOT NULL AND location_names.display_name IS NOT NULL THEN 1 ELSE 0 END) AS resolved,
@@ -461,7 +465,7 @@ export class CacheManager {
     }
 
     const pending = Math.max(0, total - resolved - errors - inProgress);
-    const activePendingCount = [...this.pendingLocationLookups.keys()].filter(key => key.startsWith(`${this.activeDatabaseKey}|`)).length;
+    const activePendingCount = [...this.pendingLocationLookups.keys()].filter(key => key.startsWith(`${databaseKey}|`)).length;
     const status = activePendingCount > 0
       ? 'running'
       : total > 0 && pending === 0
@@ -469,8 +473,8 @@ export class CacheManager {
         : 'idle';
 
     return { total, resolved, pending, inProgress, errors, status, paused: isReverseGeocodingPaused(),
-      currentFilePath: this.currentReverseGeocodingDatabaseKey === this.activeDatabaseKey ? this.currentReverseGeocodingPath : null,
-      currentDisplayName: this.currentReverseGeocodingDatabaseKey === this.activeDatabaseKey ? this.currentReverseGeocodingDisplayName : null };
+      currentFilePath: this.currentReverseGeocodingDatabaseKey === databaseKey ? this.currentReverseGeocodingPath : null,
+      currentDisplayName: this.currentReverseGeocodingDatabaseKey === databaseKey ? this.currentReverseGeocodingDisplayName : null };
   };
 
   private readonly importGpxFilePaths = async (databaseKey: string, candidates: string[], folder: string): Promise<{

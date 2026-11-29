@@ -84,8 +84,8 @@ export class CacheManager implements DesktopCacheManager {
   readonly abortBackgroundReverseGeocoding = () =>
     window.desktop.CacheManager.abortBackgroundReverseGeocoding();
 
-  readonly getBackgroundReverseGeocodingStatus = () =>
-    window.desktop.CacheManager.getBackgroundReverseGeocodingStatus();
+  readonly getBackgroundReverseGeocodingStatus = (directory?: string) =>
+    window.desktop.CacheManager.getBackgroundReverseGeocodingStatus(directory);
 
   readonly onBackgroundReverseGeocodingStatusChanged = (callback: () => void): (() => void) =>
     window.desktop.CacheManager.onBackgroundReverseGeocodingStatusChanged(callback);

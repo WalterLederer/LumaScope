@@ -124,7 +124,7 @@ const api: Desktop = {
     pauseBackgroundReverseGeocoding: () => ipcRenderer.invoke('CacheManager.pauseBackgroundReverseGeocoding'),
     resumeBackgroundReverseGeocoding: () => ipcRenderer.invoke('CacheManager.resumeBackgroundReverseGeocoding'),
     abortBackgroundReverseGeocoding: () => ipcRenderer.invoke('CacheManager.abortBackgroundReverseGeocoding'),
-    getBackgroundReverseGeocodingStatus: () => ipcRenderer.invoke('CacheManager.getBackgroundReverseGeocodingStatus'),
+    getBackgroundReverseGeocodingStatus: (directory?: string) => ipcRenderer.invoke('CacheManager.getBackgroundReverseGeocodingStatus', directory),
     onBackgroundReverseGeocodingStatusChanged: callback => {
       const listener = (): void => callback();
       ipcRenderer.on('CacheManager.reverseGeocodingStatusChanged', listener);
