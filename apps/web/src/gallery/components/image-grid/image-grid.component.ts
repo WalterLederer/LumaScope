@@ -173,8 +173,8 @@ export class ImageGridComponent {
         const rect = row.getBoundingClientRect();
         return rect.top < viewportRect.bottom && rect.bottom > headerBottom;
       });
-      let firstVisibleIndex = Number(firstVisibleRow?.dataset.globalIndex);
-      const lastVisibleIndex = Number(lastVisibleRow?.dataset.globalIndex);
+      let firstVisibleIndex = Number(firstVisibleRow?.dataset['globalIndex']);
+      const lastVisibleIndex = Number(lastVisibleRow?.dataset['globalIndex']);
       if (!Number.isFinite(firstVisibleIndex) && rows.length > 0) {
         // On initial scroll restoration, the virtual rows may still be at the
         // top of the document and none intersects the viewport yet. Use their
