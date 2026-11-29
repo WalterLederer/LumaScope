@@ -983,8 +983,7 @@ export class ImagesComponent {
               viewport.scrollTop += rowRect.bottom - viewportRect.bottom;
             }
           } else {
-            const headerHeight = header?.getBoundingClientRect().height ?? 0;
-            viewport.scrollTop = headerHeight + nextIndex * this.detailVirtualRowHeight();
+            this.scrollDetailIndexToTop(viewport, nextIndex);
           }
         }
       });
@@ -1726,8 +1725,7 @@ export class ImagesComponent {
           // will then render that row on the next scroll update.
           const index = this.sortedDetailImages().findIndex(image => image.path === selectedPath);
           if (index >= 0) {
-            const headerHeight = header?.getBoundingClientRect().height ?? 0;
-            viewport.scrollTop = headerHeight + index * this.detailVirtualRowHeight();
+            this.scrollDetailIndexToTop(viewport, index);
           }
           return;
         }
@@ -1880,6 +1878,20 @@ export class ImagesComponent {
       this.cacheStatusRequest++;
       this.cleanupObserver();
     });
+  }
+
+  private scrollDetailIndexToTop(viewport: HTMLElement, index: number): void {
+    const table = viewport.querySelector<HTMLElement>('.detail-native-table');
+    if (!table) return;
+
+    const viewportRect = viewport.getBoundingClientRect();
+    const tableTop = table.getBoundingClientRect().top - viewportRect.top + viewport.scrollTop;
+    const headerHeight = table.querySelector<HTMLElement>('thead')?.getBoundingClientRect().height ?? 0;
+
+    // Include the table's actual offset inside the scrollport (for example,
+    // the gallery toolbar above it). Without this offset the restored row can
+    // land one row too low and remain hidden behind the sticky table header.
+    viewport.scrollTop = tableTop + headerHeight + index * this.detailVirtualRowHeight();
   }
 
   scrollToSection(sectionId: string): void {
