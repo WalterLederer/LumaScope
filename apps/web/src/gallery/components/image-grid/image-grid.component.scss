@@ -301,20 +301,23 @@ ui-toolbar {
   }
 }
 
-/* These are elements created inside ui-toolbar's own view, not
-   projected gallery nodes. Target them through the toolbar component host
-   so the primary content expands and the Dimensions aside reaches the edge. */
+/* Keep the complete status line inside the toolbar's primary slot.
+   Dimensions is projected as its last child, not through the toolbar's
+   separate aside slot, so the internal spacer cannot pull it toward the left. */
+:host ::ng-deep ui-toolbar.image-status {
+  width: 100% !important;
+  flex: 0 0 100% !important;
+  box-sizing: border-box !important;
+}
+
 :host ::ng-deep ui-toolbar.image-status > .primary {
-  flex: 1 1 auto !important;
-  width: auto !important;
+  flex: 1 1 0 !important;
+  width: 100% !important;
   min-width: 0 !important;
 }
 
 :host ::ng-deep ui-toolbar.image-status > .spacer {
-  flex: 0 0 0 !important;
-  width: 0 !important;
-  min-width: 0 !important;
-  margin: 0 !important;
+  display: none !important;
 }
 
 .image-status {
@@ -337,23 +340,10 @@ ui-toolbar {
   flex-wrap: nowrap !important;
   align-items: center !important;
 
-  /* The generic gallery toolbar aside rules must not make this status slot
-     full-width or move it back into the left-hand content area. */
-  > aside {
-    display: flex !important;
-    flex: 0 0 132px !important;
-    width: 132px !important;
-    min-width: 132px !important;
-    max-width: 132px !important;
-    margin: 0 !important;
-    padding: 0 !important;
-    justify-content: flex-end !important;
-    box-sizing: border-box !important;
-  }
-
   .status-dimensions-slot {
     display: block !important;
     flex: 0 0 132px !important;
+    margin-left: auto !important;
     width: 132px !important;
     min-width: 132px !important;
     max-width: 132px !important;
