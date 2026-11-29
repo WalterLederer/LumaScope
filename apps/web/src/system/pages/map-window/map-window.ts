@@ -2461,6 +2461,16 @@ export class MapWindow implements OnInit, OnDestroy {
     if (center) this.crosshairCoordinateInput.set(`${center.lat.toFixed(6)}, ${center.lng.toFixed(6)}`);
   }
 
+  protected readonly offlineAddressSecondaryText = (result: import('internal-api').OsmAndAddressSearchResult): string => {
+    const categoryTerms = new Set([result.category, result.subcategory]
+      .map(value => value?.trim().toLocaleLowerCase())
+      .filter((value): value is string => !!value));
+    return (result.secondary_text ?? '')
+      .split(/\\s*[•·|]\\s*/)
+      .filter(part => part && !categoryTerms.has(part.trim().toLocaleLowerCase()))
+      .join(' · ');
+  };
+
   protected readonly offlineAddressDistance = (result: import('internal-api').OsmAndAddressSearchResult): string => {
     const center = this.crosshairPosition();
     if (!center || !Number.isFinite(result.latitude) || !Number.isFinite(result.longitude)) return '—';
