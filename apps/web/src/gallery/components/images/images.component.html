@@ -145,7 +145,6 @@
               [cacheStatus]="cacheStatuses().get(image.path) ?? null"
                [detailProgress]="detailProgressByPath().get(image.path) ?? null"
               [rowNumber]="windowStart() + detailVirtualStart() + rowIndex + 1"
-              (metadataLoaded)="onDetailMetadataLoaded(image.path, $event)"
               [cacheStatusLoading]="cacheStatusLoading()"
               [locationDisplayName]="locationDisplayNames().get(image.path) ?? null"
               [detailPath]="relativeDetailPath(image)"
