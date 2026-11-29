@@ -1050,8 +1050,12 @@ if (parentPort) {
     if (request.type === 'metadata') {
       try {
         const vips = await getVips();
-        using image = vips.Image.newFromFile(request.source, { access: 'sequential', fail_on: 'none' });
         const extension = extname(request.source).toLowerCase();
+        // Camera RAW dimensions must come from LibRaw, just like thumbnail and
+        // histogram decoding. libvips' generic loader does not reliably read DNG.
+        using image = cameraRawExtensions.has(extension)
+          ? await decodeCameraRawToVips(vips, request.source)
+          : vips.Image.newFromFile(request.source, { access: 'sequential', fail_on: 'none' });
         let isHdr = hasUltraHdrGainMap(vips, request.source);
         if (extension === '.png') {
           const profile = getPngColorProfile(request.source);
