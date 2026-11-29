@@ -450,10 +450,15 @@ export class GalleryState {
   readonly loadGalleryWindow = (requestedOffset: number): void => {
     const directory = this.selectedLocation$.value;
     if (!directory) return;
-    const total = this.galleryTotalCount >= 0 ? this.galleryTotalCount : this.totalFileCount();
-    const maxOffset = Math.max(0, total - this.galleryWindowSize);
-    const safeOffset = Number.isFinite(requestedOffset) ? Math.trunc(requestedOffset) : 0;
-    const offset = Math.max(0, Math.min(maxOffset, safeOffset));
+    const safeOffset = Number.isFinite(requestedOffset) ? Math.max(0, Math.trunc(requestedOffset)) : 0;
+    // Until the deferred database COUNT completes, totalFileCount is only the
+    // number of files known so far (often just the first 250). Do not use that
+    // lower bound as the maximum offset or every requested window is clamped
+    // back to zero.
+    const maxOffset = this.galleryTotalCount >= 0
+      ? Math.max(0, this.galleryTotalCount - this.galleryWindowSize)
+      : safeOffset;
+    const offset = Math.min(maxOffset, safeOffset);
     if (this.galleryPageLoading) {
       this.pendingGalleryWindowOffset = offset;
       return;
@@ -481,6 +486,7 @@ export class GalleryState {
       this.galleryWindowStart.set(offset);
       this.galleryLoadedCount = page.files.length;
       if (page.totalCount >= 0) this.galleryTotalCount = page.totalCount;
+      else if (page.files.length < this.galleryWindowSize) this.galleryTotalCount = offset + page.files.length;
       this.totalFileCount.set(this.galleryTotalCount >= 0 ? this.galleryTotalCount : Math.max(this.galleryWindowStart() + page.files.length, this.totalFileCount()));
       this.totalFileCountKnown.set(this.galleryTotalCount >= 0);
       if (!this.nameFilterActive$.value && this.galleryTotalCount >= 0) {
