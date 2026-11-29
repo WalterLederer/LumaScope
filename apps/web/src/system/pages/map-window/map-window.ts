@@ -543,7 +543,7 @@ export class MapWindow implements OnInit, OnDestroy {
     online: 'Online map',
     offline: 'MBTiles',
     osmand: 'OsmAnd (no labels)',
-    'osmand-atlas': 'OsmAnd Atlas',
+    'osmand-atlas': 'OsmAnd Atlas (tile 256)',
     'osmand-atlas-large': 'OsmAnd Atlas (1024px tiles)',
     mapsforge: 'Mapsforge'
   })[this.mapSource()]);
