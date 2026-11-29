@@ -660,7 +660,6 @@ export class ImagesComponent {
   };
 
   protected readonly onDetailRowSelected = (image: FileInfo): void => {
-    this.activeSelectionPath.set(image.path);
     // Keep the Image tab's explicit-open target in sync with row selection.
     this.activeSelectionChanged.emit(image.path);
     (this.elementRef.nativeElement as HTMLElement).focus({ preventScroll: true });
