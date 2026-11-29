@@ -49,6 +49,7 @@ const supportedThumbnailExtensions = new Set([
     '[class.view-details]': "viewMode() === 'details'",
     '[class.view-details-mode]': "viewMode() === 'details' || viewMode() === 'details-no-thumbnails'",
     '[class.view-details-no-thumbnails]': "viewMode() === 'details-no-thumbnails'",
+    '[attr.title]': "(viewMode() === 'thumbnails' || viewMode() === 'tiles') ? tooltipText() : null",
     '[class.actions-column-right]': "actionsColumnPosition() === 'right'",
     '(mouseenter)': 'hovered.emit(image())',
     '(mouseleave)': 'hovered.emit(null)',
@@ -270,6 +271,13 @@ export class ThumbnailComponent implements OnDestroy {
 
     return `${formatDecimalNumber(value)} ${units[unitIndex]}`;
   });
+
+  readonly tooltipText = computed(() => [
+    `Number: ${this.rowNumber() === null ? '—' : formatNumber(this.rowNumber()!)}`,
+    `Dimensions: ${this.imageDimensions()}`,
+    `Size: ${this.formattedFileSize()}`,
+    `Date: ${this.formatOsDateTime(this.image().modifiedAt)}`
+  ].join('\\n'));
 
   private cacheEntryLabel(entry: CacheImageStatus['thumbnail']): string {
     if (entry?.status === 'valid') {
