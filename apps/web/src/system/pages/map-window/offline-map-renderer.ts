@@ -258,13 +258,13 @@ export function registerOsmAndAtlasTileProtocol(desktop: Desktop, getDisplayScal
   osmAndAtlasDisplayScaleProvider = getDisplayScale;
   if (osmAndAtlasProtocolRegistered) return;
   addProtocol('osmand-atlas', async (request, abortController) => {
-    const match = /^osmand-atlas:\/\/(\d+)\/(\d+)\/(\d+)(?:\?refresh=\d+)?$/.exec(request.url);
+    const match = /^osmand-atlas-large:\/\/(\d+)\/(\d+)\/(\d+)(?:\?refresh=\d+)?$/.exec(request.url);
     if (!match) throw new Error('Invalid OsmAnd Atlas XYZ tile URL: ' + request.url);
     const [, zoomText, columnText, rowText] = match;
     const zoom = Number(zoomText);
     const requestedColumn = Number(columnText);
     const row = Number(rowText);
-    if (!Number.isInteger(zoom) || zoom < 2 || zoom > 21
+    if (!Number.isInteger(zoom) || zoom < 1 || zoom > 20
       || !Number.isInteger(requestedColumn) || !Number.isInteger(row)) {
       throw new Error('Invalid OsmAnd Atlas tile coordinates.');
     }
@@ -282,7 +282,7 @@ export function registerOsmAndAtlasTileProtocol(desktop: Desktop, getDisplayScal
       const displayScale = osmAndAtlasDisplayScaleProvider?.() ?? window.devicePixelRatio ?? 1;
       // The Atlas source uses native 256px tiles.
       // Shift to the next Atlas zoom and address the NW tile of that 2x2 group.
-      let tile: Awaited<ReturnType<Desktop['OsmAndAtlas']['renderTile']>>;
+      let tile: Awaited<ReturnType<Desktop['OsmAndAtlas']['renderLargeTile']>>;
       // The native Atlas render happens inside the IPC call. Publish its
       // progress state before awaiting it; a disk-cache hit below replaces
       // this state with "Loading cached tile …" as soon as the lookup returns.
@@ -789,8 +789,8 @@ export function createOsmAndAtlasLargeMapStyle(): StyleSpecification {
         type: 'raster',
         tiles: ['osmand-atlas-large://{z}/{x}/{y}'],
         tileSize: 1024,
-        minzoom: 2,
-        maxzoom: 21,
+        minzoom: 1,
+        maxzoom: 20,
         attribution: '© OpenStreetMap contributors'
       }
     },
