@@ -822,7 +822,11 @@
       <div class="status-control-groups">
         <div class="status-control-group status-left">
           @if (viewNavigator.standalone() && activeImageSidebarTab() !== 'gallery') { <button type="button" class="status-icon-button" (click)="goBack()" title="Close image" aria-label="Close image">✕</button> }
-          @if (selected !== null) {
+          @if (activeImageSidebarTab() === 'gallery' && galleryActiveSelectionPath()) {
+            @if (gallerySelectedDimensions().width > 0 && gallerySelectedDimensions().height > 0) {
+              <span class="status-image-size">{{ gallerySelectedDimensions().width }} × {{ gallerySelectedDimensions().height }}</span>
+            }
+          } @else if (selected !== null) {
             <span class="status-image-size">{{ dimensions.width }} × {{ dimensions.height }}</span>
           }
         </div>
@@ -843,13 +847,15 @@
         <div class="status-control-group status-navigation">
           <button type="button" class="status-icon-button" [disabled]="!(hasPrevious$ | async)" (click)="prevPhoto()" title="Previous image (←, PageUp)" aria-label="Previous image">‹</button>
           <button type="button" class="status-icon-button" [disabled]="!(hasNext$ | async)" (click)="nextPhoto()" title="Next image (→, Space, PageDown)" aria-label="Next image">›</button>
-          <div class="status-position-slider" [title]="(imagePosition?.position ?? 0) + ' / ' + (imagePosition?.total ?? 0)">
-            <ui-slider [min]="1" [max]="imagePosition?.total ?? 1" [step]="1" [value]="imagePosition?.position ?? 1"
-                   [isDisabled]="(imagePosition?.total ?? 0) < 2"
-                   [attr.aria-label]="'Image position ' + (imagePosition?.position ?? 0) + ' of ' + (imagePosition?.total ?? 0)"
+          @let statusPosition = activeImageSidebarTab() === 'gallery' && galleryActiveSelectionPath() ? gallerySelectedPosition() : (imagePosition?.position ?? 0);
+          @let statusTotal = imagePosition?.total ?? 0;
+          <div class="status-position-slider" [title]="statusPosition + ' / ' + statusTotal">
+            <ui-slider [min]="1" [max]="statusTotal || 1" [step]="1" [value]="statusPosition || 1"
+                   [isDisabled]="statusTotal < 2"
+                   [attr.aria-label]="'Image position ' + statusPosition + ' of ' + statusTotal"
                    (valueChange)="changeImagePosition(+$event)" />
-            <span class="status-position-value">{{ imagePosition?.position ?? 0 }} / {{ imagePosition?.total ?? 0 }}</span>
-            <span class="status-position-tooltip">{{ imagePosition?.position ?? 0 }} / {{ imagePosition?.total ?? 0 }}</span>
+            <span class="status-position-value">{{ statusPosition }} / {{ statusTotal }}</span>
+            <span class="status-position-tooltip">{{ statusPosition }} / {{ statusTotal }}</span>
           </div>
         </div>
         <div class="status-control-group status-right">
