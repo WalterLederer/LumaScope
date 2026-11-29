@@ -1265,7 +1265,6 @@ export class ImageView {
 
     const savedPath = this.gallerySelectionsByLocation()[locationKey] ?? null;
     this.gallerySelectedFilePath.set(savedPath);
-    this.gallerySelectionRestorePending.set(Boolean(savedPath));
     if (!savedPath) return;
 
     let cancelled = false;
