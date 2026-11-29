@@ -2680,6 +2680,10 @@ export class ImageView {
           filter((location): location is string => Boolean(location)),
           take(1)
         )).then(async () => {
+          await firstValueFrom(this.galleryState.galleryLoading().pipe(
+            filter(loading => !loading),
+            take(1)
+          ));
           const position = await this.galleryState.getGalleryFilePosition(restoredPath);
           if (position > 0) {
             const windowOffset = Math.floor((position - 1) / 250) * 250;
