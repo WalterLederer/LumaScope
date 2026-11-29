@@ -301,20 +301,68 @@ ui-toolbar {
   }
 }
 
-/* Keep the complete status line inside the toolbar's primary slot.
-   Dimensions is projected as its last child, not through the toolbar's
-   separate aside slot, so the internal spacer cannot pull it toward the left. */
+/* The status row owns a stable positioning context. Dimensions is a
+   sibling of the toolbar, so toolbar projection/flex layout cannot move it. */
+.image-status-row {
+  position: relative;
+  display: block;
+  width: 100%;
+  min-width: 0;
+  min-height: var(--height, 40px);
+  box-sizing: border-box;
+  visibility: hidden;
+  background: var(--color-surface-default-low);
+
+  &.visible {
+    visibility: visible;
+  }
+
+  .status-dimensions-slot {
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 2;
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    width: 132px;
+    min-width: 132px;
+    max-width: 132px;
+    padding: 0;
+    margin: 0;
+    box-sizing: border-box;
+    overflow: hidden;
+
+    ui-text {
+      display: block;
+      width: 100%;
+      min-width: 0;
+      max-width: 100%;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      text-align: right;
+      white-space: nowrap;
+      font-variant-numeric: tabular-nums;
+    }
+  }
+}
+
 :host ::ng-deep ui-toolbar.image-status {
   width: 100% !important;
+  max-width: 100% !important;
+  min-width: 0 !important;
   flex: 0 0 100% !important;
   box-sizing: border-box !important;
+  margin: 0 !important;
+  padding-right: 132px !important;
 }
 
 :host ::ng-deep ui-toolbar.image-status > .primary {
   flex: 1 1 0 !important;
   width: 100% !important;
   min-width: 0 !important;
-  padding-right: 132px !important;
+  padding-right: 0 !important;
   box-sizing: border-box !important;
 }
 
@@ -325,57 +373,15 @@ ui-toolbar {
 .image-status {
   position: relative;
   z-index: 1;
-  margin-top: 0;
-  margin-bottom: 0;
   min-width: 0;
-  visibility: hidden;
-  background: var(--color-surface-default-low);
-
-  &.visible {
-    visibility: visible;
-  }
-
-  /* The dimensions field is the only fixed-width status item.
-     Explicitly keep the toolbar in one flex row so changing dimension text
-     can never resize this slot or push the other status areas around. */
+  height: 100% !important;
+  min-height: 100% !important;
+  margin: 0 !important;
+  visibility: visible;
+  background: transparent;
   display: flex !important;
   flex-wrap: nowrap !important;
   align-items: center !important;
-
-  .status-dimensions-slot {
-    position: absolute !important;
-    top: 0 !important;
-    right: 0 !important;
-    bottom: 0 !important;
-    z-index: 2 !important;
-    display: flex !important;
-    flex: 0 0 132px !important;
-    align-items: center !important;
-    justify-content: flex-end !important;
-    margin: 0 !important;
-    padding: 0 !important;
-    width: 132px !important;
-    min-width: 132px !important;
-    max-width: 132px !important;
-    inline-size: 132px !important;
-    min-inline-size: 132px !important;
-    max-inline-size: 132px !important;
-    box-sizing: border-box !important;
-    overflow: hidden !important;
-
-    ui-text {
-      display: block !important;
-      flex: 0 0 100% !important;
-      width: 100% !important;
-      min-width: 0 !important;
-      max-width: 100% !important;
-      overflow: hidden !important;
-      text-overflow: ellipsis !important;
-      text-align: right !important;
-      white-space: nowrap !important;
-      font-variant-numeric: tabular-nums;
-    }
-  }
 
   .status-actions {
     display: inline-flex;
