@@ -403,7 +403,7 @@ export class MapWindow implements OnInit, OnDestroy {
     this.renderTotalCount.set(0);
   }
 
-  private isOsmAndAtlasSource(source: string = this.mapSource()): boolean {
+  private isOsmAndAtlasSource(source: string = this.mapSource()): source is 'osmand-atlas' | 'osmand-atlas-large' {
     return source === 'osmand-atlas' || source === 'osmand-atlas-large';
   }
 
