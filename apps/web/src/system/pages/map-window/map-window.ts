@@ -3613,7 +3613,7 @@ export class MapWindow implements OnInit, OnDestroy {
         const cancelObsolete = viewportZoomChanged;
         viewportZoomChanged = false;
         const cancel = cancelObsolete
-          ? this.desktop?.OsmAndAtlas.cancelRendering() ?? Promise.resolve()
+          ? this.desktop?.OsmAndAtlas.cancelPendingRendering() ?? Promise.resolve()
           : Promise.resolve();
         void cancel.then(() => this.updateActiveObfMapsForViewport(renderer, this.mapSource() as 'osmand-atlas' | 'osmand-atlas-large')).then(() => {
           const sourceId = this.mapSource() === 'osmand-atlas-large' ? 'osmand-atlas-large' : 'osmand-atlas';
