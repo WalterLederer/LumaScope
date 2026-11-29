@@ -314,6 +314,8 @@ ui-toolbar {
   flex: 1 1 0 !important;
   width: 100% !important;
   min-width: 0 !important;
+  padding-right: 132px !important;
+  box-sizing: border-box !important;
 }
 
 :host ::ng-deep ui-toolbar.image-status > .spacer {
@@ -372,11 +374,6 @@ ui-toolbar {
       white-space: nowrap !important;
       font-variant-numeric: tabular-nums;
     }
-  }
-
-  :host ::ng-deep ui-toolbar.image-status > .primary {
-    padding-right: 132px !important;
-    box-sizing: border-box !important;
   }
 
   .status-actions {
