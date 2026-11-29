@@ -341,9 +341,17 @@ ui-toolbar {
   align-items: center !important;
 
   .status-dimensions-slot {
-    display: block !important;
+    position: absolute !important;
+    top: 0 !important;
+    right: 0 !important;
+    bottom: 0 !important;
+    z-index: 2 !important;
+    display: flex !important;
     flex: 0 0 132px !important;
-    margin-left: auto !important;
+    align-items: center !important;
+    justify-content: flex-end !important;
+    margin: 0 !important;
+    padding: 0 !important;
     width: 132px !important;
     min-width: 132px !important;
     max-width: 132px !important;
@@ -364,6 +372,11 @@ ui-toolbar {
       white-space: nowrap !important;
       font-variant-numeric: tabular-nums;
     }
+  }
+
+  :host ::ng-deep ui-toolbar.image-status > .primary {
+    padding-right: 132px !important;
+    box-sizing: border-box !important;
   }
 
   .status-actions {
