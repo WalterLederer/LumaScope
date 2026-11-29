@@ -17,7 +17,6 @@ import { CacheDirectoryStats, ExifTags, formatOsDateTime as formatSystemDateTime
 import {
   allSortDirections,
   allSortTypes,
-  allThumbnailSizes,
   defaultThumbnailSize,
   FileInfo,
   SortDirection,
@@ -192,8 +191,6 @@ export class ImageGridComponent {
 
   readonly sortDirChanged = output<SortDirection>();
 
-  readonly thumbSizeChanged = output<ThumbnailSize>();
-
   readonly hoveredImage = signal<FileInfo | null>(null);
 
   readonly hoveredTags = signal<ExifTags | null>(null);
@@ -367,25 +364,12 @@ export class ImageGridComponent {
 
   private readonly destroyRef = inject(DestroyRef);
 
-  protected readonly thumbSizeSlider = new FormControl(0, { nonNullable: true });
   readonly detailFontSize = signal(this.readStoredDetailFontSize());
   readonly nameFilter = signal('');
   readonly nameFilterActive = signal(false);
   protected readonly detailFontSizeSlider = new FormControl(this.detailFontSize(), { nonNullable: true });
   protected readonly detailFontSizeMin = 10;
   protected readonly detailFontSizeMax = 24;
-
-  protected readonly thumbnailSliderMax = allThumbnailSizes.length - 1;
-
-  readonly thumbnailZoomFactor = computed(() => {
-    const width = thumbnailDimensions[this.thumbSize()].width;
-    const factor = this.viewMode() === 'details' || this.viewMode() === 'details-no-thumbnails'
-      ? (24 + ((width - 96) / (512 - 96)) * 296) / (24 + ((192 - 96) / (512 - 96)) * 296)
-      : width / thumbnailDimensions.small.width;
-    return `${factor.toFixed(1)}×`;
-  });
-
-  private readonly thumbnailSliderSizes: ThumbnailSize[] = [...allThumbnailSizes];
 
   private hoverClearTimer: ReturnType<typeof setTimeout> | null = null;
 
@@ -617,27 +601,6 @@ export class ImageGridComponent {
           /* Keep the selected font size for the current session if storage is unavailable. */
         }
       });
-
-    this.thumbSizeSlider.valueChanges
-      .pipe(
-        map(value => Math.max(0, Math.min(this.thumbnailSliderMax, Math.round(value)))),
-        distinctUntilChanged(),
-        takeUntilDestroyed()
-      )
-      .subscribe(index => {
-        if (this.thumbSizeSlider.value !== index) {
-          this.thumbSizeSlider.setValue(index, { emitEvent: false });
-        }
-
-        this.thumbSizeChanged.emit(this.thumbnailSliderSizes[index]);
-      });
-
-    effect(() => {
-      const index = this.thumbnailSliderSizes.indexOf(this.thumbSize());
-      if (index >= 0 && this.thumbSizeSlider.value !== index) {
-        this.thumbSizeSlider.setValue(index, { emitEvent: false });
-      }
-    });
 
     this.destroyRef.onDestroy(() => {
       if (this.hoverClearTimer !== null) {
