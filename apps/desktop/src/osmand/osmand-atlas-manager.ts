@@ -1648,16 +1648,27 @@ export class OsmAndAtlasManager {
     // from the native helper or from the PNG disk cache.
     if (forceRender || !this.diagnosedTiles.has(cacheFile)) {
       this.diagnosedTiles.add(cacheFile);
-      const diagnostic = {
-        source: cacheHit ? 'disk-cache' : 'native-renderer',
-        zoom: z,
-        tileX,
-        tileY,
-        width: tileSize,
-        height: tileSize,
-        ...getAtlasPixelDiagnostics(tilePixels, tileSize)
-      };
-      console.info('[OsmAnd Atlas] tile pixel diagnostics ' + JSON.stringify(diagnostic));
+      const diagnostic = getAtlasPixelDiagnostics(tilePixels, tileSize);
+      const colorCount = (value: number): string => diagnostic.uniqueCountCapped && value > 4096 ? '>4096' : String(value);
+      const rgb = (value: [number, number, number, number]): string => value.slice(0, 3).join(',');
+      const alpha = diagnostic.nonOpaquePixels === 0
+        ? 'opaque'
+        : 'trans=' + diagnostic.transparentPixels + '/partial=' + (diagnostic.nonOpaquePixels - diagnostic.transparentPixels);
+      console.info(
+        '[OsmAnd Atlas] pixels ' +
+        (cacheHit ? 'cache' : 'native') +
+        ' z' + z + '/' + tileX + '/' + tileY +
+        ' ' + tileSize + 'px' +
+        ' colors=' + colorCount(diagnostic.uniqueRgbColors) + '/' + colorCount(diagnostic.uniqueRgbaColors) +
+        ' flat=' + (diagnostic.flatTopLeftRatio * 100).toFixed(2) + '%' +
+        ' alpha=' + alpha +
+        ' rgb=' + diagnostic.rgbMin.join(',') + '-' + diagnostic.rgbMax.join(',') +
+        ' TL=' + rgb(diagnostic.topLeft) +
+        ' TR=' + rgb(diagnostic.topRight) +
+        ' BL=' + rgb(diagnostic.bottomLeft) +
+        ' BR=' + rgb(diagnostic.bottomRight) +
+        ' C=' + rgb(diagnostic.center)
+      );
     }
 
     return {
