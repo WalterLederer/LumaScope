@@ -250,14 +250,15 @@ export class ImageGridComponent {
   readonly hoveredImage = signal<FileInfo | null>(null);
 
   readonly hoveredTags = signal<ExifTags | null>(null);
+  readonly hoveredDimensions = signal<{ width: number | null; height: number | null } | null>(null);
 
   readonly hoverDimensionsText = computed(() => {
-    if (!this.hoveredImage()) return '';
-    const tags = this.hoveredTags();
-    const width = this.formatPixelDimension(tags?.ImageWidth);
-    const height = this.formatPixelDimension(tags?.ImageHeight);
-    return width !== 'undefined' && height !== 'undefined' && width !== '' && height !== ''
-      ? `${width} × ${height}`
+    const dimensions = this.hoveredDimensions();
+    const width = dimensions?.width;
+    const height = dimensions?.height;
+    return width !== null && width !== undefined && height !== null && height !== undefined
+      && Number.isFinite(width) && Number.isFinite(height) && width > 0 && height > 0
+      ? `${this.formatPixelDimension(width)} × ${this.formatPixelDimension(height)}`
       : '';
   });
 
@@ -492,6 +493,7 @@ export class ImageGridComponent {
         this.hoverClearTimer = null;
         this.hoveredImage.set(null);
         this.hoveredTags.set(null);
+        this.hoveredDimensions.set(null);
       }, 120);
       return;
     }
@@ -507,8 +509,14 @@ export class ImageGridComponent {
 
     this.hoveredImage.set(image);
     this.hoveredTags.set(null);
+    this.hoveredDimensions.set(null);
 
     const currentPath = image.path;
+    void this.cacheManager.getPhotoDimensions(currentPath).then(dimensions => {
+      if (this.hoveredImage()?.path === currentPath) this.hoveredDimensions.set(dimensions);
+    }).catch(error => {
+      console.warn('Could not read photo dimensions from the cache database:', currentPath, error);
+    });
     const result = await this.exif.read(currentPath);
 
     if (this.hoveredImage()?.path === currentPath && result.success) {
