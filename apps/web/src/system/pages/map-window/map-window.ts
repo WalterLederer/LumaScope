@@ -173,7 +173,7 @@ export class MapWindow implements OnInit, OnDestroy {
   protected readonly settingsOpen = signal(false);
   protected readonly activeSettingsTab = signal<'location' | 'fix' | 'track' | 'routing' | 'timeSlider' | 'marker' | 'view' | 'offlineMaps' | 'cache' | 'memory' | 'download' | 'errors'>('location');
   protected readonly renderVisualsEnabled = signal(this.readSetting('renderVisualsEnabled', 'true') === 'true');
-  protected readonly renderWorkerCount = signal(this.readNumber('renderWorkerCount', 2, 1, 4));
+  protected readonly renderWorkerCount = signal(this.readNumber('renderWorkerCount', 1, 1, 4));
   protected readonly photoPreviewSize = signal(this.readNumber('photoPreviewSize', 120, 60, 240));
   protected readonly offlineRenderTasks = signal<OfflineRenderTaskStatus[]>([]);
   private offlineRenderStatusUnsubscribe: (() => void) | null = null;
