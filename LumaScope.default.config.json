@@ -79,7 +79,7 @@
     "galleryDetailProgressTransparency": 78
   },
   "mapWindow": {
-    "renderWorkerCount": 2,
+    "renderWorkerCount": 1,
     "timeSliderSymbolSettings": {
       "firetruck": {
         "rotation": 180,
