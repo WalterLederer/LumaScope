@@ -168,6 +168,7 @@ const api: Desktop = {
     getMissingPhotoFileNames: (directory: string, fileNames: string[]) => ipcRenderer.invoke('CacheManager.getMissingPhotoFileNames', directory, fileNames),
     registerMissingPhotoRecord: (sourceName: string, fileSize: number, modifiedAt: number) => ipcRenderer.invoke('CacheManager.registerMissingPhotoRecord', sourceName, fileSize, modifiedAt),
     updatePhotoMetadata: (sourceName: string, isHdr: boolean, gps: import('internal-api').DesktopCacheManager['updatePhotoMetadata'] extends (sourceName: string, isHdr: boolean, gps: infer T) => Promise<void> ? T : never) => ipcRenderer.invoke('CacheManager.updatePhotoMetadata', sourceName, isHdr, gps),
+    updatePhotoDimensions: (sourceName: string, width: number, height: number) => ipcRenderer.invoke('CacheManager.updatePhotoDimensions', sourceName, width, height),
     resolvePhotoLocation: (sourceName: string, latitude: number, longitude: number) => ipcRenderer.invoke('CacheManager.resolvePhotoLocation', sourceName, latitude, longitude),
     importGpxFolder: () => ipcRenderer.invoke('CacheManager.importGpxFolder'),
     importGpxFiles: (filePaths: string[]) => ipcRenderer.invoke('CacheManager.importGpxFiles', filePaths),
