@@ -13,8 +13,7 @@ import {
 import { toSignal } from '@angular/core/rxjs-interop';
 import { CdkMenu, CdkMenuItem, CdkMenuTrigger } from '@angular/cdk/menu';
 import { CaptionComponent, ButtonTooltipDirective} from '@light-matter/ui';
-import { CacheImageStatus, ExifTags, FileInfo, thumbnailDimensions, formatGpsCoordinates, formatOsDateTime as formatSystemDateTime } from 'internal-api';
-import { ExifService } from '../../../ipc/exif';
+import { CacheImageStatus, FileInfo, thumbnailDimensions, formatGpsCoordinates, formatOsDateTime as formatSystemDateTime } from 'internal-api';
 import { FileSystem } from '../../../ipc/file-system';
 import { ProcessManager } from '../../../ipc/process-manager';
 import { ImageFileActions } from '../../../viewer/services/view-navigator/image-file-actions';
@@ -23,7 +22,6 @@ import { distinctUntilChanged, Subscription } from 'rxjs';
 import { DevicePixelRatioService } from '../../../system/services/device-pixel-ratio/device-pixel-ratio.service';
 import { ThumbnailLoaderService } from '../../../system/services/thumbnail-loader/thumbnail-loader.service';
 import { thumbUrl } from '../../../viewer/utils/image-url';
-import { imageDynamicRange } from '../../../viewer/utils/image-dynamic-range';
 import { getCachedFileTypeIcon } from '../../utils/file-type-icon-cache';
 import { formatDecimalNumber, formatNumber } from '../../utils/format-number';
 
@@ -70,8 +68,6 @@ export class ThumbnailComponent implements OnDestroy {
 
   private readonly elementRef = inject(ElementRef);
 
-  private readonly exif = inject(ExifService);
-
   private readonly fileSystem = inject(FileSystem);
 
   private readonly processManager = inject(ProcessManager);
@@ -84,8 +80,6 @@ export class ThumbnailComponent implements OnDestroy {
   readonly image = input.required<FileInfo>();
   readonly rowNumber = input<number | null>(null);
   readonly detailProgress = input<{ date: number | null; gpsDate: number | null; dimensions: number | null; size: number | null } | null>(null);
-  readonly metadataLoaded = output<ExifTags>();
-
 
   readonly formatOsDateTime = (value: number | Date | null | undefined): string => {
     if (value === null || value === undefined || !Number.isFinite(value instanceof Date ? value.getTime() : value)) return '—';
@@ -220,36 +214,19 @@ export class ThumbnailComponent implements OnDestroy {
 
   readonly thumbnailError = signal<string | null>(null);
 
-  readonly imageTags = signal<ExifTags | null>(null);
-
-  readonly imageInfoReady = signal<boolean>(false);
-
   readonly dynamicRange = computed(() => {
-    const tags = this.imageTags();
-    const bits = tags?.BitsPerSample ?? tags?.BitDepth ?? tags?.ImagePixelDepth ?? null;
-    return imageDynamicRange(this.image().path, tags, bits === null ? null : `${bits}-bit`);
+    const isHdr = this.cacheStatus()?.isHdr;
+    return isHdr === null || isHdr === undefined ? '—' : isHdr ? 'HDR' : 'SDR';
   });
 
-  readonly imageInfoError = signal<string | null>(null);
-
-  readonly dynamicRangeLabel = computed(() => {
-    if (!this.imageInfoReady()) return 'Checking…';
-    return this.imageInfoError() ? 'Error' : this.dynamicRange();
-  });
+  readonly dynamicRangeLabel = computed(() => this.dynamicRange());
 
   readonly imageDimensions = computed(() => {
-    if (!this.imageInfoReady()) return 'Checking…';
-    if (this.imageInfoError()) return 'Error';
-    const tags = this.imageTags();
-    const width = Number(tags?.ImageWidth);
-    const height = Number(tags?.ImageHeight);
-    if (!Number.isFinite(width) || !Number.isFinite(height) || width <= 0 || height <= 0) return '—';
-    const bitsPerSample = String((tags as unknown as Record<string, unknown> | null)?.['BitsPerSample'] ?? '')
-      .split(/[,\s/]+/)
-      .map(value => Number.parseInt(value, 10))
-      .find(value => Number.isFinite(value) && value > 0);
-    const dimensions = `${formatNumber(Math.trunc(width))} × ${formatNumber(Math.trunc(height))}`;
-    return bitsPerSample ? `${dimensions} × ${bitsPerSample}` : dimensions;
+    const status = this.cacheStatus();
+    const width = status?.width;
+    const height = status?.height;
+    if (typeof width !== 'number' || typeof height !== 'number' || width <= 0 || height <= 0) return '—';
+    return `${formatNumber(Math.trunc(width))} × ${formatNumber(Math.trunc(height))}`;
   });
 
   readonly imageSuffix = computed(() => {
@@ -335,23 +312,12 @@ export class ThumbnailComponent implements OnDestroy {
       : `${this.formattedFileSize()} (${dimensions})`;
   });
 
-  private infoRequest = 0;
-
   // Preserve the complete source image in thumbnail and tile previews.
   protected readonly fit = signal('contain');
 
   private loaderSubscription: Subscription | null = null;
 
   private intersectionObserver: IntersectionObserver | null = null;
-
-  private readonly withTimeout = <T>(promise: Promise<T>, timeoutMs: number, operation: string): Promise<T> =>
-    new Promise<T>((resolve, reject) => {
-      const timer = setTimeout(() => reject(new Error(`${operation} timed out after ${Math.round(timeoutMs / 1000)} seconds.`)), timeoutMs);
-      promise.then(
-        value => { clearTimeout(timer); resolve(value); },
-        error => { clearTimeout(timer); reject(error); }
-      );
-    });
 
   /* Constructor */
   constructor() {
@@ -363,37 +329,6 @@ export class ThumbnailComponent implements OnDestroy {
     if (startupCount === 1 || startupCount % 50 === 0) {
       console.warn('[Thumbnail] CONSTRUCTOR PROGRESS', { count: startupCount });
     }
-    effect(() => {
-      const image = this.image();
-      this.refreshToken();
-      if (!this.isVisible() || this.viewMode() === 'thumbnails') return;
-      const request = ++this.infoRequest;
-      this.imageInfoReady.set(false);
-      this.imageInfoError.set(null);
-      this.imageTags.set(null);
-      void (async () => {
-        try {
-          const result = await this.withTimeout(this.exif.read(image.path), 15000, 'EXIF metadata check');
-          if (request !== this.infoRequest || this.image().path !== image.path) return;
-          if (!result.success) {
-            this.imageTags.set(null);
-            this.imageInfoError.set(result.errorMessage || 'ExifTool returned no metadata.');
-          } else {
-            this.imageTags.set(result.data);
-            if (this.viewMode() === 'details' || this.viewMode() === 'details-no-thumbnails') {
-              this.metadataLoaded.emit(result.data);
-            }
-          }
-        } catch (error) {
-          if (request !== this.infoRequest || this.image().path !== image.path) return;
-          this.imageTags.set(null);
-          this.imageInfoError.set(error instanceof Error ? error.message : String(error));
-        } finally {
-          if (request === this.infoRequest && this.image().path === image.path) this.imageInfoReady.set(true);
-        }
-      })();
-    });
-
     effect(onCleanup => {
       const image = this.image();
       this.hasError.set(false);
@@ -506,7 +441,6 @@ export class ThumbnailComponent implements OnDestroy {
   }
 
   ngOnDestroy() {
-    this.infoRequest++;
     this.intersectionObserver?.disconnect();
     this.loaderSubscription?.unsubscribe();
   }
