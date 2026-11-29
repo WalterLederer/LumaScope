@@ -4088,9 +4088,9 @@ export class MapWindow implements OnInit, OnDestroy {
       // Serialize teardown before the next renderer initializes. Atlas may have
       // many queued OBF tiles; Mapsforge must not wait for their 30-second timeout.
       this.rendererTransition = this.rendererTransition.then(async () => {
-        if (this.isOsmAndAtlasSource(previousSource) && !this.isOsmAndAtlasSource(nextSource)) {
+        if (this.isOsmAndAtlasSource(previousSource)) {
           await this.desktop?.OsmAndAtlas.cancelRendering();
-          await this.desktop?.OsmAndAtlas.shutdown();
+          if (!this.isOsmAndAtlasSource(nextSource)) await this.desktop?.OsmAndAtlas.shutdown();
         }
         if (previousSource === 'osmand' && nextSource !== 'osmand') {
           await this.desktop?.OsmAnd.shutdown();
