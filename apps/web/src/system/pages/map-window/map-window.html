@@ -59,7 +59,7 @@
                   @if (offlineAddressSearchError()) { <span class="location-address location-address-error" role="alert">{{ offlineAddressSearchError() }}</span> }
                   @if (offlineAddressSearchResults().length > 0) {
                     <div class="offline-address-results"><table aria-label="Offline address search results">
-                      <thead><tr><th scope="col">Address</th><th scope="col">Type</th><th scope="col">Category</th><th scope="col">Subcategory</th><th scope="col">Match</th><th scope="col">Distance</th><th scope="col">Direction</th><th scope="col">Coordinates</th><th class="offline-address-result-fill" aria-hidden="true"></th></tr></thead>
+                      <thead><tr><th scope="col">Address</th><th scope="col">Type</th><th scope="col">Category</th><th scope="col">Subcategory</th><th scope="col">Match</th><th scope="col">Distance</th><th scope="col">Direction</th><th scope="col">Arrow</th><th scope="col">Coordinates</th><th class="offline-address-result-fill" aria-hidden="true"></th></tr></thead>
                       <tbody>
                         @for (result of offlineAddressSearchResults(); track result.latitude + ':' + result.longitude + ':' + result.display_name) {
                           <tr tabindex="0" [class.selected]="offlineAddressSelectedResult() === result" (click)="selectOfflineAddress(result)" (keydown.enter)="selectOfflineAddress(result)" (keydown.space)="$event.preventDefault(); selectOfflineAddress(result)">
@@ -69,11 +69,11 @@
                             <td class="offline-address-result-metadata">{{ result.subcategory || '—' }}</td>
                             <td class="offline-address-result-metadata">{{ result.match_kind || '—' }}</td>
                             <td class="offline-address-result-distance">{{ offlineAddressDistance(result) }}</td>
-                            <td class="offline-address-result-direction">
+                            <td class="offline-address-result-direction">{{ offlineAddressBearingLabel(result) }}</td>
+                            <td class="offline-address-result-arrow">
                               @let direction = offlineAddressBearing(result);
                               @if (direction !== null) {
-                                <span class="offline-address-direction-arrow" [style.transform]="'rotate(' + direction + 'deg)'" aria-hidden="true">↑</span>
-                                {{ offlineAddressBearingLabel(result) }}
+                                <span class="offline-address-direction-arrow" [style.transform]="'rotate(' + direction + 'deg)'" aria-label="Direction {{ Math.round(direction) }} degrees">↑</span>
                               } @else {
                                 —
                               }
