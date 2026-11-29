@@ -165,8 +165,14 @@ export class ImageGridComponent {
       const rows = Array.from(viewport.querySelectorAll<HTMLElement>(
         '.detail-native-table tbody tr.detail-virtual-row'
       ));
-      const firstVisibleRow = rows.find(row => row.getBoundingClientRect().bottom > headerBottom);
-      const lastVisibleRow = [...rows].reverse().find(row => row.getBoundingClientRect().top < viewportRect.bottom);
+      const firstVisibleRow = rows.find(row => {
+        const rect = row.getBoundingClientRect();
+        return rect.bottom > headerBottom && rect.top < viewportRect.bottom;
+      });
+      const lastVisibleRow = [...rows].reverse().find(row => {
+        const rect = row.getBoundingClientRect();
+        return rect.top < viewportRect.bottom && rect.bottom > headerBottom;
+      });
       let firstVisibleIndex = Number(firstVisibleRow?.dataset.globalIndex);
       const lastVisibleIndex = Number(lastVisibleRow?.dataset.globalIndex);
       if (!Number.isFinite(firstVisibleIndex) && rows.length > 0) {
