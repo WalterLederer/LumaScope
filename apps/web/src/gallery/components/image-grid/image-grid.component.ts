@@ -149,6 +149,13 @@ export class ImageGridComponent {
   protected readonly onGalleryScroll = (event: Event): void => {
     const viewport = event.currentTarget as HTMLElement;
     const header = viewport.querySelector<HTMLElement>('.detail-native-table thead');
+    if (event.isTrusted) {
+      const location = this.selectedLocation();
+      const selectedPath = this.selectedImagePath();
+      if (location && selectedPath) {
+        this.userScrolledSelectionScope = JSON.stringify([location, selectedPath, this.viewMode()]);
+      }
+    }
     this.detailScrollTop.set(viewport.scrollTop);
     this.detailViewportHeight.set(viewport.clientHeight);
     this.detailHeaderHeight.set(header?.getBoundingClientRect().height ?? 0);
