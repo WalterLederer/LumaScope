@@ -1692,38 +1692,66 @@ export class ImagesComponent {
     });
 
     effect(() => {
-      // Scroll the persisted selected row into view after its page is rendered.
+      // Keep the persisted selection visible in every gallery layout. Reading
+      // viewMode and the virtual-grid geometry here also reruns this effect
+      // when the user switches between thumbnails, tiles and details.
       const selectedPath = this.selectedImagePath();
       const images = this.images() ?? [];
+      const mode = this.viewMode();
+      const windowStart = this.windowStart();
+      const columns = this.thumbnailColumns();
+      const rowHeight = this.thumbnailRowHeight();
       if (!selectedPath || !images.some(image => image.path === selectedPath)) return;
       afterNextRender(() => {
-        if (this.selectedImagePath() !== selectedPath) return;
+        if (this.selectedImagePath() !== selectedPath || this.viewMode() !== mode) return;
         const host = this.elementRef.nativeElement as HTMLElement;
-        const elements = host.querySelectorAll<HTMLElement>('[data-image-path]');
-        const rendered = Array.from(elements).find(element => element.dataset['imagePath'] === selectedPath);
-        const isDetails = this.viewMode() === 'details' || this.viewMode() === 'details-no-thumbnails';
+        const viewport = host.closest<HTMLElement>('.wrapper');
+        if (!viewport || viewport.clientHeight <= 0) return;
+        const rendered = (): HTMLElement | undefined =>
+          Array.from(host.querySelectorAll<HTMLElement>('[data-image-path]'))
+            .find(element => element.dataset['imagePath'] === selectedPath);
+        const isDetails = mode === 'details' || mode === 'details-no-thumbnails';
         if (isDetails) {
-          const viewport = host.closest<HTMLElement>('.wrapper');
-          if (!viewport) return;
-          const header = viewport.querySelector<HTMLElement>('.detail-native-table thead');
-          const headerBottom = header?.getBoundingClientRect().bottom ?? viewport.getBoundingClientRect().top;
-          if (rendered) {
+          if (rendered()) {
             this.alignDetailRowBelowHeader(viewport, selectedPath);
             return;
           }
           // The target may be outside the currently rendered virtual window.
-          // Move the scrollport to its sorted row position; the virtual window
-          // will then render that row on the next scroll update.
           const index = this.sortedDetailImages().findIndex(image => image.path === selectedPath);
           if (index >= 0) {
             this.scrollDetailIndexToTop(viewport, index);
-            // The first scroll can change the virtual window. Align again
-            // after Angular has rendered the target row in its final position.
             this.alignDetailRowBelowHeader(viewport, selectedPath);
           }
           return;
         }
-        if (rendered) rendered.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+
+        // Thumbnails and Tiles use a row-virtualized grid. scrollIntoView()
+        // cannot help while the selected tile is outside the rendered window,
+        // so first position the scrollport from its global image index.
+        const localIndex = images.findIndex(image => image.path === selectedPath);
+        if (localIndex < 0) return;
+        const globalIndex = windowStart + localIndex;
+        const targetRow = Math.floor(globalIndex / Math.max(1, columns));
+        viewport.scrollTop = targetRow * Math.max(1, rowHeight);
+
+        // Scrolling updates the virtual slice asynchronously. Retry briefly
+        // until Angular has rendered the selected tile, then align its top
+        // edge with the visible scrollport.
+        const win = viewport.ownerDocument.defaultView;
+        if (!win) return;
+        let attempts = 0;
+        const alignRenderedTile = (): void => {
+          if (!viewport.isConnected || viewport.clientHeight <= 0 ||
+              this.selectedImagePath() !== selectedPath || this.viewMode() !== mode) return;
+          const tile = rendered();
+          if (tile) {
+            const delta = tile.getBoundingClientRect().top - viewport.getBoundingClientRect().top;
+            if (Math.abs(delta) > 1) viewport.scrollTop += delta;
+            return;
+          }
+          if (++attempts < 8) win.requestAnimationFrame(alignRenderedTile);
+        };
+        win.requestAnimationFrame(() => win.requestAnimationFrame(alignRenderedTile));
       }, { injector: this.injector });
     });
 
