@@ -96,9 +96,9 @@ app-map-window {
     .offline-address-history-option:hover,.offline-address-history-option:focus,.offline-address-history-option.active{background:var(--color-surface-default-medium,#454545);outline:none}
     .offline-address-reverse-result{flex:1 1 260px;min-width:180px;max-width:100%;padding:4px 7px;border-radius:4px;background:#f1f3f4;color:#202124;font-size:12px;line-height:1.35;overflow-wrap:anywhere}
     .offline-address-results{display:block;flex:0 0 auto;width:100%;max-width:100%;min-width:0;box-sizing:border-box;max-height:260px;overflow-x:auto;overflow-y:auto;overscroll-behavior:contain;scrollbar-gutter:stable}
-    .offline-address-results table{display:table;width:max-content;min-width:1120px;max-width:none;border-collapse:collapse;table-layout:auto;font-size:12px}
+    .offline-address-results table{display:table;width:max-content;min-width:0;max-width:none;border-collapse:collapse;table-layout:auto;font-size:12px}
     .offline-address-results th{position:sticky;top:0;z-index:1;padding:4px 7px;background:var(--color-surface-default-low,#252629);border-bottom:1px solid var(--color-content-default-low,#555);font-size:11px;font-weight:600;text-align:left;white-space:nowrap}
-    .offline-address-results th:first-child{min-width:300px;width:45%}
+    .offline-address-results th:first-child{min-width:0;width:1%}
     .offline-address-results th:not(:first-child){width:1%;white-space:nowrap}
     .offline-address-results th:last-child{text-align:right}
     .offline-address-results tbody tr{height:27px;border-bottom:1px solid var(--color-content-default-low,#454545);cursor:pointer}
@@ -108,7 +108,7 @@ app-map-window {
     .offline-address-results tbody tr.selected>td:not(:first-child){border-bottom-color:rgba(10,132,255,.55)}
     .offline-address-results td{padding:3px 7px;white-space:nowrap;vertical-align:middle}
     .offline-address-results td:not(:first-child){width:1%}
-    .offline-address-result-name{min-width:300px;max-width:620px;overflow:hidden;text-overflow:ellipsis}
+    .offline-address-result-name{min-width:0;max-width:620px;overflow:hidden;text-overflow:ellipsis}
     .offline-address-result-metadata{color:var(--color-content-default-medium,#aaa)}
     .offline-address-result-name strong{font-weight:600;white-space:nowrap}
     .offline-address-result-name span{color:var(--color-content-default-medium,#aaa);font-size:11px;white-space:nowrap}
@@ -1444,9 +1444,9 @@ app-map-window .location-reverse-geocoding .fix-location-position-table tr.fix-l
   background: rgb(167 139 250 / 5%);
 }
 
-    .location-tab .offline-address-results table{width:100%;table-layout:auto}
-    .location-tab .offline-address-results .offline-address-result-name{width:1%;white-space:nowrap}
-    .location-tab .offline-address-results .offline-address-result-fill{width:100%;min-width:0;padding:0;border:0;background:transparent}
+    .location-tab .offline-address-results table{width:max-content;min-width:0;max-width:100%;table-layout:auto}
+    .location-tab .offline-address-results .offline-address-result-name{width:1%;max-width:620px;white-space:nowrap}
+    .location-tab .offline-address-results .offline-address-result-fill{width:1%;min-width:0;padding:0;border:0;background:transparent}
     .location-reverse-geocoding .reverse-geocode-values-table{width:100%;table-layout:auto}
     .location-reverse-geocoding .reverse-geocode-values-table .reverse-geocode-location-column{width:1%;white-space:nowrap}
     .location-reverse-geocoding .reverse-geocode-values-table .reverse-geocode-fill{width:100%;min-width:0;padding:0;border:0;background:transparent}
