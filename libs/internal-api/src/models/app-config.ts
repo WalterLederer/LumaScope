@@ -65,6 +65,8 @@ export interface AppConfigV1Gallery {
   sortBy?: SortType;
   sortDir?: SortDirection;
   selectedLocation?: string;
+  /** Last active file selection in the thumbnail/detail list. */
+  selectedFilePath?: string;
   /** Source used to enumerate gallery files. Defaults to filesystem. */
   dataSource?: 'filesystem' | 'database';
   includeFilesRecursive?: boolean;
@@ -183,6 +185,7 @@ export const isAppConfig: (input: unknown) => input is AppConfigV1 = (() => {
     && (undefined === input.sortBy || allSortTypes.includes(input.sortBy))
     && (undefined === input.sortDir || allSortDirections.includes(input.sortDir))
     && (undefined === input.selectedLocation || 'string' === typeof input.selectedLocation)
+    && (undefined === input.selectedFilePath || 'string' === typeof input.selectedFilePath)
     && (undefined === input.dataSource || 'filesystem' === input.dataSource || 'database' === input.dataSource)
     && (undefined === input.includeFilesRecursive || 'boolean' === typeof input.includeFilesRecursive)
     && (undefined === input.includeUnsupportedFiles || 'boolean' === typeof input.includeUnsupportedFiles);
