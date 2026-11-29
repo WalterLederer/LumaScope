@@ -180,7 +180,7 @@ export class MapWindow implements OnInit, OnDestroy {
   protected readonly scaleVisible = signal(this.readSetting('scaleVisible', 'true') === 'true');
   protected readonly mapScaleOpacity = signal(this.readNumber('mapScaleOpacity', 100, 0, 100));
   protected readonly mapBoundsVisible = signal(this.readSetting('mapBoundsVisible', 'false') === 'true');
-  protected readonly optimizedObfSelectionEnabled = signal(this.readSetting('optimizedObfSelectionEnabled', 'true') === 'true');
+  protected readonly optimizedObfSelectionEnabled = signal(this.readSetting('optimizedObfSelectionEnabled', 'false') === 'true');
   protected readonly canShowMapBounds = computed(() => {
     const supportedMapType = this.mapSource() === 'offline' ? 'mbtiles'
       : this.mapSource() === 'osmand' || this.isOsmAndAtlasSource() ? 'obf' : null;
