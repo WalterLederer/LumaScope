@@ -162,9 +162,15 @@ export class ImageGridComponent {
       // Ignore the virtual spacer rows: their height can represent thousands of files.
       // Measuring one as a data row corrupts the scroll-to-index calculation and
       // prevents the next 1,000-file window from being requested.
+      const table = viewport.querySelector<HTMLElement>('.detail-native-table');
+      const tableTop = table
+        ? table.getBoundingClientRect().top - viewport.getBoundingClientRect().top + viewport.scrollTop
+        : 0;
       const firstRow = viewport.querySelector<HTMLElement>('.detail-native-table tbody tr.detail-virtual-row');
       const rowHeight = firstRow?.getBoundingClientRect().height ?? 36;
-      const globalIndex = Math.max(0, Math.floor(Math.max(0, viewport.scrollTop - this.detailHeaderHeight()) / Math.max(1, rowHeight)));
+      const globalIndex = Math.max(0, Math.floor(Math.max(0,
+        viewport.scrollTop - tableTop - this.detailHeaderHeight()
+      ) / Math.max(1, rowHeight)));
       const threshold = Math.max(80, Math.floor(images.length * 0.2));
       if (globalIndex < windowStart + threshold || globalIndex > windowStart + images.length - threshold) {
         this.galleryState.loadGalleryWindow(Math.max(0, globalIndex - Math.floor(images.length / 2)));
@@ -195,14 +201,10 @@ export class ImageGridComponent {
   };
 
   protected readonly setViewMode = (mode: GalleryViewMode): void => {
+    // Keep the current global file window and scroll position. The selection
+    // restore effect below repositions the viewport only if the selected row
+    // is outside the visible area in the newly rendered layout.
     this.viewMode.set(mode);
-    // A view-mode change does not change the folder query. Reuse the loaded
-    // window, or return to its first window if the user had scrolled far away.
-    this.galleryState.loadGalleryWindow(0);
-    const viewport = this.scrollBox()?.nativeElement;
-    if (viewport) viewport.scrollTop = 0;
-    this.detailScrollTop.set(0);
-    this.detailHeaderHeight.set(0);
     try { this.document.defaultView?.localStorage.setItem('galleryViewMode', mode); }
     catch { /* Keep the selected view for the current session. */ }
   };
@@ -510,8 +512,91 @@ export class ImageGridComponent {
     if (viewport) viewport.scrollTop = 0;
   };
 
+  private lastSelectionRestoreKey: string | null = null;
+
   /* Constructor */
   constructor() {
+    // Restore the selected file's viewport position on startup and after a
+    // view-mode/folder/selection change. The effect retries when the bounded
+    // 250-file window changes, but does not run again for ordinary paging once
+    // the same selection has been positioned.
+    effect(onCleanup => {
+      const location = this.selectedLocation();
+      const selectedPath = this.selectedImagePath();
+      const mode = this.viewMode();
+      const files = this.images() ?? [];
+      const viewport = this.scrollBox()?.nativeElement;
+      if (!location || !selectedPath || !viewport || files.length === 0) return;
+
+      const restoreKey = JSON.stringify([location, selectedPath, mode]);
+      if (restoreKey === this.lastSelectionRestoreKey) return;
+      const localIndex = files.findIndex(file => file.path === selectedPath);
+      if (localIndex < 0) return;
+
+      const win = viewport.ownerDocument.defaultView;
+      if (!win) return;
+      let firstFrame = 0;
+      let secondFrame = 0;
+      firstFrame = win.requestAnimationFrame(() => {
+        secondFrame = win.requestAnimationFrame(() => {
+          if (!viewport.isConnected
+            || this.selectedLocation() !== location
+            || this.selectedImagePath() !== selectedPath
+            || this.viewMode() !== mode) return;
+
+          const globalIndex = this.galleryWindowStart() + localIndex;
+          const groupedLayout = viewport.querySelector<HTMLElement>('.groups-container');
+          if (groupedLayout) {
+            const selectedElement = Array.from(groupedLayout.querySelectorAll<HTMLElement>('[data-image-path]'))
+              .find(element => element.dataset['imagePath'] === selectedPath);
+            if (selectedElement) {
+              const viewportRect = viewport.getBoundingClientRect();
+              const selectedRect = selectedElement.getBoundingClientRect();
+              if (selectedRect.top < viewportRect.top || selectedRect.bottom > viewportRect.bottom) {
+                viewport.scrollTop += selectedRect.top < viewportRect.top
+                  ? selectedRect.top - viewportRect.top
+                  : selectedRect.bottom - viewportRect.bottom;
+              }
+            }
+          } else if (mode === 'details' || mode === 'details-no-thumbnails') {
+            const table = viewport.querySelector<HTMLElement>('.detail-native-table');
+            if (!table) return;
+            const tableTop = table.getBoundingClientRect().top - viewport.getBoundingClientRect().top + viewport.scrollTop;
+            const headerHeight = table.querySelector<HTMLElement>('thead')?.getBoundingClientRect().height ?? 0;
+            const rowHeight = table.querySelector<HTMLElement>('tbody tr.detail-virtual-row')?.getBoundingClientRect().height ?? 36;
+            const targetTop = tableTop + headerHeight + globalIndex * rowHeight;
+            const targetBottom = targetTop + rowHeight;
+            const visibleTop = viewport.scrollTop + headerHeight;
+            const visibleBottom = viewport.scrollTop + viewport.clientHeight;
+            if (targetTop < visibleTop || targetBottom > visibleBottom) {
+              viewport.scrollTop = Math.max(0, targetTop - headerHeight);
+            }
+            this.detailHeaderHeight.set(headerHeight);
+          } else {
+            this.updateThumbnailGridGeometry(viewport);
+            const columns = Math.max(1, this.thumbnailColumns());
+            const rowHeight = Math.max(1, this.thumbnailRowHeight());
+            const targetTop = Math.floor(globalIndex / columns) * rowHeight;
+            const targetBottom = targetTop + rowHeight;
+            const visibleTop = viewport.scrollTop;
+            const visibleBottom = viewport.scrollTop + viewport.clientHeight;
+            if (targetTop < visibleTop) viewport.scrollTop = targetTop;
+            else if (targetBottom > visibleBottom) {
+              viewport.scrollTop = Math.max(0, targetBottom - viewport.clientHeight);
+            }
+          }
+
+          this.detailScrollTop.set(viewport.scrollTop);
+          this.detailViewportHeight.set(viewport.clientHeight);
+          this.lastSelectionRestoreKey = restoreKey;
+        });
+      });
+      onCleanup(() => {
+        if (firstFrame) win.cancelAnimationFrame(firstFrame);
+        if (secondFrame) win.cancelAnimationFrame(secondFrame);
+      });
+    });
+
     effect(onCleanup => {
       this.images();
       this.thumbSize();
