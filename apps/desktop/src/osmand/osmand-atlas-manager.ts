@@ -707,7 +707,7 @@ export class OsmAndAtlasManager {
         reject(error);
       };
       this.searchWorkerReadyTimeout = setTimeout(() => {
-        const error = new Error('OsmAnd reverse-geocoding worker did not become ready within 30000 ms.');
+        const error = Object.assign(new Error('OsmAnd reverse-geocoding worker did not become ready within 30000 ms.'), { name: 'TimeoutError' });
         this.rejectSearchWorkerReady?.(error);
         child.kill();
       }, 30000);
@@ -798,7 +798,7 @@ export class OsmAndAtlasManager {
           this.searchWorkerPending.splice(index, 1);
           if (this.searchWorker === child) this.stopSearchWorker();
         }
-        reject(new Error('OsmAnd reverse-geocoding worker request timed out after 30000 ms.'));
+        reject(Object.assign(new Error('OsmAnd reverse-geocoding worker request timed out after 30000 ms.'), { name: 'TimeoutError' }));
       }, 30000);
       this.searchWorkerPending.push(pending);
       try {
