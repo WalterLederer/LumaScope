@@ -119,6 +119,8 @@ export class ThumbnailComponent implements OnDestroy {
 
   readonly refreshToken = input(0);
 
+  readonly selected = input(false);
+
   readonly clicked = output<FileInfo>();
 
   readonly doubleClicked = output<FileInfo>();
