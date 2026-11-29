@@ -1766,21 +1766,6 @@ export class ImagesComponent {
         const rendered = (): HTMLElement | undefined =>
           Array.from(host.querySelectorAll<HTMLElement>('[data-image-path]'))
             .find(element => element.dataset['imagePath'] === selectedPath);
-        const isDetails = mode === 'details' || mode === 'details-no-thumbnails';
-        if (isDetails) {
-          if (rendered()) {
-            this.alignDetailRowBelowHeader(viewport, selectedPath);
-            return;
-          }
-          // The target may be outside the currently rendered virtual window.
-          const index = this.sortedDetailImages().findIndex(image => image.path === selectedPath);
-          if (index >= 0) {
-            this.scrollDetailIndexToTop(viewport, this.windowStart() + index);
-            this.alignDetailRowBelowHeader(viewport, selectedPath);
-          }
-          return;
-        }
-
         // Keep the selected tile visible, but do not move it when it is
         // already inside the viewport. Scrolling is only a correction when
         // the target row would otherwise be clipped.
