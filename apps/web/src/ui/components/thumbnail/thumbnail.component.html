@@ -73,7 +73,7 @@
         </div>
       }
       @if (!loading && !error && isSupportedThumbnail()) {
-        <button class="thumbnail-image-button" [title]="thumbnailError() ? image().name + ' — ' + thumbnailError() : image().name"
+        <button class="thumbnail-image-button" [title]="tooltipText() + (thumbnailError() ? '\\n' + thumbnailError() : '')"
                 (click)="$event.stopPropagation(); clicked.emit(image())">
           <img loading="lazy" [alt]="image().name" [src]="url()" style="dynamic-range-limit: no-limit" />
         </button>
