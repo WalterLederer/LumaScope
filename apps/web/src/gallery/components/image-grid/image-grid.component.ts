@@ -94,6 +94,7 @@ export class ImageGridComponent {
   readonly detailScrollTop = signal(0);
   readonly detailViewportHeight = signal(1200);
   readonly detailHeaderHeight = signal(0);
+  readonly detailTableTop = signal(0);
   readonly thumbnailColumns = signal(1);
   readonly thumbnailRowHeight = signal(160);
   private thumbnailGeometryInitialized = false;
@@ -166,6 +167,7 @@ export class ImageGridComponent {
       const tableTop = table
         ? table.getBoundingClientRect().top - viewport.getBoundingClientRect().top + viewport.scrollTop
         : 0;
+      this.detailTableTop.set(tableTop);
       const firstRow = viewport.querySelector<HTMLElement>('.detail-native-table tbody tr.detail-virtual-row');
       const rowHeight = firstRow?.getBoundingClientRect().height ?? 36;
       const globalIndex = Math.max(0, Math.floor(Math.max(0,
@@ -580,6 +582,7 @@ export class ImageGridComponent {
             const table = viewport.querySelector<HTMLElement>('.detail-native-table');
             if (!table) return;
             const tableTop = table.getBoundingClientRect().top - viewport.getBoundingClientRect().top + viewport.scrollTop;
+            this.detailTableTop.set(tableTop);
             const headerHeight = table.querySelector<HTMLElement>('thead')?.getBoundingClientRect().height ?? 0;
             const rowHeight = table.querySelector<HTMLElement>('tbody tr.detail-virtual-row')?.getBoundingClientRect().height ?? 36;
             const targetTop = tableTop + headerHeight + globalIndex * rowHeight;
