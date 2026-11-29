@@ -39,12 +39,12 @@
   </td>
   <td class="detail-date" [style.--detail-progress]="(detailProgress()?.date ?? 0) + '%'">{{ formatDetailDateTime(image().modifiedAt) }}</td>
   <td class="detail-gps-date" [style.--detail-progress]="(detailProgress()?.gpsDate ?? 0) + '%'">{{ gpsDateLabel() }}</td>
-  <td class="detail-dimensions" [style.--detail-progress]="(detailProgress()?.dimensions ?? 0) + '%'" [title]="imageInfoError() ?? ''">{{ imageDimensions() }}</td>
+  <td class="detail-dimensions" [style.--detail-progress]="(detailProgress()?.dimensions ?? 0) + '%'" [title]="imageDimensions()">{{ imageDimensions() }}</td>
   <td class="detail-size" [style.--detail-progress]="(detailProgress()?.size ?? 0) + '%'">{{ formattedFileSize() }}</td>
   <td class="detail-suffix" [class.unsupported-suffix]="!isSupportedThumbnail()" [title]="!isSupportedThumbnail() ? 'Unsupported file type' : imageSuffix()">
     {{ imageSuffix() }}
   </td>
-  <td class="detail-dynamic-range" [class.hdr]="dynamicRange() === 'HDR'" [title]="imageInfoError() ?? ''">{{ dynamicRangeLabel() }}</td>
+  <td class="detail-dynamic-range" [class.hdr]="dynamicRange() === 'HDR'">{{ dynamicRangeLabel() }}</td>
   <td class="detail-thumb-status" [class.cache-valid]="thumbCacheLabel() === '✓'" [title]="cacheLocationTitle()">{{ thumbCacheLabel() }}</td>
   <td class="detail-full-size" [class.cache-valid]="fullSizeConversionLabel() === '✓'">{{ fullSizeConversionLabel() }}</td>
   <td class="detail-gps" [title]="gpsCoordinates()">{{ gpsCoordinates() }}</td>
