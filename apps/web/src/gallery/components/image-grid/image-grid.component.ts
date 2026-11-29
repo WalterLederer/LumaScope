@@ -175,11 +175,6 @@ export class ImageGridComponent {
     this.updateThumbnailGridGeometry(viewport);
     const rowHeight = this.thumbnailRowHeight();
     const columns = this.thumbnailColumns();
-    // Filesystem mode has the full listing in memory and virtualizes only
-    // rendered thumbnail elements. It must not swap 250-file windows while
-    // the user drags the scrollbar.
-    if (this.dataSource() === 'filesystem') return;
-
     const targetIndex = Math.max(0, Math.floor(viewport.scrollTop / Math.max(1, rowHeight)) * columns);
     const threshold = Math.max(100, Math.floor(images.length * 0.2));
     if (targetIndex < windowStart + threshold || targetIndex > windowStart + images.length - threshold) {
