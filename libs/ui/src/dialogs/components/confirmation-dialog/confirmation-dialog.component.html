@@ -3,6 +3,11 @@
     <ui-title>{{ options.title }}</ui-title>
   </header>
   <section>
+    @if (options.previewUrl) {
+      <div class="confirmation-preview">
+        <img [src]="options.previewUrl" [alt]="options.previewAlt ?? 'File preview'" />
+      </div>
+    }
     <ui-text [multiLine]="true">{{ options.description }}</ui-text>
   </section>
   <footer>
