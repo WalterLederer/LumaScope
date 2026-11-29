@@ -535,6 +535,13 @@ ON location_names (
 COMMIT;
 PRAGMA foreign_keys = ON;
 `
+  },
+  {
+    name: 'storePhotoImageDimensionsV27',
+    query: `
+ALTER TABLE photos ADD COLUMN width INTEGER;
+ALTER TABLE photos ADD COLUMN height INTEGER;
+`
   }
 ];
 // @formatter:on
