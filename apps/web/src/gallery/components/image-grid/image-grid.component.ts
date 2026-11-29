@@ -198,12 +198,16 @@ export class ImageGridComponent {
       const hasMoreAfterWindow = !this.galleryState.totalFileCountKnown()
         || windowStart + images.length < this.galleryState.totalFileCount();
       const threshold = Math.max(40, Math.floor(images.length * 0.2));
+      // If the user has scrolled into a virtual spacer, no data row intersects
+      // the viewport. The one-time scroll-position fallback above still gives
+      // us the global anchor needed to request the adjacent window.
+      const windowEdgeIndex = Number.isFinite(lastVisibleIndex) ? lastVisibleIndex : firstVisibleIndex;
       const nearWindowStart = Number.isFinite(firstVisibleIndex)
         && windowStart > 0 && firstVisibleIndex < windowStart + threshold;
-      const nearWindowEnd = Number.isFinite(lastVisibleIndex)
-        && hasMoreAfterWindow && lastVisibleIndex >= windowStart + images.length - threshold;
+      const nearWindowEnd = Number.isFinite(windowEdgeIndex)
+        && hasMoreAfterWindow && windowEdgeIndex >= windowStart + images.length - threshold;
       if (nearWindowStart || nearWindowEnd) {
-        const anchorIndex = nearWindowEnd ? lastVisibleIndex : firstVisibleIndex;
+        const anchorIndex = nearWindowEnd ? windowEdgeIndex : firstVisibleIndex;
         const desiredStart = Math.max(0, anchorIndex - Math.floor(images.length / 2));
         if (desiredStart !== windowStart) this.galleryState.loadGalleryWindow(desiredStart);
       }
