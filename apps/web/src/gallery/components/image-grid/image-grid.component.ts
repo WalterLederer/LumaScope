@@ -165,31 +165,30 @@ export class ImageGridComponent {
     const viewMode = this.viewMode();
 
     if (viewMode === 'details' || viewMode === 'details-no-thumbnails') {
-      // Derive the global row directly from the scroll offset. DOM-row based
-      // anchors become stale while a bounded 250-file window is being replaced,
-      // which makes the virtual spacer and scrollbar alternate between windows.
+      // Use the global indices carried by the rows that are actually visible.
+      // scrollTop is not a reliable global-row coordinate here: the table has
+      // a virtual top spacer, a sticky two-row header and a moving file window.
+      // Reconstructing the index from those offsets caused the virtual window
+      // to alternate between old and new ranges while the user was scrolling.
       const viewportRect = viewport.getBoundingClientRect();
-      const table = viewport.querySelector<HTMLElement>('.detail-native-table');
-      const tableTop = table
-        ? table.getBoundingClientRect().top - viewportRect.top + viewport.scrollTop
-        : 0;
-      const headerHeight = header?.getBoundingClientRect().height ?? 0;
+      const viewportBottom = viewportRect.bottom;
+      const visibleTop = Math.max(
+        viewportRect.top,
+        header?.getBoundingClientRect().bottom ?? viewportRect.top
+      );
       const rows = Array.from(viewport.querySelectorAll<HTMLElement>(
         '.detail-native-table tbody tr.detail-virtual-row'
       ));
-      const firstTop = rows[0]?.getBoundingClientRect().top ?? 0;
-      const secondTop = rows[1]?.getBoundingClientRect().top;
-      const rowPitch = Math.max(1, secondTop !== undefined
-        ? secondTop - firstTop
-        : rows[0]?.getBoundingClientRect().height ?? 36);
-      const firstVisibleIndex = Math.max(0, Math.floor(
-        (viewport.scrollTop - tableTop - headerHeight) / rowPitch
-      ));
-      const visibleRowCount = Math.max(1, Math.ceil(
-        Math.max(0, viewport.clientHeight - headerHeight) / rowPitch
-      ));
-      const lastVisibleIndex = firstVisibleIndex + visibleRowCount - 1;
-      this.detailFirstVisibleIndex.set(firstVisibleIndex);
+      const visibleRows = rows.filter(row => {
+        const rect = row.getBoundingClientRect();
+        return rect.bottom > visibleTop && rect.top < viewportBottom;
+      });
+      if (visibleRows.length === 0) return;
+
+      const firstVisibleIndex = Number(visibleRows[0].dataset['globalIndex']);
+      const lastVisibleIndex = Number(visibleRows[visibleRows.length - 1].dataset['globalIndex']);
+      if (!Number.isFinite(firstVisibleIndex) || !Number.isFinite(lastVisibleIndex)) return;
+      this.detailFirstVisibleIndex.set(Math.max(0, firstVisibleIndex));
 
       const hasMoreAfterWindow = !this.galleryState.totalFileCountKnown()
         || windowStart + images.length < this.galleryState.totalFileCount();
