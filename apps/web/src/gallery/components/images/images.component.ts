@@ -307,6 +307,8 @@ export class ImagesComponent {
   readonly detailFontSize = input(12);
   readonly detailFontSizeChanged = output<number>();
   readonly selectedImagePath = input<string | null>(null);
+  readonly preferredSelectionPath = input<string | null>(null);
+  private readonly lastAppliedPreferredSelectionPath = signal<string | null>(null);
   readonly activeSelectionPath = signal<string | null>(null);
   readonly activeSelectionChanged = output<string | null>();
   readonly cacheStats = input<CacheDirectoryStats>({ total: 0, thumbnails: 0, fullSizeConversions: 0, fullSizeConversionTotal: 0, gps: 0, hdr: 0, location: 0, thumbnailPaths: [], fullSizePaths: [] });
@@ -1877,9 +1879,19 @@ export class ImagesComponent {
       const images = this.displayedImages();
       const activePath = this.activeSelectionPath();
       const openedPath = this.selectedImagePath();
+      const preferredPath = this.preferredSelectionPath();
       if (images.length === 0) {
         this.activeSelectionPath.set(null);
         return;
+      }
+      // Apply a restored path once when it arrives from the persisted config.
+      // Later user selections must not be overridden by the unchanged input.
+      if (preferredPath && preferredPath !== this.lastAppliedPreferredSelectionPath()) {
+        this.lastAppliedPreferredSelectionPath.set(preferredPath);
+        if (images.some(image => image.path === preferredPath)) {
+          this.activeSelectionPath.set(preferredPath);
+          return;
+        }
       }
       if (activePath && images.some(image => image.path === activePath)) return;
       this.activeSelectionPath.set(
