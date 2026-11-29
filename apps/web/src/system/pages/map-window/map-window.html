@@ -73,7 +73,7 @@
                             <td class="offline-address-result-arrow">
                               @let direction = offlineAddressBearing(result);
                               @if (direction !== null) {
-                                <span class="offline-address-direction-arrow" [style.transform]="'rotate(' + direction + 'deg)'" aria-label="Direction {{ Math.round(direction) }} degrees">↑</span>
+                                <span class="offline-address-direction-arrow" [style.transform]="'rotate(' + direction + 'deg)'" aria-hidden="true">↑</span>
                               } @else {
                                 —
                               }
