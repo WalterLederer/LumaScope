@@ -282,7 +282,7 @@ export function registerOsmAndAtlasTileProtocol(desktop: Desktop, getDisplayScal
       const displayScale = osmAndAtlasDisplayScaleProvider?.() ?? window.devicePixelRatio ?? 1;
       // The Atlas source uses native 256px tiles.
       // Shift to the next Atlas zoom and address the NW tile of that 2x2 group.
-      let tile: Awaited<ReturnType<Desktop['OsmAndAtlas']['renderLargeTile']>>;
+      let tile: Awaited<ReturnType<Desktop['OsmAndAtlas']['renderTile']>>;
       // The native Atlas render happens inside the IPC call. Publish its
       // progress state before awaiting it; a disk-cache hit below replaces
       // this state with "Loading cached tile …" as soon as the lookup returns.
@@ -381,7 +381,7 @@ export function registerOsmAndAtlasLargeTileProtocol(desktop: Desktop, getDispla
       const displayScale = osmAndAtlasDisplayScaleProvider?.() ?? window.devicePixelRatio ?? 1;
       // The Atlas source uses native 1024px tiles.
       // Shift to the next Atlas zoom and address the NW tile of that 2x2 group.
-      let tile: Awaited<ReturnType<Desktop['OsmAndAtlas']['renderTile']>>;
+      let tile: Awaited<ReturnType<Desktop['OsmAndAtlas']['renderLargeTile']>>;
       // The native Atlas render happens inside the IPC call. Publish its
       // progress state before awaiting it; a disk-cache hit below replaces
       // this state with "Loading cached tile …" as soon as the lookup returns.
