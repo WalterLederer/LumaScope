@@ -65,11 +65,8 @@ export const protocolHandler = async (request: GlobalRequest): Promise<GlobalRes
   // Tile URLs include zoom/x/y after the route prefix; match the prefix, not only the bare path.
   if (parsed.pathname.startsWith(`${appPaths.offlineTiles}/`)) {
     if (offlineProtocolRequestCount < 20) {
-      console.info('[OfflineMap] Protocol request received:', {
-        url: request.url,
-        method: request.method,
-        pathname: parsed.pathname
-      });
+      const mapName = parsed.searchParams.get('map')?.split(/[\\/]/).pop() || 'default';
+      console.info(`[OfflineMap] request ${request.method} ${parsed.pathname} map=${mapName}`);
       offlineProtocolRequestCount++;
     }
     return offlineTile(parsed.pathname, parsed.searchParams.get('map'));
