@@ -136,18 +136,20 @@
               (copyFolderPathRequested)="copySelectedFolderPath()" />
 </div>
 
-<ui-toolbar class="image-status" [class.visible]="alwaysShowStatusBar() || selectedLocation() !== null || hoveredFolderPath() !== null">
-  <div class="status-actions" role="group" aria-label="Folder image statistics">
-    <span>Total <strong class="status-count">{{ cacheStatsLoaded() ? formatNumber(cacheStats().total) : '?' }}</strong></span>
-    <span>Thumb <strong class="status-count" [class.incomplete]="cacheStatsLoaded() && cacheStats().thumbnails < cacheStats().total">{{ cacheStatsLoaded() ? formatNumber(cacheStats().thumbnails) : '?' }}</strong></span>
-    <span>Full-Size Conversion <strong class="status-count">{{ cacheStatsLoaded() ? formatNumber(cacheStats().fullSizeConversions) + ' / ' + formatNumber(cacheStats().fullSizeConversionTotal) : '?' }}</strong></span>
-    <span>GPS <strong class="status-count" [class.incomplete]="cacheStatsLoaded() && cacheStats().gps < cacheStats().total">{{ cacheStatsLoaded() ? formatNumber(cacheStats().gps) : '?' }}</strong></span>
-    <span><span class="dynamic-range hdr">HDR</span> <strong class="status-count" [class.incomplete]="cacheStatsLoaded() && cacheStats().hdr < cacheStats().total">{{ cacheStatsLoaded() ? formatNumber(cacheStats().hdr) : '?' }}</strong></span>
-    <span>Location <strong class="status-count" [class.incomplete]="cacheStatsLoaded() && cacheStats().location < cacheStats().total">{{ cacheStatsLoaded() ? formatNumber(cacheStats().location) : '?' }}</strong></span>
-  </div>
-  <ui-text [title]="hoverStatusText()">{{ hoverStatusText() }}</ui-text>
+<div class="image-status-row" [class.visible]="alwaysShowStatusBar() || selectedLocation() !== null || hoveredFolderPath() !== null">
+  <ui-toolbar class="image-status">
+    <div class="status-actions" role="group" aria-label="Folder image statistics">
+      <span>Total <strong class="status-count">{{ cacheStatsLoaded() ? formatNumber(cacheStats().total) : '?' }}</strong></span>
+      <span>Thumb <strong class="status-count" [class.incomplete]="cacheStatsLoaded() && cacheStats().thumbnails < cacheStats().total">{{ cacheStatsLoaded() ? formatNumber(cacheStats().thumbnails) : '?' }}</strong></span>
+      <span>Full-Size Conversion <strong class="status-count">{{ cacheStatsLoaded() ? formatNumber(cacheStats().fullSizeConversions) + ' / ' + formatNumber(cacheStats().fullSizeConversionTotal) : '?' }}</strong></span>
+      <span>GPS <strong class="status-count" [class.incomplete]="cacheStatsLoaded() && cacheStats().gps < cacheStats().total">{{ cacheStatsLoaded() ? formatNumber(cacheStats().gps) : '?' }}</strong></span>
+      <span><span class="dynamic-range hdr">HDR</span> <strong class="status-count" [class.incomplete]="cacheStatsLoaded() && cacheStats().hdr < cacheStats().total">{{ cacheStatsLoaded() ? formatNumber(cacheStats().hdr) : '?' }}</strong></span>
+      <span>Location <strong class="status-count" [class.incomplete]="cacheStatsLoaded() && cacheStats().location < cacheStats().total">{{ cacheStatsLoaded() ? formatNumber(cacheStats().location) : '?' }}</strong></span>
+    </div>
+    <ui-text [title]="hoverStatusText()">{{ hoverStatusText() }}</ui-text>
+  </ui-toolbar>
   <div class="status-dimensions-slot"><ui-text [title]="hoverDimensionsText()">{{ hoverDimensionsText() }}</ui-text></div>
-</ui-toolbar>
+</div>
 
 <ng-template #viewModeMenu>
   <ui-popup-menu class="gallery-dropdown-menu" cdkMenu>
