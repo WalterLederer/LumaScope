@@ -168,6 +168,9 @@ export class CacheManager implements DesktopCacheManager {
   readonly getPhotoDatabaseRecord = (sourceName: string): Promise<PhotoDatabaseRecord | null> =>
     window.desktop.CacheManager.getPhotoDatabaseRecord(sourceName);
 
+  readonly getPhotoDimensions: DesktopCacheManager['getPhotoDimensions'] = sourceName =>
+    window.desktop.CacheManager.getPhotoDimensions(sourceName);
+
   readonly resolvePhotoLocation = (sourceName: string, latitude: number, longitude: number): Promise<string | null> =>
     window.desktop.CacheManager.resolvePhotoLocation(sourceName, latitude, longitude);
 
