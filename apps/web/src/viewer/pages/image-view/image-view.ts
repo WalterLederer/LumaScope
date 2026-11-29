@@ -1252,9 +1252,8 @@ export class ImageView {
   protected readonly gallerySelectedDimensions = signal<ImageDimensions>({ width: 0, height: 0 });
   protected readonly gallerySelectedPosition = signal(0);
 
-  // Browse's active row is intentionally independent from the image currently
-  // opened in the renderer. Resolve its own metadata and list position for the
-  // status bar without opening/decoding the selected row.
+  // The persisted gallery selection is the single row-selection source. Resolve
+  // its metadata and list position for the status bar without opening the image.
   private readonly gallerySelectionStatusEffect = effect(onCleanup => {
     const path = this.gallerySelectedFilePath();
     this.gallerySelectedLocation();
