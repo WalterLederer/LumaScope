@@ -84,7 +84,6 @@ export class GalleryPage {
   readonly showImageGrid = input(true);
   readonly alwaysShowStatusBar = input(false);
   readonly selectedImagePath = input<string | null>(null);
-  readonly preferredSelectionPath = input<string | null>(null);
   readonly actionsColumnPosition = signal<'left' | 'right'>('left');
   protected readonly toggleActionsColumnPosition = (): void => {
     const nextPosition = this.actionsColumnPosition() === 'left' ? 'right' : 'left';
