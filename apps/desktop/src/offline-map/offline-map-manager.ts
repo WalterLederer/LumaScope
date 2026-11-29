@@ -317,7 +317,7 @@ export class OfflineMapManager {
   const dimension=2**z;if(x<0||x>=dimension||xyzY<0||xyzY>=dimension)return null;
   const tmsY=dimension-1-xyzY;const row=opened.tileStatement.get(z,x,tmsY) as {tile_data?:Uint8Array}|undefined;
   const tile=row?.tile_data?Buffer.from(row.tile_data):null;
-  if(this.tileDiagnosticsCount<12){console.info('[OfflineMap] Tile lookup:',{map:opened.status.name,z,x,xyzY,tmsY,found:tile!==null,bytes:tile?.byteLength??0});this.tileDiagnosticsCount++;}
+  if(this.tileDiagnosticsCount<12){console.info(`[OfflineMap] tile ${opened.status.name} z${z}/${x}/${xyzY} tmsY=${tmsY} ${tile?'found':'missing'} bytes=${tile?.byteLength??0}`);this.tileDiagnosticsCount++;}
   return tile;
  }
  private restoreMaps():void{
