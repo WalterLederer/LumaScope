@@ -321,6 +321,7 @@ class OsmAndAtlasWorker {
   private stderrMessages: string[] = [];
   private geometryMessages: string[] = [];
   private renderGeneration = 0;
+  private activeRequestId: number | null = null;
 
   constructor(
     private readonly helperPath: string,
@@ -356,14 +357,14 @@ class OsmAndAtlasWorker {
     // renders finish before shutting down this worker.
     await this.queue;
     this.retired = true;
-    await this.shutdown();
+    await this.shutdown('retire');
   }
 
   async stop(): Promise<void> {
     // A source switch may stop the native process, but must not kill a frame
     // that is still being read by an active IPC request.
     await this.queue;
-    await this.shutdown();
+    await this.shutdown('stop');
   }
 
   async cancelPending(): Promise<void> {
@@ -374,14 +375,19 @@ class OsmAndAtlasWorker {
   async abort(): Promise<void> {
     // A renderer switch must not wait for a slow OBF frame or its timeout.
     this.renderGeneration++;
-    await this.shutdown();
+    await this.shutdown('abort');
   }
 
-  async shutdown(): Promise<void> {
+  async shutdown(reason = 'unspecified'): Promise<void> {
     const child = this.child;
     this.child = null;
     this.reader = null;
     if (!child || child.exitCode !== null) return;
+    console.info('[atlas-helper] process_stop', {
+      pid: child.pid ?? null,
+      reason,
+      activeRequestId: this.activeRequestId
+    });
     try {
       if (child.stdin.writable) child.stdin.write(JSON.stringify({ type: 'quit' }) + '\n');
     } catch { /* The process may already be closing. */ }
@@ -404,16 +410,16 @@ class OsmAndAtlasWorker {
       } catch (error) {
         const message = error instanceof Error ? error.message : String(error);
         if (generation !== this.renderGeneration) {
-          await this.shutdown();
+          await this.shutdown('render-cancelled');
           return { pixels: Buffer.alloc(tileByteLength(outputSize)), geometryMessages: [] };
         }
         const isTimeout = /timed?\s*out|timeout|did not settle/i.test(message);
         if (!isTimeout || attempt >= maxRetries || this.retired) {
-          await this.shutdown();
+          await this.shutdown(isTimeout ? 'timeout-retries-exhausted' : 'render-failure');
           throw error;
         }
         console.warn('[Atlas] retry=' + (attempt + 1) + '/' + maxRetries + ' reason=timeout');
-        await this.shutdown();
+        await this.shutdown('timeout-retry');
         // Give Windows/OpenGL a short moment to release the old helper context.
         await new Promise<void>(resolve => setTimeout(resolve, 750));
       }
@@ -459,6 +465,16 @@ class OsmAndAtlasWorker {
       throw error;
     }
     this.child = child;
+    child.once('exit', (code, signal) => {
+      console.info('[atlas-helper] process_exit', {
+        pid: child.pid ?? null,
+        code,
+        signal,
+        killed: child.killed,
+        activeRequestId: this.activeRequestId,
+        stderr: this.stderrMessages.slice(-4)
+      });
+    });
     // A cancellation can kill the helper while a render command is being
     // written. Node emits EPIPE on stdin in that race; always handle the
     // stream error so it cannot become an uncaught main-process exception.
@@ -524,6 +540,7 @@ class OsmAndAtlasWorker {
       zoom
     };
     const requestStartedAt = Date.now();
+    this.activeRequestId = requestId;
     await new Promise<void>((resolve, reject) => {
       child.stdin.write(JSON.stringify(command) + '\n', error => error ? reject(error) : resolve());
     });
@@ -548,6 +565,7 @@ class OsmAndAtlasWorker {
     }
 
     const payload = await this.withTimeout(reader.readBytes(payloadSize), 35000, 'OsmAnd Atlas frame payload timed out');
+    this.activeRequestId = null;
     const elapsedMs = Date.now() - requestStartedAt;
     if (status !== 0) {
       const responseMessage = payload.toString('utf8').trim();
@@ -1657,6 +1675,10 @@ export class OsmAndAtlasManager {
 
   @IpcHandler({ name: 'OsmAndAtlas.cancelRendering' })
   readonly cancelRendering = async (): Promise<void> => {
+    console.info('[OsmAnd Atlas] cancel_rendering_requested', {
+      renderWorkers: this.workers.length,
+      labelWorkers: this.labelWorkers.length
+    });
     this.pendingTiles.clear();
     await Promise.all([...this.workers, ...this.labelWorkers].map(worker => worker.abort()));
   };
