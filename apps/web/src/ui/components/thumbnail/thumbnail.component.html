@@ -73,10 +73,11 @@
         </div>
       }
       @if (!loading && !error && isSupportedThumbnail()) {
-        <button class="thumbnail-image-button" [title]="tooltipText() + (thumbnailError() ? '\n' + thumbnailError() : '')"
-                (click)="$event.stopPropagation(); clicked.emit(image())">
+        <div class="thumbnail-image-button" role="button" tabindex="0"
+             [attr.aria-label]="'Select ' + image().name"
+             [title]="tooltipText() + (thumbnailError() ? '\\n' + thumbnailError() : '')">
           <img loading="lazy" [alt]="image().name" [src]="url()" style="dynamic-range-limit: no-limit" />
-        </button>
+        </div>
       }
       <button type="button" class="file-row-menu-trigger thumbnail-row-menu-trigger"
               [cdkMenuTriggerFor]="rowActionsMenu"
