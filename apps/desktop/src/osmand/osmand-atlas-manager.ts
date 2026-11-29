@@ -1685,6 +1685,16 @@ export class OsmAndAtlasManager {
     };
   };
 
+  @IpcHandler({ name: 'OsmAndAtlas.cancelPendingRendering' })
+  readonly cancelPendingRendering = async (): Promise<void> => {
+    console.info('[OsmAnd Atlas] cancel_pending_rendering_requested', {
+      renderWorkers: this.workers.length,
+      labelWorkers: this.labelWorkers.length
+    });
+    this.pendingTiles.clear();
+    await Promise.all([...this.workers, ...this.labelWorkers].map(worker => worker.cancelPending()));
+  };
+
   @IpcHandler({ name: 'OsmAndAtlas.cancelRendering' })
   readonly cancelRendering = async (): Promise<void> => {
     console.info('[OsmAnd Atlas] cancel_rendering_requested', {
