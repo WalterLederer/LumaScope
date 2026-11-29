@@ -60,7 +60,7 @@ export class GalleryState {
   };
   private readonly galleryPageSize = 250;
   // Keep the first renderer workload bounded; subsequent pages load on demand.
-  private readonly galleryWindowSize = 250;
+  readonly galleryWindowSize = 250;
   private galleryLoadedCount = 0;
   readonly galleryWindowStart = signal(0);
   private galleryTotalCount = 0;
