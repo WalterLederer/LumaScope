@@ -491,7 +491,7 @@ export class FileSystem {
       }
 
       const enumerationDurationMs = performance.now() - enumerationStartedAt;
-      const statStartedAt = performance.now();
+      const metadataStartedAt = performance.now();
       // Native directory entries already contain file size and timestamps.
       // Only entries from the Node.js fallback need an individual stat call.
       const files: FileInfo[] = [];
@@ -520,7 +520,7 @@ export class FileSystem {
         if (offset + 256 < fileEntries.length) await new Promise<void>(resolveYield => setImmediate(resolveYield));
       }
 
-      const statDurationMs = performance.now() - statStartedAt;
+      const metadataDurationMs = performance.now() - metadataStartedAt;
       const sortStartedAt = performance.now();
       let data: FileInfo[];
       if (sortBy === 'gpsDate' || sortBy === 'gps' || sortBy === 'location') {
@@ -579,7 +579,7 @@ export class FileSystem {
       const sortDurationMs = performance.now() - sortStartedAt;
       console.log('[FileSystem.readImages] DONE', JSON.stringify({
         path, count: data.length, directoriesRead, fileEntries: fileEntries.length,
-        enumerationMs: Number(enumerationDurationMs.toFixed(1)), statMs: Number(statDurationMs.toFixed(1)),
+        enumerationMs: Number(enumerationDurationMs.toFixed(1)), metadataMs: Number(metadataDurationMs.toFixed(1)),
         sortMs: Number(sortDurationMs.toFixed(1)), durationMs: Date.now() - startedAt
       }));
       return { success: true, data };
