@@ -4,7 +4,7 @@ import { ChangeDetectionStrategy, Component, computed, DestroyRef, HostListener,
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { ConfirmationDialogComponent, SliderComponent, ButtonTooltipDirective} from '@light-matter/ui';
-import { CapturePreview, Desktop, ExifTags, HexReadRow, ImageHistogram, PhotoDatabaseRecord, formatGpsCoordinate as formatSystemGpsCoordinate, formatGpsCoordinates, formatOsDateTime } from 'internal-api';
+import { allThumbnailSizes, CapturePreview, defaultThumbnailSize, Desktop, ExifTags, HexReadRow, ImageHistogram, PhotoDatabaseRecord, thumbnailDimensions, formatGpsCoordinate as formatSystemGpsCoordinate, formatGpsCoordinates, formatOsDateTime } from 'internal-api';
 import { catchError, distinctUntilChanged, filter, firstValueFrom, from, fromEvent, map, of, startWith, switchMap, take, tap } from 'rxjs';
 import { ExifService } from '../../../ipc/exif';
 import { HistogramService } from '../../../ipc/histogram';
@@ -158,6 +158,7 @@ export class ImageView {
   protected readonly galleryCacheBuild = inject(GalleryCacheBuild);
 
   private readonly galleryState = inject(GalleryState);
+  private readonly galleryThumbSize = toSignal(this.galleryState.thumbSize(), { initialValue: defaultThumbnailSize });
   protected readonly gallerySelectedLocation = toSignal(this.galleryState.selectedLocation(), { initialValue: null });
   private readonly galleryDiagnosticImages = toSignal(this.galleryState.images(), { initialValue: [] });
   protected readonly galleryDiagnosticLoadedCount = computed(() => this.galleryDiagnosticImages().length);
@@ -2563,6 +2564,19 @@ export class ImageView {
 
 
   protected readonly zoomSlider = new FormControl(100, { nonNullable: true });
+  protected readonly browseThumbnailSizeSlider = new FormControl(0, { nonNullable: true });
+  protected readonly browseThumbnailSliderMax = allThumbnailSizes.length - 1;
+  protected readonly browseThumbnailZoomFactor = computed(() => {
+    const width = thumbnailDimensions[this.galleryThumbSize()].width;
+    let viewMode = 'thumbnails';
+    try {
+      viewMode = this.document.defaultView?.localStorage.getItem('galleryViewMode') ?? 'thumbnails';
+    } catch { /* Use the default thumbnail view when storage is unavailable. */ }
+    const factor = viewMode === 'details' || viewMode === 'details-no-thumbnails'
+      ? (24 + ((width - 96) / (512 - 96)) * 296) / (24 + ((192 - 96) / (512 - 96)) * 296)
+      : width / thumbnailDimensions.small.width;
+    return `${factor.toFixed(1)}×`;
+  });
 
   private readonly readStoredLoupeZoom = (): number => {
     try {
@@ -2625,6 +2639,26 @@ export class ImageView {
     this.zoomSliderColorControl.valueChanges
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(value => this.themeService.setZoomSliderColorFromSlider(value));
+
+    this.browseThumbnailSizeSlider.valueChanges
+      .pipe(
+        map(value => Math.max(0, Math.min(this.browseThumbnailSliderMax, Math.round(value)))),
+        distinctUntilChanged(),
+        takeUntilDestroyed(this.destroyRef)
+      )
+      .subscribe(index => {
+        if (this.browseThumbnailSizeSlider.value !== index) {
+          this.browseThumbnailSizeSlider.setValue(index, { emitEvent: false });
+        }
+        this.galleryState.changeThumbnailSize(allThumbnailSizes[index]);
+      });
+
+    effect(() => {
+      const index = allThumbnailSizes.indexOf(this.galleryThumbSize());
+      if (index >= 0 && this.browseThumbnailSizeSlider.value !== index) {
+        this.browseThumbnailSizeSlider.setValue(index, { emitEvent: false });
+      }
+    });
     void this.loadSettingsFilePath();
     // Restore the last image only after the persisted gallery folder has loaded.
     // Do not write the initial null selection over the saved path before that.
