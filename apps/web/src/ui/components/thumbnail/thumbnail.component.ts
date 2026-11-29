@@ -53,7 +53,6 @@ const supportedThumbnailExtensions = new Set([
     '[class.actions-column-right]': "actionsColumnPosition() === 'right'",
     '(mouseenter)': 'hovered.emit(image())',
     '(mouseleave)': 'hovered.emit(null)',
-    '(click)': 'rowSelected.emit(image())',
     '(dblclick)': 'doubleClicked.emit(image())',
     '(contextmenu)': 'openWindowsContextMenu($event)'
   }
