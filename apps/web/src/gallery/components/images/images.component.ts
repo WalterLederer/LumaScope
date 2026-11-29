@@ -1747,9 +1747,8 @@ export class ImagesComponent {
     });
 
     effect(() => {
-      // Keep the persisted selection visible in every gallery layout. Reading
-      // viewMode and the virtual-grid geometry here also reruns this effect
-      // when the user switches between thumbnails, tiles and details.
+      // Keep the persisted selection visible in thumbnail and tile layouts.
+      // Detail-mode restoration is handled by ImageGridComponent.
       const selectedPath = this.selectedImagePath();
       const images = this.images() ?? [];
       const mode = this.viewMode();
