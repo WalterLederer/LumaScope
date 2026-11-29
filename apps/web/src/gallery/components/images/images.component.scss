@@ -1607,9 +1607,9 @@
 /* The right-hand actions column uses exactly the same 66px track as the
    left-hand actions column. Constrain the column, header and body cells. */
 .detail-native-table.actions-column-right > colgroup > col:last-child {
-  width: 66px !important;
-  min-width: 66px !important;
-  max-width: 66px !important;
+  width: 80px !important;
+  min-width: 80px !important;
+  max-width: 80px !important;
 }
 
 /* A hidden COL must be removed from the native table layout as well. The
@@ -1702,7 +1702,7 @@
    other column. The label and statistics cells are separate grid cells;
    each owns only the divider belonging to its own header row. */
 .detail-native-table {
-  --detail-actions-width: 66px !important;
+  --detail-actions-width: 80px !important;
 }
 .detail-native-table > tbody.images.details-list > tr > td.detail-actions,
 .detail-native-table.actions-column-right > tbody.images.details-list > tr > td.detail-actions,
