@@ -1246,7 +1246,7 @@ export class ImageView {
       }).catch(error => this.currentImageCacheStatus.set(`Could not read cache status: ${error instanceof Error ? error.message : String(error)}`));
     });
   };
-  protected readonly galleryActiveSelectionPath = signal<string | null>(null);
+  protected readonly gallerySelectedFilePath = signal<string | null>(null);
   protected readonly gallerySelectionPersistenceReady = signal(false);
   private readonly gallerySelectionRestorePending = signal(false);
   protected readonly gallerySelectedDimensions = signal<ImageDimensions>({ width: 0, height: 0 });
@@ -1256,7 +1256,7 @@ export class ImageView {
   // opened in the renderer. Resolve its own metadata and list position for the
   // status bar without opening/decoding the selected row.
   private readonly gallerySelectionStatusEffect = effect(onCleanup => {
-    const path = this.galleryActiveSelectionPath();
+    const path = this.gallerySelectedFilePath();
     this.gallerySelectedLocation();
     this.galleryState.totalFileCount();
     if (!path) {
@@ -1272,7 +1272,7 @@ export class ImageView {
       this.cacheManager.getPhotoDimensions(path),
       this.galleryState.getGalleryFilePosition(path)
     ]).then(([record, position]) => {
-      if (cancelled || this.galleryActiveSelectionPath() !== path) return;
+      if (cancelled || this.gallerySelectedFilePath() !== path) return;
       const parseDimension = (value: unknown): number => {
         const number = Number(value);
         return Number.isFinite(number) && number > 0 ? Math.trunc(number) : 0;
@@ -1288,13 +1288,13 @@ export class ImageView {
     onCleanup(() => { cancelled = true; });
   });
 
-  protected readonly onGalleryActiveSelectionChanged = (path: string | null): void => {
+  protected readonly onGallerySelectedFileChanged = (path: string | null): void => {
     const currentImages = this.galleryDiagnosticImages();
     // The grid emits null while its folder is being populated. Keep the last
     // persisted path until the restored/current folder has actual rows.
     if (path === null && currentImages.length === 0) return;
     if (this.gallerySelectionRestorePending()) {
-      const restoredPath = this.galleryActiveSelectionPath();
+      const restoredPath = this.gallerySelectedFilePath();
       const normalize = (value: string | null): string => (value ?? '').replace(/\\\\/g, '/').toLocaleLowerCase();
       if (path && normalize(path) === normalize(restoredPath)) {
         this.gallerySelectionRestorePending.set(false);
@@ -1304,7 +1304,7 @@ export class ImageView {
         return;
       }
     }
-    this.galleryActiveSelectionPath.set(path);
+    this.gallerySelectedFilePath.set(path);
     if (this.gallerySelectionPersistenceReady()) {
       this.configuration.updateGalleryConfig({ selectedFilePath: path ?? '' });
     }
@@ -1319,7 +1319,7 @@ export class ImageView {
 
   protected readonly onImageSidebarTabClick = (tab: string): void => {
     if (tab === 'image') {
-      const markedPath = this.galleryActiveSelectionPath();
+      const markedPath = this.gallerySelectedFilePath();
       const currentlyOpenedPath = this.selectedImageSignal()?.path ?? null;
       const normalizeFilePath = (path: string | null): string =>
         (path ?? '').replace(/\\/g, '/').replace(/[\\/]+$/, '').toLocaleLowerCase();
@@ -2672,7 +2672,7 @@ export class ImageView {
   constructor() {
     this.configuration.config().pipe(take(1)).subscribe(config => {
       const restoredPath = config.gallery.selectedFilePath || null;
-      this.galleryActiveSelectionPath.set(restoredPath);
+      this.gallerySelectedFilePath.set(restoredPath);
       this.gallerySelectionRestorePending.set(Boolean(restoredPath));
       this.gallerySelectionPersistenceReady.set(true);
       if (restoredPath) {
@@ -2695,7 +2695,7 @@ export class ImageView {
           // The saved file is no longer present in the current gallery result.
           this.gallerySelectionRestorePending.set(false);
           const fallbackPath = this.galleryDiagnosticImages()[0]?.path ?? null;
-          if (fallbackPath) this.onGalleryActiveSelectionChanged(fallbackPath);
+          if (fallbackPath) this.onGallerySelectedFileChanged(fallbackPath);
         }).catch(error => {
           console.warn('[Browse] Could not restore the previously selected file:', restoredPath, error);
           this.gallerySelectionRestorePending.set(false);
@@ -2925,7 +2925,7 @@ export class ImageView {
     }
 
     this.selectedImage$.pipe(take(1)).subscribe(image => {
-      this.processManager.setWindowTitle(this.makeWindowTitle(this.activeImageSidebarTab() === 'gallery' ? (this.galleryActiveSelectionPath() ?? image?.path ?? this.gallerySelectedLocation() ?? '') : (image?.path ?? ''))).catch(() => undefined);
+      this.processManager.setWindowTitle(this.makeWindowTitle(this.activeImageSidebarTab() === 'gallery' ? (this.gallerySelectedFilePath() ?? image?.path ?? this.gallerySelectedLocation() ?? '') : (image?.path ?? ''))).catch(() => undefined);
     });
 
     this.configuration.config()
@@ -2975,7 +2975,7 @@ export class ImageView {
         if (image && this.sidebarSectionExpanded('database')) void this.loadPhotoDatabaseRecord();
         if (image) void this.refreshSourceFileCount(image.path);
         this.traceDebugSwitching(`selected ${image?.path?.split(/[\\/]/).pop() ?? 'none'}`);
-        this.processManager.setWindowTitle(this.makeWindowTitle(this.activeImageSidebarTab() === 'gallery' ? (this.galleryActiveSelectionPath() ?? image?.path ?? this.gallerySelectedLocation() ?? '') : (image?.path ?? ''))).catch(() => undefined);
+        this.processManager.setWindowTitle(this.makeWindowTitle(this.activeImageSidebarTab() === 'gallery' ? (this.gallerySelectedFilePath() ?? image?.path ?? this.gallerySelectedLocation() ?? '') : (image?.path ?? ''))).catch(() => undefined);
         if (this.debugImageSwitching()) {
           this.debugSwitchingPhase.set(`navigation: selected=${image?.path ?? 'none'} · animation=disabled`);
         }
@@ -4320,7 +4320,7 @@ export class ImageView {
     // In the Gallery tab, Delete applies to the explicitly marked thumbnail,
     // not to the image that happens to remain open in the viewer.
     const path = this.activeImageSidebarTab() === 'gallery'
-      ? this.galleryActiveSelectionPath()
+      ? this.gallerySelectedFilePath()
       : this.selectedImageSignal()?.path ?? null;
     if (!path) return;
     const deleted = await this.imageFileActions.confirmAndDelete(path);
