@@ -301,6 +301,22 @@ ui-toolbar {
   }
 }
 
+/* These are elements created inside ui-toolbar's own view, not
+   projected gallery nodes. Target them through the toolbar component host
+   so the primary content expands and the Dimensions aside reaches the edge. */
+:host ::ng-deep ui-toolbar.image-status > .primary {
+  flex: 1 1 auto !important;
+  width: auto !important;
+  min-width: 0 !important;
+}
+
+:host ::ng-deep ui-toolbar.image-status > .spacer {
+  flex: 0 0 0 !important;
+  width: 0 !important;
+  min-width: 0 !important;
+  margin: 0 !important;
+}
+
 .image-status {
   position: relative;
   z-index: 1;
@@ -320,23 +336,6 @@ ui-toolbar {
   display: flex !important;
   flex-wrap: nowrap !important;
   align-items: center !important;
-
-  /* ui-toolbar wraps normal projected content in .primary, then places
-     its projected aside after an internal .spacer. Make .primary consume
-     the available width and collapse that spacer so the Dimensions slot is
-     anchored against the toolbar's right edge. */
-  :host ::ng-deep & > .primary {
-    flex: 1 1 auto !important;
-    width: auto !important;
-    min-width: 0 !important;
-  }
-
-  :host ::ng-deep & > .spacer {
-    flex: 0 0 0 !important;
-    width: 0 !important;
-    min-width: 0 !important;
-    margin: 0 !important;
-  }
 
   /* The generic gallery toolbar aside rules must not make this status slot
      full-width or move it back into the left-hand content area. */
