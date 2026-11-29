@@ -2752,7 +2752,8 @@ export class MapWindow implements OnInit, OnDestroy {
         .filter(map => map.type === 'obf' && map.enabled && map.available && !!map.filePath)
         .map(map => map.filePath);
       if (!activePaths.length) throw new Error('No enabled and available OsmAnd OBF files are configured in Offline Files.');
-      const results = await this.desktop.OsmAndAtlas.searchAddresses(activePaths, query, 0);
+      const searchQuery = query.replace(/[,;]+/g, ' ').replace(/\s+/g, ' ').trim();
+      const results = await this.desktop.OsmAndAtlas.searchAddresses(activePaths, searchQuery, 0);
       this.offlineAddressSearchResults.set(results);
       if (!results.length) this.offlineAddressSearchError.set('No matching address was found in the enabled OBF files.');
     } catch (error) {
