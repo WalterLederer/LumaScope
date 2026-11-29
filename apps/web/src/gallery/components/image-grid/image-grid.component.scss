@@ -309,19 +309,23 @@ ui-toolbar {
   min-width: 0;
   visibility: hidden;
   background: var(--color-surface-default-low);
-  display: flex;
+  display: grid !important;
+  grid-template-columns: 132px max-content minmax(0, 1fr);
   align-items: center;
-  gap: var(--dim-medium);
+  column-gap: var(--dim-medium);
+  overflow: hidden;
 
   &.visible {
     visibility: visible;
   }
 
   .status-dimensions {
-    display: inline-block;
-    flex: 0 0 132px;
+    display: block !important;
+    flex: none;
     width: 132px;
     min-width: 132px;
+    max-width: 132px;
+    box-sizing: border-box;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -329,10 +333,18 @@ ui-toolbar {
   }
 
   .status-actions {
-    display: inline-flex;
+    display: grid;
+    grid-template-columns: 72px 82px 190px 72px 72px 100px;
     align-items: center;
-    flex: 0 0 auto;
-    gap: var(--dim-small);
+    min-width: 588px;
+    column-gap: var(--dim-small);
+
+    > span {
+      display: inline-flex;
+      align-items: center;
+      min-width: 0;
+      white-space: nowrap;
+    }
   }
 
   .status-action-button {
@@ -366,8 +378,9 @@ ui-toolbar {
     font-variant-numeric: tabular-nums;
   }
 
-  ui-text {
-    flex: 1 1 auto;
+  > ui-text:last-child {
+    display: block;
+    width: 100%;
     min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
