@@ -54,9 +54,8 @@
 }
 
 :host .thumbnail-preview > .thumbnail-image-button {
-  /* This button is only an image hit target, not an application action button.
-     Global button theming applies filters/transforms to the whole subtree and
-     can flatten Ultra HDR gain-map rendering and desaturate the preview. */
+  /* Neutral image hit surface: avoid global button chrome and preserve the
+     original thumbnail pixels, including Ultra HDR gain-map rendering. */
   appearance: none !important;
   -webkit-appearance: none !important;
   outline: none !important;
