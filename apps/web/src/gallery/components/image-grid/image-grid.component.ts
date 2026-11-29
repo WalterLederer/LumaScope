@@ -8,7 +8,6 @@ import {
   ActionButtonComponent,
   IconComponent,
   PopupMenuComponent,
-  SliderComponent,
   StopPropagation,
   TextComponent,
   TitleComponent,
@@ -48,7 +47,6 @@ import { formatNumber } from '../../../ui/utils/format-number';
     CdkMenuItem,
     PopupMenuComponent,
     TextComponent,
-    SliderComponent,
     ReactiveFormsModule,
     ButtonTooltipDirective
   ],
