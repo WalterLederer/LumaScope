@@ -226,7 +226,10 @@ export class ImageGridComponent {
         && lastVisibleIndex >= windowStart + images.length - threshold;
       if (nearWindowStart || nearWindowEnd) {
         const anchorIndex = nearWindowEnd ? lastVisibleIndex : firstVisibleIndex;
-        const desiredStart = Math.max(0, anchorIndex - Math.floor(images.length / 2));
+        // Keep the viewport close to the beginning of the replacement window.
+        // Centering the anchor can put it near the end of the new virtual slice
+        // and make the list jump when the bounded page is replaced.
+        const desiredStart = Math.max(0, anchorIndex - threshold);
         if (desiredStart !== windowStart) this.galleryState.loadGalleryWindow(desiredStart);
       }
       return;
@@ -657,17 +660,27 @@ export class ImageGridComponent {
           } else if (mode === 'details' || mode === 'details-no-thumbnails') {
             const table = viewport.querySelector<HTMLElement>('.detail-native-table');
             if (!table) return;
-            const tableTop = table.getBoundingClientRect().top - viewport.getBoundingClientRect().top + viewport.scrollTop;
-            const headerHeight = table.querySelector<HTMLElement>('thead')?.getBoundingClientRect().height ?? 0;
-            const rowHeight = table.querySelector<HTMLElement>('tbody tr.detail-virtual-row')?.getBoundingClientRect().height ?? 36;
-            const targetTop = tableTop + headerHeight + globalIndex * rowHeight;
-            const targetBottom = targetTop + rowHeight;
-            const visibleTop = viewport.scrollTop + headerHeight;
-            const visibleBottom = viewport.scrollTop + viewport.clientHeight;
-            if (targetTop < visibleTop || targetBottom > visibleBottom) {
-              viewport.scrollTop = Math.max(0, targetTop - headerHeight);
-            }
+
+            // Include the selected row in the virtual slice, then use its real
+            // DOM position. This accounts for table row spacing and the sticky
+            // header instead of estimating from the row content height.
+            this.detailFirstVisibleIndex.set(globalIndex);
+            const header = table.querySelector<HTMLElement>('thead');
+            const headerHeight = header?.getBoundingClientRect().height ?? 0;
             this.detailHeaderHeight.set(headerHeight);
+
+            const selectedRow = Array.from(table.querySelectorAll<HTMLElement>('tbody tr.detail-virtual-row'))
+              .find(row => row.dataset['imagePath'] === selectedPath);
+            if (selectedRow) {
+              const viewportRect = viewport.getBoundingClientRect();
+              const rowRect = selectedRow.getBoundingClientRect();
+              const visibleTop = Math.max(viewportRect.top, header?.getBoundingClientRect().bottom ?? viewportRect.top);
+              if (rowRect.top < visibleTop) {
+                viewport.scrollTop += rowRect.top - visibleTop;
+              } else if (rowRect.bottom > viewportRect.bottom) {
+                viewport.scrollTop += rowRect.bottom - viewportRect.bottom;
+              }
+            }
           } else {
             this.updateThumbnailGridGeometry(viewport);
             const columns = Math.max(1, this.thumbnailColumns());
