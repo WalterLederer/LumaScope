@@ -817,8 +817,8 @@
   @if (!fullScreen && (activeImageSidebarTab() === 'gallery' || selected !== null)) {
     @let imagePosition = imagePosition$ | async;
     <footer class="image-status-bar" aria-label="Image status"
-            [style.margin-right.px]="activeImageSidebarTab() !== 'gallery' && controlsSidebarVisible() && !sidebarOnLeft() ? sidebarWidth() + 16 : 0"
-            [style.margin-left.px]="activeImageSidebarTab() !== 'gallery' && controlsSidebarVisible() && sidebarOnLeft() ? sidebarWidth() + 16 : 0">
+            [style.margin-right.px]="controlsSidebarVisible() && !sidebarOnLeft() ? sidebarWidth() + 16 : 0"
+            [style.margin-left.px]="controlsSidebarVisible() && sidebarOnLeft() ? sidebarWidth() + 16 : 0">
       <div class="status-control-groups">
         <div class="status-control-group status-left">
           @if (viewNavigator.standalone() && activeImageSidebarTab() !== 'gallery') { <button type="button" class="status-icon-button" (click)="goBack()" title="Close image" aria-label="Close image">✕</button> }
