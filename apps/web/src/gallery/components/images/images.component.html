@@ -286,7 +286,9 @@
                   <app-thumbnail [attr.data-image-path]="image.path" [class.selected-image]="selectedImagePath() === image.path" [image]="image" [viewMode]="viewMode()" [rowNumber]="imageRowNumber(image)"
                                  (hovered)="hovered.emit($event)"
                                  (cacheUpdated)="cacheUpdated.emit($event)"
-                                 (rowSelected)="selectThumbnail($event)"\n                     (doubleClicked)="openThumbnail($event)" />
+                                 (rowSelected)="selectThumbnail($event)"
+                     (clicked)="selectThumbnail($event)"
+                                 (clicked)="selectThumbnail($event)"\n                     (doubleClicked)="openThumbnail($event)" />
                 }
               </div>
             </section>
