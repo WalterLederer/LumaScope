@@ -2821,6 +2821,7 @@ export class MapWindow implements OnInit, OnDestroy {
       offline: 'MBTiles renderer',
       osmand: 'OsmAnd renderer',
       'osmand-atlas': 'OsmAnd Atlas renderer',
+      'osmand-atlas-large': 'OsmAnd Atlas large-tile renderer',
       mapsforge: 'Mapsforge renderer'
     } as const)[mapSource] ?? 'Unknown';
     const style = mapSource === 'osmand' || this.isOsmAndAtlasSource(mapSource)
