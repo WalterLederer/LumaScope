@@ -344,6 +344,9 @@ export interface CacheImageStatus {
   latitude: number | null;
   longitude: number | null;
   gpsTimestamp: number | null;
+  width: number | null;
+  height: number | null;
+  isHdr: boolean | null;
   thumbnailDirect?: boolean;
   verification?: {
     sourceChecked: boolean;
