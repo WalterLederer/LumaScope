@@ -538,7 +538,9 @@ export class ImageGridComponent {
 
     this.hoveredImage.set(image);
     this.hoveredTags.set(null);
-    this.hoveredDimensions.set(null);
+    // Keep the previous fixed-slot value until the next database lookup
+    // completes. Clearing it here makes the status row briefly collapse
+    // visually while the pointer moves between detail rows.
 
     const currentPath = image.path;
     void this.cacheManager.getPhotoDimensions(currentPath).then(dimensions => {
@@ -715,10 +717,22 @@ export class ImageGridComponent {
                 const visibleCount = Math.max(1, Math.floor(
                   Math.max(0, viewport.clientHeight - headerHeight) / rowPitch
                 ));
+                const tableTop = renderedTable
+                  ? renderedTable.getBoundingClientRect().top - viewportRect.top + viewport.scrollTop
+                  : 0;
                 if (globalIndex > lastVisible) {
-                  this.detailFirstVisibleIndex.set(Math.max(0, globalIndex - visibleCount + 1));
+                  const firstTargetIndex = Math.max(0, globalIndex - visibleCount + 1);
+                  this.detailFirstVisibleIndex.set(firstTargetIndex);
+                  // The virtual top spacer represents all rows before the
+                  // rendered slice. Move the real scrollport to the same
+                  // absolute row position; changing only the slice anchor
+                  // leaves the selected row below the current viewport.
+                  viewport.scrollTop = Math.max(0,
+                    tableTop + headerHeight + (globalIndex + 1) * rowPitch - viewport.clientHeight
+                  );
                 } else if (globalIndex < firstVisible) {
                   this.detailFirstVisibleIndex.set(globalIndex);
+                  viewport.scrollTop = Math.max(0, tableTop + headerHeight + globalIndex * rowPitch);
                 }
                 this.detailScrollTop.set(viewport.scrollTop);
                 this.detailViewportHeight.set(viewport.clientHeight);
