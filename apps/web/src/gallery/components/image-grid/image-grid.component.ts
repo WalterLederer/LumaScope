@@ -638,9 +638,16 @@ export class ImageGridComponent {
       this.thumbSize();
       const mode = this.viewMode();
       const viewport = this.scrollBox()?.nativeElement;
-      if (!viewport || mode === 'details' || mode === 'details-no-thumbnails') return;
+      if (!viewport) return;
 
       const updateGeometry = (): void => {
+        // Recalculate the viewport after Browse becomes visible again. A
+        // hidden tab has a zero-sized viewport, so its virtual detail rows
+        // cannot be positioned correctly until the tab is shown.
+        if (mode === 'details' || mode === 'details-no-thumbnails') {
+          this.onGalleryScroll({ currentTarget: viewport } as unknown as Event);
+          return;
+        }
         this.detailScrollTop.set(viewport.scrollTop);
         this.detailViewportHeight.set(viewport.clientHeight);
         this.updateThumbnailGridGeometry(viewport);
@@ -658,14 +665,12 @@ export class ImageGridComponent {
           updateGeometry();
         });
       };
-      // The first effect pass can run before @for has inserted the thumbnail
-      // hosts. Re-measure after Angular's DOM mutations, not only on scrolling.
+      // Also run when the Browse tab is made visible. ResizeObserver fires
+      // when a previously hidden viewport receives its real dimensions.
       scheduleGeometryUpdate();
 
       const resizeObserver = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(scheduleGeometryUpdate);
       resizeObserver?.observe(viewport);
-      const gridElement = viewport.querySelector<HTMLElement>('.images');
-      if (gridElement) resizeObserver?.observe(gridElement);
 
       const mutationObserver = typeof MutationObserver === 'undefined' ? null : new MutationObserver(scheduleGeometryUpdate);
       mutationObserver?.observe(viewport, { childList: true, subtree: true });
