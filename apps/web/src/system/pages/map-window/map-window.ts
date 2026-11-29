@@ -404,7 +404,7 @@ export class MapWindow implements OnInit, OnDestroy {
   }
 
   private isOsmAndAtlasSource(source: string = this.mapSource()): boolean {
-    return this.isOsmAndAtlasSource(source) || source === 'osmand-atlas-large';
+    return source === 'osmand-atlas' || source === 'osmand-atlas-large';
   }
 
   private readonly onOsmAndTileStatus = (event: Event): void => {
@@ -4939,7 +4939,7 @@ export class MapWindow implements OnInit, OnDestroy {
   protected readonly rerenderVisibleTiles = async (): Promise<void> => {
     const renderer = this.offlineRenderer;
     const source = this.mapSource();
-    if (!this.desktop || !renderer || (source !== 'osmand-atlas' && source !== 'osmand') || this.rerenderVisibleTilesBusy()) return;
+    if (!this.desktop || !renderer || (!this.isOsmAndAtlasSource(source) && source !== 'osmand') || this.rerenderVisibleTilesBusy()) return;
     this.currentTileRequestResults.clear();
     this.lastRenderTileCounts.set({ rendered: 0, cached: 0, failed: 0 });
     this.rerenderVisibleTilesBusy.set(true);
