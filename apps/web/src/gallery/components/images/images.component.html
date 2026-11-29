@@ -149,7 +149,7 @@
               [locationDisplayName]="locationDisplayNames().get(image.path) ?? null"
               [detailPath]="relativeDetailPath(image)"
               [refreshToken]="thumbnailRefreshToken()"
-              (click)="onDetailRowSelected(image)"
+              (clicked)="onDetailRowSelected($event)"
               (cacheUpdated)="refreshCacheStatus($event); cacheUpdated.emit($event)"
               (cacheFolderRequested)="cacheDisplayedFiles()"
               (reCacheFileRequested)="reCacheFile($event)"
@@ -288,7 +288,7 @@
                   <app-thumbnail [attr.data-image-path]="image.path" [class.selected-image]="selectedImagePath() === image.path" [image]="image" [viewMode]="viewMode()" [rowNumber]="imageRowNumber(image)"
                                  (hovered)="hovered.emit($event)"
                                  (cacheUpdated)="cacheUpdated.emit($event)"
-                                 (click)="selectThumbnail(image)"
+                                 (clicked)="selectThumbnail($event)"
                                   (rowSelected)="selectThumbnail($event)"
 
                                  (doubleClicked)="openThumbnail($event)" />
