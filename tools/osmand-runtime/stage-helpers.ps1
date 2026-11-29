@@ -35,6 +35,11 @@ foreach ($name in $requiredFiles) {
 # outdated SDK binary here instead of silently packaging a helper that exits
 # with code 2 on every render request.
 $atlasHelper = Join-Path $source 'osmand_atlas_render_helper.exe'
+$atlasVersion = (& $atlasHelper --version 2>&1 | Out-String).Trim()
+$atlasVersionExitCode = $LASTEXITCODE
+if ($atlasVersionExitCode -ne 0 -or $atlasVersion -notmatch '0\.30') {
+    throw "The Atlas helper in '$source' must be version 0.30 or newer for large 1024px XYZ tiles. Rebuild it with tools/osmand_render_helper_native/build_helper.ps1."
+}
 $atlasUsage = (& $atlasHelper 2>&1 | Out-String)
 $atlasExitCode = $LASTEXITCODE
 if ($atlasExitCode -ne 2 -or $atlasUsage -notmatch '<display-scale>') {
