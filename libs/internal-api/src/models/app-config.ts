@@ -65,7 +65,7 @@ export interface AppConfigV1Gallery {
   sortBy?: SortType;
   sortDir?: SortDirection;
   selectedLocation?: string;
-  /** Last active file selection in the thumbnail/detail list. */
+  /** Legacy last active file selection; migrated to selectedFilesByLocation when possible. */
   selectedFilePath?: string;
   /** Last selected gallery file per normalized folder path. */
   selectedFilesByLocation?: Record<string, string>;
