@@ -307,9 +307,6 @@ export class ImagesComponent {
   readonly detailFontSize = input(12);
   readonly detailFontSizeChanged = output<number>();
   readonly selectedImagePath = input<string | null>(null);
-  readonly preferredSelectionPath = input<string | null>(null);
-  private readonly lastAppliedPreferredSelectionPath = signal<string | null>(null);
-  readonly activeSelectionPath = signal<string | null>(null);
   readonly activeSelectionChanged = output<string | null>();
   readonly cacheStats = input<CacheDirectoryStats>({ total: 0, thumbnails: 0, fullSizeConversions: 0, fullSizeConversionTotal: 0, gps: 0, hdr: 0, location: 0, thumbnailPaths: [], fullSizePaths: [] });
   readonly cacheStatsLoaded = input(false);
@@ -650,7 +647,6 @@ export class ImagesComponent {
   );
 
   protected readonly selectThumbnail = (image: FileInfo): void => {
-    this.activeSelectionPath.set(image.path);
     // Forward the selected path immediately; the parent Image tab can be
     // clicked before the signal-driven synchronization effect runs.
     this.activeSelectionChanged.emit(image.path);
@@ -961,7 +957,7 @@ export class ImagesComponent {
 
     const images = this.displayedImages();
     if (images.length === 0) return;
-    const activePath = this.activeSelectionPath();
+    const activePath = this.selectedImagePath();
     let currentIndex = activePath ? images.findIndex(image => image.path === activePath) : -1;
     if (currentIndex < 0) {
       const selectedPath = this.selectedImagePath();
@@ -974,8 +970,7 @@ export class ImagesComponent {
       const baseIndex = currentIndex < 0 ? (delta > 0 ? -1 : 0) : currentIndex;
       const nextIndex = Math.max(0, Math.min(images.length - 1, baseIndex + delta));
       const next = images[nextIndex];
-      this.activeSelectionPath.set(next.path);
-      queueMicrotask(() => {
+        queueMicrotask(() => {
         const host = this.elementRef.nativeElement as HTMLElement;
         const elements = host.querySelectorAll<HTMLElement>('[data-image-path]');
         const rendered = Array.from(elements).find(element => element.dataset['imagePath'] === next.path);
@@ -1705,11 +1700,11 @@ export class ImagesComponent {
       // The active list selection is independent of the image currently open
       // in the viewer. Scroll to the restored/user-selected row, not merely
       // to the opened image (which may still be the first item after startup).
-      const selectedPath = this.activeSelectionPath() ?? this.selectedImagePath();
+      const selectedPath = this.selectedImagePath();
       const images = this.images() ?? [];
       if (!selectedPath || !images.some(image => image.path === selectedPath)) return;
       afterNextRender(() => {
-        if ((this.activeSelectionPath() ?? this.selectedImagePath()) !== selectedPath) return;
+        if (this.selectedImagePath() !== selectedPath) return;
         const host = this.elementRef.nativeElement as HTMLElement;
         const elements = host.querySelectorAll<HTMLElement>('[data-image-path]');
         const rendered = Array.from(elements).find(element => element.dataset['imagePath'] === selectedPath);
@@ -1873,32 +1868,18 @@ export class ImagesComponent {
     });
 
     effect(() => {
-      const path = this.activeSelectionPath();
+      const path = this.selectedImagePath();
       const images = this.displayedImages();
       this.activeSelectionChanged.emit(path && images.some(image => image.path === path) ? path : null);
     });
 
     effect(() => {
       const images = this.displayedImages();
-      const activePath = this.activeSelectionPath();
-      const openedPath = this.selectedImagePath();
-      const preferredPath = this.preferredSelectionPath();
-      if (images.length === 0) {
-        this.activeSelectionPath.set(null);
-        return;
-      }
-      // Apply a restored path once when it arrives from the persisted config.
-      // Later user selections must not be overridden by the unchanged input.
-      if (preferredPath && preferredPath !== this.lastAppliedPreferredSelectionPath()
-        && images.some(image => image.path === preferredPath)) {
-        this.lastAppliedPreferredSelectionPath.set(preferredPath);
-        this.activeSelectionPath.set(preferredPath);
-        return;
-      }
-      if (activePath && images.some(image => image.path === activePath)) return;
-      this.activeSelectionPath.set(
-        openedPath && images.some(image => image.path === openedPath) ? openedPath : images[0].path
-      );
+      const selectedPath = this.selectedImagePath();
+      if (images.length === 0 || selectedPath && images.some(image => image.path === selectedPath)) return;
+      // If no row is selected yet, select the first available item. A saved
+      // path outside this page remains authoritative while its page is loading.
+      if (!selectedPath) this.activeSelectionChanged.emit(images[0].path);
     });
 
     this.destroyRef.onDestroy(() => {
