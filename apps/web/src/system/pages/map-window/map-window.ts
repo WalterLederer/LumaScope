@@ -4753,7 +4753,7 @@ export class MapWindow implements OnInit, OnDestroy {
     if (!this.desktop || this.osmAndTileCacheBusy()) return;
     const current = this.osmAndTileCache();
     const confirmed = window.confirm(
-      `Clear the OsmAnd tile cache?\n\n${formatNumber(current.entries)} PNG tiles (about ${this.formatOfflineMapSize(current.bytes)}) will be deleted from:\n${current.path}\n\nThe tiles will be rendered again when needed.`
+      `Delete all cached map tiles?\n\n${formatNumber(current.entries)} PNG tiles (about ${this.formatOfflineMapSize(current.bytes)}) will be deleted from the OsmAnd and OsmAnd Atlas cache folder:\n${current.path}\n\nOriginal map files and MBTiles databases will not be deleted. Tiles will be rendered again when needed.`
     );
     if (!confirmed) return;
 
