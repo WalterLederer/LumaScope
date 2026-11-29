@@ -27,9 +27,11 @@
         <input type="search" [value]="nameFilter()" (input)="updateNameFilter($any($event.target).value)" aria-label="Filter by file name" placeholder="Filter names (all terms)..." />
       </label>
       <button type="button"
-              class="gallery-update-cache-button"
+              class="gallery-refresh-directory-button"
               [disabled]="!selectedLocation() || cacheRunActive()"
-              (click)="updateCurrentFolderCache()">Update cache</button>
+              (click)="refreshCurrentDirectory()"
+              title="Refresh current directory and supplement missing GPS database values"
+              aria-label="Refresh current directory">↻</button>
       <div class="gallery-controls">
             @if (viewMode() !== 'details' && viewMode() !== 'details-no-thumbnails') {
               <ui-action-button class="action"
@@ -69,7 +71,7 @@
           </colgroup>
           <tbody>
             <tr>
-              <th scope="row" class="gallery-cache-folder-action-label">Cache folder action</th>
+              <th scope="row" class="gallery-cache-folder-action-label">Folder operation</th>
               <td class="gallery-cache-folder-action-path" [title]="cacheRunDirectory() || ''">{{ cacheRunDirectory() || 'Current folder' }}</td>
               <td class="gallery-cache-folder-action-count">{{ formatNumber(cacheRunProgress().completed) }} / {{ formatNumber(cacheRunProgress().total) }}</td>
             </tr>
