@@ -283,7 +283,7 @@ const thumb = async (params: URLSearchParams, signal?: AbortSignal): Promise<Glo
     const cacheManager = injector.inject('CacheManager');
     const thumbManager = injector.inject('ThumbManager');
     const persistMissingPhotoDimensions = async (): Promise<void> => {
-      const record = await cacheManager.getPhotoDatabaseRecord(undefined as never, fileName);
+      const record = await cacheManager.getPhotoDimensions(undefined as never, fileName);
       const storedWidth = Number(record?.width);
       const storedHeight = Number(record?.height);
       if (Number.isSafeInteger(storedWidth) && storedWidth > 0
