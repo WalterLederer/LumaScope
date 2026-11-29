@@ -1847,7 +1847,6 @@ export class CacheManager {
         try { db.exec('ROLLBACK;'); } catch { /* Preserve the original registration error. */ }
         throw error;
       }
-      if (registered > 0 && registered % 5000 === 0) this.notifyGalleryFilesChanged(root);
       if (offset + 500 < files.length) await new Promise<void>(resolveYield => setImmediate(resolveYield));
     }
     db.exec('DELETE FROM paths WHERE id NOT IN (SELECT DISTINCT path_id FROM photos);');
