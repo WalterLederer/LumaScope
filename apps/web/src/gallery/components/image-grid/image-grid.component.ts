@@ -281,14 +281,8 @@ export class ImageGridComponent {
   readonly cacheStats = signal<CacheDirectoryStats>({ total: 0, thumbnails: 0, fullSizeConversions: 0, fullSizeConversionTotal: 0, gps: 0, hdr: 0, location: 0, thumbnailPaths: [], fullSizePaths: [] });
   readonly cacheStatsLoaded = signal(false);
 
-  readonly updateCurrentFolderCache = async (): Promise<void> => {
-    const folder = this.selectedLocation()?.trim();
-    if (!folder || this.cacheRunActive()) return;
-    if (this.dataSource() === 'database' && this.includeFilesRecursive()) {
-      await this.galleryCacheBuild.startManualRecursiveCacheBuild(folder, true);
-    } else {
-      await this.galleryCacheBuild.startManualCacheBuild(folder, true);
-    }
+  readonly refreshCurrentDirectory = (): void => {
+    void this.imagesComponent()?.refreshCurrentDirectory();
   };
 
 
