@@ -1,7 +1,10 @@
 :host {
   display: flex;
+  flex: 1 1 0;
   flex-direction: column;
+  align-self: stretch;
   width: 100%;
+  max-width: 100%;
   min-width: 0;
 
   height: 100%;
@@ -1425,6 +1428,20 @@
   gap: 10px;
 }
 :host .image-status-bar .status-image-size {
+  font-variant-numeric: tabular-nums;
+}
+:host .image-status-bar .status-dimensions-slot {
+  display: flex;
+  flex: 0 0 132px;
+  width: 132px;
+  min-width: 132px;
+  max-width: 132px;
+  align-items: center;
+  justify-content: flex-end;
+  margin-left: 8px;
+  overflow: hidden;
+  text-align: right;
+  white-space: nowrap;
   font-variant-numeric: tabular-nums;
 }
 .image-controls-sidebar .viewer-zoom-controls {
