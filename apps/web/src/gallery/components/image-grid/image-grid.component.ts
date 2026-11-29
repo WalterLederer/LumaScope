@@ -200,11 +200,29 @@ export class ImageGridComponent {
     }
   };
 
+  private viewModeRestoreRequest = 0;
+
   protected readonly setViewMode = (mode: GalleryViewMode): void => {
-    // Keep the current global file window and scroll position. The selection
-    // restore effect below repositions the viewport only if the selected row
-    // is outside the visible area in the newly rendered layout.
+    // Keep the current scroll position, but ensure the selected file's global
+    // 250-file window is loaded before the selection restore effect runs.
     this.viewMode.set(mode);
+    const selectedPath = this.selectedImagePath();
+    const location = this.selectedLocation();
+    const request = ++this.viewModeRestoreRequest;
+    if (selectedPath && location) {
+      void this.galleryState.getGalleryFilePosition(selectedPath).then(position => {
+        if (request !== this.viewModeRestoreRequest
+          || this.selectedImagePath() !== selectedPath
+          || this.selectedLocation() !== location
+          || this.viewMode() !== mode
+          || position <= 0) return;
+        const offset = Math.floor((position - 1) / this.galleryState.galleryWindowSize)
+          * this.galleryState.galleryWindowSize;
+        if (offset !== this.galleryWindowStart()) this.galleryState.loadGalleryWindow(offset);
+      }).catch(error => {
+        console.warn('[Gallery] Could not locate the selected file after changing view mode:', selectedPath, error);
+      });
+    }
     try { this.document.defaultView?.localStorage.setItem('galleryViewMode', mode); }
     catch { /* Keep the selected view for the current session. */ }
   };
