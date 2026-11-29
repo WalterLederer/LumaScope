@@ -13,7 +13,7 @@ export class ImageFileActions {
   readonly confirmAndDelete = async (path: string): Promise<boolean | null> => {
     const confirmed = await firstValueFrom(
       ConfirmationDialogComponent.open(this.dialog, {
-        title: 'Delete image?',
+        title: 'Delete file?',
         description: `Do you want to permanently delete this file from disk?\n${path}`,
         previewUrl: thumbUrl(path, 360, 240),
         previewAlt: path.split(/[\\/]/).pop() || path,
