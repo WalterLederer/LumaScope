@@ -259,13 +259,20 @@ export class ImageGridComponent {
 
   readonly hoveredTags = signal<ExifTags | null>(null);
 
+  readonly hoverDimensionsText = computed(() => {
+    if (!this.hoveredImage()) return '';
+    const tags = this.hoveredTags();
+    const width = this.formatPixelDimension(tags?.ImageWidth);
+    const height = this.formatPixelDimension(tags?.ImageHeight);
+    return width !== 'undefined' && height !== 'undefined' && width !== '' && height !== ''
+      ? `${width} × ${height}`
+      : '';
+  });
+
   readonly hoverStatusText = computed(() => {
     const image = this.hoveredImage();
     if (!image) return '';
     const tags = this.hoveredTags();
-    const width = this.formatPixelDimension(tags?.ImageWidth);
-    const height = this.formatPixelDimension(tags?.ImageHeight);
-    const dimensions = width !== 'undefined' && height !== 'undefined' && width !== '' && height !== '' ? `${width} × ${height}` : '';
     const date = image.modifiedAt ?? image.createdAt;
     const modified = Number.isFinite(date) ? this.formatOsDateTime(date) : '';
     const size = this.formatFileSize(image.size);
@@ -288,7 +295,7 @@ export class ImageGridComponent {
       .filter(value => value !== undefined && value !== null && String(value).trim() !== '')
       .map(value => String(value).trim());
     const location = locationParts.length ? `Location: ${[...new Set(locationParts)].join(', ')}` : '';
-    return [image.path, modified, size, dimensions, range, gps, location].filter(Boolean).join('  ·  ');
+    return [image.path, modified, size, range, gps, location].filter(Boolean).join('  ·  ');
   });
 
   protected readonly formatOsDateTime = (value: number | Date): string => formatSystemDateTime(value);
