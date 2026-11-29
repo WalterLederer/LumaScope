@@ -957,11 +957,7 @@ export class ImagesComponent {
     const images = this.displayedImages();
     if (images.length === 0) return;
     const activePath = this.selectedImagePath();
-    let currentIndex = activePath ? images.findIndex(image => image.path === activePath) : -1;
-    if (currentIndex < 0) {
-      const selectedPath = this.selectedImagePath();
-      if (selectedPath) currentIndex = images.findIndex(image => image.path === selectedPath);
-    }
+    const currentIndex = activePath ? images.findIndex(image => image.path === activePath) : -1;
     if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
       event.preventDefault();
       event.stopPropagation();
