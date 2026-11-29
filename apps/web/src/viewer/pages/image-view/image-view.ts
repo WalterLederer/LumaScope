@@ -4190,15 +4190,19 @@ export class ImageView {
   };
 
   protected readonly deletePhoto = async (): Promise<void> => {
-    const image = await this.selectedImage$.pipe(take(1)).toPromise();
-    if (!image) return;
-    const deleted = await this.imageFileActions.confirmAndDelete(image.path);
+    // In the Gallery tab, Delete applies to the explicitly marked thumbnail,
+    // not to the image that happens to remain open in the viewer.
+    const path = this.activeImageSidebarTab() === 'gallery'
+      ? this.galleryActiveSelectionPath()
+      : this.selectedImageSignal()?.path ?? null;
+    if (!path) return;
+    const deleted = await this.imageFileActions.confirmAndDelete(path);
     if (deleted === null) return;
     if (!deleted) {
-      this.document.defaultView?.alert('The image could not be deleted.');
+      this.document.defaultView?.alert('The file could not be deleted.');
       return;
     }
-    await this.refreshSourceFileCount(image.path, true);
+    await this.refreshSourceFileCount(path, true);
   };
 
 
