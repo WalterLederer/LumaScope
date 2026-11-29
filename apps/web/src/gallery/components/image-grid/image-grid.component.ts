@@ -288,7 +288,7 @@ export class ImageGridComponent {
     return width !== null && width !== undefined && height !== null && height !== undefined
       && Number.isFinite(width) && Number.isFinite(height) && width > 0 && height > 0
       ? `${this.formatPixelDimension(width)} × ${this.formatPixelDimension(height)}`
-      : '';
+      : '—';
   });
 
   readonly hoverStatusText = computed(() => {
@@ -587,6 +587,7 @@ export class ImageGridComponent {
   };
 
   private lastSelectionRestoreKey: string | null = null;
+  private pendingSelectionWindowKey: string | null = null;
   private userScrolledSelectionScope: string | null = null;
 
   /* Constructor */
@@ -616,7 +617,37 @@ export class ImageGridComponent {
         return;
       }
       const localIndex = files.findIndex(file => file.path === selectedPath);
-      if (localIndex < 0) return;
+      if (localIndex < 0) {
+        // The gallery keeps only a bounded 250-file window in memory. On
+        // startup the restored selection can therefore be outside the first
+        // page (for example file 666 of 666). Resolve its absolute position
+        // from GalleryState, then load a window centered around that file.
+        if (this.pendingSelectionWindowKey !== restoreKey) {
+          this.pendingSelectionWindowKey = restoreKey;
+          void this.galleryState.getGalleryFilePosition(selectedPath).then(position => {
+            if (this.pendingSelectionWindowKey === restoreKey) this.pendingSelectionWindowKey = null;
+            if (this.selectedLocation() !== location
+              || this.selectedImagePath() !== selectedPath
+              || this.viewMode() !== mode
+              || this.userScrolledSelectionScope === restoreKey
+              || !Number.isFinite(position)
+              || position < 1) return;
+            const targetIndex = Math.trunc(position) - 1;
+            const currentStart = this.galleryWindowStart();
+            const currentEnd = currentStart + files.length;
+            if (targetIndex >= currentStart && targetIndex < currentEnd) return;
+            const centeredOffset = Math.max(0,
+              targetIndex - Math.floor(this.galleryState.galleryWindowSize / 2)
+            );
+            this.galleryState.loadGalleryWindow(centeredOffset);
+          }).catch(error => {
+            if (this.pendingSelectionWindowKey === restoreKey) this.pendingSelectionWindowKey = null;
+            console.error('Could not restore the selected gallery file position:', selectedPath, error);
+          });
+        }
+        return;
+      }
+      if (this.pendingSelectionWindowKey === restoreKey) this.pendingSelectionWindowKey = null;
 
       const win = viewport.ownerDocument.defaultView;
       if (!win) return;
