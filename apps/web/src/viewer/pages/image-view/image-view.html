@@ -47,7 +47,7 @@
                  [style.width]="'100%'"
                  [style.min-width]="'0'"
                  [style.margin-right.px]="0"
-                 (activeSelectionChanged)="onGallerySelectedFileChanged($event)"
+                 (selectedImagePathChanged)="onGallerySelectedFileChanged($event)"
                  (imageSelected)="onGalleryImageOpened()"
                  (locationSelected)="onGalleryFolderSelected()" />
   @if (controlsSidebarVisible()) {
