@@ -3909,6 +3909,12 @@ export class MapWindow implements OnInit, OnDestroy {
   private async updateOnlineMbtilesLabelSource(renderer: OfflineMapRenderer): Promise<void> {
     const request = ++this.onlineMbtilesLabelRequest;
     if (!['online', 'mapsforge', 'osmand', 'osmand-atlas', 'osmand-atlas-large'].includes(this.mapSource()) || this.offlineRenderer !== renderer) return;
+    if (!this.labelsVisible()) {
+      this.onlineMbtilesLabelMapId = null;
+      renderer.setOnlineMbtilesLabelSource(null);
+      renderer.setTextLabelOpacity(0);
+      return;
+    }
     if (!this.desktop) {
       this.onlineMbtilesLabelMapId = null;
       renderer.setOnlineMbtilesLabelSource(null);
@@ -5704,9 +5710,9 @@ export class MapWindow implements OnInit, OnDestroy {
       opacity: this.labelOpacity()
     });
     const renderer = this.offlineRenderer;
-    if (visible && renderer && ['online', 'mapsforge', 'osmand', 'osmand-atlas', 'osmand-atlas-large'].includes(this.mapSource())) {
-      // Re-evaluate the coverage selection when the user explicitly enables
-      // the overlay; this also reattaches it after a map-source transition.
+    if (renderer && ['online', 'mapsforge', 'osmand', 'osmand-atlas', 'osmand-atlas-large'].includes(this.mapSource())) {
+      // Enabling attaches the selected MBTiles source; disabling removes it
+      // entirely so MapLibre cannot continue requesting hidden vector tiles.
       void this.updateOnlineMbtilesLabelSource(renderer);
     }
     renderer?.setTextLabelOpacity(visible ? this.labelOpacity() / 100 : 0);
