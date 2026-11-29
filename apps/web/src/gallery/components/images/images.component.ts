@@ -963,7 +963,7 @@ export class ImagesComponent {
     if (images.length === 0) return;
     const activePath = this.selectedImagePath();
     const currentIndex = activePath ? images.findIndex(image => image.path === activePath) : -1;
-    const isThumbnailGrid = this.viewMode() === 'thumbnails';
+    const isThumbnailGrid = this.viewMode() === 'thumbnails' || this.viewMode() === 'tiles';
     const isDetails = this.viewMode() === 'details' || this.viewMode() === 'details-no-thumbnails';
     const arrowDelta = event.key === 'ArrowLeft' ? -1
       : event.key === 'ArrowRight' ? 1
