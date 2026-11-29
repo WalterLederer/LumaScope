@@ -662,39 +662,76 @@ export class ImageGridComponent {
             const table = viewport.querySelector<HTMLElement>('.detail-native-table');
             if (!table) return;
 
-            // Include the selected row in the virtual slice, then use its real
-            // DOM position. This accounts for table row spacing and the sticky
-            // header instead of estimating from the row content height.
-            this.detailFirstVisibleIndex.set(globalIndex);
+            // Keep the current virtual viewport anchor when selection moves.
+            // Re-anchoring directly to globalIndex makes every newly selected
+            // row the first rendered row, which causes Arrow Down at the lower
+            // viewport edge to jump that row to the top of the screen.
             const header = table.querySelector<HTMLElement>('thead');
             const headerHeight = header?.getBoundingClientRect().height ?? 0;
             this.detailHeaderHeight.set(headerHeight);
 
-            // The selected row may not have been in the previous virtual
-            // slice. Wait one render frame after changing the anchor before
-            // querying it from the DOM.
-            thirdFrame = win.requestAnimationFrame(() => {
+            const positionSelectedRow = (): void => {
               if (!viewport.isConnected
                 || this.selectedLocation() !== location
                 || this.selectedImagePath() !== selectedPath
                 || this.viewMode() !== mode) return;
-              const renderedTable = viewport.querySelector<HTMLElement>('.detail-native-table');
-              const selectedRow = Array.from(renderedTable?.querySelectorAll<HTMLElement>('tbody tr.detail-virtual-row') ?? [])
-                .find(row => row.dataset['imagePath'] === selectedPath);
-              if (!selectedRow) return;
 
+              const renderedTable = viewport.querySelector<HTMLElement>('.detail-native-table');
+              const rows = Array.from(renderedTable?.querySelectorAll<HTMLElement>('tbody tr.detail-virtual-row') ?? []);
+              const selectedRow = rows.find(row => row.dataset['imagePath'] === selectedPath);
               const viewportRect = viewport.getBoundingClientRect();
-              const rowRect = selectedRow.getBoundingClientRect();
               const renderedHeader = renderedTable?.querySelector<HTMLElement>('thead');
               const visibleTop = Math.max(viewportRect.top, renderedHeader?.getBoundingClientRect().bottom ?? viewportRect.top);
-              if (rowRect.top < visibleTop) {
-                viewport.scrollTop += rowRect.top - visibleTop;
-              } else if (rowRect.bottom > viewportRect.bottom) {
-                viewport.scrollTop += rowRect.bottom - viewportRect.bottom;
+
+              if (selectedRow) {
+                // The selected row is already rendered (including overscan).
+                // Scroll only when it crosses a viewport edge; this preserves
+                // its natural position when moving through visible rows.
+                const rowRect = selectedRow.getBoundingClientRect();
+                if (rowRect.top < visibleTop) {
+                  viewport.scrollTop += rowRect.top - visibleTop;
+                } else if (rowRect.bottom > viewportRect.bottom) {
+                  viewport.scrollTop += rowRect.bottom - viewportRect.bottom;
+                }
+              } else {
+                // The selection is outside the rendered virtual slice. Place
+                // it at the nearest viewport edge rather than at the top for
+                // every navigation step.
+                const visibleRows = rows.filter(row => {
+                  const rect = row.getBoundingClientRect();
+                  return rect.bottom > visibleTop && rect.top < viewportRect.bottom;
+                });
+                const firstVisible = visibleRows.length
+                  ? Number(visibleRows[0].dataset['globalIndex'])
+                  : this.detailFirstVisibleIndex();
+                const lastVisible = visibleRows.length
+                  ? Number(visibleRows[visibleRows.length - 1].dataset['globalIndex'])
+                  : firstVisible;
+                const firstRow = rows[0];
+                const secondRow = rows[1];
+                const rowPitch = Math.max(1, firstRow && secondRow
+                  ? secondRow.getBoundingClientRect().top - firstRow.getBoundingClientRect().top
+                  : firstRow?.getBoundingClientRect().height ?? 36);
+                const visibleCount = Math.max(1, Math.floor(
+                  Math.max(0, viewport.clientHeight - headerHeight) / rowPitch
+                ));
+                if (globalIndex > lastVisible) {
+                  this.detailFirstVisibleIndex.set(Math.max(0, globalIndex - visibleCount + 1));
+                } else if (globalIndex < firstVisible) {
+                  this.detailFirstVisibleIndex.set(globalIndex);
+                }
+                this.detailScrollTop.set(viewport.scrollTop);
+                this.detailViewportHeight.set(viewport.clientHeight);
+                return;
               }
+
               this.detailScrollTop.set(viewport.scrollTop);
               this.detailViewportHeight.set(viewport.clientHeight);
-            });
+            };
+
+            // Allow the selected path to be checked after Angular has updated
+            // the row bindings, without changing the virtual anchor first.
+            thirdFrame = win.requestAnimationFrame(positionSelectedRow);
           } else {
             this.updateThumbnailGridGeometry(viewport);
             const columns = Math.max(1, this.thumbnailColumns());
