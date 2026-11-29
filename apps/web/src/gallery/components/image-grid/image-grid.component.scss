@@ -321,7 +321,8 @@ ui-toolbar {
   flex-wrap: nowrap !important;
   align-items: center !important;
 
-  > .status-dimensions-slot {
+  /* ui-toolbar projects its direct children into .primary. */
+  .primary > .status-dimensions-slot {
     display: block !important;
     flex: 0 0 132px !important;
     width: 132px !important;
