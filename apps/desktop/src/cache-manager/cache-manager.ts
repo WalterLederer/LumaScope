@@ -10,12 +10,13 @@ import { promisify } from 'node:util';
 import { IpcHandler } from '../app/decorators/ipc-handler';
 import { CacheClearResult, CacheDirectoryStats, CacheImageStatus, CacheInfo, FileInfo, PhotoLocation, ResolveLocationNamesResult, SortDirection, SortType, supportedFileExtensions, formatOsDateTime } from 'internal-api';
 import type { Exif } from '../exif/exif';
-import { abortReverseGeocoding, isReverseGeocodingPaused, lookupReverseGeocoding, pauseReverseGeocoding, resumeReverseGeocoding } from 'internal-api';
+import { abortReverseGeocoding, isReverseGeocodingPaused, pauseReverseGeocoding, resumeReverseGeocoding, waitForReverseGeocodingResume } from 'internal-api';
 import { createMigrationTable, dbMigrations, getMigrationRecords, insertMigrationRecord } from './cache-manager.migration';
 
 const execFileAsync = promisify(execFile);
 const CACHE_STORAGE_TYPE = { SIDECAR: 2, PARALLEL: 3 } as const;
 const THUMBNAIL_CACHE_VERSION = 2;
+const OFFLINE_REVERSE_GEOCODING_PROVIDER_ID = 2;
 // Bump when the bundled thumbnail decoder support changes so failed files are retried.
 const THUMBNAIL_FAILURE_VERSION = 1;
 const DNG_THUMBNAIL_CACHE_VERSION = 3;
@@ -95,6 +96,14 @@ export class CacheManager {
   private activeDatabaseKey: string | null = null;
   private readonly pendingEntries = new Map<string, Promise<string | null>>();
   private readonly pendingLocationLookups = new Map<string, Promise<string | null>>();
+  private offlineReverseGeocoder: ((latitude: number, longitude: number, locale: string) => Promise<{
+    found: boolean;
+    building: string;
+    street: string;
+    place: string;
+    postcode: string;
+    administrative_areas: Array<{ admin_level: number; name: string }>;
+  }>) | null = null;
   private locationLookupCancelled = false;
   private currentReverseGeocodingPath: string | null = null;
   private currentReverseGeocodingDisplayName: string | null = null;
@@ -127,6 +136,17 @@ export class CacheManager {
 
   private readonly cancelledClearOperations = new Set<string>();
   private readonly deletingSources = new Map<string, Promise<CacheClearResult>>();
+
+  setOfflineReverseGeocoder(lookup: (latitude: number, longitude: number, locale: string) => Promise<{
+    found: boolean;
+    building: string;
+    street: string;
+    place: string;
+    postcode: string;
+    administrative_areas: Array<{ admin_level: number; name: string }>;
+  }>): void {
+    this.offlineReverseGeocoder = lookup;
+  }
 
   constructor() {
     mkdirSync(this.userData, { recursive: true });
@@ -458,8 +478,8 @@ export class CacheManager {
       WHERE photos.id = :id
         AND photos.latitude BETWEEN -90 AND 90 AND photos.longitude BETWEEN -180 AND 180`);
     for (const pendingKey of this.pendingLocationLookups.keys()) {
-      const [databaseKey, photoId] = pendingKey.split('|');
-      if (databaseKey !== this.activeDatabaseKey) continue;
+      const [pendingDatabaseKey, photoId] = pendingKey.split('|');
+      if (pendingDatabaseKey !== databaseKey) continue;
       const active = findActivePhoto.get({ id: Number(photoId) }) as { display_name: string | null; location_lookup_error: string | null } | undefined;
       if (active && active.display_name === null && active.location_lookup_error === null) inProgress++;
     }
@@ -3028,56 +3048,83 @@ export class CacheManager {
         .run({ attemptedAt: startedAt, photoId: photo.id });
 
       try {
-        const location = await lookupReverseGeocoding(photo.latitude!, photo.longitude!, 'en');
-        if (location) {
-          displayName = location.displayName;
-          if (this.currentReverseGeocodingPhotoId === photo.id && this.currentReverseGeocodingDatabaseKey === databaseKey) this.currentReverseGeocodingDisplayName = location.displayName;
+        await waitForReverseGeocodingResume();
+        if (!this.offlineReverseGeocoder) throw new Error('Offline OsmAnd reverse geocoding is not connected.');
+        const result = await this.offlineReverseGeocoder(photo.latitude!, photo.longitude!, 'en');
+        if (result.found) {
+          const areas = result.administrative_areas
+            .filter(area => area.name.trim())
+            .sort((left, right) => left.admin_level - right.admin_level);
+          const areaForLevel = (level: number): string =>
+            areas.find(area => area.admin_level === level)?.name.trim() ?? '';
+          const locality = result.place.trim() || areaForLevel(8) || areaForLevel(6);
+          const placeName = locality || areaForLevel(4) || areaForLevel(2) || 'Unknown location';
+          const uniqueParts: string[] = [];
+          const seenParts = new Set<string>();
+          for (const part of [
+            result.building, result.street, result.place, result.postcode,
+            areaForLevel(6), areaForLevel(4), areaForLevel(2)
+          ]) {
+            const value = part.trim();
+            const key = value.toLocaleLowerCase();
+            if (!value || seenParts.has(key)) continue;
+            seenParts.add(key);
+            uniqueParts.push(value);
+          }
+          displayName = uniqueParts.join(', ') || placeName;
+          const region = areaForLevel(4) || null;
+          const savedLocality = locality || null;
+          if (this.currentReverseGeocodingPhotoId === photo.id && this.currentReverseGeocodingDatabaseKey === databaseKey) {
+            this.currentReverseGeocodingDisplayName = displayName;
+          }
           db.prepare(`INSERT OR IGNORE INTO location_names
-            (latitude, longitude, place_name, display_name, street, country_code, region, locality, provider, updated_at)
-            VALUES (:latitude, :longitude, :placeName, :displayName, :street, :countryCode, :region, :locality, 'nominatim', :updatedAt)`)
+            (latitude, longitude, place_name, display_name, street, country_code, region, locality, provider_id, updated_at)
+            VALUES (:latitude, :longitude, :placeName, :displayName, :street, NULL, :region, :locality, :providerId, :updatedAt)`)
             .run({
               latitude: photo.latitude,
               longitude: photo.longitude,
-              placeName: location.placeName,
-              displayName: location.displayName,
-              street: location.street,
-              countryCode: location.countryCode,
-              region: location.region,
-              locality: location.locality,
+              placeName,
+              displayName,
+              street: result.street.trim() || null,
+              region,
+              locality: savedLocality,
+              providerId: OFFLINE_REVERSE_GEOCODING_PROVIDER_ID,
               updatedAt: Date.now()
             });
           const saved = db.prepare(`SELECT id FROM location_names
             WHERE lower(trim(place_name)) = lower(trim(:placeName))
               AND lower(trim(COALESCE(display_name, ''))) = lower(trim(:displayName))
               AND lower(trim(COALESCE(street, ''))) = lower(trim(COALESCE(:street, '')))
-              AND lower(trim(COALESCE(country_code, ''))) = lower(trim(COALESCE(:countryCode, '')))
               AND lower(trim(COALESCE(region, ''))) = lower(trim(COALESCE(:region, '')))
               AND lower(trim(COALESCE(locality, ''))) = lower(trim(COALESCE(:locality, '')))
-              AND lower(trim(COALESCE(provider, ''))) = 'nominatim'
+              AND provider_id = :providerId
             ORDER BY id
             LIMIT 1`)
             .get({
-              placeName: location.placeName,
-              displayName: location.displayName,
-              street: location.street,
-              countryCode: location.countryCode,
-              region: location.region,
-              locality: location.locality
+              placeName,
+              displayName,
+              street: result.street.trim() || null,
+              region,
+              locality: savedLocality,
+              providerId: OFFLINE_REVERSE_GEOCODING_PROVIDER_ID
             }) as { id: number } | undefined
             ?? db.prepare(`SELECT id FROM location_names
-              WHERE latitude = :latitude AND longitude = :longitude AND provider = 'nominatim'`)
-              .get({ latitude: photo.latitude, longitude: photo.longitude }) as { id: number } | undefined;
+              WHERE latitude = :latitude AND longitude = :longitude AND provider_id = :providerId`)
+              .get({ latitude: photo.latitude, longitude: photo.longitude, providerId: OFFLINE_REVERSE_GEOCODING_PROVIDER_ID }) as { id: number } | undefined;
           if (saved) {
             locationNameId = saved.id;
             db.prepare(`UPDATE location_names
-              SET display_name = :displayName, street = :street, updated_at = :updatedAt
+              SET display_name = :displayName, street = :street, region = :region, locality = :locality, updated_at = :updatedAt
               WHERE id = :id`)
-              .run({ displayName: location.displayName, street: location.street, updatedAt: Date.now(), id: saved.id });
+              .run({
+                displayName, street: result.street.trim() || null, region, locality: savedLocality,
+                updatedAt: Date.now(), id: saved.id
+              });
           } else {
-            lookupError = 'The provider returned a location, but it could not be stored in the database.';
+            lookupError = 'OsmAnd offline provider returned a location, but it could not be stored in the database.';
           }
         } else {
-          lookupError = 'The provider returned no location result for these coordinates.';
+          lookupError = 'OsmAnd offline provider returned no location result for these coordinates.';
         }
       } catch (error) {
         const errorName = error instanceof Error ? error.name : '';
@@ -3085,8 +3132,8 @@ export class CacheManager {
         const timedOut = errorName === 'TimeoutError';
         if (timedOut) {
           // Keep location_name_id unset so a later cache/geocoding pass can retry this photo.
-          lookupError = 'Nominatim request timed out; this location can be retried.';
-          console.warn('[CacheManager] Reverse geocoding timed out; location remains retryable', {
+          lookupError = 'OsmAnd offline reverse geocoding timed out; this location can be retried.';
+          console.warn('[CacheManager] Offline reverse geocoding timed out; location remains retryable', {
             photoId: photo.id,
             latitude: photo.latitude,
             longitude: photo.longitude,
@@ -3095,7 +3142,7 @@ export class CacheManager {
         } else if (!aborted) {
           lookupError = error instanceof Error ? error.message : String(error);
           thrownError = error;
-          console.error('[CacheManager] Reverse geocoding failed', {
+          console.error('[CacheManager] Offline reverse geocoding failed', {
             photoId: photo.id,
             latitude: photo.latitude,
             longitude: photo.longitude,

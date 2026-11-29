@@ -637,6 +637,7 @@ export class OsmAndAtlasManager {
   private rejectSearchWorkerReady: ((error: Error) => void) | null = null;
   private searchWorkerIsReady = false;
   private searchWorkerPending: Array<{ resolve: (line: string) => void; reject: (error: Error) => void }> = [];
+  private searchWorkerReadyTimeout: ReturnType<typeof setTimeout> | null = null;
   private displayScale = 1.0;
   private scaleChange: Promise<void> = Promise.resolve();
   private workers = this.createWorkers();
@@ -695,8 +696,21 @@ export class OsmAndAtlasManager {
     this.searchWorkerIsReady = false;
 
     const readyPromise = new Promise<void>((resolve, reject) => {
-      this.resolveSearchWorkerReady = resolve;
-      this.rejectSearchWorkerReady = reject;
+      this.resolveSearchWorkerReady = () => {
+        if (this.searchWorkerReadyTimeout) clearTimeout(this.searchWorkerReadyTimeout);
+        this.searchWorkerReadyTimeout = null;
+        resolve();
+      };
+      this.rejectSearchWorkerReady = error => {
+        if (this.searchWorkerReadyTimeout) clearTimeout(this.searchWorkerReadyTimeout);
+        this.searchWorkerReadyTimeout = null;
+        reject(error);
+      };
+      this.searchWorkerReadyTimeout = setTimeout(() => {
+        const error = new Error('OsmAnd reverse-geocoding worker did not become ready within 30000 ms.');
+        this.rejectSearchWorkerReady?.(error);
+        child.kill();
+      }, 30000);
     });
     this.searchWorkerReady = readyPromise;
 
@@ -773,8 +787,27 @@ export class OsmAndAtlasManager {
       throw new Error('OsmAnd reverse-geocoding worker input is unavailable.');
     }
     return new Promise<string>((resolve, reject) => {
-      this.searchWorkerPending.push({ resolve, reject });
-      child.stdin.write(JSON.stringify({ latitude, longitude, locale }) + '\n');
+      let timeout: ReturnType<typeof setTimeout>;
+      const pending = {
+        resolve: (line: string): void => { clearTimeout(timeout); resolve(line); },
+        reject: (error: Error): void => { clearTimeout(timeout); reject(error); }
+      };
+      timeout = setTimeout(() => {
+        const index = this.searchWorkerPending.indexOf(pending);
+        if (index >= 0) {
+          this.searchWorkerPending.splice(index, 1);
+          if (this.searchWorker === child) this.stopSearchWorker();
+        }
+        reject(new Error('OsmAnd reverse-geocoding worker request timed out after 30000 ms.'));
+      }, 30000);
+      this.searchWorkerPending.push(pending);
+      try {
+        child.stdin.write(JSON.stringify({ latitude, longitude, locale }) + '\n');
+      } catch (error) {
+        const index = this.searchWorkerPending.indexOf(pending);
+        if (index >= 0) this.searchWorkerPending.splice(index, 1);
+        pending.reject(error instanceof Error ? error : new Error(String(error)));
+      }
     });
   }
 
@@ -1154,7 +1187,7 @@ export class OsmAndAtlasManager {
 
   @IpcHandler({ name: 'OsmAndAtlas.reverseGeocode' })
   readonly reverseGeocode = async (
-    _event: Electron.IpcMainInvokeEvent,
+    _event: Electron.IpcMainInvokeEvent | undefined,
     latitude: number,
     longitude: number,
     locale = ''

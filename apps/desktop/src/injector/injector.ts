@@ -33,7 +33,10 @@ export class Injector {
   } as const;
 
   private constructor() {
-    // No code here
+    this.dependencies.CacheManager.setOfflineReverseGeocoder(
+      (latitude, longitude, locale) =>
+        this.dependencies.OsmAndAtlasManager.reverseGeocode(undefined, latitude, longitude, locale)
+    );
   }
 
   readonly inject = <T extends keyof typeof this.dependencies>(dependency: T): (typeof this.dependencies)[T] =>

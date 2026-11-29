@@ -73,6 +73,9 @@ export const abortReverseGeocoding = (): void => {
 
 export const isReverseGeocodingPaused = (): boolean => paused;
 
+/** Wait until the shared reverse-geocoding worker is resumed. */
+export const waitForReverseGeocodingResume = (): Promise<void> => waitUntilResumed(abortGeneration);
+
 const waitUntilResumed = (generation: number): Promise<void> => {
   if (!paused) return generation === abortGeneration ? Promise.resolve() : Promise.reject(abortError());
   return new Promise((resolve, reject) => {

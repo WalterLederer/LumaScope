@@ -465,5 +465,76 @@ DROP INDEX IF EXISTS idx_photos_gps_check_status;
 ALTER TABLE photos DROP COLUMN gps_check_status;
 `
   }
+
+  ,
+  {
+    name: 'normalizeReverseGeocodingProvidersV26',
+    query: `
+PRAGMA foreign_keys = OFF;
+BEGIN IMMEDIATE;
+
+CREATE TABLE IF NOT EXISTS reverse_geocoding_providers (
+  id INTEGER PRIMARY KEY,
+  provider_key TEXT NOT NULL UNIQUE,
+  display_name TEXT NOT NULL
+);
+
+INSERT OR IGNORE INTO reverse_geocoding_providers (id, provider_key, display_name) VALUES
+  (1, 'nominatim', 'Nominatim'),
+  (2, 'osmand-offline', 'OsmAnd Offline'),
+  (3, 'system', 'System');
+
+INSERT OR IGNORE INTO reverse_geocoding_providers (provider_key, display_name)
+SELECT DISTINCT
+  COALESCE(NULLIF(trim(provider), ''), 'unknown'),
+  COALESCE(NULLIF(trim(provider), ''), 'Unknown')
+FROM location_names;
+
+DROP INDEX IF EXISTS idx_location_names_normalized_unique;
+
+CREATE TABLE location_names_new (
+  id INTEGER PRIMARY KEY,
+  latitude REAL NOT NULL,
+  longitude REAL NOT NULL,
+  place_name TEXT NOT NULL,
+  country_code TEXT,
+  region TEXT,
+  locality TEXT,
+  display_name TEXT,
+  street TEXT,
+  provider_id INTEGER NOT NULL REFERENCES reverse_geocoding_providers(id),
+  updated_at INTEGER NOT NULL,
+  UNIQUE(latitude, longitude, provider_id)
+);
+
+INSERT INTO location_names_new (
+  id, latitude, longitude, place_name, country_code, region, locality,
+  display_name, street, provider_id, updated_at
+)
+SELECT
+  old.id, old.latitude, old.longitude, old.place_name, old.country_code, old.region, old.locality,
+  old.display_name, old.street, providers.id, old.updated_at
+FROM location_names AS old
+JOIN reverse_geocoding_providers AS providers
+  ON providers.provider_key = COALESCE(NULLIF(trim(old.provider), ''), 'unknown');
+
+DROP TABLE location_names;
+ALTER TABLE location_names_new RENAME TO location_names;
+
+CREATE UNIQUE INDEX idx_location_names_normalized_unique
+ON location_names (
+  lower(trim(place_name)),
+  lower(trim(COALESCE(country_code, ''))),
+  lower(trim(COALESCE(region, ''))),
+  lower(trim(COALESCE(locality, ''))),
+  lower(trim(COALESCE(street, ''))),
+  lower(trim(COALESCE(display_name, ''))),
+  provider_id
+);
+
+COMMIT;
+PRAGMA foreign_keys = ON;
+`
+  }
 ];
 // @formatter:on
