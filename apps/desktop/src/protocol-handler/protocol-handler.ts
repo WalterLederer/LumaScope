@@ -341,7 +341,6 @@ const thumb = async (params: URLSearchParams, signal?: AbortSignal): Promise<Glo
     // same full-size JPEG instead of creating a second, reduced thumbnail file.
     if (isOhsp) {
       const cacheTag = 'ohsp-full-spectrum-v15';
-      await cacheManager.clearThumbnailCache(fileName);
       if (params.get('status') === '1') {
         let cached = false;
         const cacheEntry = cacheManager.exists(fileName, cacheTag);
@@ -364,6 +363,7 @@ const thumb = async (params: URLSearchParams, signal?: AbortSignal): Promise<Glo
           }
         });
       }
+      await cacheManager.clearThumbnailCache(fileName);
       const fullSizePath = await getFullSizeDerivative(fileName, cacheTag, cacheManager, thumbManager);
       return fullSizePath ? streamFile(fullSizePath) : notFound();
     }
