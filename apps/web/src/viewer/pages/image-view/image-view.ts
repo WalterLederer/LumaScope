@@ -1247,6 +1247,48 @@ export class ImageView {
     });
   };
   private readonly galleryActiveSelectionPath = signal<string | null>(null);
+  protected readonly gallerySelectedDimensions = signal<ImageDimensions>({ width: 0, height: 0 });
+  protected readonly gallerySelectedPosition = signal(0);
+
+  // Browse's active row is intentionally independent from the image currently
+  // opened in the renderer. Resolve its own metadata and list position for the
+  // status bar without opening/decoding the selected row.
+  private readonly gallerySelectionStatusEffect = effect(onCleanup => {
+    const path = this.galleryActiveSelectionPath();
+    this.gallerySelectedLocation();
+    this.galleryState.totalFileCount();
+    if (!path) {
+      this.gallerySelectedDimensions.set({ width: 0, height: 0 });
+      this.gallerySelectedPosition.set(0);
+      return;
+    }
+
+    let cancelled = false;
+    this.gallerySelectedDimensions.set({ width: 0, height: 0 });
+    this.gallerySelectedPosition.set(0);
+    void Promise.all([
+      this.exif.read(path),
+      this.galleryState.getGalleryFilePosition(path)
+    ]).then(([metadata, position]) => {
+      if (cancelled || this.galleryActiveSelectionPath() !== path) return;
+      if (metadata.success) {
+        const parseDimension = (value: unknown): number => {
+          const text = String(value ?? '').trim();
+          const normalized = /^\\d{1,3}(?:,\\d{3})+$/.test(text) ? text.replace(/,/g, '') : text;
+          const number = Number(normalized);
+          return Number.isFinite(number) && number > 0 ? Math.trunc(number) : 0;
+        };
+        this.gallerySelectedDimensions.set({
+          width: parseDimension(metadata.data.ImageWidth),
+          height: parseDimension(metadata.data.ImageHeight)
+        });
+      }
+      this.gallerySelectedPosition.set(position);
+    }).catch(error => {
+      if (!cancelled) console.warn('[Browse] Could not resolve selected row status:', path, error);
+    });
+    onCleanup(() => { cancelled = true; });
+  });
 
   protected readonly onGalleryActiveSelectionChanged = (path: string | null): void => {
     this.galleryActiveSelectionPath.set(path);
