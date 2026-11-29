@@ -158,56 +158,41 @@ export class ImageGridComponent {
     const viewMode = this.viewMode();
 
     if (viewMode === 'details' || viewMode === 'details-no-thumbnails') {
-      // Read the global index from real visible rows. This avoids cumulative
-      // errors from estimated row heights and completely ignores virtual spacers.
+      // Derive the global row directly from the scroll offset. DOM-row based
+      // anchors become stale while a bounded 250-file window is being replaced,
+      // which makes the virtual spacer and scrollbar alternate between windows.
       const viewportRect = viewport.getBoundingClientRect();
-      const headerBottom = header?.getBoundingClientRect().bottom ?? viewportRect.top;
+      const table = viewport.querySelector<HTMLElement>('.detail-native-table');
+      const tableTop = table
+        ? table.getBoundingClientRect().top - viewportRect.top + viewport.scrollTop
+        : 0;
+      const headerHeight = header?.getBoundingClientRect().height ?? 0;
       const rows = Array.from(viewport.querySelectorAll<HTMLElement>(
         '.detail-native-table tbody tr.detail-virtual-row'
       ));
-      const firstVisibleRow = rows.find(row => {
-        const rect = row.getBoundingClientRect();
-        return rect.bottom > headerBottom && rect.top < viewportRect.bottom;
-      });
-      const lastVisibleRow = [...rows].reverse().find(row => {
-        const rect = row.getBoundingClientRect();
-        return rect.top < viewportRect.bottom && rect.bottom > headerBottom;
-      });
-      let firstVisibleIndex = Number(firstVisibleRow?.dataset['globalIndex']);
-      const lastVisibleIndex = Number(lastVisibleRow?.dataset['globalIndex']);
-      if (!Number.isFinite(firstVisibleIndex) && rows.length > 0) {
-        // On initial scroll restoration, the virtual rows may still be at the
-        // top of the document and none intersects the viewport yet. Use their
-        // measured row pitch once to seed the global anchor, then switch to
-        // exact DOM row indexes on subsequent scroll events.
-        const table = viewport.querySelector<HTMLElement>('.detail-native-table');
-        const tableTop = table
-          ? table.getBoundingClientRect().top - viewportRect.top + viewport.scrollTop
-          : 0;
-        const firstTop = rows[0].getBoundingClientRect().top;
-        const secondTop = rows[1]?.getBoundingClientRect().top;
-        const rowPitch = secondTop !== undefined
-          ? secondTop - firstTop
-          : rows[0].getBoundingClientRect().height;
-        firstVisibleIndex = Math.max(0, Math.floor(Math.max(0,
-          viewport.scrollTop - tableTop - this.detailHeaderHeight()
-        ) / Math.max(1, rowPitch)));
-      }
-      if (Number.isFinite(firstVisibleIndex)) this.detailFirstVisibleIndex.set(firstVisibleIndex);
+      const firstTop = rows[0]?.getBoundingClientRect().top ?? 0;
+      const secondTop = rows[1]?.getBoundingClientRect().top;
+      const rowPitch = Math.max(1, secondTop !== undefined
+        ? secondTop - firstTop
+        : rows[0]?.getBoundingClientRect().height ?? 36);
+      const firstVisibleIndex = Math.max(0, Math.floor(
+        (viewport.scrollTop - tableTop - headerHeight) / rowPitch
+      ));
+      const visibleRowCount = Math.max(1, Math.ceil(
+        Math.max(0, viewport.clientHeight - headerHeight) / rowPitch
+      ));
+      const lastVisibleIndex = firstVisibleIndex + visibleRowCount - 1;
+      this.detailFirstVisibleIndex.set(firstVisibleIndex);
 
       const hasMoreAfterWindow = !this.galleryState.totalFileCountKnown()
         || windowStart + images.length < this.galleryState.totalFileCount();
       const threshold = Math.max(40, Math.floor(images.length * 0.2));
-      // If the user has scrolled into a virtual spacer, no data row intersects
-      // the viewport. The one-time scroll-position fallback above still gives
-      // us the global anchor needed to request the adjacent window.
-      const windowEdgeIndex = Number.isFinite(lastVisibleIndex) ? lastVisibleIndex : firstVisibleIndex;
-      const nearWindowStart = Number.isFinite(firstVisibleIndex)
-        && windowStart > 0 && firstVisibleIndex < windowStart + threshold;
-      const nearWindowEnd = Number.isFinite(windowEdgeIndex)
-        && hasMoreAfterWindow && windowEdgeIndex >= windowStart + images.length - threshold;
+      const nearWindowStart = windowStart > 0
+        && firstVisibleIndex < windowStart + threshold;
+      const nearWindowEnd = hasMoreAfterWindow
+        && lastVisibleIndex >= windowStart + images.length - threshold;
       if (nearWindowStart || nearWindowEnd) {
-        const anchorIndex = nearWindowEnd ? windowEdgeIndex : firstVisibleIndex;
+        const anchorIndex = nearWindowEnd ? lastVisibleIndex : firstVisibleIndex;
         const desiredStart = Math.max(0, anchorIndex - Math.floor(images.length / 2));
         if (desiredStart !== windowStart) this.galleryState.loadGalleryWindow(desiredStart);
       }
