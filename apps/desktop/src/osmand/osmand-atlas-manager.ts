@@ -13,14 +13,15 @@ interface HillshadeDatabaseInfo { id: string; path: string; enabled: boolean; av
 // Render one MapLibre 256px tile at native resolution. The helper derives
 // its zoom compensation from this width, preserving the same geographic extent.
 const ATLAS_TILE_SIZE = 256;
-const TILE_BYTES = ATLAS_TILE_SIZE * ATLAS_TILE_SIZE * 4;
+const LARGE_ATLAS_TILE_SIZE = 1024;
+const tileByteLength = (size: number): number => size * size * 4;
 const HEADER_BYTES = 40;
 const MAX_RESPONSE_BYTES = 512 * 1024 * 1024;
 // Worker counts are shared with the View > Render concurrency setting.
 // Valid transparent PNG returned for XYZ cells outside a regional hillshade database.
 const EMPTY_HILLSHADE_TILE_PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAQAAAAEACAQAAAD2e2DtAAAAlUlEQVR42u3BAQ0AAADCoPdP7ewBFAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA3AR4AAY/4QuAAAAAASUVORK5CYII=', 'base64');
 
-function getAtlasPixelDiagnostics(pixels: Buffer): {
+function getAtlasPixelDiagnostics(pixels: Buffer, tileSize = ATLAS_TILE_SIZE): {
   uniqueRgbColors: number;
   uniqueRgbaColors: number;
   uniqueCountCapped: boolean;
@@ -44,10 +45,10 @@ function getAtlasPixelDiagnostics(pixels: Buffer): {
     pixels[offset], pixels[offset + 1], pixels[offset + 2], pixels[offset + 3]
   ];
   const topLeft = readPixel(0);
-  const topRight = readPixel((ATLAS_TILE_SIZE - 1) * 4);
-  const bottomLeft = readPixel((ATLAS_TILE_SIZE - 1) * ATLAS_TILE_SIZE * 4);
-  const bottomRight = readPixel((ATLAS_TILE_SIZE * ATLAS_TILE_SIZE - 1) * 4);
-  const centerOffset = ((ATLAS_TILE_SIZE >> 1) * ATLAS_TILE_SIZE + (ATLAS_TILE_SIZE >> 1)) * 4;
+  const topRight = readPixel((tileSize - 1) * 4);
+  const bottomLeft = readPixel((tileSize - 1) * tileSize * 4);
+  const bottomRight = readPixel((tileSize * tileSize - 1) * 4);
+  const centerOffset = ((tileSize >> 1) * tileSize + (tileSize >> 1)) * 4;
   const center = readPixel(centerOffset);
   const rgbMin: [number, number, number] = [255, 255, 255];
   const rgbMax: [number, number, number] = [0, 0, 0];
@@ -55,7 +56,7 @@ function getAtlasPixelDiagnostics(pixels: Buffer): {
   let transparentPixels = 0;
   let nonOpaquePixels = 0;
   const alphaHistogram = { zero: 0, low: 0, medium: 0, high: 0, opaque: 0 };
-  const pixelCount = ATLAS_TILE_SIZE * ATLAS_TILE_SIZE;
+  const pixelCount = tileSize * tileSize;
 
   for (let offset = 0; offset < pixels.length; offset += 4) {
     const red = pixels[offset];
@@ -328,7 +329,7 @@ class OsmAndAtlasWorker {
     private readonly labelsOnly = false
   ) {}
 
-  render(longitude: number, latitude: number, zoom: number): Promise<{ pixels: Buffer; geometryMessages: string[]; queueWaitMs: number }> {
+  render(longitude: number, latitude: number, zoom: number, outputSize = ATLAS_TILE_SIZE): Promise<{ pixels: Buffer; geometryMessages: string[]; queueWaitMs: number }> {
     if (this.retired) return Promise.reject(new Error('OsmAnd Atlas helper worker has been replaced.'));
     const generation = this.renderGeneration;
     const queuedAt = Date.now();
@@ -339,9 +340,9 @@ class OsmAndAtlasWorker {
         // MapLibre routinely aborts obsolete tile requests during camera moves.
         // Resolve those queued requests with a transparent frame instead of
         // rejecting the IPC call (Electron logs rejected handlers as errors).
-        return { pixels: Buffer.alloc(TILE_BYTES), geometryMessages: [], queueWaitMs };
+        return { pixels: Buffer.alloc(tileByteLength(outputSize)), geometryMessages: [], queueWaitMs };
       }
-      return this.renderQueued(longitude, latitude, zoom, generation).then(rendered => ({ ...rendered, queueWaitMs }));
+      return this.renderQueued(longitude, latitude, zoom, generation, outputSize).then(rendered => ({ ...rendered, queueWaitMs }));
     });
     this.queue = result.then(() => undefined, () => undefined);
     return result;
@@ -389,19 +390,19 @@ class OsmAndAtlasWorker {
     catch (error) { console.warn('[OsmAnd Atlas] Could not remove helper configuration:', error); }
   }
 
-  private async renderQueued(longitude: number, latitude: number, zoom: number, generation: number): Promise<{ pixels: Buffer; geometryMessages: string[] }> {
+  private async renderQueued(longitude: number, latitude: number, zoom: number, generation: number, outputSize: number): Promise<{ pixels: Buffer; geometryMessages: string[] }> {
     if (this.retired) throw new Error('OsmAnd Atlas helper worker has been replaced.');
-    if (generation !== this.renderGeneration) return { pixels: Buffer.alloc(TILE_BYTES), geometryMessages: [] };
+    if (generation !== this.renderGeneration) return { pixels: Buffer.alloc(tileByteLength(outputSize)), geometryMessages: [] };
     const maxRetries = 2;
     for (let attempt = 0; ; attempt++) {
       try {
         await this.ensureStarted();
-        return await this.renderOnce(longitude, latitude, zoom);
+        return await this.renderOnce(longitude, latitude, zoom, outputSize);
       } catch (error) {
         const message = error instanceof Error ? error.message : String(error);
         if (generation !== this.renderGeneration) {
           await this.shutdown();
-          return { pixels: Buffer.alloc(TILE_BYTES), geometryMessages: [] };
+          return { pixels: Buffer.alloc(tileByteLength(outputSize)), geometryMessages: [] };
         }
         const isTimeout = /timed?\s*out|timeout|did not settle/i.test(message);
         if (!isTimeout || attempt >= maxRetries || this.retired) {
@@ -500,7 +501,7 @@ class OsmAndAtlasWorker {
     });
   }
 
-  private async renderOnce(longitude: number, latitude: number, zoom: number): Promise<{ pixels: Buffer; geometryMessages: string[] }> {
+  private async renderOnce(longitude: number, latitude: number, zoom: number, outputSize: number): Promise<{ pixels: Buffer; geometryMessages: string[] }> {
     const requestId = this.nextRequestId;
     this.nextRequestId = (this.nextRequestId + 1) >>> 0;
     if (this.nextRequestId === 0) this.nextRequestId = 1;
@@ -513,8 +514,8 @@ class OsmAndAtlasWorker {
     const command = {
       type: 'render',
       requestId,
-      width: ATLAS_TILE_SIZE,
-      height: ATLAS_TILE_SIZE,
+      width: outputSize,
+      height: outputSize,
       longitude,
       latitude,
       zoom
@@ -567,8 +568,8 @@ class OsmAndAtlasWorker {
       throw new Error(details ? requestDetails + ' ' + details
         : requestDetails + ' The native helper did not provide an error message; check the helper diagnostics.');
     }
-    if (width !== ATLAS_TILE_SIZE || height !== ATLAS_TILE_SIZE || stride !== ATLAS_TILE_SIZE * 4
-      || pixelFormat !== 1 || payloadSize !== TILE_BYTES) {
+    if (width !== outputSize || height !== outputSize || stride !== outputSize * 4
+      || pixelFormat !== 1 || payloadSize !== tileByteLength(outputSize)) {
       throw new Error('OsmAnd Atlas helper returned unexpected RGBA8 frame dimensions or format.');
     }
     return { pixels: payload, geometryMessages: this.geometryMessages.splice(0) };
@@ -1519,7 +1520,11 @@ export class OsmAndAtlasManager {
 
   @IpcHandler({ name: 'OsmAndAtlas.renderTile' })
   readonly renderTile = async (event: Electron.IpcMainInvokeEvent, z: number, x: number, y: number, requestedDisplayScale?: number, forceRender = false): Promise<OsmAndAtlasTileResult> =>
-    this.renderTileInternal(event, z, x, y, requestedDisplayScale, forceRender, false);
+    this.renderTileInternal(event, z, x, y, requestedDisplayScale, forceRender, false, ATLAS_TILE_SIZE);
+
+  @IpcHandler({ name: 'OsmAndAtlas.renderLargeTile' })
+  readonly renderLargeTile = async (event: Electron.IpcMainInvokeEvent, z: number, x: number, y: number, requestedDisplayScale?: number, forceRender = false): Promise<OsmAndAtlasTileResult> =>
+    this.renderTileInternal(event, z, x, y, requestedDisplayScale, forceRender, false, LARGE_ATLAS_TILE_SIZE);
 
   @IpcHandler({ name: 'OsmAndAtlas.renderLabelsTile' })
   readonly renderLabelsTile = async (event: Electron.IpcMainInvokeEvent, z: number, x: number, y: number, requestedDisplayScale?: number, forceRender = false): Promise<OsmAndAtlasTileResult> =>
@@ -1527,7 +1532,7 @@ export class OsmAndAtlasManager {
 
   private renderTileInternal = async (
     event: Electron.IpcMainInvokeEvent, z: number, x: number, y: number,
-    requestedDisplayScale?: number, forceRender = false, labelsOnly = false
+    requestedDisplayScale?: number, forceRender = false, labelsOnly = false, tileSize = ATLAS_TILE_SIZE
   ): Promise<OsmAndAtlasTileResult> => {
     if (labelsOnly) await this.refreshSelectedObf();
     await this.ensureRenderWorkerPools();
@@ -1544,8 +1549,8 @@ export class OsmAndAtlasManager {
     // An empty active OBF selection is a valid no-data state, not an IPC error.
     if (!this.obfPaths.length) {
       return {
-        width: ATLAS_TILE_SIZE, height: ATLAS_TILE_SIZE, stride: ATLAS_TILE_SIZE * 4,
-        pixels: new Uint8Array(TILE_BYTES), cacheHit: false
+        width: tileSize, height: tileSize, stride: tileSize * 4,
+        pixels: new Uint8Array(tileByteLength(tileSize)), cacheHit: false
       };
     }
 
@@ -1573,11 +1578,11 @@ export class OsmAndAtlasManager {
       .replace(/[^a-zA-Z0-9_-]/g, '_')
       .toLowerCase();
     const cacheFile = join(
-      this.cachePath, labelsOnly ? 'labels-xyz-256-v3' : 'xyz-256', mapCacheKey, densityCacheKey, styleCacheKey,
+      this.cachePath, labelsOnly ? 'labels-xyz-256-v3' : tileSize === LARGE_ATLAS_TILE_SIZE ? 'xyz-1024-v1' : 'xyz-256', mapCacheKey, densityCacheKey, styleCacheKey,
       String(z), String(tileX), tileY + '.png'
     );
 
-    let tilePixels = forceRender ? null : await this.readCachedTile(cacheFile, labelsOnly);
+    let tilePixels = forceRender ? null : await this.readCachedTile(cacheFile, labelsOnly, tileSize);
     let geometryMessages: string[] = [];
     let queueWaitMs: number | undefined;
     const cacheHit = tilePixels !== null;
@@ -1586,7 +1591,7 @@ export class OsmAndAtlasManager {
       // entry, otherwise an in-flight render could overwrite the forced result.
       const previousRender = this.pendingTiles.get(cacheFile);
       if (previousRender) await previousRender.catch(() => undefined);
-      const forcedRender = this.renderAndCacheTile(z, tileX, tileY, cacheFile, labelsOnly);
+      const forcedRender = this.renderAndCacheTile(z, tileX, tileY, cacheFile, labelsOnly, tileSize);
       this.pendingTiles.set(cacheFile, forcedRender);
       try {
         const rendered = await forcedRender;
@@ -1611,7 +1616,7 @@ export class OsmAndAtlasManager {
       queueWaitMs = rendered.queueWaitMs;
     }
 
-    const tilePixelDiagnostics = getAtlasPixelDiagnostics(tilePixels);
+    const tilePixelDiagnostics = getAtlasPixelDiagnostics(tilePixels, tileSize);
     if (tilePixelDiagnostics.uniqueRgbaColors === 1) {
       geometryMessages.push('Atlas returned a uniform tile: uniqueRgbColors=1, rgb=' + tilePixelDiagnostics.rgbMin.join(','));
     }
@@ -1625,14 +1630,14 @@ export class OsmAndAtlasManager {
         zoom: z,
         tileX,
         tileY,
-        width: ATLAS_TILE_SIZE,
-        height: ATLAS_TILE_SIZE,
-        ...getAtlasPixelDiagnostics(tilePixels)
+        width: tileSize,
+        height: tileSize,
+        ...getAtlasPixelDiagnostics(tilePixels, tileSize)
       });
     }
 
     return {
-      width: ATLAS_TILE_SIZE, height: ATLAS_TILE_SIZE, stride: ATLAS_TILE_SIZE * 4,
+      width: tileSize, height: tileSize, stride: tileSize * 4,
       pixels: new Uint8Array(tilePixels), cacheHit,
       ...(queueWaitMs !== undefined ? { queueWaitMs } : {}),
       diagnostics: {
@@ -1659,7 +1664,7 @@ export class OsmAndAtlasManager {
     await Promise.all(this.hillshadeWorkers.map(worker => worker.shutdown()));
   };
 
-  private async renderAndCacheTile(z: number, tileX: number, tileY: number, cacheFile: string, labelsOnly = false): Promise<{ pixels: Buffer; geometryMessages: string[]; queueWaitMs: number }> {
+  private async renderAndCacheTile(z: number, tileX: number, tileY: number, cacheFile: string, labelsOnly = false, tileSize = ATLAS_TILE_SIZE): Promise<{ pixels: Buffer; geometryMessages: string[]; queueWaitMs: number }> {
     // Render the centre of this exact XYZ tile; no 2x2 grouping or zoom shift.
     const longitude = (tileX + 0.5) / (2 ** z) * 360 - 180;
     const mercatorY = Math.PI * (1 - 2 * (tileY + 0.5) / (2 ** z));
@@ -1669,9 +1674,9 @@ export class OsmAndAtlasManager {
     if (!renderWorkers.length) throw new Error(labelsOnly ? 'OsmAnd Labels worker pool is not initialized.' : 'OsmAnd Atlas worker pool is not initialized.');
     const worker = renderWorkers[workerIndex % renderWorkers.length];
     // The native helper renders one 256px XYZ tile at the same zoom.
-    const rendered = await worker.render(longitude, latitude, z);
+    const rendered = await worker.render(longitude, latitude, z, tileSize);
     const pixels = rendered.pixels;
-    const pixelDiagnostics = getAtlasPixelDiagnostics(pixels);
+    const pixelDiagnostics = getAtlasPixelDiagnostics(pixels, tileSize);
     if (!labelsOnly && pixelDiagnostics.uniqueRgbaColors === 1) {
       console.info('[OsmAnd Atlas] Uniform tile not cached', {
         zoom: z, tileX, tileY,
@@ -1695,8 +1700,8 @@ export class OsmAndAtlasManager {
       bgra[i + 3] = pixels[i + 3];
     }
     const png = nativeImage.createFromBitmap(bgra, {
-      width: ATLAS_TILE_SIZE,
-      height: ATLAS_TILE_SIZE,
+      width: tileSize,
+      height: tileSize,
       scaleFactor: 1
     }).toPNG();
     const temporaryPath = cacheFile + '.' + process.pid + '.' + (++this.temporaryFileId) + '.tmp';
@@ -1710,24 +1715,24 @@ export class OsmAndAtlasManager {
     return rendered;
   }
 
-  private async readCachedTile(path: string, allowUniform = false): Promise<Buffer | null> {
+  private async readCachedTile(path: string, allowUniform = false, tileSize = ATLAS_TILE_SIZE): Promise<Buffer | null> {
     if (!existsSync(path)) return null;
     try {
       const image = nativeImage.createFromBuffer(await readFile(path));
       const size = image.getSize();
-      if (size.width !== ATLAS_TILE_SIZE || size.height !== ATLAS_TILE_SIZE) {
+      if (size.width !== tileSize || size.height !== tileSize) {
         throw new Error('Cached OsmAnd Atlas tile dimensions are invalid.');
       }
       const bgra = image.toBitmap();
-      if (bgra.length !== TILE_BYTES) throw new Error('Cached OsmAnd Atlas tile pixel data is invalid.');
-      const rgba = Buffer.allocUnsafe(TILE_BYTES);
+      if (bgra.length !== tileByteLength(tileSize)) throw new Error('Cached OsmAnd Atlas tile pixel data is invalid.');
+      const rgba = Buffer.allocUnsafe(tileByteLength(tileSize));
       for (let i = 0; i < bgra.length; i += 4) {
         rgba[i] = bgra[i + 2];
         rgba[i + 1] = bgra[i + 1];
         rgba[i + 2] = bgra[i];
         rgba[i + 3] = bgra[i + 3];
       }
-      if (!allowUniform && getAtlasPixelDiagnostics(rgba).uniqueRgbaColors === 1) {
+      if (!allowUniform && getAtlasPixelDiagnostics(rgba, tileSize).uniqueRgbaColors === 1) {
         await unlink(path).catch(() => undefined);
         console.info('[OsmAnd Atlas] Removed uniform tile from disk cache:', path);
         return null;
