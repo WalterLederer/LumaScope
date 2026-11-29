@@ -1249,6 +1249,8 @@ export class ImageView {
 
   protected readonly onGalleryActiveSelectionChanged = (path: string | null): void => {
     this.galleryActiveSelectionPath.set(path);
+    const titlePath = path ?? this.selectedImageSignal()?.path ?? this.gallerySelectedLocation() ?? '';
+    this.processManager.setWindowTitle(this.makeWindowTitle(titlePath)).catch(() => undefined);
   };
 
   protected readonly onGalleryImageOpened = (): void => {
@@ -2798,7 +2800,7 @@ export class ImageView {
     }
 
     this.selectedImage$.pipe(take(1)).subscribe(image => {
-      this.processManager.setWindowTitle(this.makeWindowTitle(image?.path)).catch(() => undefined);
+      this.processManager.setWindowTitle(this.makeWindowTitle(this.activeImageSidebarTab() === 'gallery' ? (this.galleryActiveSelectionPath() ?? image?.path ?? this.gallerySelectedLocation() ?? '') : (image?.path ?? ''))).catch(() => undefined);
     });
 
     this.configuration.config()
@@ -2848,7 +2850,7 @@ export class ImageView {
         if (image && this.sidebarSectionExpanded('database')) void this.loadPhotoDatabaseRecord();
         if (image) void this.refreshSourceFileCount(image.path);
         this.traceDebugSwitching(`selected ${image?.path?.split(/[\\/]/).pop() ?? 'none'}`);
-        this.processManager.setWindowTitle(this.makeWindowTitle(image?.path)).catch(() => undefined);
+        this.processManager.setWindowTitle(this.makeWindowTitle(this.activeImageSidebarTab() === 'gallery' ? (this.galleryActiveSelectionPath() ?? image?.path ?? this.gallerySelectedLocation() ?? '') : (image?.path ?? ''))).catch(() => undefined);
         if (this.debugImageSwitching()) {
           this.debugSwitchingPhase.set(`navigation: selected=${image?.path ?? 'none'} · animation=disabled`);
         }
@@ -4233,7 +4235,7 @@ export class ImageView {
 
   /* Misc */
   private readonly makeWindowTitle = (imagePath?: string): string => {
-    return imagePath ?? '';
+    return imagePath?.split(/[\\/]/).filter(Boolean).pop() ?? '';
   };
 
   private readonly calculateWheelZoom = (deltaY: number, currentZoom: number, zoomStep: number): number => {
