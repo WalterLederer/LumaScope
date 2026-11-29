@@ -1678,7 +1678,7 @@ export class OsmAndAtlasManager {
     const workerIndex = labelsOnly ? this.nextLabelWorker++ : this.nextWorker++;
     if (!renderWorkers.length) throw new Error(labelsOnly ? 'OsmAnd Labels worker pool is not initialized.' : 'OsmAnd Atlas worker pool is not initialized.');
     const worker = renderWorkers[workerIndex % renderWorkers.length];
-    // The native helper renders one 256px XYZ tile at the same zoom.
+    // The native helper uses outputSize to derive the pixel zoom compensation.
     const rendered = await worker.render(longitude, latitude, z, tileSize);
     const pixels = rendered.pixels;
     const pixelDiagnostics = getAtlasPixelDiagnostics(pixels, tileSize);
