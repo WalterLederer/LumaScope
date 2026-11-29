@@ -13,7 +13,7 @@ import {
   TreeLoadRequest,
   TreeNode,
   VerticalStackComponent, ButtonTooltipDirective} from '@light-matter/ui';
-import { defaultThumbnailSize, Desktop, FileInfo, SortDirection, SortType, ThumbnailSize } from 'internal-api';
+import { defaultThumbnailSize, Desktop, FileInfo, SortDirection, SortType } from 'internal-api';
 import { combineLatest, map, shareReplay, switchMap, take } from 'rxjs';
 import { ImageGridComponent } from '../../../gallery/components/image-grid/image-grid.component';
 import { GalleryLocations } from '../../../gallery/services/gallery-locations/gallery-locations';
@@ -288,8 +288,6 @@ export class GalleryPage {
   protected readonly onSortByChange = (value: SortType) => this.galleryState.changeSorting({ sortBy: value });
 
   protected readonly onSortDirChange = (value: SortDirection) => this.galleryState.changeSorting({ sortDir: value });
-
-  protected readonly onThumbSizeChange = (value: ThumbnailSize) => this.galleryState.changeThumbnailSize(value);
 
   protected readonly onTreeAction = (node: TreeNode<string>): void => {
     if (node.id === '') void this.onAddLocation();
