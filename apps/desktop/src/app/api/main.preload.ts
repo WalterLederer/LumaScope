@@ -165,6 +165,7 @@ const api: Desktop = {
     getPhotoLocationsInBounds: (bounds: { west: number; south: number; east: number; north: number }, databaseKey: string) => ipcRenderer.invoke('CacheManager.getPhotoLocationsInBounds', bounds, databaseKey),
     checkPhotoDatabaseCoverage: (directory: string, recursive = false) => ipcRenderer.invoke('CacheManager.checkPhotoDatabaseCoverage', directory, recursive),
     getPhotoDatabaseRecord: (sourceName: string) => ipcRenderer.invoke('CacheManager.getPhotoDatabaseRecord', sourceName),
+    getPhotoDimensions: (sourceName: string) => ipcRenderer.invoke('CacheManager.getPhotoDimensions', sourceName),
     getMissingPhotoFileNames: (directory: string, fileNames: string[]) => ipcRenderer.invoke('CacheManager.getMissingPhotoFileNames', directory, fileNames),
     registerMissingPhotoRecord: (sourceName: string, fileSize: number, modifiedAt: number) => ipcRenderer.invoke('CacheManager.registerMissingPhotoRecord', sourceName, fileSize, modifiedAt),
     updatePhotoMetadata: (sourceName: string, isHdr: boolean, gps: import('internal-api').DesktopCacheManager['updatePhotoMetadata'] extends (sourceName: string, isHdr: boolean, gps: infer T) => Promise<void> ? T : never) => ipcRenderer.invoke('CacheManager.updatePhotoMetadata', sourceName, isHdr, gps),
