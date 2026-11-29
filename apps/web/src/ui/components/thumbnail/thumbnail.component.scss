@@ -29,6 +29,9 @@
   height: 100%;
   min-width: 0;
   overflow: hidden;
+  /* Neutral letterbox background for images that do not fill the thumbnail
+     aspect ratio. Keep object-fit: contain so the complete image stays visible. */
+  background-color: #303030;
 }
 
 /* Ultra HDR JPEG gain maps need unrestricted dynamic-range presentation.
