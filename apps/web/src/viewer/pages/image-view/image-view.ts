@@ -1246,7 +1246,7 @@ export class ImageView {
       }).catch(error => this.currentImageCacheStatus.set(`Could not read cache status: ${error instanceof Error ? error.message : String(error)}`));
     });
   };
-  private readonly galleryActiveSelectionPath = signal<string | null>(null);
+  protected readonly galleryActiveSelectionPath = signal<string | null>(null);
   protected readonly gallerySelectedDimensions = signal<ImageDimensions>({ width: 0, height: 0 });
   protected readonly gallerySelectedPosition = signal(0);
 
