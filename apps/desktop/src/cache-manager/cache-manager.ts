@@ -1536,6 +1536,9 @@ export class CacheManager {
         latitude: sourceMatches ? row?.latitude ?? null : null,
         longitude: sourceMatches ? row?.longitude ?? null : null,
         gpsTimestamp: sourceMatches ? row?.gps_timestamp ?? null : null,
+        width: sourceMatches ? row?.width ?? null : null,
+        height: sourceMatches ? row?.height ?? null : null,
+        isHdr: sourceMatches && row ? row.is_hdr === 1 : null,
         verification
       };
     }));
