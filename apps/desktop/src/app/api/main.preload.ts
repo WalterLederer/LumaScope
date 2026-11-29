@@ -241,6 +241,7 @@ const api: Desktop = {
     renderLargeTile: (z: number, x: number, y: number, displayScale?: number, forceRender?: boolean) => ipcRenderer.invoke('OsmAndAtlas.renderLargeTile', z, x, y, displayScale, forceRender),
     renderLabelsTile: (z: number, x: number, y: number, displayScale?: number, forceRender?: boolean) => ipcRenderer.invoke('OsmAndAtlas.renderLabelsTile', z, x, y, displayScale, forceRender),
     setActiveObfMaps: (paths: string[]) => ipcRenderer.invoke('OsmAndAtlas.setActiveObfMaps', paths),
+    cancelPendingRendering: () => ipcRenderer.invoke('OsmAndAtlas.cancelPendingRendering'),
     cancelRendering: () => ipcRenderer.invoke('OsmAndAtlas.cancelRendering'),
     shutdown: () => ipcRenderer.invoke('OsmAndAtlas.shutdown')
   },
