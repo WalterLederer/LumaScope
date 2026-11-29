@@ -485,7 +485,6 @@ export class ImagesComponent {
   readonly detailProgressByPath = computed(() => {
     const images = this.images() ?? [];
     const statuses = this.cacheStatuses();
-    const metadata = this.metadata();
     const ranges = this.detailValueRanges();
     const percentage = (value: number | null | undefined, range: readonly [number, number] | null): number | null => {
       if (typeof value !== 'number' || !Number.isFinite(value) || !range) return null;
