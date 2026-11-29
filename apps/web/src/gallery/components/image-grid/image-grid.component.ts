@@ -629,7 +629,6 @@ export class ImageGridComponent {
           }
 
           const globalIndex = this.galleryWindowStart() + localIndex;
-          const groupedLayout = viewport.querySelector<HTMLElement>('.groups-container');
           if (mode !== 'details' && mode !== 'details-no-thumbnails') {
             // Resolve the selected item from the rendered DOM in both thumbnail
             // and tile layouts. This also handles grouped and ungrouped grids
