@@ -1,768 +1,2053 @@
 import { CdkMenu, CdkMenuItem, CdkMenuTrigger } from '@angular/cdk/menu';
-import { DOCUMENT } from '@angular/common';
-import { ChangeDetectionStrategy, Component, computed, DestroyRef, effect, ElementRef, inject, input, output, signal, viewChild } from '@angular/core';
-import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
-import { FormControl, ReactiveFormsModule } from '@angular/forms';
-import { distinctUntilChanged, fromEvent, map } from 'rxjs';
 import {
-  ActionButtonComponent,
-  IconComponent,
-  PopupMenuComponent,
-  SliderComponent,
-  StopPropagation,
-  TextComponent,
-  TitleComponent,
-  ToolbarComponent, ButtonTooltipDirective} from '@light-matter/ui';
-import { CacheDirectoryStats, ExifTags, formatOsDateTime as formatSystemDateTime } from 'internal-api';
+  afterNextRender,
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  DestroyRef,
+  effect,
+  ElementRef,
+  inject,
+  input,
+  Injector,
+  HostListener,
+  output,
+  signal
+} from '@angular/core';
+import { TextComponent, TitleComponent, ButtonTooltipDirective} from '@light-matter/ui';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { BackgroundReverseGeocodingStatus, CacheDirectoryStats, CacheImageStatus, supportedFileExtensions, formatOsDateTime } from 'internal-api';
+import { FileSystem } from '../../../ipc/file-system';
+import { CacheManager } from '../../../ipc/cache-manager';
+import { ExifService } from '../../../ipc/exif';
+import { GalleryCacheBuild } from '../../services/gallery-cache-build/gallery-cache-build';
+import { GalleryState } from '../../services/gallery-state/gallery-state';
+import { Configuration } from '../../../system/services/configuration/configuration';
+import { imageDynamicRange } from '../../../viewer/utils/image-dynamic-range';
 import {
-  allSortDirections,
   allSortTypes,
-  allThumbnailSizes,
   defaultThumbnailSize,
   FileInfo,
-  SortDirection,
   SortType,
+  thumbnailDimensions,
   ThumbnailSize
 } from 'internal-api';
-import { ImagesComponent } from '../images/images.component';
-import { ExifService } from '../../../ipc/exif';
-import { CacheManager } from '../../../ipc/cache-manager';
-import { ProcessManager } from '../../../ipc/process-manager';
-import { GalleryCacheBuild } from '../../services/gallery-cache-build/gallery-cache-build';
-import { imageDynamicRange } from '../../../viewer/utils/image-dynamic-range';
-import { GalleryViewMode } from '../images/images.component.types';
-import { GalleryState } from '../../services/gallery-state/gallery-state';
-import { formatNumber } from '../../../ui/utils/format-number';
+import { ThumbnailComponent } from '../../../ui/components/thumbnail/thumbnail.component';
+import { TimelineIndicatorsComponent } from '../timeline-indicators/timeline-indicators.component';
+import { imageUrl, thumbUrl } from '../../../viewer/utils/image-url';
+import { formatDecimalNumber, formatNumber } from '../../../ui/utils/format-number';
+import { GalleryViewMode, groupImagesByYearAndMonth, YearGroup } from './images.component.types';
+
+type DetailSortColumn = 'name' | 'date' | 'gpsDate' | 'size' | 'suffix' | 'gps' | 'location' | 'path';
+
+type DetailTableColorKey = 'date' | 'gpsDate' | 'dimensions' | 'size' | 'selectedRow' | 'oddRow' | 'evenRow' | 'filteredRow';
+interface DetailTablePreferences {
+  date: string;
+  gpsDate: string;
+  dimensions: string;
+  size: string;
+  selectedRow: string;
+  oddRow: string;
+  evenRow: string;
+  filteredRow: string;
+  alternateRows: boolean;
+  dateProgressEnabled: boolean;
+  gpsDateProgressEnabled: boolean;
+  dimensionsProgressEnabled: boolean;
+  sizeProgressEnabled: boolean;
+  progressTransparency: number;
+  rowVerticalGap: number;
+}
+const defaultDetailTablePreferences: DetailTablePreferences = {
+  date: '#d18b24',
+  gpsDate: '#287fc4',
+  dimensions: '#16a085',
+  size: '#8e63ce',
+  selectedRow: '#d18b24',
+  oddRow: '#ffffff',
+  evenRow: '#f5f5f5',
+  filteredRow: '#e8f1fb',
+  alternateRows: true,
+  dateProgressEnabled: true,
+  gpsDateProgressEnabled: true,
+  dimensionsProgressEnabled: true,
+  sizeProgressEnabled: true,
+  progressTransparency: 78,
+  rowVerticalGap: 0
+};
 
 @Component({
-  selector: 'app-image-grid',
+  selector: 'app-images',
   imports: [
-    ImagesComponent,
-    ToolbarComponent,
+    ThumbnailComponent,
     TitleComponent,
-    ActionButtonComponent,
-    IconComponent,
-    StopPropagation,
-    CdkMenuTrigger,
     CdkMenu,
     CdkMenuItem,
-    PopupMenuComponent,
-    TextComponent,
-    SliderComponent,
-    ReactiveFormsModule,
+    CdkMenuTrigger,
+    TimelineIndicatorsComponent,
+    TextComponent ,
     ButtonTooltipDirective
   ],
-  templateUrl: './image-grid.component.html',
-  styleUrl: './image-grid.component.scss',
-  changeDetection: ChangeDetectionStrategy.OnPush
+  templateUrl: './images.component.html',
+  styleUrl: './images.component.scss',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  host: {
+    'tabindex': '0',
+    '[style.--thumb-width.px]': 'dimensions().width',
+    '[style.--thumb-height.px]': 'dimensions().height',
+    '[style.--detail-thumb-width.px]': 'detailThumbnailWidth()',
+    '[style.--detail-thumb-height.px]': 'detailThumbnailHeight()',
+    '[style.--detail-row-height.px]': 'detailVirtualRowHeight()',
+    '[style.--detail-row-content-height.px]': 'detailVirtualRowContentHeight()',
+    '[style.--detail-row-gap.px]': 'detailPreferenceValues().rowVerticalGap',
+    '[style.--detail-date-progress-color]': 'detailPreferenceValues().date',
+    '[style.--detail-gps-date-progress-color]': 'detailPreferenceValues().gpsDate',
+    '[style.--detail-dimensions-progress-color]': 'detailPreferenceValues().dimensions',
+    '[style.--detail-size-progress-color]': 'detailPreferenceValues().size',
+    '[style.--detail-selected-row-color]': 'detailPreferenceValues().selectedRow',
+    '[style.--detail-odd-row-color]': 'detailPreferenceValues().oddRow',
+    '[style.--detail-even-row-color]': 'detailPreferenceValues().evenRow',
+    '[style.--detail-filtered-row-color]': 'detailPreferenceValues().filteredRow',
+    '[class.detail-filter-active]': 'nameFilterActive()',
+    '[style.--detail-progress-opacity]': '(100 - detailPreferenceValues().progressTransparency) + "%"',
+    '[class.detail-alternate-rows]': 'detailPreferenceValues().alternateRows',
+    '[class.detail-progress-date-disabled]': '!detailPreferenceValues().dateProgressEnabled',
+    '[class.detail-progress-gps-date-disabled]': '!detailPreferenceValues().gpsDateProgressEnabled',
+    '[class.detail-progress-dimensions-disabled]': '!detailPreferenceValues().dimensionsProgressEnabled',
+    '[class.detail-progress-size-disabled]': '!detailPreferenceValues().sizeProgressEnabled'
+  }
 })
-export class ImageGridComponent {
+export class ImagesComponent {
+  readonly formatNumber = formatNumber;
+  private readonly elementRef = inject(ElementRef);
+  private readonly injector = inject(Injector);
+  private readonly destroyRef = inject(DestroyRef);
+  private readonly fileSystem = inject(FileSystem);
+  private readonly cacheManager = inject(CacheManager);
+  private readonly exif = inject(ExifService);
+  private readonly galleryCacheBuild = inject(GalleryCacheBuild);
+  private readonly galleryState = inject(GalleryState);
+  private readonly configuration = inject(Configuration);
+  readonly appConfig = toSignal(this.configuration.config(), { initialValue: null });
+  readonly detailPreferenceDraft = signal<DetailTablePreferences>({ ...defaultDetailTablePreferences });
+  readonly detailPreferencesOpen = signal(false);
+  readonly detailPreferenceSections = signal<Record<string, boolean>>({ favorites: true, fontSize: true, indicators: true, backgrounds: true });
+  readonly detailPreferenceFavorites = signal<Array<{ name: string; settings: DetailTablePreferences }>>([]);
+  private readonly defaultDetailPreferenceFavorite = {
+    name: 'Default',
+    settings: { ...defaultDetailTablePreferences }
+  };
+  readonly detailPreferenceFavoriteName = signal('');
+  readonly detailPreferenceFavoriteSelection = signal('');
+  readonly detailPreferenceValues = computed<DetailTablePreferences>(() => {
+    const preferences = this.appConfig()?.preferences;
+    return {
+      date: preferences?.galleryDetailDateProgressColor ?? defaultDetailTablePreferences.date,
+      gpsDate: preferences?.galleryDetailGpsDateProgressColor ?? defaultDetailTablePreferences.gpsDate,
+      dimensions: preferences?.galleryDetailDimensionsProgressColor ?? defaultDetailTablePreferences.dimensions,
+      size: preferences?.galleryDetailSizeProgressColor ?? defaultDetailTablePreferences.size,
+      selectedRow: preferences?.galleryDetailSelectedRowColor ?? defaultDetailTablePreferences.selectedRow,
+      oddRow: preferences?.galleryDetailOddRowColor ?? defaultDetailTablePreferences.oddRow,
+      evenRow: preferences?.galleryDetailEvenRowColor ?? defaultDetailTablePreferences.evenRow,
+      filteredRow: preferences?.galleryDetailFilteredRowColor ?? defaultDetailTablePreferences.filteredRow,
+      alternateRows: preferences?.galleryDetailAlternateRowColors ?? defaultDetailTablePreferences.alternateRows,
+      dateProgressEnabled: preferences?.galleryDetailDateProgressEnabled ?? defaultDetailTablePreferences.dateProgressEnabled,
+      gpsDateProgressEnabled: preferences?.galleryDetailGpsDateProgressEnabled ?? defaultDetailTablePreferences.gpsDateProgressEnabled,
+      dimensionsProgressEnabled: preferences?.galleryDetailDimensionsProgressEnabled ?? defaultDetailTablePreferences.dimensionsProgressEnabled,
+      sizeProgressEnabled: preferences?.galleryDetailSizeProgressEnabled ?? defaultDetailTablePreferences.sizeProgressEnabled,
+      progressTransparency: preferences?.galleryDetailProgressTransparency ?? defaultDetailTablePreferences.progressTransparency,
+      rowVerticalGap: Math.max(0, Math.min(24, preferences?.galleryDetailRowVerticalGap ?? defaultDetailTablePreferences.rowVerticalGap))
+    };
+  });
+
+  private cacheStatusRequest = 0;
+  private cacheAbortController: AbortController | null = null;
+  private readonly cacheStatusPathRequests = new Map<string, number>();
+  private keyboardNavigationRequest = 0;
+  readonly cacheStatuses = signal<Map<string, CacheImageStatus>>(new Map());
+  readonly cacheStatusLoading = signal(false);
+  readonly cacheRunActive = signal(false);
+  readonly cacheRunProgress = signal({ completed: 0, total: 0 });
+  readonly cacheRunCurrentOperation = signal('');
+  readonly cacheFolderActionActive = computed(() => this.cacheRunActive() || this.galleryCacheBuild.cacheRunActive());
+  readonly cacheFolderActionProgress = computed(() =>
+    this.cacheRunActive() ? this.cacheRunProgress() : this.galleryCacheBuild.cacheRunProgress()
+  );
+  readonly stopCacheFolderAction = (): void => this.galleryCacheBuild.cancelCacheBuild();
+  private readonly cacheWorkerOperations = new Map<number, string>();
+  private readonly setCacheWorkerOperation = (workerId: number, operation: string | null): void => {
+    if (operation) this.cacheWorkerOperations.set(workerId, operation);
+    else this.cacheWorkerOperations.delete(workerId);
+    const currentOperations = [...this.cacheWorkerOperations.values()];
+    const previousOutput = this.cacheRunCurrentOperation();
+    const retainedErrors = previousOutput.split('\\n').filter(line => line.includes('] ERROR:'));
+    this.cacheRunCurrentOperation.set([...currentOperations, ...retainedErrors].join('\\n'));
+  };
+  private readonly manualRefresh = signal(0);
+  readonly thumbnailRefreshToken = computed(() => this.cacheManager.cacheRevision() + this.manualRefresh());
+  readonly folderRefreshRequested = output<string>();
+  readonly refreshGallery = async (): Promise<void> => {
+    const folder = this.folderPath();
+    this.manualRefresh.update(value => value + 1);
+    if (folder) this.folderRefreshRequested.emit(folder);
+    this.cacheUpdated.emit('');
+  };
+
+  readonly refreshCurrentDirectory = async (): Promise<void> => {
+    const folder = this.folderPath()?.trim();
+    if (!folder || this.cacheRunActive() || this.galleryCacheBuild.cacheRunActive()) return;
+
+    const controller = new AbortController();
+    this.cacheAbortController = controller;
+    this.cacheRunActive.set(true);
+    this.cacheRunProgress.set({ completed: 0, total: 0 });
+    this.cacheRunCurrentOperation.set('Reading the current directory and checking missing GPS database values…');
+
+    try {
+      const images: FileInfo[] = [];
+      let databaseScanComplete = true;
+      if (this.galleryState.dataSourceValue() === 'database') {
+        const scan = await this.cacheManager.scanGalleryDirectory(folder, false);
+        if (controller.signal.aborted) return;
+        databaseScanComplete = scan.complete;
+
+        for (let offset = 0; offset < scan.files && !controller.signal.aborted; offset += 500) {
+          const page = await this.cacheManager.getGalleryFilesPage(
+            folder, false, this.includeUnsupportedFiles(), 'name', 'asc', offset, 500, '', 'ImagesComponent.refreshCurrentDirectory'
+          );
+          images.push(...page.files.filter(file =>
+            supportedFileExtensions.includes(file.ext.toLowerCase().replace(/^\./, ''))
+          ));
+          this.cacheRunProgress.set({ completed: Math.min(scan.files, offset + page.files.length), total: scan.files });
+          if (page.files.length < 500) break;
+        }
+      } else {
+        this.cacheRunCurrentOperation.set('Reading the current directory from the file system…');
+        const response = await this.fileSystem.readImages(folder, 'name', 'asc', this.includeUnsupportedFiles(), false);
+        if (!response.success) throw new Error(response.errorMessage || `Could not read folder: ${folder}`);
+        images.push(...response.data.filter(file =>
+          supportedFileExtensions.includes(file.ext.toLowerCase().replace(/^\./, ''))
+        ));
+        this.cacheRunProgress.set({ completed: response.data.length, total: response.data.length });
+      }
+      if (controller.signal.aborted) return;
+
+      let missingGpsImages: FileInfo[] = [];
+      for (let offset = 0; offset < images.length && !controller.signal.aborted; offset += 500) {
+        const batch = images.slice(offset, offset + 500);
+        const statuses = await this.cacheManager.getImageCacheStatuses(
+          batch.map(image => image.path),
+          false,
+          batch.map(image => ({
+            path: image.path,
+            size: image.size,
+            modifiedAt: image.modifiedAt ?? image.createdAt
+          }))
+        );
+        const statusByPath = new Map(statuses.map(status => [status.sourceName, status]));
+        missingGpsImages.push(...batch.filter(image => {
+          const status = statusByPath.get(image.path);
+          return !status || (
+            status.latitude === null && status.longitude === null && status.gpsTimestamp === null
+          );
+        }));
+      }
+
+      this.cacheRunProgress.set({ completed: 0, total: missingGpsImages.length });
+      this.cacheRunCurrentOperation.set(
+        missingGpsImages.length > 0
+          ? `Adding missing GPS metadata for ${formatNumber(missingGpsImages.length)} files…`
+          : 'No missing GPS coordinates found in the current directory.'
+      );
+
+      let nextIndex = 0;
+      const gpsWorker = async (): Promise<void> => {
+        while (nextIndex < missingGpsImages.length && !controller.signal.aborted) {
+          const image = missingGpsImages[nextIndex++];
+          const result = await this.exif.refreshGpsMetadata(image.path);
+          if (!result.success) {
+            console.warn('Could not supplement missing gallery GPS metadata:', image.path, result.errorMessage);
+          }
+          this.cacheRunProgress.update(progress => ({
+            ...progress,
+            completed: Math.min(progress.total, progress.completed + 1)
+          }));
+        }
+      };
+      await Promise.all(Array.from({ length: Math.min(8, missingGpsImages.length) }, () => gpsWorker()));
+
+      if (this.galleryState.dataSourceValue() === 'filesystem') {
+        // Reload the visible listing from the file system, matching the selected Browse source.
+        this.galleryState.navigateTo(folder, false, true).subscribe();
+      } else if (!databaseScanComplete) {
+        console.warn('Current gallery directory scan was incomplete; stale database records were preserved:', folder);
+      }
+    } catch (error) {
+      this.cacheRunCurrentOperation.set(`Directory refresh failed: ${error instanceof Error ? error.message : String(error)}`);
+      console.error('Failed to refresh current gallery directory', folder, error);
+    } finally {
+      if (this.cacheAbortController === controller) this.cacheAbortController = null;
+      this.cacheRunActive.set(false);
+      this.manualRefresh.update(value => value + 1);
+      this.cacheUpdated.emit('');
+    }
+  };
+  private observer: IntersectionObserver | null = null;
+  readonly locationDisplayNames = signal<Map<string, string>>(new Map());
+  readonly reverseGeocodingStatus = signal<BackgroundReverseGeocodingStatus>({
+    total: 0, resolved: 0, pending: 0, inProgress: 0, errors: 0,
+    status: 'idle', paused: false, currentFilePath: null, currentDisplayName: null
+  });
+
   /* Inputs */
   readonly images = input.required<FileInfo[] | null>();
-
+  readonly nameFilter = input('');
+  readonly nameFilterActive = input(false);
+  readonly nameFilterChanged = output<string>();
+  readonly nameFilterActiveChanged = output<boolean>();
+  readonly detailFontSize = input(12);
+  readonly detailFontSizeChanged = output<number>();
   readonly selectedImagePath = input<string | null>(null);
-
-  readonly selectedLocation = input.required<string | null>();
-
-  readonly hoveredFolderPath = input<string | null>(null);
-  readonly alwaysShowStatusBar = input(false);
-
+  readonly selectedImagePathChanged = output<string | null>();
+  readonly cacheStats = input<CacheDirectoryStats>({ total: 0, thumbnails: 0, fullSizeConversions: 0, fullSizeConversionTotal: 0, gps: 0, hdr: 0, location: 0, thumbnailPaths: [], fullSizePaths: [] });
+  readonly cacheStatsLoaded = input(false);
+  readonly folderPath = input<string | null>(null);
+  readonly includeUnsupportedFiles = input(false);
+  readonly includeFilesRecursive = input(false);
+  readonly loading = input(false);
   readonly sortBy = input<SortType>(allSortTypes[0]);
-
-  readonly sortDirection = input<SortDirection>(allSortDirections[0]);
-
   readonly thumbSize = input<ThumbnailSize>(defaultThumbnailSize);
+  readonly viewMode = input<GalleryViewMode>('thumbnails');
+  readonly sortDirection = input<'asc' | 'desc'>('desc');
+  readonly detailScrollTop = input(0);
+  readonly detailViewportHeight = input(1200);
+  readonly detailHeaderHeight = input(0);
+  readonly detailTableTop = input(0);
+  readonly windowStart = input(0);
+  readonly totalFileCount = input(0);
+  readonly totalFileCountKnown = input(false);
+  readonly unfilteredFileCount = input<number | null>(null);
+  readonly nameFilterCountLabel = computed(() => {
+    const filteredCount = this.totalFileCountKnown() ? formatNumber(this.totalFileCount()) : '?';
+    const allCount = this.unfilteredFileCount() === null ? '?' : formatNumber(this.unfilteredFileCount()!);
+    return `${filteredCount} / ${allCount}`;
+  });
+  readonly thumbnailColumns = input(1);
+  readonly thumbnailRowHeight = input(160);
 
-  private readonly document = inject(DOCUMENT);
+  readonly activeDetailSortColumn = computed<DetailSortColumn>(() => this.sortBy() as DetailSortColumn);
+  readonly activeDetailSortDirection = computed<'asc' | 'desc'>(() => this.sortDirection());
+  readonly sortedDetailImages = computed(() => this.images() ?? []);
+  readonly sortByChanged = output<SortType>();
+  readonly sortDirChanged = output<'asc' | 'desc'>();
 
-  private readonly readStoredViewMode = (): GalleryViewMode => {
-    try {
-      const stored = this.document.defaultView?.localStorage.getItem('galleryViewMode');
-      return stored === 'tiles' || stored === 'details' || stored === 'details-no-thumbnails' ? stored : 'thumbnails';
-    } catch { return 'thumbnails'; }
+  protected readonly sortDetailBy = (column: DetailSortColumn): void => {
+    const nextDirection = this.activeDetailSortColumn() === column
+      ? this.activeDetailSortDirection() === 'asc' ? 'desc' : 'asc'
+      : 'asc';
+    this.sortByChanged.emit(column as SortType);
+    this.sortDirChanged.emit(nextDirection);
   };
 
-  private readonly readStoredDetailFontSize = (): number => {
-    try {
-      const stored = Number(this.document.defaultView?.localStorage.getItem('galleryDetailFontSize'));
-      return Number.isFinite(stored) && stored >= 10 && stored <= 24 ? Math.round(stored) : 12;
-    } catch { return 12; }
-  };
+  protected readonly detailSortIndicator = (column: DetailSortColumn): string =>
+    this.activeDetailSortColumn() !== column ? '↕' : this.activeDetailSortDirection() === 'asc' ? '▲' : '▼';
 
-  readonly formatNumber = formatNumber;
-  readonly viewMode = signal<GalleryViewMode>(this.readStoredViewMode());
-  readonly detailScrollTop = signal(0);
-  readonly detailViewportHeight = signal(1200);
-  readonly detailHeaderHeight = signal(0);
-  readonly thumbnailColumns = signal(1);
-  readonly thumbnailRowHeight = signal(160);
-  private thumbnailGeometryInitialized = false;
+  protected readonly detailSortAriaSort = (column: DetailSortColumn): 'ascending' | 'descending' | 'none' =>
+    this.activeDetailSortColumn() !== column ? 'none' : this.activeDetailSortDirection() === 'asc' ? 'ascending' : 'descending';
 
-  private readonly updateThumbnailGridGeometry = (viewport: HTMLElement): void => {
-    const grid = viewport.querySelector<HTMLElement>('.images');
-    const tiles = Array.from(viewport.querySelectorAll<HTMLElement>('.images > app-thumbnail'));
-    const first = tiles[0];
-    if (!first) return;
-    // offsetTop is relative to each tile's offsetParent and becomes unreliable
-    // when the gallery is grouped by date/month. Use viewport coordinates so
-    // tiles in the same visual row are counted together across all groups.
-    const firstTop = first.getBoundingClientRect().top;
-    const sameRowTolerance = 1;
-    // Measure within the first flex container only. Group headers and gaps
-    // between month containers must not be mistaken for a thumbnail row.
-    const firstContainerItems = Array.from(
-      first.parentElement?.querySelectorAll<HTMLElement>(':scope > app-thumbnail, :scope > .gallery-window-leading-spacer') ?? []
+  /* Computed */
+  readonly suffixFileCounts = computed(() => {
+    const counts = new Map<string, number>();
+    for (const image of this.images() ?? []) {
+      const suffix = this.getSuffix(image.name);
+      if (suffix) counts.set(suffix, (counts.get(suffix) ?? 0) + 1);
+    }
+    return [...counts.entries()].sort(([left], [right]) =>
+      left.localeCompare(right, undefined, { sensitivity: 'base' })
     );
-    // Count invisible leading cells too: they occupy real flex columns even
-    // though they do not represent selectable files.
-    const rowItems = firstContainerItems.length > 0 ? firstContainerItems : tiles;
-    const nextRow = rowItems.find(item => item.getBoundingClientRect().top > firstTop + sameRowTolerance);
-    const styles = this.document.defaultView?.getComputedStyle(grid ?? first);
-    const rowGap = Number.parseFloat(styles?.rowGap ?? '') || 0;
-    const measuredHeight = first.getBoundingClientRect().height;
-    const rowHeight = nextRow
-      ? nextRow.getBoundingClientRect().top - firstTop
-      : measuredHeight + rowGap;
-    const columns = Math.max(1, rowItems.filter(item =>
-      Math.abs(item.getBoundingClientRect().top - firstTop) <= sameRowTolerance
-    ).length);
-    const nextRowHeight = Math.max(1, rowHeight);
-    const previousColumns = Math.max(1, this.thumbnailColumns());
-    const previousRowHeight = Math.max(1, this.thumbnailRowHeight());
-    const geometryChanged = previousColumns !== columns || Math.abs(previousRowHeight - nextRowHeight) > 0.5;
+  });
+  readonly distinctSuffixes = computed(() => this.suffixFileCounts().map(([suffix]) => suffix));
+  readonly distinctSuffixCount = computed(() => this.distinctSuffixes().length);
+  readonly distinctSuffixTooltip = computed(() => {
+    const suffixes = this.suffixFileCounts();
+    const count = suffixes.length;
+    const details = suffixes.map(([suffix, fileCount]) =>
+      `${suffix} (${fileCount} ${fileCount === 1 ? 'file' : 'files'})`
+    );
+    const unsupportedCount = this.unsupportedSuffixCount();
+    const unsupported = unsupportedCount > 0
+      ? `\nUnsupported: ${unsupportedCount} (${this.unsupportedSuffixes().join(', ')})`
+      : '';
+    return `${count} suffix${count === 1 ? '' : 'es'} found: ${details.join(', ')}${unsupported}`;
+  });
+  readonly unsupportedSuffixCount = signal(0);
+  readonly unsupportedSuffixes = signal<string[]>([]);
+  private getSuffix(name: string): string {
+    const fileName = name.split(/[\\\\/]/).pop() ?? name;
+    const dotIndex = fileName.lastIndexOf('.');
+    return dotIndex > 0 && dotIndex < fileName.length - 1
+      ? fileName.slice(dotIndex + 1).toLocaleLowerCase()
+      : '';
+  }
 
-    if (this.thumbnailGeometryInitialized && geometryChanged && viewport.scrollTop > 0) {
-      // Keep the first image row anchored when the viewport width or thumbnail
-      // size changes the number or height of grid rows.
-      const previousRowPosition = viewport.scrollTop / previousRowHeight;
-      const previousImageIndex = Math.floor(previousRowPosition) * previousColumns;
-      const nextRowPosition = previousImageIndex / columns + (previousRowPosition % 1);
-      const nextScrollTop = Math.max(0, nextRowPosition * nextRowHeight);
-      viewport.scrollTop = nextScrollTop;
-      this.detailScrollTop.set(nextScrollTop);
+  protected readonly refreshCacheStatus = async (sourcePath: string): Promise<void> => {
+    if (!sourcePath) return;
+    const requestVersion = (this.cacheStatusPathRequests.get(sourcePath) ?? 0) + 1;
+    this.cacheStatusPathRequests.set(sourcePath, requestVersion);
+    try {
+      const image = (this.images() ?? []).find(item => item.path === sourcePath);
+      const sourceMetadata = image ? [{ path: image.path, size: image.size, modifiedAt: image.modifiedAt ?? image.createdAt }] : [];
+      const statuses = await this.cacheManager.getImageCacheStatuses([sourcePath], false, sourceMetadata);
+      if (this.cacheStatusPathRequests.get(sourcePath) !== requestVersion) return;
+      this.cacheStatuses.update(current => {
+        const next = new Map(current);
+        const status = statuses.find(item => item.sourceName === sourcePath);
+        if (status) next.set(sourcePath, status);
+        else next.delete(sourcePath);
+        return next;
+      });
+    } catch (error) {
+      console.error('Failed to refresh gallery cache status', sourcePath, error);
+    }
+  };
+
+  readonly fullSizeConversionTotal = computed(() => this.cacheStats().fullSizeConversionTotal);
+  readonly gpsDateComparisons = signal<Map<string, boolean | null>>(new Map());
+  readonly gpsDateDifferenceCount = computed(() =>
+    [...this.gpsDateComparisons().values()].filter(differs => differs === true).length
+  );
+
+  private createGpsDateComparisons(
+    images: FileInfo[],
+    statuses: Map<string, CacheImageStatus>
+  ): Map<string, boolean | null> {
+    const comparisons = new Map<string, boolean | null>();
+    for (const image of images) {
+      const gpsTimestamp = statuses.get(image.path)?.gpsTimestamp;
+      const modifiedAt = image.modifiedAt;
+      if (gpsTimestamp === null || gpsTimestamp === undefined || !Number.isFinite(gpsTimestamp)
+        || typeof modifiedAt !== 'number' || !Number.isFinite(modifiedAt)) {
+        comparisons.set(image.path, null);
+        continue;
+      }
+      // GPS timestamps are stored in whole seconds; compare at the same precision.
+      comparisons.set(image.path, Math.floor(gpsTimestamp) !== Math.floor(modifiedAt / 1000));
+    }
+    return comparisons;
+  }
+
+  private cacheStatusFolderKey = '';
+  private cacheStatusImagesRef: FileInfo[] | null = null;
+  private cacheStatusRefreshToken = -1;
+  private cacheStatusImageMetadata = new Map<string, string>();
+
+  readonly detailValueRanges = computed(() => {
+    const images = this.images() ?? [];
+    const statuses = this.cacheStatuses();
+    let minDate = Infinity, maxDate = -Infinity;
+    let minGpsDate = Infinity, maxGpsDate = -Infinity;
+    let minSize = Infinity, maxSize = -Infinity;
+    let minDimensionArea = Infinity, maxDimensionArea = -Infinity;
+
+    for (const image of images) {
+      const date = image.modifiedAt;
+      if (typeof date === 'number' && Number.isFinite(date)) {
+        minDate = Math.min(minDate, date);
+        maxDate = Math.max(maxDate, date);
+      }
+      const gpsDate = statuses.get(image.path)?.gpsTimestamp;
+      if (typeof gpsDate === 'number' && Number.isFinite(gpsDate)) {
+        minGpsDate = Math.min(minGpsDate, gpsDate);
+        maxGpsDate = Math.max(maxGpsDate, gpsDate);
+      }
+      const size = image.size;
+      if (typeof size === 'number' && Number.isFinite(size)) {
+        minSize = Math.min(minSize, size);
+        maxSize = Math.max(maxSize, size);
+      }
+      const status = statuses.get(image.path);
+      const width = status?.width ?? 0;
+      const height = status?.height ?? 0;
+      if (width > 0 && height > 0) {
+        const area = width * height;
+        minDimensionArea = Math.min(minDimensionArea, area);
+        maxDimensionArea = Math.max(maxDimensionArea, area);
+      }
     }
 
-    if (this.thumbnailColumns() !== columns) this.thumbnailColumns.set(columns);
-    if (Math.abs(this.thumbnailRowHeight() - nextRowHeight) > 0.5) this.thumbnailRowHeight.set(nextRowHeight);
-    this.thumbnailGeometryInitialized = true;
+    return {
+      date: Number.isFinite(minDate) ? [minDate, maxDate] as const : null,
+      gpsDate: Number.isFinite(minGpsDate) ? [minGpsDate, maxGpsDate] as const : null,
+      dimensions: Number.isFinite(minDimensionArea) ? [minDimensionArea, maxDimensionArea] as const : null,
+      size: Number.isFinite(minSize) ? [minSize, maxSize] as const : null
+    };
+  });
+
+  readonly detailProgressByPath = computed(() => {
+    const images = this.images() ?? [];
+    const statuses = this.cacheStatuses();
+    const ranges = this.detailValueRanges();
+    const percentage = (value: number | null | undefined, range: readonly [number, number] | null): number | null => {
+      if (typeof value !== 'number' || !Number.isFinite(value) || !range) return null;
+      const [min, max] = range;
+      return max === min ? 50 : Math.max(0, Math.min(100, ((value - min) / (max - min)) * 100));
+    };
+
+    const result = new Map<string, { date: number | null; gpsDate: number | null; dimensions: number | null; size: number | null }>();
+    for (const image of images) {
+      const gpsDate = statuses.get(image.path)?.gpsTimestamp;
+      const status = statuses.get(image.path);
+      const width = status?.width ?? 0;
+      const height = status?.height ?? 0;
+      const area = width > 0 && height > 0 ? width * height : null;
+      result.set(image.path, {
+        date: percentage(image.modifiedAt, ranges.date),
+        gpsDate: percentage(gpsDate, ranges.gpsDate),
+        dimensions: percentage(area, ranges.dimensions),
+        size: percentage(image.size, ranges.size)
+      });
+    }
+    return result;
+  });
+
+  readonly detailSummary = computed(() => {
+    const images = this.images() ?? [];
+    const ranges = this.detailValueRanges();
+    const dimensionValues = images.map(image => {
+      const status = this.cacheStatuses().get(image.path);
+      const width = status?.width ?? 0;
+      const height = status?.height ?? 0;
+      return { width, height, area: width * height };
+    }).filter(value => value.width > 0 && value.height > 0);
+
+    const formatSize = (bytes: number) => {
+      if (bytes < 1024) return `${formatNumber(bytes)} B`;
+      const units = ['KB', 'MB', 'GB', 'TB'];
+      let value = bytes / 1024;
+      let unit = 0;
+      while (value >= 1024 && unit < units.length - 1) { value /= 1024; unit++; }
+      return `${formatDecimalNumber(value)} ${units[unit]}`;
+    };
+    const minDimensions = dimensionValues.length
+      ? dimensionValues.reduce((min, value) => value.area < min.area ? value : min)
+      : null;
+    const maxDimensions = dimensionValues.length
+      ? dimensionValues.reduce((max, value) => value.area > max.area ? value : max)
+      : null;
+    return {
+      date: ranges.date
+        ? [formatOsDateTime(ranges.date[0]), formatOsDateTime(ranges.date[1])]
+        : ['—', '—'],
+      gpsDate: ranges.gpsDate
+        ? [formatOsDateTime(ranges.gpsDate[0] * 1000), formatOsDateTime(ranges.gpsDate[1] * 1000)]
+        : ['—', '—'],
+      size: ranges.size
+        ? [formatSize(ranges.size[0]), formatSize(ranges.size[1])]
+        : ['—', '—'],
+      dimensions: [
+        minDimensions ? `${formatNumber(minDimensions.width)} × ${formatNumber(minDimensions.height)}` : '—',
+        maxDimensions ? `${formatNumber(maxDimensions.width)} × ${formatNumber(maxDimensions.height)}` : '—'
+      ]
+    };
+  });
+  readonly dimensions = computed(() => thumbnailDimensions[this.thumbSize()]);
+  // The full-resolution thumbnail resource is generated with a 512 px long edge.
+  readonly thumbnailResolutionPercent = computed(() =>
+    Math.round((Math.max(this.dimensions().width, this.dimensions().height) / 512) * 100)
+  );
+  readonly detailThumbnailWidth = computed(() => {
+    const width = this.dimensions().width;
+    return Math.round(24 + ((width - 96) / (512 - 96)) * 296);
+  });
+  readonly detailThumbnailHeight = computed(() => Math.round(this.detailThumbnailWidth() * 0.75));
+  readonly detailVirtualRowContentHeight = computed(() => Math.max(
+    Math.ceil(this.detailFontSize() * 1.25),
+    this.viewMode() === 'details-no-thumbnails' ? 22 : this.detailThumbnailHeight()
+  ));
+  // Includes the CSS table border-spacing so virtual spacers match the actual row pitch.
+  readonly detailVirtualRowHeight = computed(() =>
+    this.detailVirtualRowContentHeight() + this.detailPreferenceValues().rowVerticalGap
+  );
+  private readonly detailVirtualOverscan = 12;
+  readonly detailVirtualCount = computed(() =>
+    Math.max(1, Math.ceil(Math.max(200, this.detailViewportHeight()) / this.detailVirtualRowHeight()) + this.detailVirtualOverscan * 2)
+  );
+  readonly detailVirtualStart = computed(() => {
+    // The scroll position is relative to the wrapper, while the virtual rows
+    // start below the gallery controls and sticky table header.
+    const bodyOffset = Math.max(0,
+      this.detailScrollTop() - this.detailTableTop() - this.detailHeaderHeight()
+    );
+    const globalRequested = Math.max(0, Math.floor(bodyOffset / this.detailVirtualRowHeight()) - this.detailVirtualOverscan);
+    const localRequested = Math.max(0, globalRequested - this.windowStart());
+    return Math.min(localRequested, Math.max(0, this.sortedDetailImages().length - this.detailVirtualCount()));
+  });
+  readonly visibleDetailImages = computed(() =>
+    this.sortedDetailImages().slice(this.detailVirtualStart(), this.detailVirtualStart() + this.detailVirtualCount())
+  );
+  readonly detailVirtualTopSpacer = computed(() =>
+    (this.windowStart() + this.detailVirtualStart()) * this.detailVirtualRowHeight()
+  );
+  readonly detailVirtualBottomSpacer = computed(() => {
+    // The first database window is also bounded (1,000 rows), but the scroll
+    // surface must represent the complete result set from the very beginning.
+    // Otherwise the scrollbar ends at row 1,000 and cannot request later windows.
+    const renderedTotal = Math.max(this.totalFileCount(), this.windowStart() + this.sortedDetailImages().length);
+    return Math.max(0,
+      renderedTotal - this.windowStart() - this.detailVirtualStart() - this.visibleDetailImages().length
+    ) * this.detailVirtualRowHeight();
+  });
+  private readonly thumbnailVirtualOverscanRows = 2;
+  readonly thumbnailVirtualStart = computed(() => {
+    const columns = Math.max(1, this.thumbnailColumns());
+    const rowHeight = Math.max(1, this.thumbnailRowHeight());
+    const firstVisibleRow = Math.max(0, Math.floor(this.detailScrollTop() / rowHeight));
+    const firstRenderedRow = Math.max(0, firstVisibleRow - this.thumbnailVirtualOverscanRows);
+    const globalStart = firstRenderedRow * columns;
+    return Math.min(
+      Math.max(0, globalStart - this.windowStart()),
+      Math.max(0, (this.images()?.length ?? 0) - 1)
+    );
+  });
+  readonly visibleThumbnailImages = computed(() => {
+    const images = this.images() ?? [];
+    const columns = Math.max(1, this.thumbnailColumns());
+    const rowsInViewport = Math.ceil(Math.max(200, this.detailViewportHeight()) / Math.max(1, this.thumbnailRowHeight()));
+    const count = (rowsInViewport + this.thumbnailVirtualOverscanRows * 2 + 1) * columns;
+    const start = this.thumbnailVirtualStart();
+    return images.slice(start, start + count);
+  });
+  readonly thumbnailVirtualTopSpacer = computed(() => {
+    const columns = Math.max(1, this.thumbnailColumns());
+    const globalStart = this.windowStart() + this.thumbnailVirtualStart();
+    return Math.floor(globalStart / columns) * this.thumbnailRowHeight();
+  });
+  // A bounded window can begin between grid rows (for example file 251
+  // when the column count is six). Invisible leading cells preserve each
+  // file's absolute row/column position in the flex grid.
+  readonly thumbnailVirtualLeadingSpacers = computed(() => {
+    const columns = Math.max(1, this.thumbnailColumns());
+    const globalStart = this.windowStart() + this.thumbnailVirtualStart();
+    return Array.from({ length: globalStart % columns }, (_, index) => index);
+  });
+  readonly thumbnailVirtualBottomSpacer = computed(() => {
+    const columns = Math.max(1, this.thumbnailColumns());
+    const totalRows = Math.ceil(this.totalFileCount() / columns);
+    const renderedEndRow = Math.ceil((this.windowStart() + this.thumbnailVirtualStart() + this.visibleThumbnailImages().length) / columns);
+    return Math.max(0, totalRows - renderedEndRow) * this.thumbnailRowHeight();
+  });
+  readonly isDateSorted = computed(() => this.sortBy() === 'date');
+  // Keep the year/month layout for small folders; larger date-sorted folders use
+  // the same virtualized flat list as every other sort mode.
+  readonly useGroupedDateLayout = computed(() =>
+    this.isDateSorted() && this.totalFileCount() <= 100 && this.totalFileCount() <= (this.images()?.length ?? 0)
+  );
+  readonly groupedImages = computed<YearGroup[]>(() => {
+    if (!this.isDateSorted()) {
+      return [];
+    }
+    const images = this.images();
+    const groups = groupImagesByYearAndMonth(images);
+    return groups;
+  });
+
+  /* Signals */
+  readonly activeSectionId = signal<string | null>(null);
+
+  private readonly displayedImages = computed(() =>
+    this.viewMode() === 'details' || this.viewMode() === 'details-no-thumbnails'
+      ? this.sortedDetailImages()
+      : (this.images() ?? [])
+  );
+
+  protected readonly imageRowNumber = (image: FileInfo): number => {
+    const index = this.sortedDetailImages().findIndex(item => item.path === image.path);
+    return index >= 0 ? index + 1 : this.windowStart() + 1;
   };
 
-  protected readonly onGalleryScroll = (event: Event): void => {
-    const viewport = event.currentTarget as HTMLElement;
-    const header = viewport.querySelector<HTMLElement>('.detail-native-table thead');
-    this.detailScrollTop.set(viewport.scrollTop);
-    this.detailViewportHeight.set(viewport.clientHeight);
-    this.detailHeaderHeight.set(header?.getBoundingClientRect().height ?? 0);
+  protected readonly selectThumbnail = (image: FileInfo): void => {
+    // Forward the selected path immediately; the parent Image tab can be
+    // clicked before the signal-driven synchronization effect runs.
+    this.selectedImagePathChanged.emit(image.path);
+    (this.elementRef.nativeElement as HTMLElement).focus({ preventScroll: true });
+    this.selected.emit(image);
+  };
 
-    const images = this.images() ?? [];
-    const windowStart = this.galleryState.galleryWindowStart();
-    const viewMode = this.viewMode();
+  protected readonly openThumbnail = (image: FileInfo): void => {
+    this.selectThumbnail(image);
+    this.openRequested.emit(image);
+  };
 
-    if (viewMode === 'details' || viewMode === 'details-no-thumbnails') {
-      // Ignore the virtual spacer rows: their height can represent thousands of files.
-      // Measuring one as a data row corrupts the scroll-to-index calculation and
-      // prevents the next 1,000-file window from being requested.
-      const table = viewport.querySelector<HTMLElement>('.detail-native-table');
-      const tableTop = table
-        ? table.getBoundingClientRect().top - viewport.getBoundingClientRect().top + viewport.scrollTop
-        : 0;
-      const firstRow = viewport.querySelector<HTMLElement>('.detail-native-table tbody tr.detail-virtual-row');
-      const rowHeight = firstRow?.getBoundingClientRect().height ?? 36;
-      const globalIndex = Math.max(0, Math.floor(Math.max(0,
-        viewport.scrollTop - tableTop - this.detailHeaderHeight()
-      ) / Math.max(1, rowHeight)));
-      const threshold = Math.max(80, Math.floor(images.length * 0.2));
-      if (globalIndex < windowStart + threshold || globalIndex > windowStart + images.length - threshold) {
-        this.galleryState.loadGalleryWindow(Math.max(0, globalIndex - Math.floor(images.length / 2)));
+  protected readonly onDetailRowSelected = (image: FileInfo): void => {
+    // Keep the Image tab's explicit-open target in sync with row selection.
+    this.selectedImagePathChanged.emit(image.path);
+    (this.elementRef.nativeElement as HTMLElement).focus({ preventScroll: true });
+    this.selected.emit(image);
+  };
+
+  readonly detailColumnWidths = signal<Record<number, number>>({});
+  readonly detailActionsColumnPosition = computed<'left' | 'right'>(() =>
+    this.appConfig()?.system.galleryDetailActionsColumnPosition === 'right' ? 'right' : 'left'
+  );
+  protected readonly toggleDetailActionsColumnPosition = (): void => {
+    const nextPosition = this.detailActionsColumnPosition() === 'left' ? 'right' : 'left';
+    this.configuration.updateSystemConfig({ galleryDetailActionsColumnPosition: nextPosition });
+  };
+
+  protected readonly relativeDetailPath = (image: FileInfo): string => {
+    const root = (this.folderPath() ?? '').replace(/[\\/]+$/, '');
+    const parent = (image.parent ?? '').replace(/[\\/]+$/, '');
+    if (!root || !parent) return parent || '';
+    const normalizedRoot = root.replace(/\\/g, '/').toLocaleLowerCase();
+    const normalizedParent = parent.replace(/\\/g, '/');
+    if (normalizedParent.toLocaleLowerCase() === normalizedRoot) return '.';
+    if (normalizedParent.toLocaleLowerCase().startsWith(normalizedRoot + '/')) {
+      return normalizedParent.slice(normalizedRoot.length + 1).replace(/\//g, '\\');
+    }
+    return parent;
+  };
+
+
+  openDetailPreferences(): void {
+    this.detailPreferenceDraft.set({ ...this.detailPreferenceValues() });
+    this.detailPreferenceSections.set({ favorites: true, fontSize: true, indicators: true, backgrounds: true, ...(this.appConfig()?.system.galleryDetailPreferenceSections ?? {}) });
+    const favorites = this.appConfig()?.system.galleryDetailPreferencesFavorites ?? [this.defaultDetailPreferenceFavorite];
+    this.detailPreferenceFavorites.set(favorites as Array<{ name: string; settings: DetailTablePreferences }>);
+    this.detailPreferenceFavoriteName.set('');
+    this.detailPreferenceFavoriteSelection.set('');
+    this.detailPreferencesOpen.set(true);
+    requestAnimationFrame(() => {
+      const host = this.elementRef.nativeElement as HTMLElement;
+      const backdrop = host.querySelector<HTMLElement>('.detail-preferences-backdrop');
+      // The gallery table lives inside clipped/scrollable containers. Move the
+      // modal backdrop to the document body so its fixed viewport layer covers
+      // the entire window and is not clipped by the table's ancestors.
+      if (backdrop && backdrop.parentElement !== host.ownerDocument.body) {
+        host.ownerDocument.body.appendChild(backdrop);
       }
+      const dialog = backdrop?.querySelector<HTMLElement>('.detail-preferences-dialog');
+      const okButton = dialog?.querySelector<HTMLButtonElement>('.detail-preferences-ok');
+      okButton?.focus();
+    });
+  }
+
+  protected readonly onDetailPreferencesFooterKeydown = (event: KeyboardEvent): void => {
+    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+    const current = event.currentTarget as HTMLButtonElement;
+    const buttons = Array.from(current.closest('footer')?.querySelectorAll<HTMLButtonElement>('button:not([disabled])') ?? []);
+    const index = buttons.indexOf(current);
+    if (index < 0) return;
+    event.preventDefault();
+    event.stopPropagation();
+    buttons[event.key === 'ArrowRight' ? Math.min(buttons.length - 1, index + 1) : Math.max(0, index - 1)].focus();
+  };
+
+  protected readonly onDetailPreferenceSectionToggle = (key: string, event: Event): void => {
+    const open = (event.currentTarget as HTMLDetailsElement | null)?.open ?? false;
+    const next = { ...this.detailPreferenceSections(), [key]: open };
+    this.detailPreferenceSections.set(next);
+    this.configuration.updateSystemConfig({ galleryDetailPreferenceSections: next });
+  };
+
+  protected updateDetailRowVerticalGap(value: number): void {
+    this.detailPreferenceDraft.update(current => ({ ...current, rowVerticalGap: Math.max(0, Math.min(24, Math.round(value))) }));
+  }
+
+  protected applyDetailPreferenceFavorite(name: string): void {
+    this.detailPreferenceFavoriteSelection.set(name);
+    const favorite = this.detailPreferenceFavorites().find(item => item.name === name);
+    if (favorite) this.detailPreferenceDraft.set({ ...defaultDetailTablePreferences, ...favorite.settings });
+  }
+
+  protected addDetailPreferenceFavorite(): void {
+    const name = this.detailPreferenceFavoriteName().trim();
+    if (!name) return;
+    const favorite = { name, settings: { ...this.detailPreferenceDraft() } };
+    const favorites = [...this.detailPreferenceFavorites()];
+    const existingIndex = favorites.findIndex(item => item.name.toLocaleLowerCase() === name.toLocaleLowerCase());
+    if (existingIndex >= 0) favorites[existingIndex] = favorite;
+    else favorites.push(favorite);
+    this.detailPreferenceFavorites.set(favorites);
+    this.detailPreferenceFavoriteSelection.set(name);
+    this.configuration.updateSystemConfig({ galleryDetailPreferencesFavorites: favorites as unknown as Array<{ name: string; settings: Record<string, unknown> }> });
+  }
+
+  protected removeDetailPreferenceFavorite(): void {
+    const selectedName = this.detailPreferenceFavoriteSelection();
+    if (!selectedName) return;
+    const favorites = this.detailPreferenceFavorites().filter(item => item.name !== selectedName);
+    this.detailPreferenceFavorites.set(favorites);
+    this.detailPreferenceFavoriteSelection.set('');
+    this.configuration.updateSystemConfig({ galleryDetailPreferencesFavorites: favorites as unknown as Array<{ name: string; settings: Record<string, unknown> }> });
+  }
+
+  protected updateDetailPreferenceColor(key: DetailTableColorKey, value: string): void {
+    if (!/^#[0-9a-fA-F]{6}$/.test(value)) return;
+    this.detailPreferenceDraft.update(current => ({ ...current, [key]: value }));
+  }
+
+  protected updateDetailPreferenceToggle(key: 'alternateRows' | 'dateProgressEnabled' | 'gpsDateProgressEnabled' | 'dimensionsProgressEnabled' | 'sizeProgressEnabled', value: boolean): void {
+    this.detailPreferenceDraft.update(current => ({ ...current, [key]: value }));
+  }
+
+  protected updateDetailProgressTransparency(value: number): void {
+    this.detailPreferenceDraft.update(current => ({ ...current, progressTransparency: Math.max(0, Math.min(100, value)) }));
+  }
+
+  protected cancelDetailPreferences(): void {
+    this.detailPreferencesOpen.set(false);
+  }
+
+  protected saveDetailPreferences(): void {
+    const preferences = this.detailPreferenceDraft();
+    this.configuration.updatePreferencesConfig({
+      galleryDetailDateProgressColor: preferences.date,
+      galleryDetailGpsDateProgressColor: preferences.gpsDate,
+      galleryDetailDimensionsProgressColor: preferences.dimensions,
+      galleryDetailSizeProgressColor: preferences.size,
+      galleryDetailSelectedRowColor: preferences.selectedRow,
+      galleryDetailOddRowColor: preferences.oddRow,
+      galleryDetailEvenRowColor: preferences.evenRow,
+      galleryDetailFilteredRowColor: preferences.filteredRow,
+      galleryDetailAlternateRowColors: preferences.alternateRows,
+      galleryDetailDateProgressEnabled: preferences.dateProgressEnabled,
+      galleryDetailGpsDateProgressEnabled: preferences.gpsDateProgressEnabled,
+      galleryDetailDimensionsProgressEnabled: preferences.dimensionsProgressEnabled,
+      galleryDetailSizeProgressEnabled: preferences.sizeProgressEnabled,
+      galleryDetailProgressTransparency: preferences.progressTransparency,
+      galleryDetailRowVerticalGap: preferences.rowVerticalGap
+    });
+    this.detailPreferencesOpen.set(false);
+  }
+
+
+  protected requestOpenFolderPath(): void {
+    this.openFolderPathRequested.emit();
+  }
+
+  protected requestCopyFolderPath(): void {
+    this.copyFolderPathRequested.emit();
+  }
+
+  protected requestCacheDisplayedFiles(): void {
+    void this.cacheDisplayedFiles();
+  }
+
+  protected requestReCacheDisplayedFiles(): void {
+    this.reCacheDisplayedFiles();
+  }
+
+  protected requestRefreshFolder(): void {
+    void this.refreshGallery();
+  }
+
+  protected autofitDetailColumns(): void {
+    const table = (this.elementRef.nativeElement as HTMLElement).querySelector<HTMLTableElement>('table.detail-native-table');
+    if (!table) return;
+
+    const widths: Record<number, number> = { 0: 0 };
+    for (let column = 1; column <= 12; column++) {
+      const width = this.measureDetailColumnWidth(table, column);
+      if (width !== null) widths[column] = width;
+    }
+
+    this.detailColumnWidths.set(widths);
+    this.saveDetailColumnWidths();
+  }
+
+  protected autofitDetailColumn(event: MouseEvent, columnIndex: number): void {
+    event.preventDefault();
+    event.stopPropagation();
+
+    const table = (this.elementRef.nativeElement as HTMLElement).querySelector<HTMLTableElement>('table.detail-native-table');
+    if (!table || columnIndex < 0 || columnIndex > 12) return;
+
+    // The thumbnail column follows the current thumbnail zoom level. Reset
+    // only its manual width adjustment rather than changing the zoom setting.
+    const width = columnIndex === 0 ? 0 : this.measureDetailColumnWidth(table, columnIndex);
+    if (width === null) return;
+
+    this.detailColumnWidths.update(current => ({ ...current, [columnIndex]: width }));
+    this.saveDetailColumnWidths();
+  }
+
+  private measureDetailColumnWidth(table: HTMLTableElement, column: number): number | null {
+    const context = table.ownerDocument.createElement('canvas').getContext('2d');
+    if (!context) return null;
+
+    const headers = Array.from(table.querySelectorAll<HTMLTableCellElement>('thead tr.detail-header-labels > th'));
+    const rows = Array.from(table.querySelectorAll<HTMLElement>('tbody.images > tr'));
+    let maximum = 40;
+    // The single actions cell remains first in the DOM in both layouts.
+    // The thumbnail cell exists only in the regular Details layout.
+    const domColumn = column + (this.viewMode() === 'details-no-thumbnails' ? 0 : 1);
+    const cells = [headers[domColumn], ...rows.map(row => row.children.item(domColumn) as HTMLElement | null)];
+    for (const cell of cells) {
+      if (!cell) continue;
+      const style = table.ownerDocument.defaultView?.getComputedStyle(cell);
+      context.font = style?.font ?? '12px sans-serif';
+      // Measure visible cell content only. Tooltip titles can contain entire
+      // inventories (for example every suffix in the folder) and must not
+      // dictate the actual column width.
+      const text = (cell.textContent ?? '').replace(/\s+/g, ' ').trim();
+      if (text) maximum = Math.max(maximum, context.measureText(text).width + 24);
+    }
+
+    // Compact metadata columns should remain compact even when a status
+    // label or an unusually long suffix is present.
+    const maximumWidth = column === 6 ? 100 : column === 8 ? 110 : 1600;
+    return Math.min(maximumWidth, Math.ceil(maximum));
+  }
+
+  private saveDetailColumnWidths(): void {
+    try {
+      if (typeof localStorage !== 'undefined') {
+        localStorage.setItem('lumascope.thumbnail-list.detail-column-widths', JSON.stringify(this.detailColumnWidths()));
+      }
+    } catch (error) {
+      console.warn('Could not save thumbnail-list column widths', error);
+    }
+  }
+
+  protected startColumnResize(event: PointerEvent, columnIndex: number): void {
+    if (event.button !== 0) return;
+    event.preventDefault();
+    event.stopPropagation();
+
+    const handle = event.currentTarget as HTMLElement;
+    const cell = handle.closest('th') as HTMLTableCellElement | null;
+    const table = handle.closest('table.detail-native-table') as HTMLTableElement | null;
+    if (!table || !cell) return;
+
+    const startX = event.clientX;
+    // The table can distribute surplus viewport width across COL tracks.
+    // Neither the rendered COL nor TH width is therefore a reliable resize
+    // baseline. Use the configured width (persisted override or template
+    // default) so the first pointer movement starts without a width jump.
+    const defaultWidths: Record<number, number> = {
+      1: 210, 2: 150, 3: 150, 4: 130, 5: 100, 6: 75,
+      7: 65, 8: 65, 9: 150, 10: 150, 11: 240, 12: 220
+    };
+    const configuredWidth = this.detailColumnWidths()[columnIndex];
+    const startWidth = columnIndex === 0
+      ? Math.max(28, this.detailThumbnailWidth() + 4 + (configuredWidth ?? 0))
+      : configuredWidth ?? defaultWidths[columnIndex] ?? cell.getBoundingClientRect().width;
+    const minimumWidth = columnIndex === -1 ? 44 : columnIndex === 0 ? 28 : columnIndex >= 10 ? 80 : 40;
+    const pointerId = event.pointerId;
+    const document = table.ownerDocument;
+    const initialThumbWidth = this.detailThumbnailWidth();
+
+    const onMove = (moveEvent: PointerEvent): void => {
+      if (moveEvent.pointerId !== pointerId) return;
+      const width = Math.max(minimumWidth, Math.round(startWidth + moveEvent.clientX - startX));
+      const storedWidth = columnIndex === 0
+        ? width - initialThumbWidth
+        : width;
+      this.detailColumnWidths.update(current => ({ ...current, [columnIndex]: storedWidth }));
+      this.saveDetailColumnWidths();
+    };
+    const cleanup = (): void => {
+      document.removeEventListener('pointermove', onMove);
+      document.removeEventListener('pointerup', onUp);
+      document.removeEventListener('pointercancel', onUp);
+    };
+    const onUp = (upEvent: PointerEvent): void => {
+      if (upEvent.pointerId !== pointerId) return;
+      this.saveDetailColumnWidths();
+      cleanup();
+    };
+
+    document.addEventListener('pointermove', onMove);
+    document.addEventListener('pointerup', onUp);
+    document.addEventListener('pointercancel', onUp);
+  }
+  @HostListener('document:keydown', ['$event'])
+  protected onThumbnailListKeydown(event: KeyboardEvent): void {
+    if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+    const target = event.target;
+    if (target instanceof HTMLElement) {
+      if (target.matches('input, textarea, select, a, [contenteditable="true"], [role="menuitem"]')) return;
+      if (target.matches('button') && !target.closest('[data-image-path]')) return;
+    }
+    const host = this.elementRef.nativeElement as HTMLElement;
+    if (target instanceof Node && !host.contains(target)
+      && target !== host.ownerDocument.body && target !== host.ownerDocument.documentElement) return;
+
+    const activePath = this.selectedImagePath();
+    const isThumbnailGrid = this.viewMode() === 'thumbnails' || this.viewMode() === 'tiles';
+    const isDetails = this.viewMode() === 'details' || this.viewMode() === 'details-no-thumbnails';
+    const columns = Math.max(1, this.thumbnailColumns());
+    const arrowDelta = event.key === 'ArrowLeft' ? -1
+      : event.key === 'ArrowRight' ? 1
+      : event.key === 'ArrowUp' ? -(isThumbnailGrid ? columns : 1)
+      : event.key === 'ArrowDown' ? (isThumbnailGrid ? columns : 1)
+      : 0;
+
+    if (arrowDelta !== 0 && isThumbnailGrid) {
+      event.preventDefault();
+      event.stopPropagation();
+      const request = ++this.keyboardNavigationRequest;
+      void (async () => {
+        let currentPosition = activePath
+          ? this.galleryState.getLoadedGalleryFilePosition(activePath)
+          : null;
+        if (activePath && currentPosition === null) {
+          currentPosition = await this.galleryState.getGalleryFilePosition(activePath);
+        }
+        if (request !== this.keyboardNavigationRequest) return;
+
+        const total = this.galleryState.totalFileCount();
+        if (total <= 0) return;
+        const nextPosition = activePath && currentPosition && currentPosition > 0
+          ? Math.max(1, Math.min(total, currentPosition + arrowDelta))
+          : 1;
+        if (activePath && currentPosition === nextPosition) return;
+
+        const next = await this.galleryState.getGalleryFileAtPosition(nextPosition);
+        if (!next || request !== this.keyboardNavigationRequest) return;
+
+        const windowOffset = Math.floor((nextPosition - 1) / this.galleryState.galleryWindowSize)
+          * this.galleryState.galleryWindowSize;
+        if (windowOffset !== this.galleryState.galleryWindowStart()) {
+          this.galleryState.loadGalleryWindow(windowOffset);
+        }
+        this.selectedImagePathChanged.emit(next.path);
+      })().catch(error => console.warn('[Gallery] Keyboard navigation failed:', error));
       return;
     }
 
-    this.updateThumbnailGridGeometry(viewport);
-    const rowHeight = Math.max(1, this.thumbnailRowHeight());
-    const columns = Math.max(1, this.thumbnailColumns());
-    const firstVisibleIndex = Math.max(0, Math.floor(viewport.scrollTop / rowHeight) * columns);
-    const visibleRows = Math.max(1, Math.ceil(viewport.clientHeight / rowHeight));
-    const visibleEndIndex = firstVisibleIndex + visibleRows * columns;
-    const windowEnd = windowStart + images.length;
-    const prefetchItems = Math.min(Math.floor(images.length / 4), columns * 4);
-    const nearWindowStart = firstVisibleIndex < windowStart + prefetchItems;
-    const nearWindowEnd = visibleEndIndex > windowEnd - prefetchItems;
-
-    if (nearWindowStart || nearWindowEnd) {
-      // Keep the viewport's absolute scrollTop unchanged. Move the bounded
-      // 250-file window around the visible global range, not around a local
-      // index within the currently loaded page.
-      const spareItems = Math.max(0, this.galleryState.galleryWindowSize - visibleRows * columns);
-      const desiredStart = Math.max(0, firstVisibleIndex - Math.floor(spareItems / 2));
-      const alignedStart = Math.floor(desiredStart / columns) * columns;
-      if (alignedStart !== windowStart) this.galleryState.loadGalleryWindow(alignedStart);
-    }
-  };
-
-  private viewModeRestoreRequest = 0;
-
-  protected readonly setViewMode = (mode: GalleryViewMode): void => {
-    // Keep the current scroll position, but ensure the selected file's global
-    // 250-file window is loaded before the selection restore effect runs.
-    this.viewMode.set(mode);
-    const selectedPath = this.selectedImagePath();
-    const location = this.selectedLocation();
-    const request = ++this.viewModeRestoreRequest;
-    if (selectedPath && location) {
-      void this.galleryState.getGalleryFilePosition(selectedPath).then(position => {
-        if (request !== this.viewModeRestoreRequest
-          || this.selectedImagePath() !== selectedPath
-          || this.selectedLocation() !== location
-          || this.viewMode() !== mode
-          || position <= 0) return;
-        const offset = Math.floor((position - 1) / this.galleryState.galleryWindowSize)
-          * this.galleryState.galleryWindowSize;
-        if (offset !== this.galleryWindowStart()) this.galleryState.loadGalleryWindow(offset);
-      }).catch(error => {
-        console.warn('[Gallery] Could not locate the selected file after changing view mode:', selectedPath, error);
+    if (arrowDelta !== 0 && isDetails) {
+      const images = this.displayedImages();
+      if (images.length === 0) return;
+      const currentIndex = activePath ? images.findIndex(image => image.path === activePath) : -1;
+      event.preventDefault();
+      event.stopPropagation();
+      const baseIndex = currentIndex < 0 ? (arrowDelta > 0 ? -1 : 0) : currentIndex;
+      const nextIndex = Math.max(0, Math.min(images.length - 1, baseIndex + arrowDelta));
+      const next = images[nextIndex];
+      this.selectedImagePathChanged.emit(next.path);
+      queueMicrotask(() => {
+        const rendered = Array.from(host.querySelectorAll<HTMLElement>('[data-image-path]'))
+          .find(element => element.dataset['imagePath'] === next.path);
+        const viewport = host.closest<HTMLElement>('.wrapper');
+        if (!viewport || !rendered) {
+          if (viewport) this.scrollDetailIndexToTop(viewport, nextIndex);
+          return;
+        }
+        const itemRect = rendered.getBoundingClientRect();
+        const viewportRect = viewport.getBoundingClientRect();
+        const visibleTop = viewport.querySelector<HTMLElement>('.detail-native-table thead')?.getBoundingClientRect().bottom ?? viewportRect.top;
+        if (itemRect.top < visibleTop) viewport.scrollTop -= visibleTop - itemRect.top;
+        else if (itemRect.bottom > viewportRect.bottom) viewport.scrollTop += itemRect.bottom - viewportRect.bottom;
       });
+      return;
     }
-    try { this.document.defaultView?.localStorage.setItem('galleryViewMode', mode); }
-    catch { /* Keep the selected view for the current session. */ }
-  };
+
+    if (event.key === 'Enter' && activePath) {
+      const images = this.displayedImages();
+      const current = images.find(image => image.path === activePath);
+      if (current) {
+        event.preventDefault();
+        event.stopPropagation();
+        this.openRequested.emit(current);
+      }
+    }
+  }
 
   /* Outputs */
   readonly selected = output<FileInfo>();
   readonly openRequested = output<FileInfo>();
-  readonly selectedImagePathChanged = output<string | null>();
-  readonly folderRefreshRequested = output<string>();
 
-  readonly sortByChanged = output<SortType>();
+  readonly hovered = output<FileInfo | null>();
 
-  readonly sortDirChanged = output<SortDirection>();
+  readonly cacheUpdated = output<string>();
+  readonly openFolderPathRequested = output<void>();
+  readonly copyFolderPathRequested = output<void>();
+  private readonly importGpxFilesFoundDuringCacheBuild = async (filePaths: string[], signal: AbortSignal, enabled: boolean): Promise<void> => {
+    if (!enabled) return;
+    const uniquePaths = [...new Map(filePaths.map(path => [path.toLocaleLowerCase(), path])).values()];
+    if (uniquePaths.length === 0 || signal.aborted) return;
 
-  readonly hoveredImage = signal<FileInfo | null>(null);
-
-  readonly hoveredTags = signal<ExifTags | null>(null);
-
-  readonly hoverStatusText = computed(() => {
-    const image = this.hoveredImage();
-    if (!image) return '';
-    const tags = this.hoveredTags();
-    const width = this.formatPixelDimension(tags?.ImageWidth);
-    const height = this.formatPixelDimension(tags?.ImageHeight);
-    const dimensions = width !== 'undefined' && height !== 'undefined' && width !== '' && height !== '' ? `${width} × ${height}` : '';
-    const date = image.modifiedAt ?? image.createdAt;
-    const modified = Number.isFinite(date) ? this.formatOsDateTime(date) : '';
-    const size = this.formatFileSize(image.size);
-    const bits = tags?.BitsPerSample ?? tags?.BitDepth ?? tags?.ImagePixelDepth ?? null;
-    const range = imageDynamicRange(image.path, tags, bits === null ? null : `${bits}-bit`);
-    const latitude = tags?.GPSLatitude;
-    const longitude = tags?.GPSLongitude;
-    const gps = latitude !== undefined && longitude !== undefined
-      ? `GPS: ${String(latitude)}${tags?.GPSLatitudeRef ? ` ${String(tags.GPSLatitudeRef)}` : ''}, ${String(longitude)}${tags?.GPSLongitudeRef ? ` ${String(tags.GPSLongitudeRef)}` : ''}`
-      : '';
-    const locationTags = tags as Record<string, unknown> | null;
-    const locationParts = [
-      locationTags?.['Sublocation'],
-      locationTags?.['Sub-location'],
-      locationTags?.['Location'],
-      locationTags?.['City'],
-      locationTags?.['State'],
-      locationTags?.['Country']
-    ]
-      .filter(value => value !== undefined && value !== null && String(value).trim() !== '')
-      .map(value => String(value).trim());
-    const location = locationParts.length ? `Location: ${[...new Set(locationParts)].join(', ')}` : '';
-    return [image.path, modified, size, dimensions, range, gps, location].filter(Boolean).join('  ·  ');
-  });
-
-  protected readonly formatOsDateTime = (value: number | Date): string => formatSystemDateTime(value);
-
-  private readonly formatFileSize = (bytes: number): string => {
-    if (!Number.isFinite(bytes) || bytes < 0) return '';
-    if (bytes < 1024) return `${bytes} B`;
-    const units = ['KB', 'MB', 'GB', 'TB'];
-    let value = bytes / 1024;
-    let unit = 0;
-    while (value >= 1024 && unit < units.length - 1) { value /= 1024; unit++; }
-    return `${value.toFixed(1)} ${units[unit]}`;
-  };
-
-  protected readonly imageDynamicRange = imageDynamicRange;
-
-  protected readonly formatPixelDimension = (value: unknown): string => {
-    if (typeof value === 'number' && Number.isFinite(value)) return Math.trunc(value).toString();
-    const text = String(value ?? '').trim();
-    // EXIF values may already contain locale-style grouping (for example "3,840").
-    const normalized = /^\d{1,3}(?:,\d{3})+$/.test(text) ? text.replace(/,/g, '') : text;
-    const numeric = Number(normalized);
-    return Number.isFinite(numeric) ? Math.trunc(numeric).toString() : text;
-  };
-
-
-  private readonly exif = inject(ExifService);
-
-  private readonly cacheManager = inject(CacheManager);
-  private readonly galleryState = inject(GalleryState);
-  readonly galleryWindowStart = this.galleryState.galleryWindowStart;
-  readonly totalFileCount = this.galleryState.totalFileCount;
-  readonly totalFileCountKnown = this.galleryState.totalFileCountKnown;
-  readonly unfilteredFileCount = this.galleryState.unfilteredFileCount;
-  readonly includeUnsupportedFiles = toSignal(this.galleryState.includeUnsupportedFiles(), { initialValue: false });
-  readonly dataSource = toSignal(this.galleryState.dataSource(), { initialValue: 'filesystem' as 'filesystem' | 'database' });
-  readonly galleryLoading = toSignal(this.galleryState.galleryLoading(), { initialValue: false });
-  readonly galleryRefreshing = toSignal(this.galleryState.galleryRefreshing(), { initialValue: false });
-  readonly includeFilesRecursive = toSignal(this.galleryState.includeFilesRecursive(), { initialValue: false });
-
-  protected readonly setDataSource = (value: string): void => {
-    if (value === 'filesystem' || value === 'database') this.galleryState.setDataSource(value);
-  };
-
-  protected readonly setIncludeUnsupportedFiles = (value: boolean): void => {
-    this.galleryState.setIncludeUnsupportedFiles(value);
-  };
-
-  protected readonly setIncludeFilesRecursive = (value: boolean): void => {
-    this.galleryState.setIncludeFilesRecursive(value);
-  };
-  private readonly processManager = inject(ProcessManager);
-
-  readonly cacheStats = signal<CacheDirectoryStats>({ total: 0, thumbnails: 0, fullSizeConversions: 0, fullSizeConversionTotal: 0, gps: 0, hdr: 0, location: 0, thumbnailPaths: [], fullSizePaths: [] });
-  readonly cacheStatsLoaded = signal(false);
-
-  readonly refreshCurrentDirectory = (): void => {
-    void this.imagesComponent()?.refreshCurrentDirectory();
-  };
-
-
-  private cacheStatsRequest = 0;
-  private cachePathUpdateRevision = 0;
-  private cacheStatsFolder: string | null = null;
-  private cacheStatsScope = '';
-  private cacheStatsScanActive = false;
-  private cacheStatsScanComplete = false;
-  private lastCacheRevision: number | null = null;
-
-  private readonly resetDirectoryCacheStats = (): void => {
-    this.cacheStatsLoaded.set(false);
-    this.cacheStatsRequest++;
-    this.cacheStatsScanActive = false;
-    this.cacheStatsScanComplete = false;
-  };
-
-  readonly refreshDirectoryCacheStats = async (): Promise<void> => {
-    const folder = this.selectedLocation();
-    const recursive = this.dataSource() === 'database' && this.includeFilesRecursive();
-    const scope = [folder ?? '', this.dataSource(), this.includeUnsupportedFiles(), recursive,
-      this.nameFilterActive(), this.nameFilter()].join('|');
-    if (this.cacheStatsFolder !== folder || this.cacheStatsScope !== scope) {
-      this.resetDirectoryCacheStats();
-    }
-    this.cacheStatsFolder = folder;
-    this.cacheStatsScope = scope;
-
-    if (!folder || this.galleryLoading() || this.cacheStatsScanActive || this.cacheStatsScanComplete) return;
-    const request = ++this.cacheStatsRequest;
-    const pathUpdateRevision = this.cachePathUpdateRevision;
-    this.cacheStatsScanActive = true;
+    const cacheSummary = this.cacheRunCurrentOperation();
+    this.cacheRunCurrentOperation.set(`Importing ${uniquePaths.length} GPX files into the cache database…`);
     try {
-      // Cache counters are secondary UI metadata. Let Electron finish showing
-      // the initial window before running this synchronous SQLite aggregation
-      // in the main process.
-      await new Promise<void>(resolve => setTimeout(resolve, 2000));
-      if (request !== this.cacheStatsRequest || pathUpdateRevision !== this.cachePathUpdateRevision) return;
-      const stats = await this.cacheManager.getGalleryCacheStats(
-        folder, recursive, this.includeUnsupportedFiles(),
-        this.nameFilterActive() ? this.nameFilter() : '', 'ImageGrid.refreshDirectoryCacheStats'
+      await this.cacheManager.appendBuildLog(`GPX database import started: ${uniquePaths.length} file(s) found during cache build.`).catch(() => undefined);
+      // Reuse the same importer as “Add all GPX tracks from folder to DB…”.
+      const result = await this.cacheManager.importGpxFiles(uniquePaths);
+      const summary = `GPX database import completed: imported ${result.imported}, unchanged ${result.unchanged}, duplicates ${result.duplicates}, errors ${result.errors}.`;
+      await this.cacheManager.appendBuildLog(summary).catch(() => undefined);
+      this.cacheRunCurrentOperation.set([cacheSummary, summary].filter(Boolean).join('\n'));
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      const summary = `GPX database import failed: ${message}`;
+      await this.cacheManager.appendBuildLog(summary).catch(() => undefined);
+      this.cacheRunCurrentOperation.set([cacheSummary, summary].filter(Boolean).join('\n'));
+    }
+  };
+
+  readonly cacheAllImages = async (directory?: string, importGpx = true, verifyCacheFiles = false): Promise<void> => {
+    if (this.cacheRunActive()) return;
+    const folder = directory?.trim() || this.folderPath();
+    if (!folder) return;
+    const controller = new AbortController();
+    this.cacheAbortController = controller;
+    this.cacheRunActive.set(true);
+    this.cacheRunProgress.set({ completed: 0, total: 0 });
+    let processedImages = 0;
+    const resetLog = false;
+    try {
+      await this.cacheManager.resetBuildLog();
+      await this.cacheManager.appendBuildLog('Cache build started: ' + formatOsDateTime(new Date()));
+      await this.cacheManager.appendBuildLog('Verify cache files: ' + (verifyCacheFiles ? 'enabled' : 'disabled'));
+      this.cacheRunCurrentOperation.set(`Scanning folder and updating photo database: ${folder}`);
+      // Directory indexing is always a single registration scan. Physical cache verification
+      // happens only in the existing per-image status preparation below.
+      const scan = await this.cacheManager.scanGalleryDirectory(folder, false);
+      // The scan has now registered the folder's files in SQLite. Refresh the
+      // visible gallery immediately, before potentially lengthy thumbnail and
+      // full-size conversions start, so a previously unindexed favorite folder
+      // does not remain empty while its cache is being built.
+      if (this.folderPath() === folder) {
+        this.galleryState.navigateTo(folder, false, true).subscribe({
+          error: error => console.error('Failed to refresh gallery after folder indexing', folder, error)
+        });
+      }
+      if (scan.removedCacheFiles > 0) {
+        await this.cacheManager.appendBuildLog(`Verify cleanup: removed ${scan.removedCacheFiles} stale cache files (${formatNumber(scan.removedCacheBytes)} bytes) for deleted source files in ${folder}`);
+      }
+      if (!scan.complete) {
+        await this.cacheManager.appendBuildLog(`Folder scan incomplete in ${folder}; stale database records were preserved.`);
+      }
+      this.cacheRunProgress.set({ completed: 0, total: scan.files });
+      this.cacheRunCurrentOperation.set(`Database updated: ${formatNumber(scan.files)} files found. Preparing thumbnails and previews…`);
+      for (let offset = 0; offset < scan.files && !controller.signal.aborted; offset += 500) {
+        const page = await this.cacheManager.getGalleryFilesPage(folder, false, true, 'name', 'asc', offset, 500, '', 'ImagesComponent.cacheAllImages');
+        const images = page.files.filter(file => supportedFileExtensions.includes(file.ext.toLowerCase().replace(/^\./, '')));
+        if (images.length > 0) {
+          await this.runCacheForImages(images, true, controller.signal, {
+            resetLog, progressOffset: offset, progressTotal: scan.files, suppressRefresh: true, verifyCacheFiles
+          });
+          processedImages += images.length;
+        }
+        if (importGpx) {
+          const gpxFiles = page.files.filter(file => file.ext.toLowerCase() === '.gpx').map(file => file.path);
+          if (gpxFiles.length > 0) await this.importGpxFilesFoundDuringCacheBuild(gpxFiles, controller.signal, true);
+        }
+        this.cacheRunProgress.set({ completed: Math.min(scan.files, offset + page.files.length), total: scan.files });
+        if (page.files.length < 500) break;
+      }
+      if (!controller.signal.aborted) {
+        await this.cacheManager.appendBuildLog(`Photo database reconciliation: removed ${scan.removedStale} stale records in ${folder}`);
+      }
+      if (processedImages === 0 && !controller.signal.aborted) {
+        await this.cacheManager.appendBuildLog('Cache build completed: no supported images found.');
+        this.cacheRunCurrentOperation.set('No supported images found to cache.');
+      }
+      if (!controller.signal.aborted) this.cacheRunProgress.set({ completed: scan.files, total: scan.files });
+    } catch (error) {
+      this.cacheRunCurrentOperation.set(`Cache build failed: ${error instanceof Error ? error.message : String(error)}`);
+      console.error('Failed to cache gallery images', error);
+    } finally {
+      if (this.cacheAbortController === controller) this.cacheAbortController = null;
+      this.cacheRunActive.set(false);
+      this.manualRefresh.update(value => value + 1);
+      this.cacheUpdated.emit('');
+    }
+  };
+
+  readonly cancelCacheRun = (): void => {
+    this.cacheAbortController?.abort();
+  };
+
+  private readonly forEachDisplayedGalleryBatch = async (
+    callback: (images: FileInfo[], offset: number, total: number, resetLog: boolean) => Promise<void>,
+    signal: AbortSignal,
+    progressBase = 0,
+    progressMultiplier = 1
+  ): Promise<{ total: number; scanned: number; matched: number }> => {
+    const folder = this.folderPath();
+    if (!folder) return { total: 0, scanned: 0, matched: 0 };
+    const recursive = this.includeFilesRecursive();
+    const includeUnsupported = this.includeUnsupportedFiles();
+    const sortBy = this.sortBy();
+    const sortDir = this.sortDirection();
+    const filterTerms = (this.viewMode() === 'details' || this.viewMode() === 'details-no-thumbnails')
+      && this.nameFilterActive()
+      ? this.nameFilter().trim().toLocaleLowerCase().split(/\s+/).filter(Boolean)
+      : [];
+    let offset = 0;
+    let total = this.totalFileCount();
+    let resetLog = true;
+    let matched = 0;
+    while (!signal.aborted) {
+      const page = await this.cacheManager.getGalleryFilesPage(
+        folder, recursive, includeUnsupported, sortBy, sortDir, offset, 500, '', 'ImagesComponent.cacheAllImagesRecursive'
       );
-      if (request !== this.cacheStatsRequest) return;
-      if (pathUpdateRevision !== this.cachePathUpdateRevision) {
-        this.resetDirectoryCacheStats();
-        void this.refreshDirectoryCacheStats();
+      if (page.totalCount >= 0) total = page.totalCount;
+      if (offset === 0) this.cacheRunProgress.set({ completed: progressBase, total: total * progressMultiplier });
+      if (page.files.length === 0) break;
+      const batch = page.files.filter(image =>
+        filterTerms.every(term => image.name.toLocaleLowerCase().includes(term))
+        && supportedFileExtensions.includes(image.ext.toLowerCase().replace('.', ''))
+      );
+      if (batch.length > 0) {
+        matched += batch.length;
+        await callback(batch, offset, total, resetLog);
+        resetLog = false;
+      }
+      offset += page.files.length;
+      // Progress includes filtered-out and unsupported rows too, because they
+      // have been scanned and intentionally skipped.
+      this.cacheRunProgress.update(progress => ({ ...progress, completed: Math.min(total * progressMultiplier, progressBase + offset) }));
+      if (page.files.length < 500) break;
+    }
+    return { total, scanned: offset, matched };
+  };
+
+  readonly cacheDisplayedFiles = async (): Promise<void> => {
+    if (this.galleryCacheBuild.cacheRunActive() || this.cacheRunActive() || !this.folderPath()) return;
+    const controller = new AbortController();
+    this.cacheAbortController = controller;
+    this.cacheRunActive.set(true);
+    this.cacheRunCurrentOperation.set('Preparing displayed gallery cache batches...');
+    const releaseActivity = this.galleryCacheBuild.trackActivity({
+      active: this.cacheRunActive,
+      progress: this.cacheRunProgress,
+      currentOperation: this.cacheRunCurrentOperation,
+      directory: this.folderPath()!,
+      cancel: this.cancelCacheRun
+    });
+    try {
+      const result = await this.forEachDisplayedGalleryBatch(async (batch, offset, total, resetLog) => {
+        await this.runCacheForImages(batch, true, controller.signal, {
+          resetLog, progressOffset: offset, progressTotal: total, suppressRefresh: true
+        });
+      }, controller.signal);
+      if (result.matched === 0) this.cacheRunCurrentOperation.set('No displayed images found to cache.');
+      else if (!controller.signal.aborted) {
+        await this.cacheManager.appendBuildLog(`Displayed gallery cache operation completed: scanned ${result.scanned} / ${result.total} files`);
+      }
+    } catch (error) {
+      this.cacheRunCurrentOperation.set(`Cache build failed: ${error instanceof Error ? error.message : String(error)}`);
+      console.error('Failed to cache displayed gallery files', error);
+    } finally {
+      if (this.cacheAbortController === controller) this.cacheAbortController = null;
+      this.cacheRunActive.set(false);
+      releaseActivity();
+      this.cacheUpdated.emit('');
+    }
+  };
+
+  readonly reCacheFile = (image: FileInfo): void => {
+    void this.reCacheImages([image]);
+  };
+
+  readonly reCacheDisplayedFiles = (): void => {
+    void this.reCacheDisplayedGalleryScope();
+  };
+
+  private readonly reCacheDisplayedGalleryScope = async (): Promise<void> => {
+    if (this.galleryCacheBuild.cacheRunActive() || this.cacheRunActive() || !this.folderPath()) return;
+    const controller = new AbortController();
+    this.cacheAbortController = controller;
+    this.cacheRunActive.set(true);
+    this.cacheRunCurrentOperation.set('Removing existing displayed gallery cache entries...');
+    const releaseActivity = this.galleryCacheBuild.trackActivity({
+      active: this.cacheRunActive,
+      progress: this.cacheRunProgress,
+      currentOperation: this.cacheRunCurrentOperation,
+      directory: this.folderPath()!,
+      cancel: this.cancelCacheRun
+    });
+    let total = 0;
+    try {
+      await this.cacheManager.resetBuildLog();
+      await this.cacheManager.appendBuildLog('Displayed gallery Re-Cache started: ' + formatOsDateTime(new Date()));
+      const deletion = await this.forEachDisplayedGalleryBatch(async (batch, offset, count) => {
+        total = count;
+        for (let index = 0; index < batch.length && !controller.signal.aborted; index++) {
+          const image = batch[index];
+          this.cacheRunCurrentOperation.set(`Removing cache entries for file ${offset + index + 1} / ${count}: ${image.name}`);
+          await this.cacheManager.deleteImage(image.path);
+        }
+      }, controller.signal, 0, 2);
+      total = deletion.total;
+      if (!controller.signal.aborted && deletion.matched > 0) {
+        await this.cacheManager.appendBuildLog('Existing cache entries removed; rebuilding thumbnails and full-size conversions.');
+        await this.forEachDisplayedGalleryBatch(async (batch, offset, count) => {
+          await this.runCacheForImages(batch, true, controller.signal, {
+            resetLog: false, progressOffset: count + offset, progressTotal: count * 2, suppressRefresh: true
+          });
+        }, controller.signal, total, 2);
+      }
+      if (deletion.matched === 0) this.cacheRunCurrentOperation.set('No displayed images found to re-cache.');
+      else if (controller.signal.aborted) this.cacheRunCurrentOperation.set('Displayed gallery Re-Cache cancelled.');
+      else await this.cacheManager.appendBuildLog(`Displayed gallery Re-Cache completed: ${deletion.scanned} / ${total} files scanned`);
+    } catch (error) {
+      this.cacheRunCurrentOperation.set(`Cache rebuild failed: ${error instanceof Error ? error.message : String(error)}`);
+      console.error('Failed to re-cache displayed gallery files', error);
+    } finally {
+      if (this.cacheAbortController === controller) this.cacheAbortController = null;
+      this.cacheRunActive.set(false);
+      this.manualRefresh.update(value => value + 1);
+      releaseActivity();
+      this.cacheUpdated.emit('');
+    }
+  };
+
+  private readonly reCacheImages = async (images: FileInfo[]): Promise<void> => {
+    const cacheImages = images.filter(image => supportedFileExtensions.includes(image.ext.toLowerCase().replace('.', '')));
+    if (this.galleryCacheBuild.cacheRunActive() || this.cacheRunActive() || cacheImages.length === 0) return;
+    const controller = new AbortController();
+    this.cacheAbortController = controller;
+    this.cacheRunActive.set(true);
+    this.cacheRunProgress.set({ completed: 0, total: cacheImages.length });
+    this.cacheRunCurrentOperation.set('Removing existing cache entries...');
+    const releaseActivity = this.galleryCacheBuild.trackActivity({
+      active: this.cacheRunActive,
+      progress: this.cacheRunProgress,
+      currentOperation: this.cacheRunCurrentOperation,
+      directory: cacheImages[0]?.parent ?? this.folderPath() ?? '',
+      cancel: this.cancelCacheRun
+    });
+    let cacheBuildStarted = false;
+    try {
+      for (let index = 0; index < cacheImages.length; index++) {
+        if (controller.signal.aborted) break;
+        const image = cacheImages[index];
+        this.cacheRunCurrentOperation.set(`Removing cache entries for file ${index + 1} / ${cacheImages.length}: ${image.name}`);
+        await this.cacheManager.deleteImage(image.path);
+        this.cacheRunProgress.set({ completed: index + 1, total: cacheImages.length });
+      }
+      if (!controller.signal.aborted) {
+        cacheBuildStarted = true;
+        await this.runCacheForImages(cacheImages, true, controller.signal);
+      } else {
+        this.cacheRunCurrentOperation.set('Cache rebuild cancelled while removing existing entries.');
+      }
+    } catch (error) {
+      this.cacheRunCurrentOperation.set(`Cache rebuild failed: ${error instanceof Error ? error.message : String(error)}`);
+      console.error('Failed to remove existing gallery cache entries', error);
+    } finally {
+      if (this.cacheAbortController === controller) this.cacheAbortController = null;
+      this.cacheRunActive.set(false);
+      if (!cacheBuildStarted) this.manualRefresh.update(value => value + 1);
+      releaseActivity();
+      this.cacheUpdated.emit('');
+    }
+  };
+
+  readonly cacheAllImagesRecursive = async (directory?: string, importGpx = true, verifyCacheFiles = false): Promise<void> => {
+    if (this.cacheRunActive()) return;
+    const rootPath = directory?.trim() || this.folderPath() || this.images()?.[0]?.parent || null;
+    if (!rootPath) return;
+
+    const controller = new AbortController();
+    this.cacheAbortController = controller;
+    this.cacheRunActive.set(true);
+    this.cacheRunProgress.set({ completed: 0, total: 0 });
+    const visitedDirectories = new Set<string>([rootPath.toLocaleLowerCase()]);
+    const pendingDirectories: string[] = [rootPath];
+    let processedFiles = 0;
+    let processedImages = 0;
+    let removedStaleRecords = 0;
+    let removedStaleCacheFiles = 0;
+    let removedStaleCacheBytes = 0;
+    let enumerationComplete = true;
+    let recursiveBuildStartedAt = 0;
+    const resetLog = false;
+    try {
+      recursiveBuildStartedAt = performance.now();
+      console.info('[PHOTO-DB-BUILD] start', { folder: rootPath, recursive: true });
+      await this.cacheManager.resetBuildLog();
+      await this.cacheManager.appendBuildLog('Recursive cache build started: ' + formatOsDateTime(new Date()));
+      await this.cacheManager.appendBuildLog('Verify cache files: ' + (verifyCacheFiles ? 'enabled' : 'disabled'));
+      while (pendingDirectories.length > 0 && !controller.signal.aborted) {
+        const directoryPath = pendingDirectories.shift()!;
+        this.cacheRunCurrentOperation.set(`Scanning folder and updating photo database: ${directoryPath}`);
+        let scan: { files: number; directories: string[]; removedStale: number; removedCacheFiles: number; removedCacheBytes: number; complete: boolean };
+        try {
+          const scanStartedAt = performance.now();
+          scan = await this.cacheManager.scanGalleryDirectory(directoryPath, false, false);
+          console.info('[PHOTO-DB-BUILD] folder scan complete', {
+            folder: directoryPath, files: scan.files, childDirectories: scan.directories.length,
+            complete: scan.complete, durationMs: Number((performance.now() - scanStartedAt).toFixed(1))
+          });
+        } catch (error) {
+          enumerationComplete = false;
+          console.warn('Failed to index gallery folder', directoryPath, error);
+          await this.cacheManager.appendBuildLog(`Folder indexing failed in ${directoryPath}: ${error instanceof Error ? error.message : String(error)}`);
+          continue;
+        }
+        this.cacheRunCurrentOperation.set(`Database updated: ${formatNumber(scan.files)} files found in folder. Preparing thumbnails and previews…`);
+        if (!scan.complete) {
+          enumerationComplete = false;
+          await this.cacheManager.appendBuildLog(`Folder scan incomplete in ${directoryPath}; stale database records were preserved.`);
+        }
+        removedStaleRecords += scan.removedStale;
+        removedStaleCacheFiles += scan.removedCacheFiles;
+        removedStaleCacheBytes += scan.removedCacheBytes;
+        for (const childPath of scan.directories) {
+          const key = childPath.toLocaleLowerCase();
+          if (!visitedDirectories.has(key)) {
+            visitedDirectories.add(key);
+            pendingDirectories.push(childPath);
+          }
+        }
+
+        for (let offset = 0; offset < scan.files && !controller.signal.aborted; offset += 500) {
+          const pageStartedAt = performance.now();
+          const page = await this.cacheManager.getGalleryFilesPage(directoryPath, false, true, 'name', 'asc', offset, 500, '', 'ImagesComponent.cacheAllImagesInDirectory');
+          const pageDurationMs = performance.now() - pageStartedAt;
+          const images = page.files.filter(file => supportedFileExtensions.includes(file.ext.toLowerCase().replace(/^\./, '')));
+          let imageBatchDurationMs = 0;
+          if (images.length > 0) {
+            const imageBatchStartedAt = performance.now();
+            await this.runCacheForImages(images, true, controller.signal, {
+              resetLog, progressOffset: processedFiles + offset,
+              progressTotal: processedFiles + scan.files, suppressRefresh: true, verifyCacheFiles
+            });
+            imageBatchDurationMs = performance.now() - imageBatchStartedAt;
+            processedImages += images.length;
+          }
+          console.info('[PHOTO-DB-BUILD] batch complete', {
+            folder: directoryPath, offset, rows: page.files.length, images: images.length,
+            pageMs: Number(pageDurationMs.toFixed(1)), imageBatchMs: Number(imageBatchDurationMs.toFixed(1))
+          });
+          if (importGpx) {
+            const gpxFiles = page.files.filter(file => file.ext.toLowerCase() === '.gpx').map(file => file.path);
+            if (gpxFiles.length > 0) await this.importGpxFilesFoundDuringCacheBuild(gpxFiles, controller.signal, true);
+          }
+          this.cacheRunProgress.set({
+            completed: processedFiles + Math.min(scan.files, offset + page.files.length),
+            total: processedFiles + scan.files
+          });
+          if (page.files.length < 500) break;
+        }
+        processedFiles += scan.files;
+      }
+
+      if (!controller.signal.aborted) {
+        await this.cacheManager.appendBuildLog(`Recursive photo database reconciliation: removed ${removedStaleRecords} stale records under ${rootPath}`);
+        if (removedStaleCacheFiles > 0) {
+          await this.cacheManager.appendBuildLog(`Verify cleanup: removed ${removedStaleCacheFiles} stale cache files (${formatNumber(removedStaleCacheBytes)} bytes) for deleted source files under ${rootPath}`);
+        }
+        if (!enumerationComplete) {
+          await this.cacheManager.appendBuildLog('Recursive database cleanup was incomplete; stale records in folders that could not be scanned were preserved.');
+        }
+      }
+      if (processedImages === 0 && !controller.signal.aborted) {
+        await this.cacheManager.appendBuildLog('Recursive cache build completed: no supported images found.');
+        this.cacheRunCurrentOperation.set('No supported images found to cache.');
+      }
+      if (!controller.signal.aborted) this.cacheRunProgress.set({ completed: processedFiles, total: processedFiles });
+      console.info('[PHOTO-DB-BUILD] complete', {
+        folder: rootPath, directories: visitedDirectories.size, files: processedFiles, images: processedImages,
+        aborted: controller.signal.aborted,
+        durationMs: Number((performance.now() - recursiveBuildStartedAt).toFixed(1))
+      });
+    } catch (error) {
+      console.error('Failed to enumerate recursive gallery cache workload', error);
+      this.cacheRunCurrentOperation.set(`Cache build failed: ${error instanceof Error ? error.message : String(error)}`);
+    } finally {
+      if (this.cacheAbortController === controller) this.cacheAbortController = null;
+      if (recursiveBuildStartedAt > 0) console.info('[PHOTO-DB-BUILD] finished', {
+        folder: rootPath, aborted: controller.signal.aborted,
+        durationMs: Number((performance.now() - recursiveBuildStartedAt).toFixed(1))
+      });
+      if (controller.signal.aborted && !this.cacheRunCurrentOperation().startsWith('Cache build ')) {
+        this.cacheRunCurrentOperation.set('Cache build cancelled during folder enumeration.');
+      }
+      // Defer gallery reloads until the recursive build has finished (or been cancelled).
+      await this.cacheManager.notifyGalleryFilesChanged(rootPath).catch(error =>
+        console.warn('Failed to notify the gallery after recursive cache build', error)
+      );
+      this.cacheRunActive.set(false);
+      this.manualRefresh.update(value => value + 1);
+      this.cacheUpdated.emit('');
+    }
+  };
+
+  private readonly fetchCacheResource = async (url: string, buildSignal?: AbortSignal): Promise<Response> => {
+    const requestController = new AbortController();
+    let timedOut = false;
+    const abortFromBuild = (): void => requestController.abort();
+    if (buildSignal?.aborted) abortFromBuild();
+    else buildSignal?.addEventListener('abort', abortFromBuild, { once: true });
+    const timeout = setTimeout(() => {
+      timedOut = true;
+      requestController.abort();
+    }, 120000);
+    try {
+      return await fetch(url, { cache: 'no-store', signal: requestController.signal });
+    } catch (error) {
+      if (timedOut) throw new Error('Cache request timed out after 120 seconds.');
+      throw error;
+    } finally {
+      clearTimeout(timeout);
+      buildSignal?.removeEventListener('abort', abortFromBuild);
+    }
+  };
+
+  private readonly runCacheForImages = async (
+    images: FileInfo[],
+    alreadyActive = false,
+    signal?: AbortSignal,
+    batchOptions?: { resetLog?: boolean; progressOffset?: number; progressTotal?: number; suppressRefresh?: boolean; verifyCacheFiles?: boolean }
+  ): Promise<void> => {
+    if (images.length === 0) {
+      this.cacheRunCurrentOperation.set('No images found to cache.');
+      return;
+    }
+    if (this.cacheRunActive() && !alreadyActive) return;
+
+    if (!alreadyActive) this.cacheRunActive.set(true);
+    this.cacheRunProgress.set({ completed: batchOptions?.progressOffset ?? 0, total: batchOptions?.progressTotal ?? images.length });
+    this.cacheWorkerOperations.clear();
+    this.cacheRunCurrentOperation.set('Preparing cache status for files...');
+    const buildStartedAt = performance.now();
+    let verificationSummary = '';
+    let thumbnailsGenerated = 0;
+    let fullSizeConversionsGenerated = 0;
+    try {
+      if (batchOptions?.resetLog !== false) {
+        await this.cacheManager.resetBuildLog();
+        await this.cacheManager.appendBuildLog('Cache build started: ' + formatOsDateTime(new Date()));
+        await this.cacheManager.appendBuildLog('Verify cache files: ' + ((batchOptions?.verifyCacheFiles ?? false) ? 'enabled' : 'disabled'));
+      } else {
+        await this.cacheManager.appendBuildLog('Cache batch started: ' + formatOsDateTime(new Date()));
+      }
+      const statusPreparationStartedAt = performance.now();
+      let gpsMetadataVerified = 0;
+      const gpsMetadataErrors: string[] = [];
+      if ((batchOptions?.verifyCacheFiles ?? false)) {
+        this.cacheRunCurrentOperation.set('Verifying GPS metadata against image files...');
+        let nextGpsIndex = 0;
+        const gpsWorker = async (): Promise<void> => {
+          while (nextGpsIndex < images.length && !signal?.aborted) {
+            const index = nextGpsIndex++;
+            const result = await this.exif.refreshGpsMetadata(images[index].path);
+            if (result.success) gpsMetadataVerified++;
+            else gpsMetadataErrors.push(`${images[index].path}: ${result.errorMessage}`);
+          }
+        };
+        await Promise.all(Array.from({ length: Math.min(8, images.length) }, () => gpsWorker()));
+        await this.cacheManager.appendBuildLog(
+          `GPS metadata verification: synchronized ${gpsMetadataVerified} files, errors ${gpsMetadataErrors.length}`
+        );
+        for (const error of gpsMetadataErrors) {
+          await this.cacheManager.appendBuildLog(`GPS metadata verification failed: ${error}`);
+        }
+      }
+      const statuses: CacheImageStatus[] = [];
+      const imagePaths = images.map(image => image.path);
+      const sourceMetadata = images.map(image => ({ path: image.path, size: image.size, modifiedAt: image.modifiedAt ?? image.createdAt }));
+      for (let offset = 0; offset < imagePaths.length; offset += 500) {
+        statuses.push(...await this.cacheManager.getImageCacheStatuses(
+          imagePaths.slice(offset, offset + 500),
+          (batchOptions?.verifyCacheFiles ?? false),
+          sourceMetadata.slice(offset, offset + 500)
+        ));
+      }
+      const verificationTimeMs = Math.round(performance.now() - statusPreparationStartedAt);
+      const sourceFilesVerified = statuses.filter(status => status.verification?.sourceChecked).length;
+      const thumbnailsVerified = statuses.filter(status => status.verification?.thumbnailChecked).length;
+      const fullSizeFilesVerified = statuses.filter(status => status.verification?.fullSizeChecked).length;
+      const invalidCacheEntries = statuses.reduce((total, status) => total + (status.verification?.invalidEntries ?? 0), 0);
+      verificationSummary = [
+        `Files: ${images.length}`,
+        (batchOptions?.verifyCacheFiles ?? false)
+          ? `Verified: ${sourceFilesVerified} source, ${thumbnailsVerified} thumbnails, ${fullSizeFilesVerified} full-size files`
+          : 'Verification: disabled',
+        (batchOptions?.verifyCacheFiles ?? false) ? `Missing/invalid cache entries: ${invalidCacheEntries}` : '',
+        (batchOptions?.verifyCacheFiles ?? false)
+          ? `Redundant thumbnails removed: ${statuses.filter(status => status.verification?.redundantThumbnailRemoved).length}`
+          : '',
+        (batchOptions?.verifyCacheFiles ?? false) ? `Direct original images: ${statuses.filter(status => status.thumbnailDirect).length}` : '',
+        (batchOptions?.verifyCacheFiles ?? false) ? `GPS metadata synchronized: ${gpsMetadataVerified}, errors: ${gpsMetadataErrors.length}` : '',
+        `Verification time: ${verificationTimeMs} ms`
+      ].filter(Boolean).join('\n');
+      await this.cacheManager.appendBuildLog('Cache verification summary:\n' + verificationSummary);
+      if (signal?.aborted) {
+        const summary = `Cache build cancelled during status preparation\n${verificationSummary}\nGenerated: 0 thumbnails, 0 full-size conversions\nTotal time: ${Math.round(performance.now() - buildStartedAt)} ms`;
+        await this.cacheManager.appendBuildLog(summary);
+        this.cacheRunCurrentOperation.set(summary);
         return;
       }
-      this.cacheStats.set(stats);
-      this.cacheStatsLoaded.set(true);
-      this.cacheStatsScanComplete = true;
-    } catch (error) {
-      console.error('Failed to refresh gallery cache statistics', error);
-    } finally {
-      if (request === this.cacheStatsRequest) this.cacheStatsScanActive = false;
-    }
-  };
-
-  readonly onCacheUpdated = (sourceName: string): void => {
-    if (sourceName) {
-      // Thumbnail completion events are not database mutations. The cache
-      // manager's revision signal below is the authoritative invalidation
-      // trigger for actual cache writes.
-      return;
-    }
-    this.cachePathUpdateRevision++;
-    this.resetDirectoryCacheStats();
-    void this.refreshDirectoryCacheStats();
-  };
-
-
-
-  private readonly destroyRef = inject(DestroyRef);
-
-  readonly detailFontSize = signal(this.readStoredDetailFontSize());
-  readonly nameFilter = signal('');
-  readonly nameFilterActive = signal(false);
-  protected readonly detailFontSizeSlider = new FormControl(this.detailFontSize(), { nonNullable: true });
-  protected readonly detailFontSizeMin = 10;
-  protected readonly detailFontSizeMax = 24;
-
-  private hoverClearTimer: ReturnType<typeof setTimeout> | null = null;
-
-  /* State */
-  private readonly scrollBox = viewChild<ElementRef<HTMLDivElement>>('scrollBox');
-
-  private readonly imagesComponent = viewChild(ImagesComponent);
-  readonly filteredRowColor = computed(() => this.imagesComponent()?.detailPreferenceValues().filteredRow ?? '#e8f1fb');
-
-  private readonly galleryCacheBuild = inject(GalleryCacheBuild);
-
-  readonly cacheRunActive = computed(() => this.galleryCacheBuild.cacheRunActive() || (this.imagesComponent()?.cacheRunActive() ?? false));
-  readonly cacheRunProgress = computed(() => this.imagesComponent()?.cacheRunActive() ? this.imagesComponent()!.cacheRunProgress() : this.galleryCacheBuild.cacheRunProgress());
-  readonly cacheRunCurrentOperation = computed(() => this.imagesComponent()?.cacheRunActive() ? this.imagesComponent()!.cacheRunCurrentOperation() : this.galleryCacheBuild.cacheRunCurrentOperation());
-  readonly cacheRunDirectory = computed(() => this.galleryCacheBuild.cacheRunDirectory());
-
-  readonly refreshGallery = (): void => {
-    this.imagesComponent()?.refreshGallery();
-  };
-
-  protected readonly openDetailPreferences = (): void => {
-    this.imagesComponent()?.openDetailPreferences();
-  };
-
-  readonly openSelectedFolderPath = async (): Promise<void> => {
-    const folder = this.selectedLocation()?.trim();
-    if (!folder) return;
-    const error = await this.processManager.openPath(folder);
-    if (error) this.document.defaultView?.alert(error);
-  };
-
-  readonly copySelectedFolderPath = async (): Promise<void> => {
-    const folder = this.selectedLocation()?.trim();
-    if (!folder) return;
-    try {
-      await navigator.clipboard.writeText(folder);
-    } catch (error) {
-      console.error('Could not copy selected folder path:', error);
-    }
-  };
-
-  readonly cacheAllImages = async (directory: string, importGpx: boolean): Promise<void> => {
-    const images = this.imagesComponent();
-    if (images) await images.cacheAllImages(directory, importGpx);
-  };
-
-  readonly cacheAllImagesRecursive = (directory: string, importGpx: boolean): void => {
-    void this.imagesComponent()?.cacheAllImagesRecursive(directory, importGpx);
-  };
-
-  readonly refreshDetailCacheStatus = (): void => {
-    if (this.viewMode() === 'details') this.imagesComponent()?.refreshGallery();
-    void this.refreshDirectoryCacheStats();
-  };
-
-  readonly onThumbnailHovered = async (image: FileInfo | null) => {
-    if (image === null) {
-      if (this.hoverClearTimer !== null) {
-        clearTimeout(this.hoverClearTimer);
-      }
-
-      this.hoverClearTimer = setTimeout(() => {
-        this.hoverClearTimer = null;
-        this.hoveredImage.set(null);
-        this.hoveredTags.set(null);
-      }, 120);
-      return;
-    }
-
-    if (this.hoverClearTimer !== null) {
-      clearTimeout(this.hoverClearTimer);
-      this.hoverClearTimer = null;
-    }
-
-    if (this.hoveredImage()?.path === image.path) {
-      return;
-    }
-
-    this.hoveredImage.set(image);
-    this.hoveredTags.set(null);
-
-    const currentPath = image.path;
-    const result = await this.exif.read(currentPath);
-
-    if (this.hoveredImage()?.path === currentPath && result.success) {
-      this.hoveredTags.set(result.data);
-    }
-  };
-
-  protected readonly adjustThumbnailSize = (direction: -1 | 1): void => {
-    const currentIndex = allThumbnailSizes.indexOf(this.thumbSize());
-    const next = Math.max(0, Math.min(allThumbnailSizes.length - 1, currentIndex + direction));
-    this.galleryState.changeThumbnailSize(allThumbnailSizes[next]);
-  };
-
-  protected readonly adjustDetailFontSize = (direction: -1 | 1): void => {
-    const next = Math.max(this.detailFontSizeMin, Math.min(this.detailFontSizeMax, this.detailFontSizeSlider.value + direction));
-    this.detailFontSizeSlider.setValue(next);
-  };
-
-  protected readonly setDetailFontSize = (value: number): void => {
-    const next = Math.max(this.detailFontSizeMin, Math.min(this.detailFontSizeMax, Math.round(value)));
-    this.detailFontSizeSlider.setValue(next);
-  };
-
-  protected readonly updateNameFilter = (value: string): void => {
-    this.nameFilter.set(value);
-    this.nameFilterActive.set(value.trim().length > 0);
-    this.galleryState.setNameFilter(value);
-    const viewport = this.scrollBox()?.nativeElement;
-    if (viewport) viewport.scrollTop = 0;
-  };
-
-  protected readonly setNameFilterEnabled = (active: boolean): void => {
-    this.nameFilterActive.set(active);
-    this.galleryState.setNameFilterActive(active);
-    const viewport = this.scrollBox()?.nativeElement;
-    if (viewport) viewport.scrollTop = 0;
-  };
-
-  private lastSelectionRestoreKey: string | null = null;
-
-  /* Constructor */
-  constructor() {
-    // Restore the selected file's viewport position on startup and after a
-    // view-mode/folder/selection change. The effect retries when the bounded
-    // 250-file window changes, but does not run again for ordinary paging once
-    // the same selection has been positioned.
-    effect(onCleanup => {
-      const location = this.selectedLocation();
-      const selectedPath = this.selectedImagePath();
-      const mode = this.viewMode();
-      const files = this.images() ?? [];
-      const viewport = this.scrollBox()?.nativeElement;
-      if (!location || !selectedPath || !viewport || files.length === 0) return;
-
-      const restoreKey = JSON.stringify([location, selectedPath, mode]);
-      if (restoreKey === this.lastSelectionRestoreKey) return;
-      const localIndex = files.findIndex(file => file.path === selectedPath);
-      if (localIndex < 0) return;
-
-      const win = viewport.ownerDocument.defaultView;
-      if (!win) return;
-      let firstFrame = 0;
-      let secondFrame = 0;
-      firstFrame = win.requestAnimationFrame(() => {
-        secondFrame = win.requestAnimationFrame(() => {
-          if (!viewport.isConnected
-            || this.selectedLocation() !== location
-            || this.selectedImagePath() !== selectedPath
-            || this.viewMode() !== mode) return;
-
-          const globalIndex = this.galleryWindowStart() + localIndex;
-          const groupedLayout = viewport.querySelector<HTMLElement>('.groups-container');
-          if (groupedLayout) {
-            const selectedElement = Array.from(groupedLayout.querySelectorAll<HTMLElement>('[data-image-path]'))
-              .find(element => element.dataset['imagePath'] === selectedPath);
-            if (selectedElement) {
-              const viewportRect = viewport.getBoundingClientRect();
-              const selectedRect = selectedElement.getBoundingClientRect();
-              if (selectedRect.top < viewportRect.top || selectedRect.bottom > viewportRect.bottom) {
-                viewport.scrollTop += selectedRect.top < viewportRect.top
-                  ? selectedRect.top - viewportRect.top
-                  : selectedRect.bottom - viewportRect.bottom;
+      const statusByPath = new Map(statuses.map(status => [status.sourceName, status]));
+      const logBuffer: string[] = [];
+      let logWrite = Promise.resolve();
+      const appendLog = (line: string): Promise<void> => {
+        logBuffer.push(line);
+        if (logBuffer.length < 100) return Promise.resolve();
+        const chunk = logBuffer.splice(0).join('\n');
+        logWrite = logWrite.then(() => this.cacheManager.appendBuildLog(chunk));
+        return logWrite;
+      };
+      let nextIndex = 0;
+      const cacheBuildErrors: string[] = [];
+      const worker = async (workerId: number): Promise<void> => {
+        while (nextIndex < images.length && !signal?.aborted) {
+          const index = nextIndex++;
+          const image = images[index];
+          try {
+            const status = statusByPath.get(image.path);
+            const thumbnailValid = status?.thumbnail?.status === 'valid' || status?.thumbnailDirect === true;
+            const fullSizeValid = !status?.fullSizeRequired || status.fullSize?.status === 'valid';
+            if (thumbnailValid && fullSizeValid) {
+              await appendLog(`[${index + 1}/${images.length}] SKIP (cache status complete): ${image.path}`);
+            } else {
+              if (!thumbnailValid) {
+                this.setCacheWorkerOperation(workerId, `Thumbnail generation for file ${image.path}`);
+                await appendLog(`[${index + 1}/${images.length}] THUMBNAIL: ${image.path}`);
+                const thumbnailResponse = await this.fetchCacheResource(thumbUrl(image.path, 512, 512), signal);
+                if (!thumbnailResponse.ok) {
+                  const responseDetails = (await thumbnailResponse.text()).trim();
+                  throw new Error(`Thumbnail generation failed (HTTP ${thumbnailResponse.status}${responseDetails ? `: ${responseDetails}` : ''})`);
+                }
+                thumbnailsGenerated++;
+                await thumbnailResponse.body?.cancel();
+              }
+              if (!signal?.aborted && status?.fullSizeRequired && !fullSizeValid) {
+                this.setCacheWorkerOperation(workerId, `Full-Size conversion for file ${image.path}`);
+                await appendLog(`[${index + 1}/${images.length}] FULL-SIZE: ${image.path}`);
+                const fullSizeResponse = await this.fetchCacheResource(imageUrl(image.path), signal);
+                if (!fullSizeResponse.ok) {
+                  const responseDetails = (await fullSizeResponse.text()).trim();
+                  throw new Error(responseDetails
+                    ? `Full-size conversion failed: ${responseDetails}`
+                    : `Full-size conversion failed (HTTP ${fullSizeResponse.status} ${fullSizeResponse.statusText}).`);
+                }
+                fullSizeConversionsGenerated++;
+                await fullSizeResponse.body?.cancel();
               }
             }
-          } else if (mode === 'details' || mode === 'details-no-thumbnails') {
-            const table = viewport.querySelector<HTMLElement>('.detail-native-table');
-            if (!table) return;
-            const tableTop = table.getBoundingClientRect().top - viewport.getBoundingClientRect().top + viewport.scrollTop;
-            const headerHeight = table.querySelector<HTMLElement>('thead')?.getBoundingClientRect().height ?? 0;
-            const rowHeight = table.querySelector<HTMLElement>('tbody tr.detail-virtual-row')?.getBoundingClientRect().height ?? 36;
-            const targetTop = tableTop + headerHeight + globalIndex * rowHeight;
-            const targetBottom = targetTop + rowHeight;
-            const visibleTop = viewport.scrollTop + headerHeight;
-            const visibleBottom = viewport.scrollTop + viewport.clientHeight;
-            if (targetTop < visibleTop || targetBottom > visibleBottom) {
-              viewport.scrollTop = Math.max(0, targetTop - headerHeight);
+          } catch (error) {
+            if (!signal?.aborted) {
+              const errorMessage = error instanceof Error ? error.message : String(error);
+              console.error('Failed to cache gallery image', image.path, error);
+              const failure = `[${index + 1}/${images.length}] ERROR: ${image.path} :: ${errorMessage}`;
+              cacheBuildErrors.push(failure);
+              const currentOperations = [...this.cacheWorkerOperations.values()];
+              const retainedErrors = this.cacheRunCurrentOperation().split('\\n').filter(line => line.includes('] ERROR:'));
+              this.cacheRunCurrentOperation.set([...currentOperations, ...retainedErrors, failure].join('\\n'));
+              await appendLog(failure);
             }
-            this.detailHeaderHeight.set(headerHeight);
-          } else {
-            this.updateThumbnailGridGeometry(viewport);
-            const columns = Math.max(1, this.thumbnailColumns());
-            const rowHeight = Math.max(1, this.thumbnailRowHeight());
-            const targetTop = Math.floor(globalIndex / columns) * rowHeight;
-            const targetBottom = targetTop + rowHeight;
-            const visibleTop = viewport.scrollTop;
-            const visibleBottom = viewport.scrollTop + viewport.clientHeight;
-            if (targetTop < visibleTop) viewport.scrollTop = targetTop;
-            else if (targetBottom > visibleBottom) {
-              viewport.scrollTop = Math.max(0, targetBottom - viewport.clientHeight);
-            }
+          } finally {
+            this.setCacheWorkerOperation(workerId, null);
+            this.cacheRunProgress.update(progress => ({ ...progress, completed: progress.completed + 1 }));
           }
+        }
+      };
+      // Full-size RAW development can allocate very large WASM images.
+      // Run cache jobs sequentially to avoid two simultaneous full-size decodes
+      // exhausting the renderer/worker memory budget.
+      await worker(0);
+      if (logBuffer.length > 0) {
+        const chunk = logBuffer.splice(0).join('\n');
+        logWrite = logWrite.then(() => this.cacheManager.appendBuildLog(chunk));
+      }
+      await logWrite;
+      const errorSummary = cacheBuildErrors.length
+        ? `Failed files: ${cacheBuildErrors.length}\n${cacheBuildErrors.join('\n')}`
+        : 'Failed files: 0';
+      const summary = `Cache build ${signal?.aborted ? 'cancelled' : 'completed'}\n${verificationSummary}\nGenerated: ${thumbnailsGenerated} thumbnails, ${fullSizeConversionsGenerated} full-size conversions\nProcessed in this batch: ${images.length}; overall progress: ${this.cacheRunProgress().completed}/${this.cacheRunProgress().total}\n${errorSummary}\nTotal time: ${Math.round(performance.now() - buildStartedAt)} ms`;
+      await this.cacheManager.appendBuildLog(summary);
+      this.cacheRunCurrentOperation.set(summary);
+    } catch (error) {
+      console.error('Failed to start folder cache generation', error);
+      const summary = `Cache build failed\n${error instanceof Error ? error.message : String(error)}${verificationSummary ? `\n${verificationSummary}` : ''}\nGenerated: ${thumbnailsGenerated} thumbnails, ${fullSizeConversionsGenerated} full-size conversions\nTotal time: ${Math.round(performance.now() - buildStartedAt)} ms`;
+      await this.cacheManager.appendBuildLog(summary).catch(() => undefined);
+      this.cacheRunCurrentOperation.set(summary);
+    } finally {
+      this.cacheWorkerOperations.clear();
+      if (!alreadyActive) {
+        if (this.cacheAbortController?.signal === signal) this.cacheAbortController = null;
+        this.cacheRunActive.set(false);
+      }
+      if (!batchOptions?.suppressRefresh) {
+        this.manualRefresh.update(value => value + 1);
+        this.cacheUpdated.emit('');
+      }
+    }
+  };
 
-          this.detailScrollTop.set(viewport.scrollTop);
-          this.detailViewportHeight.set(viewport.clientHeight);
-          this.lastSelectionRestoreKey = restoreKey;
-        });
+
+
+  constructor() {
+    try {
+      if (typeof localStorage !== 'undefined') {
+        const savedWidths = localStorage.getItem('lumascope.thumbnail-list.detail-column-widths');
+        if (savedWidths) {
+          const parsed: unknown = JSON.parse(savedWidths);
+          if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+            const validWidths: Record<number, number> = {};
+            for (const [key, value] of Object.entries(parsed)) {
+              const index = Number(key);
+              if (Number.isInteger(index) && index >= -1 && index <= 12
+                && typeof value === 'number' && Number.isFinite(value)
+                && (index === 0 ? value >= -1000 && value <= 3000 : index === -1 ? value >= 44 && value <= 3000 : value >= 40 && value <= 3000)) {
+                validWidths[index] = index === -1 ? 44 : value;
+              }
+            }
+            this.detailColumnWidths.set(validWidths);
+          }
+        }
+      }
+    } catch (error) {
+      console.warn('Could not restore thumbnail-list column widths', error);
+    }
+
+    const refreshReverseGeocodingStatus = (): void => {
+      void this.cacheManager.getBackgroundReverseGeocodingStatus(this.folderPath() ?? undefined).then(status => {
+        this.reverseGeocodingStatus.set(status);
+      }).catch(error => console.error('Failed to retrieve Browse reverse-geocoding status', error));
+    };
+    refreshReverseGeocodingStatus();
+    const unsubscribeReverseGeocoding = this.cacheManager.onBackgroundReverseGeocodingStatusChanged(refreshReverseGeocodingStatus);
+    this.destroyRef.onDestroy(unsubscribeReverseGeocoding);
+
+    effect(onCleanup => {
+      const folder = this.folderPath();
+      const recursive = this.includeFilesRecursive();
+      if (!folder) {
+        this.unsupportedSuffixCount.set(0);
+        this.unsupportedSuffixes.set([]);
+        return;
+      }
+      let active = true;
+      const refreshUnsupportedSummary = async (): Promise<void> => {
+        try {
+          const summary = await this.cacheManager.getGalleryUnsupportedSummary(folder, recursive);
+          if (!active || this.folderPath() !== folder || this.includeFilesRecursive() !== recursive) return;
+          this.unsupportedSuffixCount.set(summary.count);
+          this.unsupportedSuffixes.set(summary.suffixes);
+        } catch (error) {
+          if (!active || this.folderPath() !== folder) return;
+          console.error('Failed to read unsupported-file summary from the cache database', error);
+          this.unsupportedSuffixCount.set(0);
+          this.unsupportedSuffixes.set([]);
+        }
+      };
+      void refreshUnsupportedSummary();
+      const normalize = (value: string): string => value.replace(/[\\/]+/g, '\\\\').replace(/\\+$/, '').toLocaleLowerCase();
+      let refreshTimer: ReturnType<typeof setTimeout> | null = null;
+      const unsubscribe = this.cacheManager.onGalleryFilesChanged(changedDirectory => {
+        const root = normalize(folder);
+        const changed = normalize(changedDirectory);
+        if (changed !== root && !(recursive && changed.startsWith(root + '\\\\'))) return;
+        if (refreshTimer !== null) clearTimeout(refreshTimer);
+        refreshTimer = setTimeout(() => {
+          refreshTimer = null;
+          void refreshUnsupportedSummary();
+        }, 150);
       });
       onCleanup(() => {
-        if (firstFrame) win.cancelAnimationFrame(firstFrame);
-        if (secondFrame) win.cancelAnimationFrame(secondFrame);
+        active = false;
+        if (refreshTimer !== null) clearTimeout(refreshTimer);
+        unsubscribe();
       });
     });
 
-    effect(onCleanup => {
-      this.images();
-      this.thumbSize();
+    effect(() => {
+      // Keep the persisted selection visible in every gallery layout. Reading
+      // viewMode and the virtual-grid geometry here also reruns this effect
+      // when the user switches between thumbnails, tiles and details.
+      const selectedPath = this.selectedImagePath();
+      const images = this.images() ?? [];
       const mode = this.viewMode();
-      const viewport = this.scrollBox()?.nativeElement;
-      if (!viewport || mode === 'details' || mode === 'details-no-thumbnails') return;
-
-      const updateGeometry = (): void => {
-        this.detailScrollTop.set(viewport.scrollTop);
-        this.detailViewportHeight.set(viewport.clientHeight);
-        this.updateThumbnailGridGeometry(viewport);
-      };
-      const win = viewport.ownerDocument.defaultView;
-      let frame = 0;
-      const scheduleGeometryUpdate = (): void => {
-        if (!win) {
-          updateGeometry();
+      const windowStart = this.windowStart();
+      const columns = this.thumbnailColumns();
+      const rowHeight = this.thumbnailRowHeight();
+      if (!selectedPath || !images.some(image => image.path === selectedPath)) return;
+      afterNextRender(() => {
+        if (this.selectedImagePath() !== selectedPath || this.viewMode() !== mode) return;
+        const host = this.elementRef.nativeElement as HTMLElement;
+        const viewport = host.closest<HTMLElement>('.wrapper');
+        if (!viewport || viewport.clientHeight <= 0) return;
+        const rendered = (): HTMLElement | undefined =>
+          Array.from(host.querySelectorAll<HTMLElement>('[data-image-path]'))
+            .find(element => element.dataset['imagePath'] === selectedPath);
+        const isDetails = mode === 'details' || mode === 'details-no-thumbnails';
+        if (isDetails) {
+          if (rendered()) {
+            this.alignDetailRowBelowHeader(viewport, selectedPath);
+            return;
+          }
+          // The target may be outside the currently rendered virtual window.
+          const index = this.sortedDetailImages().findIndex(image => image.path === selectedPath);
+          if (index >= 0) {
+            this.scrollDetailIndexToTop(viewport, index);
+            this.alignDetailRowBelowHeader(viewport, selectedPath);
+          }
           return;
         }
-        if (frame) win.cancelAnimationFrame(frame);
-        frame = win.requestAnimationFrame(() => {
-          frame = 0;
-          updateGeometry();
-        });
-      };
-      // The first effect pass can run before @for has inserted the thumbnail
-      // hosts. Re-measure after Angular's DOM mutations, not only on scrolling.
-      scheduleGeometryUpdate();
 
-      const resizeObserver = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(scheduleGeometryUpdate);
-      resizeObserver?.observe(viewport);
-      const gridElement = viewport.querySelector<HTMLElement>('.images');
-      if (gridElement) resizeObserver?.observe(gridElement);
+        // Keep the selected tile visible, but do not move it when it is
+        // already inside the viewport. Scrolling is only a correction when
+        // the target row would otherwise be clipped.
+        const localIndex = images.findIndex(image => image.path === selectedPath);
+        if (localIndex < 0) return;
+        const globalIndex = windowStart + localIndex;
+        const targetTop = Math.floor(globalIndex / Math.max(1, columns)) * Math.max(1, rowHeight);
+        const targetBottom = targetTop + Math.max(1, rowHeight);
+        const visibleTop = viewport.scrollTop;
+        const visibleBottom = visibleTop + viewport.clientHeight;
+        if (targetTop < visibleTop) {
+          viewport.scrollTop = targetTop;
+        } else if (targetBottom > visibleBottom) {
+          viewport.scrollTop = targetBottom - viewport.clientHeight;
+        }
 
-      const mutationObserver = typeof MutationObserver === 'undefined' ? null : new MutationObserver(scheduleGeometryUpdate);
-      mutationObserver?.observe(viewport, { childList: true, subtree: true });
-      onCleanup(() => {
-        if (frame && win) win.cancelAnimationFrame(frame);
-        resizeObserver?.disconnect();
-        mutationObserver?.disconnect();
-      });
+        // Use actual tile bounds for padding and row gaps. A visible tile is
+        // never aligned to the top of the scrollport.
+        const win = viewport.ownerDocument.defaultView;
+        if (!win) return;
+        const alignRenderedTile = (): void => {
+          if (!viewport.isConnected || viewport.clientHeight <= 0 ||
+              this.selectedImagePath() !== selectedPath || this.viewMode() !== mode) return;
+          const tile = rendered();
+          if (!tile) return;
+          const viewportRect = viewport.getBoundingClientRect();
+          const tileRect = tile.getBoundingClientRect();
+          if (tileRect.top < viewportRect.top) {
+            viewport.scrollTop -= viewportRect.top - tileRect.top;
+          } else if (tileRect.bottom > viewportRect.bottom) {
+            viewport.scrollTop += tileRect.bottom - viewportRect.bottom;
+          }
+        };
+        win.requestAnimationFrame(alignRenderedTile);
+      }, { injector: this.injector });
     });
-
-    const normalizeDirectory = (value: string): string =>
-      value.replace(/[\\/]+/g, '\\\\').replace(/\\+$/, '').toLocaleLowerCase();
-    const unsubscribeDirectoryLocations = this.cacheManager.onDirectoryPhotoLocationsChanged(changedDirectory => {
-      const currentDirectory = this.selectedLocation();
-      if (!currentDirectory || normalizeDirectory(changedDirectory) !== normalizeDirectory(currentDirectory)) return;
-      // Reverse geocoding can add location names while thumbnails are being
-      // brought into view. Refresh the aggregate header counters immediately.
-      void this.refreshDirectoryCacheStats();
-    });
-    this.destroyRef.onDestroy(unsubscribeDirectoryLocations);
 
     effect(onCleanup => {
-      const images = this.imagesComponent();
-      if (!images) return;
-
-      const unregister = this.galleryCacheBuild.register({
-        cacheRunActive: images.cacheRunActive,
-        cacheRunProgress: images.cacheRunProgress,
-        cacheRunCurrentOperation: images.cacheRunCurrentOperation,
-        start: async (directory, importGpx, verifyCacheFiles) => {
-          await images.cacheAllImages(directory, importGpx, verifyCacheFiles);
-          // scanGalleryDirectory emits the gallery-files-changed notification
-          // after indexing. GalleryState coalesces it into one page refresh;
-          // do not start a second full navigation here.
-        },
-        startRecursive: async (directory, importGpx, verifyCacheFiles) => {
-          await images.cacheAllImagesRecursive(directory, importGpx, verifyCacheFiles);
-          // Recursive indexing suppresses per-folder notifications and emits
-          // one final notification when the complete scan finishes. GalleryState
-          // performs the single required refresh from that notification.
-        },
-        cancel: () => images.cancelCacheRun(),
-        refreshDetailCacheStatus: () => {
-          if (this.viewMode() === 'details') images.refreshGallery();
-          void this.refreshDirectoryCacheStats();
-        }
-      });
-
-      onCleanup(unregister);
-    });
-
-    effect(() => {
-      const revision = this.cacheManager.cacheRevision();
-      if (this.lastCacheRevision !== null && revision !== this.lastCacheRevision) {
-        this.resetDirectoryCacheStats();
+      const folder = this.folderPath();
+      const isDetails = this.viewMode() === 'details' || this.viewMode() === 'details-no-thumbnails';
+      if (!folder || !isDetails) {
+        this.locationDisplayNames.set(new Map());
+        return;
       }
-      this.lastCacheRevision = revision;
-      this.images();
-      this.selectedLocation();
-      this.dataSource();
-      this.viewMode();
-      this.totalFileCount();
-      this.galleryLoading();
-      void this.refreshDirectoryCacheStats();
-    });
-
-    fromEvent<KeyboardEvent>(this.document, 'keyup')
-      .pipe(takeUntilDestroyed())
-      .subscribe(event => {
-        if (event.ctrlKey || event.altKey || event.metaKey) return;
-        const target = event.target;
-        if (target instanceof HTMLElement && target.matches('input, textarea, select, [contenteditable="true"]')) return;
-        if (event.key === '+' || event.key === '=' || event.key === 'Add') {
-          event.preventDefault();
-          this.adjustThumbnailSize(1);
-        } else if (event.key === '-' || event.key === '_' || event.key === 'Subtract') {
-          event.preventDefault();
-          this.adjustThumbnailSize(-1);
-        }
-      });
-
-    this.detailFontSizeSlider.valueChanges
-      .pipe(
-        map(value => Math.max(this.detailFontSizeMin, Math.min(this.detailFontSizeMax, Math.round(value)))),
-        distinctUntilChanged(),
-        takeUntilDestroyed()
-      )
-      .subscribe(value => {
-        if (this.detailFontSizeSlider.value !== value) {
-          this.detailFontSizeSlider.setValue(value, { emitEvent: false });
-        }
-        this.detailFontSize.set(value);
+      let active = true;
+      const refreshLocations = async (): Promise<void> => {
         try {
-          this.document.defaultView?.localStorage.setItem('galleryDetailFontSize', String(value));
-        } catch {
-          /* Keep the selected font size for the current session if storage is unavailable. */
+          const rows = await this.cacheManager.getDirectoryPhotoLocations(folder);
+          if (!active || this.folderPath() !== folder) return;
+          this.locationDisplayNames.set(new Map(rows
+            .filter(row => typeof row.displayName === 'string' && row.displayName.trim().length > 0)
+            .map(row => [row.path, row.displayName!])));
+        } catch (error) {
+          console.error('Failed to read cached gallery location names', error);
         }
+      };
+      void refreshLocations();
+      const unsubscribe = this.cacheManager.onDirectoryPhotoLocationsChanged(changedDirectory => {
+        const normalize = (value: string): string => value.replace(/[\\/]+/g, '\\\\').replace(/\\+$/, '').toLocaleLowerCase();
+        if (normalize(changedDirectory) === normalize(folder)) void refreshLocations();
       });
-
-    this.destroyRef.onDestroy(() => {
-      if (this.hoverClearTimer !== null) {
-        clearTimeout(this.hoverClearTimer);
-      }
+      onCleanup(() => { active = false; unsubscribe(); });
     });
 
     effect(() => {
-      this.selectedLocation();
-      this.includeFilesRecursive();
-      const scrollBox = this.scrollBox();
+      const folder = this.folderPath() ?? '';
+      const images = this.images() ?? [];
+      const refreshToken = this.manualRefresh();
+      // GalleryState replaces the array whenever the indexed DB contents change.
+      // Comparing array identity avoids sorting/joining 100k paths just to detect a refresh.
+      if (folder === this.cacheStatusFolderKey && images === this.cacheStatusImagesRef && refreshToken === this.cacheStatusRefreshToken) return;
+      const folderChanged = folder !== this.cacheStatusFolderKey;
+      const forceReload = folderChanged || refreshToken !== this.cacheStatusRefreshToken;
+      this.cacheStatusFolderKey = folder;
+      this.cacheStatusImagesRef = images;
+      this.cacheStatusRefreshToken = refreshToken;
 
-      if (scrollBox === undefined) {
+      const request = ++this.cacheStatusRequest;
+      if (!folder || images.length === 0) {
+        this.cacheStatuses.set(new Map());
+        this.gpsDateComparisons.set(new Map());
+        this.cacheStatusLoading.set(false);
         return;
       }
 
-      scrollBox.nativeElement.scrollTo(0, 0);
+      const currentPaths = new Set(images.map(image => image.path));
+      const currentMetadata = new Map(images.map(image => [
+        image.path,
+        `${image.size}|${image.modifiedAt ?? image.createdAt}`
+      ] as const));
+      const changedPaths = new Set(images
+        .filter(image => this.cacheStatusImageMetadata.get(image.path) !== currentMetadata.get(image.path))
+        .map(image => image.path));
+      const updatedStatuses = forceReload ? new Map<string, CacheImageStatus>() : new Map(
+        [...this.cacheStatuses()].filter(([path]) => currentPaths.has(path) && !changedPaths.has(path))
+      );
+      const updatedComparisons = forceReload ? new Map<string, boolean | null>() : new Map(
+        [...this.gpsDateComparisons()].filter(([path]) => currentPaths.has(path) && !changedPaths.has(path))
+      );
+      this.cacheStatusImageMetadata = currentMetadata;
+      const isSupported = (image: FileInfo): boolean =>
+        supportedFileExtensions.includes(image.ext.toLowerCase().replace('.', ''));
+      const missingImages = images.filter(image => isSupported(image)
+        && (!updatedStatuses.has(image.path) || changedPaths.has(image.path)));
+      for (const image of images) {
+        if (!isSupported(image) && !updatedComparisons.has(image.path)) updatedComparisons.set(image.path, null);
+      }
+      this.cacheStatuses.set(updatedStatuses);
+      this.gpsDateComparisons.set(updatedComparisons);
+      if (missingImages.length === 0) {
+        this.cacheStatusLoading.set(false);
+        return;
+      }
+
+      this.cacheStatusLoading.set(true);
+      const pathRequestVersions = new Map(this.cacheStatusPathRequests);
+      void (async (): Promise<void> => {
+        for (let offset = 0; offset < missingImages.length; offset += 500) {
+          if (request !== this.cacheStatusRequest) return;
+          const batch = missingImages.slice(offset, offset + 500);
+          const sourceMetadata = batch.map(image => ({ path: image.path, size: image.size, modifiedAt: image.modifiedAt ?? image.createdAt }));
+          const statuses = await this.cacheManager.getImageCacheStatuses(batch.map(image => image.path), false, sourceMetadata);
+          if (request !== this.cacheStatusRequest) return;
+          const batchStatuses = new Map(statuses.map(status => [status.sourceName, status]));
+          const nextStatuses = new Map(this.cacheStatuses());
+          for (const [sourceName, status] of batchStatuses) {
+            const requestVersion = this.cacheStatusPathRequests.get(sourceName) ?? 0;
+            const currentStatus = nextStatuses.get(sourceName);
+            if (requestVersion > (pathRequestVersions.get(sourceName) ?? 0) && currentStatus) continue;
+            nextStatuses.set(sourceName, status);
+          }
+          this.cacheStatuses.set(nextStatuses);
+          const nextComparisons = new Map(this.gpsDateComparisons());
+          this.createGpsDateComparisons(batch, batchStatuses).forEach((value, path) => nextComparisons.set(path, value));
+          this.gpsDateComparisons.set(nextComparisons);
+        }
+      })().catch(error => {
+        if (request !== this.cacheStatusRequest) return;
+        console.error('Failed to retrieve gallery cache statuses', error);
+      }).finally(() => {
+        if (request === this.cacheStatusRequest) this.cacheStatusLoading.set(false);
+      });
     });
+
+    effect(() => {
+      const isDate = this.isDateSorted();
+      const groups = this.groupedImages();
+
+      if (!isDate || groups.length === 0) {
+        this.activeSectionId.set(null);
+        this.cleanupObserver();
+        return;
+      }
+
+      if (!this.activeSectionId() || !groups.some(g => g.months.some(m => m.sectionId === this.activeSectionId()))) {
+        this.activeSectionId.set(groups[0]?.months[0]?.sectionId ?? null);
+      }
+
+      queueMicrotask(() => {
+        this.setupObserver();
+      });
+    });
+
+    effect(() => {
+      const images = this.displayedImages();
+      const selectedPath = this.selectedImagePath();
+      if (images.length === 0 || selectedPath && images.some(image => image.path === selectedPath)) return;
+      // If no row is selected yet, select the first available item. A saved
+      // path outside this page remains authoritative while its page is loading.
+      if (!selectedPath) this.selectedImagePathChanged.emit(images[0].path);
+    });
+
+    this.destroyRef.onDestroy(() => {
+      this.cacheStatusRequest++;
+      this.cleanupObserver();
+    });
+  }
+
+  private alignDetailRowBelowHeader(viewport: HTMLElement, selectedPath: string): void {
+    const win = viewport.ownerDocument.defaultView;
+    if (!win) return;
+
+    // Wait for the virtual list to settle after its scroll position changes.
+    // Two animation frames allow the scroll event and Angular's resulting
+    // virtual-row update to complete before measuring the selected row.
+    win.requestAnimationFrame(() => win.requestAnimationFrame(() => {
+      if (!viewport.isConnected || this.selectedImagePath() !== selectedPath) return;
+      const host = this.elementRef.nativeElement as HTMLElement;
+      const rendered = Array.from(host.querySelectorAll<HTMLElement>('[data-image-path]'))
+        .find(element => element.dataset['imagePath'] === selectedPath);
+      if (!rendered) return;
+
+      const viewportBottom = viewport.getBoundingClientRect().bottom;
+      const headerBottom = viewport.querySelector<HTMLElement>('.detail-native-table thead')
+        ?.getBoundingClientRect().bottom ?? viewport.getBoundingClientRect().top;
+      const rowRect = rendered.getBoundingClientRect();
+
+      // Keep the selected row where it is while it remains visible. Scroll
+      // only when it crosses the sticky header or the viewport's lower edge.
+      if (rowRect.top < headerBottom) viewport.scrollTop += rowRect.top - headerBottom;
+      else if (rowRect.bottom > viewportBottom) viewport.scrollTop += rowRect.bottom - viewportBottom;
+    }));
+  }
+
+  private scrollDetailIndexToTop(viewport: HTMLElement, index: number): void {
+    const table = viewport.querySelector<HTMLElement>('.detail-native-table');
+    if (!table) return;
+
+    const viewportRect = viewport.getBoundingClientRect();
+    const tableTop = table.getBoundingClientRect().top - viewportRect.top + viewport.scrollTop;
+    const headerHeight = table.querySelector<HTMLElement>('thead')?.getBoundingClientRect().height ?? 0;
+
+    // Include the table's actual offset inside the scrollport (for example,
+    // the gallery toolbar above it). Without this offset the restored row can
+    // land one row too low and remain hidden behind the sticky table header.
+    viewport.scrollTop = tableTop + headerHeight + index * this.detailVirtualRowHeight();
+  }
+
+  scrollToSection(sectionId: string): void {
+    this.activeSectionId.set(sectionId);
+    const element = (this.elementRef.nativeElement as HTMLElement).querySelector(`#${sectionId}`);
+    if (element) {
+      element.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  }
+
+  private setupObserver(): void {
+    this.cleanupObserver();
+
+    if (typeof window === 'undefined' || !('IntersectionObserver' in window)) {
+      return;
+    }
+
+    const hostElement = this.elementRef.nativeElement as HTMLElement;
+    const root = hostElement.closest('.wrapper');
+
+    this.observer = new IntersectionObserver(
+      entries => {
+        const visibleEntries = entries.filter(e => e.isIntersecting);
+        if (visibleEntries.length > 0) {
+          visibleEntries.sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
+          const topVisible = visibleEntries[0];
+          const sectionId = topVisible.target.getAttribute('id') ?? topVisible.target.getAttribute('data-section-id');
+          if (sectionId) {
+            this.activeSectionId.set(sectionId);
+          }
+        }
+      },
+      {
+        root: root ?? null,
+        threshold: [ 0, 0.2, 0.5, 1.0 ],
+        rootMargin: '0px 0px -40% 0px'
+      }
+    );
+
+    const sections = hostElement.querySelectorAll('.month-group');
+    sections.forEach(section => {
+      this.observer?.observe(section);
+    });
+  }
+
+  private cleanupObserver(): void {
+    if (this.observer) {
+      this.observer.disconnect();
+      this.observer = null;
+    }
   }
 }
