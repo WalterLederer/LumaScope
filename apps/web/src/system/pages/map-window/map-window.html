@@ -965,7 +965,7 @@
           <progress [value]="renderProgressValue()" [max]="renderProgressMaximum()" aria-label="Map tile rendering progress"></progress>
         }
         @if (renderActiveCount() === 0 && hillshadeActiveCount() === 0 && !rerenderVisibleTilesBusy() && !renderDisplayPending() && !renderInitStatus()) {
-          <span>Rendering inactive</span>
+          <span>Rendering inactive (Last: {{ lastRenderTileCounts().rendered }} rendered, {{ lastRenderTileCounts().cached }} from cache)</span>
         } @else {
           <span>
             @if (renderInitStatus()) { {{ renderInitStatus() }} }
