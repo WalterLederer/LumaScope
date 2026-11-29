@@ -616,6 +616,14 @@ export class ImagesComponent {
     const globalStart = this.windowStart() + this.thumbnailVirtualStart();
     return Math.floor(globalStart / columns) * this.thumbnailRowHeight();
   });
+  // A bounded window can begin between grid rows (for example file 251
+  // when the column count is six). Invisible leading cells preserve each
+  // file's absolute row/column position in the flex grid.
+  readonly thumbnailVirtualLeadingSpacers = computed(() => {
+    const columns = Math.max(1, this.thumbnailColumns());
+    const globalStart = this.windowStart() + this.thumbnailVirtualStart();
+    return Array.from({ length: globalStart % columns }, (_, index) => index);
+  });
   readonly thumbnailVirtualBottomSpacer = computed(() => {
     const columns = Math.max(1, this.thumbnailColumns());
     const totalRows = Math.ceil(this.totalFileCount() / columns);
