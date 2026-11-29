@@ -315,6 +315,11 @@
     @if ((viewMode() === 'thumbnails' || viewMode() === 'tiles') && thumbnailVirtualTopSpacer() > 0) {
       <div class="gallery-window-spacer gallery-window-spacer-top" aria-hidden="true" [style.height.px]="thumbnailVirtualTopSpacer()"></div>
     }
+    @if (viewMode() === 'thumbnails' || viewMode() === 'tiles') {
+      @for (column of thumbnailVirtualLeadingSpacers(); track column) {
+        <div class="gallery-window-leading-spacer" aria-hidden="true"></div>
+      }
+    }
     @for (image of (viewMode() === 'thumbnails' || viewMode() === 'tiles' ? visibleThumbnailImages() : imageList); track image.path; let rowIndex = $index) {
       <app-thumbnail [attr.data-image-path]="image.path" [class.selected-image]="selectedImagePath() === image.path" [image]="image" [viewMode]="viewMode()" [rowNumber]="windowStart() + thumbnailVirtualStart() + rowIndex + 1"
                      (hovered)="hovered.emit($event)"
