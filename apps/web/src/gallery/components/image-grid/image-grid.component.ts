@@ -620,6 +620,7 @@ export class ImageGridComponent {
       if (!win) return;
       let firstFrame = 0;
       let secondFrame = 0;
+      let thirdFrame = 0;
       firstFrame = win.requestAnimationFrame(() => {
         secondFrame = win.requestAnimationFrame(() => {
           if (!viewport.isConnected
@@ -669,18 +670,31 @@ export class ImageGridComponent {
             const headerHeight = header?.getBoundingClientRect().height ?? 0;
             this.detailHeaderHeight.set(headerHeight);
 
-            const selectedRow = Array.from(table.querySelectorAll<HTMLElement>('tbody tr.detail-virtual-row'))
-              .find(row => row.dataset['imagePath'] === selectedPath);
-            if (selectedRow) {
+            // The selected row may not have been in the previous virtual
+            // slice. Wait one render frame after changing the anchor before
+            // querying it from the DOM.
+            thirdFrame = win.requestAnimationFrame(() => {
+              if (!viewport.isConnected
+                || this.selectedLocation() !== location
+                || this.selectedImagePath() !== selectedPath
+                || this.viewMode() !== mode) return;
+              const renderedTable = viewport.querySelector<HTMLElement>('.detail-native-table');
+              const selectedRow = Array.from(renderedTable?.querySelectorAll<HTMLElement>('tbody tr.detail-virtual-row') ?? [])
+                .find(row => row.dataset['imagePath'] === selectedPath);
+              if (!selectedRow) return;
+
               const viewportRect = viewport.getBoundingClientRect();
               const rowRect = selectedRow.getBoundingClientRect();
-              const visibleTop = Math.max(viewportRect.top, header?.getBoundingClientRect().bottom ?? viewportRect.top);
+              const renderedHeader = renderedTable?.querySelector<HTMLElement>('thead');
+              const visibleTop = Math.max(viewportRect.top, renderedHeader?.getBoundingClientRect().bottom ?? viewportRect.top);
               if (rowRect.top < visibleTop) {
                 viewport.scrollTop += rowRect.top - visibleTop;
               } else if (rowRect.bottom > viewportRect.bottom) {
                 viewport.scrollTop += rowRect.bottom - viewportRect.bottom;
               }
-            }
+              this.detailScrollTop.set(viewport.scrollTop);
+              this.detailViewportHeight.set(viewport.clientHeight);
+            });
           } else {
             this.updateThumbnailGridGeometry(viewport);
             const columns = Math.max(1, this.thumbnailColumns());
@@ -703,6 +717,7 @@ export class ImageGridComponent {
       onCleanup(() => {
         if (firstFrame) win.cancelAnimationFrame(firstFrame);
         if (secondFrame) win.cancelAnimationFrame(secondFrame);
+        if (thirdFrame) win.cancelAnimationFrame(thirdFrame);
       });
     });
 
