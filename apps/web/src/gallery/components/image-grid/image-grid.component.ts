@@ -66,6 +66,7 @@ export class ImageGridComponent {
   readonly selectedLocation = input.required<string | null>();
 
   readonly hoveredFolderPath = input<string | null>(null);
+  readonly alwaysShowStatusBar = input(false);
 
   readonly sortBy = input<SortType>(allSortTypes[0]);
 
