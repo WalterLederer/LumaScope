@@ -191,6 +191,93 @@ export class ImagesComponent {
     if (folder) this.folderRefreshRequested.emit(folder);
     this.cacheUpdated.emit('');
   };
+
+  readonly refreshCurrentDirectory = async (): Promise<void> => {
+    const folder = this.folderPath()?.trim();
+    if (!folder || this.cacheRunActive() || this.galleryCacheBuild.cacheRunActive()) return;
+
+    const controller = new AbortController();
+    this.cacheAbortController = controller;
+    this.cacheRunActive.set(true);
+    this.cacheRunProgress.set({ completed: 0, total: 0 });
+    this.cacheRunCurrentOperation.set('Reading the current directory and checking missing GPS database values…');
+
+    try {
+      const scan = await this.cacheManager.scanGalleryDirectory(folder, false);
+      if (controller.signal.aborted) return;
+
+      const images: FileInfo[] = [];
+      for (let offset = 0; offset < scan.files && !controller.signal.aborted; offset += 500) {
+        const page = await this.cacheManager.getGalleryFilesPage(
+          folder, false, true, 'name', 'asc', offset, 500, '', 'ImagesComponent.refreshCurrentDirectory'
+        );
+        images.push(...page.files.filter(file =>
+          supportedFileExtensions.includes(file.ext.toLowerCase().replace(/^\\./, ''))
+        ));
+        this.cacheRunProgress.set({ completed: Math.min(scan.files, offset + page.files.length), total: scan.files });
+        if (page.files.length < 500) break;
+      }
+
+      let missingGpsImages: FileInfo[] = [];
+      for (let offset = 0; offset < images.length && !controller.signal.aborted; offset += 500) {
+        const batch = images.slice(offset, offset + 500);
+        const statuses = await this.cacheManager.getImageCacheStatuses(
+          batch.map(image => image.path),
+          false,
+          batch.map(image => ({
+            path: image.path,
+            size: image.size,
+            modifiedAt: image.modifiedAt ?? image.createdAt
+          }))
+        );
+        const statusByPath = new Map(statuses.map(status => [status.sourceName, status]));
+        missingGpsImages.push(...batch.filter(image => {
+          const status = statusByPath.get(image.path);
+          return !status || status.latitude === null || status.longitude === null;
+        }));
+      }
+
+      this.cacheRunProgress.set({ completed: 0, total: missingGpsImages.length });
+      this.cacheRunCurrentOperation.set(
+        missingGpsImages.length > 0
+          ? `Adding missing GPS metadata for ${formatNumber(missingGpsImages.length)} files…`
+          : 'No missing GPS coordinates found in the current directory.'
+      );
+
+      let nextIndex = 0;
+      const gpsWorker = async (): Promise<void> => {
+        while (nextIndex < missingGpsImages.length && !controller.signal.aborted) {
+          const image = missingGpsImages[nextIndex++];
+          const result = await this.exif.refreshGpsMetadata(image.path);
+          if (!result.success) {
+            console.warn('Could not supplement missing gallery GPS metadata:', image.path, result.errorMessage);
+          }
+          this.cacheRunProgress.update(progress => ({
+            ...progress,
+            completed: Math.min(progress.total, progress.completed + 1)
+          }));
+        }
+      };
+      await Promise.all(Array.from({ length: Math.min(8, missingGpsImages.length) }, () => gpsWorker()));
+
+      if (!controller.signal.aborted && this.folderPath()?.trim() === folder) {
+        this.galleryState.navigateTo(folder, false, true).subscribe({
+          error: error => console.error('Failed to refresh current gallery directory', folder, error)
+        });
+      }
+      if (!scan.complete) {
+        console.warn('Current gallery directory scan was incomplete; stale database records were preserved:', folder);
+      }
+    } catch (error) {
+      this.cacheRunCurrentOperation.set(`Directory refresh failed: ${error instanceof Error ? error.message : String(error)}`);
+      console.error('Failed to refresh current gallery directory', folder, error);
+    } finally {
+      if (this.cacheAbortController === controller) this.cacheAbortController = null;
+      this.cacheRunActive.set(false);
+      this.manualRefresh.update(value => value + 1);
+      this.cacheUpdated.emit('');
+    }
+  };
   private observer: IntersectionObserver | null = null;
   private readonly metadata = signal<Map<string, ExifTags>>(new Map());
   readonly locationDisplayNames = signal<Map<string, string>>(new Map());
