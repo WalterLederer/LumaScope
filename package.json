@@ -125,6 +125,7 @@
     "syncDesktopName": true
   },
   "optionalDependencies": {
-    "@screen-capture/node-win32-x64-msvc": "^1.1.0"
+    "@screen-capture/node-win32-x64-msvc": "^1.1.0",
+    "node-windows-readdir-fast": "1.0.3"
   }
 }
