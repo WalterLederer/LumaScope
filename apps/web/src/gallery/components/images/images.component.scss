@@ -1596,9 +1596,7 @@
 .detail-native-table .detail-row-action-menu {
   position: static !important;
 }
-.detail-native-table.actions-column-right > colgroup > col:last-child {
-  width: 92px !important;
-}
+
 /* Draw header dividers on the actual cells, not on a row-wide pseudo-element.
    The row-wide ::after lines extended beyond the final column. */
 .detail-native-table > thead > tr.detail-header-labels::after,
@@ -1613,11 +1611,7 @@
 
 /* The right-hand actions column uses exactly the same 66px track as the
    left-hand actions column. Constrain the column, header and body cells. */
-.detail-native-table.actions-column-right > colgroup > col:last-child {
-  width: 80px !important;
-  min-width: 80px !important;
-  max-width: 80px !important;
-}
+
 
 /* A hidden COL must be removed from the native table layout as well. The
    generic table-column display rule above otherwise overrides the browser's
@@ -1708,29 +1702,18 @@
 /* Keep the actions column on the same two-row header grid as every
    other column. The label and statistics cells are separate grid cells;
    each owns only the divider belonging to its own header row. */
+/* One shared width controls both edge positions, both header rows and all file rows. */
 .detail-native-table {
   --detail-actions-width: 92px !important;
 }
-.detail-native-table > tbody.images.details-list > tr > td.detail-actions,
-.detail-native-table.actions-column-right > tbody.images.details-list > tr > td.detail-actions,
 .detail-native-table > colgroup > col:first-child:not([hidden]),
-.detail-native-table > colgroup > col:last-child:not([hidden]) {
-  width: 92px !important;
-  min-width: 92px !important;
-  max-width: 92px !important;
-}
-
-
-/* The hamburger/actions column is a normal two-tier header column.
-   Only its grid width is fixed; all visual header styling is shared. */
-.detail-native-table > colgroup > col:first-child,
-.detail-native-table > colgroup > col:last-child,
+.detail-native-table > colgroup > col:last-child:not([hidden]),
 .detail-native-table > thead > tr > th.detail-actions-heading,
 .detail-native-table > thead > tr > th.detail-actions-statistics,
 .detail-native-table > tbody.images.details-list > tr > td.detail-actions {
-  width: 92px !important;
-  min-width: 92px !important;
-  max-width: 92px !important;
+  width: var(--detail-actions-width) !important;
+  min-width: var(--detail-actions-width) !important;
+  max-width: var(--detail-actions-width) !important;
 }
 
 
