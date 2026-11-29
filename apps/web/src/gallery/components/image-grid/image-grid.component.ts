@@ -167,8 +167,26 @@ export class ImageGridComponent {
       ));
       const firstVisibleRow = rows.find(row => row.getBoundingClientRect().bottom > headerBottom);
       const lastVisibleRow = [...rows].reverse().find(row => row.getBoundingClientRect().top < viewportRect.bottom);
-      const firstVisibleIndex = Number(firstVisibleRow?.dataset.globalIndex);
+      let firstVisibleIndex = Number(firstVisibleRow?.dataset.globalIndex);
       const lastVisibleIndex = Number(lastVisibleRow?.dataset.globalIndex);
+      if (!Number.isFinite(firstVisibleIndex) && rows.length > 0) {
+        // On initial scroll restoration, the virtual rows may still be at the
+        // top of the document and none intersects the viewport yet. Use their
+        // measured row pitch once to seed the global anchor, then switch to
+        // exact DOM row indexes on subsequent scroll events.
+        const table = viewport.querySelector<HTMLElement>('.detail-native-table');
+        const tableTop = table
+          ? table.getBoundingClientRect().top - viewportRect.top + viewport.scrollTop
+          : 0;
+        const firstTop = rows[0].getBoundingClientRect().top;
+        const secondTop = rows[1]?.getBoundingClientRect().top;
+        const rowPitch = secondTop !== undefined
+          ? secondTop - firstTop
+          : rows[0].getBoundingClientRect().height;
+        firstVisibleIndex = Math.max(0, Math.floor(Math.max(0,
+          viewport.scrollTop - tableTop - this.detailHeaderHeight()
+        ) / Math.max(1, rowPitch)));
+      }
       if (Number.isFinite(firstVisibleIndex)) this.detailFirstVisibleIndex.set(firstVisibleIndex);
 
       const hasMoreAfterWindow = !this.galleryState.totalFileCountKnown()
