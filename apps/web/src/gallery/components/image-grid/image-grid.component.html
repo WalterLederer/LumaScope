@@ -137,7 +137,6 @@
 </div>
 
 <ui-toolbar class="image-status" [class.visible]="alwaysShowStatusBar() || selectedLocation() !== null || hoveredFolderPath() !== null">
-  <div class="status-dimensions-slot"><ui-text [title]="hoverDimensionsText()">{{ hoverDimensionsText() }}</ui-text></div>
   <div class="status-actions" role="group" aria-label="Folder image statistics">
     <span>Total <strong class="status-count">{{ cacheStatsLoaded() ? formatNumber(cacheStats().total) : '?' }}</strong></span>
     <span>Thumb <strong class="status-count" [class.incomplete]="cacheStatsLoaded() && cacheStats().thumbnails < cacheStats().total">{{ cacheStatsLoaded() ? formatNumber(cacheStats().thumbnails) : '?' }}</strong></span>
@@ -147,6 +146,9 @@
     <span>Location <strong class="status-count" [class.incomplete]="cacheStatsLoaded() && cacheStats().location < cacheStats().total">{{ cacheStatsLoaded() ? formatNumber(cacheStats().location) : '?' }}</strong></span>
   </div>
   <ui-text [title]="hoverStatusText()">{{ hoverStatusText() }}</ui-text>
+  <aside>
+    <div class="status-dimensions-slot"><ui-text [title]="hoverDimensionsText()">{{ hoverDimensionsText() }}</ui-text></div>
+  </aside>
 </ui-toolbar>
 
 <ng-template #viewModeMenu>
