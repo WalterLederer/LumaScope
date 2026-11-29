@@ -16,7 +16,7 @@ import {
 } from '@angular/core';
 import { TextComponent, TitleComponent, ButtonTooltipDirective} from '@light-matter/ui';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { BackgroundReverseGeocodingStatus, CacheDirectoryStats, CacheImageStatus, ExifTags, supportedFileExtensions, formatOsDateTime } from 'internal-api';
+import { BackgroundReverseGeocodingStatus, CacheDirectoryStats, CacheImageStatus, supportedFileExtensions, formatOsDateTime } from 'internal-api';
 import { FileSystem } from '../../../ipc/file-system';
 import { CacheManager } from '../../../ipc/cache-manager';
 import { ExifService } from '../../../ipc/exif';
@@ -292,7 +292,6 @@ export class ImagesComponent {
     }
   };
   private observer: IntersectionObserver | null = null;
-  private readonly metadata = signal<Map<string, ExifTags>>(new Map());
   readonly locationDisplayNames = signal<Map<string, string>>(new Map());
   readonly reverseGeocodingStatus = signal<BackgroundReverseGeocodingStatus>({
     total: 0, resolved: 0, pending: 0, inProgress: 0, errors: 0,
@@ -444,7 +443,6 @@ export class ImagesComponent {
   readonly detailValueRanges = computed(() => {
     const images = this.images() ?? [];
     const statuses = this.cacheStatuses();
-    const metadata = this.metadata();
     let minDate = Infinity, maxDate = -Infinity;
     let minGpsDate = Infinity, maxGpsDate = -Infinity;
     let minSize = Infinity, maxSize = -Infinity;
@@ -466,9 +464,9 @@ export class ImagesComponent {
         minSize = Math.min(minSize, size);
         maxSize = Math.max(maxSize, size);
       }
-      const tags = metadata.get(image.path);
-      const width = Number(tags?.ImageWidth) || 0;
-      const height = Number(tags?.ImageHeight) || 0;
+      const status = statuses.get(image.path);
+      const width = status?.width ?? 0;
+      const height = status?.height ?? 0;
       if (width > 0 && height > 0) {
         const area = width * height;
         minDimensionArea = Math.min(minDimensionArea, area);
@@ -498,9 +496,9 @@ export class ImagesComponent {
     const result = new Map<string, { date: number | null; gpsDate: number | null; dimensions: number | null; size: number | null }>();
     for (const image of images) {
       const gpsDate = statuses.get(image.path)?.gpsTimestamp;
-      const tags = metadata.get(image.path);
-      const width = Number(tags?.ImageWidth) || 0;
-      const height = Number(tags?.ImageHeight) || 0;
+      const status = statuses.get(image.path);
+      const width = status?.width ?? 0;
+      const height = status?.height ?? 0;
       const area = width > 0 && height > 0 ? width * height : null;
       result.set(image.path, {
         date: percentage(image.modifiedAt, ranges.date),
@@ -516,9 +514,9 @@ export class ImagesComponent {
     const images = this.images() ?? [];
     const ranges = this.detailValueRanges();
     const dimensionValues = images.map(image => {
-      const tags = this.metadata().get(image.path);
-      const width = Number(tags?.ImageWidth) || 0;
-      const height = Number(tags?.ImageHeight) || 0;
+      const status = this.cacheStatuses().get(image.path);
+      const width = status?.width ?? 0;
+      const height = status?.height ?? 0;
       return { width, height, area: width * height };
     }).filter(value => value.width > 0 && value.height > 0);
 
@@ -649,15 +647,6 @@ export class ImagesComponent {
       ? this.sortedDetailImages()
       : (this.images() ?? [])
   );
-
-  protected onDetailMetadataLoaded(path: string, tags: ExifTags): void {
-    this.metadata.update(current => {
-      if (current.get(path) === tags) return current;
-      const next = new Map(current);
-      next.set(path, tags);
-      return next;
-    });
-  }
 
   protected readonly selectThumbnail = (image: FileInfo): void => {
     this.activeSelectionPath.set(image.path);
