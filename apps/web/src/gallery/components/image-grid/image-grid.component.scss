@@ -301,10 +301,10 @@ ui-toolbar {
   }
 }
 
-/* The status row owns a stable positioning context. Dimensions is a
-   sibling of the toolbar, so toolbar projection/flex layout cannot move it. */
+/* Use ui-toolbar's native projection order:
+   .primary, .spacer, then the projected aside. Dimensions is therefore
+   placed at the actual trailing edge by the component's own layout. */
 .image-status-row {
-  position: relative;
   display: block;
   width: 100%;
   min-width: 0;
@@ -316,63 +316,57 @@ ui-toolbar {
   &.visible {
     visibility: visible;
   }
-
-  .status-dimensions-slot {
-    position: absolute;
-    top: 0;
-    right: 0;
-    bottom: 0;
-    z-index: 2;
-    display: flex;
-    align-items: center;
-    justify-content: flex-end;
-    width: 132px;
-    min-width: 132px;
-    max-width: 132px;
-    padding: 0;
-    margin: 0;
-    box-sizing: border-box;
-    overflow: hidden;
-
-    ui-text {
-      display: block;
-      width: 100%;
-      min-width: 0;
-      max-width: 100%;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      text-align: right;
-      white-space: nowrap;
-      font-variant-numeric: tabular-nums;
-    }
-  }
 }
 
 :host ::ng-deep ui-toolbar.image-status {
+  display: flex !important;
   width: 100% !important;
   max-width: 100% !important;
   min-width: 0 !important;
   flex: 0 0 100% !important;
   box-sizing: border-box !important;
   margin: 0 !important;
-  padding-right: 132px !important;
 }
 
 :host ::ng-deep ui-toolbar.image-status > .primary {
-  flex: 1 1 0 !important;
-  width: 100% !important;
+  flex: 1 1 auto !important;
+  width: auto !important;
   min-width: 0 !important;
-  padding-right: 0 !important;
   box-sizing: border-box !important;
 }
 
 :host ::ng-deep ui-toolbar.image-status > .spacer {
-  display: none !important;
+  display: block !important;
+  flex: 1 1 auto !important;
+  min-width: 0 !important;
+}
+
+:host ::ng-deep ui-toolbar.image-status > .status-dimensions-slot {
+  display: flex !important;
+  flex: 0 0 132px !important;
+  width: 132px !important;
+  min-width: 132px !important;
+  max-width: 132px !important;
+  align-items: center !important;
+  justify-content: flex-end !important;
+  box-sizing: border-box !important;
+  overflow: hidden !important;
+  margin: 0 !important;
+
+  ui-text {
+    display: block;
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    overflow: hidden;
+    text-align: right;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+  }
 }
 
 .image-status {
-  position: relative;
-  z-index: 1;
   min-width: 0;
   height: 100% !important;
   min-height: 100% !important;
