@@ -165,28 +165,55 @@ export class ImageGridComponent {
     const viewMode = this.viewMode();
 
     if (viewMode === 'details' || viewMode === 'details-no-thumbnails') {
-      // Use the global indices carried by the rows that are actually visible.
-      // scrollTop is not a reliable global-row coordinate here: the table has
-      // a virtual top spacer, a sticky two-row header and a moving file window.
-      // Reconstructing the index from those offsets caused the virtual window
-      // to alternate between old and new ranges while the user was scrolling.
+      const table = viewport.querySelector<HTMLElement>('.detail-native-table');
+      const rows = Array.from(viewport.querySelectorAll<HTMLElement>(
+        '.detail-native-table tbody tr.detail-virtual-row'
+      ));
       const viewportRect = viewport.getBoundingClientRect();
-      const viewportBottom = viewportRect.bottom;
       const visibleTop = Math.max(
         viewportRect.top,
         header?.getBoundingClientRect().bottom ?? viewportRect.top
       );
-      const rows = Array.from(viewport.querySelectorAll<HTMLElement>(
-        '.detail-native-table tbody tr.detail-virtual-row'
-      ));
       const visibleRows = rows.filter(row => {
         const rect = row.getBoundingClientRect();
-        return rect.bottom > visibleTop && rect.top < viewportBottom;
+        return rect.bottom > visibleTop && rect.top < viewportRect.bottom;
       });
-      if (visibleRows.length === 0) return;
 
-      const firstVisibleIndex = Number(visibleRows[0].dataset['globalIndex']);
-      const lastVisibleIndex = Number(visibleRows[visibleRows.length - 1].dataset['globalIndex']);
+      // Prefer the actual global row marker when a row intersects the viewport.
+      // If the virtual window temporarily leaves a gap during replacement,
+      // derive the requested row from the scroll offset instead of freezing
+      // the virtual index and leaving the table blank.
+      let firstVisibleIndex = visibleRows.length
+        ? Number(visibleRows[0].dataset['globalIndex'])
+        : Number.NaN;
+      let lastVisibleIndex = visibleRows.length
+        ? Number(visibleRows[visibleRows.length - 1].dataset['globalIndex'])
+        : Number.NaN;
+
+      if (!Number.isFinite(firstVisibleIndex) || !Number.isFinite(lastVisibleIndex)) {
+        const tableTop = table
+          ? table.getBoundingClientRect().top - viewportRect.top + viewport.scrollTop
+          : 0;
+        const headerHeight = header?.getBoundingClientRect().height ?? 0;
+        const firstRowHeight = rows[0]?.getBoundingClientRect().height ?? 0;
+        const secondRowTop = rows[1]?.getBoundingClientRect().top;
+        const computedRowHeight = Number.parseFloat(
+          table ? this.document.defaultView?.getComputedStyle(table).getPropertyValue('--detail-row-height') ?? '' : ''
+        );
+        const rowPitch = Math.max(1,
+          secondRowTop !== undefined && rows[0]
+            ? secondRowTop - rows[0].getBoundingClientRect().top
+            : firstRowHeight || computedRowHeight || 36
+        );
+        firstVisibleIndex = Math.max(0, Math.floor(
+          (viewport.scrollTop - tableTop - headerHeight) / rowPitch
+        ));
+        const visibleCount = Math.max(1, Math.ceil(
+          Math.max(0, viewport.clientHeight - headerHeight) / rowPitch
+        ));
+        lastVisibleIndex = firstVisibleIndex + visibleCount - 1;
+      }
+
       if (!Number.isFinite(firstVisibleIndex) || !Number.isFinite(lastVisibleIndex)) return;
       this.detailFirstVisibleIndex.set(Math.max(0, firstVisibleIndex));
 
@@ -603,16 +630,29 @@ export class ImageGridComponent {
 
           const globalIndex = this.galleryWindowStart() + localIndex;
           const groupedLayout = viewport.querySelector<HTMLElement>('.groups-container');
-          if (groupedLayout) {
-            const selectedElement = Array.from(groupedLayout.querySelectorAll<HTMLElement>('[data-image-path]'))
+          if (mode !== 'details' && mode !== 'details-no-thumbnails') {
+            // Resolve the selected item from the rendered DOM in both thumbnail
+            // and tile layouts. This also handles grouped and ungrouped grids
+            // without relying on a stale column/row estimate.
+            const selectedElement = Array.from(viewport.querySelectorAll<HTMLElement>('[data-image-path]'))
               .find(element => element.dataset['imagePath'] === selectedPath);
             if (selectedElement) {
               const viewportRect = viewport.getBoundingClientRect();
               const selectedRect = selectedElement.getBoundingClientRect();
-              if (selectedRect.top < viewportRect.top || selectedRect.bottom > viewportRect.bottom) {
-                viewport.scrollTop += selectedRect.top < viewportRect.top
-                  ? selectedRect.top - viewportRect.top
-                  : selectedRect.bottom - viewportRect.bottom;
+              if (selectedRect.top < viewportRect.top) {
+                viewport.scrollTop += selectedRect.top - viewportRect.top;
+              } else if (selectedRect.bottom > viewportRect.bottom) {
+                viewport.scrollTop += selectedRect.bottom - viewportRect.bottom;
+              }
+            } else {
+              this.updateThumbnailGridGeometry(viewport);
+              const columns = Math.max(1, this.thumbnailColumns());
+              const rowHeight = Math.max(1, this.thumbnailRowHeight());
+              const targetTop = Math.floor(globalIndex / columns) * rowHeight;
+              const targetBottom = targetTop + rowHeight;
+              if (targetTop < viewport.scrollTop) viewport.scrollTop = targetTop;
+              else if (targetBottom > viewport.scrollTop + viewport.clientHeight) {
+                viewport.scrollTop = Math.max(0, targetBottom - viewport.clientHeight);
               }
             }
           } else if (mode === 'details' || mode === 'details-no-thumbnails') {
