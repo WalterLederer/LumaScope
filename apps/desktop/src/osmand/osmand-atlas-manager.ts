@@ -762,8 +762,8 @@ export class OsmAndAtlasManager {
 
   private readRenderWorkerCount(): number {
     const mapWindow = readAppSettings().mapWindow as Record<string, unknown> | undefined;
-    const value = Number(mapWindow?.renderWorkerCount ?? 2);
-    return Number.isFinite(value) ? Math.max(1, Math.min(4, Math.round(value))) : 2;
+    const value = Number(mapWindow?.renderWorkerCount ?? 1);
+    return Number.isFinite(value) ? Math.max(1, Math.min(4, Math.round(value))) : 1;
   }
 
   private async ensureRenderWorkerPools(): Promise<void> {
