@@ -21,16 +21,6 @@
         <ui-text [inherit]="true">{{ viewMode() === 'thumbnails' ? 'Thumbnails' : viewMode() === 'tiles' ? 'Tiles' : viewMode() === 'details-no-thumbnails' ? 'Details (no thumbnails)' : 'Details' }}</ui-text>
         <ui-icon icon="chevronDown" [inherit]="true" size="small" />
       </ui-action-button>
-      <div class="thumbnail-zoom-box lumascope-surface-box">
-        <span class="zoom-label">Thumb size</span>
-        <ui-slider class="zoom-purpose-slider" [formControl]="thumbSizeSlider"
-                   [min]="0"
-                   [max]="thumbnailSliderMax"
-                   aria-label="Thumbnail size" />
-        <span class="zoom-factor" aria-live="polite">{{ thumbnailZoomFactor() }}</span>
-      </div>
-
-
       <label class="thumbnail-name-filter lumascope-surface-box" [class.filter-active]="nameFilterActive()" [style.--detail-filtered-row-color]="filteredRowColor()" title="Filter by filename: separate terms with spaces; every term must match">
         <span class="thumbnail-name-filter-label">Filter</span>
         <input class="ui-checkbox" type="checkbox" [checked]="nameFilterActive()" [disabled]="!nameFilter().trim()" (change)="setNameFilterEnabled($any($event.target).checked)" aria-label="Enable name filter" />
