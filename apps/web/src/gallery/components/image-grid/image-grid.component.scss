@@ -314,25 +314,34 @@ ui-toolbar {
     visibility: visible;
   }
 
-  /* Reserve space only for dimensions. Keep the existing intrinsic widths
-     and layout of the statistics and hover-information areas unchanged. */
-  .status-dimensions-slot {
-    display: block;
-    flex: 0 0 132px;
-    width: 132px;
-    min-width: 132px;
-    max-width: 132px;
-    box-sizing: border-box;
-    overflow: hidden;
+  /* The dimensions field is the only fixed-width status item.
+     Explicitly keep the toolbar in one flex row so changing dimension text
+     can never resize this slot or push the other status areas around. */
+  display: flex !important;
+  flex-wrap: nowrap !important;
+  align-items: center !important;
+
+  > .status-dimensions-slot {
+    display: block !important;
+    flex: 0 0 132px !important;
+    width: 132px !important;
+    min-width: 132px !important;
+    max-width: 132px !important;
+    inline-size: 132px !important;
+    min-inline-size: 132px !important;
+    max-inline-size: 132px !important;
+    box-sizing: border-box !important;
+    overflow: hidden !important;
 
     ui-text {
-      display: block;
-      width: 100%;
-      min-width: 0;
-      max-width: 100%;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
+      display: block !important;
+      flex: 0 0 100% !important;
+      width: 100% !important;
+      min-width: 0 !important;
+      max-width: 100% !important;
+      overflow: hidden !important;
+      text-overflow: ellipsis !important;
+      white-space: nowrap !important;
       font-variant-numeric: tabular-nums;
     }
   }
