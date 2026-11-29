@@ -1249,8 +1249,53 @@ export class ImageView {
   protected readonly gallerySelectedFilePath = signal<string | null>(null);
   protected readonly gallerySelectionPersistenceReady = signal(false);
   private readonly gallerySelectionRestorePending = signal(false);
+  private readonly gallerySelectionsByLocation = signal<Record<string, string>>({});
   protected readonly gallerySelectedDimensions = signal<ImageDimensions>({ width: 0, height: 0 });
   protected readonly gallerySelectedPosition = signal(0);
+
+  private readonly galleryLocationSelectionRestoreEffect = effect(() => {
+    const location = this.gallerySelectedLocation();
+    if (!location || !this.gallerySelectionPersistenceReady()) return;
+
+    const savedPath = this.gallerySelectionsByLocation()[this.normalizeGalleryLocationKey(location)] ?? null;
+    this.gallerySelectedFilePath.set(savedPath);
+    this.gallerySelectionRestorePending.set(Boolean(savedPath));
+    if (!savedPath) return;
+
+    let cancelled = false;
+    void (async () => {
+      await firstValueFrom(this.galleryState.galleryLoading().pipe(
+        filter(loading => !loading),
+        take(1)
+      ));
+      if (cancelled) return;
+
+      const position = await this.galleryState.getGalleryFilePosition(savedPath);
+      if (cancelled) return;
+      if (position > 0) {
+        const windowOffset = Math.floor((position - 1) / 250) * 250;
+        if (windowOffset !== this.galleryState.galleryWindowStart()) {
+          this.galleryState.loadGalleryWindow(windowOffset);
+        }
+        return;
+      }
+
+      // The saved file is no longer present in this folder; select its first
+      // available file and persist that folder-specific fallback.
+      this.gallerySelectionRestorePending.set(false);
+      const fallbackPath = this.galleryDiagnosticImages()[0]?.path ?? null;
+      if (fallbackPath) this.onGallerySelectedFileChanged(fallbackPath);
+    })().catch(error => {
+      if (cancelled) return;
+      console.warn('[Browse] Could not restore the selected file for folder:', location, error);
+      this.gallerySelectionRestorePending.set(false);
+    });
+
+    return () => { cancelled = true; };
+  });
+
+  private readonly normalizeGalleryLocationKey = (location: string): string =>
+    location.replace(/\\/g, '/').replace(/[\\/]+$/, '').toLocaleLowerCase();
 
   // The persisted gallery selection is the single row-selection source. Resolve
   // its metadata and list position for the status bar without opening the image.
@@ -1305,7 +1350,19 @@ export class ImageView {
     }
     this.gallerySelectedFilePath.set(path);
     if (this.gallerySelectionPersistenceReady()) {
-      this.configuration.updateGalleryConfig({ selectedFilePath: path ?? '' });
+      const location = this.gallerySelectedLocation();
+      if (location) {
+        const key = this.normalizeGalleryLocationKey(location);
+        const selections = { ...this.gallerySelectionsByLocation() };
+        if (path) selections[key] = path;
+        else delete selections[key];
+        this.gallerySelectionsByLocation.set(selections);
+        // Keep selectedFilePath as a legacy fallback for older app versions.
+        this.configuration.updateGalleryConfig({
+          selectedFilePath: path ?? '',
+          selectedFilesByLocation: selections
+        });
+      }
     }
     const titlePath = path ?? this.selectedImageSignal()?.path ?? this.gallerySelectedLocation() ?? '';
     this.processManager.setWindowTitle(this.makeWindowTitle(titlePath)).catch(() => undefined);
@@ -2670,36 +2727,20 @@ export class ImageView {
 
   constructor() {
     this.configuration.config().pipe(take(1)).subscribe(config => {
-      const restoredPath = config.gallery.selectedFilePath || null;
-      this.gallerySelectedFilePath.set(restoredPath);
-      this.gallerySelectionRestorePending.set(Boolean(restoredPath));
-      this.gallerySelectionPersistenceReady.set(true);
-      if (restoredPath) {
-        void firstValueFrom(this.galleryState.selectedLocation().pipe(
-          filter((location): location is string => Boolean(location)),
-          take(1)
-        )).then(async () => {
-          await firstValueFrom(this.galleryState.galleryLoading().pipe(
-            filter(loading => !loading),
-            take(1)
-          ));
-          const position = await this.galleryState.getGalleryFilePosition(restoredPath);
-          if (position > 0) {
-            const windowOffset = Math.floor((position - 1) / 250) * 250;
-            if (windowOffset !== this.galleryState.galleryWindowStart()) {
-              this.galleryState.loadGalleryWindow(windowOffset);
-            }
-            return;
-          }
-          // The saved file is no longer present in the current gallery result.
-          this.gallerySelectionRestorePending.set(false);
-          const fallbackPath = this.galleryDiagnosticImages()[0]?.path ?? null;
-          if (fallbackPath) this.onGallerySelectedFileChanged(fallbackPath);
-        }).catch(error => {
-          console.warn('[Browse] Could not restore the previously selected file:', restoredPath, error);
-          this.gallerySelectionRestorePending.set(false);
-        });
+      const selections = { ...(config.gallery.selectedFilesByLocation ?? {}) };
+      const legacyPath = config.gallery.selectedFilePath || null;
+      const configuredLocation = config.gallery.selectedLocation || null;
+      // Migrate the former single global selection only when it belongs to the
+      // folder that was active when the old configuration was saved.
+      if (legacyPath && configuredLocation) {
+        const parent = legacyPath.replace(/[\\/][^\\/]*$/, '');
+        if (this.normalizeGalleryLocationKey(parent) === this.normalizeGalleryLocationKey(configuredLocation)) {
+          const key = this.normalizeGalleryLocationKey(configuredLocation);
+          selections[key] ??= legacyPath;
+        }
       }
+      this.gallerySelectionsByLocation.set(selections);
+      this.gallerySelectionPersistenceReady.set(true);
     });
 
     this.selectedImage$
