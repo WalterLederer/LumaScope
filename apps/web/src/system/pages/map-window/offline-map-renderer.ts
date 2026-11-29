@@ -13,6 +13,7 @@ export type OfflineMapStyle = 'lumascope' | 'versatiles-colorful' | 'versatiles-
 
 let osmAndProtocolRegistered = false;
 let osmAndAtlasProtocolRegistered = false;
+let osmAndAtlasLargeProtocolRegistered = false;
 let osmAndAtlasDisplayScaleProvider: (() => number) | null = null;
 let osmAndHillshadeDatabasesProvider: (() => OsmAndHillshadeDatabase[]) | null = null;
 let osmAndHillshadeProtocolRegistered = false;
@@ -142,7 +143,7 @@ export function cacheHillshadeTile(key: string, png: Uint8Array): void {
   hillshadePngCacheBytes += stored.byteLength;
 }
 
-type OsmAndTileProtocol = 'osmand' | 'osmand-atlas' | 'osmand-labels' | 'maplibre' | 'mapsforge';
+type OsmAndTileProtocol = 'osmand' | 'osmand-atlas' | 'osmand-atlas-large' | 'osmand-labels' | 'maplibre' | 'mapsforge';
 type OsmAndTileStatus = 'loading' | 'cache-loading' | 'rendering' | 'rerendering' | 'loaded' | 'warning' | 'error' | 'cancelled' | 'diagnostic';
 interface OsmAndTileStatusEventDetail {
   protocol: OsmAndTileProtocol;
@@ -342,6 +343,105 @@ export function registerOsmAndAtlasTileProtocol(desktop: Desktop, getDisplayScal
     }
   });
   osmAndAtlasProtocolRegistered = true;
+}
+
+
+let osmAndLabelsProtocolRegistered = false;
+
+/** Transparent OBF symbol tiles, independent of the active base-map source. */
+
+export function registerOsmAndAtlasLargeTileProtocol(desktop: Desktop, getDisplayScale: () => number): void {
+  // The protocol is global, but the map window component can be recreated.
+  // Always refresh the provider before the one-time protocol registration so
+  // requests never keep reading a destroyed component's stale density value.
+  osmAndAtlasDisplayScaleProvider = getDisplayScale;
+  if (osmAndAtlasLargeProtocolRegistered) return;
+  addProtocol('osmand-atlas-large', async (request, abortController) => {
+    const match = /^osmand-atlas:\/\/(\d+)\/(\d+)\/(\d+)(?:\?refresh=\d+)?$/.exec(request.url);
+    if (!match) throw new Error('Invalid OsmAnd Atlas XYZ tile URL: ' + request.url);
+    const [, zoomText, columnText, rowText] = match;
+    const zoom = Number(zoomText);
+    const requestedColumn = Number(columnText);
+    const row = Number(rowText);
+    if (!Number.isInteger(zoom) || zoom < 2 || zoom > 21
+      || !Number.isInteger(requestedColumn) || !Number.isInteger(row)) {
+      throw new Error('Invalid OsmAnd Atlas tile coordinates.');
+    }
+    const tileCount = 2 ** zoom;
+    // MapLibre can request wrapped world copies with x outside [0, 2^z).
+    // XYZ columns wrap horizontally; they are not invalid tile coordinates.
+    const column = ((requestedColumn % tileCount) + tileCount) % tileCount;
+    const tileCoordinates = { protocol: 'osmand-atlas-large' as const, zoom, column, row };
+    if (row < 0 || row >= tileCount) {
+      const empty = new Uint8ClampedArray(1024 * 1024 * 4);
+      return { data: await createImageBitmap(new ImageData(empty, 1024, 1024)) };
+    }
+    emitOsmAndTileStatus({ ...tileCoordinates, status: 'loading' });
+    try {
+      const displayScale = osmAndAtlasDisplayScaleProvider?.() ?? window.devicePixelRatio ?? 1;
+      // The Atlas source uses native 1024px tiles.
+      // Shift to the next Atlas zoom and address the NW tile of that 2x2 group.
+      let tile: Awaited<ReturnType<Desktop['OsmAndAtlas']['renderTile']>>;
+      // The native Atlas render happens inside the IPC call. Publish its
+      // progress state before awaiting it; a disk-cache hit below replaces
+      // this state with "Loading cached tile …" as soon as the lookup returns.
+      emitOsmAndTileStatus({ ...tileCoordinates, status: 'rendering' });
+      const renderStartedAt = performance.now();
+      try {
+        tile = await runOfflineRenderTask(() => desktop.OsmAndAtlas.renderLargeTile(zoom, column, row, displayScale), 'OsmAnd Atlas', `Tile z${zoom}/${column}/${row}`);
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error);
+        if (abortController.signal.aborted || /\b(cancelled|canceled)\b/i.test(message)) {
+          emitOsmAndTileStatus({ ...tileCoordinates, status: 'cancelled', error: message });
+          return { data: await createImageBitmap(new ImageData(new Uint8ClampedArray(1024 * 1024 * 4), 1024, 1024)) };
+        }
+        throw error;
+      }
+      if (abortController.signal.aborted) {
+        emitOsmAndTileStatus({ ...tileCoordinates, status: 'cancelled', error: 'Atlas tile request aborted after rendering.' });
+        return { data: await createImageBitmap(new ImageData(new Uint8ClampedArray(1024 * 1024 * 4), 1024, 1024)) };
+      }
+      // Only explicit helper warnings/errors belong in the Error tab.
+      // Geometry traces and ordinary helper lifecycle messages are diagnostics,
+      // not application errors; keep them in the console only.
+      for (const diagnostic of tile.diagnostics?.geometryMessages ?? []) {
+        if (!/^(ERROR|WARNING):/i.test(diagnostic.trim())) continue;
+        emitOsmAndTileStatus({ ...tileCoordinates, status: 'diagnostic', error: diagnostic });
+      }
+      if (tile.cacheHit) emitOsmAndTileStatus({ ...tileCoordinates, status: 'cache-loading' });
+      // Atlas returns one native 1024px frame at the same geographic extent as this
+      // MapLibre tile, avoiding the previous 2x2 metatile framebuffer.
+      if (tile.width !== 1024
+        || tile.height !== tile.width
+        || tile.stride !== tile.width * 4
+        || tile.pixels.byteLength !== tile.width * tile.height * 4) {
+        throw new Error('OsmAnd Atlas returned an invalid RGBA8 frame.');
+      }
+      const pixels = new Uint8ClampedArray(tile.pixels.byteLength);
+      pixels.set(tile.pixels);
+      const bitmap = await createImageBitmap(new ImageData(pixels, tile.width, tile.height));
+      if (abortController.signal.aborted) {
+        bitmap.close();
+        throw new Error('OsmAnd Atlas tile request was cancelled.');
+      }
+      const totalDurationMs = tile.cacheHit ? undefined : performance.now() - renderStartedAt;
+      // A uniform tile at low zoom can be a legitimate ocean tile. Keep
+      // pixel diagnostics in the Atlas manager log, but never treat this
+      // visual pattern alone as evidence that World_basemap.obf is missing.
+      emitOsmAndTileStatus({ ...tileCoordinates,
+        status: 'loaded',
+        ...(totalDurationMs !== undefined ? { totalDurationMs } : {}),
+        ...(typeof tile.queueWaitMs === 'number' ? { queueWaitMs: tile.queueWaitMs } : {})
+      });
+      return { data: bitmap };
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      const cancelled = abortController.signal.aborted || /\b(cancelled|canceled)\b/i.test(message);
+      emitOsmAndTileStatus({ ...tileCoordinates, status: cancelled ? 'cancelled' : 'error', error: message });
+      throw error;
+    }
+  });
+  osmAndAtlasLargeProtocolRegistered = true;
 }
 
 
@@ -675,6 +775,28 @@ export function createOsmAndAtlasMapStyle(): StyleSpecification {
     layers: [
       { id: 'background', type: 'background', paint: { 'background-color': '#d9e1e5' } },
       { id: 'osmand-atlas-raster', type: 'raster', source: 'osmand-atlas', paint: { 'raster-fade-duration': 0 } }
+    ]
+  };
+}
+
+
+export function createOsmAndAtlasLargeMapStyle(): StyleSpecification {
+  return {
+    version: 8,
+    name: 'LumaScope OsmAnd Atlas Large Tiles',
+    sources: {
+      'osmand-atlas-large': {
+        type: 'raster',
+        tiles: ['osmand-atlas-large://{z}/{x}/{y}'],
+        tileSize: 1024,
+        minzoom: 2,
+        maxzoom: 21,
+        attribution: '© OpenStreetMap contributors'
+      }
+    },
+    layers: [
+      { id: 'background', type: 'background', paint: { 'background-color': '#d9e1e5' } },
+      { id: 'osmand-atlas-large-raster', type: 'raster', source: 'osmand-atlas-large', paint: { 'raster-fade-duration': 0 } }
     ]
   };
 }
