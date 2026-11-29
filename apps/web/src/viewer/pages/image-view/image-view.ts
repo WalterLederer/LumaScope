@@ -1314,7 +1314,9 @@ export class ImageView {
 
     let cancelled = false;
     this.gallerySelectedDimensions.set({ width: 0, height: 0 });
-    this.gallerySelectedPosition.set(0);
+    // Keep the last resolved position while the new selected path is queried.
+    // Resetting to zero here makes the center status slider visibly jump to the
+    // beginning during selection changes caused by gallery scrolling.
     void Promise.all([
       this.cacheManager.getPhotoDimensions(path),
       this.galleryState.getGalleryFilePosition(path)
