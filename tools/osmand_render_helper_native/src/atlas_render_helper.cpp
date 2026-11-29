@@ -80,6 +80,7 @@ LONG WINAPI atlasUnhandledExceptionFilter(EXCEPTION_POINTERS* exceptionInfo)
 }
 #endif
 
+constexpr char kHelperVersion[] = "0.29";
 constexpr int kFramePollIntervalMs = 100;
 constexpr int kFrameTimeoutMs = 30000;
 constexpr int kMaximumDimension = 8192;
@@ -572,6 +573,13 @@ int runObfMetadataMode(int argc, char* argv[])
 
 int main(int argc, char* argv[])
 {
+    if (argc == 2 && (std::string(argv[1]) == "--version" || std::string(argv[1]) == "-V"))
+    {
+        std::cout << "LumaScope OsmAnd Atlas Render Helper " << kHelperVersion
+                  << " (OSMA protocol v1)" << std::endl;
+        return 0;
+    }
+
     if (argc >= 2 && std::string(argv[1]) == "--obf-metadata")
         return runObfMetadataMode(argc, argv);
 
@@ -669,7 +677,9 @@ int main(int argc, char* argv[])
     app.setQuitOnLastWindowClosed(false);
 #ifdef _WIN32
     SetUnhandledExceptionFilter(atlasUnhandledExceptionFilter);
-    std::cerr << "[atlas-helper] process_started pid=" << GetCurrentProcessId()
+    std::cerr << "[atlas-helper] process_started version=" << kHelperVersion
+              << " protocol=OSMA-v1"
+              << " pid=" << GetCurrentProcessId()
               << " obf_count=" << obfPaths.size()
               << " display_scale=" << displayScale
               << " labels_only=" << (labelsOnly ? 1 : 0)
