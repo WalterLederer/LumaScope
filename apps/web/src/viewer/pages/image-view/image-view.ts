@@ -1248,6 +1248,7 @@ export class ImageView {
   };
   protected readonly galleryActiveSelectionPath = signal<string | null>(null);
   protected readonly gallerySelectionPersistenceReady = signal(false);
+  private readonly gallerySelectionRestorePending = signal(false);
   protected readonly gallerySelectedDimensions = signal<ImageDimensions>({ width: 0, height: 0 });
   protected readonly gallerySelectedPosition = signal(0);
 
@@ -1288,9 +1289,26 @@ export class ImageView {
   });
 
   protected readonly onGalleryActiveSelectionChanged = (path: string | null): void => {
+    const currentImages = this.galleryDiagnosticImages();
     // The grid emits null while its folder is being populated. Keep the last
     // persisted path until the restored/current folder has actual rows.
-    if (path === null && this.galleryDiagnosticImages().length === 0) return;
+    if (path === null && currentImages.length === 0) return;
+    if (this.gallerySelectionRestorePending()) {
+      const restoredPath = this.galleryActiveSelectionPath();
+      const normalize = (value: string | null): string => (value ?? '').replace(/\\\\/g, '/').toLocaleLowerCase();
+      const restoredPathIsInCurrentList = Boolean(restoredPath)
+        && currentImages.some(image => normalize(image.path) === normalize(restoredPath));
+      if (path && normalize(path) === normalize(restoredPath)) {
+        this.gallerySelectionRestorePending.set(false);
+      } else if (restoredPathIsInCurrentList || currentImages.length === 0) {
+        // Ignore the grid's initial default-row emission until it applies the
+        // saved selection. A real user click after restoration is accepted.
+        return;
+      } else {
+        // The saved file is no longer in this folder/list; accept the grid's fallback.
+        this.gallerySelectionRestorePending.set(false);
+      }
+    }
     this.galleryActiveSelectionPath.set(path);
     if (this.gallerySelectionPersistenceReady()) {
       this.configuration.updateGalleryConfig({ selectedFilePath: path ?? '' });
@@ -2658,7 +2676,9 @@ export class ImageView {
 
   constructor() {
     this.configuration.config().pipe(take(1)).subscribe(config => {
-      this.galleryActiveSelectionPath.set(config.gallery.selectedFilePath || null);
+      const restoredPath = config.gallery.selectedFilePath || null;
+      this.galleryActiveSelectionPath.set(restoredPath);
+      this.gallerySelectionRestorePending.set(Boolean(restoredPath));
       this.gallerySelectionPersistenceReady.set(true);
     });
 
