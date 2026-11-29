@@ -282,6 +282,17 @@ const thumb = async (params: URLSearchParams, signal?: AbortSignal): Promise<Glo
     const injector = Injector.getInstance();
     const cacheManager = injector.inject('CacheManager');
     const thumbManager = injector.inject('ThumbManager');
+    const persistMissingPhotoDimensions = async (): Promise<void> => {
+      const record = await cacheManager.getPhotoDatabaseRecord(undefined as never, fileName);
+      const storedWidth = Number(record?.width);
+      const storedHeight = Number(record?.height);
+      if (Number.isSafeInteger(storedWidth) && storedWidth > 0
+        && Number.isSafeInteger(storedHeight) && storedHeight > 0) return;
+      const dimensions = await thumbManager.getImageDimensions(fileName, true);
+      if (dimensions && dimensions.width > 0 && dimensions.height > 0) {
+        await cacheManager.updatePhotoDimensions(undefined as never, fileName, Math.trunc(dimensions.width), Math.trunc(dimensions.height));
+      }
+    };
 
     // A failed decoder attempt is remembered for this exact source revision.
     // Avoid retrying the same unsupported/corrupt image on every gallery scan.
@@ -302,6 +313,9 @@ const thumb = async (params: URLSearchParams, signal?: AbortSignal): Promise<Glo
     // redundant thumbnail derivative when the longest source edge is <= 1024 px.
     if (!isOhsp && await canStreamOriginalThumbnail(fileName, thumbManager)) {
       if (signal?.aborted) return notFound();
+      void persistMissingPhotoDimensions().catch(error =>
+        console.warn('[Thumbnail] Could not persist source dimensions:', fileName, error)
+      );
       if (params.get('status') === '1') {
         return new Response(JSON.stringify({ cached: true, direct: true }), {
           headers: {
@@ -421,6 +435,10 @@ const thumb = async (params: URLSearchParams, signal?: AbortSignal): Promise<Glo
     if (signal?.aborted) {
       return notFound();
     }
+
+    void persistMissingPhotoDimensions().catch(error =>
+      console.warn('[Thumbnail] Could not persist source dimensions:', fileName, error)
+    );
 
     if ((isJxr || isAvif || isHeif || isExr || isRadiance || isTiff) && result === null) {
       return notFound();
