@@ -329,10 +329,18 @@ ui-toolbar {
 }
 
 :host ::ng-deep ui-toolbar.image-status > .primary {
+  display: flex !important;
+  flex: 0 1 auto !important;
+  width: auto !important;
+  max-width: calc(100% - 132px) !important;
+  min-width: 0 !important;
+  box-sizing: border-box !important;
+}
+
+:host ::ng-deep ui-toolbar.image-status > .primary > ui-text {
   flex: 0 1 auto !important;
   width: auto !important;
   min-width: 0 !important;
-  box-sizing: border-box !important;
 }
 
 :host ::ng-deep ui-toolbar.image-status > .spacer {
