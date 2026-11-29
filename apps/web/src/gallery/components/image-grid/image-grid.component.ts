@@ -22,7 +22,6 @@ import {
   FileInfo,
   SortDirection,
   SortType,
-  thumbnailDimensions,
   ThumbnailSize
 } from 'internal-api';
 import { ImagesComponent } from '../images/images.component';
