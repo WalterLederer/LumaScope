@@ -281,7 +281,7 @@ export function registerOsmAndAtlasTileProtocol(desktop: Desktop, getDisplayScal
     try {
       const displayScale = osmAndAtlasDisplayScaleProvider?.() ?? window.devicePixelRatio ?? 1;
       // The Atlas source uses native 256px tiles.
-      // Shift to the next Atlas zoom and address the NW tile of that 2x2 group.
+      // Render the exact 256px XYZ cell at its requested zoom.
       let tile: Awaited<ReturnType<Desktop['OsmAndAtlas']['renderTile']>>;
       // The native Atlas render happens inside the IPC call. Publish its
       // progress state before awaiting it; a disk-cache hit below replaces
@@ -380,7 +380,7 @@ export function registerOsmAndAtlasLargeTileProtocol(desktop: Desktop, getDispla
     try {
       const displayScale = osmAndAtlasDisplayScaleProvider?.() ?? window.devicePixelRatio ?? 1;
       // The Atlas source uses native 1024px tiles.
-      // Shift to the next Atlas zoom and address the NW tile of that 2x2 group.
+      // The 1024px image covers the geographic extent of 16 standard 256px cells.
       let tile: Awaited<ReturnType<Desktop['OsmAndAtlas']['renderLargeTile']>>;
       // The native Atlas render happens inside the IPC call. Publish its
       // progress state before awaiting it; a disk-cache hit below replaces
@@ -3032,7 +3032,7 @@ export class OfflineMapRenderer {
     if (!visibleTiles.length) return 0;
 
     if (this.tileProtocol === 'osmand-atlas' || this.tileProtocol === 'osmand-atlas-large') {
-      // One MapLibre tile maps directly to one 256px Atlas tile.
+      // Each MapLibre Atlas tile maps to one native image at the same geographic extent.
       onProgress?.(0, visibleTiles.length);
       let completed = 0;
       const forcedResults = await Promise.all(visibleTiles.map(async ({ x, y }) => {
