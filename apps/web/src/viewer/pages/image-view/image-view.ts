@@ -1248,7 +1248,6 @@ export class ImageView {
   };
   protected readonly gallerySelectedFilePath = signal<string | null>(null);
   protected readonly gallerySelectionPersistenceReady = signal(false);
-  private readonly gallerySelectionRestorePending = signal(false);
   private readonly gallerySelectionsByLocation = signal<Record<string, string>>({});
   private gallerySelectionRestoreLocation: string | null = null;
   protected readonly gallerySelectedDimensions = signal<ImageDimensions>({ width: 0, height: 0 });
@@ -1280,7 +1279,7 @@ export class ImageView {
       const position = await this.galleryState.getGalleryFilePosition(savedPath);
       if (cancelled) return;
       if (position > 0) {
-        const windowOffset = Math.floor((position - 1) / 250) * 250;
+        const windowOffset = Math.floor((position - 1) / this.galleryState.galleryWindowSize) * this.galleryState.galleryWindowSize;
         if (windowOffset !== this.galleryState.galleryWindowStart()) {
           this.galleryState.loadGalleryWindow(windowOffset);
         }
@@ -1289,13 +1288,11 @@ export class ImageView {
 
       // The saved file is no longer present in this folder; select its first
       // available file and persist that folder-specific fallback.
-      this.gallerySelectionRestorePending.set(false);
       const fallbackPath = this.galleryDiagnosticImages()[0]?.path ?? null;
       if (fallbackPath) this.onGallerySelectedFileChanged(fallbackPath);
     })().catch(error => {
       if (cancelled) return;
       console.warn('[Browse] Could not restore the selected file for folder:', location, error);
-      this.gallerySelectionRestorePending.set(false);
     });
 
     onCleanup(() => { cancelled = true; });
@@ -1344,17 +1341,6 @@ export class ImageView {
     // The grid emits null while its folder is being populated. Keep the last
     // persisted path until the restored/current folder has actual rows.
     if (path === null && currentImages.length === 0) return;
-    if (this.gallerySelectionRestorePending()) {
-      const restoredPath = this.gallerySelectedFilePath();
-      const normalize = (value: string | null): string => (value ?? '').replace(/\\\\/g, '/').toLocaleLowerCase();
-      if (path && normalize(path) === normalize(restoredPath)) {
-        this.gallerySelectionRestorePending.set(false);
-      } else {
-        // Wait for the saved file's absolute gallery page to load. This also
-        // prevents the initial first-row emission from overwriting the setting.
-        return;
-      }
-    }
     this.gallerySelectedFilePath.set(path);
     if (this.gallerySelectionPersistenceReady()) {
       const location = this.gallerySelectedLocation();
