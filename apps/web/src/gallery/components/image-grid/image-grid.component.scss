@@ -317,6 +317,17 @@ ui-toolbar {
     visibility: visible;
   }
 
+  .status-dimensions {
+    display: inline-block;
+    flex: 0 0 132px;
+    width: 132px;
+    min-width: 132px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+  }
+
   .status-actions {
     display: inline-flex;
     align-items: center;
