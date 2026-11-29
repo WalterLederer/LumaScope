@@ -84,9 +84,9 @@ constexpr char kHelperVersion[] = "0.30";
 constexpr int kFramePollIntervalMs = 100;
 constexpr int kFrameTimeoutMs = 30000;
 constexpr int kMaximumDimension = 8192;
-// Render beyond the requested 256px tile and crop the centre. Keep a 192px
-// base margin (scaled for display DPI) so labels have sufficient placement
-// context around the visible tile.
+// Render beyond the requested output image and crop its centre. Keep a 192px
+// base margin (scaled for display DPI) so labels have placement context around
+// the visible tile, independent of the requested output dimensions.
 constexpr int kLabelOverscanPixels = 192;
 constexpr std::uint16_t kProtocolVersion = 1;
 constexpr std::uint16_t kHeaderSize = 40;
