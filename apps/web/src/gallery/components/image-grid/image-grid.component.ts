@@ -17,6 +17,7 @@ import { CacheDirectoryStats, ExifTags, formatOsDateTime as formatSystemDateTime
 import {
   allSortDirections,
   allSortTypes,
+  allThumbnailSizes,
   defaultThumbnailSize,
   FileInfo,
   SortDirection,
@@ -459,9 +460,10 @@ export class ImageGridComponent {
     }
   };
 
-  protected readonly adjustThumbnailSize = (direction: -1 | 1) => {
-    const next = Math.max(0, Math.min(this.thumbnailSliderMax, this.thumbSizeSlider.value + direction));
-    this.thumbSizeSlider.setValue(next);
+  protected readonly adjustThumbnailSize = (direction: -1 | 1): void => {
+    const currentIndex = allThumbnailSizes.indexOf(this.thumbSize());
+    const next = Math.max(0, Math.min(allThumbnailSizes.length - 1, currentIndex + direction));
+    this.galleryState.changeThumbnailSize(allThumbnailSizes[next]);
   };
 
   protected readonly adjustDetailFontSize = (direction: -1 | 1): void => {
