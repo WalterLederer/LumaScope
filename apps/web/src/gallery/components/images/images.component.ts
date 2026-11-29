@@ -1707,7 +1707,6 @@ export class ImagesComponent {
           if (!viewport) return;
           const header = viewport.querySelector<HTMLElement>('.detail-native-table thead');
           const headerBottom = header?.getBoundingClientRect().bottom ?? viewport.getBoundingClientRect().top;
-          const viewportBottom = viewport.getBoundingClientRect().bottom;
           if (rendered) {
             this.alignDetailRowBelowHeader(viewport, selectedPath);
             return;
