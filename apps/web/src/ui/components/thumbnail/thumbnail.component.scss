@@ -617,3 +617,17 @@
   max-height: var(--detail-row-height, var(--detail-thumb-height, 27px)) !important;
   overflow: hidden !important;
 }
+
+
+/* Smaller visual hamburger for file rows only; the table header trigger is
+   styled independently and keeps its existing size. */
+:host(.view-details) > .detail-actions > .detail-row-menu-trigger,
+:host(.view-details-no-thumbnails) > .detail-actions > .detail-row-menu-trigger {
+  width: 24px !important;
+  min-width: 24px !important;
+  height: 24px !important;
+  min-height: 24px !important;
+  padding: 0 !important;
+  font-size: 12px !important;
+  line-height: 1 !important;
+}
