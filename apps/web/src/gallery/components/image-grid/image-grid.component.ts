@@ -92,7 +92,7 @@ export class ImageGridComponent {
   readonly detailScrollTop = signal(0);
   readonly detailViewportHeight = signal(1200);
   readonly detailHeaderHeight = signal(0);
-  readonly detailTableTop = signal(0);
+  readonly detailFirstVisibleIndex = signal(0);
   readonly thumbnailColumns = signal(1);
   readonly thumbnailRowHeight = signal(160);
   private thumbnailGeometryInitialized = false;
@@ -158,22 +158,30 @@ export class ImageGridComponent {
     const viewMode = this.viewMode();
 
     if (viewMode === 'details' || viewMode === 'details-no-thumbnails') {
-      // Ignore the virtual spacer rows: their height can represent thousands of files.
-      // Measuring one as a data row corrupts the scroll-to-index calculation and
-      // prevents the next 1,000-file window from being requested.
-      const table = viewport.querySelector<HTMLElement>('.detail-native-table');
-      const tableTop = table
-        ? table.getBoundingClientRect().top - viewport.getBoundingClientRect().top + viewport.scrollTop
-        : 0;
-      this.detailTableTop.set(tableTop);
-      const firstRow = viewport.querySelector<HTMLElement>('.detail-native-table tbody tr.detail-virtual-row');
-      const rowHeight = firstRow?.getBoundingClientRect().height ?? 36;
-      const globalIndex = Math.max(0, Math.floor(Math.max(0,
-        viewport.scrollTop - tableTop - this.detailHeaderHeight()
-      ) / Math.max(1, rowHeight)));
-      const threshold = Math.max(80, Math.floor(images.length * 0.2));
-      if (globalIndex < windowStart + threshold || globalIndex > windowStart + images.length - threshold) {
-        this.galleryState.loadGalleryWindow(Math.max(0, globalIndex - Math.floor(images.length / 2)));
+      // Read the global index from real visible rows. This avoids cumulative
+      // errors from estimated row heights and completely ignores virtual spacers.
+      const viewportRect = viewport.getBoundingClientRect();
+      const headerBottom = header?.getBoundingClientRect().bottom ?? viewportRect.top;
+      const rows = Array.from(viewport.querySelectorAll<HTMLElement>(
+        '.detail-native-table tbody tr.detail-virtual-row'
+      ));
+      const firstVisibleRow = rows.find(row => row.getBoundingClientRect().bottom > headerBottom);
+      const lastVisibleRow = [...rows].reverse().find(row => row.getBoundingClientRect().top < viewportRect.bottom);
+      const firstVisibleIndex = Number(firstVisibleRow?.dataset.globalIndex);
+      const lastVisibleIndex = Number(lastVisibleRow?.dataset.globalIndex);
+      if (Number.isFinite(firstVisibleIndex)) this.detailFirstVisibleIndex.set(firstVisibleIndex);
+
+      const hasMoreAfterWindow = !this.galleryState.totalFileCountKnown()
+        || windowStart + images.length < this.galleryState.totalFileCount();
+      const threshold = Math.max(40, Math.floor(images.length * 0.2));
+      const nearWindowStart = Number.isFinite(firstVisibleIndex)
+        && windowStart > 0 && firstVisibleIndex < windowStart + threshold;
+      const nearWindowEnd = Number.isFinite(lastVisibleIndex)
+        && hasMoreAfterWindow && lastVisibleIndex >= windowStart + images.length - threshold;
+      if (nearWindowStart || nearWindowEnd) {
+        const anchorIndex = nearWindowEnd ? lastVisibleIndex : firstVisibleIndex;
+        const desiredStart = Math.max(0, anchorIndex - Math.floor(images.length / 2));
+        if (desiredStart !== windowStart) this.galleryState.loadGalleryWindow(desiredStart);
       }
       return;
     }
