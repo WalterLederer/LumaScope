@@ -1753,6 +1753,11 @@ export class ImagesComponent {
       const selectedPath = this.selectedImagePath();
       const images = this.images() ?? [];
       const mode = this.viewMode();
+      // Detail-mode selection restoration is owned by ImageGridComponent.
+      // This effect also tracks images/windowStart, so restoring here on every
+      // 250-file page replacement pulls the viewport back to the selected row
+      // while the user is continuously scrolling.
+      if (mode === 'details' || mode === 'details-no-thumbnails') return;
       const windowStart = this.windowStart();
       const columns = this.thumbnailColumns();
       const rowHeight = this.thumbnailRowHeight();
