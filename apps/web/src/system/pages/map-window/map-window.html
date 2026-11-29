@@ -994,9 +994,15 @@
           <button type="button" class="danger" (click)="cancelMapRendering()" title="Cancels the active visible-tile rerender." [disabled]="!rerenderVisibleTilesBusy()">
             Cancel
           </button>
+          <button type="button" class="danger" (click)="clearOsmAndTileCache()" title="Deletes all cached OsmAnd and OsmAnd Atlas map tiles from disk." [disabled]="osmAndTileCacheBusy()">
+            {{ osmAndTileCacheBusy() ? 'Deleting…' : 'Delete tile cache' }}
+          </button>
         </div>
         @if (rerenderVisibleTilesStatus()) {
           <span class="offline-map-status" role="status">{{ rerenderVisibleTilesStatus() }}</span>
+        }
+        @if (osmAndTileCacheStatus()) {
+          <span class="offline-map-status" role="status">{{ osmAndTileCacheStatus() }}</span>
         }
       </div>
       <details class="render-helper-activity-section app-disclosure">
