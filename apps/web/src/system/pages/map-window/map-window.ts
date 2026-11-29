@@ -3619,7 +3619,7 @@ export class MapWindow implements OnInit, OnDestroy {
           const sourceId = this.mapSource() === 'osmand-atlas-large' ? 'osmand-atlas-large' : 'osmand-atlas';
           const source = renderer.map.getSource(sourceId) as { setTiles?: (tiles: string[]) => unknown } | undefined;
           if (source?.setTiles) source.setTiles([sourceId + '://{z}/{x}/{y}?refresh=' + Date.now()]);
-        }).catch(error => console.warn('[OsmAnd Atlas] Could not refresh viewport OBF tiles:', error));
+        }).catch((error: unknown) => console.warn('[OsmAnd Atlas] Could not refresh viewport OBF tiles:', error));
       }, 180);
     });
     renderer.map.on('zoomend', () => this.persistZoom(renderer.map.getZoom()));
