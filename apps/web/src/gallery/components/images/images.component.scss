@@ -378,6 +378,13 @@
     var(--detail-col-12-width, 220px)
     var(--detail-actions-width, 66px);
 }
+
+/* The header rows also keep their action cell first in the DOM. Explicitly
+   place it in the final grid track to match the reordered body rows. */
+.detail-native-table.actions-column-right > thead > tr > .detail-actions-heading,
+.detail-native-table.actions-column-right > thead > tr > .detail-actions-statistics {
+  grid-column: -1;
+}
   display: block;
   width: max-content;
   min-width: 0;
