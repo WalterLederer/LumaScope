@@ -330,7 +330,10 @@ export class GalleryState {
                 this.filesystemFiles = response.data;
                 const files = this.getFilteredFilesystemFiles();
                 console.info('[GalleryFS] DONE folder enumeration', { directory: path, files: response.data.length, displayed: files.length, durationMs: Date.now() - startedAt });
-                return { files: files.slice(0, this.galleryWindowSize), totalCount: files.length };
+                // File-system enumeration already keeps the complete metadata list
+                // in memory. Keep it available to the renderer and virtualize
+                // only the DOM; 250-file paging caused index/selection/scroll drift.
+                return { files, totalCount: files.length };
               });
           }
           console.info('[GalleryDB] WAIT open database', { directory: path });
@@ -409,7 +412,7 @@ export class GalleryState {
     const directory = this.selectedLocation$.value;
     if (!directory || this.galleryPageLoading || (this.galleryTotalCount >= 0 && this.galleryLoadedCount >= this.galleryTotalCount)) return;
     if (this.dataSource$.value === 'filesystem') {
-      this.loadGalleryWindow(this.galleryWindowStart() + this.galleryWindowSize);
+      // The complete filesystem listing is already loaded; only the DOM is virtualized.
       return;
     }
     const request = this.navigationRequest;
@@ -460,14 +463,8 @@ export class GalleryState {
     if (offset === this.galleryWindowStart() && this.images$.value.length > 0) return;
     const request = this.navigationRequest;
     if (this.dataSource$.value === 'filesystem') {
-      const files = this.getFilteredFilesystemFiles();
-      this.galleryWindowStart.set(offset);
-      this.galleryLoadedCount = Math.min(this.galleryWindowSize, Math.max(0, files.length - offset));
-      this.images$.next(files.slice(offset, offset + this.galleryWindowSize));
-      this.galleryTotalCount = files.length;
-      this.totalFileCount.set(files.length);
-      this.totalFileCountKnown.set(true);
-      this.unfilteredFileCount.set(this.filesystemFiles.length);
+      // Filesystem mode retains the complete listing. GalleryWindowStart stays
+      // at zero so every displayed index is absolute in that listing.
       return;
     }
     const sort = this.sortMode$.value;
