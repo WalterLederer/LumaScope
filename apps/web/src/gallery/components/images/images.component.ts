@@ -203,20 +203,33 @@ export class ImagesComponent {
     this.cacheRunCurrentOperation.set('Reading the current directory and checking missing GPS database values…');
 
     try {
-      const scan = await this.cacheManager.scanGalleryDirectory(folder, false);
-      if (controller.signal.aborted) return;
-
       const images: FileInfo[] = [];
-      for (let offset = 0; offset < scan.files && !controller.signal.aborted; offset += 500) {
-        const page = await this.cacheManager.getGalleryFilesPage(
-          folder, false, true, 'name', 'asc', offset, 500, '', 'ImagesComponent.refreshCurrentDirectory'
-        );
-        images.push(...page.files.filter(file =>
+      let databaseScanComplete = true;
+      if (this.galleryState.dataSourceValue() === 'database') {
+        const scan = await this.cacheManager.scanGalleryDirectory(folder, false);
+        if (controller.signal.aborted) return;
+        databaseScanComplete = scan.complete;
+
+        for (let offset = 0; offset < scan.files && !controller.signal.aborted; offset += 500) {
+          const page = await this.cacheManager.getGalleryFilesPage(
+            folder, false, this.includeUnsupportedFiles(), 'name', 'asc', offset, 500, '', 'ImagesComponent.refreshCurrentDirectory'
+          );
+          images.push(...page.files.filter(file =>
+            supportedFileExtensions.includes(file.ext.toLowerCase().replace(/^\./, ''))
+          ));
+          this.cacheRunProgress.set({ completed: Math.min(scan.files, offset + page.files.length), total: scan.files });
+          if (page.files.length < 500) break;
+        }
+      } else {
+        this.cacheRunCurrentOperation.set('Reading the current directory from the file system…');
+        const response = await this.fileSystem.readImages(folder, 'name', 'asc', this.includeUnsupportedFiles(), false);
+        if (!response.success) throw new Error(response.errorMessage || `Could not read folder: ${folder}`);
+        images.push(...response.data.filter(file =>
           supportedFileExtensions.includes(file.ext.toLowerCase().replace(/^\./, ''))
         ));
-        this.cacheRunProgress.set({ completed: Math.min(scan.files, offset + page.files.length), total: scan.files });
-        if (page.files.length < 500) break;
+        this.cacheRunProgress.set({ completed: response.data.length, total: response.data.length });
       }
+      if (controller.signal.aborted) return;
 
       let missingGpsImages: FileInfo[] = [];
       for (let offset = 0; offset < images.length && !controller.signal.aborted; offset += 500) {
@@ -262,9 +275,10 @@ export class ImagesComponent {
       };
       await Promise.all(Array.from({ length: Math.min(8, missingGpsImages.length) }, () => gpsWorker()));
 
-      // scanGalleryDirectory emits the gallery-files-changed notification;
-      // GalleryState coalesces it into the single current-directory refresh.
-      if (!scan.complete) {
+      if (this.galleryState.dataSourceValue() === 'filesystem') {
+        // Reload the visible listing from the file system, matching the selected Browse source.
+        this.galleryState.navigateTo(folder, false, true).subscribe();
+      } else if (!databaseScanComplete) {
         console.warn('Current gallery directory scan was incomplete; stale database records were preserved:', folder);
       }
     } catch (error) {
