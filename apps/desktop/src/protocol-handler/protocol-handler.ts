@@ -275,31 +275,9 @@ const thumb = async (params: URLSearchParams, signal?: AbortSignal): Promise<Glo
       });
     }
 
-    // Existing sidecars bypass the normal thumbnail-generation path below.
-    // Still enrich missing DNG dimensions when the thumbnail is first displayed.
-    if (extname(fileName).toLowerCase() === '.dng') {
-      void (async () => {
-        try {
-          const injector = Injector.getInstance();
-          const cacheManager = injector.inject('CacheManager');
-          const thumbManager = injector.inject('ThumbManager');
-          const record = await cacheManager.getPhotoDimensions(undefined as never, fileName);
-          const storedWidth = Number(record?.width);
-          const storedHeight = Number(record?.height);
-          if (Number.isSafeInteger(storedWidth) && storedWidth > 0
-            && Number.isSafeInteger(storedHeight) && storedHeight > 0) return;
-          const dimensions = await thumbManager.getImageDimensions(fileName, true);
-          if (dimensions && dimensions.width > 0 && dimensions.height > 0) {
-            await cacheManager.updatePhotoDimensions(
-              undefined as never, fileName, Math.trunc(dimensions.width), Math.trunc(dimensions.height)
-            );
-          }
-        } catch (error) {
-          console.warn('[Thumbnail] Could not persist DNG source dimensions from existing sidecar:', fileName, error);
-        }
-      })();
-    }
-
+    // This request already points to a generated sidecar JPEG. Its source path
+    // is not available here, so source dimensions are persisted by the request
+    // that generated or selected the original image.
     return streamFile(fileName);
   }
 
@@ -339,7 +317,7 @@ const thumb = async (params: URLSearchParams, signal?: AbortSignal): Promise<Glo
     // redundant thumbnail derivative when the longest source edge is <= 1024 px.
     if (!isOhsp && await canStreamOriginalThumbnail(fileName, thumbManager)) {
       if (signal?.aborted) return notFound();
-      void persistMissingPhotoDimensions().catch(error =>
+      await persistMissingPhotoDimensions().catch(error =>
         console.warn('[Thumbnail] Could not persist source dimensions:', fileName, error)
       );
       if (params.get('status') === '1') {
@@ -462,7 +440,7 @@ const thumb = async (params: URLSearchParams, signal?: AbortSignal): Promise<Glo
       return notFound();
     }
 
-    void persistMissingPhotoDimensions().catch(error =>
+    await persistMissingPhotoDimensions().catch(error =>
       console.warn('[Thumbnail] Could not persist source dimensions:', fileName, error)
     );
 
