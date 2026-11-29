@@ -274,6 +274,32 @@ const thumb = async (params: URLSearchParams, signal?: AbortSignal): Promise<Glo
         }
       });
     }
+
+    // Existing sidecars bypass the normal thumbnail-generation path below.
+    // Still enrich missing DNG dimensions when the thumbnail is first displayed.
+    if (extname(fileName).toLowerCase() === '.dng') {
+      void (async () => {
+        try {
+          const injector = Injector.getInstance();
+          const cacheManager = injector.inject('CacheManager');
+          const thumbManager = injector.inject('ThumbManager');
+          const record = await cacheManager.getPhotoDimensions(undefined as never, fileName);
+          const storedWidth = Number(record?.width);
+          const storedHeight = Number(record?.height);
+          if (Number.isSafeInteger(storedWidth) && storedWidth > 0
+            && Number.isSafeInteger(storedHeight) && storedHeight > 0) return;
+          const dimensions = await thumbManager.getImageDimensions(fileName, true);
+          if (dimensions && dimensions.width > 0 && dimensions.height > 0) {
+            await cacheManager.updatePhotoDimensions(
+              undefined as never, fileName, Math.trunc(dimensions.width), Math.trunc(dimensions.height)
+            );
+          }
+        } catch (error) {
+          console.warn('[Thumbnail] Could not persist DNG source dimensions from existing sidecar:', fileName, error);
+        }
+      })();
+    }
+
     return streamFile(fileName);
   }
 
