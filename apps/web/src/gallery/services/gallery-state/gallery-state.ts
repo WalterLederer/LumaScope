@@ -410,6 +410,9 @@ export class GalleryState {
   readonly loadNextGalleryPage = (): void => {
     const directory = this.selectedLocation$.value;
     if (!directory || this.galleryPageLoading || (this.galleryTotalCount >= 0 && this.galleryLoadedCount >= this.galleryTotalCount)) return;
+    // This append-only helper is retained for database page loading; filesystem
+    // navigation uses the same bounded-window contract through loadGalleryWindow.
+    if (this.dataSource$.value === 'filesystem') return;
     const request = this.navigationRequest;
     const offset = this.galleryLoadedCount;
     const sort = this.sortMode$.value;
