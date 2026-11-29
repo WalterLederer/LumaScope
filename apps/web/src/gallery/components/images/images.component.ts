@@ -1031,7 +1031,7 @@ export class ImagesComponent {
           .find(element => element.dataset['imagePath'] === next.path);
         const viewport = host.closest<HTMLElement>('.wrapper');
         if (!viewport || !rendered) {
-          if (viewport) this.scrollDetailIndexToTop(viewport, nextIndex);
+          if (viewport) this.scrollDetailIndexToTop(viewport, this.windowStart() + nextIndex);
           return;
         }
         const itemRect = rendered.getBoundingClientRect();
@@ -1777,7 +1777,7 @@ export class ImagesComponent {
           // The target may be outside the currently rendered virtual window.
           const index = this.sortedDetailImages().findIndex(image => image.path === selectedPath);
           if (index >= 0) {
-            this.scrollDetailIndexToTop(viewport, index);
+            this.scrollDetailIndexToTop(viewport, this.windowStart() + index);
             this.alignDetailRowBelowHeader(viewport, selectedPath);
           }
           return;
