@@ -2466,7 +2466,7 @@ export class MapWindow implements OnInit, OnDestroy {
       .map(value => value?.trim().toLocaleLowerCase())
       .filter((value): value is string => !!value));
     return (result.secondary_text ?? '')
-      .split(/\\s*[•·|]\\s*/)
+      .split(/\s*[•·|]\s*/)
       .filter(part => part && !categoryTerms.has(part.trim().toLocaleLowerCase()))
       .join(' · ');
   };
