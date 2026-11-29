@@ -143,7 +143,7 @@
               (copyFolderPathRequested)="copySelectedFolderPath()" />
 </div>
 
-<ui-toolbar class="image-status" [class.visible]="selectedLocation() !== null || hoveredFolderPath() !== null">
+<ui-toolbar class="image-status" [class.visible]="alwaysShowStatusBar() || selectedLocation() !== null || hoveredFolderPath() !== null">
   <div class="status-actions" role="group" aria-label="Folder image statistics">
     <span>Total <strong class="status-count">{{ cacheStatsLoaded() ? formatNumber(cacheStats().total) : '?' }}</strong></span>
     <span>Thumb <strong class="status-count" [class.incomplete]="cacheStatsLoaded() && cacheStats().thumbnails < cacheStats().total">{{ cacheStatsLoaded() ? formatNumber(cacheStats().thumbnails) : '?' }}</strong></span>
