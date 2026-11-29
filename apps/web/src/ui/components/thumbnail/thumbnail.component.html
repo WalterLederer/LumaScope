@@ -75,7 +75,9 @@
       @if (!loading && !error && isSupportedThumbnail()) {
         <div class="thumbnail-image-button" role="button" tabindex="0"
              [attr.aria-label]="'Select ' + image().name"
-             [title]="tooltipText() + (thumbnailError() ? '\\n' + thumbnailError() : '')">
+             [title]="tooltipText() + (thumbnailError() ? '\\n' + thumbnailError() : '')"
+             (keydown.enter)="$event.preventDefault(); $event.stopPropagation(); doubleClicked.emit(image())"
+             (keydown.space)="$event.preventDefault(); $event.stopPropagation(); rowSelected.emit(image())">
           <img loading="lazy" [alt]="image().name" [src]="url()" style="dynamic-range-limit: no-limit" />
         </div>
       }
