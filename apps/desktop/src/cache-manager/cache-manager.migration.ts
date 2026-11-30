@@ -543,5 +543,16 @@ ALTER TABLE photos ADD COLUMN width INTEGER;
 ALTER TABLE photos ADD COLUMN height INTEGER;
 `
   }
+  ,
+  {
+    name: 'trackPhotoMetadataScanFingerprintV28',
+    query: `
+ALTER TABLE photos ADD COLUMN metadata_checked INTEGER NOT NULL DEFAULT 0
+  CHECK (metadata_checked IN (0, 1));
+CREATE INDEX IF NOT EXISTS idx_photos_metadata_checked
+  ON photos(metadata_checked, path_id);
+`
+  }
+
 ];
 // @formatter:on
