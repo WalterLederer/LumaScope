@@ -57,8 +57,16 @@ const updateBatch = (updates: PhotoMetadataScanUpdate[]): void => {
   if (!updates.length) return;
   const database = databaseForPath(updates[0].path);
   const { db, statement } = database;
+  const startedAt = performance.now();
+  let beginMs = 0;
+  let updateMs = 0;
+  let commitMs = 0;
+  let rowsWritten = 0;
   try {
+    const beginStartedAt = performance.now();
     db.exec('BEGIN IMMEDIATE;');
+    beginMs = performance.now() - beginStartedAt;
+    const updateStartedAt = performance.now();
     for (const update of updates) {
       const gps = update.gps;
       if (!gps.gpsMetadataRead) continue;
@@ -85,11 +93,26 @@ const updateBatch = (updates: PhotoMetadataScanUpdate[]): void => {
         folder,
         file: basename(absolutePath)
       });
+      rowsWritten++;
     }
+    updateMs = performance.now() - updateStartedAt;
+    const commitStartedAt = performance.now();
     db.exec('COMMIT;');
+    commitMs = performance.now() - commitStartedAt;
   } catch (error) {
     try { db.exec('ROLLBACK;'); } catch { /* Preserve the original database error. */ }
     throw error;
+  } finally {
+    const totalMs = performance.now() - startedAt;
+    if (totalMs >= 50) {
+      console.info('[PHOTO-DB-WORKER] Metadata database batch breakdown:', {
+        totalMs: Number(totalMs.toFixed(1)),
+        beginMs: Number(beginMs.toFixed(1)),
+        updateMs: Number(updateMs.toFixed(1)),
+        commitMs: Number(commitMs.toFixed(1)),
+        rows: rowsWritten
+      });
+    }
   }
 };
 
