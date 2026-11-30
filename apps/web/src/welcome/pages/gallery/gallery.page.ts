@@ -14,7 +14,7 @@ import {
   TreeNode,
   VerticalStackComponent, ButtonTooltipDirective} from '@light-matter/ui';
 import { defaultThumbnailSize, Desktop, FileInfo, SortDirection, SortType, supportedFileExtensions } from 'internal-api';
-import { combineLatest, map, shareReplay, switchMap, take } from 'rxjs';
+import { combineLatest, firstValueFrom, map, shareReplay, switchMap, take } from 'rxjs';
 import { ImageGridComponent } from '../../../gallery/components/image-grid/image-grid.component';
 import { GalleryLocations } from '../../../gallery/services/gallery-locations/gallery-locations';
 import { GalleryState } from '../../../gallery/services/gallery-state/gallery-state';
@@ -219,6 +219,53 @@ export class GalleryPage {
 
 
   /**
+   * Adds a direct shortcut to the last visited descendant of a favorite.
+   * The shortcut is a normal selectable tree row, but it does not expand as a
+   * directory. If the saved folder is already an immediate child, that row is
+   * labelled in place instead of showing the same path twice.
+   */
+  private readonly withLastUsedShortcut = async (
+    favoriteRoot: string,
+    children: TreeNode<string>[]
+  ): Promise<TreeNode<string>[]> => {
+    const config = await firstValueFrom(this.configuration.config().pipe(take(1)));
+    const lastUsedPath = config.gallery.lastUsedFoldersByFavorite?.[favoriteRoot];
+    if (!lastUsedPath) return children;
+
+    const normalize = (value: string): string =>
+      value.split('\\\\').join('/').replace(/\\/+$/, '').toLocaleLowerCase();
+    const normalizedRoot = normalize(favoriteRoot);
+    const normalizedLastUsed = normalize(lastUsedPath);
+    if (!normalizedLastUsed.startsWith(normalizedRoot + '/')) return children;
+
+    // Do not offer a shortcut to a folder that no longer exists or is inaccessible.
+    const directory = await this.galleryState.getDirContents(lastUsedPath);
+    if (!directory.success) return children;
+
+    const relativePath = lastUsedPath
+      .slice(favoriteRoot.length)
+      .replace(/^[\\\\/]+/, '')
+      .replace(/[\\\\/]+/g, ' / ');
+    const label = `Last used: ${relativePath}`;
+    const existingChild = children.find(child => normalize(child.id) === normalizedLastUsed);
+    if (existingChild) {
+      return children.map(child => child === existingChild
+        ? { ...child, label, title: `Last used folder: ${lastUsedPath}` }
+        : child);
+    }
+
+    return [
+      {
+        ...treeNode(lastUsedPath, true),
+        label,
+        title: `Last used folder: ${lastUsedPath}`,
+        hasChildren: false
+      },
+      ...children
+    ];
+  };
+
+  /**
    * Rebuilds and expands the path from its favourite root to the last selected
    * directory. The selected path itself is stored by GalleryState; the tree's
    * expanded nodes are transient and must be reconstructed after startup.
@@ -266,8 +313,11 @@ export class GalleryPage {
         };
       }));
 
-      parent.children = children;
-      parent.hasChildren = children.length > 0;
+      const visibleChildren = parent === selectedRoot
+        ? await this.withLastUsedShortcut(selectedRoot.id, children)
+        : children;
+      parent.children = visibleChildren;
+      parent.hasChildren = visibleChildren.length > 0;
       parent.isOpen = true;
 
       const nextPath = normalizePath(currentPath) + '/' + segment;
@@ -365,7 +415,7 @@ export class GalleryPage {
     const node = structuredClone(state.node);
 
     if (result.success) {
-      node.children = await Promise.all(result.data.map(async location => {
+      const children = await Promise.all(result.data.map(async location => {
         const childContents = await this.galleryState.getDirContents(location.path);
         return {
           ...treeNode(location.path, true),
@@ -374,6 +424,7 @@ export class GalleryPage {
           hasChildren: childContents.success ? childContents.data.length > 0 : undefined
         };
       }));
+      node.children = await this.withLastUsedShortcut(state.node.id, children);
       node.hasChildren = node.children.length > 0;
     }
 
