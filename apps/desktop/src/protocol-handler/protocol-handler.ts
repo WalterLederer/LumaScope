@@ -382,6 +382,7 @@ const thumb = async (params: URLSearchParams, signal?: AbortSignal): Promise<Glo
     // Lightweight preflight used by the gallery to distinguish cache reads from generation.
     if (params.get('status') === '1') {
       let cached = false;
+      let missReason: string | null = null;
       const cacheEntry = cacheManager.exists(fileName, tag);
       if (cacheEntry && typeof cacheEntry['target_path'] === 'string') {
         try {
@@ -390,12 +391,43 @@ const thumb = async (params: URLSearchParams, signal?: AbortSignal): Promise<Glo
           cached = targetStats.isFile()
             && cacheEntry['source_size'] === sourceStats.size
             && cacheEntry['updated_at'] === sourceStats.mtimeMs;
+          if (!cached) {
+            missReason = !targetStats.isFile()
+              ? 'sidecar_file_missing'
+              : cacheEntry['source_size'] !== sourceStats.size || cacheEntry['updated_at'] !== sourceStats.mtimeMs
+                ? 'source_file_changed'
+                : 'cache_file_invalid';
+          }
         } catch {
+          missReason = 'source_or_sidecar_stat_failed';
           cached = false;
+        }
+      } else {
+        const diagnostics = cacheManager.getThumbnailCacheDiagnostics(fileName, tag);
+        missReason = diagnostics.reason;
+        if (extname(fileName).toLowerCase() === '.dng') {
+          console.warn('[ThumbnailCache] DNG cache miss', {
+            file: basename(fileName),
+            reason: diagnostics.reason,
+            cacheId: diagnostics.cacheId,
+            storedVersion: diagnostics.storedVersion,
+            expectedVersion: diagnostics.expectedVersion,
+            targetPath: diagnostics.targetPath
+          });
         }
       }
 
-      return new Response(JSON.stringify({ cached }), {
+      if (cacheEntry && !cached && extname(fileName).toLowerCase() === '.dng') {
+        console.warn('[ThumbnailCache] DNG cache miss', {
+          file: basename(fileName),
+          reason: missReason,
+          sourceSize: (() => { try { return statSync(fileName).size; } catch { return null; } })(),
+          cachedSourceSize: cacheEntry['source_size'],
+          targetPath: cacheEntry['target_path']
+        });
+      }
+
+      return new Response(JSON.stringify({ cached, ...(missReason ? { reason: missReason } : {}) }), {
         headers: {
           'Content-Type': 'application/json',
           'Access-Control-Allow-Origin': '*',
