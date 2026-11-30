@@ -109,6 +109,11 @@ const api: Desktop = {
     writeGpsPosition: (path: string, latitude: number, longitude: number) => ipcRenderer.invoke('Exif.writeGpsPosition', path, latitude, longitude),
     refreshGpsMetadata: (path: string) => ipcRenderer.invoke('Exif.refreshGpsMetadata', path),
     scanMissingPhotoRecords: (roots: string[], dryRun: boolean, recursive: boolean) => ipcRenderer.invoke('Exif.scanMissingPhotoRecords', roots, dryRun, recursive),
+    onScanMissingPhotoRecordsProgress: callback => {
+      const listener = (_event: Electron.IpcRendererEvent, progress: import('internal-api').MissingPhotoRecordsScanProgress): void => callback(progress);
+      ipcRenderer.on('Exif.scanMissingPhotoRecordsProgress', listener);
+      return () => ipcRenderer.removeListener('Exif.scanMissingPhotoRecordsProgress', listener);
+    },
     removeGpsMetadata: (path: string) => ipcRenderer.invoke('Exif.removeGpsMetadata', path),
     fixFolderLocations: (folder: string, checkOnly: boolean, maxDifferenceSeconds: number, operationId: string, databaseKeys?: string[]) => ipcRenderer.invoke('Exif.fixFolderLocations', folder, checkOnly, maxDifferenceSeconds, operationId, databaseKeys),
     cancelFixFolderLocations: (operationId: string) => ipcRenderer.invoke('Exif.cancelFixFolderLocations', operationId),
