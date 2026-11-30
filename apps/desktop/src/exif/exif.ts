@@ -340,7 +340,8 @@ export class Exif {
         // require an EXIF/XMP read. Count them as completed audit work as well.
         filesChecked += Math.max(0, files.length - sync.metadataPaths.length);
         sendScanProgress('metadata', result.metadataRecordsChecked, sync.metadataPaths[0] ?? null, root);
-        for (const path of sync.metadataPaths) {
+        for (let metadataIndex = 0; metadataIndex < sync.metadataPaths.length; metadataIndex++) {
+          const path = sync.metadataPaths[metadataIndex];
           if (this.missingPhotoRecordsScanCancelled) {
             result.cancelled = true;
             break;
@@ -384,7 +385,7 @@ export class Exif {
             }
 
             const gps = await this.readPhotoMetadata(path, true);
-            const existingRecord = await cacheManager.getPhotoDatabaseRecord(undefined as never, path);
+            const existingRecord = sync.metadataRecords[metadataIndex] ?? null;
             const fileTimestamp = gps.gpsTimestamp ?? Math.floor(file.modifiedAt / 1000);
             const recordChange = sync.recordChanges[path.toLocaleLowerCase()];
             const previousGpsTimestamp = recordChange?.previousGpsTimestamp;
