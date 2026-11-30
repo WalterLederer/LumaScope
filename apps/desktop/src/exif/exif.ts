@@ -1,11 +1,48 @@
 import { IpcMainInvokeEvent } from 'electron';
 import { ExifTool } from 'exiftool-vendored';
 import { open, readdir, stat } from 'node:fs/promises';
+import { setImmediate as yieldToEventLoop } from 'node:timers/promises';
 import { basename, dirname, extname, isAbsolute, join, relative, resolve } from 'node:path';
 import { ApiResponse, ExifTags, FixPhotoLocationsResult, MissingPhotoRecordsScanResult, formatOsDateTime } from 'internal-api';
 import { Injector } from '../injector/injector';
 import { IpcHandler } from '../app/decorators/ipc-handler';
 
+
+
+type FastDirectoryEntry = {
+  name: string;
+  parentPath: string;
+  isDirectory: boolean;
+  attributes: number;
+  length: number;
+  birthtimeMs: number;
+  mtimeMs: number;
+};
+
+type FastReaddir = (directory: string, recursive: boolean) => Promise<Iterable<FastDirectoryEntry>>;
+
+let fastReaddir: FastReaddir | null | undefined;
+let fastReaddirWarningLogged = false;
+
+const getFastReaddir = (): FastReaddir | null => {
+  if (process.platform !== 'win32') return null;
+  if (fastReaddir !== undefined) return fastReaddir;
+  try {
+    const nodeModule = process.getBuiltinModule('node:module') as typeof import('node:module') | undefined;
+    if (!nodeModule) throw new Error('Node.js module API is unavailable.');
+    const requireFromDesktop = nodeModule.createRequire(join(__dirname, 'package.json'));
+    const nativeModule = requireFromDesktop('node-windows-readdir-fast') as { readdirFast?: FastReaddir };
+    fastReaddir = typeof nativeModule.readdirFast === 'function' ? nativeModule.readdirFast : null;
+    if (!fastReaddir) throw new Error('The native module does not export readdirFast.');
+  } catch (error) {
+    fastReaddir = null;
+    if (!fastReaddirWarningLogged) {
+      fastReaddirWarningLogged = true;
+      console.warn('[Exif] Native fast directory enumeration unavailable; using readdir/stat fallback:', error);
+    }
+  }
+  return fastReaddir;
+};
 
 export class Exif {
   private readonly cancelledLocationFixes = new Set<string>();
@@ -65,7 +102,7 @@ export class Exif {
     _: IpcMainInvokeEvent, requestedRoots: string[], dryRun: boolean
   ): Promise<ApiResponse<MissingPhotoRecordsScanResult>> => {
     if (this.missingPhotoRecordsScanInProgress) {
-      return { success: false, errorMessage: 'A missing photo record scan is already running.' };
+      return { success: false, errorMessage: 'A database consistency scan is already running.' };
     }
     this.missingPhotoRecordsScanInProgress = true;
     try {
@@ -86,123 +123,181 @@ export class Exif {
       roots.sort();
       for (const root of roots) {
         if (!/^[a-z]:\\/i.test(root)) throw new Error(`Only local drive folders are supported: ${root}`);
+        const rootStats = await stat(root);
+        if (!rootStats.isDirectory()) throw new Error(`The selected path is not a folder: ${root}`);
       }
+
       const databaseKeys = [...new Set(roots.map(root => root.slice(0, 2).toUpperCase()))].sort();
-      const injector = Injector.getInstance();
-      const cacheManager = injector.inject('CacheManager');
+      const cacheManager = Injector.getInstance().inject('CacheManager');
       const result: MissingPhotoRecordsScanResult = {
         dryRun, scannedFiles: 0, alreadyInDatabase: 0, missingRecords: 0,
         imageFiles: 0, gpsFound: 0, withoutGps: 0, createdRecords: 0,
-        fileChangedSkipped: 0, errors: 0, databaseKeys, roots
+        updatedRecords: 0, removedRecords: 0, metadataRecordsChecked: 0,
+        metadataRecordsUpdated: 0, fileChangedSkipped: 0, errors: 0,
+        databaseKeys, roots
       };
 
-      // GPS metadata is relevant here only for JPEG photographs and DNG RAW files.
-      // Missing database records are still created for every file, regardless of extension.
+      // GPS/EXIF metadata is intentionally limited to the formats already supported
+      // by the metadata reader. Reverse geocoding and cache-image generation are separate jobs.
       const gpsMetadataExtensions = new Set(['jpg', 'jpeg', 'jpe', 'dng']);
+      const nativeReadDirectory = getFastReaddir();
       let processedFiles = 0;
-      const scanDirectory = async (directory: string): Promise<void> => {
-        let entries: Awaited<ReturnType<typeof readdir>>;
-        try {
-          entries = await readdir(directory, { withFileTypes: true }) as never;
-        } catch (error) {
-          result.errors++;
-          console.warn('[Exif] Could not scan directory:', directory, error);
-          return;
-        }
+      let nativeDirectories = 0;
+      let fallbackDirectories = 0;
 
-        const childDirectories: string[] = [];
-        const files: Array<{ name: string; path: string; size: number; modifiedAt: number }> = [];
-        for (const entry of entries as unknown as Array<{
-          name: string; isDirectory(): boolean; isFile(): boolean; isSymbolicLink(): boolean
-        }>) {
-          if (entry.isSymbolicLink()) continue;
-          if (entry.isDirectory()) {
-            if (entry.name.toLowerCase() !== '.cache' && entry.name.toLowerCase() !== '.thumbnails') {
-              childDirectories.push(join(directory, entry.name));
+      for (const root of roots) {
+        const files: Array<{ path: string; size: number; modifiedAt: number }> = [];
+        const pendingDirectories = [root];
+        let rootErrors = 0;
+
+        while (pendingDirectories.length > 0) {
+          const directory = pendingDirectories.pop()!;
+          let nativeEntries = false;
+          let entries: Iterable<FastDirectoryEntry> | Awaited<ReturnType<typeof readdir>>;
+          if (nativeReadDirectory) {
+            try {
+              entries = await nativeReadDirectory(directory, false);
+              nativeEntries = true;
+              nativeDirectories++;
+            } catch (error) {
+              console.warn('[Exif] Native directory enumeration failed; retrying with Node.js readdir:', {
+                directory, error: error instanceof Error ? error.message : String(error)
+              });
+              entries = await readdir(directory, { withFileTypes: true });
+              fallbackDirectories++;
             }
-            continue;
+          } else {
+            try {
+              entries = await readdir(directory, { withFileTypes: true });
+              fallbackDirectories++;
+            } catch (error) {
+              rootErrors++;
+              result.errors++;
+              console.warn('[Exif] Could not scan directory:', directory, error);
+              continue;
+            }
           }
-          const filePath = join(directory, entry.name);
-          try {
-            const metadata = await stat(filePath);
-            if (metadata.isFile()) files.push({
-              name: entry.name, path: filePath, size: metadata.size, modifiedAt: metadata.mtimeMs
+
+          const childDirectories: string[] = [];
+          for (const entry of entries as Iterable<FastDirectoryEntry | import('node:fs').Dirent>) {
+            const name = entry.name;
+            if (nativeEntries) {
+              const nativeEntry = entry as FastDirectoryEntry;
+              // Do not follow junctions, symbolic links or other Windows reparse points.
+              if ((nativeEntry.attributes & 0x400) !== 0) continue;
+              if (nativeEntry.isDirectory) {
+                if (!['.cache', '.thumbnails'].includes(name.toLowerCase())) {
+                  childDirectories.push(join(directory, name));
+                }
+                continue;
+              }
+              if (!Number.isSafeInteger(nativeEntry.length) || nativeEntry.length < 0
+                || !Number.isFinite(nativeEntry.mtimeMs) || nativeEntry.mtimeMs < 0) {
+                rootErrors++;
+                result.errors++;
+                continue;
+              }
+              files.push({
+                path: join(directory, name),
+                size: nativeEntry.length,
+                modifiedAt: nativeEntry.mtimeMs
+              });
+              continue;
+            }
+
+            const dirent = entry as import('node:fs').Dirent;
+            if (dirent.isSymbolicLink()) continue;
+            if (dirent.isDirectory()) {
+              if (!['.cache', '.thumbnails'].includes(name.toLowerCase())) {
+                childDirectories.push(join(directory, name));
+              }
+              continue;
+            }
+            if (!dirent.isFile()) continue;
+            try {
+              const filePath = join(directory, name);
+              const metadata = await stat(filePath);
+              if (metadata.isFile()) files.push({
+                path: filePath, size: Number(metadata.size), modifiedAt: Number(metadata.mtimeMs)
+              });
+            } catch (error) {
+              rootErrors++;
+              result.errors++;
+              console.warn('[Exif] Could not read file metadata:', join(directory, name), error);
+            }
+          }
+
+          for (const childDirectory of childDirectories) pendingDirectories.push(childDirectory);
+          processedFiles += files.length;
+          if (processedFiles >= 10000) {
+            console.info('[Exif] Database consistency scan progress:', {
+              directory, scannedFiles: files.length, nativeDirectories, fallbackDirectories, errors: result.errors
             });
-            else if (metadata.isDirectory()) childDirectories.push(filePath);
-          } catch {
-            result.errors++;
+            processedFiles = 0;
+            await yieldToEventLoop();
           }
         }
 
         result.scannedFiles += files.length;
-        const missingNames = await cacheManager.getMissingPhotoFileNames(
-          undefined as never, directory, files.map(file => file.name)
-        );
-        const missingSet = new Set(missingNames.map(name => name.toLocaleLowerCase()));
-        result.alreadyInDatabase += files.length - missingSet.size;
-        result.missingRecords += missingSet.size;
-
-        for (const file of files) {
-          processedFiles++;
-          if (processedFiles % 10000 === 0) {
-            console.info('[Exif] Missing photo record scan progress:', { directory, ...result });
-          }
-          if (!missingSet.has(file.name.toLocaleLowerCase())) continue;
-          let gps: Awaited<ReturnType<Exif['readPhotoMetadata']>> | null = null;
-          const extension = extname(file.name).slice(1).toLowerCase();
-          if (gpsMetadataExtensions.has(extension)) {
-            result.imageFiles++;
-            try {
-              const beforeRead = await stat(file.path);
-              if (!beforeRead.isFile() || beforeRead.size !== file.size
-                || Math.abs(beforeRead.mtimeMs - file.modifiedAt) > 0.01) {
-                result.fileChangedSkipped++;
-                continue;
-              }
-              gps = await this.readPhotoMetadata(file.path, true);
-              const afterRead = await stat(file.path);
-              if (afterRead.size !== file.size
-                || Math.abs(afterRead.mtimeMs - file.modifiedAt) > 0.01) {
-                result.fileChangedSkipped++;
-                continue;
-              }
-              if (gps.latitude !== null && gps.longitude !== null) result.gpsFound++;
-              else result.withoutGps++;
-            } catch (error) {
-              result.errors++;
-              console.warn('[Exif] Could not read metadata for new photo record:', file.path, error);
-            }
-          }
-
-          if (!dryRun) {
-            try {
-              const currentFile = await stat(file.path);
-              if (!currentFile.isFile() || currentFile.size !== file.size
-                || Math.abs(currentFile.mtimeMs - file.modifiedAt) > 0.01) {
-                result.fileChangedSkipped++;
-                continue;
-              }
-              const created = await cacheManager.registerMissingPhotoRecord(
-                undefined as never, file.path, file.size, file.modifiedAt
-              );
-              if (!created) continue;
-              result.createdRecords++;
-              if (gps?.gpsMetadataRead) {
-                await cacheManager.updatePhotoMetadata(file.path, false, gps);
-              }
-            } catch (error) {
-              result.errors++;
-              console.warn('[Exif] Could not create photo database record:', file.path, error);
-            }
-          }
-
+        // Never delete database rows based on a partial scan. An inaccessible subfolder
+        // makes the root snapshot incomplete, so leave that root's database untouched.
+        if (rootErrors > 0) {
+          console.warn('[Exif] Skipping database reconciliation for an incomplete root:', {
+            root, files: files.length, errors: rootErrors
+          });
+          continue;
         }
 
-        for (const childDirectory of childDirectories) await scanDirectory(childDirectory);
-      };
+        const sync = await cacheManager.synchronizePhotoRecordsFromDisk(
+          undefined as never, root, files, true, dryRun
+        );
+        result.missingRecords += sync.added;
+        result.alreadyInDatabase += sync.unchanged + sync.updated;
+        result.updatedRecords += sync.updated;
+        result.removedRecords += sync.removed;
+        if (!dryRun) result.createdRecords += sync.added;
 
-      for (const root of roots) await scanDirectory(root);
-      console.info('[Exif] Missing photo record scan complete:', result);
+        const filesByPath = new Map(files.map(file => [file.path.toLocaleLowerCase(), file]));
+        for (const path of sync.metadataPaths) {
+          const file = filesByPath.get(path.toLocaleLowerCase());
+          if (!file) continue;
+          const extension = extname(path).slice(1).toLowerCase();
+          if (!gpsMetadataExtensions.has(extension)) continue;
+          result.imageFiles++;
+          result.metadataRecordsChecked++;
+
+          try {
+            const beforeRead = await stat(path);
+            if (!beforeRead.isFile() || beforeRead.size !== file.size
+              || Math.abs(beforeRead.mtimeMs - file.modifiedAt) > 0.01) {
+              result.fileChangedSkipped++;
+              continue;
+            }
+            const gps = await this.readPhotoMetadata(path, true);
+            const afterRead = await stat(path);
+            if (!afterRead.isFile() || afterRead.size !== file.size
+              || Math.abs(afterRead.mtimeMs - file.modifiedAt) > 0.01) {
+              result.fileChangedSkipped++;
+              continue;
+            }
+
+            if (gps.latitude !== null && gps.longitude !== null) result.gpsFound++;
+            else result.withoutGps++;
+
+            if (!dryRun && gps.gpsMetadataRead) {
+              await cacheManager.updatePhotoMetadata(path, false, gps);
+              result.metadataRecordsUpdated++;
+            }
+          } catch (error) {
+            result.errors++;
+            console.warn('[Exif] Could not refresh photo metadata:', path, error);
+          }
+        }
+      }
+
+      console.info('[Exif] Database consistency scan complete:', {
+        ...result, nativeDirectories, fallbackDirectories
+      });
       return { success: true, data: result };
     } catch (error) {
       return { success: false, errorMessage: error instanceof Error ? error.message : String(error) };
