@@ -459,6 +459,16 @@ export class ImageGridComponent {
     this.galleryState.changeThumbnailSize(allThumbnailSizes[next]);
   };
 
+  protected readonly onGalleryWheel = (event: WheelEvent): void => {
+    if (!event.ctrlKey || !this.selectionVisibilityActive()) return;
+    if (this.viewMode() !== 'details' && this.viewMode() !== 'details-no-thumbnails') return;
+    if (event.deltaY === 0) return;
+
+    event.preventDefault();
+    event.stopPropagation();
+    this.adjustThumbnailSize(event.deltaY < 0 ? 1 : -1);
+  };
+
   protected readonly adjustDetailFontSize = (direction: -1 | 1): void => {
     const next = Math.max(this.detailFontSizeMin, Math.min(this.detailFontSizeMax, this.detailFontSizeSlider.value + direction));
     this.detailFontSizeSlider.setValue(next);
