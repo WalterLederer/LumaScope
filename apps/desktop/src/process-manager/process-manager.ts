@@ -22,7 +22,6 @@ export class ProcessManager {
   private windowsPreviewErrorLines: Interface | null = null;
   private windowsPreviewReady: Promise<void> | null = null;
   private windowsPreviewResponse: ((available: boolean, restartRequired?: boolean) => void) | null = null;
-  private windowsPreviewRestartRequired = false;
   private windowsPreviewRequestQueue: Promise<void> = Promise.resolve();
 
   constructor() {
@@ -157,7 +156,6 @@ export class ProcessManager {
           clearTimeout(timeout);
           this.windowsPreviewResponse = null;
           restartRequired = shouldRestart;
-          this.windowsPreviewRestartRequired = shouldRestart;
           resolve(available);
         };
         try {
@@ -169,18 +167,13 @@ export class ProcessManager {
         }
       });
     });
-    this.windowsPreviewRequestQueue = request.then(() => undefined, () => undefined);
-    const available = await request;
-    if (!available) {
+    this.windowsPreviewRequestQueue = request.then(async () => {
       // A registered handler that failed to initialize or render may leave
       // its COM state unusable. Restart the isolated host only for that case;
       // files without a registered preview handler keep the host alive.
-      if (this.windowsPreviewRestartRequired) {
-        this.windowsPreviewRestartRequired = false;
-        await this.stopWindowsPreviewHost();
-      }
-    }
-    return available;
+      if (restartRequired) await this.stopWindowsPreviewHost(false);
+    }, () => undefined);
+    return request;
   };
 
   @IpcHandler({ name: 'ProcessManager.resizeWindowsPreview' })
@@ -208,8 +201,8 @@ export class ProcessManager {
     await this.stopWindowsPreviewHost();
   };
 
-  private async stopWindowsPreviewHost(): Promise<void> {
-    await this.windowsPreviewRequestQueue.catch(() => undefined);
+  private async stopWindowsPreviewHost(waitForQueue = true): Promise<void> {
+    if (waitForQueue) await this.windowsPreviewRequestQueue.catch(() => undefined);
     const child = this.windowsPreviewProcess;
     if (!child) return;
     this.windowsPreviewResponse?.(false);
