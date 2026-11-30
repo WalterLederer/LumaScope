@@ -181,16 +181,6 @@ export class SettingsPanelComponent {
   protected readonly cacheCheckLog = signal<string[]>([]);
   protected readonly cacheCheckOutput = computed(() => {
     const lines = [...this.cacheCheckLog()];
-    const sharedScan = this.exifService.databaseScanState();
-    if (sharedScan.progress) {
-      const progress = sharedScan.progress;
-      lines.push(
-        `Phase: ${progress.phase === 'files' ? 'Enumerating files' : 'Reading image metadata'}`,
-        `Files enumerated: ${progress.filesFound.toLocaleString()}`,
-        `Metadata checked: ${progress.metadataChecked.toLocaleString()}`,
-        `Current file: ${progress.currentPath ?? progress.root}`
-      );
-    }
     const result = this.cacheCheckResult();
     if (result) {
       lines.push(
