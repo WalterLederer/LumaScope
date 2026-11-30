@@ -409,10 +409,10 @@ export class ImageView {
     const size = Number(value);
     return Number.isFinite(size) && size >= 0 ? this.formatFileSize(size) : '—';
   };
-  protected readonly formatStatusModifiedDate = (value: unknown): string => {
-    const timestamp = Number(value);
+  protected readonly formatStatusDate = (value: unknown, seconds = false): string => {
+    const timestamp = Number(value) * (seconds ? 1000 : 1);
     return Number.isFinite(timestamp) && timestamp > 0
-      ? new Date(timestamp).toLocaleString()
+      ? formatOsDateTime(new Date(timestamp))
       : '—';
   };
   protected readonly selectedFileExtension = computed(() => {
