@@ -7,7 +7,7 @@
   </div>
 } @else if (viewMode() === 'details' || viewMode() === 'details-no-thumbnails') {
   <div class="detail-table" [class.without-thumbnails]="viewMode() === 'details-no-thumbnails'">
-    @if (databaseScanState().phase !== 'idle') {
+    @if (databaseScanRelevant()) {
       <section class="database-scan-details" aria-live="polite">
         <div class="database-scan-details-heading">
           <strong>{{ databaseScanState().dryRun ? 'Database check' : 'Database synchronization' }}</strong>
@@ -28,7 +28,7 @@
         @if (databaseScanState().issues.length) {
           <div class="database-scan-issues-scroll">
             <table class="database-scan-issues-table">
-              <thead><tr><th>File</th><th>Database timestamp</th><th>File timestamp</th><th>Timestamp</th><th>Fields to update</th></tr></thead>
+              <thead><tr><th>File</th><th>Database timestamp</th><th>File timestamp</th><th>Timestamp</th><th>Fields to update</th><th>Missing EXIF / XMP</th></tr></thead>
               <tbody>
                 @for (issue of databaseScanState().issues.slice(-8); track issue.path) {
                   <tr>
