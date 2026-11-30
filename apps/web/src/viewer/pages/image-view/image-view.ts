@@ -1355,9 +1355,16 @@ export class ImageView {
     // Keep the last resolved position while the new selected path is queried.
     // Resetting to zero here makes the center status slider visibly jump to the
     // beginning during selection changes caused by gallery scrolling.
+    // The selected row normally belongs to the already loaded gallery window.
+    // Resolve its absolute position from memory instead of issuing a database
+    // position query for every Up/Down selection change.
+    const loadedPosition = this.galleryState.getLoadedGalleryFilePosition(path);
+    const positionPromise = loadedPosition !== null
+      ? Promise.resolve(loadedPosition)
+      : this.galleryState.getGalleryFilePosition(path);
     void Promise.all([
       this.cacheManager.getPhotoDimensions(path),
-      this.galleryState.getGalleryFilePosition(path)
+      positionPromise
     ]).then(([record, position]) => {
       if (cancelled || this.gallerySelectedFilePath() !== path) return;
       const parseDimension = (value: unknown): number => {
