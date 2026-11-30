@@ -200,10 +200,6 @@ export class ImageView {
       recursive: this.galleryState.includeFilesRecursiveValue()
     });
     try {
-      this.controlsSidebarVisible.set(true);
-      this.setActiveImageSidebarTab('cache');
-      // Let Angular mount the hidden Gallery/Cache controller before starting its registered action.
-      await new Promise<void>(resolve => this.document.defaultView?.setTimeout(resolve, 0) ?? resolve());
       const recursive = this.galleryState.includeFilesRecursiveValue();
       const scan = await this.exif.scanMissingPhotoRecords([directory], false, recursive);
       if (!scan.success || !scan.data) {
