@@ -168,8 +168,12 @@
                         spellcheck="false" aria-label="Text file preview"></textarea>
             }
           } @else if (isVideoPreviewFile()) {
-            <video class="gallery-preview-video" [src]="selectedVideoPreviewUrl()" controls playsinline preload="metadata"
-                   [attr.aria-label]="previewFile.name"></video>
+            @if (selectedVideoPreviewUrl(); as videoUrl) {
+              @for (sourceUrl of [videoUrl]; track sourceUrl) {
+                <video class="gallery-preview-video" [src]="sourceUrl" controls playsinline preload="metadata"
+                       [attr.aria-label]="previewFile.name"></video>
+              }
+            }
           } @else if (isInternalPreviewFile()) {
             <img class="gallery-preview-image" [src]="selectedPreviewUrl()" [alt]="previewFile.name"
                  (error)="onInternalPreviewError()" />
