@@ -655,6 +655,17 @@ section {
   text-overflow: ellipsis;
 }
 .database-scan-live-table td:first-child { white-space: nowrap; }
+.database-scan-live-summary {
+  margin: 6px 0;
+  color: var(--color-content-default-medium);
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+}
+.database-scan-live-summary span {
+  display: block;
+  margin-top: 3px;
+  opacity: .75;
+}
 .database-scan-live-issues {
   max-height: 260px;
   margin-top: 6px;
