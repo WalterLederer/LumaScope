@@ -449,15 +449,18 @@ ui-side-panel {
   background-color: #f8eaea !important;
   color: #202124 !important;
 }
-:host ::ng-deep .gallery-folder-tree ui-tree-node.last-used-shortcut .last-used-label,
+:host ::ng-deep .gallery-folder-tree ui-tree-node.last-used-shortcut .last-used-label {
+  color: #a34b4b !important;
+  font-weight: 400 !important;
+}
 :host ::ng-deep .gallery-folder-tree ui-tree-node.last-used-shortcut ui-text {
   color: #a34b4b !important;
+  font-weight: 700 !important;
 }
-/* folderFilled is a multicolour SVG, so changing the host's text colour alone
-   cannot recolour it. Override the SVG paths themselves for this one row. */
-:host ::ng-deep .gallery-folder-tree ui-tree-node.last-used-shortcut ui-icon.prefix svg path {
-  fill: #a34b4b !important;
-  stroke: #a34b4b !important;
+/* Preserve the folder SVG's original two-tone gradient and shift its palette
+   from yellow/orange to red instead of flattening every path to one colour. */
+:host ::ng-deep .gallery-folder-tree ui-tree-node.last-used-shortcut ui-icon.prefix svg {
+  filter: hue-rotate(-38deg) saturate(1.15);
 }
 :host ::ng-deep .gallery-folder-tree ui-tree-node.last-used-shortcut:hover {
   background-color: #f1dada !important;
@@ -475,13 +478,16 @@ ui-side-panel {
   background-color: #443536 !important;
   color: #f5f5f5 !important;
 }
-:host-context(html[data-theme='dark']) ::ng-deep .gallery-folder-tree ui-tree-node.last-used-shortcut .last-used-label,
+:host-context(html[data-theme='dark']) ::ng-deep .gallery-folder-tree ui-tree-node.last-used-shortcut .last-used-label {
+  color: #e4a0a0 !important;
+  font-weight: 400 !important;
+}
 :host-context(html[data-theme='dark']) ::ng-deep .gallery-folder-tree ui-tree-node.last-used-shortcut ui-text {
   color: #e4a0a0 !important;
+  font-weight: 700 !important;
 }
-:host-context(html[data-theme='dark']) ::ng-deep .gallery-folder-tree ui-tree-node.last-used-shortcut ui-icon.prefix svg path {
-  fill: #e4a0a0 !important;
-  stroke: #e4a0a0 !important;
+:host-context(html[data-theme='dark']) ::ng-deep .gallery-folder-tree ui-tree-node.last-used-shortcut ui-icon.prefix svg {
+  filter: hue-rotate(-38deg) saturate(1.15);
 }
 :host-context(html[data-theme='dark']) ::ng-deep .gallery-folder-tree ui-tree-node.last-used-shortcut:hover {
   background-color: #574143 !important;
