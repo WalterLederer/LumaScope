@@ -144,7 +144,7 @@
     </div>
   </div>
 
-  @if (previewEnabled()) {
+  @if (previewEnabled() && previewVisibilityActive()) {
     <div class="gallery-preview-splitter" role="separator" aria-orientation="vertical"
          aria-label="Resize preview panel" (pointerdown)="startPreviewResize($event)"></div>
     <aside class="gallery-preview-panel" [style.width.px]="previewWidth()">
