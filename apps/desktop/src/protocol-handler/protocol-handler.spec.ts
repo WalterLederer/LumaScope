@@ -33,13 +33,16 @@ describe('protocolHandler', () => {
   let tempDir: string;
   let testImagePath: string;
   let testPngPath: string;
+  let testMp4Path: string;
 
   beforeAll(() => {
     tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'light-matter-protocol-test-'));
     testImagePath = path.join(tempDir, 'test-image.jpg');
     testPngPath = path.join(tempDir, 'test-image.png');
+    testMp4Path = path.join(tempDir, 'test-video.mp4');
     fs.writeFileSync(testImagePath, 'fake-jpeg-data');
     fs.writeFileSync(testPngPath, 'fake-png-data');
+    fs.writeFileSync(testMp4Path, '0123456789');
   });
 
   afterAll(() => {
@@ -65,6 +68,7 @@ describe('protocolHandler', () => {
       expect(getMimeType('vector.svg')).toBe('image/svg+xml');
       expect(getMimeType('photo.avif')).toBe('image/avif');
       expect(getMimeType('photo.bmp')).toBe('image/bmp');
+      expect(getMimeType('video.mp4')).toBe('video/mp4');
       expect(getMimeType('file.xyz')).toBe('application/octet-stream');
     });
   });
@@ -74,6 +78,21 @@ describe('protocolHandler', () => {
       const response = streamFile(path.join(tempDir, 'non-existent.jpg'));
       expect(response.status).toBe(404);
       expect(await response.text()).toBe('Not found');
+    });
+
+    it('should return a partial response for byte-range requests', async () => {
+      const response = streamFile(testMp4Path, new Request('atom://app/raw', { headers: { Range: 'bytes=2-5' } }));
+      expect(response.status).toBe(206);
+      expect(response.headers.get('Content-Type')).toBe('video/mp4');
+      expect(response.headers.get('Content-Range')).toBe('bytes 2-5/10');
+      expect(response.headers.get('Accept-Ranges')).toBe('bytes');
+      expect(await response.text()).toBe('2345');
+    });
+
+    it('should reject invalid byte ranges', () => {
+      const response = streamFile(testMp4Path, new Request('atom://app/raw', { headers: { Range: 'bytes=20-30' } }));
+      expect(response.status).toBe(416);
+      expect(response.headers.get('Content-Range')).toBe('bytes */10');
     });
 
     it('should return a 200 response with readable stream and correct MIME type for existing files', async () => {
