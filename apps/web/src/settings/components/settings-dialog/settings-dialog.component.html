@@ -135,10 +135,10 @@
                   [class.cache-check-missing]="cacheCheckState() === 'missing' || cacheCheckState() === 'error'"
                   [class.cache-check-running]="databaseScanActive()"
                   [disabled]="!cacheFolderPath().trim() || databaseScanActive() || cacheBuildActive() || locationLookupActive() || physicalCacheVerificationLoading()"
-                  (click)="checkCache()">Check cache</button>
+                  (click)="checkCache()">Check database</button>
           <button class="cache-button" type="button"
                   [disabled]="!cacheFolderPath().trim() || databaseScanActive() || cacheBuildActive() || physicalCacheVerificationLoading() || locationLookupActive() || isClearing()"
-                  (click)="runCacheBuild()">Build cache</button>
+                  (click)="runCacheBuild()">Synchronize database</button>
           <button class="cache-button" type="button"
                   [disabled]="!cacheFolderPath().trim() || databaseScanActive() || cacheBuildActive() || locationLookupActive() || isClearing()"
                   (click)="resolveMissingLocations()">{{ locationLookupActive() ? 'Resolving locations…' : 'Resolve locations' }}</button>
@@ -155,7 +155,7 @@
         <div class="build-cache-options">
           <label class="setting-toggle build-cache-recursive">
             <input type="checkbox" [checked]="recursiveBuild()" (change)="recursiveBuild.set(($any($event.target)).checked)" />
-            <span>Recursive build</span>
+            <span>Recursive scan</span>
           </label>
         </div>
         <div class="build-cache-current-operation">
