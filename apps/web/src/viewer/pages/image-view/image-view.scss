@@ -1513,6 +1513,7 @@
   width: 120px;
   min-width: 72px;
   max-width: 180px;
+  margin-right: 10px;
 }
 :host .image-status-bar .status-navigation .status-icon-button {
   width: 36px;
@@ -1533,6 +1534,8 @@
   min-width: 80px;
   max-width: 560px;
   align-items: center;
+  gap: 8px;
+  padding-inline: 8px;
   margin-inline: 10px;
 }
 :host .image-status-bar .status-position-slider ui-slider {
@@ -1543,7 +1546,6 @@
 :host .image-status-bar .status-position-value {
   flex: 0 0 auto;
   min-width: 76px;
-  padding-left: 6px;
   text-align: right;
   font-variant-numeric: tabular-nums;
   opacity: .9;
