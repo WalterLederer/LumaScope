@@ -149,16 +149,13 @@ export default class App {
       const runtimeFormatter = new Intl.NumberFormat();
       const runtimeParts = runtimeFormatter.formatToParts(1234567.89);
 
-      console.info('[NumberFormat] Startup locale diagnostics:', {
-        systemLocale,
-        systemDecimal,
-        systemGroup,
-        systemSample: systemFormatter.format(1234567.89),
-        runtimeLocale: runtimeFormatter.resolvedOptions().locale,
-        runtimeDecimal: runtimeParts.find(part => part.type === 'decimal')?.value ?? null,
-        runtimeGroup: runtimeParts.find(part => part.type === 'group')?.value ?? null,
-        runtimeSample: runtimeFormatter.format(1234567.89)
-      });
+      const runtimeLocale = runtimeFormatter.resolvedOptions().locale;
+      const runtimeDecimal = runtimeParts.find(part => part.type === 'decimal')?.value ?? null;
+      const runtimeGroup = runtimeParts.find(part => part.type === 'group')?.value ?? null;
+      const groupLabel = (value: string | null): string => value === '\u00a0' ? 'NBSP' : JSON.stringify(value);
+      console.info(
+        `[NumberFormat] system=${systemLocale} decimal=${systemDecimal} group=${groupLabel(systemGroup)} sample=${systemFormatter.format(1234567.89)} | runtime=${runtimeLocale} decimal=${runtimeDecimal} group=${groupLabel(runtimeGroup)} sample=${runtimeFormatter.format(1234567.89)}`
+      );
     }
 
     if (rendererAppName) {
