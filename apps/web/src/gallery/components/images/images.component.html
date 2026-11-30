@@ -30,31 +30,10 @@
             Records requiring attention: {{ formatNumber(databaseScanState().totalIssues) }} ·
             Timestamp mismatches: {{ formatNumber(databaseScanState().timestampMismatchCount) }} ·
             Fields to update: {{ databaseScanFieldUpdateSummary() }}
-            <span>Latest 8 issue rows; {{ formatNumber(databaseScanState().totalIssues) }} affected records counted.</span>
+            <span>Live totals across all scanned images; no per-file entries are displayed.</span>
           </p>
         }
-        @if (databaseScanState().issues.length) {
-          <div class="database-scan-issues-scroll">
-            <table class="database-scan-issues-table">
-              <thead><tr><th>File</th><th>Database GPS timestamp</th><th>Capture timestamp</th><th>Filesystem modified time</th><th>Timestamp / file size</th><th>Mismatch details</th><th>Fields to update</th><th>Missing EXIF / XMP</th></tr></thead>
-              <tbody>
-                @for (issue of databaseScanState().issues.slice(-8); track issue.path) {
-                  <tr>
-                    <td [title]="issue.path">{{ issue.path }}</td>
-                    <td>{{ issue.databaseTimestamp === null ? '—' : formatScanDateTime(issue.databaseTimestamp * 1000) }}</td>
-                    <td>{{ issue.fileTimestamp === null ? '—' : formatScanDateTime(issue.fileTimestamp * 1000) }}</td>
-                    <td>{{ formatScanDateTime(issue.filesystemModifiedAt) }}</td>
-                    <td>{{ issue.timestampMismatch ? 'Timestamp mismatch' : '—' }}{{ issue.fileSizeMismatch ? ' · File size mismatch' : '' }}</td>
-                    <td>{{ issue.timestampMismatchDetails.join('; ') || '—' }}</td>
-                    <td>{{ issue.fieldsToUpdate.join(', ') || '—' }}</td>
-                    <td>{{ issue.missingMetadata.join(', ') || '—' }}</td>
-                  </tr>
-                }
-              </tbody>
-            </table>
-          </div>
-        }
-      </section>
+              </section>
     }
     <table class="detail-native-table" [class.actions-column-right]="detailActionsColumnPosition() === 'right'" [class.without-thumbnails]="viewMode() === 'details-no-thumbnails'" aria-label="Image details"
       [style.--detail-col-0-delta.px]="detailColumnWidths()[0]"
