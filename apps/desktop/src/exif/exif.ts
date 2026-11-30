@@ -156,12 +156,15 @@ export class Exif {
       let nativeDirectories = 0;
       let fallbackDirectories = 0;
       let totalFilesEnumerated = 0;
+      let totalIssues = 0;
+      let timestampMismatchCount = 0;
+      const fieldUpdateCounts: Record<string, number> = {};
+      let lastMetadataProgress = 0;
       const sendScanProgress = (
         phase: 'files' | 'metadata',
         processed: number,
         currentPath: string | null,
-        root: string,
-        issue?: MissingPhotoRecordsScanIssue
+        root: string
       ): void => {
         try {
           event.sender.send('Exif.scanMissingPhotoRecordsProgress', {
@@ -171,9 +174,16 @@ export class Exif {
             metadataChecked: result.metadataRecordsChecked,
             currentPath,
             root,
-            ...(issue ? { issue } : {})
+            totalIssues,
+            timestampMismatchCount,
+            fieldUpdateCounts: { ...fieldUpdateCounts }
           });
         } catch { /* The requesting window may have closed. */ }
+      };
+      const sendMetadataProgressIfDue = (path: string | null, root: string): void => {
+        if (result.metadataRecordsChecked - lastMetadataProgress < 1000) return;
+        lastMetadataProgress = result.metadataRecordsChecked;
+        sendScanProgress('metadata', result.metadataRecordsChecked, path, root);
       };
 
       sendScanProgress('files', 0, null, roots[0] ?? '');
@@ -319,11 +329,11 @@ export class Exif {
             break;
           }
           const file = filesByPath.get(path.toLocaleLowerCase());
-          if (!file) continue;
+          if (!file) sendMetadataProgressIfDue(path, root);
+              continue;
           const extension = extname(path).slice(1).toLowerCase();
           result.metadataRecordsChecked++;
           if (result.metadataRecordsChecked % 1000 === 0) {
-            sendScanProgress('metadata', result.metadataRecordsChecked, path, root);
             await yieldToEventLoop();
           }
 
@@ -332,6 +342,7 @@ export class Exif {
             if (!beforeRead.isFile() || beforeRead.size !== file.size
               || Math.abs(beforeRead.mtimeMs - file.modifiedAt) > 0.01) {
               result.fileChangedSkipped++;
+              sendMetadataProgressIfDue(path, root);
               continue;
             }
             if (!metadataReadableExtensions.has(extension)) {
@@ -339,9 +350,11 @@ export class Exif {
               if (!afterRead.isFile() || afterRead.size !== file.size
                 || Math.abs(afterRead.mtimeMs - file.modifiedAt) > 0.01) {
                 result.fileChangedSkipped++;
-                continue;
+                sendMetadataProgressIfDue(path, root);
+              continue;
               }
               if (!dryRun) await cacheManager.markPhotoMetadataChecked(undefined as never, path);
+              sendMetadataProgressIfDue(path, root);
               continue;
             }
 
@@ -368,7 +381,8 @@ export class Exif {
               timestampMismatchDetails.push(`Database gps_timestamp differs from selected file timestamp by ${databaseTimestampDifference.toFixed(1)} s`);
             }
             for (const candidate of gps.gpsTimestampCandidates) {
-              if (candidate.timestamp === null || fileTimestamp === null) continue;
+              if (candidate.timestamp === null || fileTimestamp === null) sendMetadataProgressIfDue(path, root);
+              continue;
               const difference = Math.abs(candidate.timestamp - fileTimestamp);
               if (difference > 1) {
                 timestampMismatchDetails.push(`${candidate.tag} differs from selected timestamp by ${difference.toFixed(1)} s`);
@@ -435,6 +449,7 @@ export class Exif {
             if (!afterRead.isFile() || afterRead.size !== file.size
               || Math.abs(afterRead.mtimeMs - file.modifiedAt) > 0.01) {
               result.fileChangedSkipped++;
+              sendMetadataProgressIfDue(path, root);
               continue;
             }
 
@@ -442,7 +457,9 @@ export class Exif {
             else result.withoutGps++;
             if (gps.width === null || gps.width <= 0 || gps.height === null || gps.height <= 0) result.metadataMissing.dimensions++;
             if (timestampMismatch || fieldsToUpdate.length > 0) {
-              sendScanProgress('metadata', result.metadataRecordsChecked, path, root, issue);
+              totalIssues++;
+              if (timestampMismatch) timestampMismatchCount++;
+              for (const field of fieldsToUpdate) fieldUpdateCounts[field] = (fieldUpdateCounts[field] ?? 0) + 1;
             }
             const missingMetadataKeys: Array<keyof typeof gps.metadataPresence> = [
               'exifGpsCoordinates', 'xmpGpsCoordinates', 'exifGpsAltitude', 'xmpGpsAltitude',
@@ -460,6 +477,7 @@ export class Exif {
             } else if (dryRun && gps.width !== null && gps.width > 0 && gps.height !== null && gps.height > 0) {
               result.dimensionsFound++;
             }
+            sendMetadataProgressIfDue(path, root);
           } catch (error) {
             result.errors++;
             console.warn('[Exif] Could not refresh photo metadata:', path, error);
