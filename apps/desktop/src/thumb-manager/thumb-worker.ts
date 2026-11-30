@@ -198,7 +198,8 @@ async function decodeCameraRawToVips(
   vips: typeof Vips,
   source: string,
   halfSize = false,
-  maxDimension = 0
+  maxDimension = 0,
+  operation: 'thumbnail' | 'histogram' | 'metadata' = 'thumbnail'
 ): Promise<Vips.Image> {
   const LibRaw = await getLibRawConstructor();
   const libRawHeapInitialCapacity = getLibRawWasmHeapCapacity(LibRaw);
@@ -281,7 +282,7 @@ async function decodeCameraRawToVips(
 
     const vipsHeapCapacity = (vips as unknown as EmscriptenHeapModule).HEAPU8?.buffer.byteLength ?? null;
     console.info(
-      `[RawMemory] ${source}: ${width}x${height}, ${halfSize ? 'half-size' : 'full-size'}; ` +
+      `[RawMemory] operation=${operation}; ${source}: ${width}x${height}, ${halfSize ? 'half-size' : 'full-size'}; ` +
       `file=${formatMemoryBytes(inputBytes)}; ` +
       `LibRaw WASM heap initial/after decode=${formatMemoryBytes(libRawHeapInitialCapacity)} / ${formatMemoryBytes(libRawHeapCapacity)}; ` +
       `decoded RGB16=${formatMemoryBytes(decoded.data.byteLength)}; ` +
@@ -854,7 +855,7 @@ function hlgOotf(vips: typeof Vips, sceneLinear: Vips.Image): Vips.Image {
 async function histogramForImage(vips: typeof Vips, source: string): Promise<ImageHistogram> {
   const sourceExtension = extname(source).toLowerCase();
   using fullImage = cameraRawExtensions.has(sourceExtension)
-    ? await decodeCameraRawToVips(vips, source, true, 512)
+    ? await decodeCameraRawToVips(vips, source, true, 512, 'histogram')
     : vips.Image.newFromFile(source, { access: 'random' });
   const scale = Math.min(1, 512 / fullImage.width, 512 / fullImage.height);
   using smallImage = scale < 1 ? fullImage.resize(scale, { kernel: vips.Kernel.linear }) : fullImage.copy();
@@ -1054,7 +1055,7 @@ if (parentPort) {
         // Camera RAW dimensions must come from LibRaw, just like thumbnail and
         // histogram decoding. libvips' generic loader does not reliably read DNG.
         using image = cameraRawExtensions.has(extension)
-          ? await decodeCameraRawToVips(vips, request.source)
+          ? await decodeCameraRawToVips(vips, request.source, false, 0, 'metadata')
           : vips.Image.newFromFile(request.source, { access: 'sequential', fail_on: 'none' });
         let isHdr = hasUltraHdrGainMap(vips, request.source);
         if (extension === '.png') {
@@ -1518,7 +1519,7 @@ if (parentPort) {
         }
       } else if (cameraRawExtensions.has(sourceExtension)) {
         processingStage = 'developing camera RAW with LibRaw';
-        using cameraRawImage = await decodeCameraRawToVips(vips, source, width > 0 && height > 0, width > 0 && height > 0 ? Math.max(width, height) : 0);
+        using cameraRawImage = await decodeCameraRawToVips(vips, source, width > 0 && height > 0, width > 0 && height > 0 ? Math.max(width, height) : 0, 'thumbnail');
 
         if (cancelledRequests.has(id)) {
           cancelRequest(id);
