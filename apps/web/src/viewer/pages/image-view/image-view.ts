@@ -1517,6 +1517,8 @@ export class ImageView {
 
   protected readonly sidebarSections = signal<Record<string, boolean>>({ zoom: true, brightness: true, basic: true, rgb: true, rgbLevels: false, inverse: false, loupe: true, loupeRenderer: false, highlight: true, toneCurve: false, mode: true, histogram: false, info: true, database: false, general: true, preferences: false, actions: false, copy: false });
 
+  protected readonly sidebarSectionExpanded = (key: string): boolean => ['corrections', 'highlight', 'mode', 'info', 'general'].includes(key) || this.sidebarSections()[key] === true;
+
   // Keep the expanded database record synchronized with image navigation.
   private readonly photoDatabaseRecordSelectionEffect = effect(onCleanup => {
     const image = this.selectedImageSignal();
@@ -1545,7 +1547,6 @@ export class ImageView {
     });
     onCleanup(() => { cancelled = true; });
   });
-  protected readonly sidebarSectionExpanded = (key: string): boolean => ['corrections', 'highlight', 'mode', 'info', 'general'].includes(key) || this.sidebarSections()[key] === true;
   protected readonly onSidebarDetailsToggle = (key: string, event: Event): void => {
     const details = event.currentTarget as HTMLDetailsElement | null;
     if (!details) return;
