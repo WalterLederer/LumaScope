@@ -190,15 +190,19 @@ export class SettingsPanelComponent {
     if (result) {
       const missingMetadataCount = Object.values(result.metadataMissing).reduce((sum, count) => sum + count, 0);
       lines.push(
-        result.dryRun ? 'Database consistency check completed (dry run)' : 'Database synchronization completed',
+        result.cancelled
+          ? 'Database synchronization cancelled'
+          : result.dryRun ? 'Database consistency check completed (dry run)' : 'Database synchronization completed',
         `Scope: ${result.recursive ? 'Current folder and all subfolders' : 'Current folder only'}`,
         `Roots: ${result.roots.join(', ')}`,
         `Files scanned: ${this.formatScanNumber(result.scannedFiles)}`,
         `Already in database: ${this.formatScanNumber(result.alreadyInDatabase)}`,
-        `New records: ${this.formatScanNumber(result.missingRecords)}`,
-        `Updated records: ${this.formatScanNumber(result.updatedRecords)}`,
-        `Obsolete records removed: ${this.formatScanNumber(result.removedRecords)}`,
-        `Metadata audit: ${this.formatScanNumber(result.metadataRecordsChecked)} images examined · ${this.formatScanNumber(result.metadataRecordsUpdated)} records updated`,
+        `File records missing from database: ${this.formatScanNumber(result.missingRecords)}`,
+        `File records created: ${this.formatScanNumber(result.createdRecords)}`,
+        `File records updated: ${this.formatScanNumber(result.updatedRecords)}`,
+        `File records removed: ${this.formatScanNumber(result.removedRecords)}`,
+        `Metadata records checked: ${this.formatScanNumber(result.metadataRecordsChecked)}`,
+        `Metadata records written: ${this.formatScanNumber(result.metadataRecordsUpdated)}`,
         `Missing metadata field occurrences: ${this.formatScanNumber(missingMetadataCount)}`,
         `Missing image dimensions: ${this.formatScanNumber(result.metadataMissing.dimensions)} · dimensions found: ${this.formatScanNumber(result.dimensionsFound)}`,
         `Missing EXIF: GPS coordinates ${this.formatScanNumber(result.metadataMissing.exifGpsCoordinates)} · altitude ${this.formatScanNumber(result.metadataMissing.exifGpsAltitude)} · GPS date/time ${this.formatScanNumber(result.metadataMissing.exifGpsDateTime)} · direction ${this.formatScanNumber(result.metadataMissing.exifGpsDirection)}`,
