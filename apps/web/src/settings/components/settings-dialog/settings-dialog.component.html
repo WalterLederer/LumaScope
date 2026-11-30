@@ -176,7 +176,7 @@
             @if (databaseScanState().issues.length) {
               <div class="database-scan-live-issues">
                 <table class="database-scan-live-table">
-                  <thead><tr><th>File</th><th>Database timestamp</th><th>Selected file timestamp</th><th>Difference (s)</th><th>Timestamp status</th><th>EXIF / XMP timestamp candidates</th><th>Fields to update</th><th>Missing metadata</th></tr></thead>
+                  <thead><tr><th>File</th><th>Database timestamp</th><th>Selected file timestamp</th><th>Difference (s)</th><th>Timestamp status</th><th>Mismatch details</th><th>EXIF / XMP timestamp candidates</th><th>Fields to update</th><th>Missing metadata</th></tr></thead>
                   <tbody>
                     @for (issue of databaseScanState().issues.slice(-50); track issue.path) {
                       <tr>
@@ -185,6 +185,7 @@
                         <td>{{ issue.fileTimestamp === null ? '—' : formatDateTime(issue.fileTimestamp * 1000) }}</td>
                         <td>{{ issue.timestampDifferenceSeconds === null ? '—' : issue.timestampDifferenceSeconds.toFixed(1) }}</td>
                         <td>{{ issue.timestampMismatch ? 'Mismatch' : 'Consistent' }}</td>
+                        <td>{{ issue.timestampMismatchDetails.join('; ') || '—' }}</td>
                         <td [title]="scanIssueTimestampCandidatesTitle(issue)">{{ scanIssueTimestampCandidates(issue) || '—' }}</td>
                         <td>{{ issue.fieldsToUpdate.join(', ') || '—' }}</td>
                         <td>{{ issue.missingMetadata.join(', ') || '—' }}</td>
