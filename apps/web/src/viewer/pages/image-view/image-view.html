@@ -819,6 +819,11 @@
     <footer class="image-status-bar" aria-label="Image status">
       <div class="status-control-groups">
         <div class="status-control-group status-left">
+          <div class="status-file-info" title="Image dimensions · File size · Modified date">
+            <span class="status-image-size">{{ activeImageSidebarTab() === 'gallery' ? (gallerySelectedDimensions().width > 0 && gallerySelectedDimensions().height > 0 ? gallerySelectedDimensions().width + ' × ' + gallerySelectedDimensions().height : '—') : (dimensions.width > 0 && dimensions.height > 0 ? dimensions.width + ' × ' + dimensions.height : '—') }}</span>
+            <span>{{ selectedFileRecord()?.['file_size'] != null ? formatFileSize(Number(selectedFileRecord()?.['file_size'])) : '—' }}</span>
+            <span>{{ formatStatusModifiedDate(selectedFileRecord()?.['modified_at']) }}</span>
+          </div>
           @if (viewNavigator.standalone() && activeImageSidebarTab() !== 'gallery') { <button type="button" class="status-icon-button" (click)="goBack()" title="Close image" aria-label="Close image">✕</button> }
         </div>
         @if (activeImageSidebarTab() === 'gallery') {
@@ -855,15 +860,7 @@
           <button type="button" class="status-icon-button" (click)="openCaptureWindow()" title="Screen Capture (S)" aria-label="Screen Capture">▣</button>
           <button type="button" class="status-icon-button" (click)="resetCorrections()" title="Reset corrections" aria-label="Reset corrections">↺</button>
           <button type="button" class="status-icon-button" (click)="toggleSidebarVisibility()" [title]="controlsSidebarVisible() ? 'Hide right sidebar' : 'Show right sidebar'" [attr.aria-label]="controlsSidebarVisible() ? 'Hide right sidebar' : 'Show right sidebar'">▤</button>
-          <div class="status-dimensions-slot" [title]="activeImageSidebarTab() === 'gallery' ? 'Image dimensions' : 'Image dimensions'">
-            @if (activeImageSidebarTab() === 'gallery' && gallerySelectedFilePath()) {
-              @if (gallerySelectedDimensions().width > 0 && gallerySelectedDimensions().height > 0) {
-                <span class="status-image-size">{{ gallerySelectedDimensions().width }} × {{ gallerySelectedDimensions().height }}</span>
-              }
-            } @else if (selected !== null) {
-              <span class="status-image-size">{{ dimensions.width }} × {{ dimensions.height }}</span>
-            }
-          </div>
+
         </div>
       </div>
     </footer>
