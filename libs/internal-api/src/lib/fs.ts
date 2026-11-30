@@ -7,4 +7,8 @@ export interface FileInfo {
   createdAt: number;
   size: number;
   modifiedAt?: number;
+  /** Photo-database metadata included with database-backed gallery pages. */
+  gpsTimestamp?: number | null;
+  width?: number | null;
+  height?: number | null;
 }
