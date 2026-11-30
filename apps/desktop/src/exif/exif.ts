@@ -3,7 +3,7 @@ import { ExifTool } from 'exiftool-vendored';
 import { open, readdir, stat } from 'node:fs/promises';
 import { setImmediate as yieldToEventLoop } from 'node:timers/promises';
 import { basename, dirname, extname, isAbsolute, join, relative, resolve } from 'node:path';
-import { ApiResponse, ExifTags, FixPhotoLocationsResult, MissingPhotoRecordsScanResult, supportedFileExtensions, formatOsDateTime } from 'internal-api';
+import { ApiResponse, ExifTags, FixPhotoLocationsResult, MissingPhotoRecordsScanIssue, MissingPhotoRecordsScanResult, supportedFileExtensions, formatOsDateTime } from 'internal-api';
 import { Injector } from '../injector/injector';
 import { IpcHandler } from '../app/decorators/ipc-handler';
 
@@ -161,14 +161,7 @@ export class Exif {
         processed: number,
         currentPath: string | null,
         root: string,
-        issue?: {
-          path: string;
-          databaseTimestamp: number | null;
-          fileTimestamp: number | null;
-          timestampMismatch: boolean;
-          fieldsToUpdate: string[];
-          missingMetadata: string[];
-        }
+        issue?: MissingPhotoRecordsScanIssue
       ): void => {
         try {
           event.sender.send('Exif.scanMissingPhotoRecordsProgress', {
