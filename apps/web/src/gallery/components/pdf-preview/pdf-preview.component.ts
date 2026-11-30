@@ -72,6 +72,9 @@ export class PdfPreviewComponent {
   private observer: IntersectionObserver | null = null;
   private resizeObserver: ResizeObserver | null = null;
   private readonly renderTasks = new Map<number, RenderTask>();
+  private readonly pendingPages = new Map<number, number>();
+  private readonly renderedPages = new Set<number>();
+  private renderGeneration = 0;
   private readonly renderedPages = new Set<number>();
 
   constructor() {
@@ -114,14 +117,18 @@ export class PdfPreviewComponent {
       const container = this.scrollContainer()?.nativeElement;
       if (!container || this.observer) return;
       this.observer = new IntersectionObserver(entries => {
+        const rootBounds = this.scrollContainer()?.nativeElement.getBoundingClientRect();
+        let nearestPage: { page: number; distance: number } | null = null;
         for (const entry of entries) {
           const host = entry.target as HTMLDivElement;
           const pageNumber = Number(host.dataset['pageNumber']);
-          if (entry.isIntersecting) {
-            this.currentPage.set(pageNumber);
-            void this.renderPage(host, pageNumber);
+          if (entry.isIntersecting) void this.renderPage(host, pageNumber);
+          if (rootBounds && entry.boundingClientRect.bottom > rootBounds.top && entry.boundingClientRect.top < rootBounds.bottom) {
+            const distance = Math.abs((entry.boundingClientRect.top + entry.boundingClientRect.bottom) / 2 - (rootBounds.top + rootBounds.bottom) / 2);
+            if (!nearestPage || distance < nearestPage.distance) nearestPage = { page: pageNumber, distance };
           }
         }
+        if (nearestPage) this.currentPage.set(nearestPage.page);
       }, { root: container, rootMargin: '700px 0px', threshold: 0.01 });
       for (const host of this.pageHosts()) this.observer.observe(host.nativeElement);
       this.resizeObserver = new ResizeObserver(() => this.renderVisiblePages());
@@ -215,6 +222,7 @@ export class PdfPreviewComponent {
     if (placeholder) placeholder.remove();
     try {
       const page = await document.getPage(pageNumber);
+      if (generation !== this.renderGeneration || document !== this.pdfDocument) return;
       const baseViewport = page.getViewport({ scale: 1, rotation: this.rotation() });
       const containerWidth = Math.max(180, (this.scrollContainer()?.nativeElement.clientWidth ?? 600) - 48);
       const scale = Math.min(2.5, containerWidth / baseViewport.width) * this.zoom();
