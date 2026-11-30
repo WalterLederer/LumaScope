@@ -2,12 +2,14 @@
 #define NOMINMAX
 #include <windows.h>
 #include <shobjidl.h>
+#include <shlwapi.h>
 #include <objbase.h>
 #include <string>
 #include <vector>
 #include <mutex>
 #include <thread>
 #include <iostream>
+#include <cstdint>
 #include <sstream>
 #include <algorithm>
 
@@ -165,8 +167,12 @@ LRESULT CALLBACK HostWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
 }
 
 void ReadCommands() {
-    std::wstring line;
-    while (std::getline(std::wcin, line)) {
+    std::string utf8Line;
+    while (std::getline(std::cin, utf8Line)) {
+        const int required = MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, utf8Line.data(), static_cast<int>(utf8Line.size()), nullptr, 0);
+        if (required <= 0) continue;
+        std::wstring line(static_cast<size_t>(required), L'\\0');
+        MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, utf8Line.data(), static_cast<int>(utf8Line.size()), line.data(), required);
         {
             std::lock_guard<std::mutex> lock(g_commandMutex);
             g_commands.push_back(line);
