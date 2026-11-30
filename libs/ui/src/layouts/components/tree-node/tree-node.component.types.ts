@@ -17,4 +17,6 @@ export interface TreeNode<T> {
   canMoveDown?: boolean;
   /** Marks the first favorite belonging to a different drive/root. */
   groupStart?: boolean;
+  /** Marks a synthetic shortcut to the last-used folder. */
+  lastUsedShortcut?: boolean;
 }
