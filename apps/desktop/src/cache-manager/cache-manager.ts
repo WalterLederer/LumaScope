@@ -7,6 +7,7 @@ import { appendFile, copyFile, mkdir, opendir, readFile, rm, stat, writeFile } f
 import { basename, dirname, extname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { DatabaseSync, SQLOutputValue } from 'node:sqlite';
 import { promisify } from 'node:util';
+import { setImmediate as yieldToEventLoop } from 'node:timers/promises';
 import { IpcHandler } from '../app/decorators/ipc-handler';
 import { CacheClearResult, CacheDirectoryStats, CacheImageStatus, CacheInfo, FileInfo, PhotoLocation, ResolveLocationNamesResult, SortDirection, SortType, supportedFileExtensions, formatOsDateTime } from 'internal-api';
 import type { Exif } from '../exif/exif';
@@ -2765,18 +2766,29 @@ export class CacheManager {
     const rootFolder = this.toRelativeFolderPath(root, databaseKey);
     if (rootFolder === null) throw new Error(`Directory is outside its photo database drive: ${root}`);
     const folderPrefix = rootFolder ? rootFolder.replace(/[\\/]+$/, '') + String.fromCharCode(92) : '';
-    const existingRows = db.prepare(`SELECT photos.*, paths.relative_folder_path
+    const existingRows: Array<{
+      id: number; file_name: string; file_size: number; modified_at: number;
+      gps_timestamp: number | null; metadata_checked: number; relative_folder_path: string
+    }> = [];
+    const existingStatement = db.prepare(`SELECT photos.*, paths.relative_folder_path
       FROM photos JOIN paths ON paths.id = photos.path_id
       WHERE paths.relative_folder_path = :folder COLLATE NOCASE
         OR (:recursive = 1
           AND paths.relative_folder_path >= :folderPrefix COLLATE NOCASE
-          AND paths.relative_folder_path < (:folderPrefix || char(1114111)) COLLATE NOCASE)`)
-      .all({ folder: rootFolder, recursive: recursive ? 1 : 0, folderPrefix }) as Array<{
-        id: number; file_name: string; file_size: number; modified_at: number;
-        gps_timestamp: number | null; metadata_checked: number; relative_folder_path: string
-      }>;
+          AND paths.relative_folder_path < (:folderPrefix || char(1114111)) COLLATE NOCASE)`);
+    let databaseRowsRead = 0;
+    for (const row of existingStatement.iterate({
+      folder: rootFolder, recursive: recursive ? 1 : 0, folderPrefix
+    }) as Iterable<{
+      id: number; file_name: string; file_size: number; modified_at: number;
+      gps_timestamp: number | null; metadata_checked: number; relative_folder_path: string
+    }>) {
+      existingRows.push(row);
+      if (++databaseRowsRead % 500 === 0) await yieldToEventLoop();
+    }
 
     const incoming = new Map<string, { path: string; folder: string; fileName: string; size: number; modifiedAt: number }>();
+    let filesPrepared = 0;
     for (const file of sourceFiles) {
       const absolute = resolve(file.path);
       const relativePath = relative(root, absolute);
@@ -2789,11 +2801,14 @@ export class CacheManager {
       incoming.set(folder.toLowerCase() + '\\0' + fileName.toLowerCase(), {
         path: absolute, folder, fileName, size: file.size, modifiedAt: file.modifiedAt
       });
+      if (++filesPrepared % 500 === 0) await yieldToEventLoop();
     }
 
-    const existingByKey = new Map(existingRows.map(row => [
-      row.relative_folder_path.toLowerCase() + '\\0' + row.file_name.toLowerCase(), row
-    ] as const));
+    const existingByKey = new Map<string, (typeof existingRows)[number]>();
+    for (const row of existingRows) {
+      existingByKey.set(row.relative_folder_path.toLowerCase() + '\\0' + row.file_name.toLowerCase(), row);
+      if (++filesPrepared % 500 === 0) await yieldToEventLoop();
+    }
     const metadataPaths: string[] = [];
     const metadataRecords: Array<Record<string, string | number | null> | null> = [];
     const recordChanges: Record<string, { fields: string[]; previousModifiedAt: number; previousGpsTimestamp: number | null }> = {};
@@ -2896,26 +2911,47 @@ export class CacheManager {
           modified_at = excluded.modified_at`);
       const pathIds = new Map<string, number>();
       const deletePhoto = db.prepare('DELETE FROM photos WHERE id = :id');
-      db.exec('BEGIN IMMEDIATE;');
-      try {
-        for (const { file } of changes) {
-          let pathId = pathIds.get(file.folder.toLowerCase());
-          if (pathId === undefined) {
-            insertPath.run({ folder: file.folder });
-            pathId = (selectPath.get({ folder: file.folder }) as { id: number }).id;
-            pathIds.set(file.folder.toLowerCase(), pathId);
-          }
-          upsertPhoto.run({
-            pathId, file: file.fileName, size: file.size, modified: file.modifiedAt
-          });
+      const runTransactionBatch = (work: () => void): void => {
+        db.exec('BEGIN IMMEDIATE;');
+        try {
+          work();
+          db.exec('COMMIT;');
+        } catch (error) {
+          try { db.exec('ROLLBACK;'); } catch { /* Preserve the original database error. */ }
+          throw error;
         }
-        for (const row of existingByKey.values()) deletePhoto.run({ id: row.id });
-        db.exec('DELETE FROM paths WHERE id NOT IN (SELECT DISTINCT path_id FROM photos);');
-        db.exec('COMMIT;');
-      } catch (error) {
-        try { db.exec('ROLLBACK;'); } catch { /* Preserve the original database error. */ }
-        throw error;
+      };
+
+      // Keep synchronous SQLite work in short batches. Each batch commits before
+      // yielding so renderer IPC and other main-process tasks remain responsive.
+      const writeBatchSize = 250;
+      for (let offset = 0; offset < changes.length; offset += writeBatchSize) {
+        const batch = changes.slice(offset, offset + writeBatchSize);
+        runTransactionBatch(() => {
+          for (const { file } of batch) {
+            let pathId = pathIds.get(file.folder.toLowerCase());
+            if (pathId === undefined) {
+              insertPath.run({ folder: file.folder });
+              pathId = (selectPath.get({ folder: file.folder }) as { id: number }).id;
+              pathIds.set(file.folder.toLowerCase(), pathId);
+            }
+            upsertPhoto.run({
+              pathId, file: file.fileName, size: file.size, modified: file.modifiedAt
+            });
+          }
+        });
+        await yieldToEventLoop();
       }
+
+      const obsoleteRows = [...existingByKey.values()];
+      for (let offset = 0; offset < obsoleteRows.length; offset += writeBatchSize) {
+        const batch = obsoleteRows.slice(offset, offset + writeBatchSize);
+        runTransactionBatch(() => {
+          for (const row of batch) deletePhoto.run({ id: row.id });
+        });
+        await yieldToEventLoop();
+      }
+      db.exec('DELETE FROM paths WHERE id NOT IN (SELECT DISTINCT path_id FROM photos);');
     }
 
     return { added, updated, unchanged, removed, metadataPaths, metadataRecords, recordChanges };
