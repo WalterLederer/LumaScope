@@ -9,7 +9,6 @@ export interface DatabaseScanUiState {
   directory: string;
   phase: 'idle' | 'files' | 'metadata' | 'complete' | 'cancelled' | 'error';
   progress: MissingPhotoRecordsScanProgress | null;
-  issues: NonNullable<MissingPhotoRecordsScanProgress['issue']>[];
   totalIssues: number;
   timestampMismatchCount: number;
   fieldUpdateCounts: Record<string, number>;
@@ -21,7 +20,7 @@ export interface DatabaseScanUiState {
 export class ExifService implements DesktopExif {
   readonly databaseScanState = signal<DatabaseScanUiState>({
     active: false, cancelRequested: false, dryRun: true, recursive: false, directory: '',
-    phase: 'idle', progress: null, issues: [], totalIssues: 0, timestampMismatchCount: 0, fieldUpdateCounts: {}, result: null, error: null
+    phase: 'idle', progress: null, totalIssues: 0, timestampMismatchCount: 0, fieldUpdateCounts: {}, result: null, error: null
   });
   constructor() {
     window.desktop.Exif.onScanMissingPhotoRecordsProgress(progress => {
@@ -29,9 +28,6 @@ export class ExifService implements DesktopExif {
         ...state,
         phase: progress.phase,
         progress,
-        issues: progress.issue
-          ? [...state.issues, progress.issue].slice(-150)
-          : state.issues,
         totalIssues: state.totalIssues + (progress.issue ? 1 : 0),
         timestampMismatchCount: state.timestampMismatchCount + (progress.issue?.timestampMismatch ? 1 : 0),
         fieldUpdateCounts: progress.issue
@@ -94,7 +90,7 @@ export class ExifService implements DesktopExif {
     const directory = roots[0] ?? '';
     this.databaseScanState.set({
       active: true, cancelRequested: false, dryRun, recursive, directory,
-      phase: 'files', progress: null, issues: [], totalIssues: 0, timestampMismatchCount: 0, fieldUpdateCounts: {}, result: null, error: null
+      phase: 'files', progress: null, totalIssues: 0, timestampMismatchCount: 0, fieldUpdateCounts: {}, result: null, error: null
     });
     try {
       const response = await window.desktop.Exif.scanMissingPhotoRecords(roots, dryRun, recursive);
