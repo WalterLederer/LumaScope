@@ -22,6 +22,25 @@ std::mutex g_commandMutex;
 std::vector<std::wstring> g_commands;
 std::atomic_bool g_stopping{false};
 
+std::string ToUtf8(const std::wstring& value) {
+    if (value.empty()) return {};
+    const int size = WideCharToMultiByte(CP_UTF8, 0, value.c_str(), -1, nullptr, 0, nullptr, nullptr);
+    if (size <= 1) return {};
+    std::string result(static_cast<size_t>(size - 1), '\\0');
+    WideCharToMultiByte(CP_UTF8, 0, value.c_str(), -1, result.data(), size, nullptr, nullptr);
+    return result;
+}
+
+void LogText(const char* stage, const std::wstring& value) {
+    const std::string utf8 = ToUtf8(value);
+    fprintf(stderr, "[WindowsPreview] %s: %s\\n", stage, utf8.c_str());
+}
+
+void LogResult(const char* stage, HRESULT result) {
+    fprintf(stderr, "[WindowsPreview] %s: HRESULT=0x%08lX\\n",
+        stage, static_cast<unsigned long>(result));
+}
+
 bool CreateAssociatedPreviewHandler(const std::wstring& path, IPreviewHandler** output) {
     if (!output) return false;
     *output = nullptr;
@@ -36,6 +55,9 @@ bool CreateAssociatedPreviewHandler(const std::wstring& path, IPreviewHandler** 
     const HRESULT associationResult = AssocQueryStringW(
         ASSOCF_INIT_DEFAULTTOSTAR, ASSOCSTR_PROGID, extension.c_str(), nullptr,
         progId, &progIdLength);
+    LogText("File extension", extension);
+    LogResult("AssocQueryString", associationResult);
+    if (SUCCEEDED(associationResult)) LogText("Associated ProgID", progId);
 
     // Preview handlers can be registered on the effective ProgID, directly
     // on the extension, or through the per-extension SystemFileAssociations
@@ -54,6 +76,7 @@ bool CreateAssociatedPreviewHandler(const std::wstring& path, IPreviewHandler** 
     if (RegGetValueW(HKEY_CURRENT_USER, userChoicePath.c_str(), L"ProgId",
         RRF_RT_REG_SZ, nullptr, userProgId, &userProgIdBytes) == ERROR_SUCCESS &&
         userProgId[0] != L'\\0') {
+        LogText("Explorer UserChoice ProgID", userProgId);
         associationKeys.emplace_back(userProgId);
         associationKeys.emplace_back(std::wstring(userProgId) + L"\\" + extension);
     }
@@ -74,15 +97,21 @@ bool CreateAssociatedPreviewHandler(const std::wstring& path, IPreviewHandler** 
             nullptr, classIdText, &classIdBytes);
         if (registryResult != ERROR_SUCCESS) continue;
 
+        LogText("Preview handler registry key", registryPath);
+        LogText("Preview handler CLSID", classIdText);
         CLSID classId{};
-        if (FAILED(CLSIDFromString(classIdText, &classId))) continue;
+        const HRESULT parseResult = CLSIDFromString(classIdText, &classId);
+        LogResult("CLSIDFromString", parseResult);
+        if (FAILED(parseResult)) continue;
 
         const HRESULT createResult = CoCreateInstance(
             classId, nullptr, CLSCTX_INPROC_SERVER | CLSCTX_LOCAL_SERVER,
             IID_PPV_ARGS(output));
+        LogResult("CoCreateInstance(IPreviewHandler)", createResult);
         if (SUCCEEDED(createResult) && *output) return true;
     }
 
+    fprintf(stderr, "[WindowsPreview] No registered preview handler found.\\n");
     return false;
 }
 
@@ -102,15 +131,20 @@ bool OpenPreview(const std::wstring& path) {
     // the effective ProgID. Resolve the Windows association first, then
     // activate the registered COM class in this isolated helper process.
     IPreviewHandler* handler = nullptr;
-    if (!CreateAssociatedPreviewHandler(path, &handler) || !handler) return false;
+    if (!CreateAssociatedPreviewHandler(path, &handler) || !handler) {
+        fprintf(stderr, "[WindowsPreview] Preview handler activation failed.\\n");
+        return false;
+    }
 
     // Explorer initializes every preview handler with the file before
     // calling SetWindow/DoPreview. Without this step handlers such as the
     // Microsoft Word preview handler cannot load the document.
     IInitializeWithFile* initializeWithFile = nullptr;
     HRESULT result = handler->QueryInterface(IID_PPV_ARGS(&initializeWithFile));
+    LogResult("QueryInterface(IInitializeWithFile)", result);
     if (SUCCEEDED(result) && initializeWithFile) {
         result = initializeWithFile->Initialize(path.c_str(), STGM_READ);
+        LogResult("IInitializeWithFile::Initialize", result);
         initializeWithFile->Release();
     }
 
@@ -120,13 +154,16 @@ bool OpenPreview(const std::wstring& path) {
     if (FAILED(result)) {
         IInitializeWithStream* initializeWithStream = nullptr;
         const HRESULT streamInterfaceResult = handler->QueryInterface(IID_PPV_ARGS(&initializeWithStream));
+        LogResult("QueryInterface(IInitializeWithStream)", streamInterfaceResult);
         if (SUCCEEDED(streamInterfaceResult) && initializeWithStream) {
             IStream* stream = nullptr;
             const HRESULT streamResult = SHCreateStreamOnFileEx(
                 path.c_str(), STGM_READ | STGM_SHARE_DENY_NONE, FILE_ATTRIBUTE_NORMAL,
                 FALSE, nullptr, &stream);
+            LogResult("SHCreateStreamOnFileEx", streamResult);
             if (SUCCEEDED(streamResult) && stream) {
                 result = initializeWithStream->Initialize(stream, STGM_READ);
+                LogResult("IInitializeWithStream::Initialize", result);
                 stream->Release();
             } else {
                 result = streamResult;
@@ -137,9 +174,16 @@ bool OpenPreview(const std::wstring& path) {
 
     RECT bounds{};
     GetClientRect(g_window, &bounds);
-    if (SUCCEEDED(result)) result = handler->SetWindow(g_window, &bounds);
-    if (SUCCEEDED(result)) result = handler->DoPreview();
+    if (SUCCEEDED(result)) {
+        result = handler->SetWindow(g_window, &bounds);
+        LogResult("IPreviewHandler::SetWindow", result);
+    }
+    if (SUCCEEDED(result)) {
+        result = handler->DoPreview();
+        LogResult("IPreviewHandler::DoPreview", result);
+    }
     if (FAILED(result)) {
+        LogResult("Preview initialization failed", result);
         handler->Unload();
         handler->Release();
         ShowWindow(g_window, SW_HIDE);
