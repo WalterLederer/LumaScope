@@ -51,8 +51,8 @@ export class ExifService implements DesktopExif {
     if (result.success && !checkOnly) this.metadataCache.clear();
     return result;
   };
-  readonly scanMissingPhotoRecords = (roots: string[], dryRun: boolean): Promise<ApiResponse<MissingPhotoRecordsScanResult>> =>
-    window.desktop.Exif.scanMissingPhotoRecords(roots, dryRun);
+  readonly scanMissingPhotoRecords = (roots: string[], dryRun: boolean, recursive: boolean): Promise<ApiResponse<MissingPhotoRecordsScanResult>> =>
+    window.desktop.Exif.scanMissingPhotoRecords(roots, dryRun, recursive);
 
   readonly cancelFixFolderLocations = (operationId: string): void => window.desktop.Exif.cancelFixFolderLocations(operationId);
   readonly onFixFolderLocationsProgress = (callback: (progress: FixPhotoLocationsProgress) => void): (() => void) => window.desktop.Exif.onFixFolderLocationsProgress(callback);
