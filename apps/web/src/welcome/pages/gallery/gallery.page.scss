@@ -435,3 +435,35 @@ ui-side-panel {
 .gallery-actions-column-header { display:flex; justify-content:center; align-items:center; min-height:30px; padding:0 0 4px; }
 .gallery-actions-column-header.actions-column-right { justify-content:center; }
 .gallery-actions-column-header button { width:72px; min-height:28px; border:1px solid var(--color-border-default, #888); border-radius:4px; background:transparent; color:inherit; cursor:pointer; font-size:18px; }
+
+
+/* Distinguish the synthetic Last used shortcut from real folder entries. */
+:host ::ng-deep .gallery-folder-tree ui-tree-node.last-used-shortcut {
+  background-color: #e8f2fc !important;
+  color: #202124 !important;
+}
+:host ::ng-deep .gallery-folder-tree ui-tree-node.last-used-shortcut .prefix {
+  color: #b7791f !important;
+}
+:host ::ng-deep .gallery-folder-tree ui-tree-node.last-used-shortcut:hover {
+  background-color: #d7e9fa !important;
+}
+:host ::ng-deep .gallery-folder-tree ui-tree-node.last-used-shortcut.selected,
+:host ::ng-deep .gallery-folder-tree ui-tree-node.last-used-shortcut.selected:hover {
+  background-color: #175b91 !important;
+  color: #fff !important;
+}
+:host ::ng-deep .gallery-folder-tree ui-tree-node.last-used-shortcut.selected *,
+:host ::ng-deep .gallery-folder-tree ui-tree-node.last-used-shortcut.selected:hover * {
+  color: #fff !important;
+}
+:host-context(html[data-theme='dark']) ::ng-deep .gallery-folder-tree ui-tree-node.last-used-shortcut {
+  background-color: #303d4c !important;
+  color: #f5f5f5 !important;
+}
+:host-context(html[data-theme='dark']) ::ng-deep .gallery-folder-tree ui-tree-node.last-used-shortcut .prefix {
+  color: #e2b45d !important;
+}
+:host-context(html[data-theme='dark']) ::ng-deep .gallery-folder-tree ui-tree-node.last-used-shortcut:hover {
+  background-color: #394b60 !important;
+}
