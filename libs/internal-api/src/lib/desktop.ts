@@ -70,6 +70,7 @@ export interface DesktopFileSystem {
   readonly join: (...paths: string[]) => Promise<string>;
   readonly dirname: (fileName: string) => Promise<string>;
   readonly readDir: (path: string) => Promise<FileInfo[]>;
+  readonly fileExists: (path: string) => Promise<boolean>;
   readonly readText: (path: string) => Promise<ApiResponse<string>>;
   readonly readDocumentationFile: (fileName: string) => Promise<ApiResponse<string>>;
   readonly openDocumentationFile: (fileName: string) => Promise<string>;
