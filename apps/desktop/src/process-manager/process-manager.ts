@@ -19,6 +19,7 @@ const execFileAsync = promisify(execFile);
 export class ProcessManager {
   private windowsPreviewProcess: ChildProcessWithoutNullStreams | null = null;
   private windowsPreviewLines: Interface | null = null;
+  private windowsPreviewErrorLines: Interface | null = null;
   private windowsPreviewReady: Promise<void> | null = null;
   private windowsPreviewResponse: ((available: boolean) => void) | null = null;
   private windowsPreviewRequestQueue: Promise<void> = Promise.resolve();
@@ -48,6 +49,8 @@ export class ProcessManager {
     this.windowsPreviewProcess = child;
     const lines = createInterface({ input: child.stdout });
     this.windowsPreviewLines = lines;
+    const errorLines = createInterface({ input: child.stderr });
+    this.windowsPreviewErrorLines = errorLines;
 
     this.windowsPreviewReady = new Promise<void>((resolve, reject) => {
       let ready = false;
@@ -73,14 +76,21 @@ export class ProcessManager {
           this.windowsPreviewProcess = null;
           this.windowsPreviewLines?.close();
           this.windowsPreviewLines = null;
+          this.windowsPreviewErrorLines?.close();
+          this.windowsPreviewErrorLines = null;
           this.windowsPreviewReady = null;
         }
         this.windowsPreviewResponse?.(false);
         if (code !== 0 && code !== null) console.warn(`[WindowsPreview] Host exited with code ${code} (signal ${signal ?? 'none'}).`);
       });
-      child.stderr.on('data', chunk => {
-        const message = String(chunk).trim();
-        if (message) console.warn(`[WindowsPreview] ${message}`);
+      errorLines.on('line', line => {
+        const message = line.trim();
+        if (!message) return;
+        console.warn(`[WindowsPreview] ${message}`);
+        const window = App.mainWindow;
+        if (window && !window.isDestroyed() && !window.webContents.isDestroyed()) {
+          window.webContents.send('ProcessManager.windowsPreviewLog', message);
+        }
       });
     });
 
@@ -134,6 +144,8 @@ export class ProcessManager {
             this.windowsPreviewProcess = null;
             this.windowsPreviewLines?.close();
             this.windowsPreviewLines = null;
+            this.windowsPreviewErrorLines?.close();
+            this.windowsPreviewErrorLines = null;
             this.windowsPreviewReady = null;
             child.kill();
           }
@@ -206,6 +218,8 @@ export class ProcessManager {
       this.windowsPreviewProcess = null;
       this.windowsPreviewLines?.close();
       this.windowsPreviewLines = null;
+      this.windowsPreviewErrorLines?.close();
+      this.windowsPreviewErrorLines = null;
       this.windowsPreviewReady = null;
     }
   }
