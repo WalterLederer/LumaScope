@@ -112,7 +112,7 @@ export class ImageGridComponent {
     return dot > 0 ? name.slice(dot + 1).toLowerCase() : '';
   });
 
-  readonly isInternalPreviewFile = computed(() => supportedFileExtensions.includes(this.selectedPreviewExtension()));
+  readonly isInternalPreviewFile = computed(() => this.selectedPreviewExtension() === 'jpe' || supportedFileExtensions.includes(this.selectedPreviewExtension()));
   readonly selectedPreviewUrl = computed(() => {
     const file = this.selectedPreviewFile();
     return file && this.isInternalPreviewFile()
