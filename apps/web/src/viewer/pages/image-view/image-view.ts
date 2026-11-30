@@ -3084,7 +3084,9 @@ export class ImageView {
         if (!image) {
           this.setActiveImageSidebarTab('gallery');
         }
-        if (image && this.sidebarSectionExpanded('database')) void this.loadPhotoDatabaseRecord();
+        if (image && this.activeImageSidebarTab() === 'image' && this.activeImageSubTab() === 'summary' && this.sidebarSectionExpanded('database')) {
+          void this.loadPhotoDatabaseRecord();
+        }
         if (image) void this.refreshSourceFileCount(image.path);
         this.traceDebugSwitching(`selected ${image?.path?.split(/[\\/]/).pop() ?? 'none'}`);
         this.processManager.setWindowTitle(this.makeWindowTitle(this.activeImageSidebarTab() === 'gallery' ? (this.gallerySelectedFilePath() ?? image?.path ?? this.gallerySelectedLocation() ?? '') : (image?.path ?? ''))).catch(() => undefined);
