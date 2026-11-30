@@ -42,6 +42,26 @@ void LogResult(const char* stage, HRESULT result) {
         stage, static_cast<unsigned long>(result));
 }
 
+void LogWindowState(const char* stage) {
+    if (!g_window) {
+        fprintf(stderr, "[WindowsPreview] %s: preview HWND is null.\\n", stage);
+        return;
+    }
+    RECT client{};
+    RECT screen{};
+    GetClientRect(g_window, &client);
+    GetWindowRect(g_window, &screen);
+    HWND parent = GetParent(g_window);
+    fprintf(stderr,
+        "[WindowsPreview] %s: hwnd=%p parent=%p visible=%d client=%ldx%ld screen=(%ld,%ld)-(%ld,%ld)\\n",
+        stage, static_cast<void*>(g_window), static_cast<void*>(parent),
+        IsWindowVisible(g_window) ? 1 : 0,
+        static_cast<long>(client.right - client.left),
+        static_cast<long>(client.bottom - client.top),
+        static_cast<long>(screen.left), static_cast<long>(screen.top),
+        static_cast<long>(screen.right), static_cast<long>(screen.bottom));
+}
+
 bool CreateAssociatedPreviewHandler(const std::wstring& path, DWORD serverContext, IPreviewHandler** output) {
     if (!output) return false;
     *output = nullptr;
@@ -179,8 +199,13 @@ bool OpenPreviewWithContext(const std::wstring& path, DWORD serverContext) {
         LogResult("IPreviewHandler::SetWindow", result);
     }
     if (SUCCEEDED(result)) {
+        LogWindowState("Before DoPreview");
+        ShowWindow(g_window, SW_SHOWNOACTIVATE);
+        UpdateWindow(g_window);
+        LogWindowState("Visible before DoPreview");
         result = handler->DoPreview();
         LogResult("IPreviewHandler::DoPreview", result);
+        LogWindowState("After DoPreview");
     }
     if (FAILED(result)) {
         LogResult("Preview initialization failed", result);
@@ -213,8 +238,13 @@ bool OpenPreview(const std::wstring& path) {
 
 void ApplyBounds(int x, int y, int width, int height) {
     if (!g_window) return;
-    SetWindowPos(g_window, HWND_TOP, x, y, std::max(0, width), std::max(0, height),
+    fprintf(stderr, "[WindowsPreview] Resize request: x=%d y=%d width=%d height=%d\\n", x, y, width, height);
+    SetLastError(ERROR_SUCCESS);
+    const BOOL positioned = SetWindowPos(g_window, HWND_TOP, x, y, std::max(0, width), std::max(0, height),
         SWP_NOACTIVATE);
+    fprintf(stderr, "[WindowsPreview] SetWindowPos: success=%d lastError=%lu\\n",
+        positioned ? 1 : 0, static_cast<unsigned long>(GetLastError()));
+    LogWindowState("After resize");
     if (g_handler) {
         RECT bounds{};
         GetClientRect(g_window, &bounds);
