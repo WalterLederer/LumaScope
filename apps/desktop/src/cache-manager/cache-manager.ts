@@ -93,6 +93,9 @@ export class CacheManager {
   private readonly userData = app.getPath('userData');
   private readonly legacyCacheDir = join(this.userData, 'image-cache');
   private readonly databases = new Map<string, DatabaseSync>();
+  // SQLite schema metadata is stable for the lifetime of an open database. Cache it
+  // instead of running two PRAGMA table_info queries for every selected gallery row.
+  private readonly photoColumnTypes = new WeakMap<DatabaseSync, Map<string, string>>();
   // Counts are stable for a gallery query until its folder is changed; avoid a COUNT(*) scan for every virtual page request.
   private readonly galleryCountCache = new Map<string, number>();
   private activeDatabaseKey: string | null = null;
@@ -2735,10 +2738,14 @@ export class CacheManager {
       WHERE paths.relative_folder_path = :folder COLLATE NOCASE AND photos.file_name = :file COLLATE NOCASE
     `).get({ folder: this.toRelativeFolderPath(dirname(sourceName), this.databaseKeyForPath(sourceName)) ?? '', file: basename(sourceName) }) as unknown as Record<string, string | number | null> | undefined;
     if (!row) return null;
-    const columnTypes = new Map<string, string>();
-    for (const table of ['photos', 'paths']) {
-      const columns = db.prepare(`PRAGMA table_info(${table})`).all() as Array<{ name: string; type: string }>;
-      for (const column of columns) columnTypes.set(column.name, column.type.toUpperCase());
+    let columnTypes = this.photoColumnTypes.get(db);
+    if (!columnTypes) {
+      columnTypes = new Map<string, string>();
+      for (const table of ['photos', 'paths']) {
+        const columns = db.prepare(`PRAGMA table_info(${table})`).all() as Array<{ name: string; type: string }>;
+        for (const column of columns) columnTypes.set(column.name, column.type.toUpperCase());
+      }
+      this.photoColumnTypes.set(db, columnTypes);
     }
     const databaseKey = this.databaseKeyForPath(sourceName);
     const typedRecord: Record<string, string | number | null> = { ...row };
