@@ -100,19 +100,21 @@ export class ViewNavigator {
 
   /* Modifiers */
   readonly previous = async (): Promise<void> => {
+    const request = ++this.positionSelectionRequest;
     const index = await firstValueFrom(this.selectedIndex$.pipe(take(1)));
-    if (index <= 0) return;
+    if (request !== this.positionSelectionRequest || index <= 0) return;
     const image = await this.galleryState.getGalleryFileAtPosition(index);
-    if (image) this.selectedPath$.next(image.path);
+    if (request === this.positionSelectionRequest && image) this.selectedPath$.next(image.path);
   };
 
   readonly next = async (): Promise<void> => {
+    const request = ++this.positionSelectionRequest;
     const [index, total] = await firstValueFrom(combineLatest([
       this.selectedIndex$, this.totalFileCount$
     ]).pipe(take(1)));
-    if (index < 0 || index >= total - 1) return;
+    if (request !== this.positionSelectionRequest || index < 0 || index >= total - 1) return;
     const image = await this.galleryState.getGalleryFileAtPosition(index + 2);
-    if (image) this.selectedPath$.next(image.path);
+    if (request === this.positionSelectionRequest && image) this.selectedPath$.next(image.path);
   };
 
   private positionSelectionRequest = 0;
