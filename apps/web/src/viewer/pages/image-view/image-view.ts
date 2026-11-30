@@ -3534,8 +3534,6 @@ export class ImageView {
     try { this.document.defaultView?.localStorage.setItem('imageSidebarVisible', String(visible)); } catch { /* Keep the current session state. */ }
   };
 
-  private galleryPositionSelectionRequest = 0;
-
   protected readonly changeImagePosition = (value: number): void => {
     // The status slider always changes the one shared selection. Browse derives
     // its highlighted row from this same selected path; it never owns a second
