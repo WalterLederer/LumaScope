@@ -233,7 +233,7 @@ export class GalleryPage {
     if (!lastUsedPath) return children;
 
     const normalize = (value: string): string =>
-      value.split('\\\\').join('/').replace(/\\/+$/, '').toLocaleLowerCase();
+      value.replace(/[\\/]+/g, '/').replace(/\/+$/, '').toLocaleLowerCase();
     const normalizedRoot = normalize(favoriteRoot);
     const normalizedLastUsed = normalize(lastUsedPath);
     if (!normalizedLastUsed.startsWith(normalizedRoot + '/')) return children;
@@ -244,8 +244,8 @@ export class GalleryPage {
 
     const relativePath = lastUsedPath
       .slice(favoriteRoot.length)
-      .replace(/^[\\\\/]+/, '')
-      .replace(/[\\\\/]+/g, ' / ');
+      .replace(/^[/\\]+/, '')
+      .replace(/[/\\]+/g, ' / ');
     const label = `Last used: ${relativePath}`;
     const existingChild = children.find(child => normalize(child.id) === normalizedLastUsed);
     if (existingChild) {
