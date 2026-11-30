@@ -173,7 +173,7 @@
                 </tr></tbody>
               </table>
             }
-            @if (databaseScanState().totalIssues > 0) {
+            @if (databaseScanState().active || databaseScanState().totalIssues > 0) {
               <p class="database-scan-live-summary">
                 Records requiring attention: {{ databaseScanState().totalIssues.toLocaleString() }} ·
                 Timestamp mismatches: {{ databaseScanState().timestampMismatchCount.toLocaleString() }} ·
