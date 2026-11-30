@@ -25,6 +25,7 @@ import {
   supportedFileExtensions
 } from 'internal-api';
 import { ImagesComponent } from '../images/images.component';
+import { PdfPreviewComponent } from '../pdf-preview/pdf-preview.component';
 import { CacheManager } from '../../../ipc/cache-manager';
 import { FileSystem } from '../../../ipc/file-system';
 import { ProcessManager } from '../../../ipc/process-manager';
@@ -39,6 +40,7 @@ import { getCachedFileTypeIcon } from '../../../ui/utils/file-type-icon-cache';
   selector: 'app-image-grid',
   imports: [
     ImagesComponent,
+    PdfPreviewComponent,
     ToolbarComponent,
     TitleComponent,
     ActionButtonComponent,
@@ -127,6 +129,11 @@ export class ImageGridComponent {
   });
 
   readonly isTextPreviewFile = computed(() => this.textPreviewExtensions.has(this.selectedPreviewExtension()));
+  readonly isPdfPreviewFile = computed(() => this.selectedPreviewExtension() === 'pdf');
+  readonly selectedPdfPreviewUrl = computed(() => {
+    const file = this.selectedPreviewFile();
+    return file && this.isPdfPreviewFile() ? imageUrl(file.path, this.cacheManager.cacheRevision()) : '';
+  });
   readonly isWordPreviewFile = computed(() => ['doc', 'docx', 'docm', 'rtf'].includes(this.selectedPreviewExtension()));
   readonly isInternalPreviewFile = computed(() => this.selectedPreviewExtension() === 'jpe' || supportedFileExtensions.includes(this.selectedPreviewExtension()));
   readonly selectedPreviewUrl = computed(() => {
@@ -556,7 +563,7 @@ export class ImageGridComponent {
     const file = this.selectedPreviewFile();
     const surface = this.previewSurface()?.nativeElement;
     const databaseFileNotVerified = this.dataSource() === 'database' && this.selectedFileExists() !== true;
-    if (!enabled || !file || this.isInternalPreviewFile() || !surface || databaseFileNotVerified) {
+    if (!enabled || !file || this.isInternalPreviewFile() || this.isPdfPreviewFile() || !surface || databaseFileNotVerified) {
       this.previewHandlerAvailable.set(null);
       this.previewLoading.set(false);
       this.previewFallbackIcon.set(null);
