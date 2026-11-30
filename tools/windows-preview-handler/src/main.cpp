@@ -54,7 +54,7 @@ void LogRegistryServer(const std::wstring& classIdText, const wchar_t* serverKey
         (wcscmp(serverKey, L"InprocServer32") == 0 ? "InprocServer32" : "LocalServer32") +
         (view == KEY_WOW64_32KEY ? " (32-bit)" : " (64-bit)");
     if (status == ERROR_SUCCESS) LogText(label.c_str(), value);
-    else fprintf(stderr, "[WindowsPreview] %s: registry status=%ld\\n", label.c_str(), static_cast<long>(status));
+    else fprintf(stderr, "[WindowsPreview] %s: registry status=%ld\n", label.c_str(), static_cast<long>(status));
 }
 
 void LogWindowState(const char* stage) {
@@ -154,7 +154,7 @@ bool CreateAssociatedPreviewHandler(const std::wstring& path, DWORD serverContex
                 createResult != RPC_E_CALL_REJECTED) break;
             if (attempt < 3) {
                 const DWORD delay = static_cast<DWORD>(250 * (attempt + 1));
-                fprintf(stderr, "[WindowsPreview] COM server busy; retrying activation in %lu ms.\\n",
+                fprintf(stderr, "[WindowsPreview] COM server busy; retrying activation in %lu ms.\n",
                     static_cast<unsigned long>(delay));
                 Sleep(delay);
             }
@@ -162,9 +162,9 @@ bool CreateAssociatedPreviewHandler(const std::wstring& path, DWORD serverContex
     }
 
     if (!g_previewHandlerFound) {
-        fprintf(stderr, "[WindowsPreview] No registered preview handler found.\\n");
+        fprintf(stderr, "[WindowsPreview] No registered preview handler found.\n");
     } else {
-        fprintf(stderr, "[WindowsPreview] A preview handler is registered, but COM activation failed.\\n");
+        fprintf(stderr, "[WindowsPreview] A preview handler is registered, but COM activation failed.\n");
     }
     return false;
 }
