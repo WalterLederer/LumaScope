@@ -818,6 +818,7 @@
     @let imagePosition = imagePosition$ | async;
     @let statusPosition = activeImageSidebarTab() === 'gallery' && gallerySelectedFilePath() ? gallerySelectedPosition() : (imagePosition?.position ?? 0);
     @let statusTotal = imagePosition?.total ?? 0;
+    @let statusGpsLocation = formatStatusGpsLocation(selectedFileRecord());
     <footer class="image-status-bar" aria-label="Image status">
       <div class="status-control-groups">
         <div class="status-control-group status-left">
@@ -828,8 +829,10 @@
             <span class="status-file-date">Modified {{ formatStatusDate(selectedFileRecord()?.['modified_at']) }}</span>
             <span class="status-file-separator">|</span>
             <span class="status-file-date">GPS {{ formatStatusDate(selectedFileRecord()?.['gps_timestamp'], true) }}</span>
-            <span class="status-file-separator">|</span>
-            <span class="status-file-location">GPS location {{ formatStatusGpsLocation(selectedFileRecord()) }}</span>
+            @if (statusGpsLocation !== '—') {
+              <span class="status-file-separator">|</span>
+              <span class="status-file-location">GPS location {{ statusGpsLocation }}</span>
+            }
             <span class="status-file-separator">|</span>
             <span class="status-file-size">{{ formatStatusFileSize(selectedFileRecord()?.['file_size']) }}</span>
           </div>
@@ -847,12 +850,15 @@
             <button type="button" class="status-icon-button" (click)="zoomOut()" title="Zoom out (−)" aria-label="Zoom out">−</button>
             <button type="button" class="status-icon-button" (click)="zoomIn()" title="Zoom in (+)" aria-label="Zoom in">+</button>
             <span class="status-slider-label">Zoom</span>
-            <div class="status-zoom-slider" title="Hold Ctrl and scroll the mouse wheel to zoom the image"><ui-slider class="zoom-purpose-slider" [formControl]="zoomSlider" [min]="zoomConfig.min" [max]="zoomConfig.max"/></div>
+            <div class="status-zoom-slider status-zoom-tooltip-host">
+              <ui-slider class="zoom-purpose-slider" [formControl]="zoomSlider" [min]="zoomConfig.min" [max]="zoomConfig.max"/>
+              <span class="status-zoom-tooltip">Ctrl + mouse wheel: Zoom · + / −: Zoom in / out</span>
+            </div>
             <span class="zoom-factor-readout">{{ getZoomFactor(currentImageLocation).toFixed(2) }}×</span>
           </div>
         }
         <div class="status-control-group status-navigation">
-          <div class="status-position-slider lumascope-surface-box" [title]="statusPosition + ' / ' + statusTotal + ' · Previous image (←, PageUp) · Next image (→, Space, PageDown)'">
+          <div class="status-position-slider lumascope-surface-box">
             <span class="status-slider-label">Navigation</span>
             <ui-slider [min]="1" [max]="statusTotal || 1" [step]="1" [value]="statusPosition || 1"
                    [isDisabled]="statusTotal < 2"
