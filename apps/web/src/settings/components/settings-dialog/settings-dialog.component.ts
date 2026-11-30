@@ -799,81 +799,56 @@ export class SettingsPanelComponent {
   };
 
   /* Event handlers */
-  protected readonly checkCache = async (): Promise<void> => {
+  protected readonly checkCache = (): Promise<void> => this.runDatabaseConsistencyScan(true);
+
+  private readonly runDatabaseConsistencyScan = async (dryRun: boolean): Promise<void> => {
     const directory = this.cacheFolderPath().trim();
     const recursive = this.recursiveBuild();
-    if (!directory || this.cacheCheckState() === 'checking' || this.cacheBuildActive() || this.locationLookupActive() || this.physicalCacheVerificationLoading()) return;
+    if (!directory || this.databaseScanActive() || this.cacheBuildActive() || this.locationLookupActive()
+      || this.physicalCacheVerificationLoading() || this.isClearing()) return;
 
     const requestId = ++this.cacheCheckRequestId;
-    this.cacheOutputMode.set('check');
+    this.cacheOutputMode.set(dryRun ? 'check' : 'build');
+    this.databaseScanActive.set(true);
     this.cacheCheckState.set('checking');
     this.cacheCheckResult.set(null);
     this.cacheCheckError.set(null);
-    this.cacheCheckLog.set([`Starting directory enumeration: ${directory}`]);
+    this.cacheCheckLog.set([
+      dryRun ? 'Starting database consistency check (dry run)…' : 'Starting database synchronization…',
+      `Scope: ${recursive ? 'Current folder and all subfolders' : 'Current folder only'} · ${directory}`,
+      'Enumerating files with the native Windows directory reader when available…',
+      'Checking database records and missing photo metadata…'
+    ]);
 
     try {
-      const pendingDirectories = [directory];
-      const images: Array<{ path: string; size: number; modifiedAt: number }> = [];
-
-      while (pendingDirectories.length > 0) {
-        const currentDirectory = pendingDirectories.pop()!;
-        const imageResponse = await window.desktop.FileSystem.readImages(currentDirectory, 'name', 'asc');
-        if (!imageResponse.success) {
-          throw new Error(imageResponse.errorMessage || `Could not read folder: ${currentDirectory}`);
-        }
-        images.push(...imageResponse.data.map(file => ({
-          path: file.path,
-          size: file.size,
-          modifiedAt: file.modifiedAt ?? 0
-        })));
-
-        let subfolderCount = 0;
-        if (recursive) {
-          const directoryResponse = await window.desktop.FileSystem.readDirectories(currentDirectory);
-          if (!directoryResponse.success) {
-            throw new Error(directoryResponse.errorMessage || `Could not read subfolders in: ${currentDirectory}`);
-          }
-          subfolderCount = directoryResponse.data.length;
-          pendingDirectories.push(...directoryResponse.data.map(folder => folder.path));
-        }
-
-        this.cacheCheckLog.set([
-          `Enumerated: ${currentDirectory} · ${imageResponse.data.length} images${recursive ? ` · ${subfolderCount} subfolders` : ''}`
-        ]);
-
-        if (requestId !== this.cacheCheckRequestId
-          || directory !== this.cacheFolderPath().trim()
-          || recursive !== this.recursiveBuild()) return;
+      const response = await this.exifService.scanMissingPhotoRecords([directory], dryRun, recursive);
+      if (requestId !== this.cacheCheckRequestId) return;
+      if (!response.success || !response.data) {
+        throw new Error(response.errorMessage || 'The database consistency scan did not return a result.');
       }
 
-      this.cacheCheckLog.set([`Directory enumeration complete · ${images.length} images found`, 'Checking cache files…']);
+      const result = response.data;
+      this.cacheCheckResult.set(result);
+      const hasChanges = result.missingRecords > 0 || result.updatedRecords > 0 || result.removedRecords > 0
+        || result.metadataRecordsChecked > 0;
+      this.cacheCheckState.set(dryRun && hasChanges ? 'missing' : 'complete');
+      this.cacheCheckLog.set([
+        dryRun ? 'Dry run finished. No database changes were written.' : 'Database synchronization finished.',
+        `Scanned ${result.scannedFiles} files · ${result.errors} errors.`
+      ]);
 
-      const missingThumbnails: string[] = [];
-      const missingFullSize: string[] = [];
-      for (let offset = 0; offset < images.length; offset += 10000) {
-        const batch = images.slice(offset, offset + 10000);
-        const statuses = await this.cacheManager.getImageCacheStatuses(
-          batch.map(file => file.path),
-          true,
-          batch
-        );
-        missingThumbnails.push(...statuses.filter(status => status.thumbnail === null).map(status => status.sourceName));
-        missingFullSize.push(...statuses
-          .filter(status => status.fullSizeRequired && status.fullSize === null)
-          .map(status => status.sourceName));
-
-        if (requestId !== this.cacheCheckRequestId
-          || directory !== this.cacheFolderPath().trim()
-          || recursive !== this.recursiveBuild()) return;
+      if (!dryRun) {
+        this.cacheManager.cacheRevision.update(value => value + 1);
+        await this.updateCacheSummary(undefined, true);
+      } else {
+        await this.updateCacheSummary();
       }
-
-      this.cacheCheckResult.set({ directory, recursive, images: images.length, missingThumbnails, missingFullSize });
-      this.cacheCheckState.set(missingThumbnails.length || missingFullSize.length ? 'missing' : 'complete');
-      await this.updateCacheSummary();
     } catch (error) {
       if (requestId !== this.cacheCheckRequestId) return;
       this.cacheCheckError.set(error instanceof Error ? error.message : String(error));
       this.cacheCheckState.set('error');
+    } finally {
+      if (requestId === this.cacheCheckRequestId) this.databaseScanActive.set(false);
     }
   };
 
@@ -974,7 +949,6 @@ export class SettingsPanelComponent {
       this.deleteCancelRequested.set(false);
       this.isClearing.set(false);
       await this.updateCacheInfo(global ? undefined : directory || null, recursive);
-      await this.updateBuildCacheInfo(this.cacheFolderPath().trim() || null, this.recursiveBuild());
       await this.updateCacheSummary(undefined, true);
     }
   };
