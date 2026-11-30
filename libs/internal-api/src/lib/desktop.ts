@@ -156,6 +156,10 @@ export interface MissingPhotoRecordsScanResult {
   gpsFound: number;
   withoutGps: number;
   createdRecords: number;
+  updatedRecords: number;
+  removedRecords: number;
+  metadataRecordsChecked: number;
+  metadataRecordsUpdated: number;
   fileChangedSkipped: number;
   errors: number;
   databaseKeys: string[];
