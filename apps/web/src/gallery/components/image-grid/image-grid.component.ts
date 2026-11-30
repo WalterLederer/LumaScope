@@ -61,6 +61,7 @@ export class ImageGridComponent {
 
   readonly selectedImagePath = input<string | null>(null);
   readonly selectionVisibilityActive = input(false);
+  readonly previewVisibilityActive = input(true);
 
   readonly selectedLocation = input.required<string | null>();
 
@@ -471,7 +472,7 @@ export class ImageGridComponent {
   private readonly previewSurface = viewChild<ElementRef<HTMLElement>>('previewSurface');
 
   private readonly syncWindowsPreview = effect(onCleanup => {
-    const enabled = this.previewEnabled() && this.windowsPreviewSupported();
+    const enabled = this.previewEnabled() && this.previewVisibilityActive() && this.windowsPreviewSupported();
     const file = this.selectedPreviewFile();
     const surface = this.previewSurface()?.nativeElement;
     if (!enabled || !file || this.isInternalPreviewFile() || !surface) {
