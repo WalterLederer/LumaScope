@@ -763,8 +763,11 @@ export class SettingsPanelComponent {
     try {
       const response = await this.exifService.scanMissingPhotoRecords([directory], dryRun, recursive);
       if (requestId !== this.cacheCheckRequestId) return;
-      if (!response.success || !response.data) {
-        throw new Error(response.errorMessage || 'The database consistency scan did not return a result.');
+      if (!response.success) {
+        throw new Error(response.errorMessage || 'The database consistency scan failed.');
+      }
+      if (!response.data) {
+        throw new Error('The database consistency scan did not return a result.');
       }
 
       const result = response.data;
