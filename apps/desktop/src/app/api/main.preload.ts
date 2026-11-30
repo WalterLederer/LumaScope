@@ -73,6 +73,7 @@ const api: Desktop = {
     join: (...paths: string[]) => ipcRenderer.invoke('FileSystem.join', ...paths),
     dirname: (fileName: string) => ipcRenderer.invoke('FileSystem.dirname', fileName),
     readDir: (path: string) => ipcRenderer.invoke('FileSystem.readDir', path),
+    fileExists: (path: string) => ipcRenderer.invoke('FileSystem.fileExists', path),
     readText: (path: string) => ipcRenderer.invoke('FileSystem.readText', path),
     readDocumentationFile: (fileName: string) => ipcRenderer.invoke('FileSystem.readDocumentationFile', fileName),
     openDocumentationFile: (fileName: string) => ipcRenderer.invoke('FileSystem.openDocumentationFile', fileName),
