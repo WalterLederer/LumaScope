@@ -26,14 +26,15 @@ std::string ToUtf8(const std::wstring& value) {
     if (value.empty()) return {};
     const int size = WideCharToMultiByte(CP_UTF8, 0, value.c_str(), -1, nullptr, 0, nullptr, nullptr);
     if (size <= 1) return {};
-    std::string result(static_cast<size_t>(size - 1), '\\0');
+    std::string result(static_cast<size_t>(size), '\0');
     WideCharToMultiByte(CP_UTF8, 0, value.c_str(), -1, result.data(), size, nullptr, nullptr);
+    result.resize(static_cast<size_t>(size - 1));
     return result;
 }
 
 void LogText(const char* stage, const std::wstring& value) {
     const std::string utf8 = ToUtf8(value);
-    fprintf(stderr, "[WindowsPreview] %s: %s\\n", stage, utf8.c_str());
+    fprintf(stderr, "[WindowsPreview] %s: %s\n", stage, utf8.c_str());
 }
 
 void LogResult(const char* stage, HRESULT result) {
