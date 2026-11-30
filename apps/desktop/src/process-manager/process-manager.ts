@@ -1,6 +1,6 @@
 import { app, BrowserWindow, IpcMainInvokeEvent, screen, shell } from 'electron';
-import { ChildProcessWithoutNullStreams, execFile, spawn } from 'node:child_process';
-import { createInterface, Interface } from 'node:readline';
+import { execFile, spawn, type ChildProcessWithoutNullStreams } from 'node:child_process';
+import { createInterface, type Interface } from 'node:readline';
 import { promisify } from 'node:util';
 import { ProcessMemorySnapshot, SystemPathMapping, formatOsDateTime } from 'internal-api';
 import * as fs from 'node:fs/promises';
@@ -21,6 +21,7 @@ export class ProcessManager {
   private windowsPreviewLines: Interface | null = null;
   private windowsPreviewReady: Promise<void> | null = null;
   private windowsPreviewResponse: ((available: boolean) => void) | null = null;
+  private windowsPreviewRequestQueue: Promise<void> = Promise.resolve();
 
   constructor() {
     app.on('will-quit', () => { void this.stopWindowsPreviewHost(); });
@@ -49,6 +50,7 @@ export class ProcessManager {
     this.windowsPreviewLines = lines;
 
     this.windowsPreviewReady = new Promise<void>((resolve, reject) => {
+      let ready = false;
       const timeout = setTimeout(() => reject(new Error('The Windows preview host did not become ready within 10 seconds.')), 10000);
       const fail = (error: Error): void => {
         clearTimeout(timeout);
@@ -56,6 +58,7 @@ export class ProcessManager {
       };
       lines.on('line', line => {
         if (line === 'READY') {
+          ready = true;
           clearTimeout(timeout);
           resolve();
         } else if (line === 'PREVIEW\tOK' || line === 'PREVIEW\tNONE') {
@@ -65,6 +68,7 @@ export class ProcessManager {
       child.once('error', error => fail(error));
       child.once('exit', (code, signal) => {
         clearTimeout(timeout);
+        if (!ready) fail(new Error(`The Windows preview host exited before becoming ready (code ${code ?? 'unknown'}, signal ${signal ?? 'none'}).`));
         if (this.windowsPreviewProcess === child) {
           this.windowsPreviewProcess = null;
           this.windowsPreviewLines?.close();
@@ -120,8 +124,8 @@ export class ProcessManager {
     if (!file.isFile()) throw new Error('Windows preview requires a file.');
     const nativeBounds = this.toNativePreviewBounds(bounds);
     await this.ensureWindowsPreviewHost();
-    this.writeWindowsPreviewCommand(`RESIZE\t${nativeBounds.x},${nativeBounds.y},${nativeBounds.width},${nativeBounds.height}`);
-    return new Promise<boolean>((resolve, reject) => {
+    const request = this.windowsPreviewRequestQueue.then(() => new Promise<boolean>((resolve, reject) => {
+      this.writeWindowsPreviewCommand(`RESIZE\t${nativeBounds.x},${nativeBounds.y},${nativeBounds.width},${nativeBounds.height}`);
       const timeout = setTimeout(() => {
         this.windowsPreviewResponse = null;
         reject(new Error('The Windows preview handler did not respond within 10 seconds.'));
@@ -138,7 +142,9 @@ export class ProcessManager {
         this.windowsPreviewResponse = null;
         reject(error);
       }
-    });
+    }));
+    this.windowsPreviewRequestQueue = request.then(() => undefined, () => undefined);
+    return request;
   };
 
   @IpcHandler({ name: 'ProcessManager.resizeWindowsPreview' })
@@ -198,7 +204,8 @@ export class ProcessManager {
       ['osmand_render_helper', { name: 'OsmAnd Helper', kind: 'helper' as const }],
       ['osmand_render_helper.exe', { name: 'OsmAnd Helper', kind: 'helper' as const }],
       ['osmand_atlas_render_helper', { name: 'OsmAnd Atlas Helper', kind: 'helper' as const }],
-      ['osmand_atlas_render_helper.exe', { name: 'OsmAnd Atlas Helper', kind: 'helper' as const }]
+      ['osmand_atlas_render_helper.exe', { name: 'OsmAnd Atlas Helper', kind: 'helper' as const }],
+      ['lumascope_windows_preview_handler.exe', { name: 'Windows Preview Host', kind: 'helper' as const }]
     ]);
     const appExecutable = process.platform === 'win32' ? `${app.getName()}.exe` : app.getName();
     const isAppProcess = (name: string): boolean =>
