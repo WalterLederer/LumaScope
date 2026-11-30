@@ -312,6 +312,10 @@ export class Exif {
         // Never delete database rows based on a partial scan. An inaccessible subfolder
         // makes the root snapshot incomplete, so leave that root's database untouched.
         if (rootErrors > 0) {
+          // The directory entries were checked, but reconciliation/metadata work
+          // is skipped because the filesystem snapshot is incomplete.
+          filesChecked += files.length;
+          sendScanProgress('files', totalFilesEnumerated, null, root);
           console.warn('[Exif] Skipping database reconciliation for an incomplete root:', {
             root, files: files.length, errors: rootErrors
           });
