@@ -101,7 +101,7 @@ export class Exif {
 
   @IpcHandler({ name: 'Exif.scanMissingPhotoRecords' })
   readonly scanMissingPhotoRecords = async (
-    _: IpcMainInvokeEvent, requestedRoots: string[], dryRun: boolean, recursive: boolean
+    event: IpcMainInvokeEvent, requestedRoots: string[], dryRun: boolean, recursive: boolean
   ): Promise<ApiResponse<MissingPhotoRecordsScanResult>> => {
     if (this.missingPhotoRecordsScanInProgress) {
       return { success: false, errorMessage: 'A database consistency scan is already running.' };
@@ -148,6 +148,24 @@ export class Exif {
       const nativeReadDirectory = getFastReaddir();
       let nativeDirectories = 0;
       let fallbackDirectories = 0;
+      let totalFilesEnumerated = 0;
+      const sendScanProgress = (
+        phase: 'files' | 'metadata',
+        processed: number,
+        currentPath: string | null,
+        root: string
+      ): void => {
+        try {
+          event.sender.send('Exif.scanMissingPhotoRecordsProgress', {
+            phase,
+            processed,
+            filesFound: totalFilesEnumerated,
+            metadataChecked: result.metadataRecordsChecked,
+            currentPath,
+            root
+          });
+        } catch { /* The requesting window may have closed. */ }
+      };
 
       for (const root of roots) {
         const files: Array<{ path: string; size: number; modifiedAt: number }> = [];
@@ -186,9 +204,9 @@ export class Exif {
           const childDirectories: string[] = [];
           for (const entry of entries) {
             entriesProcessed++;
-            if (entriesProcessed % 10000 === 0) {
+            if (entriesProcessed % 1000 === 0) {
               console.info('[Exif] Database consistency scan progress:', {
-                root, entriesProcessed, filesFound: files.length, nativeDirectories, fallbackDirectories, errors: result.errors
+                root, entriesProcessed, filesFound: totalFilesEnumerated, nativeDirectories, fallbackDirectories, errors: result.errors
               });
               await yieldToEventLoop();
             }
@@ -209,11 +227,17 @@ export class Exif {
                 result.errors++;
                 continue;
               }
+              const filePath = join(directory, name);
               files.push({
-                path: join(directory, name),
+                path: filePath,
                 size: nativeEntry.length,
                 modifiedAt: nativeEntry.mtimeMs
               });
+              totalFilesEnumerated++;
+              if (totalFilesEnumerated % 1000 === 0) {
+                sendScanProgress('files', totalFilesEnumerated, filePath, root);
+                await yieldToEventLoop();
+              }
               continue;
             }
 
@@ -229,9 +253,14 @@ export class Exif {
             try {
               const filePath = join(directory, name);
               const metadata = await stat(filePath);
-              if (metadata.isFile()) files.push({
-                path: filePath, size: Number(metadata.size), modifiedAt: Number(metadata.mtimeMs)
-              });
+              if (metadata.isFile()) {
+                files.push({ path: filePath, size: Number(metadata.size), modifiedAt: Number(metadata.mtimeMs) });
+                totalFilesEnumerated++;
+                if (totalFilesEnumerated % 1000 === 0) {
+                  sendScanProgress('files', totalFilesEnumerated, filePath, root);
+                  await yieldToEventLoop();
+                }
+              }
             } catch (error) {
               rootErrors++;
               result.errors++;
@@ -272,6 +301,10 @@ export class Exif {
           if (!file) continue;
           const extension = extname(path).slice(1).toLowerCase();
           result.metadataRecordsChecked++;
+          if (result.metadataRecordsChecked % 1000 === 0) {
+            sendScanProgress('metadata', result.metadataRecordsChecked, path, root);
+            await yieldToEventLoop();
+          }
 
           try {
             const beforeRead = await stat(path);
@@ -325,6 +358,7 @@ export class Exif {
         }
       }
 
+      sendScanProgress('metadata', result.metadataRecordsChecked, null, roots[roots.length - 1]);
       console.info('[Exif] Database consistency scan complete:', {
         ...result, nativeDirectories, fallbackDirectories
       });
