@@ -37,10 +37,15 @@ bool CreateAssociatedPreviewHandler(const std::wstring& path, IPreviewHandler** 
         ASSOCF_INIT_DEFAULTTOSTAR, ASSOCSTR_PROGID, extension.c_str(), nullptr,
         progId, &progIdLength);
 
+    // Preview handlers can be registered on the effective ProgID, directly
+    // on the extension, or through the per-extension SystemFileAssociations
+    // key. Explorer considers these association locations when resolving a
+    // preview handler, so check all of them before reporting no handler.
     std::vector<std::wstring> associationKeys;
     if (SUCCEEDED(associationResult) && progId[0] != L'\\0') {
         associationKeys.emplace_back(progId);
     }
+    associationKeys.emplace_back(L"SystemFileAssociations\\" + extension);
     associationKeys.push_back(extension);
 
     for (const auto& associationKey : associationKeys) {
