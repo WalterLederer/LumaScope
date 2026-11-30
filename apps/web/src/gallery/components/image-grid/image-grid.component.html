@@ -154,7 +154,11 @@
       </div>
       <div class="gallery-preview-surface" #previewSurface>
         @if (selectedPreviewFile(); as previewFile) {
-          @if (isInternalPreviewFile()) {
+          @if (dataSource() === 'database' && selectedFileExists() === null) {
+            <span class="gallery-preview-message">Checking whether the file still exists…</span>
+          } @else if (dataSource() === 'database' && selectedFileExists() === false) {
+            <span class="gallery-preview-message" role="alert">{{ selectedFileError() }}</span>
+          } @else if (isInternalPreviewFile()) {
             <img class="gallery-preview-image" [src]="selectedPreviewUrl()" [alt]="previewFile.name"
                  (error)="onInternalPreviewError()" />
             @if (internalPreviewError()) {
