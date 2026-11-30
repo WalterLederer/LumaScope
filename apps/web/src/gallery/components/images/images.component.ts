@@ -133,6 +133,10 @@ export class ImagesComponent {
     return scan.phase !== 'idle' && !!folder && !!root
       && (folder === root || (scan.recursive && folder.startsWith(root + '/')));
   });
+  readonly databaseScanFieldUpdateSummary = computed(() =>
+    Object.entries(this.databaseScanState().fieldUpdateCounts)
+      .map(([field, count]) => `${field} (${formatNumber(count)})`).join(' · ')
+  );
   private readonly galleryCacheBuild = inject(GalleryCacheBuild);
   private readonly galleryState = inject(GalleryState);
   private readonly configuration = inject(Configuration);
