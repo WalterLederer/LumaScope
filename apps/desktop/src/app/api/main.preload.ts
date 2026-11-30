@@ -109,7 +109,7 @@ const api: Desktop = {
     writeGpsPosition: (path: string, latitude: number, longitude: number) => ipcRenderer.invoke('Exif.writeGpsPosition', path, latitude, longitude),
     refreshGpsMetadata: (path: string) => ipcRenderer.invoke('Exif.refreshGpsMetadata', path),
     scanMissingPhotoRecords: (roots: string[], dryRun: boolean, recursive: boolean) => ipcRenderer.invoke('Exif.scanMissingPhotoRecords', roots, dryRun, recursive),
-    cancelScanMissingPhotoRecords: () => ipcRenderer.send('Exif.cancelScanMissingPhotoRecords'),
+    cancelScanMissingPhotoRecords: () => ipcRenderer.invoke('Exif.cancelScanMissingPhotoRecords') as Promise<void>,
     onScanMissingPhotoRecordsProgress: callback => {
       const listener = (_event: Electron.IpcRendererEvent, progress: import('internal-api').MissingPhotoRecordsScanProgress): void => callback(progress);
       ipcRenderer.on('Exif.scanMissingPhotoRecordsProgress', listener);
