@@ -8,6 +8,7 @@
 }
 
 ui-toolbar {
+  flex: 0 0 auto;
   margin-bottom: var(--dim-medium);
   /* The shared toolbar component fixes its host to 40px. That prevents
      vertical padding/margins on wrapped controls from increasing the
@@ -298,6 +299,7 @@ ui-toolbar {
 .gallery-list-content > .wrapper {
   flex: 1 1 auto;
   width: 100%;
+  box-sizing: border-box;
 }
 
 .gallery-preview-toggle {
