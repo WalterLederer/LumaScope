@@ -76,6 +76,16 @@ export class FileSystem {
     return result;
   };
 
+  @IpcHandler({ name: 'FileSystem.fileExists' })
+  readonly fileExists = async (_: IpcMainInvokeEvent, path: string): Promise<boolean> => {
+    if (typeof path !== 'string' || !path.trim()) return false;
+    try {
+      return (await stat(path)).isFile();
+    } catch {
+      return false;
+    }
+  };
+
   @IpcHandler({ name: 'FileSystem.readText' })
   readonly readText = async (_: IpcMainInvokeEvent, path: string): Promise<ApiResponse<string>> => {
     try {
