@@ -202,8 +202,11 @@ export class ImageView {
     try {
       const recursive = this.galleryState.includeFilesRecursiveValue();
       const scan = await this.exif.scanMissingPhotoRecords([directory], false, recursive);
-      if (!scan.success || !scan.data) {
+      if (!scan.success) {
         throw new Error(scan.errorMessage || 'The photo database synchronization failed.');
+      }
+      if (!scan.data) {
+        throw new Error('The photo database synchronization returned no result.');
       }
       const completeness = await this.checkLocationPhotoDatabase(directory, recursive);
       if (completeness.missingCount > 0) {
