@@ -424,8 +424,16 @@ export class ImageView {
     onCleanup(() => { cancelled = true; });
   });
   protected readonly formatStatusGpsLocation = (record: PhotoDatabaseRecord | null): string => {
-    const latitude = Number(record?.['latitude']);
-    const longitude = Number(record?.['longitude']);
+    const rawLatitude = record?.['latitude'];
+    const rawLongitude = record?.['longitude'];
+    if (rawLatitude === null || rawLatitude === undefined || rawLatitude === ''
+        || rawLongitude === null || rawLongitude === undefined || rawLongitude === '') return '—';
+
+    const latitude = Number(rawLatitude);
+    const longitude = Number(rawLongitude);
+    // Many files/databases use 0/0 as an unset GPS placeholder, not a real fix.
+    if (latitude === 0 && longitude === 0) return '—';
+
     return Number.isFinite(latitude) && latitude >= -90 && latitude <= 90
       && Number.isFinite(longitude) && longitude >= -180 && longitude <= 180
       ? formatGpsCoordinates(latitude, longitude)
