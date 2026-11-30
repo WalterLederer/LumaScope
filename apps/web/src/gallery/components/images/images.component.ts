@@ -130,7 +130,8 @@ export class ImagesComponent {
     const scan = this.databaseScanState();
     const folder = (this.folderPath() ?? '').trim().replace(/\\/g, '/').replace(/\/+$/, '').toLowerCase();
     const root = scan.directory.trim().replace(/\\/g, '/').replace(/\/+$/, '').toLowerCase();
-    return scan.phase !== 'idle' && !!folder && !!root && (folder === root || folder.startsWith(root + '/'));
+    return scan.phase !== 'idle' && !!folder && !!root
+      && (folder === root || (scan.recursive && folder.startsWith(root + '/')));
   });
   private readonly galleryCacheBuild = inject(GalleryCacheBuild);
   private readonly galleryState = inject(GalleryState);
