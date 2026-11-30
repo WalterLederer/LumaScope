@@ -3042,6 +3042,15 @@ export class CacheManager {
       .run({ width, height, id: row.id });
   };
 
+  readonly markPhotoMetadataChecked = async (_event: IpcMainInvokeEvent, sourceName: string): Promise<void> => {
+    if (typeof sourceName !== 'string' || !sourceName.trim()) throw new Error('A valid source path is required.');
+    const db = this.databaseForPath(sourceName);
+    const sourceStats = await stat(sourceName);
+    if (!sourceStats.isFile()) throw new Error('The selected source file is not available.');
+    const row = this.ensurePhoto(sourceName, Number(sourceStats.size), Number(sourceStats.mtimeMs), db);
+    db.prepare('UPDATE photos SET metadata_checked = 1 WHERE id = :id').run({ id: row.id });
+  };
+
   readonly updatePhotoMetadata = async (sourceName: string, isHdr: boolean | null, gps: Awaited<ReturnType<Exif['readPhotoMetadata']>>): Promise<void> => {
     const db = this.databaseForPath(sourceName);
     const sourceStats = await stat(sourceName);
