@@ -356,11 +356,11 @@ export class Exif {
           modifiedAt: number;
           gps: Awaited<ReturnType<Exif['readPhotoMetadata']>>;
         }> = [];
-        const flushMetadataUpdates = (): void => {
+        const flushMetadataUpdates = async (): Promise<void> => {
           if (!pendingMetadataUpdates.length) return;
           const batch = pendingMetadataUpdates.splice(0, pendingMetadataUpdates.length);
           try {
-            cacheManager.updatePhotoMetadataForScanBatch(batch);
+            await cacheManager.updatePhotoMetadataForScanBatch(batch);
             result.metadataRecordsUpdated += batch.length;
             result.dimensionsFound += batch.filter(update =>
               update.gps.width !== null && update.gps.width > 0
@@ -537,22 +537,9 @@ export class Exif {
 
             if (!dryRun && gps.gpsMetadataRead) {
               pendingMetadataUpdates.push({ path, modifiedAt: file.modifiedAt, gps });
-              // DatabaseSync executes on the main process thread. Keep each
-              // transaction deliberately small so a scan cannot monopolize the
-              // event loop while still amortizing transaction overhead.
+              // SQLite transactions run on the dedicated database worker thread.
               if (pendingMetadataUpdates.length >= 5) {
-                const metadataWriteStartedAt = performance.now();
-                const batchSize = pendingMetadataUpdates.length;
-                flushMetadataUpdates();
-                const metadataWriteDurationMs = performance.now() - metadataWriteStartedAt;
-                if (metadataWriteDurationMs >= 50) {
-                  console.warn('[PHOTO-DB-SCAN] Slow metadata database batch:', {
-                    durationMs: Number(metadataWriteDurationMs.toFixed(1)), files: batchSize, root
-                  });
-                }
-                // Give IPC, UI heartbeats and cancellation requests a chance
-                // to run immediately after each synchronous SQLite transaction.
-                await new Promise<void>(resolveYield => setImmediate(resolveYield));
+                await flushMetadataUpdates();
               }
             } else if (dryRun && gps.width !== null && gps.width > 0 && gps.height !== null && gps.height > 0) {
               result.dimensionsFound++;
@@ -563,7 +550,7 @@ export class Exif {
             console.warn('[Exif] Could not refresh photo metadata:', path, error);
           }
         }
-        flushMetadataUpdates();
+        await flushMetadataUpdates();
       }
 
       result.cancelled ||= this.missingPhotoRecordsScanCancelled;
