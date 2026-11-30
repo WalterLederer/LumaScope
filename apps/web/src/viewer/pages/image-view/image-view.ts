@@ -192,7 +192,7 @@ export class ImageView {
   private readonly checkLocationPhotoDatabase = async (directory: string, recursive = false): Promise<{ total: number; missingCount: number }> =>
     this.cacheManager.checkPhotoDatabaseCoverage(directory, recursive);
 
-  private readonly openLocationWindowAfterCache = async (directory: string, previousTab: string): Promise<void> => {
+  private readonly openLocationWindowAfterCache = async (directory: string): Promise<void> => {
     console.warn('[StartupTiming] Location window open flow started after cache confirmation', {
       timestamp: new Date().toISOString(),
       rendererElapsedMs: Math.round(performance.now()),
@@ -212,7 +212,6 @@ export class ImageView {
         );
         return;
       }
-      this.setActiveImageSidebarTab(previousTab);
       await this.setDetachedMapWindowOpen(true);
     } catch (error) {
       this.document.defaultView?.alert(
@@ -241,14 +240,13 @@ export class ImageView {
       try {
         const completeness = await this.checkLocationPhotoDatabase(directory, this.galleryState.includeFilesRecursiveValue());
         if (completeness.missingCount > 0) {
-          const previousTab = this.activeImageSidebarTab();
           ConfirmationDialogComponent.open(this.dialog, {
             title: 'Photo database incomplete',
-            description: `${completeness.missingCount} of ${completeness.total} images in the current folder are missing database records or have changed since caching. Run “Cache folder” now before opening the Location window?`,
-            confirmLabel: 'Cache folder',
+            description: `${completeness.missingCount} of ${completeness.total} images in the current folder are missing database records or have changed since the last scan. Synchronize the photo database now before opening the Location window?`,
+            confirmLabel: 'Synchronize database',
             defaultAction: 'confirm'
           }).pipe(take(1)).subscribe(() => {
-            void this.openLocationWindowAfterCache(directory, previousTab);
+            void this.openLocationWindowAfterCache(directory);
           });
           return;
         }
