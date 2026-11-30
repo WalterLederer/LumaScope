@@ -2775,7 +2775,7 @@ export class CacheManager {
       row.relative_folder_path.toLowerCase() + '\\0' + row.file_name.toLowerCase(), row
     ] as const));
     const metadataPaths: string[] = [];
-    const recordChanges = new Map<string, { fields: string[]; previousModifiedAt: number; previousFileSize: number; previousGpsTimestamp: number | null }>();
+    const recordChanges: Record<string, { fields: string[]; previousModifiedAt: number; previousGpsTimestamp: number | null }> = {};
     const supportsMetadata = (fileName: string): boolean => {
       const extension = extname(fileName).slice(1).toLowerCase();
       return extension !== 'ohsp' && supportedFileExtensions.includes(extension);
