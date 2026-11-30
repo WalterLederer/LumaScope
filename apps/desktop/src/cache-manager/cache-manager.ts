@@ -2008,7 +2008,7 @@ export class CacheManager {
             : sortBy === 'suffix'
               ? `lower(substr(photos.file_name, length(photos.file_name) - instr(reverse(photos.file_name), '.') + 2)) ${direction}, photos.file_name COLLATE NOCASE ASC, paths.relative_folder_path COLLATE NOCASE ASC`
               : `${sortBy === 'date' ? 'photos.modified_at' : sortBy === 'size' ? 'photos.file_size' : 'photos.file_name COLLATE NOCASE'} ${direction}, paths.relative_folder_path COLLATE NOCASE ASC, photos.file_name COLLATE NOCASE ASC`;
-    const sql = `SELECT photos.file_name, photos.file_size, photos.modified_at, photos.gps_timestamp, photos.width, photos.height, paths.relative_folder_path
+    const sql = `SELECT photos.file_name, photos.file_size, photos.modified_at, photos.gps_timestamp, photos.width, photos.height, photos.latitude, photos.longitude, paths.relative_folder_path
       ${where}
       ORDER BY ${orderBy}
       LIMIT :limit OFFSET :offset`;
@@ -2019,7 +2019,7 @@ export class CacheManager {
     const rows = db.prepare(sql).all(queryParameters) as Array<{
       file_name: string; file_size: number; modified_at: number;
       gps_timestamp: number | null; width: number | null; height: number | null;
-      relative_folder_path: string;
+      latitude: number | null; longitude: number | null; relative_folder_path: string;
     }>;
     console.info(`[SQL] ${sqlLogTimestamp()} END   #${queryLogId} getGalleryFilesPage | ${Date.now() - queryStartedAt}ms | rows=${rows.length}`);
     if (totalCount < 0 && !deferCount) {
@@ -2046,7 +2046,8 @@ export class CacheManager {
       return {
         path: join(parent, row.file_name), name: row.file_name, parent, isDirectory: false,
         ext: extname(row.file_name), createdAt: row.modified_at, size: row.file_size, modifiedAt: row.modified_at,
-        gpsTimestamp: row.gps_timestamp, width: row.width, height: row.height
+        gpsTimestamp: row.gps_timestamp, width: row.width, height: row.height,
+        latitude: row.latitude, longitude: row.longitude
       } satisfies FileInfo;
     });
     return { files, totalCount, offset: safeOffset, limit: safeLimit };
