@@ -43,6 +43,20 @@ void LogResult(const char* stage, HRESULT result) {
         stage, static_cast<unsigned long>(result));
 }
 
+void LogRegistryServer(const std::wstring& classIdText, const wchar_t* serverKey, REGSAM view) {
+    const std::wstring key = L"CLSID\\" + classIdText + L"\\" + serverKey;
+    wchar_t value[1024]{};
+    DWORD bytes = sizeof(value);
+    const LSTATUS status = RegGetValueW(
+        HKEY_CLASSES_ROOT, key.c_str(), nullptr,
+        RRF_RT_REG_SZ | RRF_RT_REG_EXPAND_SZ | view, nullptr, value, &bytes);
+    const std::string label = std::string("CLSID ") +
+        (wcscmp(serverKey, L"InprocServer32") == 0 ? "InprocServer32" : "LocalServer32") +
+        (view == KEY_WOW64_32KEY ? " (32-bit)" : " (64-bit)");
+    if (status == ERROR_SUCCESS) LogText(label.c_str(), value);
+    else fprintf(stderr, "[WindowsPreview] %s: registry status=%ld\\n", label.c_str(), static_cast<long>(status));
+}
+
 void LogWindowState(const char* stage) {
     if (!g_window) {
         fprintf(stderr, "[WindowsPreview] %s: preview HWND is null.\n", stage);
@@ -121,19 +135,37 @@ bool CreateAssociatedPreviewHandler(const std::wstring& path, DWORD serverContex
 
         LogText("Preview handler registry key", registryPath);
         LogText("Preview handler CLSID", classIdText);
+        LogRegistryServer(classIdText, L"InprocServer32", KEY_WOW64_64KEY);
+        LogRegistryServer(classIdText, L"LocalServer32", KEY_WOW64_64KEY);
+        LogRegistryServer(classIdText, L"InprocServer32", KEY_WOW64_32KEY);
+        LogRegistryServer(classIdText, L"LocalServer32", KEY_WOW64_32KEY);
         CLSID classId{};
         const HRESULT parseResult = CLSIDFromString(classIdText, &classId);
         LogResult("CLSIDFromString", parseResult);
         if (FAILED(parseResult)) continue;
         g_previewHandlerFound = true;
 
-        const HRESULT createResult = CoCreateInstance(
-            classId, nullptr, serverContext, IID_PPV_ARGS(output));
-        LogResult("CoCreateInstance(IPreviewHandler)", createResult);
-        if (SUCCEEDED(createResult) && *output) return true;
+        HRESULT createResult = E_FAIL;
+        for (int attempt = 0; attempt < 4; ++attempt) {
+            createResult = CoCreateInstance(classId, nullptr, serverContext, IID_PPV_ARGS(output));
+            LogResult("CoCreateInstance(IPreviewHandler)", createResult);
+            if (SUCCEEDED(createResult) && *output) return true;
+            if (createResult != RPC_E_SERVERCALL_RETRYLATER &&
+                createResult != RPC_E_CALL_REJECTED) break;
+            if (attempt < 3) {
+                const DWORD delay = static_cast<DWORD>(250 * (attempt + 1));
+                fprintf(stderr, "[WindowsPreview] COM server busy; retrying activation in %lu ms.\\n",
+                    static_cast<unsigned long>(delay));
+                Sleep(delay);
+            }
+        }
     }
 
-    fprintf(stderr, "[WindowsPreview] No registered preview handler found.\n");
+    if (!g_previewHandlerFound) {
+        fprintf(stderr, "[WindowsPreview] No registered preview handler found.\\n");
+    } else {
+        fprintf(stderr, "[WindowsPreview] A preview handler is registered, but COM activation failed.\\n");
+    }
     return false;
 }
 
