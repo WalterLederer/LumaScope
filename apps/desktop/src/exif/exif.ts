@@ -350,8 +350,10 @@ export class Exif {
           if (filesChecked - lastFilesCheckedProgress >= 1000) {
             lastFilesCheckedProgress = filesChecked;
             sendScanProgress('metadata', filesChecked, path, root);
-            await yieldToEventLoop();
           }
+          // SQLite statements are synchronous even when their wrappers return
+          // promises. Yield frequently enough to keep Electron IPC responsive.
+          if (filesChecked % 50 === 0) await yieldToEventLoop();
           const file = filesByPath.get(path.toLocaleLowerCase());
           if (!file) {
             sendMetadataProgressIfDue(path, root);
@@ -359,9 +361,6 @@ export class Exif {
           }
           const extension = extname(path).slice(1).toLowerCase();
           result.metadataRecordsChecked++;
-          if (result.metadataRecordsChecked % 1000 === 0) {
-            await yieldToEventLoop();
-          }
 
           try {
             const beforeRead = await stat(path);
