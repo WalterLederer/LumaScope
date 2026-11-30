@@ -179,7 +179,7 @@
                 Timestamp mismatches: {{ databaseScanState().timestampMismatchCount.toLocaleString() }} ·
                 Fields to update:
                 {{ scanFieldUpdateSummary(databaseScanState().fieldUpdateCounts) }}
-                <span>Displaying the latest 50 issue rows; {{ databaseScanState().totalIssues.toLocaleString() }} affected records counted.</span>
+                <span>Displaying the latest up to 150 issue rows; {{ databaseScanState().totalIssues.toLocaleString() }} affected records counted.</span>
               </p>
             }
             @if (databaseScanState().issues.length) {
@@ -187,7 +187,7 @@
                 <table class="database-scan-live-table">
                   <thead><tr><th>File</th><th>Database GPS timestamp</th><th>Selected capture timestamp</th><th>DB modified_at</th><th>Filesystem modified time</th><th>GPS timestamp difference (s)</th><th>Timestamp status</th><th>Mismatch details</th><th>EXIF / XMP timestamp candidates</th><th>Fields to update</th><th>Missing metadata</th></tr></thead>
                   <tbody>
-                    @for (issue of databaseScanState().issues.slice(-50); track issue.path) {
+                    @for (issue of databaseScanState().issues; track issue.path) {
                       <tr>
                         <td [title]="issue.path">{{ scanIssueFileName(issue.path) }}</td>
                         <td>{{ issue.databaseTimestamp === null ? '—' : formatDateTime(issue.databaseTimestamp * 1000) }}</td>
