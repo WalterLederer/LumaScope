@@ -122,6 +122,23 @@ bool CreateAssociatedPreviewHandler(const std::wstring& path, DWORD serverContex
         associationKeys.emplace_back(std::wstring(progId) + L"\\" + extension);
     }
     associationKeys.emplace_back(L"SystemFileAssociations\\" + extension);
+
+    // Explorer can register one preview handler for an entire perceived file
+    // type instead of registering it separately for every video extension.
+    // The user's default app (for example VLC) is only the open association
+    // and does not necessarily own the Explorer preview handler.
+    static const wchar_t* videoExtensions[] = {
+        L".mp4", L".m4v", L".mov", L".avi", L".wmv", L".mkv",
+        L".mpeg", L".mpg", L".m2ts", L".mts", L".3gp", L".webm", L".ts"
+    };
+    for (const wchar_t* videoExtension : videoExtensions) {
+        if (_wcsicmp(extension.c_str(), videoExtension) == 0) {
+            associationKeys.emplace_back(L"SystemFileAssociations\\video");
+            LogText("Perceived file type", L"video");
+            break;
+        }
+    }
+
     associationKeys.push_back(extension);
 
     for (const auto& associationKey : associationKeys) {
