@@ -26,7 +26,8 @@ const MIME_TYPES: Record<string, string> = {
   '.tif': 'image/tiff',
   '.tiff': 'image/tiff',
   '.bmp': 'image/bmp',
-  '.pdf': 'application/pdf'
+  '.pdf': 'application/pdf',
+  '.mp4': 'video/mp4'
 };
 
 export const getMimeType = (filePath: string): string => {
@@ -34,23 +35,52 @@ export const getMimeType = (filePath: string): string => {
   return MIME_TYPES[ext] || 'application/octet-stream';
 };
 
-export const streamFile = (filePath: string): GlobalResponse => {
-  if (!existsSync(filePath)) {
-    return notFound();
-  }
+export const streamFile = (filePath: string, request?: GlobalRequest): GlobalResponse => {
+  if (!existsSync(filePath)) return notFound();
 
   try {
+    const stats = statSync(filePath);
+    if (!stats.isFile()) return notFound();
     const mimeType = getMimeType(filePath);
-    const nodeStream = createReadStream(filePath);
-    const webStream = Readable.toWeb(nodeStream) as unknown as ReadableStream;
-
-    return new Response(webStream, {
-      status: 200,
-      headers: {
-        'Content-Type': mimeType,
-        'Access-Control-Allow-Origin': '*'
+    const rangeHeader = request?.headers.get('range');
+    const rangeMatch = rangeHeader?.match(/^bytes=(\\d*)-(\\d*)$/);
+    let start = 0;
+    let end = Math.max(0, stats.size - 1);
+    let status = 200;
+    if (rangeHeader) {
+      if (!rangeMatch || stats.size === 0) {
+        return new Response(null, { status: 416, headers: { 'Content-Range': `bytes */${stats.size}`, 'Accept-Ranges': 'bytes' } });
       }
-    });
+      const [, startText, endText] = rangeMatch;
+      if (!startText && !endText) {
+        return new Response(null, { status: 416, headers: { 'Content-Range': `bytes */${stats.size}`, 'Accept-Ranges': 'bytes' } });
+      }
+      if (!startText) {
+        const suffixLength = Number(endText);
+        if (!Number.isSafeInteger(suffixLength) || suffixLength <= 0) {
+          return new Response(null, { status: 416, headers: { 'Content-Range': `bytes */${stats.size}`, 'Accept-Ranges': 'bytes' } });
+        }
+        start = Math.max(0, stats.size - suffixLength);
+      } else {
+        start = Number(startText);
+        end = endText ? Math.min(Number(endText), stats.size - 1) : stats.size - 1;
+      }
+      if (!Number.isSafeInteger(start) || !Number.isSafeInteger(end) || start < 0 || start >= stats.size || end < start) {
+        return new Response(null, { status: 416, headers: { 'Content-Range': `bytes */${stats.size}`, 'Accept-Ranges': 'bytes' } });
+      }
+      status = 206;
+    }
+
+    const nodeStream = createReadStream(filePath, status === 206 || rangeHeader ? { start, end } : undefined);
+    const webStream = Readable.toWeb(nodeStream) as unknown as ReadableStream;
+    const headers: Record<string, string> = {
+      'Content-Type': mimeType,
+      'Content-Length': String(status === 206 ? end - start + 1 : stats.size),
+      'Accept-Ranges': 'bytes',
+      'Access-Control-Allow-Origin': '*'
+    };
+    if (status === 206) headers['Content-Range'] = `bytes ${start}-${end}/${stats.size}`;
+    return new Response(webStream, { status, headers });
   } catch (err) {
     console.error(`[protocolHandler] Failed to stream file ${filePath}:`, err);
     return notFound();
@@ -78,7 +108,7 @@ export const protocolHandler = async (request: GlobalRequest): Promise<GlobalRes
       return await thumb(parsed.searchParams, request.signal);
 
     case appPaths.raw:
-      return await raw(parsed.searchParams, request.signal);
+      return await raw(parsed.searchParams, request.signal, request);
 
     case appPaths.histogram:
       return await histogram(parsed.searchParams, request.signal);
@@ -283,7 +313,7 @@ const thumb = async (params: URLSearchParams, signal?: AbortSignal): Promise<Glo
     // This request already points to a generated sidecar JPEG. Its source path
     // is not available here, so source dimensions are persisted by the request
     // that generated or selected the original image.
-    return streamFile(fileName);
+    return streamFile(fileName, request);
   }
 
   try {
@@ -508,7 +538,7 @@ const thumb = async (params: URLSearchParams, signal?: AbortSignal): Promise<Glo
   }
 };
 
-const raw = async (params: URLSearchParams, signal?: AbortSignal): Promise<GlobalResponse> => {
+const raw = async (params: URLSearchParams, signal?: AbortSignal, request?: GlobalRequest): Promise<GlobalResponse> => {
   const fileName = params.get('image');
 
   if (fileName === null) {
@@ -545,7 +575,7 @@ const raw = async (params: URLSearchParams, signal?: AbortSignal): Promise<Globa
         return [ '.jxl', '.png' ].includes(extension) ? streamFile(fileName) : notFound();
       }
 
-      const response = streamFile(result);
+      const response = streamFile(result, request);
       response.headers.set('Cache-Control', 'no-store');
       return response;
     }
