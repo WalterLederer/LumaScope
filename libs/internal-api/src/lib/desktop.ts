@@ -156,6 +156,18 @@ export interface MissingPhotoRecordsScanResult {
   imageFiles: number;
   unsupportedFiles: number;
   dimensionsFound: number;
+  metadataMissing: {
+    dimensions: number;
+    exifGpsCoordinates: number;
+    xmpGpsCoordinates: number;
+    exifGpsAltitude: number;
+    xmpGpsAltitude: number;
+    exifGpsDateTime: number;
+    xmpGpsDateTime: number;
+    exifGpsDirection: number;
+    xmpGpsDirection: number;
+    captureDateTime: number;
+  };
   gpsFound: number;
   withoutGps: number;
   createdRecords: number;
