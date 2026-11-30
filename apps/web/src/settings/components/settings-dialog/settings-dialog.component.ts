@@ -126,6 +126,7 @@ export class SettingsPanelComponent {
   /* DI */
   readonly cacheManager = inject(CacheManager);
   private readonly exifService = inject(ExifService);
+  protected readonly databaseScanState = this.exifService.databaseScanState;
 
   protected readonly themeService = inject(ThemeService);
 
