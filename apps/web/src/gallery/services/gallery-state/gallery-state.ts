@@ -268,6 +268,28 @@ export class GalleryState {
     if (path) this.navigateTo(path).subscribe();
   };
 
+  /** Remember the most recently visited descendant independently for each favorite root. */
+  private readonly rememberLastUsedFavoriteFolder = (path: string): void => {
+    this.configuration.config().pipe(take(1)).subscribe(config => {
+      const normalize = (value: string): string =>
+        value.replace(/[\\/]+/g, '\\\\').replace(/\\+$/, '').toLocaleLowerCase();
+      const normalizedPath = normalize(path);
+      const favorite = config.gallery.locations
+        .filter(root => {
+          const normalizedRoot = normalize(root);
+          return normalizedPath.startsWith(normalizedRoot + '\\\\');
+        })
+        .sort((left, right) => normalize(right).length - normalize(left).length)[0];
+      if (!favorite) return;
+
+      const previous = config.gallery.lastUsedFoldersByFavorite ?? {};
+      if (previous[favorite] === path) return;
+      this.configuration.updateGalleryConfig({
+        lastUsedFoldersByFavorite: { ...previous, [favorite]: path }
+      });
+    });
+  };
+
   readonly galleryRoot = () => this.galleryRoot$;
 
   readonly selectedLocation = () => this.selectedLocation$.pipe(distinctUntilChanged());
@@ -303,6 +325,7 @@ export class GalleryState {
     if (this.deferredGalleryCountTimer !== null) clearTimeout(this.deferredGalleryCountTimer);
     this.deferredGalleryCountTimer = null;
     this.selectedLocation$.next(path);
+    this.rememberLastUsedFavoriteFolder(path);
     this.galleryLoading$.next(true);
     this.galleryRefreshing$.next(false);
     this.galleryLoadedCount = 0;
