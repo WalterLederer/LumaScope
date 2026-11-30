@@ -356,10 +356,18 @@ export class Exif {
             const existingRecord = await cacheManager.getPhotoDatabaseRecord(undefined as never, path);
             const fileTimestamp = gps.gpsTimestamp ?? Math.floor(file.modifiedAt / 1000);
             const databaseTimestamp = existingRecord?.gps_timestamp == null ? null : Number(existingRecord.gps_timestamp);
+            const databaseModifiedAt = existingRecord?.modified_at == null ? null : Number(existingRecord.modified_at);
+            const filesystemModifiedAt = file.modifiedAt;
+            const fileSizeMismatch = existingRecord?.file_size != null && Number(existingRecord.file_size) !== file.size;
+            const modifiedAtDifferenceSeconds = databaseModifiedAt !== null && Number.isFinite(databaseModifiedAt)
+              ? Math.abs(databaseModifiedAt - filesystemModifiedAt) / 1000 : null;
             const databaseTimestampDifference = databaseTimestamp !== null && fileTimestamp !== null
               && Number.isFinite(databaseTimestamp) && Number.isFinite(fileTimestamp)
               ? Math.abs(databaseTimestamp - fileTimestamp) : null;
             const timestampMismatchDetails: string[] = [];
+            if (modifiedAtDifferenceSeconds !== null && modifiedAtDifferenceSeconds > 0.01) {
+              timestampMismatchDetails.push(`Database modified_at differs from filesystem modified time by ${modifiedAtDifferenceSeconds.toFixed(3)} s`);
+            }
             if (databaseTimestampDifference !== null && databaseTimestampDifference > 1) {
               timestampMismatchDetails.push(`Database gps_timestamp differs from selected file timestamp by ${databaseTimestampDifference.toFixed(1)} s`);
             }
@@ -377,6 +385,8 @@ export class Exif {
               ['longitude', hasCoordinates ? gps.longitude : null],
               ['altitude_m', gps.altitudeM],
               ['gps_timestamp', fileTimestamp],
+              ['modified_at', filesystemModifiedAt],
+              ['file_size', file.size],
               ['direction_deg', gps.directionDeg],
               ...(gps.width !== null && gps.width > 0 && gps.height !== null && gps.height > 0
                 ? [['width', Math.round(gps.width)] as [string, number], ['height', Math.round(gps.height)] as [string, number]]
@@ -397,6 +407,9 @@ export class Exif {
               path,
               databaseTimestamp,
               fileTimestamp,
+              databaseModifiedAt,
+              filesystemModifiedAt,
+              fileSizeMismatch,
               timestampDifferenceSeconds: databaseTimestampDifference,
               timestampMismatch,
               timestampMismatchDetails,
