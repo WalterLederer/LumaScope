@@ -125,6 +125,9 @@ export class ImagesComponent {
   private readonly fileSystem = inject(FileSystem);
   private readonly cacheManager = inject(CacheManager);
   private readonly exif = inject(ExifService);
+  protected readonly formatScanDateTime = (value: number | Date | string | null | undefined): string =>
+    formatOsDateTime(value);
+
   readonly databaseScanState = this.exif.databaseScanState;
   readonly databaseScanRelevant = computed(() => {
     const scan = this.databaseScanState();
