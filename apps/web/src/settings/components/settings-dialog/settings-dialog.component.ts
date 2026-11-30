@@ -766,7 +766,7 @@ export class SettingsPanelComponent {
         const line = `${phaseLabel}: ${progress.processed.toLocaleString()} · Files found: ${progress.filesFound.toLocaleString()} · Metadata checked: ${progress.metadataChecked.toLocaleString()} · ${progress.currentPath ?? progress.root}`;
         this.cacheCheckLog.update(lines => [...lines.filter(existing => !existing.startsWith('Progress: ')), `Progress: ${line}`]);
       });
-      let response;
+      let response: Awaited<ReturnType<ExifService['scanMissingPhotoRecords']>>;
       try {
         response = await this.exifService.scanMissingPhotoRecords([directory], dryRun, recursive);
       } finally {
