@@ -31,6 +31,11 @@
             "input": "apps/web/public"
           },
           {
+            "glob": "pdf.worker.mjs",
+            "input": "node_modules/pdfjs-dist/build",
+            "output": "/assets/pdfjs"
+          },
+          {
             "glob": "maplibre-gl-worker.mjs",
             "input": "node_modules/maplibre-gl/dist",
             "output": "/"
