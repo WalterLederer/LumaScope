@@ -28,13 +28,9 @@ export class ExifService implements DesktopExif {
         ...state,
         phase: progress.phase,
         progress,
-        totalIssues: state.totalIssues + (progress.issue ? 1 : 0),
-        timestampMismatchCount: state.timestampMismatchCount + (progress.issue?.timestampMismatch ? 1 : 0),
-        fieldUpdateCounts: progress.issue
-          ? progress.issue.fieldsToUpdate.reduce((counts, field) => ({
-              ...counts, [field]: (counts[field] ?? 0) + 1
-            }), { ...state.fieldUpdateCounts })
-          : state.fieldUpdateCounts
+        totalIssues: progress.totalIssues,
+        timestampMismatchCount: progress.timestampMismatchCount,
+        fieldUpdateCounts: progress.fieldUpdateCounts
       }));
     });
   }
