@@ -69,6 +69,8 @@ export interface AppConfigV1Gallery {
   selectedFilePath?: string;
   /** Last selected gallery file per normalized folder path. */
   selectedFilesByLocation?: Record<string, string>;
+  /** Last visited subfolder for each favorite root, keyed by the exact favorite path. */
+  lastUsedFoldersByFavorite?: Record<string, string>;
   /** Source used to enumerate gallery files. Defaults to filesystem. */
   dataSource?: 'filesystem' | 'database';
   includeFilesRecursive?: boolean;
@@ -189,6 +191,7 @@ export const isAppConfig: (input: unknown) => input is AppConfigV1 = (() => {
     && (undefined === input.selectedLocation || 'string' === typeof input.selectedLocation)
     && (undefined === input.selectedFilePath || 'string' === typeof input.selectedFilePath)
     && (undefined === input.selectedFilesByLocation || 'object' === typeof input.selectedFilesByLocation && null !== input.selectedFilesByLocation && !Array.isArray(input.selectedFilesByLocation) && Object.values(input.selectedFilesByLocation).every((elem: any) => 'string' === typeof elem))
+    && (undefined === input.lastUsedFoldersByFavorite || 'object' === typeof input.lastUsedFoldersByFavorite && null !== input.lastUsedFoldersByFavorite && !Array.isArray(input.lastUsedFoldersByFavorite) && Object.values(input.lastUsedFoldersByFavorite).every((elem: any) => 'string' === typeof elem))
     && (undefined === input.dataSource || 'filesystem' === input.dataSource || 'database' === input.dataSource)
     && (undefined === input.includeFilesRecursive || 'boolean' === typeof input.includeFilesRecursive)
     && (undefined === input.includeUnsupportedFiles || 'boolean' === typeof input.includeUnsupportedFiles);
