@@ -848,7 +848,7 @@ export class SettingsPanelComponent {
       this.cacheCheckError.set(error instanceof Error ? error.message : String(error));
       this.cacheCheckState.set('error');
     } finally {
-      if (requestId === this.cacheCheckRequestId) this.databaseScanActive.set(false);
+      this.databaseScanActive.set(false);
     }
   };
 
