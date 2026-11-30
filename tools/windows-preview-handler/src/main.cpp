@@ -42,8 +42,25 @@ bool CreateAssociatedPreviewHandler(const std::wstring& path, IPreviewHandler** 
     // key. Explorer considers these association locations when resolving a
     // preview handler, so check all of them before reporting no handler.
     std::vector<std::wstring> associationKeys;
+
+    // Prefer the ProgID selected by Windows Explorer's per-user UserChoice
+    // association. AssocQueryString can otherwise return a machine default
+    // that differs from the association Explorer is actually using.
+    const std::wstring userChoicePath =
+        L"Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\FileExts\\" +
+        extension + L"\\UserChoice";
+    wchar_t userProgId[256]{};
+    DWORD userProgIdBytes = sizeof(userProgId);
+    if (RegGetValueW(HKEY_CURRENT_USER, userChoicePath.c_str(), L"ProgId",
+        RRF_RT_REG_SZ, nullptr, userProgId, &userProgIdBytes) == ERROR_SUCCESS &&
+        userProgId[0] != L'\\0') {
+        associationKeys.emplace_back(userProgId);
+        associationKeys.emplace_back(std::wstring(userProgId) + L"\\" + extension);
+    }
+
     if (SUCCEEDED(associationResult) && progId[0] != L'\\0') {
         associationKeys.emplace_back(progId);
+        associationKeys.emplace_back(std::wstring(progId) + L"\\" + extension);
     }
     associationKeys.emplace_back(L"SystemFileAssociations\\" + extension);
     associationKeys.push_back(extension);
