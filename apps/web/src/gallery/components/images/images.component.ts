@@ -125,6 +125,7 @@ export class ImagesComponent {
   private readonly fileSystem = inject(FileSystem);
   private readonly cacheManager = inject(CacheManager);
   private readonly exif = inject(ExifService);
+  readonly databaseScanState = this.exif.databaseScanState;
   private readonly galleryCacheBuild = inject(GalleryCacheBuild);
   private readonly galleryState = inject(GalleryState);
   private readonly configuration = inject(Configuration);
