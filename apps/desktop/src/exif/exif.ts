@@ -3,7 +3,7 @@ import { ExifTool } from 'exiftool-vendored';
 import { open, readdir, stat } from 'node:fs/promises';
 import { setImmediate as yieldToEventLoop } from 'node:timers/promises';
 import { basename, dirname, extname, isAbsolute, join, relative, resolve } from 'node:path';
-import { ApiResponse, ExifTags, FixPhotoLocationsResult, MissingPhotoRecordsScanResult, formatOsDateTime } from 'internal-api';
+import { ApiResponse, ExifTags, FixPhotoLocationsResult, MissingPhotoRecordsScanResult, supportedFileExtensions, formatOsDateTime } from 'internal-api';
 import { Injector } from '../injector/injector';
 import { IpcHandler } from '../app/decorators/ipc-handler';
 
@@ -199,6 +199,7 @@ export class Exif {
                 }
                 continue;
               }
+              if (!supportedFileExtensions.includes(extname(name).slice(1).toLowerCase())) continue;
               if (!Number.isSafeInteger(nativeEntry.length) || nativeEntry.length < 0
                 || !Number.isFinite(nativeEntry.mtimeMs) || nativeEntry.mtimeMs < 0) {
                 rootErrors++;
@@ -221,7 +222,8 @@ export class Exif {
               }
               continue;
             }
-            if (!dirent.isFile()) continue;
+            if (!dirent.isFile()
+              || !supportedFileExtensions.includes(extname(name).slice(1).toLowerCase())) continue;
             try {
               const filePath = join(directory, name);
               const metadata = await stat(filePath);
