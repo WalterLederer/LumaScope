@@ -370,8 +370,9 @@ export class Exif {
               ['altitude_m', gps.altitudeM],
               ['gps_timestamp', fileTimestamp],
               ['direction_deg', gps.directionDeg],
-              ['width', gps.width !== null && gps.width > 0 ? Math.round(gps.width) : null],
-              ['height', gps.height !== null && gps.height > 0 ? Math.round(gps.height) : null],
+              ...(gps.width !== null && gps.width > 0 && gps.height !== null && gps.height > 0
+                ? [['width', Math.round(gps.width)] as [string, number], ['height', Math.round(gps.height)] as [string, number]]
+                : []),
               ['metadata_checked', 1]
             ];
             const fieldsToUpdate = expectedFields
