@@ -3239,6 +3239,64 @@ export class CacheManager {
       });
   };
 
+  /**
+   * Persist scan metadata in one short SQLite transaction. The scanner verifies
+   * the file fingerprint around EXIF reading and reconciliation has created the row.
+   */
+  readonly updatePhotoMetadataForScanBatch = (
+    updates: Array<{ path: string; modifiedAt: number; gps: Awaited<ReturnType<Exif['readPhotoMetadata']>> }>
+  ): void => {
+    if (!updates.length) return;
+    const db = this.databaseForPath(updates[0].path);
+    const statement = db.prepare(`UPDATE photos SET
+      metadata_checked = 1,
+      location_name_id = CASE WHEN :hasCoordinates = 0 OR latitude IS NOT :latitude OR longitude IS NOT :longitude THEN NULL ELSE location_name_id END,
+      location_lookup_error = CASE WHEN :hasCoordinates = 0 OR latitude IS NOT :latitude OR longitude IS NOT :longitude THEN NULL ELSE location_lookup_error END,
+      location_lookup_attempted_at = CASE WHEN :hasCoordinates = 0 OR latitude IS NOT :latitude OR longitude IS NOT :longitude THEN NULL ELSE location_lookup_attempted_at END,
+      latitude = :latitude, longitude = :longitude,
+      altitude_m = :altitude, gps_timestamp = :gpsTimestamp,
+      direction_deg = :direction, coordinate_source_id = :sourceId,
+      gps_manually_corrected = :gpsManuallyCorrected,
+      gps_manual_corrected_at = CASE
+        WHEN :gpsManuallyCorrected = 0 THEN NULL
+        WHEN gps_manually_corrected = 1 AND gps_manual_corrected_at IS NOT NULL THEN gps_manual_corrected_at
+        ELSE :gpsManualCorrectedAt
+      END,
+      width = COALESCE(width, :width),
+      height = COALESCE(height, :height)
+      WHERE path_id = (SELECT id FROM paths WHERE relative_folder_path = :folder COLLATE NOCASE)
+        AND file_name = :file COLLATE NOCASE`);
+    db.exec('BEGIN IMMEDIATE;');
+    try {
+      for (const update of updates) {
+        const gps = update.gps;
+        if (!gps.gpsMetadataRead) continue;
+        const hasCoordinates = gps.latitude !== null && gps.longitude !== null;
+        const folder = this.toRelativeFolderPath(dirname(update.path), this.databaseKeyForPath(update.path));
+        if (folder === null) throw new Error(`Photo path is outside its cache database drive: ${update.path}`);
+        statement.run({
+          hasCoordinates: hasCoordinates ? 1 : 0,
+          latitude: hasCoordinates ? gps.latitude : null,
+          longitude: hasCoordinates ? gps.longitude : null,
+          altitude: gps.altitudeM,
+          gpsTimestamp: gps.gpsTimestamp ?? Math.floor(update.modifiedAt / 1000),
+          direction: gps.directionDeg,
+          sourceId: hasCoordinates ? gps.coordinateSourceId : null,
+          gpsManuallyCorrected: gps.gpsManuallyCorrected && hasCoordinates ? 1 : 0,
+          gpsManualCorrectedAt: Math.floor(Date.now() / 1000),
+          width: gps.width !== null && gps.width > 0 ? Math.round(gps.width) : null,
+          height: gps.height !== null && gps.height > 0 ? Math.round(gps.height) : null,
+          folder,
+          file: basename(update.path)
+        });
+      }
+      db.exec('COMMIT;');
+    } catch (error) {
+      try { db.exec('ROLLBACK;'); } catch { /* Preserve the original database error. */ }
+      throw error;
+    }
+  };
+
   readonly updatePhotoGpsTimestamp = async (sourceName: string, timestamp: number): Promise<void> => {
     if (!Number.isFinite(timestamp) || timestamp <= 0) throw new Error('A valid photo timestamp is required.');
     const db = this.databaseForPath(sourceName);
