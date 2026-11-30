@@ -44,7 +44,7 @@ void LogResult(const char* stage, HRESULT result) {
 
 void LogWindowState(const char* stage) {
     if (!g_window) {
-        fprintf(stderr, "[WindowsPreview] %s: preview HWND is null.\\n", stage);
+        fprintf(stderr, "[WindowsPreview] %s: preview HWND is null.\n", stage);
         return;
     }
     RECT client{};
@@ -53,7 +53,7 @@ void LogWindowState(const char* stage) {
     GetWindowRect(g_window, &screen);
     HWND parent = GetParent(g_window);
     fprintf(stderr,
-        "[WindowsPreview] %s: hwnd=%p parent=%p visible=%d client=%ldx%ld screen=(%ld,%ld)-(%ld,%ld)\\n",
+        "[WindowsPreview] %s: hwnd=%p parent=%p visible=%d client=%ldx%ld screen=(%ld,%ld)-(%ld,%ld)\n",
         stage, static_cast<void*>(g_window), static_cast<void*>(parent),
         IsWindowVisible(g_window) ? 1 : 0,
         static_cast<long>(client.right - client.left),
@@ -238,11 +238,11 @@ bool OpenPreview(const std::wstring& path) {
 
 void ApplyBounds(int x, int y, int width, int height) {
     if (!g_window) return;
-    fprintf(stderr, "[WindowsPreview] Resize request: x=%d y=%d width=%d height=%d\\n", x, y, width, height);
+    fprintf(stderr, "[WindowsPreview] Resize request: x=%d y=%d width=%d height=%d\n", x, y, width, height);
     SetLastError(ERROR_SUCCESS);
     const BOOL positioned = SetWindowPos(g_window, HWND_TOP, x, y, std::max(0, width), std::max(0, height),
         SWP_NOACTIVATE);
-    fprintf(stderr, "[WindowsPreview] SetWindowPos: success=%d lastError=%lu\\n",
+    fprintf(stderr, "[WindowsPreview] SetWindowPos: success=%d lastError=%lu\n",
         positioned ? 1 : 0, static_cast<unsigned long>(GetLastError()));
     LogWindowState("After resize");
     if (g_handler) {
