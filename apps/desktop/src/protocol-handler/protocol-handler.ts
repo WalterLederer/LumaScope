@@ -387,19 +387,17 @@ const thumb = async (params: URLSearchParams, signal?: AbortSignal): Promise<Glo
       if (cacheEntry && typeof cacheEntry['target_path'] === 'string') {
         try {
           const sourceStats = statSync(fileName);
-          const targetStats = statSync(cacheEntry['target_path']);
-          cached = targetStats.isFile()
-            && cacheEntry['source_size'] === sourceStats.size
-            && cacheEntry['updated_at'] === sourceStats.mtimeMs;
-          if (!cached) {
-            missReason = !targetStats.isFile()
-              ? 'sidecar_file_missing'
-              : cacheEntry['source_size'] !== sourceStats.size || cacheEntry['updated_at'] !== sourceStats.mtimeMs
-                ? 'source_file_changed'
-                : 'cache_file_invalid';
+          if (cacheEntry['source_size'] !== sourceStats.size || cacheEntry['updated_at'] !== sourceStats.mtimeMs) {
+            missReason = 'source_file_changed';
+          } else if (!existsSync(cacheEntry['target_path'])) {
+            missReason = 'sidecar_file_missing';
+          } else {
+            const targetStats = statSync(cacheEntry['target_path']);
+            cached = targetStats.isFile();
+            if (!cached) missReason = 'sidecar_file_invalid';
           }
         } catch {
-          missReason = 'source_or_sidecar_stat_failed';
+          missReason = existsSync(fileName) ? 'source_or_sidecar_stat_failed' : 'source_file_missing';
           cached = false;
         }
       } else {
