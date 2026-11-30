@@ -149,6 +149,7 @@ export interface FixPhotoLocationsProgress {
 
 export interface MissingPhotoRecordsScanResult {
   dryRun: boolean;
+  recursive: boolean;
   scannedFiles: number;
   alreadyInDatabase: number;
   missingRecords: number;
