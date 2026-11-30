@@ -170,7 +170,7 @@ export interface DesktopExif {
   readonly read: (path: string) => Promise<ApiResponse<ExifTags>>;
   readonly writeGpsPosition: (path: string, latitude: number, longitude: number) => Promise<ApiResponse<undefined>>;
   readonly refreshGpsMetadata: (path: string) => Promise<ApiResponse<{ latitude: number | null; longitude: number | null }>>;
-  readonly scanMissingPhotoRecords: (roots: string[], dryRun: boolean) => Promise<ApiResponse<MissingPhotoRecordsScanResult>>;
+  readonly scanMissingPhotoRecords: (roots: string[], dryRun: boolean, recursive: boolean) => Promise<ApiResponse<MissingPhotoRecordsScanResult>>;
   readonly removeGpsMetadata: (path: string) => Promise<ApiResponse<undefined>>;
   readonly fixFolderLocations: (folder: string, checkOnly: boolean, maxDifferenceSeconds: number, operationId: string, databaseKeys?: string[]) => Promise<ApiResponse<FixPhotoLocationsResult>>;
   readonly cancelFixFolderLocations: (operationId: string) => void;
