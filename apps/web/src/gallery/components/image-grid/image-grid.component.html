@@ -158,6 +158,15 @@
             <span class="gallery-preview-message">Checking whether the file still exists…</span>
           } @else if (dataSource() === 'database' && selectedFileExists() === false) {
             <span class="gallery-preview-message" role="alert">{{ selectedFileError() }}</span>
+          } @else if (isTextPreviewFile()) {
+            @if (textPreviewLoading()) {
+              <span class="gallery-preview-message">Loading text…</span>
+            } @else if (textPreviewError()) {
+              <span class="gallery-preview-message" role="alert">{{ textPreviewError() }}</span>
+            } @else {
+              <textarea class="gallery-preview-text" [value]="textPreviewContent()" readonly
+                        spellcheck="false" aria-label="Text file preview"></textarea>
+            }
           } @else if (isInternalPreviewFile()) {
             <img class="gallery-preview-image" [src]="selectedPreviewUrl()" [alt]="previewFile.name"
                  (error)="onInternalPreviewError()" />
