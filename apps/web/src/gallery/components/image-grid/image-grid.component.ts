@@ -487,7 +487,16 @@ export class ImageGridComponent {
       const visibilityActive = this.selectionVisibilityActive();
       const files = this.images() ?? [];
       const viewport = this.scrollBox()?.nativeElement;
-      if (!visibilityActive || !location || !selectedPath || !viewport || files.length === 0) return;
+      if (!visibilityActive) {
+        // Browse remains mounted while another Image tab is active. Its
+        // selection can change during that time, and the saved scroll position
+        // may no longer show the current row. Force a fresh visibility check
+        // whenever Browse becomes active again, even if the selected path is
+        // identical to the last path that was restored.
+        this.lastSelectionRestoreKey = null;
+        return;
+      }
+      if (!location || !selectedPath || !viewport || files.length === 0) return;
 
       const restoreKey = JSON.stringify([location, selectedPath, mode, visibilityActive]);
       if (this.userScrolledSelectionScope !== null && this.userScrolledSelectionScope !== restoreKey) {
@@ -511,7 +520,8 @@ export class ImageGridComponent {
           this.pendingSelectionWindowKey = restoreKey;
           void this.galleryState.getGalleryFilePosition(selectedPath).then(position => {
             if (this.pendingSelectionWindowKey === restoreKey) this.pendingSelectionWindowKey = null;
-            if (this.selectedLocation() !== location
+            if (!this.selectionVisibilityActive()
+              || this.selectedLocation() !== location
               || this.selectedImagePath() !== selectedPath
               || this.viewMode() !== mode
               || this.userScrolledSelectionScope === restoreKey
