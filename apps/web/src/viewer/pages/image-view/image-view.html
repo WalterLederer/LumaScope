@@ -263,7 +263,7 @@
             <button type="button" class="status-icon-button" (click)="resetZoom()" title="Reset zoom / fit to window" aria-label="Reset zoom">⟲</button>
             <button type="button" class="status-icon-button" (click)="zoomOut()" title="Zoom out" aria-label="Zoom out">−</button>
             <button type="button" class="status-icon-button" (click)="zoomIn()" title="Zoom in" aria-label="Zoom in">+</button>
-            <div class="viewer-zoom-slider"><ui-slider class="zoom-purpose-slider image-enhanced-slider" [formControl]="zoomSlider" [min]="zoomConfig.min" [max]="zoomConfig.max"/></div>
+            <div class="viewer-zoom-slider" title="Hold Ctrl and scroll the mouse wheel to zoom the image"><ui-slider class="zoom-purpose-slider image-enhanced-slider" [formControl]="zoomSlider" [min]="zoomConfig.min" [max]="zoomConfig.max"/></div>
             <span class="zoom-factor-readout">{{ getZoomFactor(currentImageLocation).toFixed(2) }}×</span>
           </div>
         }
@@ -845,7 +845,7 @@
             <button type="button" class="status-icon-button" (click)="zoomOut()" title="Zoom out (−)" aria-label="Zoom out">−</button>
             <button type="button" class="status-icon-button" (click)="zoomIn()" title="Zoom in (+)" aria-label="Zoom in">+</button>
             <span class="status-slider-label">Zoom</span>
-            <div class="status-zoom-slider"><ui-slider class="zoom-purpose-slider" [formControl]="zoomSlider" [min]="zoomConfig.min" [max]="zoomConfig.max"/></div>
+            <div class="status-zoom-slider" title="Hold Ctrl and scroll the mouse wheel to zoom the image"><ui-slider class="zoom-purpose-slider" [formControl]="zoomSlider" [min]="zoomConfig.min" [max]="zoomConfig.max"/></div>
             <span class="zoom-factor-readout">{{ getZoomFactor(currentImageLocation).toFixed(2) }}×</span>
           </div>
         }
