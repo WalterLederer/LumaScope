@@ -329,8 +329,10 @@ export class Exif {
             break;
           }
           const file = filesByPath.get(path.toLocaleLowerCase());
-          if (!file) sendMetadataProgressIfDue(path, root);
-              continue;
+          if (!file) {
+            sendMetadataProgressIfDue(path, root);
+            continue;
+          }
           const extension = extname(path).slice(1).toLowerCase();
           result.metadataRecordsChecked++;
           if (result.metadataRecordsChecked % 1000 === 0) {
@@ -381,8 +383,7 @@ export class Exif {
               timestampMismatchDetails.push(`Database gps_timestamp differs from selected file timestamp by ${databaseTimestampDifference.toFixed(1)} s`);
             }
             for (const candidate of gps.gpsTimestampCandidates) {
-              if (candidate.timestamp === null || fileTimestamp === null) sendMetadataProgressIfDue(path, root);
-              continue;
+              if (candidate.timestamp === null || fileTimestamp === null) continue;
               const difference = Math.abs(candidate.timestamp - fileTimestamp);
               if (difference > 1) {
                 timestampMismatchDetails.push(`${candidate.tag} differs from selected timestamp by ${difference.toFixed(1)} s`);
