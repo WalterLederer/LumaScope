@@ -9,6 +9,8 @@ import { IpcHandler } from '../app/decorators/ipc-handler';
 
 
 
+type NodeDirectoryEntry = import('node:fs').Dirent<string>;
+
 type FastDirectoryEntry = {
   name: string;
   parentPath: string;
@@ -156,7 +158,7 @@ export class Exif {
         while (pendingDirectories.length > 0) {
           const directory = pendingDirectories.pop()!;
           let nativeEntries = false;
-          let entries: Iterable<FastDirectoryEntry> | Awaited<ReturnType<typeof readdir>>;
+          let entries: Iterable<FastDirectoryEntry | NodeDirectoryEntry>;
           if (nativeReadDirectory) {
             try {
               entries = await nativeReadDirectory(directory, false);
@@ -182,7 +184,7 @@ export class Exif {
           }
 
           const childDirectories: string[] = [];
-          for (const entry of entries as Iterable<FastDirectoryEntry | import('node:fs').Dirent>) {
+          for (const entry of entries) {
             entriesProcessed++;
             if (entriesProcessed % 10000 === 0) {
               console.info('[Exif] Database consistency scan progress:', {
