@@ -552,6 +552,14 @@ ALTER TABLE photos ADD COLUMN metadata_checked INTEGER NOT NULL DEFAULT 0
 CREATE INDEX IF NOT EXISTS idx_photos_metadata_checked
   ON photos(metadata_checked, path_id);
 `
+  },
+  {
+    name: 'recheckPhotoMetadataForDimensionsV29',
+    query: `
+-- Revisit existing records once so the consistency scan can also populate
+-- dimensions and the combined EXIF GPSDateStamp / GPSTimeStamp value.
+UPDATE photos SET metadata_checked = 0;
+`
   }
 
 ];
