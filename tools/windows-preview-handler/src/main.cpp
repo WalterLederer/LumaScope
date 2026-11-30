@@ -18,6 +18,7 @@ constexpr wchar_t kPreviewHandlerKey[] = L"\\shellex\\{8895b1c6-b41f-4c1c-a562-0
 
 HWND g_window = nullptr;
 IPreviewHandler* g_handler = nullptr;
+IStream* g_previewStream = nullptr;
 std::mutex g_commandMutex;
 std::vector<std::wstring> g_commands;
 std::atomic_bool g_stopping{false};
@@ -273,6 +274,11 @@ void ReleasePreview() {
         g_handler->Release();
         g_handler = nullptr;
     }
+    // IInitializeWithStream requires the stream to remain alive until Unload.
+    if (g_previewStream) {
+        g_previewStream->Release();
+        g_previewStream = nullptr;
+    }
     if (g_window) ShowWindow(g_window, SW_HIDE);
 }
 
@@ -345,7 +351,14 @@ bool OpenPreviewWithContext(const std::wstring& path, DWORD serverContext, bool*
             if (SUCCEEDED(streamResult) && stream) {
                 result = initializeWithStream->Initialize(stream, STGM_READ);
                 LogResult("IInitializeWithStream::Initialize", result);
-                stream->Release();
+                if (SUCCEEDED(result)) {
+                    // Keep the stream alive for the entire preview lifetime.
+                    // Several handlers defer reading/rendering until after Initialize.
+                    g_previewStream = stream;
+                    fprintf(stderr, "[WindowsPreview] Keeping initialization stream open until Unload.\\n");
+                } else {
+                    stream->Release();
+                }
             } else {
                 result = streamResult;
             }
@@ -394,6 +407,10 @@ bool OpenPreviewWithContext(const std::wstring& path, DWORD serverContext, bool*
         LogResult("Preview initialization failed", result);
         handler->Unload();
         handler->Release();
+        if (g_previewStream) {
+            g_previewStream->Release();
+            g_previewStream = nullptr;
+        }
         ShowWindow(g_window, SW_HIDE);
         return false;
     }
