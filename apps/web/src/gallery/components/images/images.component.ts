@@ -126,6 +126,12 @@ export class ImagesComponent {
   private readonly cacheManager = inject(CacheManager);
   private readonly exif = inject(ExifService);
   readonly databaseScanState = this.exif.databaseScanState;
+  readonly databaseScanRelevant = computed(() => {
+    const scan = this.databaseScanState();
+    const folder = (this.folderPath() ?? '').trim().replace(/\\/g, '/').replace(/\/+$/, '').toLowerCase();
+    const root = scan.directory.trim().replace(/\\/g, '/').replace(/\/+$/, '').toLowerCase();
+    return scan.phase !== 'idle' && !!folder && !!root && (folder === root || folder.startsWith(root + '/'));
+  });
   private readonly galleryCacheBuild = inject(GalleryCacheBuild);
   private readonly galleryState = inject(GalleryState);
   private readonly configuration = inject(Configuration);
