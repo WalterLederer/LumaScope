@@ -98,7 +98,21 @@ import type { PDFDocumentLoadingTask, PDFDocumentProxy, RenderTask } from 'pdfjs
       transform-origin: 0% 0%;
     }
     :host ::ng-deep .pdf-page .textLayer .markedContent { display: contents; }
-    :host ::ng-deep .pdf-page .textLayer ::selection { background-color: rgba(0, 100, 255, 0.28); }
+    :host ::ng-deep .pdf-page .textLayer .endOfContent {
+      display: block;
+      position: absolute;
+      inset: 100% 0 0;
+      z-index: 0;
+      cursor: default;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    :host ::ng-deep .pdf-page .textLayer.selecting .endOfContent { top: 0; }
+    :host ::ng-deep .pdf-page .textLayer ::selection {
+      background: rgba(0, 0, 255, 0.25);
+      color: transparent;
+    }
+    :host ::ng-deep .pdf-page .textLayer br::selection { background: transparent; }
   `]
 })
 export class PdfPreviewComponent {
@@ -123,6 +137,9 @@ export class PdfPreviewComponent {
   private readonly renderTasks = new Map<number, RenderTask>();
   private readonly pendingPages = new Map<number, number>();
   private readonly renderedPages = new Set<number>();
+  private readonly textLayerEndDivs = new Map<HTMLDivElement, HTMLDivElement>();
+  private selectionListenersBound = false;
+  private pointerSelecting = false;
   private renderGeneration = 0;
   private renderRequestId = 0;
 
@@ -307,6 +324,7 @@ export class PdfPreviewComponent {
         viewport
       });
       await textLayer.render();
+      this.bindTextLayerSelection(textLayerDiv);
 
       if (generation === this.renderGeneration && this.renderTasks.get(pageNumber) === task) {
         this.renderTasks.delete(pageNumber);
@@ -321,7 +339,51 @@ export class PdfPreviewComponent {
     }
   };
 
+  private readonly bindTextLayerSelection = (textLayer: HTMLDivElement): void => {
+    const endOfContent = textLayer.ownerDocument.createElement('div');
+    endOfContent.className = 'endOfContent';
+    textLayer.append(endOfContent);
+    this.textLayerEndDivs.set(textLayer, endOfContent);
+
+    textLayer.addEventListener('mousedown', () => textLayer.classList.add('selecting'));
+    if (this.selectionListenersBound) return;
+    this.selectionListenersBound = true;
+
+    const resetSelection = (): void => {
+      this.pointerSelecting = false;
+      for (const [layer] of this.textLayerEndDivs) layer.classList.remove('selecting');
+    };
+    const doc = textLayer.ownerDocument;
+    doc.addEventListener('pointerdown', () => { this.pointerSelecting = true; });
+    doc.addEventListener('pointerup', resetSelection);
+    doc.defaultView?.addEventListener('blur', resetSelection);
+    doc.addEventListener('keyup', () => {
+      if (!this.pointerSelecting) resetSelection();
+    });
+    doc.addEventListener('selectionchange', () => {
+      const selection = doc.getSelection();
+      if (!selection || selection.rangeCount === 0) {
+        resetSelection();
+        return;
+      }
+      const activeLayers = new Set<HTMLDivElement>();
+      for (let index = 0; index < selection.rangeCount; index++) {
+        const range = selection.getRangeAt(index);
+        if (range.collapsed && !this.pointerSelecting) continue;
+        for (const layer of this.textLayerEndDivs.keys()) {
+          if (!activeLayers.has(layer) && range.intersectsNode(layer)) activeLayers.add(layer);
+        }
+      }
+      for (const layer of this.textLayerEndDivs.keys()) {
+        if (activeLayers.has(layer)) layer.classList.add('selecting');
+        else layer.classList.remove('selecting');
+      }
+    });
+  };
+
   private readonly releasePage = (host: HTMLDivElement, pageNumber: number): void => {
+    const textLayer = host.querySelector<HTMLDivElement>('.textLayer');
+    if (textLayer) this.textLayerEndDivs.delete(textLayer);
     this.renderTasks.get(pageNumber)?.cancel();
     this.renderTasks.delete(pageNumber);
     this.pendingPages.delete(pageNumber);
