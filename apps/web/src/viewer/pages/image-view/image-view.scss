@@ -1551,9 +1551,9 @@
   min-width: 80px;
   max-width: 560px;
   align-items: center;
-  gap: 4px;
-  padding-inline: 4px;
-  margin-inline: 10px;
+  gap: 6px;
+  padding-inline: 0;
+  margin-inline: 0;
 }
 :host .image-status-bar .status-position-slider ui-slider {
   width: 100%;
