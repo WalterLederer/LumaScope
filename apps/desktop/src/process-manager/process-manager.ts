@@ -127,22 +127,30 @@ export class ProcessManager {
       await this.ensureWindowsPreviewHost();
       return new Promise<boolean>((resolve, reject) => {
         this.writeWindowsPreviewCommand(`RESIZE\t${nativeBounds.x},${nativeBounds.y},${nativeBounds.width},${nativeBounds.height}`);
-      const timeout = setTimeout(() => {
-        this.windowsPreviewResponse = null;
-        reject(new Error('The Windows preview handler did not respond within 10 seconds.'));
-      }, 10000);
-      this.windowsPreviewResponse = available => {
-        clearTimeout(timeout);
-        this.windowsPreviewResponse = null;
-        resolve(available);
-      };
-      try {
-        this.writeWindowsPreviewCommand(`PREVIEW\t${filePath}`);
-      } catch (error) {
-        clearTimeout(timeout);
-        this.windowsPreviewResponse = null;
-        reject(error);
-      }
+        const timeout = setTimeout(() => {
+          this.windowsPreviewResponse = null;
+          const child = this.windowsPreviewProcess;
+          if (child) {
+            this.windowsPreviewProcess = null;
+            this.windowsPreviewLines?.close();
+            this.windowsPreviewLines = null;
+            this.windowsPreviewReady = null;
+            child.kill();
+          }
+          reject(new Error('The Windows preview handler did not respond within 10 seconds.'));
+        }, 10000);
+        this.windowsPreviewResponse = available => {
+          clearTimeout(timeout);
+          this.windowsPreviewResponse = null;
+          resolve(available);
+        };
+        try {
+          this.writeWindowsPreviewCommand(`PREVIEW\t${filePath}`);
+        } catch (error) {
+          clearTimeout(timeout);
+          this.windowsPreviewResponse = null;
+          reject(error);
+        }
       });
     });
     this.windowsPreviewRequestQueue = request.then(() => undefined, () => undefined);
