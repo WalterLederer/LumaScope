@@ -156,6 +156,9 @@ export class Exif {
       let nativeDirectories = 0;
       let fallbackDirectories = 0;
       let totalFilesEnumerated = 0;
+      let filesChecked = 0;
+      let lastFilesCheckedProgress = 0;
+      const scanStartedAt = Date.now();
       let totalIssues = 0;
       let timestampMismatchCount = 0;
       const fieldUpdateCounts: Record<string, number> = {};
@@ -172,6 +175,9 @@ export class Exif {
             processed,
             filesFound: totalFilesEnumerated,
             metadataChecked: result.metadataRecordsChecked,
+            filesChecked,
+            completionPercent: totalFilesEnumerated > 0 ? Math.min(100, filesChecked / totalFilesEnumerated * 100) : 0,
+            elapsedMs: Date.now() - scanStartedAt,
             currentPath,
             root,
             totalIssues,
@@ -322,11 +328,20 @@ export class Exif {
         if (!dryRun) result.createdRecords += sync.added;
 
         const filesByPath = new Map(files.map(file => [file.path.toLocaleLowerCase(), file]));
+        // Files not listed in metadataPaths have already been checked and do not
+        // require an EXIF/XMP read. Count them as completed audit work as well.
+        filesChecked += Math.max(0, files.length - sync.metadataPaths.length);
         sendScanProgress('metadata', result.metadataRecordsChecked, sync.metadataPaths[0] ?? null, root);
         for (const path of sync.metadataPaths) {
           if (this.missingPhotoRecordsScanCancelled) {
             result.cancelled = true;
             break;
+          }
+          filesChecked++;
+          if (filesChecked - lastFilesCheckedProgress >= 1000) {
+            lastFilesCheckedProgress = filesChecked;
+            sendScanProgress('metadata', filesChecked, path, root);
+            await yieldToEventLoop();
           }
           const file = filesByPath.get(path.toLocaleLowerCase());
           if (!file) {
@@ -487,6 +502,7 @@ export class Exif {
       }
 
       result.cancelled ||= this.missingPhotoRecordsScanCancelled;
+      filesChecked = Math.min(filesChecked, totalFilesEnumerated);
       sendScanProgress('metadata', result.metadataRecordsChecked, null, roots[roots.length - 1]);
       console.info('[Exif] Database consistency scan complete:', {
         ...result, nativeDirectories, fallbackDirectories
