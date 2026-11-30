@@ -99,7 +99,7 @@ export class Exif {
 
   @IpcHandler({ name: 'Exif.scanMissingPhotoRecords' })
   readonly scanMissingPhotoRecords = async (
-    _: IpcMainInvokeEvent, requestedRoots: string[], dryRun: boolean
+    _: IpcMainInvokeEvent, requestedRoots: string[], dryRun: boolean, recursive: boolean
   ): Promise<ApiResponse<MissingPhotoRecordsScanResult>> => {
     if (this.missingPhotoRecordsScanInProgress) {
       return { success: false, errorMessage: 'A database consistency scan is already running.' };
@@ -111,6 +111,7 @@ export class Exif {
         throw new Error('Provide one or more valid photo-folder roots.');
       }
       if (typeof dryRun !== 'boolean') throw new Error('The dry-run flag must be explicitly true or false.');
+      if (typeof recursive !== 'boolean') throw new Error('The recursive flag must be explicitly true or false.');
 
       const candidates = [...new Set(requestedRoots.map(root => resolve(root)))].sort((a, b) => a.length - b.length);
       const roots: string[] = [];
@@ -234,7 +235,9 @@ export class Exif {
             }
           }
 
-          for (const childDirectory of childDirectories) pendingDirectories.push(childDirectory);
+          if (recursive) {
+            for (const childDirectory of childDirectories) pendingDirectories.push(childDirectory);
+          }
         }
 
         result.scannedFiles += files.length;
@@ -248,7 +251,7 @@ export class Exif {
         }
 
         const sync = await cacheManager.synchronizePhotoRecordsFromDisk(
-          undefined as never, root, files, true, dryRun
+          undefined as never, root, files, recursive, dryRun
         );
         result.missingRecords += sync.added;
         result.alreadyInDatabase += sync.unchanged + sync.updated;
