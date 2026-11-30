@@ -40,6 +40,8 @@ export class SettingsPanelComponent {
     ).join(' · ');
   protected readonly scanIssueTimestampCandidatesTitle = (issue: MissingPhotoRecordsScanIssue): string =>
     issue.timestampCandidates.map(candidate => `${candidate.tag}: ${candidate.raw}`).join('\\n');
+  protected readonly scanFieldUpdateSummary = (counts: Record<string, number>): string =>
+    Object.entries(counts).map(([field, count]) => `${field} (${count.toLocaleString()})`).join(' · ');
   readonly cacheBuildActive = input(false);
   readonly currentFolderPath = input('');
   readonly cacheFolderPath = signal('');
