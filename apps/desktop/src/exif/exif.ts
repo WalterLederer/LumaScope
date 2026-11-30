@@ -545,7 +545,7 @@ export class Exif {
           // Android/ADB copies can replace Created/Modified times with copy time.
           // Filesystem last-modified remains the final fallback.
           let photoTimestamp = metadata.gpsTimestamp;
-          let photoTimestampSource = metadata.gpsTimestampSource;
+          let photoTimestampSource = metadata.gpsTimestampCandidates.find(candidate => candidate.timestamp === metadata.gpsTimestamp)?.tag ?? null;
           let filesystemModifiedAt: string | null = null;
           if (photoTimestamp === null) {
             const fileInfo = await stat(path);
@@ -576,8 +576,7 @@ export class Exif {
           if (photoTimestamp === null) {
             const missingTimestampDetails = {
               photo: path,
-              selectedExifTag: metadata.gpsTimestampSource,
-              selectedExifRaw: metadata.gpsTimestampRaw,
+              selectedExifTag: photoTimestampSource,
               allExifTimestampCandidates: metadata.gpsTimestampCandidates,
               filesystemModifiedAt,
               timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
@@ -595,7 +594,6 @@ export class Exif {
             timestampUtc: new Date(photoTimestamp * 1000).toISOString(),
             timestampLocal: formatOsDateTime(new Date(photoTimestamp * 1000)),
             selectedExifTag: photoTimestampSource,
-            selectedExifRaw: metadata.gpsTimestampRaw,
             filesystemModifiedAt,
             allExifTimestampCandidates: metadata.gpsTimestampCandidates,
             timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
@@ -710,8 +708,6 @@ export class Exif {
     longitude: number | null;
     altitudeM: number | null;
     gpsTimestamp: number | null;
-    gpsTimestampSource: string | null;
-    gpsTimestampRaw: string | null;
     gpsTimestampCandidates: Array<{ tag: string; raw: string; timestamp: number | null }>;
     directionDeg: number | null;
     coordinateSourceId: number | null;
@@ -727,7 +723,7 @@ export class Exif {
       captureDateTime: boolean;
     };
   }> => {
-    const empty = { latitude: null, longitude: null, altitudeM: null, gpsTimestamp: null, gpsTimestampSource: null, gpsTimestampRaw: null, gpsTimestampCandidates: [], directionDeg: null, coordinateSourceId: null, gpsManuallyCorrected: false, gpsMetadataRead: false, width: null, height: null, metadataPresence: { exifGpsCoordinates: false, xmpGpsCoordinates: false, exifGpsAltitude: false, xmpGpsAltitude: false, exifGpsDateTime: false, xmpGpsDateTime: false, exifGpsDirection: false, xmpGpsDirection: false, captureDateTime: false } };
+    const empty = { latitude: null, longitude: null, altitudeM: null, gpsTimestamp: null, gpsTimestampCandidates: [], directionDeg: null, coordinateSourceId: null, gpsManuallyCorrected: false, gpsMetadataRead: false, width: null, height: null, metadataPresence: { exifGpsCoordinates: false, xmpGpsCoordinates: false, exifGpsAltitude: false, xmpGpsAltitude: false, exifGpsDateTime: false, xmpGpsDateTime: false, exifGpsDirection: false, xmpGpsDirection: false, captureDateTime: false } };
     try {
       const tags = await this.exifTool.read(path) as unknown as Record<string, unknown>;
       const first = (...values: unknown[]) => values.find(value => value !== undefined && value !== null);
@@ -861,8 +857,6 @@ export class Exif {
         longitude: longitude !== null && longitude >= -180 && longitude <= 180 ? longitude : null,
         altitudeM,
         gpsTimestamp,
-        gpsTimestampSource: selectedTimestamp?.tag ?? null,
-        gpsTimestampRaw: selectedTimestamp?.raw ?? null,
         gpsTimestampCandidates,
         directionDeg: directionDeg !== null && directionDeg >= 0 && directionDeg < 360 ? directionDeg : null,
         gpsManuallyCorrected,
