@@ -64,6 +64,10 @@
         "to": "windows-shell-context-menu/lumascope_windows_shell_context_menu.exe"
       },
       {
+        "from": "tools/windows-preview-handler/stage/lumascope_windows_preview_handler.exe",
+        "to": "windows-preview-handler/lumascope_windows_preview_handler.exe"
+      },
+      {
         "from": "README.md",
         "to": "docs/README.md"
       },
