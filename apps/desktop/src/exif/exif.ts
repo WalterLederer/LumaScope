@@ -351,6 +351,28 @@ export class Exif {
         if (!dryRun) result.createdRecords += sync.added;
 
         const filesByPath = new Map(files.map(file => [file.path.toLocaleLowerCase(), file]));
+        const pendingMetadataUpdates: Array<{
+          path: string;
+          modifiedAt: number;
+          gps: Awaited<ReturnType<Exif['readPhotoMetadata']>>;
+        }> = [];
+        const flushMetadataUpdates = (): void => {
+          if (!pendingMetadataUpdates.length) return;
+          const batch = pendingMetadataUpdates.splice(0, pendingMetadataUpdates.length);
+          try {
+            cacheManager.updatePhotoMetadataForScanBatch(batch);
+            result.metadataRecordsUpdated += batch.length;
+            result.dimensionsFound += batch.filter(update =>
+              update.gps.width !== null && update.gps.width > 0
+              && update.gps.height !== null && update.gps.height > 0
+            ).length;
+          } catch (error) {
+            result.errors += batch.length;
+            console.error('[Exif] Could not commit photo metadata batch:', {
+              count: batch.length, error: error instanceof Error ? error.message : String(error)
+            });
+          }
+        };
         // Files not listed in metadataPaths have already been checked and do not
         // require an EXIF/XMP read. Count them as completed audit work as well.
         filesChecked += Math.max(0, files.length - sync.metadataPaths.length);
@@ -514,18 +536,17 @@ export class Exif {
             for (const key of missingMetadataKeys) if (!gps.metadataPresence[key]) result.metadataMissing[key]++;
 
             if (!dryRun && gps.gpsMetadataRead) {
-              const metadataWriteStartedAt = performance.now();
-              await cacheManager.updatePhotoMetadata(path, null, gps);
-              if (gps.width !== null && gps.width > 0 && gps.height !== null && gps.height > 0) {
-                await cacheManager.updatePhotoDimensions(undefined as never, path, Math.round(gps.width), Math.round(gps.height));
-                result.dimensionsFound++;
-              }
-              result.metadataRecordsUpdated++;
-              const metadataWriteDurationMs = performance.now() - metadataWriteStartedAt;
-              if (metadataWriteDurationMs >= 100) {
-                console.warn('[PHOTO-DB-SCAN] Slow metadata database update:', {
-                  durationMs: Number(metadataWriteDurationMs.toFixed(1)), path
-                });
+              pendingMetadataUpdates.push({ path, modifiedAt: file.modifiedAt, gps });
+              if (pendingMetadataUpdates.length >= 25) {
+                const metadataWriteStartedAt = performance.now();
+                const batchSize = pendingMetadataUpdates.length;
+                flushMetadataUpdates();
+                const metadataWriteDurationMs = performance.now() - metadataWriteStartedAt;
+                if (metadataWriteDurationMs >= 100) {
+                  console.warn('[PHOTO-DB-SCAN] Slow metadata database batch:', {
+                    durationMs: Number(metadataWriteDurationMs.toFixed(1)), files: batchSize, root
+                  });
+                }
               }
             } else if (dryRun && gps.width !== null && gps.width > 0 && gps.height !== null && gps.height > 0) {
               result.dimensionsFound++;
@@ -536,6 +557,7 @@ export class Exif {
             console.warn('[Exif] Could not refresh photo metadata:', path, error);
           }
         }
+        flushMetadataUpdates();
       }
 
       result.cancelled ||= this.missingPhotoRecordsScanCancelled;
