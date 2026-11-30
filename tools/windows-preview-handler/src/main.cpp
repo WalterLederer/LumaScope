@@ -99,6 +99,58 @@ void LogRegistryServer(const std::wstring& classIdText, const wchar_t* serverKey
     else fprintf(stderr, "[WindowsPreview] %s: registry status=%ld\n", label.c_str(), static_cast<long>(status));
 }
 
+// Sample the actually composited desktop pixels in a window's client area.
+// This helps distinguish a created-but-unpainted preview HWND from content that
+// is rendered but hidden by the host/window hierarchy.
+void LogScreenPixelSample(HWND window, const char* stage) {
+    if (!IsWindow(window)) return;
+    RECT bounds{};
+    if (!GetWindowRect(window, &bounds)) return;
+    const int width = bounds.right - bounds.left;
+    const int height = bounds.bottom - bounds.top;
+    if (width < 9 || height < 9) {
+        fprintf(stderr, "[WindowsPreview] %s: screen pixel sample skipped for %dx%d window.\\n",
+            stage, width, height);
+        return;
+    }
+
+    HDC desktop = GetDC(nullptr);
+    if (!desktop) {
+        fprintf(stderr, "[WindowsPreview] %s: GetDC(nullptr) failed.\\n", stage);
+        return;
+    }
+
+    std::vector<COLORREF> colors;
+    colors.reserve(81);
+    BYTE minR = 255, minG = 255, minB = 255;
+    BYTE maxR = 0, maxG = 0, maxB = 0;
+    unsigned int validSamples = 0;
+    for (int row = 0; row < 9; ++row) {
+        for (int column = 0; column < 9; ++column) {
+            const int x = bounds.left + ((column + 1) * width) / 10;
+            const int y = bounds.top + ((row + 1) * height) / 10;
+            const COLORREF color = GetPixel(desktop, x, y);
+            if (color == CLR_INVALID) continue;
+            ++validSamples;
+            if (std::find(colors.begin(), colors.end(), color) == colors.end()) {
+                colors.push_back(color);
+            }
+            minR = (std::min)(minR, GetRValue(color));
+            minG = (std::min)(minG, GetGValue(color));
+            minB = (std::min)(minB, GetBValue(color));
+            maxR = (std::max)(maxR, GetRValue(color));
+            maxG = (std::max)(maxG, GetGValue(color));
+            maxB = (std::max)(maxB, GetBValue(color));
+        }
+    }
+    ReleaseDC(nullptr, desktop);
+    fprintf(stderr,
+        "[WindowsPreview] %s: screen pixel sample valid=%u uniqueColors=%zu RGB-range=(%u,%u,%u)-(%u,%u,%u)\\n",
+        stage, validSamples, colors.size(),
+        static_cast<unsigned int>(minR), static_cast<unsigned int>(minG), static_cast<unsigned int>(minB),
+        static_cast<unsigned int>(maxR), static_cast<unsigned int>(maxG), static_cast<unsigned int>(maxB));
+}
+
 struct PreviewChildWindowDiagnostics {
     unsigned int count = 0;
 };
@@ -129,6 +181,7 @@ BOOL CALLBACK LogPreviewChildWindow(HWND child, LPARAM parameter) {
         static_cast<long>(bounds.bottom),
         static_cast<unsigned long long>(style),
         static_cast<unsigned long long>(extendedStyle));
+    LogScreenPixelSample(child, "Child window screen content");
     return TRUE;
 }
 
@@ -448,6 +501,7 @@ bool OpenPreviewWithContext(const std::wstring& path, DWORD serverContext, bool*
         result = handler->DoPreview();
         LogResult("IPreviewHandler::DoPreview", result);
         LogWindowState("After DoPreview");
+        LogScreenPixelSample(g_window, "Host window screen content after DoPreview");
         LogPreviewChildWindows("After DoPreview");
 
         // Some handlers (notably Adobe's PDF handler) create their child
@@ -461,6 +515,7 @@ bool OpenPreviewWithContext(const std::wstring& path, DWORD serverContext, bool*
             LogResult("IPreviewHandler::SetRect after DoPreview", finalRectResult);
             RedrawWindow(g_window, nullptr, nullptr,
                 RDW_INVALIDATE | RDW_ALLCHILDREN | RDW_UPDATENOW);
+            LogScreenPixelSample(g_window, "Host window screen content after final SetRect");
             LogPreviewChildWindows("After final SetRect");
         }
     }
