@@ -458,6 +458,16 @@ export class CacheManager {
     // gallery database. Resolve the status database from its folder instead
     // of requiring a global active gallery selection.
     const databaseKey = directory ? this.databaseKeyForPath(directory) : this.activeDatabaseKey;
+    // The Browse view can request its initial status before the startup folder
+    // has been propagated and before any gallery drive is active. Treat that
+    // short-lived state as an empty cache instead of rejecting the IPC call.
+    if (!databaseKey && !directory) {
+      return {
+        total: 0, resolved: 0, pending: 0, inProgress: 0, errors: 0,
+        status: 'idle', paused: isReverseGeocodingPaused(),
+        currentFilePath: null, currentDisplayName: null
+      };
+    }
     const db = directory ? this.databaseForPath(directory) : this.activeDatabase();
     const totals = db.prepare(`SELECT
         COUNT(*) AS total,
