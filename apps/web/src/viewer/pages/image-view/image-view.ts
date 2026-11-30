@@ -1246,7 +1246,8 @@ export class ImageView {
       }).catch(error => this.currentImageCacheStatus.set(`Could not read cache status: ${error instanceof Error ? error.message : String(error)}`));
     });
   };
-  protected readonly gallerySelectedFilePath = signal<string | null>(null);
+  // Browse and Image derive their selected row from the same ViewNavigator path.
+  protected readonly gallerySelectedFilePath = computed(() => this.selectedImageSignal()?.path ?? null);
   protected readonly gallerySelectionPersistenceReady = signal(false);
   private readonly gallerySelectionsByLocation = signal<Record<string, string>>({});
   private gallerySelectionRestoreLocation: string | null = null;
@@ -1264,8 +1265,10 @@ export class ImageView {
     this.gallerySelectionRestoreLocation = locationKey;
 
     const savedPath = this.gallerySelectionsByLocation()[locationKey] ?? null;
-    this.gallerySelectedFilePath.set(savedPath);
-    if (!savedPath) return;
+    if (!savedPath) {
+      this.viewNavigator.clearSelection();
+      return;
+    }
 
     let cancelled = false;
     void (async () => {
@@ -1275,6 +1278,13 @@ export class ImageView {
       ));
       if (cancelled) return;
 
+      const found = await firstValueFrom(this.viewNavigator.selectImage(savedPath).pipe(take(1)));
+      if (cancelled) return;
+      if (!found) {
+        const fallbackPath = this.galleryDiagnosticImages()[0]?.path ?? null;
+        if (fallbackPath) this.onGallerySelectedFileChanged(fallbackPath);
+        return;
+      }
       const position = await this.galleryState.getGalleryFilePosition(savedPath);
       if (cancelled) return;
       if (position > 0) {
@@ -1342,7 +1352,13 @@ export class ImageView {
     // The grid emits null while its folder is being populated. Keep the last
     // persisted path until the restored/current folder has actual rows.
     if (path === null && currentImages.length === 0) return;
-    this.gallerySelectedFilePath.set(path);
+    if (path) {
+      this.viewNavigator.selectImage(path).pipe(take(1)).subscribe(found => {
+        if (!found) console.warn('[Browse] Selected file is not present in the current folder:', path);
+      });
+    } else {
+      this.viewNavigator.clearSelection();
+    }
     if (this.gallerySelectionPersistenceReady()) {
       const location = this.gallerySelectedLocation();
       if (location) {
@@ -3521,20 +3537,9 @@ export class ImageView {
   private galleryPositionSelectionRequest = 0;
 
   protected readonly changeImagePosition = (value: number): void => {
-    if (this.activeImageSidebarTab() === 'gallery') {
-      // Browse has its own marked-row selection; changing the status slider
-      // must move that selection without opening the image in the viewer.
-      const request = ++this.galleryPositionSelectionRequest;
-      void this.galleryState.getGalleryFileAtPosition(value).then(image => {
-        if (request !== this.galleryPositionSelectionRequest || !image) return;
-        this.onGallerySelectedFileChanged(image.path);
-      }).catch(error => {
-        if (request === this.galleryPositionSelectionRequest) {
-          console.warn('[Browse] Could not select image at status-bar position:', value, error);
-        }
-      });
-      return;
-    }
+    // The status slider always changes the one shared selection. Browse derives
+    // its highlighted row from this same selected path; it never owns a second
+    // selection that can drift from the image currently being displayed.
     this.viewNavigator.selectPosition(value);
   };
 
