@@ -838,18 +838,16 @@
           </div>
         }
         <div class="status-control-group status-navigation">
-          <button type="button" class="status-icon-button" [disabled]="!(hasPrevious$ | async)" (click)="prevPhoto()" title="Previous image (←, PageUp)" aria-label="Previous image">‹</button>
-          <button type="button" class="status-icon-button" [disabled]="!(hasNext$ | async)" (click)="nextPhoto()" title="Next image (→, Space, PageDown)" aria-label="Next image">›</button>
           @let statusPosition = activeImageSidebarTab() === 'gallery' && gallerySelectedFilePath() ? gallerySelectedPosition() : (imagePosition?.position ?? 0);
           @let statusTotal = imagePosition?.total ?? 0;
-          <div class="status-position-slider lumascope-surface-box" [title]="statusPosition + ' / ' + statusTotal">
-            <span class="status-slider-label">Position</span>
+          <div class="status-position-slider lumascope-surface-box" [title]="statusPosition + ' / ' + statusTotal + ' · Previous image (←, PageUp) · Next image (→, Space, PageDown)'">
+            <span class="status-slider-label">Navigation</span>
             <ui-slider [min]="1" [max]="statusTotal || 1" [step]="1" [value]="statusPosition || 1"
                    [isDisabled]="statusTotal < 2"
                    [attr.aria-label]="'Image position ' + statusPosition + ' of ' + statusTotal"
                    (valueChange)="changeImagePosition(+$event)" />
             <span class="status-position-value">{{ statusPosition }} / {{ statusTotal }}</span>
-            <span class="status-position-tooltip">{{ statusPosition }} / {{ statusTotal }}</span>
+            <span class="status-position-tooltip">{{ statusPosition }} / {{ statusTotal }} · Previous image (←, PageUp) · Next image (→, Space, PageDown)</span>
           </div>
         </div>
         <div class="status-control-group status-right">
