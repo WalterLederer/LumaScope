@@ -350,7 +350,14 @@ export class Exif {
         result.removedRecords += sync.removed;
         if (!dryRun) result.createdRecords += sync.added;
 
-        const filesByPath = new Map(files.map(file => [file.path.toLocaleLowerCase(), file]));
+        // Build the lookup incrementally. A single Array.map + Map construction for
+        // a large photo collection can block the Electron main event loop.
+        const filesByPath = new Map<string, typeof files[number]>();
+        for (let fileIndex = 0; fileIndex < files.length; fileIndex++) {
+          const file = files[fileIndex];
+          filesByPath.set(file.path.toLocaleLowerCase(), file);
+          if ((fileIndex + 1) % 5000 === 0) await yieldToEventLoop();
+        }
         const pendingMetadataUpdates: Array<{
           path: string;
           modifiedAt: number;
