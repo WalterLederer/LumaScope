@@ -1458,6 +1458,7 @@
   opacity: .8;
 }
 :host .image-status-bar .status-file-info .status-file-date {
+  flex: 1 1 0;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
