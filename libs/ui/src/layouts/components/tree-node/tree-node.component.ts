@@ -19,6 +19,7 @@ import { TreeNode } from './tree-node.component.types';
     '[style.--level-offset]': 'offset()',
     '[class.selected]': 'isSelected()',
     '[class.group-start]': 'node().groupStart === true',
+    '[class.last-used-shortcut]': 'node().lastUsedShortcut === true',
     '(click)': 'onClick()',
     '(mouseenter)': 'hovered.emit(node())',
     '(mouseleave)': 'hovered.emit(null)',
