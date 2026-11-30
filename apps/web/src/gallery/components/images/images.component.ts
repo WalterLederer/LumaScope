@@ -961,6 +961,10 @@ export class ImagesComponent {
   }
   @HostListener('document:keydown', ['$event'])
   protected onThumbnailListKeydown(event: KeyboardEvent): void {
+    // The Gallery view remains mounted while another Image sidebar tab is active.
+    // Only let its document-level navigation handler run when Browse is visible;
+    // otherwise the ImageView keyup handler would navigate a second time.
+    if (!this.selectionVisibilityActive()) return;
     if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
     const target = event.target;
     if (target instanceof HTMLElement) {
