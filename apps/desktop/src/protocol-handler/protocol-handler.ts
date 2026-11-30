@@ -148,9 +148,7 @@ const getFullSizeDerivative = async (
 ): Promise<string | null> => {
   const extension = extname(fileName).toLowerCase();
   if (extension === '.dng') {
-    console.info('[ThumbnailCache] DNG full-size request', {
-      requestKind, cacheTag, source: basename(fileName)
-    });
+    console.info(`[ThumbnailCache] DNG fullsize request kind=${requestKind} tag=${cacheTag} file=${basename(fileName)}`);
   }
   const derivativeExtensions = new Set([ '.jxr', '.avif', '.heif', '.heic', '.exr', '.hdr', '.tif', '.tiff', '.dng', '.rw2', '.raw', '.jxl', '.png' ]);
   const convertibleExtensions = new Set([ '.jxr', '.avif', '.heif', '.heic', '.exr', '.hdr', '.tif', '.tiff', '.dng', '.rw2', '.raw', '.ohsp' ]);
