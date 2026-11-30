@@ -29,6 +29,7 @@ void ReleasePreview() {
         g_handler->Release();
         g_handler = nullptr;
     }
+    if (g_window) ShowWindow(g_window, SW_HIDE);
 }
 
 bool OpenPreview(const std::wstring& path) {
@@ -53,17 +54,19 @@ bool OpenPreview(const std::wstring& path) {
     if (FAILED(result)) {
         handler->Unload();
         handler->Release();
+        ShowWindow(g_window, SW_HIDE);
         return false;
     }
 
     g_handler = handler;
+    ShowWindow(g_window, SW_SHOWNOACTIVATE);
     return true;
 }
 
 void ApplyBounds(int x, int y, int width, int height) {
     if (!g_window) return;
     SetWindowPos(g_window, HWND_TOP, x, y, std::max(0, width), std::max(0, height),
-        SWP_NOACTIVATE | SWP_SHOWWINDOW);
+        SWP_NOACTIVATE);
     if (g_handler) {
         RECT bounds{};
         GetClientRect(g_window, &bounds);
@@ -90,6 +93,10 @@ void ProcessCommand(const std::wstring& command) {
         if (input >> x >> separator >> y >> separator >> width >> separator >> height) {
             ApplyBounds(x, y, width, height);
         }
+        return;
+    }
+    if (command == L"HIDE") {
+        ReleasePreview();
         return;
     }
     if (command == L"STOP") {
@@ -164,7 +171,7 @@ int Run(HWND parent) {
         return 11;
     }
 
-    ShowWindow(g_window, SW_SHOWNOACTIVATE);
+    ShowWindow(g_window, SW_HIDE);
     std::cout << "READY\n" << std::flush;
     std::thread reader(ReadCommands);
     MSG message{};
