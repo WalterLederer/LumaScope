@@ -29,6 +29,10 @@ export interface DesktopProcessManager {
   readonly getProcessMemoryUsage: () => Promise<ProcessMemorySnapshot>;
   readonly getAppVersion: () => Promise<string>;
   readonly getFileTypeIcon: (filePath: string) => Promise<string | null>;
+  readonly showWindowsPreview: (filePath: string, bounds: { x: number; y: number; width: number; height: number }) => Promise<boolean>;
+  readonly resizeWindowsPreview: (bounds: { x: number; y: number; width: number; height: number }) => Promise<void>;
+  readonly hideWindowsPreview: () => Promise<void>;
+  readonly stopWindowsPreview: () => Promise<void>;
   readonly getAppSettings: () => Promise<Record<string, unknown>>;
   readonly setAppSettingsSection: (section: string, values: Record<string, unknown>) => Promise<void>;
   readonly onAppSettingsChanged: (callback: (section: string, values: Record<string, unknown>) => void) => () => void;
