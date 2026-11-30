@@ -179,7 +179,7 @@
                 Timestamp mismatches: {{ databaseScanState().timestampMismatchCount.toLocaleString() }} ·
                 Fields to update:
                 {{ scanFieldUpdateSummary(databaseScanState().fieldUpdateCounts) }}
-                <span>Showing the latest {{ databaseScanState().issues.length }} records.</span>
+                <span>Displaying the latest 50 issue rows; {{ databaseScanState().totalIssues.toLocaleString() }} affected records counted.</span>
               </p>
             }
             @if (databaseScanState().issues.length) {
