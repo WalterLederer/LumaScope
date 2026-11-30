@@ -38,6 +38,7 @@ export class SettingsPanelComponent {
   readonly cacheFolderPath = signal('');
   protected readonly recursiveBuild = signal(false);
   protected readonly databaseScanActive = signal(false);
+  protected readonly databaseScanCancelRequested = signal(false);
   protected readonly cacheOutputMode = signal<'build' | 'check' | 'locations'>('build');
   protected readonly locationLookupActive = signal(false);
   protected readonly locationLookupCancelRequested = signal(false);
@@ -741,6 +742,13 @@ export class SettingsPanelComponent {
   /* Event handlers */
   protected readonly checkCache = (): Promise<void> => this.runDatabaseConsistencyScan(true);
 
+  protected readonly cancelDatabaseConsistencyScan = (): void => {
+    if (!this.databaseScanActive() || this.databaseScanCancelRequested()) return;
+    this.databaseScanCancelRequested.set(true);
+    this.cacheCheckLog.update(lines => [...lines, 'Cancellation requested. The current file operation will finish before the scan stops.']);
+    this.exifService.cancelScanMissingPhotoRecords();
+  };
+
   private readonly runDatabaseConsistencyScan = async (dryRun: boolean): Promise<void> => {
     const directory = this.cacheFolderPath().trim();
     const recursive = this.recursiveBuild();
@@ -750,6 +758,7 @@ export class SettingsPanelComponent {
     const requestId = ++this.cacheCheckRequestId;
     this.cacheOutputMode.set(dryRun ? 'check' : 'build');
     this.databaseScanActive.set(true);
+    this.databaseScanCancelRequested.set(false);
     this.cacheCheckState.set('checking');
     this.cacheCheckResult.set(null);
     this.cacheCheckError.set(null);
@@ -787,7 +796,9 @@ export class SettingsPanelComponent {
         || missingMetadataCount > 0;
       this.cacheCheckState.set(result.errors > 0 ? 'error' : dryRun && hasChanges ? 'missing' : 'complete');
       this.cacheCheckLog.set([
-        dryRun ? 'Dry run finished. No database changes were written.' : 'Database synchronization finished.',
+        result.cancelled
+          ? (dryRun ? 'Database check cancelled. No database changes were written.' : 'Database synchronization cancelled. Completed changes were retained.')
+          : dryRun ? 'Dry run finished. No database changes were written.' : 'Database synchronization finished.',
         `Scanned ${result.scannedFiles} files · ${result.imageFiles} supported images · ${result.unsupportedFiles} unsupported files.`,
         `Database: +${result.missingRecords} missing · ${result.updatedRecords} changed · −${result.removedRecords} obsolete · ${result.alreadyInDatabase} existing.`,
         `Metadata checked: ${result.metadataRecordsChecked} images · ${result.metadataRecordsUpdated} records updated.`,
@@ -813,6 +824,7 @@ export class SettingsPanelComponent {
       this.cacheCheckState.set('error');
     } finally {
       this.databaseScanActive.set(false);
+      this.databaseScanCancelRequested.set(false);
     }
   };
 
