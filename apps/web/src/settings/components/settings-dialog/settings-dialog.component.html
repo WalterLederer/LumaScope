@@ -133,57 +133,38 @@
                   type="button"
                   [class.cache-check-complete]="cacheCheckState() === 'complete'"
                   [class.cache-check-missing]="cacheCheckState() === 'missing' || cacheCheckState() === 'error'"
-                  [class.cache-check-running]="cacheCheckState() === 'checking'"
-                  [disabled]="!cacheFolderPath().trim() || cacheBuildActive() || cacheCheckState() === 'checking' || locationLookupActive() || physicalCacheVerificationLoading()"
+                  [class.cache-check-running]="databaseScanActive()"
+                  [disabled]="!cacheFolderPath().trim() || databaseScanActive() || cacheBuildActive() || locationLookupActive() || physicalCacheVerificationLoading()"
                   (click)="checkCache()">Check cache</button>
-          <button class="cache-button" type="button" [disabled]="!cacheFolderPath().trim() || cacheBuildActive() || physicalCacheVerificationLoading() || locationLookupActive() || !startCacheBuild() || (recursiveBuild() && !startRecursiveCacheBuild())" (click)="runCacheBuild()">Build cache</button>
           <button class="cache-button" type="button"
-                  [disabled]="!cacheFolderPath().trim() || cacheBuildActive() || cacheCheckState() === 'checking' || locationLookupActive() || isClearing()"
+                  [disabled]="!cacheFolderPath().trim() || databaseScanActive() || cacheBuildActive() || physicalCacheVerificationLoading() || locationLookupActive() || isClearing()"
+                  (click)="runCacheBuild()">Build cache</button>
+          <button class="cache-button" type="button"
+                  [disabled]="!cacheFolderPath().trim() || databaseScanActive() || cacheBuildActive() || locationLookupActive() || isClearing()"
                   (click)="resolveMissingLocations()">{{ locationLookupActive() ? 'Resolving locations…' : 'Resolve locations' }}</button>
+          @if (databaseScanActive()) {
+            <progress class="build-cache-progress-bar" aria-label="Database consistency scan in progress"></progress>
+            <span class="build-cache-progress">Scanning files and photo metadata…</span>
+          }
           @if (locationLookupActive()) {
             <button class="cache-button warning" type="button"
                     [disabled]="locationLookupCancelRequested()"
                     (click)="cancelLocationLookup()">{{ locationLookupCancelRequested() ? 'Cancelling…' : 'Cancel' }}</button>
           }
-          @if (cacheBuildActive()) {
-            <button class="cache-button warning" type="button" [disabled]="!cancelCacheBuild()" (click)="stopCacheBuild()">Cancel</button>
-            <progress class="build-cache-progress-bar"
-                      [value]="cacheBuildProgress().completed"
-                      [max]="cacheBuildProgress().total || 1"
-                      aria-label="Cache build progress"
-                      [attr.aria-valuetext]="cacheBuildProgress().completed + ' of ' + cacheBuildProgress().total + ' entries processed'"></progress>
-            <span class="build-cache-progress">{{ cacheBuildProgress().completed }} / {{ cacheBuildProgress().total }}</span>
-          }
-        </div>
-        <div class="build-cache-scope-stats">
-          <span>Existing cache entries in build scope</span>
-          <strong>{{ buildCacheInfo().entries }} files · {{ buildCacheInfo().bytes | byteSize }}</strong>
         </div>
         <div class="build-cache-options">
-          <label class="setting-toggle build-cache-verify">
-            <input type="checkbox" [checked]="verifyCacheFiles()" (change)="verifyCacheFilesChange.emit(($any($event.target)).checked)" />
-            <span>Verify cache files</span>
-          </label>
           <label class="setting-toggle build-cache-recursive">
             <input type="checkbox" [checked]="recursiveBuild()" (change)="recursiveBuild.set(($any($event.target)).checked)" />
             <span>Recursive build</span>
           </label>
-          <label class="setting-toggle build-cache-import-gpx">
-            <input type="checkbox" [checked]="importGpx()" (change)="importGpx.set(($any($event.target)).checked)" />
-            <span>Import GPX</span>
-          </label>
         </div>
         <div class="build-cache-current-operation">
           <textarea readonly rows="6"
-                    [value]="cacheOutputMode() === 'build' ? cacheBuildCurrentOperation() : cacheOutputMode() === 'check' ? cacheCheckOutput() : locationLookupOutput()"
-                    [placeholder]="cacheOutputMode() === 'build'
-                      ? (cacheBuildActive() ? 'Preparing cache…' : 'No cache operation running')
-                      : (cacheOutputMode() === 'check' ? (cacheCheckState() === 'checking' ? 'Checking cache files…' : 'No cache operation running') : (locationLookupActive() ? 'Resolving location names…' : 'No location lookup running'))"
+                    [value]="cacheOutputMode() === 'locations' ? locationLookupOutput() : cacheCheckOutput()"
+                    [placeholder]="cacheOutputMode() === 'locations'
+                      ? (locationLookupActive() ? 'Resolving location names…' : 'No location lookup running')
+                      : (databaseScanActive() ? 'Scanning files and photo metadata…' : 'No database scan has run yet.')"
                     aria-label="Cache check and build output"></textarea>
-        </div>
-        <div class="build-cache-log-path">
-          <span>Build log file</span>
-          <code>{{ cacheBuildLogPath() || 'Loading log path…' }}</code>
         </div>
         </div>
       </details>
