@@ -57,6 +57,7 @@ export class ImageGridComponent {
   readonly images = input.required<FileInfo[] | null>();
 
   readonly selectedImagePath = input<string | null>(null);
+  readonly selectionVisibilityActive = input(false);
 
   readonly selectedLocation = input.required<string | null>();
 
@@ -483,11 +484,12 @@ export class ImageGridComponent {
       const location = this.selectedLocation();
       const selectedPath = this.selectedImagePath();
       const mode = this.viewMode();
+      const visibilityActive = this.selectionVisibilityActive();
       const files = this.images() ?? [];
       const viewport = this.scrollBox()?.nativeElement;
-      if (!location || !selectedPath || !viewport || files.length === 0) return;
+      if (!visibilityActive || !location || !selectedPath || !viewport || files.length === 0) return;
 
-      const restoreKey = JSON.stringify([location, selectedPath, mode]);
+      const restoreKey = JSON.stringify([location, selectedPath, mode, visibilityActive]);
       if (this.userScrolledSelectionScope !== null && this.userScrolledSelectionScope !== restoreKey) {
         this.userScrolledSelectionScope = null;
       }
