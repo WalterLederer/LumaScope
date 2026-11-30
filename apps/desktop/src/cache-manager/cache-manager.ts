@@ -2776,7 +2776,7 @@ export class CacheManager {
     let updated = 0;
     let unchanged = 0;
     let removed = 0;
-    const changes: Array<{ file: { path: string; folder: string; fileName: string; size: number; modifiedAt: number } }> = [];
+    const changes: Array<{ file: { path: string; folder: string; fileName: string; size: number; modifiedAt: number }; changed?: boolean }> = [];
 
     for (const [key, file] of incoming) {
       const existing = existingByKey.get(key);
