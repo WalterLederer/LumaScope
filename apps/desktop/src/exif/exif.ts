@@ -348,7 +348,7 @@ export class Exif {
             const gps = await this.readPhotoMetadata(path, true);
             const existingRecord = await cacheManager.getPhotoDatabaseRecord(undefined as never, path);
             const fileTimestamp = gps.gpsTimestamp ?? Math.floor(file.modifiedAt / 1000);
-            const recordChange = sync.recordChanges.get(path.toLocaleLowerCase());
+            const recordChange = sync.recordChanges[path.toLocaleLowerCase()];
             const previousGpsTimestamp = recordChange?.previousGpsTimestamp;
             const databaseTimestamp = previousGpsTimestamp ?? (existingRecord?.gps_timestamp == null ? null : Number(existingRecord.gps_timestamp));
             const databaseModifiedAt = recordChange?.previousModifiedAt
