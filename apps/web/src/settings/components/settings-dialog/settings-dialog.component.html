@@ -144,7 +144,7 @@
                   (click)="resolveMissingLocations()">{{ locationLookupActive() ? 'Resolving locations…' : 'Resolve locations' }}</button>
           @if (databaseScanActive()) {
             <div class="build-cache-progress-row">
-              <progress class="build-cache-progress-bar" [value]="databaseScanState().progress?.completionPercent ?? 0" max="100" aria-label="Database consistency scan progress" [attr.aria-valuetext]="databaseScanState().progress?.completionPercent === null || databaseScanState().progress?.completionPercent === undefined ? 'File enumeration in progress' : databaseScanState().progress!.completionPercent!.toFixed(1) + ' percent'"></progress>
+              <progress class="build-cache-progress-bar" [value]="databaseScanState().progress?.completionPercent ?? 0" max="100" aria-label="Database consistency scan progress" [attr.aria-valuetext]="databaseScanState().progress?.completionPercent === null || databaseScanState().progress?.completionPercent === undefined ? 'File enumeration in progress' : formatScanDecimal(databaseScanState().progress!.completionPercent!) + ' percent'"></progress>
               <span class="build-cache-progress">{{ databaseScanCancelRequested() ? 'Cancelling database scan…' : databaseScanState().phase === 'files' ? 'Enumerating files…' : 'Checking EXIF / XMP metadata…' }}</span>
               <button class="cache-button warning" type="button"
                       [disabled]="databaseScanCancelRequested()"
@@ -169,19 +169,19 @@
                 <thead><tr><th>Phase</th><th>Elapsed</th><th>Files enumerated</th><th>Files checked</th><th>Metadata checked</th><th>Progress</th><th>Current file</th></tr></thead>
                 <tbody><tr>
                   <td>{{ progress.phase === 'files' ? 'File enumeration' : 'EXIF / XMP metadata' }}</td>
-                  <td>{{ (progress.elapsedMs / 1000).toFixed(1) }} s</td>
-                  <td>{{ progress.filesFound.toLocaleString() }}</td>
-                  <td>{{ progress.filesChecked.toLocaleString() }}</td>
-                  <td>{{ progress.metadataChecked.toLocaleString() }}</td>
-                  <td>{{ progress.completionPercent === null ? '—' : progress.completionPercent.toFixed(1) + '%' }}</td>
+                  <td>{{ formatScanDecimal(progress.elapsedMs / 1000) }} s</td>
+                  <td>{{ formatScanNumber(progress.filesFound) }}</td>
+                  <td>{{ formatScanNumber(progress.filesChecked) }}</td>
+                  <td>{{ formatScanNumber(progress.metadataChecked) }}</td>
+                  <td>{{ progress.completionPercent === null ? '—' : formatScanDecimal(progress.completionPercent) + '%' }}</td>
                   <td [title]="progress.currentPath ?? progress.root">{{ progress.currentPath ?? progress.root }}</td>
                 </tr></tbody>
               </table>
             }
             @if (databaseScanState().active || databaseScanState().totalIssues > 0) {
               <p class="database-scan-live-summary">
-                Records requiring attention: {{ databaseScanState().totalIssues.toLocaleString() }} ·
-                Timestamp mismatches: {{ databaseScanState().timestampMismatchCount.toLocaleString() }} ·
+                Records requiring attention: {{ formatScanNumber(databaseScanState().totalIssues) }} ·
+                Timestamp mismatches: {{ formatScanNumber(databaseScanState().timestampMismatchCount) }} ·
                 Fields to update:
                 {{ scanFieldUpdateSummary(databaseScanState().fieldUpdateCounts) }}
                 <span>Live totals across all scanned images; no per-file entries are displayed.</span>
