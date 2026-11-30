@@ -141,7 +141,6 @@ export class Exif {
       // by the metadata reader. Reverse geocoding and cache-image generation are separate jobs.
       const gpsMetadataExtensions = new Set(['jpg', 'jpeg', 'jpe', 'dng']);
       const nativeReadDirectory = getFastReaddir();
-      let processedFiles = 0;
       let nativeDirectories = 0;
       let fallbackDirectories = 0;
 
@@ -149,6 +148,7 @@ export class Exif {
         const files: Array<{ path: string; size: number; modifiedAt: number }> = [];
         const pendingDirectories = [root];
         let rootErrors = 0;
+        let entriesProcessed = 0;
 
         while (pendingDirectories.length > 0) {
           const directory = pendingDirectories.pop()!;
@@ -180,6 +180,13 @@ export class Exif {
 
           const childDirectories: string[] = [];
           for (const entry of entries as Iterable<FastDirectoryEntry | import('node:fs').Dirent>) {
+            entriesProcessed++;
+            if (entriesProcessed % 10000 === 0) {
+              console.info('[Exif] Database consistency scan progress:', {
+                root, entriesProcessed, filesFound: files.length, nativeDirectories, fallbackDirectories, errors: result.errors
+              });
+              await yieldToEventLoop();
+            }
             const name = entry.name;
             if (nativeEntries) {
               const nativeEntry = entry as FastDirectoryEntry;
@@ -228,14 +235,6 @@ export class Exif {
           }
 
           for (const childDirectory of childDirectories) pendingDirectories.push(childDirectory);
-          processedFiles += files.length;
-          if (processedFiles >= 10000) {
-            console.info('[Exif] Database consistency scan progress:', {
-              directory, scannedFiles: files.length, nativeDirectories, fallbackDirectories, errors: result.errors
-            });
-            processedFiles = 0;
-            await yieldToEventLoop();
-          }
         }
 
         result.scannedFiles += files.length;
