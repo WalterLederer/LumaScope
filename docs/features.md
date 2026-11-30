@@ -13,7 +13,7 @@ Browse is the folder-based image collection view embedded in the main Image View
 - Sort and browse supported image files.
 - Open images through Explorer file associations, command-line paths or drag and drop.
 - Inspect thumbnail and full-size conversion cache states.
-- Use keyboard zoom controls to change thumbnail size.
+- Use keyboard zoom controls or hold `Ctrl` while scrolling the mouse wheel to change thumbnail size in the Details list.
 - Keep the browser component mounted while switching to other Image View tabs, preserving its state and cache activity.
 - On Windows, open the native Windows Shell context menu for a file by right-clicking its thumbnail or using **Windows context menu** in the thumbnail's action menu.
 - In the Browse favorites folder tree, right-click a folder or choose **Windows context menu** from its action menu to open that folder's native Windows Shell context menu.
