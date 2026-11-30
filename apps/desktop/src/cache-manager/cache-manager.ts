@@ -2715,6 +2715,141 @@ export class CacheManager {
     return { total, missingCount };
   };
 
+  readonly synchronizePhotoRecordsFromDisk = async (
+    _event: IpcMainInvokeEvent,
+    directory: string,
+    sourceFiles: Array<{ path: string; size: number; modifiedAt: number }>,
+    recursive = true,
+    dryRun = false
+  ): Promise<{ added: number; updated: number; unchanged: number; removed: number; metadataPaths: string[] }> => {
+    if (typeof directory !== 'string' || !directory.trim() || !Array.isArray(sourceFiles)
+      || sourceFiles.length > 1000000
+      || sourceFiles.some(file => !file || typeof file.path !== 'string' || !file.path.trim()
+        || !Number.isSafeInteger(file.size) || file.size < 0
+        || !Number.isFinite(file.modifiedAt) || file.modifiedAt < 0)) {
+      throw new Error('A valid directory snapshot is required.');
+    }
+
+    const root = resolve(directory);
+    const databaseKey = this.databaseKeyForPath(root);
+    const db = this.databaseForPath(root);
+    const rootFolder = this.toRelativeFolderPath(root, databaseKey);
+    if (rootFolder === null) throw new Error(`Directory is outside its photo database drive: ${root}`);
+    const folderPrefix = rootFolder ? rootFolder.replace(/[\\/]+$/, '') + String.fromCharCode(92) : '';
+    const existingRows = db.prepare(`SELECT photos.id, photos.file_name, photos.file_size, photos.modified_at,
+        photos.gps_timestamp, paths.relative_folder_path
+      FROM photos JOIN paths ON paths.id = photos.path_id
+      WHERE paths.relative_folder_path = :folder COLLATE NOCASE
+        OR (:recursive = 1
+          AND paths.relative_folder_path >= :folderPrefix COLLATE NOCASE
+          AND paths.relative_folder_path < (:folderPrefix || char(1114111)) COLLATE NOCASE)`)
+      .all({ folder: rootFolder, recursive: recursive ? 1 : 0, folderPrefix }) as Array<{
+        id: number; file_name: string; file_size: number; modified_at: number;
+        gps_timestamp: number | null; relative_folder_path: string
+      }>;
+
+    const incoming = new Map<string, { path: string; folder: string; fileName: string; size: number; modifiedAt: number }>();
+    for (const file of sourceFiles) {
+      const absolute = resolve(file.path);
+      const relativePath = relative(root, absolute);
+      if (relativePath === '..' || relativePath.startsWith('..' + sep) || isAbsolute(relativePath)) {
+        throw new Error(`A verified file path is outside the selected folder: ${file.path}`);
+      }
+      const folder = this.toRelativeFolderPath(dirname(absolute), databaseKey);
+      if (folder === null) throw new Error(`File is outside its photo database drive: ${file.path}`);
+      const fileName = basename(absolute);
+      incoming.set(folder.toLowerCase() + '\\0' + fileName.toLowerCase(), {
+        path: absolute, folder, fileName, size: file.size, modifiedAt: file.modifiedAt
+      });
+    }
+
+    const existingByKey = new Map(existingRows.map(row => [
+      row.relative_folder_path.toLowerCase() + '\\0' + row.file_name.toLowerCase(), row
+    ] as const));
+    const metadataPaths: string[] = [];
+    let added = 0;
+    let updated = 0;
+    let unchanged = 0;
+    let removed = 0;
+    const changes: Array<{ file: typeof incoming extends Map<string, infer T> ? T : never; changed: boolean }> = [];
+
+    for (const [key, file] of incoming) {
+      const existing = existingByKey.get(key);
+      if (!existing) {
+        added++;
+        changes.push({ file, changed: true });
+        metadataPaths.push(file.path);
+      } else {
+        const changed = existing.file_size !== file.size
+          || Math.abs(existing.modified_at - file.modifiedAt) > 0.01;
+        if (changed) {
+          updated++;
+          changes.push({ file, changed: true });
+          metadataPaths.push(file.path);
+        } else {
+          unchanged++;
+          if (existing.gps_timestamp === null) metadataPaths.push(file.path);
+        }
+        existingByKey.delete(key);
+      }
+    }
+    removed = existingByKey.size;
+
+    if (!dryRun) {
+      const insertPath = db.prepare('INSERT OR IGNORE INTO paths (relative_folder_path) VALUES (:folder)');
+      const selectPath = db.prepare('SELECT id FROM paths WHERE relative_folder_path = :folder COLLATE NOCASE');
+      const upsertPhoto = db.prepare(`INSERT INTO photos (path_id, file_name, file_size, modified_at, is_hdr)
+        VALUES (:pathId, :file, :size, :modified, 0)
+        ON CONFLICT(path_id, file_name) DO UPDATE SET
+          is_hdr = CASE WHEN photos.file_size != excluded.file_size OR photos.modified_at != excluded.modified_at THEN 0 ELSE photos.is_hdr END,
+          thumbnail_cache_id = CASE WHEN photos.file_size != excluded.file_size OR photos.modified_at != excluded.modified_at THEN NULL ELSE photos.thumbnail_cache_id END,
+          thumbnail_cache_version = CASE WHEN photos.file_size != excluded.file_size OR photos.modified_at != excluded.modified_at THEN NULL ELSE photos.thumbnail_cache_version END,
+          thumbnail_failure_size = CASE WHEN photos.file_size != excluded.file_size OR photos.modified_at != excluded.modified_at THEN NULL ELSE photos.thumbnail_failure_size END,
+          thumbnail_failure_modified_at = CASE WHEN photos.file_size != excluded.file_size OR photos.modified_at != excluded.modified_at THEN NULL ELSE photos.thumbnail_failure_modified_at END,
+          thumbnail_failure_version = CASE WHEN photos.file_size != excluded.file_size OR photos.modified_at != excluded.modified_at THEN NULL ELSE photos.thumbnail_failure_version END,
+          fullsize_cache_id = CASE WHEN photos.file_size != excluded.file_size OR photos.modified_at != excluded.modified_at THEN NULL ELSE photos.fullsize_cache_id END,
+          fullsize_cache_version = CASE WHEN photos.file_size != excluded.file_size OR photos.modified_at != excluded.modified_at THEN NULL ELSE photos.fullsize_cache_version END,
+          width = CASE WHEN photos.file_size != excluded.file_size OR photos.modified_at != excluded.modified_at THEN NULL ELSE photos.width END,
+          height = CASE WHEN photos.file_size != excluded.file_size OR photos.modified_at != excluded.modified_at THEN NULL ELSE photos.height END,
+          latitude = CASE WHEN photos.file_size != excluded.file_size OR photos.modified_at != excluded.modified_at THEN NULL ELSE photos.latitude END,
+          longitude = CASE WHEN photos.file_size != excluded.file_size OR photos.modified_at != excluded.modified_at THEN NULL ELSE photos.longitude END,
+          altitude_m = CASE WHEN photos.file_size != excluded.file_size OR photos.modified_at != excluded.modified_at THEN NULL ELSE photos.altitude_m END,
+          gps_timestamp = CASE WHEN photos.file_size != excluded.file_size OR photos.modified_at != excluded.modified_at THEN NULL ELSE photos.gps_timestamp END,
+          direction_deg = CASE WHEN photos.file_size != excluded.file_size OR photos.modified_at != excluded.modified_at THEN NULL ELSE photos.direction_deg END,
+          location_name_id = CASE WHEN photos.file_size != excluded.file_size OR photos.modified_at != excluded.modified_at THEN NULL ELSE photos.location_name_id END,
+          coordinate_source_id = CASE WHEN photos.file_size != excluded.file_size OR photos.modified_at != excluded.modified_at THEN NULL ELSE photos.coordinate_source_id END,
+          gps_manually_corrected = CASE WHEN photos.file_size != excluded.file_size OR photos.modified_at != excluded.modified_at THEN 0 ELSE photos.gps_manually_corrected END,
+          gps_manual_corrected_at = CASE WHEN photos.file_size != excluded.file_size OR photos.modified_at != excluded.modified_at THEN NULL ELSE photos.gps_manual_corrected_at END,
+          file_name = excluded.file_name,
+          file_size = excluded.file_size,
+          modified_at = excluded.modified_at`);
+      const pathIds = new Map<string, number>();
+      const deletePhoto = db.prepare('DELETE FROM photos WHERE id = :id');
+      db.exec('BEGIN IMMEDIATE;');
+      try {
+        for (const { file } of changes) {
+          let pathId = pathIds.get(file.folder.toLowerCase());
+          if (pathId === undefined) {
+            insertPath.run({ folder: file.folder });
+            pathId = (selectPath.get({ folder: file.folder }) as { id: number }).id;
+            pathIds.set(file.folder.toLowerCase(), pathId);
+          }
+          upsertPhoto.run({
+            pathId, file: file.fileName, size: file.size, modified: file.modifiedAt
+          });
+        }
+        for (const row of existingByKey.values()) deletePhoto.run({ id: row.id });
+        if (removed > 0) db.exec('DELETE FROM paths WHERE id NOT IN (SELECT DISTINCT path_id FROM photos);');
+        db.exec('COMMIT;');
+      } catch (error) {
+        try { db.exec('ROLLBACK;'); } catch { /* Preserve the original database error. */ }
+        throw error;
+      }
+    }
+
+    return { added, updated, unchanged, removed, metadataPaths };
+  };
+
   @IpcHandler({ name: 'CacheManager.getMissingPhotoFileNames' })
   readonly getMissingPhotoFileNames = async (
     _event: IpcMainInvokeEvent, directory: string, fileNames: string[]
