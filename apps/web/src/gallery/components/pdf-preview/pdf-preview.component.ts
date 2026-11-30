@@ -53,21 +53,39 @@ import type { PDFDocumentLoadingTask, PDFDocumentProxy, RenderTask } from 'pdfjs
     .pdf-message.error { color: #c33; }
     .pdf-page { position: relative; }
     .pdf-page canvas { position: relative; z-index: 0; }
+    /* PDF.js 6.5.438 text-layer layout (based on its text_layer_builder.css).
+       The font-height and scale variables are required for selectable spans
+       to occupy the same coordinates as the rendered canvas. */
     :host ::ng-deep .pdf-page .textLayer {
       position: absolute;
       top: 0;
       left: 50%;
       z-index: 1;
       overflow: hidden;
+      opacity: 1;
       line-height: 1;
+      letter-spacing: normal;
+      word-spacing: normal;
       text-align: initial;
+      text-size-adjust: none;
+      forced-color-adjust: none;
       transform: translateX(-50%);
       transform-origin: 0 0;
       pointer-events: auto;
       user-select: text;
       -webkit-user-select: text;
-      --min-font-size: 1px;
-      --scale-factor: 1;
+      --min-font-size: 1;
+      --text-scale-factor: calc(var(--total-scale-factor) * var(--min-font-size));
+      --min-font-size-inv: calc(1 / var(--min-font-size));
+    }
+    :host ::ng-deep .pdf-page .textLayer > :not(.markedContent),
+    :host ::ng-deep .pdf-page .textLayer .markedContent span:not(.markedContent) {
+      z-index: 1;
+      --font-height: 0;
+      font-size: calc(var(--text-scale-factor) * var(--font-height));
+      --scale-x: 1;
+      --rotate: 0deg;
+      transform: rotate(var(--rotate)) scaleX(var(--scale-x)) scale(var(--min-font-size-inv));
     }
     :host ::ng-deep .pdf-page .textLayer span,
     :host ::ng-deep .pdf-page .textLayer br {
@@ -77,9 +95,10 @@ import type { PDFDocumentLoadingTask, PDFDocumentProxy, RenderTask } from 'pdfjs
       cursor: text;
       user-select: text;
       -webkit-user-select: text;
-      transform-origin: 0 0;
+      transform-origin: 0% 0%;
     }
-    :host ::ng-deep .pdf-page .textLayer ::selection { background: rgba(0, 100, 255, 0.28); }
+    :host ::ng-deep .pdf-page .textLayer .markedContent { display: contents; }
+    :host ::ng-deep .pdf-page .textLayer ::selection { background: rgba(0, 100, 255, 0.28); color: transparent; }
   `]
 })
 export class PdfPreviewComponent {
@@ -259,6 +278,7 @@ export class PdfPreviewComponent {
       textLayerDiv.style.width = `${Math.ceil(viewport.width)}px`;
       textLayerDiv.style.height = `${Math.ceil(viewport.height)}px`;
       textLayerDiv.style.setProperty('--scale-factor', String(viewport.scale));
+      textLayerDiv.style.setProperty('--total-scale-factor', String(viewport.scale));
       host.replaceChildren(canvas, textLayerDiv);
 
       const task = page.render({
