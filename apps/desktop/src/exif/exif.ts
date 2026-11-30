@@ -296,6 +296,7 @@ export class Exif {
         if (!dryRun) result.createdRecords += sync.added;
 
         const filesByPath = new Map(files.map(file => [file.path.toLocaleLowerCase(), file]));
+        sendScanProgress('metadata', result.metadataRecordsChecked, sync.metadataPaths[0] ?? null, root);
         for (const path of sync.metadataPaths) {
           const file = filesByPath.get(path.toLocaleLowerCase());
           if (!file) continue;
