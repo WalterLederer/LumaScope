@@ -175,18 +175,6 @@ export interface MissingPhotoRecordsScanResult {
   removedRecords: number;
   metadataRecordsChecked: number;
   metadataRecordsUpdated: number;
-  metadataMissing: {
-    dimensions: number;
-    exifGpsCoordinates: number;
-    xmpGpsCoordinates: number;
-    exifGpsAltitude: number;
-    xmpGpsAltitude: number;
-    exifGpsDateTime: number;
-    xmpGpsDateTime: number;
-    exifGpsDirection: number;
-    xmpGpsDirection: number;
-    captureDateTime: number;
-  };
   fileChangedSkipped: number;
   errors: number;
   databaseKeys: string[];
