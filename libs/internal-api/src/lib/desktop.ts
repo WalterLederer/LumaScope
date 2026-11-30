@@ -204,7 +204,9 @@ export interface MissingPhotoRecordsScanProgress {
   metadataChecked: number;
   currentPath: string | null;
   root: string;
-  issue?: MissingPhotoRecordsScanIssue;
+  totalIssues: number;
+  timestampMismatchCount: number;
+  fieldUpdateCounts: Record<string, number>;
 }
 
 export interface DesktopExif {
