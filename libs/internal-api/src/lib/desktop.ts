@@ -182,6 +182,15 @@ export interface MissingPhotoRecordsScanResult {
   roots: string[];
 }
 
+export interface MissingPhotoRecordsScanIssue {
+  path: string;
+  databaseTimestamp: number | null;
+  fileTimestamp: number | null;
+  timestampMismatch: boolean;
+  fieldsToUpdate: string[];
+  missingMetadata: string[];
+}
+
 export interface MissingPhotoRecordsScanProgress {
   phase: 'files' | 'metadata';
   processed: number;
@@ -189,6 +198,7 @@ export interface MissingPhotoRecordsScanProgress {
   metadataChecked: number;
   currentPath: string | null;
   root: string;
+  issue?: MissingPhotoRecordsScanIssue;
 }
 
 export interface DesktopExif {
