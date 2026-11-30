@@ -27,3 +27,11 @@ The Help reference lists **15 shortcuts**. Global shortcuts are registered throu
 The Help panel checks whether each global shortcut was successfully registered. The status can be **Active**, **Unavailable** or an error message. The result depends on the current Windows session and whether another application has already registered the same key combination; it is not a static property of the shortcut.
 
 When the pointer is over the Location map, the arrow keys pan the map rather than navigating between images.
+
+## Mouse gestures
+
+| Gesture | Function |
+| --- | --- |
+| Hold `Ctrl` and scroll the mouse wheel in the Browse **Details** list | Increase or decrease the thumbnail image size in the list. |
+| Hold `Ctrl` and scroll the mouse wheel over the image in Image View | Zoom the displayed image in or out. |
+
