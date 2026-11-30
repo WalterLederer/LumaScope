@@ -141,7 +141,13 @@ export class ViewNavigator {
 
   readonly selectImage = (path: string): Observable<boolean> => {
     const request = ++this.positionSelectionRequest;
-    return from(this.galleryState.getGalleryFilePosition(path)).pipe(
+    // Keyboard selection in the loaded Details page must not trigger a full
+    // database position scan for every row change.
+    const loadedPosition = this.galleryState.getLoadedGalleryFilePosition(path);
+    const position$ = loadedPosition !== null
+      ? of(loadedPosition)
+      : from(this.galleryState.getGalleryFilePosition(path));
+    return position$.pipe(
       map(position => position > 0),
       tap(found => {
         if (request === this.positionSelectionRequest) this.selectedPath$.next(found ? path : null);
