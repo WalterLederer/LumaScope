@@ -25,7 +25,7 @@
             </tr></tbody>
           </table>
         }
-        @if (databaseScanState().totalIssues > 0) {
+        @if (databaseScanState().active || databaseScanState().totalIssues > 0) {
           <p class="database-scan-details-summary">
             Records requiring attention: {{ formatNumber(databaseScanState().totalIssues) }} ·
             Timestamp mismatches: {{ formatNumber(databaseScanState().timestampMismatchCount) }} ·
