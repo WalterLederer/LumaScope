@@ -7,6 +7,7 @@ import { ExifService } from '../../../ipc/exif';
 import { ThemeService } from '../../../system/services/theme/theme.service';
 import { ProcessManager } from '../../../ipc/process-manager';
 import { ByteSizePipe } from '../../../ui/pipes/byte-size/byte-size.pipe';
+import { formatDecimalNumber, formatNumber } from '../../../ui/utils/format-number';
 import { GalleryLocations } from '../../../gallery/services/gallery-locations/gallery-locations';
 import { GalleryState } from '../../../gallery/services/gallery-state/gallery-state';
 
@@ -33,6 +34,8 @@ export class SettingsPanelComponent {
   protected readonly setBrowseIncludeUnsupportedFiles = (value: boolean): void => this.galleryState.setIncludeUnsupportedFiles(value);
   protected readonly setBrowseIncludeFilesRecursive = (value: boolean): void => this.galleryState.setIncludeFilesRecursive(value);
   readonly formatDateTime = (value: number | Date | string | null | undefined): string => formatOsDateTime(value);
+  protected readonly formatScanNumber = (value: number): string => formatNumber(value);
+  protected readonly formatScanDecimal = (value: number): string => formatDecimalNumber(value);
   protected readonly scanIssueFileName = (path: string): string => path.split(/[\\/]/).filter(Boolean).pop() ?? path;
   protected readonly scanIssueTimestampCandidates = (issue: MissingPhotoRecordsScanIssue): string =>
     issue.timestampCandidates.map(candidate =>
@@ -41,7 +44,7 @@ export class SettingsPanelComponent {
   protected readonly scanIssueTimestampCandidatesTitle = (issue: MissingPhotoRecordsScanIssue): string =>
     issue.timestampCandidates.map(candidate => `${candidate.tag}: ${candidate.raw}`).join('\\n');
   protected readonly scanFieldUpdateSummary = (counts: Record<string, number>): string =>
-    Object.entries(counts).map(([field, count]) => `${field} (${count.toLocaleString()})`).join(' · ');
+    Object.entries(counts).map(([field, count]) => `${field} (${formatNumber(count)})`).join(' · ');
   readonly cacheBuildActive = input(false);
   readonly currentFolderPath = input('');
   readonly cacheFolderPath = signal('');
