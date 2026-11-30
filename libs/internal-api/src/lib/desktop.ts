@@ -186,7 +186,9 @@ export interface MissingPhotoRecordsScanIssue {
   path: string;
   databaseTimestamp: number | null;
   fileTimestamp: number | null;
+  timestampDifferenceSeconds: number | null;
   timestampMismatch: boolean;
+  timestampCandidates: Array<{ tag: string; raw: string; timestamp: number | null }>;
   fieldsToUpdate: string[];
   missingMetadata: string[];
 }
