@@ -2738,7 +2738,7 @@ export class CacheManager {
     if (rootFolder === null) throw new Error(`Directory is outside its photo database drive: ${root}`);
     const folderPrefix = rootFolder ? rootFolder.replace(/[\\/]+$/, '') + String.fromCharCode(92) : '';
     const existingRows = db.prepare(`SELECT photos.id, photos.file_name, photos.file_size, photos.modified_at,
-        photos.gps_timestamp, paths.relative_folder_path
+        photos.gps_timestamp, photos.metadata_checked, paths.relative_folder_path
       FROM photos JOIN paths ON paths.id = photos.path_id
       WHERE paths.relative_folder_path = :folder COLLATE NOCASE
         OR (:recursive = 1
@@ -2746,7 +2746,7 @@ export class CacheManager {
           AND paths.relative_folder_path < (:folderPrefix || char(1114111)) COLLATE NOCASE)`)
       .all({ folder: rootFolder, recursive: recursive ? 1 : 0, folderPrefix }) as Array<{
         id: number; file_name: string; file_size: number; modified_at: number;
-        gps_timestamp: number | null; relative_folder_path: string
+        gps_timestamp: number | null; metadata_checked: number; relative_folder_path: string
       }>;
 
     const incoming = new Map<string, { path: string; folder: string; fileName: string; size: number; modifiedAt: number }>();
@@ -3359,6 +3359,7 @@ export class CacheManager {
         coordinate_source_id = CASE WHEN photos.file_size != excluded.file_size OR photos.modified_at != excluded.modified_at THEN NULL ELSE photos.coordinate_source_id END,
         gps_manually_corrected = CASE WHEN photos.file_size != excluded.file_size OR photos.modified_at != excluded.modified_at THEN 0 ELSE photos.gps_manually_corrected END,
         gps_manual_corrected_at = CASE WHEN photos.file_size != excluded.file_size OR photos.modified_at != excluded.modified_at THEN NULL ELSE photos.gps_manual_corrected_at END,
+        metadata_checked = CASE WHEN photos.file_size != excluded.file_size OR photos.modified_at != excluded.modified_at THEN 0 ELSE photos.metadata_checked END,
         file_name = excluded.file_name,
         file_size = excluded.file_size,
         modified_at = excluded.modified_at`)
