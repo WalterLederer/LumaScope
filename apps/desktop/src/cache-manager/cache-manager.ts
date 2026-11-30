@@ -3266,8 +3266,17 @@ export class CacheManager {
       height = COALESCE(height, :height)
       WHERE path_id = (SELECT id FROM paths WHERE relative_folder_path = :folder COLLATE NOCASE)
         AND file_name = :file COLLATE NOCASE`);
-    db.exec('BEGIN IMMEDIATE;');
+    const transactionStartedAt = performance.now();
+    let beginDurationMs = 0;
+    let updateDurationMs = 0;
+    let commitDurationMs = 0;
+    let rowsWritten = 0;
     try {
+      const beginStartedAt = performance.now();
+      db.exec('BEGIN IMMEDIATE;');
+      beginDurationMs = performance.now() - beginStartedAt;
+
+      const updatesStartedAt = performance.now();
       for (const update of updates) {
         const gps = update.gps;
         if (!gps.gpsMetadataRead) continue;
@@ -3289,11 +3298,27 @@ export class CacheManager {
           folder,
           file: basename(update.path)
         });
+        rowsWritten++;
       }
+      updateDurationMs = performance.now() - updatesStartedAt;
+
+      const commitStartedAt = performance.now();
       db.exec('COMMIT;');
+      commitDurationMs = performance.now() - commitStartedAt;
     } catch (error) {
       try { db.exec('ROLLBACK;'); } catch { /* Preserve the original database error. */ }
       throw error;
+    } finally {
+      const totalDurationMs = performance.now() - transactionStartedAt;
+      if (totalDurationMs >= 50) {
+        console.warn('[PHOTO-DB-SCAN] Metadata database batch breakdown:', {
+          totalMs: Number(totalDurationMs.toFixed(1)),
+          beginMs: Number(beginDurationMs.toFixed(1)),
+          updateMs: Number(updateDurationMs.toFixed(1)),
+          commitMs: Number(commitDurationMs.toFixed(1)),
+          rows: rowsWritten
+        });
+      }
     }
   };
 
