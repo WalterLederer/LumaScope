@@ -590,6 +590,14 @@ section {
   filter: none;
 }
 
+.build-cache-progress-row {
+  display: flex;
+  flex: 0 0 100%;
+  align-items: center;
+  gap: var(--dim-medium);
+  width: 100%;
+}
+
 .build-cache-progress-bar {
   display: inline-block;
   width: 180px;
