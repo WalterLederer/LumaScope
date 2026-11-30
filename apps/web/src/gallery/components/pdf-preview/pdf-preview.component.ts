@@ -98,7 +98,7 @@ import type { PDFDocumentLoadingTask, PDFDocumentProxy, RenderTask } from 'pdfjs
       transform-origin: 0% 0%;
     }
     :host ::ng-deep .pdf-page .textLayer .markedContent { display: contents; }
-    :host ::ng-deep .pdf-page .textLayer ::selection { background: rgba(0, 100, 255, 0.28); color: transparent; }
+    :host ::ng-deep .pdf-page .textLayer ::selection { background-color: rgba(0, 100, 255, 0.28); }
   `]
 })
 export class PdfPreviewComponent {
