@@ -3036,7 +3036,13 @@ export class CacheManager {
     const row = this.ensurePhoto(sourceName, Number(sourceStats.size), Number(sourceStats.mtimeMs), db);
     // Cache retrieval and thumbnail generation must never wait for network geocoding.
     const parallelPath = this.getParallelPath(sourceName);
-    if (full && existsSync(parallelPath)) {
+    const parallelExists = full && existsSync(parallelPath);
+    if (parallelExists) {
+      if (extname(sourceName).toLowerCase() === '.dng') {
+        console.info('[ThumbnailCache] DNG full-size cache hit', {
+          sourceTag, storage: 'parallel', targetPath: parallelPath
+        });
+      }
       await this.registerParallel(sourceName, sourceTag, parallelPath);
       return parallelPath;
     }
@@ -3048,12 +3054,69 @@ export class CacheManager {
     const storedVersion = full
       ? getFullSizeCacheVersionCode(sourceTag)
       : sourceTag === THUMBNAIL_CACHE_TAG || isOhsp ? getThumbnailCacheVersion(sourceName) : null;
-    if (sourceChanged || (storedVersion !== null && cacheVersion !== storedVersion)) await rm(targetPath, { force: true });
-    if (!sourceChanged && cacheId === CACHE_STORAGE_TYPE.SIDECAR && cacheVersion === storedVersion && storedVersion !== null && existsSync(targetPath)) return targetPath;
+    const targetExistedBefore = existsSync(targetPath);
+    const versionMismatch = storedVersion !== null && cacheVersion !== storedVersion;
+    const invalidationReason = sourceChanged
+      ? 'source_file_changed'
+      : versionMismatch
+        ? 'cache_version_mismatch'
+        : cacheId === null || cacheId === undefined
+          ? 'database_cache_record_missing'
+          : cacheId !== CACHE_STORAGE_TYPE.SIDECAR
+            ? 'cache_storage_type_not_sidecar'
+            : !targetExistedBefore
+              ? 'cache_file_missing'
+              : 'none';
+    const cacheHit = !sourceChanged
+      && cacheId === CACHE_STORAGE_TYPE.SIDECAR
+      && cacheVersion === storedVersion
+      && storedVersion !== null
+      && targetExistedBefore;
+
+    if (extname(sourceName).toLowerCase() === '.dng') {
+      console.info('[ThumbnailCache] DNG cache decision', {
+        sourceTag,
+        cacheScope: full ? 'fullsize' : 'thumbnail',
+        databaseRecordFound: previous !== null,
+        cacheId: cacheId ?? null,
+        storedVersion: cacheVersion ?? null,
+        expectedVersion: storedVersion,
+        sourceSize: Number(sourceStats.size),
+        cachedSourceSize: previousSize ?? null,
+        sourceModifiedAt: Number(sourceStats.mtimeMs),
+        cachedModifiedAt: previousModified ?? null,
+        sourceChanged,
+        targetPath,
+        targetExistedBefore,
+        invalidationReason,
+        decision: cacheHit ? 'reuse_sidecar' : targetExistedBefore && !sourceChanged && !versionMismatch ? 'adopt_existing_file' : 'generate'
+      });
+    }
+
+    if (sourceChanged || versionMismatch) await rm(targetPath, { force: true });
+    if (cacheHit) return targetPath;
     await this.ensureCacheDirectory(dirname(targetPath));
     if (!existsSync(targetPath)) {
+      if (extname(sourceName).toLowerCase() === '.dng') {
+        console.warn('[ThumbnailCache] DNG decoder generation starting', {
+          sourceTag, cacheScope: full ? 'fullsize' : 'thumbnail', targetPath,
+          invalidationReason
+        });
+      }
       const generated = callback ? await callback(targetPath) : (await copyFile(sourceName, targetPath), true);
-      if (!generated) return null;
+      if (!generated) {
+        if (extname(sourceName).toLowerCase() === '.dng') {
+          console.warn('[ThumbnailCache] DNG decoder generation failed', {
+            sourceTag, cacheScope: full ? 'fullsize' : 'thumbnail', targetPath
+          });
+        }
+        return null;
+      }
+      if (extname(sourceName).toLowerCase() === '.dng') {
+        console.info('[ThumbnailCache] DNG decoder generation completed', {
+          sourceTag, cacheScope: full ? 'fullsize' : 'thumbnail', targetPath
+        });
+      }
     }
     db.prepare('UPDATE photos SET ' + (full ? 'fullsize' : 'thumbnail') + '_cache_id = :cacheId, ' +
       (full ? 'fullsize' : 'thumbnail') + '_cache_version = :version WHERE id = :id')
