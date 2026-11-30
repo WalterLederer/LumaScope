@@ -173,6 +173,8 @@
             @if (internalPreviewError()) {
               <span class="gallery-preview-message">Unable to render this image.</span>
             }
+          } @else if (isPdfPreviewFile()) {
+            <app-pdf-preview [src]="selectedPdfPreviewUrl()" />
           } @else if (previewHandlerAvailable() === false) {
             @if (previewFallbackIcon(); as icon) {
               <img class="gallery-preview-fallback-icon" [src]="icon" [alt]="previewFile.name + ' file icon'" />
