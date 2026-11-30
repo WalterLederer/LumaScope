@@ -3,7 +3,6 @@ import { ApiResponse, FileInfo, SortDirection, SortType, supportedFileExtensions
 import { Dirent, statSync } from 'node:fs';
 import { copyFile, mkdir, open, readdir, readFile, stat, unlink, writeFile } from 'node:fs/promises';
 import { dirname, extname, join } from 'node:path';
-import { createRequire } from 'node:module';
 import { IpcHandler } from '../app/decorators/ipc-handler';
 import { writeJsonAtomically } from './json-file';
 
@@ -26,7 +25,12 @@ const getFastReaddir = (): FastReaddir | null => {
   if (process.platform !== 'win32') return null;
   if (fastReaddir !== undefined) return fastReaddir;
   try {
-    const requireFromDesktop = createRequire(join(__dirname, 'package.json'));
+    // Resolve the native addon through Node's builtin module API. Importing
+    // createRequire from node:module can be wrapped by the desktop bundle and
+    // produce a non-callable value in the packaged Electron main process.
+    const nodeModule = process.getBuiltinModule('node:module') as typeof import('node:module') | undefined;
+    if (!nodeModule) throw new Error('Node.js module API is unavailable.');
+    const requireFromDesktop = nodeModule.createRequire(join(__dirname, 'package.json'));
     const nativeModule = requireFromDesktop('node-windows-readdir-fast') as { readdirFast?: FastReaddir };
     fastReaddir = typeof nativeModule.readdirFast === 'function' ? nativeModule.readdirFast : null;
     if (!fastReaddir) throw new Error('The native module does not export readdirFast.');
