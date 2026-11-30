@@ -4718,6 +4718,15 @@ export class ImageView {
           return;
         }
 
+        // Browse owns arrow-key navigation while its Gallery tab is visible.
+        // Do not let the ImageView keyup handler advance the image a second time.
+        if (this.activeImageSidebarTab() === 'gallery' && (
+          event.key === 'ArrowRight' || event.key === 'ArrowLeft' ||
+          event.key === 'ArrowUp' || event.key === 'ArrowDown' ||
+          event.key === 'PageDown' || event.key === 'PageUp' ||
+          event.key === ' ' || event.key === 'Spacebar' || event.key === 'Space'
+        )) return;
+
         // A single document keyup may reach multiple mounted image-view instances.
         // Handle it only once to prevent double navigation and a doubled position change.
         const isImageNavigationKey =
