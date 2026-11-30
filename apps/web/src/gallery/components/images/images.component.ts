@@ -308,6 +308,7 @@ export class ImagesComponent {
   readonly detailFontSize = input(12);
   readonly detailFontSizeChanged = output<number>();
   readonly selectedImagePath = input<string | null>(null);
+  readonly selectionVisibilityActive = input(false);
   readonly selectedImagePathChanged = output<string | null>();
   readonly cacheStats = input<CacheDirectoryStats>({ total: 0, thumbnails: 0, fullSizeConversions: 0, fullSizeConversionTotal: 0, gps: 0, hdr: 0, location: 0, thumbnailPaths: [], fullSizePaths: [] });
   readonly cacheStatsLoaded = input(false);
@@ -1751,13 +1752,14 @@ export class ImagesComponent {
       // Detail mode is handled by ImageGridComponent because this effect also
       // tracks page changes, which must not pull the detail viewport backwards.
       const selectedPath = this.selectedImagePath();
+      const visibilityActive = this.selectionVisibilityActive();
       const images = this.images() ?? [];
       const mode = this.viewMode();
       if (mode === 'details' || mode === 'details-no-thumbnails') return;
       const windowStart = this.windowStart();
       const columns = this.thumbnailColumns();
       const rowHeight = this.thumbnailRowHeight();
-      if (!selectedPath || !images.some(image => image.path === selectedPath)) return;
+      if (!visibilityActive || !selectedPath || !images.some(image => image.path === selectedPath)) return;
       afterNextRender(() => {
         if (this.selectedImagePath() !== selectedPath || this.viewMode() !== mode) return;
         const host = this.elementRef.nativeElement as HTMLElement;
