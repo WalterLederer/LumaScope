@@ -1516,6 +1516,35 @@ export class ImageView {
   };
 
   protected readonly sidebarSections = signal<Record<string, boolean>>({ zoom: true, brightness: true, basic: true, rgb: true, rgbLevels: false, inverse: false, loupe: true, loupeRenderer: false, highlight: true, toneCurve: false, mode: true, histogram: false, info: true, database: false, general: true, preferences: false, actions: false, copy: false });
+
+  // Keep the expanded database record synchronized with image navigation.
+  private readonly photoDatabaseRecordSelectionEffect = effect(onCleanup => {
+    const image = this.selectedImageSignal();
+    const visible = this.activeImageSidebarTab() === 'image'
+      && this.activeImageSubTab() === 'summary'
+      && this.sidebarSectionExpanded('database');
+    if (!image || !visible) return;
+
+    let cancelled = false;
+    this.photoDatabaseRecordStatus.set('Loading database record…');
+    void this.cacheManager.getPhotoDatabaseRecord(image.path).then(record => {
+      if (cancelled || this.selectedImageSignal()?.path !== image.path) return;
+      this.photoDatabaseRecord.set(record);
+      this.selectedFileRecord.set(record);
+      const width = Number(record?.['width']);
+      const height = Number(record?.['height']);
+      this.gallerySelectedDimensions.set({
+        width: Number.isFinite(width) && width > 0 ? Math.trunc(width) : 0,
+        height: Number.isFinite(height) && height > 0 ? Math.trunc(height) : 0
+      });
+      this.photoDatabaseRecordStatus.set(record ? '' : 'No database record exists for this image.');
+    }).catch(error => {
+      if (cancelled || this.selectedImageSignal()?.path !== image.path) return;
+      this.photoDatabaseRecord.set(null);
+      this.photoDatabaseRecordStatus.set(`Could not load database record: ${error instanceof Error ? error.message : String(error)}`);
+    });
+    onCleanup(() => { cancelled = true; });
+  });
   protected readonly sidebarSectionExpanded = (key: string): boolean => ['corrections', 'highlight', 'mode', 'info', 'general'].includes(key) || this.sidebarSections()[key] === true;
   protected readonly onSidebarDetailsToggle = (key: string, event: Event): void => {
     const details = event.currentTarget as HTMLDetailsElement | null;
