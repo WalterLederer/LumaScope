@@ -64,6 +64,8 @@ import type { PDFDocumentLoadingTask, PDFDocumentProxy, RenderTask } from 'pdfjs
       transform: translateX(-50%);
       transform-origin: 0 0;
       pointer-events: auto;
+      user-select: text;
+      -webkit-user-select: text;
       --min-font-size: 1px;
       --scale-factor: 1;
     }
@@ -73,6 +75,8 @@ import type { PDFDocumentLoadingTask, PDFDocumentProxy, RenderTask } from 'pdfjs
       color: transparent;
       white-space: pre;
       cursor: text;
+      user-select: text;
+      -webkit-user-select: text;
       transform-origin: 0 0;
     }
     :host ::ng-deep .pdf-page .textLayer ::selection { background: rgba(0, 100, 255, 0.28); }
@@ -248,7 +252,6 @@ export class PdfPreviewComponent {
       canvas.height = Math.ceil(viewport.height * pixelRatio);
       canvas.style.width = `${Math.ceil(viewport.width)}px`;
       canvas.style.height = `${Math.ceil(viewport.height)}px`;
-      host.replaceChildren(canvas);
       const context = canvas.getContext('2d');
       if (!context) throw new Error('Canvas 2D rendering is unavailable.');
       const textLayerDiv = host.ownerDocument.createElement('div');
