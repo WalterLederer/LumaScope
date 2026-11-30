@@ -180,11 +180,11 @@
                   <tbody>
                     @for (issue of databaseScanState().issues.slice(-50); track issue.path) {
                       <tr>
-                        <td [title]="issue.path">{{ issue.path.split(/[\\/]/).pop() }}</td>
+                        <td [title]="issue.path">{{ scanIssueFileName(issue.path) }}</td>
                         <td>{{ issue.databaseTimestamp === null ? '—' : formatDateTime(issue.databaseTimestamp * 1000) }}</td>
                         <td>{{ issue.fileTimestamp === null ? '—' : formatDateTime(issue.fileTimestamp * 1000) }}</td>
                         <td>{{ issue.timestampDifferenceSeconds === null ? '—' : issue.timestampDifferenceSeconds.toFixed(1) }}</td>
-                        <td [title]="issue.timestampCandidates.map(candidate => candidate.tag + ': ' + candidate.raw).join('\\n')">{{ issue.timestampCandidates.map(candidate => candidate.tag + ' = ' + (candidate.timestamp === null ? 'invalid' : formatDateTime(candidate.timestamp * 1000))).join(' · ') || '—' }}</td>
+                        <td [title]="scanIssueTimestampCandidatesTitle(issue)">{{ scanIssueTimestampCandidates(issue) || '—' }}</td>
                         <td>{{ issue.fieldsToUpdate.join(', ') || '—' }}</td>
                         <td>{{ issue.missingMetadata.join(', ') || '—' }}</td>
                       </tr>
