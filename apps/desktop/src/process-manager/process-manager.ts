@@ -224,7 +224,6 @@ export class ProcessManager {
       ['osmand_render_helper.exe', { name: 'OsmAnd Helper', kind: 'helper' as const }],
       ['osmand_atlas_render_helper', { name: 'OsmAnd Atlas Helper', kind: 'helper' as const }],
       ['osmand_atlas_render_helper.exe', { name: 'OsmAnd Atlas Helper', kind: 'helper' as const }],
-      ['lumascope_windows_preview_handler.exe', { name: 'Windows Preview Host', kind: 'helper' as const }],
       ['lumascope_windows_preview_handler.exe', { name: 'Windows Preview Host', kind: 'helper' as const }]
     ]);
     const appExecutable = process.platform === 'win32' ? `${app.getName()}.exe` : app.getName();
