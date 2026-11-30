@@ -25,7 +25,8 @@ const MIME_TYPES: Record<string, string> = {
   '.hdr': 'image/vnd.radiance',
   '.tif': 'image/tiff',
   '.tiff': 'image/tiff',
-  '.bmp': 'image/bmp'
+  '.bmp': 'image/bmp',
+  '.pdf': 'application/pdf'
 };
 
 export const getMimeType = (filePath: string): string => {
