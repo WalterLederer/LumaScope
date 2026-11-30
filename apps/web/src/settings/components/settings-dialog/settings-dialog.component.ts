@@ -173,6 +173,16 @@ export class SettingsPanelComponent {
   protected readonly cacheCheckLog = signal<string[]>([]);
   protected readonly cacheCheckOutput = computed(() => {
     const lines = [...this.cacheCheckLog()];
+    const sharedScan = this.exifService.databaseScanState();
+    if (sharedScan.progress) {
+      const progress = sharedScan.progress;
+      lines.push(
+        `Phase: ${progress.phase === 'files' ? 'Enumerating files' : 'Reading image metadata'}`,
+        `Files enumerated: ${progress.filesFound.toLocaleString()}`,
+        `Metadata checked: ${progress.metadataChecked.toLocaleString()}`,
+        `Current file: ${progress.currentPath ?? progress.root}`
+      );
+    }
     const result = this.cacheCheckResult();
     if (result) {
       lines.push(
@@ -526,6 +536,26 @@ export class SettingsPanelComponent {
     });
     const destroyRef = inject(DestroyRef);
     destroyRef.onDestroy(removeExternalProcessListener);
+    effect(() => {
+      const scan = this.exifService.databaseScanState();
+      this.databaseScanActive.set(scan.active);
+      this.databaseScanCancelRequested.set(scan.cancelRequested);
+      if (scan.result) {
+        this.cacheCheckResult.set(scan.result);
+        const missing = Object.values(scan.result.metadataMissing).reduce((sum, count) => sum + count, 0);
+        const changed = scan.result.missingRecords + scan.result.updatedRecords + scan.result.removedRecords + missing;
+        this.cacheCheckState.set(scan.result.errors > 0 ? 'error' : scan.result.dryRun && changed > 0 ? 'missing' : 'complete');
+      }
+      if (scan.error) {
+        this.cacheCheckError.set(scan.error);
+        this.cacheCheckState.set('error');
+      }
+      if (scan.progress) {
+        const progress = scan.progress;
+        const line = `Progress · ${progress.phase === 'files' ? 'Files enumerated' : 'Metadata checked'}: ${progress.processed.toLocaleString()} · Files found: ${progress.filesFound.toLocaleString()} · Metadata checked: ${progress.metadataChecked.toLocaleString()} · ${progress.currentPath ?? progress.root}`;
+        this.cacheCheckLog.update(lines => [...lines.filter(existing => !existing.startsWith('Progress · ')), line]);
+      }
+    });
     const favoriteLocationsSubscription = this.galleryLocations.locations().subscribe(locations => {
       const keys = [...new Set(locations.map(path => path.slice(0, 2).toUpperCase()).filter(key => /^[A-Z]:$/.test(key)))].sort();
       this.favoriteCacheDatabaseKeys.set(keys);
@@ -786,17 +816,7 @@ export class SettingsPanelComponent {
     ]);
 
     try {
-      const removeProgressListener = this.exifService.onScanMissingPhotoRecordsProgress(progress => {
-        const phaseLabel = progress.phase === 'files' ? 'Files enumerated' : 'Metadata checked';
-        const line = `${phaseLabel}: ${progress.processed.toLocaleString()} · Files found: ${progress.filesFound.toLocaleString()} · Metadata checked: ${progress.metadataChecked.toLocaleString()} · ${progress.currentPath ?? progress.root}`;
-        this.cacheCheckLog.update(lines => [...lines.filter(existing => !existing.startsWith('Progress: ')), `Progress: ${line}`]);
-      });
-      let response: Awaited<ReturnType<ExifService['scanMissingPhotoRecords']>>;
-      try {
-        response = await this.exifService.scanMissingPhotoRecords([directory], dryRun, recursive);
-      } finally {
-        removeProgressListener();
-      }
+      const response = await this.exifService.scanMissingPhotoRecords([directory], dryRun, recursive);
       if (requestId !== this.cacheCheckRequestId) return;
       if (!response.success) {
         throw new Error(response.errorMessage || 'The database consistency scan failed.');
