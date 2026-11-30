@@ -2728,7 +2728,7 @@ export class CacheManager {
     unchanged: number;
     removed: number;
     metadataPaths: string[];
-    recordChanges: Map<string, { fields: string[]; previousModifiedAt: number; previousFileSize: number }>;
+    recordChanges: Map<string, { fields: string[]; previousModifiedAt: number; previousFileSize: number; previousGpsTimestamp: number | null }>;
   }> => {
     if (typeof directory !== 'string' || !directory.trim() || !Array.isArray(sourceFiles)
       || sourceFiles.length > 1000000
@@ -2775,7 +2775,7 @@ export class CacheManager {
       row.relative_folder_path.toLowerCase() + '\\0' + row.file_name.toLowerCase(), row
     ] as const));
     const metadataPaths: string[] = [];
-    const recordChanges = new Map<string, { fields: string[]; previousModifiedAt: number; previousFileSize: number }>();
+    const recordChanges = new Map<string, { fields: string[]; previousModifiedAt: number; previousFileSize: number; previousGpsTimestamp: number | null }>();
     const supportsMetadata = (fileName: string): boolean => {
       const extension = extname(fileName).slice(1).toLowerCase();
       return extension !== 'ohsp' && supportedFileExtensions.includes(extension);
@@ -2802,7 +2802,8 @@ export class CacheManager {
           recordChanges.set(file.path.toLocaleLowerCase(), {
             fields: changedFields,
             previousModifiedAt: existing.modified_at,
-            previousFileSize: existing.file_size
+            previousFileSize: existing.file_size,
+            previousGpsTimestamp: existing.gps_timestamp
           });
           changes.push({ file, changed: true });
           if (supportsMetadata(file.fileName)) metadataPaths.push(file.path);
