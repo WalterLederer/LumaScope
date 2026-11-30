@@ -436,7 +436,7 @@ export class GalleryPage {
   };
 
   protected readonly selectLocation = (node: TreeNode<string>) =>
-    this.galleryState.navigateTo(node.id).subscribe();
+    this.galleryState.navigateTo(node.navigationPath ?? node.id).subscribe();
 
   protected readonly openImage = (file: FileInfo): void => {
     const extension = (file.ext ?? '').toLocaleLowerCase().replace(/^\./, '');
