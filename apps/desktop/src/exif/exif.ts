@@ -132,15 +132,17 @@ export class Exif {
       const cacheManager = Injector.getInstance().inject('CacheManager');
       const result: MissingPhotoRecordsScanResult = {
         dryRun, recursive, scannedFiles: 0, alreadyInDatabase: 0, missingRecords: 0,
-        imageFiles: 0, gpsFound: 0, withoutGps: 0, createdRecords: 0,
+        imageFiles: 0, unsupportedFiles: 0, dimensionsFound: 0, gpsFound: 0, withoutGps: 0, createdRecords: 0,
         updatedRecords: 0, removedRecords: 0, metadataRecordsChecked: 0,
         metadataRecordsUpdated: 0, fileChangedSkipped: 0, errors: 0,
         databaseKeys, roots
       };
 
-      // GPS/EXIF metadata is intentionally limited to the formats already supported
-      // by the metadata reader. Reverse geocoding and cache-image generation are separate jobs.
-      const gpsMetadataExtensions = new Set(['jpg', 'jpeg', 'jpe', 'dng']);
+      // Every regular file is registered, including unsupported formats. EXIF/XMP
+      // completion is attempted only for image formats supported by LumaScope.
+      // OHSP is a custom spectral container without an EXIF/XMP block.
+      const imageExtensions = new Set(supportedFileExtensions);
+      const metadataReadableExtensions = new Set(supportedFileExtensions.filter(extension => extension !== 'ohsp'));
       const nativeReadDirectory = getFastReaddir();
       let nativeDirectories = 0;
       let fallbackDirectories = 0;
@@ -199,7 +201,6 @@ export class Exif {
                 }
                 continue;
               }
-              if (!supportedFileExtensions.includes(extname(name).slice(1).toLowerCase())) continue;
               if (!Number.isSafeInteger(nativeEntry.length) || nativeEntry.length < 0
                 || !Number.isFinite(nativeEntry.mtimeMs) || nativeEntry.mtimeMs < 0) {
                 rootErrors++;
@@ -222,8 +223,7 @@ export class Exif {
               }
               continue;
             }
-            if (!dirent.isFile()
-              || !supportedFileExtensions.includes(extname(name).slice(1).toLowerCase())) continue;
+            if (!dirent.isFile()) continue;
             try {
               const filePath = join(directory, name);
               const metadata = await stat(filePath);
@@ -243,6 +243,9 @@ export class Exif {
         }
 
         result.scannedFiles += files.length;
+        const supportedImageCount = files.reduce((count, file) => count + (imageExtensions.has(extname(file.path).slice(1).toLowerCase()) ? 1 : 0), 0);
+        result.imageFiles += supportedImageCount;
+        result.unsupportedFiles += files.length - supportedImageCount;
         // Never delete database rows based on a partial scan. An inaccessible subfolder
         // makes the root snapshot incomplete, so leave that root's database untouched.
         if (rootErrors > 0) {
@@ -266,8 +269,6 @@ export class Exif {
           const file = filesByPath.get(path.toLocaleLowerCase());
           if (!file) continue;
           const extension = extname(path).slice(1).toLowerCase();
-          if (!gpsMetadataExtensions.has(extension)) continue;
-          result.imageFiles++;
           result.metadataRecordsChecked++;
 
           try {
@@ -277,6 +278,17 @@ export class Exif {
               result.fileChangedSkipped++;
               continue;
             }
+            if (!metadataReadableExtensions.has(extension)) {
+              const afterRead = await stat(path);
+              if (!afterRead.isFile() || afterRead.size !== file.size
+                || Math.abs(afterRead.mtimeMs - file.modifiedAt) > 0.01) {
+                result.fileChangedSkipped++;
+                continue;
+              }
+              if (!dryRun) await cacheManager.markPhotoMetadataChecked(undefined as never, path);
+              continue;
+            }
+
             const gps = await this.readPhotoMetadata(path, true);
             const afterRead = await stat(path);
             if (!afterRead.isFile() || afterRead.size !== file.size
@@ -290,7 +302,13 @@ export class Exif {
 
             if (!dryRun && gps.gpsMetadataRead) {
               await cacheManager.updatePhotoMetadata(path, null, gps);
+              if (gps.width !== null && gps.width > 0 && gps.height !== null && gps.height > 0) {
+                await cacheManager.updatePhotoDimensions(undefined as never, path, Math.round(gps.width), Math.round(gps.height));
+                result.dimensionsFound++;
+              }
               result.metadataRecordsUpdated++;
+            } else if (dryRun && gps.width !== null && gps.width > 0 && gps.height !== null && gps.height > 0) {
+              result.dimensionsFound++;
             }
           } catch (error) {
             result.errors++;
@@ -693,8 +711,10 @@ export class Exif {
     coordinateSourceId: number | null;
     gpsManuallyCorrected: boolean;
     gpsMetadataRead: boolean;
+    width: number | null;
+    height: number | null;
   }> => {
-    const empty = { latitude: null, longitude: null, altitudeM: null, gpsTimestamp: null, gpsTimestampSource: null, gpsTimestampRaw: null, gpsTimestampCandidates: [], directionDeg: null, coordinateSourceId: null, gpsManuallyCorrected: false, gpsMetadataRead: false };
+    const empty = { latitude: null, longitude: null, altitudeM: null, gpsTimestamp: null, gpsTimestampSource: null, gpsTimestampRaw: null, gpsTimestampCandidates: [], directionDeg: null, coordinateSourceId: null, gpsManuallyCorrected: false, gpsMetadataRead: false, width: null, height: null };
     try {
       const tags = await this.exifTool.read(path) as unknown as Record<string, unknown>;
       const first = (...values: unknown[]) => values.find(value => value !== undefined && value !== null);
@@ -787,6 +807,7 @@ export class Exif {
       const timestampTags: Array<{ tag: string; value: unknown; assumeUtc: boolean }> = [
         { tag: 'GPSDateTime', value: tags['GPSDateTime'], assumeUtc: true },
         { tag: 'XMP:GPSDateTime', value: tags['XMP:GPSDateTime'], assumeUtc: true },
+        { tag: 'GPSDateStamp+GPSTimeStamp', value: gpsDateTime, assumeUtc: true },
         { tag: 'Filename:YYYYMMDD_HHmmss', value: fileNameTimestamp, assumeUtc: false },
         { tag: 'DateTimeOriginal', value: tags['DateTimeOriginal'], assumeUtc: false },
         { tag: 'XMP:DateCreated', value: tags['XMP:DateCreated'], assumeUtc: false },
@@ -801,6 +822,20 @@ export class Exif {
       }));
       const selectedTimestamp = gpsTimestampCandidates.find(candidate => candidate.timestamp !== null);
       const gpsTimestamp = selectedTimestamp?.timestamp ?? null;
+      const gpsDateStamp = first(tags['GPSDateStamp'], tags['XMP:GPSDateStamp']);
+      const gpsTimeStamp = first(tags['GPSTimeStamp'], tags['XMP:GPSTimeStamp']);
+      const gpsComponent = (value: unknown): string => {
+        const text = String(value ?? '').trim();
+        const rational = text.match(/^(-?\\d+)\\/(\\d+)$/);
+        const number = rational ? Number(rational[1]) / Number(rational[2]) : Number(text);
+        return Number.isFinite(number) ? String(number).padStart(2, '0') : text;
+      };
+      const gpsTimeText = Array.isArray(gpsTimeStamp)
+        ? gpsTimeStamp.slice(0, 3).map(gpsComponent).join(':')
+        : gpsTimeStamp === undefined || gpsTimeStamp === null ? '' : String(gpsTimeStamp).trim();
+      const gpsDateTime = gpsDateStamp && gpsTimeText
+        ? `${String(gpsDateStamp).replace(/-/g, ':')} ${gpsTimeText.replace(/Z$/i, '')}Z`
+        : null;
       const directionDeg = numeric(first(tags['GPSImgDirection'], tags['XMP:GPSImgDirection']));
       const gpsProcessingMethod = String(tags['GPSProcessingMethod'] ?? '').toLowerCase();
       const gpsManuallyCorrected = gpsProcessingMethod.includes('lumascope') && gpsProcessingMethod.includes('manual');
@@ -815,7 +850,9 @@ export class Exif {
         directionDeg: directionDeg !== null && directionDeg >= 0 && directionDeg < 360 ? directionDeg : null,
         gpsManuallyCorrected,
         coordinateSourceId,
-        gpsMetadataRead: true
+        gpsMetadataRead: true,
+        width: numeric(first(tags['ImageWidth'], tags['ExifImageWidth'], tags['PixelXDimension'], tags['SourceImageWidth'])),
+        height: numeric(first(tags['ImageHeight'], tags['ExifImageHeight'], tags['PixelYDimension'], tags['SourceImageHeight']))
       };
     } catch (error) {
       console.warn('[Exif] Could not read photo GPS metadata:', path, error);
