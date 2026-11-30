@@ -2814,7 +2814,25 @@ export class CacheManager {
         changes.push({ file });
         if (supportsMetadata(file.fileName)) {
           metadataPaths.push(file.path);
-          metadataRecords.push(null);
+          metadataRecords.push({
+            file_size: file.size,
+            modified_at: file.modifiedAt,
+            is_hdr: 0,
+            latitude: null,
+            longitude: null,
+            altitude_m: null,
+            gps_timestamp: null,
+            direction_deg: null,
+            coordinate_source_id: null,
+            location_name_id: null,
+            location_lookup_error: null,
+            location_lookup_attempted_at: null,
+            gps_manually_corrected: 0,
+            gps_manual_corrected_at: null,
+            width: null,
+            height: null,
+            metadata_checked: 0
+          });
         }
       } else {
         const changedFields: string[] = [];
