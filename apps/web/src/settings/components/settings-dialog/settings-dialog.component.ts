@@ -1,8 +1,9 @@
 import { ButtonTooltipDirective } from '@light-matter/ui';
 import { ChangeDetectionStrategy, Component, computed, DestroyRef, effect, inject, input, output, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { BackgroundReverseGeocodingStatus, CacheClearResult, CacheInfo, CacheSummary, ExternalProcessCall, GlobalShortcutStatus, supportedFileFormats, formatOsDateTime } from 'internal-api';
+import { BackgroundReverseGeocodingStatus, CacheClearResult, CacheInfo, CacheSummary, ExternalProcessCall, GlobalShortcutStatus, MissingPhotoRecordsScanResult, supportedFileFormats, formatOsDateTime } from 'internal-api';
 import { CacheManager } from '../../../ipc/cache-manager';
+import { ExifService } from '../../../ipc/exif';
 import { ThemeService } from '../../../system/services/theme/theme.service';
 import { ProcessManager } from '../../../ipc/process-manager';
 import { ByteSizePipe } from '../../../ui/pipes/byte-size/byte-size.pipe';
@@ -33,18 +34,10 @@ export class SettingsPanelComponent {
   protected readonly setBrowseIncludeFilesRecursive = (value: boolean): void => this.galleryState.setIncludeFilesRecursive(value);
   readonly formatDateTime = (value: number | Date | string | null | undefined): string => formatOsDateTime(value);
   readonly cacheBuildActive = input(false);
-  readonly cacheBuildProgress = input({ completed: 0, total: 0 });
-  readonly cacheBuildCurrentOperation = input('');
   readonly currentFolderPath = input('');
   readonly cacheFolderPath = signal('');
-  readonly verifyCacheFiles = input(false);
-  readonly verifyCacheFilesChange = output<boolean>();
-  readonly startCacheBuild = input<((directory: string, importGpx: boolean) => void) | null>(null);
-  readonly startRecursiveCacheBuild = input<((directory: string, importGpx: boolean) => void) | null>(null);
-  readonly cancelCacheBuild = input<(() => void) | null>(null);
-  protected readonly cacheBuildLogPath = signal('');
   protected readonly recursiveBuild = signal(false);
-  protected readonly importGpx = signal(true);
+  protected readonly databaseScanActive = signal(false);
   protected readonly cacheOutputMode = signal<'build' | 'check' | 'locations'>('build');
   protected readonly locationLookupActive = signal(false);
   protected readonly locationLookupCancelRequested = signal(false);
@@ -57,23 +50,11 @@ export class SettingsPanelComponent {
   protected readonly reverseGeocodingCompleted = computed(() =>
     this.reverseGeocodingStatus().resolved + this.reverseGeocodingStatus().errors
   );
-  protected readonly runCacheBuild = (): void => {
-    if (this.physicalCacheVerificationLoading()) return;
-    this.cacheOutputMode.set('build');
-    this.cacheCheckLog.set([]);
-    this.cacheCheckResult.set(null);
-    this.cacheCheckError.set(null);
-    if (this.recursiveBuild()) {
-      this.startRecursiveCacheBuild()?.(this.cacheFolderPath().trim(), this.importGpx());
-    } else {
-      this.startCacheBuild()?.(this.cacheFolderPath().trim(), this.importGpx());
-    }
-  };
-  protected readonly stopCacheBuild = (): void => this.cancelCacheBuild()?.();
+  protected readonly runCacheBuild = (): Promise<void> => this.runDatabaseConsistencyScan(false);
 
   protected readonly resolveMissingLocations = async (): Promise<void> => {
     const directory = this.cacheFolderPath().trim();
-    if (!directory || this.locationLookupActive() || this.cacheBuildActive() || this.cacheCheckState() === 'checking' || this.isClearing()) return;
+    if (!directory || this.locationLookupActive() || this.databaseScanActive() || this.cacheBuildActive() || this.cacheCheckState() === 'checking' || this.isClearing()) return;
 
     const recursive = this.recursiveBuild();
     this.cacheOutputMode.set('locations');
@@ -143,6 +124,7 @@ export class SettingsPanelComponent {
   };
   /* DI */
   readonly cacheManager = inject(CacheManager);
+  private readonly exifService = inject(ExifService);
 
   protected readonly themeService = inject(ThemeService);
 
@@ -152,7 +134,6 @@ export class SettingsPanelComponent {
 
   /* State */
   protected readonly cacheInfo = signal<CacheInfo>({ entries: 0, bytes: 0, fullSize: { entries: 0, bytes: 0 }, thumbnails: { entries: 0, bytes: 0 } });
-  protected readonly buildCacheInfo = signal<CacheInfo>({ entries: 0, bytes: 0, fullSize: { entries: 0, bytes: 0 }, thumbnails: { entries: 0, bytes: 0 } });
   protected readonly cacheSummaryColumns = signal<Array<{
     key: string;
     summary: CacheSummary;
@@ -185,10 +166,8 @@ export class SettingsPanelComponent {
   private cacheSummaryRequestedKey = '';
 
   private cacheInfoRequestId = 0;
-  private buildCacheInfoRequestId = 0;
-
   protected readonly cacheCheckState = signal<'idle' | 'checking' | 'complete' | 'missing' | 'error'>('idle');
-  protected readonly cacheCheckResult = signal<{ directory: string; recursive: boolean; images: number; missingThumbnails: string[]; missingFullSize: string[] } | null>(null);
+  protected readonly cacheCheckResult = signal<MissingPhotoRecordsScanResult | null>(null);
   protected readonly cacheCheckError = signal<string | null>(null);
   protected readonly cacheCheckLog = signal<string[]>([]);
   protected readonly cacheCheckOutput = computed(() => {
@@ -196,15 +175,25 @@ export class SettingsPanelComponent {
     const result = this.cacheCheckResult();
     if (result) {
       lines.push(
-        'Cache check completed',
-        `Scope: ${result.recursive ? 'Current folder and all subfolders' : 'Current folder only'} · ${result.directory}`,
-        `Images checked: ${result.images}`,
-        `Missing thumbnails: ${result.missingThumbnails.length}`,
-        `Missing full-size conversions: ${result.missingFullSize.length}`
+        result.dryRun ? 'Database consistency check completed (dry run)' : 'Database synchronization completed',
+        `Scope: ${result.recursive ? 'Current folder and all subfolders' : 'Current folder only'}`,
+        `Roots: ${result.roots.join(', ')}`,
+        `Files scanned: ${result.scannedFiles}`,
+        `Already in database: ${result.alreadyInDatabase}`,
+        `New records: ${result.missingRecords}`,
+        `Updated records: ${result.updatedRecords}`,
+        `Obsolete records removed: ${result.removedRecords}`,
+        `Metadata records checked: ${result.metadataRecordsChecked}`,
+        `Metadata records updated: ${result.metadataRecordsUpdated}`,
+        `GPS found: ${result.gpsFound}`,
+        `Without GPS: ${result.withoutGps}`,
+        `Files changed during scan: ${result.fileChangedSkipped}`,
+        `Errors: ${result.errors}`,
+        `Databases: ${result.databaseKeys.join(', ')}`
       );
     }
     const error = this.cacheCheckError();
-    if (error) lines.push(`Cache check failed: ${error}`);
+    if (error) lines.push(`Database scan failed: ${error}`);
     return lines.join('\n');
   });
   private cacheCheckRequestId = 0;
@@ -560,11 +549,6 @@ export class SettingsPanelComponent {
       void this.updateCacheInfo(global ? undefined : directory || null, !global && recursive);
     });
     effect(() => {
-      const recursive = this.recursiveBuild();
-      const directory = this.cacheFolderPath().trim();
-      void this.updateBuildCacheInfo(directory || null, recursive);
-    });
-    effect(() => {
       this.cacheFolderPath();
       this.recursiveBuild();
       this.cacheCheckRequestId++;
@@ -572,35 +556,6 @@ export class SettingsPanelComponent {
       this.cacheCheckResult.set(null);
       this.cacheCheckError.set(null);
       this.cacheCheckLog.set([]);
-    });
-    let cacheBuildWasActive = false;
-    effect(() => {
-      const active = this.cacheBuildActive();
-      const operation = this.cacheBuildCurrentOperation();
-
-      if (active) {
-        cacheBuildWasActive = true;
-        this.cacheCheckState.set('checking');
-        return;
-      }
-
-      if (!cacheBuildWasActive) return;
-      cacheBuildWasActive = false;
-
-      if (/^Cache build completed\b/i.test(operation)) {
-        this.cacheCheckState.set('complete');
-        this.cacheCheckError.set(null);
-      } else if (/^Cache build (?:cancelled|failed)\b/i.test(operation)) {
-        this.cacheCheckState.set('error');
-        this.cacheCheckError.set(operation.split('\n')[0]);
-      }
-    });
-    effect(() => {
-      const buildActive = this.cacheBuildActive();
-      if (!buildActive) {
-        const directory = this.cacheFolderPath().trim();
-        void this.updateBuildCacheInfo(directory || null, this.recursiveBuild());
-      }
     });
     let previousSummaryBuildState: boolean | null = null;
     effect(() => {
@@ -619,7 +574,6 @@ export class SettingsPanelComponent {
       // Never scan drives during a build. Refresh once after it has completed.
       if (firstSummaryPass || buildFinished) void this.updateCacheSummary(undefined, true);
     });
-    this.cacheManager.getBuildLogPath().then(path => this.cacheBuildLogPath.set(path)).catch(error => this.clearError.set(error instanceof Error ? error.message : String(error)));
     this.loadDevToolsSetting().then();
   }
 
@@ -686,20 +640,6 @@ export class SettingsPanelComponent {
   };
 
   /* State modifiers */
-  private readonly updateBuildCacheInfo = async (directory: string | null, recursive: boolean): Promise<void> => {
-    const requestId = ++this.buildCacheInfoRequestId;
-    if (directory === null) {
-      this.buildCacheInfo.set({ entries: 0, bytes: 0, fullSize: { entries: 0, bytes: 0 }, thumbnails: { entries: 0, bytes: 0 } });
-      return;
-    }
-    try {
-      const info = await this.cacheManager.cacheInfo(directory, recursive);
-      if (requestId === this.buildCacheInfoRequestId) this.buildCacheInfo.set(info);
-    } catch (error) {
-      if (requestId === this.buildCacheInfoRequestId) this.clearError.set(error instanceof Error ? error.message : String(error));
-    }
-  };
-
   private readonly updateCacheInfo = async (directory?: string | null, recursive = false): Promise<void> => {
     const requestId = ++this.cacheInfoRequestId;
     if (directory === null) {
