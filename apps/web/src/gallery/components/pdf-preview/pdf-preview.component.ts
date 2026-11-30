@@ -1,0 +1,234 @@
+import { AfterViewInit, ChangeDetectionStrategy, Component, DestroyRef, ElementRef, effect, inject, input, signal, viewChild, viewChildren } from '@angular/core';
+import type { PDFDocumentProxy, RenderTask } from 'pdfjs-dist';
+
+@Component({
+  selector: 'app-pdf-preview',
+  standalone: true,
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  template: `
+    <div class="pdf-preview">
+      <div class="pdf-toolbar">
+        <div class="pdf-page-navigation">
+          <button type="button" (click)="goToPage(currentPage() - 1)" [disabled]="currentPage() <= 1" title="Previous page" aria-label="Previous page">‹</button>
+          <input type="number" min="1" [max]="totalPages()" [value]="currentPage()" (change)="onPageInput($event)" aria-label="Current page" />
+          <span>/ {{ totalPages() }}</span>
+          <button type="button" (click)="goToPage(currentPage() + 1)" [disabled]="currentPage() >= totalPages()" title="Next page" aria-label="Next page">›</button>
+        </div>
+        <div class="pdf-view-controls">
+          <button type="button" (click)="changeZoom(-0.1)" [disabled]="zoom() <= 0.5" title="Zoom out" aria-label="Zoom out">−</button>
+          <span>{{ Math.round(zoom() * 100) }}%</span>
+          <button type="button" (click)="changeZoom(0.1)" [disabled]="zoom() >= 2.5" title="Zoom in" aria-label="Zoom in">+</button>
+          <button type="button" (click)="rotate(-90)" title="Rotate counterclockwise" aria-label="Rotate counterclockwise">↶</button>
+          <button type="button" (click)="rotate(90)" title="Rotate clockwise" aria-label="Rotate clockwise">↷</button>
+        </div>
+      </div>
+      @if (loading()) {
+        <div class="pdf-message">Loading PDF…</div>
+      } @else if (error()) {
+        <div class="pdf-message error" role="alert">{{ error() }}</div>
+      } @else {
+        <div class="pdf-scroll-container" #scrollContainer>
+          @for (page of pages(); track page) {
+            <div class="pdf-page" #pageHost [attr.data-page-number]="page">
+              <span class="pdf-page-placeholder">Page {{ page }}</span>
+            </div>
+          }
+        </div>
+      }
+    </div>
+  `,
+  styles: [`
+    :host { display: flex; flex: 1 1 auto; min-width: 0; min-height: 0; width: 100%; height: 100%; }
+    .pdf-preview { display: flex; flex: 1 1 auto; flex-direction: column; min-width: 0; min-height: 0; width: 100%; height: 100%; color: var(--color-content-primary-high, #222); }
+    .pdf-toolbar { display: flex; flex: 0 0 auto; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 8px; border-bottom: 1px solid var(--color-border-default, #8885); background: var(--color-surface-default-low, #eee); }
+    .pdf-page-navigation, .pdf-view-controls { display: inline-flex; align-items: center; gap: 5px; }
+    .pdf-toolbar button { min-width: 28px; height: 26px; border: 1px solid var(--color-border-default, #8886); border-radius: 4px; background: var(--color-surface-default-high, #fff); color: inherit; cursor: pointer; }
+    .pdf-toolbar button:disabled { opacity: .4; cursor: default; }
+    .pdf-toolbar input { width: 48px; height: 25px; box-sizing: border-box; text-align: center; border: 1px solid var(--color-border-default, #8886); border-radius: 4px; background: var(--color-surface-default-high, #fff); color: inherit; }
+    .pdf-view-controls span, .pdf-page-navigation span { min-width: 34px; text-align: center; font-size: 11px; font-variant-numeric: tabular-nums; }
+    .pdf-scroll-container { display: flex; flex: 1 1 auto; flex-direction: column; align-items: center; gap: 14px; min-height: 0; overflow: auto; padding: 14px; background: #59636d; }
+    .pdf-page { position: relative; display: flex; flex: 0 0 auto; justify-content: center; align-items: flex-start; min-width: 180px; min-height: 240px; width: 100%; }
+    .pdf-page-placeholder { padding: 12px; color: #777; font-size: 11px; }
+    .pdf-page canvas { display: block; max-width: 100%; height: auto; background: white; box-shadow: 0 2px 8px #0005; }
+    .pdf-message { display: flex; flex: 1 1 auto; align-items: center; justify-content: center; padding: 16px; text-align: center; }
+    .pdf-message.error { color: #c33; }
+  `]
+})
+export class PdfPreviewComponent implements AfterViewInit {
+  readonly src = input.required<string>();
+  readonly pages = signal<number[]>([]);
+  readonly totalPages = signal(0);
+  readonly currentPage = signal(1);
+  readonly zoom = signal(1);
+  readonly rotation = signal(0);
+  readonly loading = signal(false);
+  readonly error = signal('');
+  protected readonly Math = Math;
+
+  private readonly scrollContainer = viewChild<ElementRef<HTMLDivElement>>('scrollContainer');
+  private readonly pageHosts = viewChildren<ElementRef<HTMLDivElement>>('pageHost');
+  private readonly destroyRef = inject(DestroyRef);
+  private pdfDocument: PDFDocumentProxy | null = null;
+  private observer: IntersectionObserver | null = null;
+  private resizeObserver: ResizeObserver | null = null;
+  private readonly renderTasks = new Map<number, RenderTask>();
+  private readonly renderedPages = new Set<number>();
+
+  constructor() {
+    effect(onCleanup => {
+      const source = this.src();
+      if (!source) return;
+      let active = true;
+      this.loading.set(true);
+      this.error.set('');
+      this.pages.set([]);
+      this.totalPages.set(0);
+      this.currentPage.set(1);
+      void import('pdfjs-dist').then(pdfjs => {
+        if (!active) return null;
+        pdfjs.GlobalWorkerOptions.workerSrc = '/assets/pdfjs/pdf.worker.mjs';
+        return pdfjs.getDocument({ url: source }).promise;
+      }).then(document => {
+        if (!active || !document) {
+          void document?.destroy();
+          return;
+        }
+        this.pdfDocument = document;
+        this.totalPages.set(document.numPages);
+        this.pages.set(Array.from({ length: document.numPages }, (_, index) => index + 1));
+      }).catch(error => {
+        if (active) this.error.set(error instanceof Error ? error.message : String(error));
+      }).finally(() => {
+        if (active) this.loading.set(false);
+      });
+      onCleanup(() => {
+        active = false;
+        this.cancelRendering();
+        const document = this.pdfDocument;
+        this.pdfDocument = null;
+        if (document) void document.destroy();
+      });
+    });
+
+    effect(() => {
+      const hosts = this.pageHosts();
+      const observer = this.observer;
+      if (!observer) return;
+      for (const host of hosts) observer.observe(host.nativeElement);
+    });
+
+    effect(() => {
+      this.zoom();
+      this.rotation();
+      if (this.pdfDocument) this.renderVisiblePages();
+    });
+
+    this.destroyRef.onDestroy(() => {
+      this.observer?.disconnect();
+      this.resizeObserver?.disconnect();
+      this.cancelRendering();
+      if (this.pdfDocument) void this.pdfDocument.destroy();
+    });
+  }
+
+  ngAfterViewInit(): void {
+    const container = this.scrollContainer()?.nativeElement;
+    if (!container) return;
+    this.observer = new IntersectionObserver(entries => {
+      for (const entry of entries) {
+        const host = entry.target as HTMLDivElement;
+        const pageNumber = Number(host.dataset['pageNumber']);
+        if (entry.isIntersecting) {
+          this.currentPage.set(pageNumber);
+          void this.renderPage(host, pageNumber);
+        }
+      }
+    }, { root: container, rootMargin: '700px 0px', threshold: 0.01 });
+    for (const host of this.pageHosts()) this.observer.observe(host.nativeElement);
+    this.resizeObserver = new ResizeObserver(() => this.renderVisiblePages());
+    this.resizeObserver.observe(container);
+  }
+
+  protected readonly changeZoom = (delta: number): void => {
+    this.zoom.set(Math.max(0.5, Math.min(2.5, Math.round((this.zoom() + delta) * 10) / 10)));
+  };
+
+  protected readonly rotate = (delta: number): void => {
+    this.rotation.set((this.rotation() + delta + 360) % 360);
+  };
+
+  protected readonly onPageInput = (event: Event): void => {
+    const value = Number((event.target as HTMLInputElement).value);
+    if (Number.isFinite(value)) this.goToPage(value);
+  };
+
+  protected readonly goToPage = (page: number): void => {
+    const target = Math.max(1, Math.min(this.totalPages(), Math.round(page)));
+    const host = this.pageHosts().find(item => Number(item.nativeElement.dataset['pageNumber']) === target)?.nativeElement;
+    if (host) {
+      this.currentPage.set(target);
+      host.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  };
+
+  private readonly renderVisiblePages = (): void => {
+    const container = this.scrollContainer()?.nativeElement;
+    if (!container) return;
+    const bounds = container.getBoundingClientRect();
+    for (const item of this.pageHosts()) {
+      const host = item.nativeElement;
+      const rect = host.getBoundingClientRect();
+      if (rect.bottom >= bounds.top - 700 && rect.top <= bounds.bottom + 700) {
+        void this.renderPage(host, Number(host.dataset['pageNumber']));
+      }
+    }
+  };
+
+  private readonly renderPage = async (host: HTMLDivElement, pageNumber: number): Promise<void> => {
+    const document = this.pdfDocument;
+    if (!document || !Number.isSafeInteger(pageNumber) || pageNumber < 1 || pageNumber > document.numPages) return;
+    const previousTask = this.renderTasks.get(pageNumber);
+    if (previousTask) {
+      previousTask.cancel();
+      this.renderTasks.delete(pageNumber);
+    }
+    const canvas = host.querySelector('canvas') ?? host.appendChild(host.ownerDocument.createElement('canvas'));
+    const placeholder = host.querySelector('.pdf-page-placeholder');
+    if (placeholder) placeholder.remove();
+    try {
+      const page = await document.getPage(pageNumber);
+      const baseViewport = page.getViewport({ scale: 1, rotation: this.rotation() });
+      const containerWidth = Math.max(180, (this.scrollContainer()?.nativeElement.clientWidth ?? 600) - 48);
+      const scale = Math.min(2.5, containerWidth / baseViewport.width) * this.zoom();
+      const viewport = page.getViewport({ scale, rotation: this.rotation() });
+      const pixelRatio = Math.min(2, window.devicePixelRatio || 1);
+      canvas.width = Math.ceil(viewport.width * pixelRatio);
+      canvas.height = Math.ceil(viewport.height * pixelRatio);
+      canvas.style.width = `${Math.ceil(viewport.width)}px`;
+      canvas.style.height = `${Math.ceil(viewport.height)}px`;
+      const context = canvas.getContext('2d');
+      if (!context) throw new Error('Canvas 2D rendering is unavailable.');
+      const task = page.render({
+        canvasContext: context,
+        viewport,
+        transform: pixelRatio === 1 ? undefined : [pixelRatio, 0, 0, pixelRatio, 0, 0]
+      });
+      this.renderTasks.set(pageNumber, task);
+      await task.promise;
+      if (this.renderTasks.get(pageNumber) === task) {
+        this.renderTasks.delete(pageNumber);
+        this.renderedPages.add(pageNumber);
+      }
+    } catch (error) {
+      if (!(error instanceof Error) || error.name !== 'RenderingCancelledException') {
+        this.error.set(error instanceof Error ? error.message : String(error));
+      }
+    }
+  };
+
+  private readonly cancelRendering = (): void => {
+    for (const task of this.renderTasks.values()) task.cancel();
+    this.renderTasks.clear();
+    this.renderedPages.clear();
+  };
+}
