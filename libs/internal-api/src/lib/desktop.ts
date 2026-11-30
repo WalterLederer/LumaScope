@@ -202,6 +202,9 @@ export interface MissingPhotoRecordsScanProgress {
   processed: number;
   filesFound: number;
   metadataChecked: number;
+  filesChecked: number;
+  completionPercent: number;
+  elapsedMs: number;
   currentPath: string | null;
   root: string;
   totalIssues: number;
