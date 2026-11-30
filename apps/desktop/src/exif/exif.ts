@@ -114,6 +114,7 @@ export class Exif {
     }
     this.missingPhotoRecordsScanInProgress = true;
     this.missingPhotoRecordsScanCancelled = false;
+    let releaseSqlTraceSuppression: (() => void) | null = null;
     try {
       if (!Array.isArray(requestedRoots) || requestedRoots.length === 0
         || requestedRoots.some(root => typeof root !== 'string' || !root.trim())) {
@@ -139,6 +140,7 @@ export class Exif {
 
       const databaseKeys = [...new Set(roots.map(root => root.slice(0, 2).toUpperCase()))].sort();
       const cacheManager = Injector.getInstance().inject('CacheManager');
+      releaseSqlTraceSuppression = cacheManager.suppressSqlTraceForBulkOperation();
       const result: MissingPhotoRecordsScanResult = {
         cancelled: false, dryRun, recursive, scannedFiles: 0, alreadyInDatabase: 0, missingRecords: 0,
         imageFiles: 0, unsupportedFiles: 0, dimensionsFound: 0, gpsFound: 0, withoutGps: 0, createdRecords: 0,
@@ -517,6 +519,7 @@ export class Exif {
     } catch (error) {
       return { success: false, errorMessage: error instanceof Error ? error.message : String(error) };
     } finally {
+      releaseSqlTraceSuppression?.();
       this.missingPhotoRecordsScanInProgress = false;
       this.missingPhotoRecordsScanCancelled = false;
     }
