@@ -1,6 +1,5 @@
-import { Injectable } from '@angular/core';
+import { Injectable, signal } from '@angular/core';
 import { ApiResponse, DesktopExif, ExifTags, FixPhotoLocationsProgress, FixPhotoLocationsResult, MissingPhotoRecordsScanProgress, MissingPhotoRecordsScanResult } from 'internal-api';
-import { signal } from '@angular/core';
 
 export interface DatabaseScanUiState {
   active: boolean;
