@@ -10,6 +10,7 @@
 #include <sstream>
 #include <algorithm>
 #include <atomic>
+#include <new>
 
 namespace {
 constexpr wchar_t kWindowClass[] = L"LumaScopeWindowsPreviewHost";
