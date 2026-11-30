@@ -153,6 +153,11 @@ app-map-window {
     .view-rerender-section.is-render-complete>summary{background:rgba(45,150,75,.14);border-radius:4px}
     .view-rerender-section.has-render-errors>summary{background:rgba(180,55,55,.18);border-radius:4px}
     .view-rerender-section>summary{display:list-item;box-sizing:border-box;margin:0;padding:0;font-family:inherit;font-size:13px;font-weight:700;line-height:1.4;cursor:pointer;white-space:nowrap;list-style:disclosure-closed}
+    /* Keep the collapsed Location disclosures compact and aligned with View settings. */
+    .opacity-settings:not([open])>summary,
+    .view-rerender-section:not([open])>summary{min-height:18px;height:18px;line-height:18px;padding:0!important;box-sizing:border-box}
+    .opacity-settings:not([open]){gap:0}
+
     .view-rerender-section[open]>summary{list-style:disclosure-open;margin-bottom:4px}
     .map-window.light-theme .zoom-settings-section,.map-window.light-theme .opacity-settings{background:#fff;color:#202124;border-color:#c5c8ce}
     .view-rerender-section>summary .render-progress-always{flex:1 1 auto;width:auto;max-width:520px;margin-left:auto;padding:0;min-height:20px}
