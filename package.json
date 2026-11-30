@@ -32,6 +32,7 @@
     "prototype:jxr-hdr": "node tools/jxr-prototype/prototype.cjs",
     "nxe:make:app": "npm run build:windows-shell-context-menu && npm run build:jxr-wic-encoder && npm run build:mapsforge-renderer && npm run stage:mapsforge-runtime && pwsh.exe -NoProfile -ExecutionPolicy Bypass -File tools/osmand-runtime/stage-helpers.ps1 && pwsh.exe -NoProfile -ExecutionPolicy Bypass -File tools/valhalla-runtime/stage-helpers.ps1 && nx run desktop:make",
     "build:windows-shell-context-menu": "pwsh.exe -NoProfile -ExecutionPolicy Bypass -File tools/windows-shell-context-menu/build.ps1",
+    "build:windows-preview-handler": "pwsh.exe -NoProfile -ExecutionPolicy Bypass -File tools/windows-preview-handler/build.ps1",
     "build:jxr-wic-encoder": "node tools/jxr-wic-prototype/build.mjs",
     "build:mapsforge-renderer": "mvn -f tools/mapsforge-renderer/pom.xml clean package",
     "stage:mapsforge-runtime": "pwsh.exe -NoProfile -ExecutionPolicy Bypass -File tools/mapsforge-renderer/stage-runtime.ps1"
