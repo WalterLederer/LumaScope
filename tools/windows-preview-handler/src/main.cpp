@@ -32,7 +32,7 @@ bool CreateAssociatedPreviewHandler(const std::wstring& path, IPreviewHandler** 
 
     const std::wstring extension = path.substr(dot);
     wchar_t progId[256]{};
-    DWORD progIdLength = static_cast<DWORD>(std::size(progId));
+    DWORD progIdLength = static_cast<DWORD>(sizeof(progId) / sizeof(progId[0]));
     const HRESULT associationResult = AssocQueryStringW(
         ASSOCF_INIT_DEFAULTTOSTAR, ASSOCSTR_PROGID, extension.c_str(), nullptr,
         progId, &progIdLength);
@@ -76,12 +76,6 @@ void ReleasePreview() {
 bool OpenPreview(const std::wstring& path) {
     ReleasePreview();
 
-    IShellItem* item = nullptr;
-    HRESULT result = SHCreateItemFromParsingName(path.c_str(), nullptr, IID_PPV_ARGS(&item));
-    if (FAILED(result) || !item) return false;
-
-    item->Release();
-
     // Preview handlers are registered as the {8895...} Shell extension below
     // the effective ProgID. Resolve the Windows association first, then
     // activate the registered COM class in this isolated helper process.
@@ -90,7 +84,7 @@ bool OpenPreview(const std::wstring& path) {
 
     RECT bounds{};
     GetClientRect(g_window, &bounds);
-    result = handler->SetWindow(g_window, &bounds);
+    HRESULT result = handler->SetWindow(g_window, &bounds);
     if (SUCCEEDED(result)) result = handler->DoPreview();
     if (FAILED(result)) {
         handler->Unload();
