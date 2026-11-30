@@ -1548,6 +1548,8 @@
   flex: 1 1 280px;
   min-width: 260px;
   justify-content: flex-start;
+  /* Keep the same clear separation after the Zoom surface as its own slider padding. */
+  margin-left: 10px;
 }
 :host .image-status-bar .status-position-slider {
   position: relative;
