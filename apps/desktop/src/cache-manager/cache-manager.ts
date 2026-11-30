@@ -2768,7 +2768,10 @@ export class CacheManager {
       row.relative_folder_path.toLowerCase() + '\\0' + row.file_name.toLowerCase(), row
     ] as const));
     const metadataPaths: string[] = [];
-    const supportsMetadata = (fileName: string): boolean => supportedFileExtensions.includes(extname(fileName).slice(1).toLowerCase());
+    const supportsMetadata = (fileName: string): boolean => {
+      const extension = extname(fileName).slice(1).toLowerCase();
+      return extension !== 'ohsp' && supportedFileExtensions.includes(extension);
+    };
     let added = 0;
     let updated = 0;
     let unchanged = 0;
@@ -3085,7 +3088,7 @@ export class CacheManager {
         hasCoordinates: hasCoordinates ? 1 : 0,
         latitude: hasCoordinates ? gps.latitude : null,
         longitude: hasCoordinates ? gps.longitude : null,
-        altitude: hasCoordinates ? gps.altitudeM : null,
+        altitude: gps.altitudeM,
         // Store the selected capture timestamp for every photo, including
         // photos that do not yet have GPS coordinates. The EXIF reader applies
         // GPSDateTime -> XMP:GPSDateTime -> camera filename timestamp ->
@@ -3095,7 +3098,7 @@ export class CacheManager {
         gpsTimestamp: gps.gpsTimestamp ?? Math.floor(Number(sourceStats.mtimeMs) / 1000),
         gpsTimestampSource: gps.gpsTimestampSource,
         gpsTimestampRaw: gps.gpsTimestampRaw,
-        direction: hasCoordinates ? gps.directionDeg : null,
+        direction: gps.directionDeg,
         sourceId: hasCoordinates ? gps.coordinateSourceId : null,
         gpsManuallyCorrected: gps.gpsManuallyCorrected && hasCoordinates ? 1 : 0,
         gpsManualCorrectedAt: Math.floor(Date.now() / 1000),
