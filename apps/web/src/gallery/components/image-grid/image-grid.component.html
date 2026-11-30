@@ -26,6 +26,12 @@
         <input class="ui-checkbox" type="checkbox" [checked]="nameFilterActive()" [disabled]="!nameFilter().trim()" (change)="setNameFilterEnabled($any($event.target).checked)" aria-label="Enable name filter" />
         <input type="search" [value]="nameFilter()" (input)="updateNameFilter($any($event.target).value)" aria-label="Filter by file name" placeholder="Filter names (all terms)..." />
       </label>
+      @if (windowsPreviewSupported()) {
+        <label class="gallery-preview-toggle" title="Show the selected file in the Preview panel">
+          <input type="checkbox" [checked]="previewEnabled()" (change)="setPreviewEnabled($any($event.target).checked)" />
+          <span>Preview</span>
+        </label>
+      }
       <button type="button"
               class="gallery-refresh-directory-button"
               [disabled]="!selectedLocation() || cacheRunActive()"
@@ -58,81 +64,117 @@
   </aside>
 </ui-toolbar>
 
-@if (galleryLoading() || galleryRefreshing() || cacheRunActive()) {
-  <div class="gallery-loading-indicator" [class.cache-build-active]="cacheRunActive()" role="status" aria-live="polite">
-    <span class="gallery-loading-spinner" aria-hidden="true"></span>
-    @if (cacheRunActive()) {
-      <div class="gallery-cache-status-layout" aria-live="polite">
-        <table class="gallery-cache-status-table" aria-label="Cache folder action progress">
-          <colgroup>
-            <col class="cache-status-label-column" />
-            <col class="cache-status-path-column" />
-            <col class="cache-status-progress-column" />
-          </colgroup>
-          <tbody>
-            <tr>
-              <th scope="row" class="gallery-cache-folder-action-label">Folder operation</th>
-              <td class="gallery-cache-folder-action-path" [title]="cacheRunDirectory() || ''">{{ cacheRunDirectory() || 'Current folder' }}</td>
-              <td class="gallery-cache-folder-action-count">{{ formatNumber(cacheRunProgress().completed) }} / {{ formatNumber(cacheRunProgress().total) }}</td>
-            </tr>
-            <tr>
-              <td class="gallery-cache-current-operation" colspan="3">{{ cacheRunCurrentOperation() || 'Indexing folder contents…' }}</td>
-            </tr>
-          </tbody>
-        </table>
+<div class="gallery-content-layout" [class.preview-open]="previewEnabled()">
+  <div class="gallery-list-content">
+    @if (galleryLoading() || galleryRefreshing() || cacheRunActive()) {
+      <div class="gallery-loading-indicator" [class.cache-build-active]="cacheRunActive()" role="status" aria-live="polite">
+        <span class="gallery-loading-spinner" aria-hidden="true"></span>
+        @if (cacheRunActive()) {
+          <div class="gallery-cache-status-layout" aria-live="polite">
+            <table class="gallery-cache-status-table" aria-label="Cache folder action progress">
+              <colgroup>
+                <col class="cache-status-label-column" />
+                <col class="cache-status-path-column" />
+                <col class="cache-status-progress-column" />
+              </colgroup>
+              <tbody>
+                <tr>
+                  <th scope="row" class="gallery-cache-folder-action-label">Folder operation</th>
+                  <td class="gallery-cache-folder-action-path" [title]="cacheRunDirectory() || ''">{{ cacheRunDirectory() || 'Current folder' }}</td>
+                  <td class="gallery-cache-folder-action-count">{{ formatNumber(cacheRunProgress().completed) }} / {{ formatNumber(cacheRunProgress().total) }}</td>
+                </tr>
+                <tr>
+                  <td class="gallery-cache-current-operation" colspan="3">{{ cacheRunCurrentOperation() || 'Indexing folder contents…' }}</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        } @else if (galleryRefreshing()) {
+          <span>Updating the file list after background folder indexing…</span>
+          <span>{{ images()?.length ?? 0 }} files currently displayed</span>
+        } @else if (dataSource() === 'filesystem') {
+          <span>Reading files from the current folder…</span>
+        } @else if (includeFilesRecursive()) {
+          <span>Scanning favorite folder and all subfolders…</span>
+          <span>Counting files and preparing the thumbnail list. The total appears when the database scan completes.</span>
+        } @else {
+          <span>Loading folder contents from the photo database…</span>
+        }
       </div>
-    } @else if (galleryRefreshing()) {
-      <span>Updating the file list after background folder indexing…</span>
-      <span>{{ images()?.length ?? 0 }} files currently displayed</span>
-    } @else if (dataSource() === 'filesystem') {
-      <span>Reading files from the current folder…</span>
-    } @else if (includeFilesRecursive()) {
-      <span>Scanning favorite folder and all subfolders…</span>
-      <span>Counting files and preparing the thumbnail list. The total appears when the database scan completes.</span>
-    } @else {
-      <span>Loading folder contents from the photo database…</span>
     }
-  </div>
-}
 
-<div class="wrapper" [class.details-mode]="viewMode() === 'details' || viewMode() === 'details-no-thumbnails'" #scrollBox (scroll)="onGalleryScroll($event)" (wheel)="onGalleryWheel($event)">
-  <app-images [images]="images()" [selectedImagePath]="selectedImagePath()" [selectionVisibilityActive]="selectionVisibilityActive()"
-              [cacheStats]="cacheStats()"
-              [cacheStatsLoaded]="cacheStatsLoaded()"
-              [folderPath]="selectedLocation()"
-              [includeUnsupportedFiles]="includeUnsupportedFiles()"
-              [includeFilesRecursive]="includeFilesRecursive()"
-              [loading]="galleryLoading() || galleryRefreshing() || cacheRunActive()"
-              [sortBy]="sortBy()"
-              [sortDirection]="sortDirection()"
-              [thumbSize]="thumbSize()"
-              [viewMode]="viewMode()"
-              [detailScrollTop]="detailScrollTop()"
-              [detailViewportHeight]="detailViewportHeight()"
-              [detailHeaderHeight]="detailHeaderHeight()"
-              [detailFirstVisibleIndex]="detailFirstVisibleIndex()"
-              [windowStart]="galleryWindowStart()"
-              [totalFileCount]="totalFileCount()"
-              [totalFileCountKnown]="totalFileCountKnown()"
-              [unfilteredFileCount]="unfilteredFileCount()"
-              [thumbnailColumns]="thumbnailColumns()"
-              [thumbnailRowHeight]="thumbnailRowHeight()"
-              [style.--detail-font-size.px]="detailFontSize()"
-              [nameFilter]="nameFilter()"
-              [nameFilterActive]="nameFilterActive()"
-              (sortByChanged)="sortByChanged.emit($event)"
-              (sortDirChanged)="sortDirChanged.emit($event)"
-              (nameFilterChanged)="updateNameFilter($event)"
-              (nameFilterActiveChanged)="nameFilterActive.set($event)"
-              [detailFontSize]="detailFontSize()"
-              (detailFontSizeChanged)="setDetailFontSize($event)"
-              (cacheUpdated)="onCacheUpdated($event)"
-              (selected)="selected.emit($event)"
-              (openRequested)="openRequested.emit($event)"
-              (selectedImagePathChanged)="selectedImagePathChanged.emit($event)"
-              (folderRefreshRequested)="folderRefreshRequested.emit($event)"
-              (openFolderPathRequested)="openSelectedFolderPath()"
-              (copyFolderPathRequested)="copySelectedFolderPath()" />
+    <div class="wrapper" [class.details-mode]="viewMode() === 'details' || viewMode() === 'details-no-thumbnails'" #scrollBox (scroll)="onGalleryScroll($event)" (wheel)="onGalleryWheel($event)">
+      <app-images [images]="images()" [selectedImagePath]="selectedImagePath()" [selectionVisibilityActive]="selectionVisibilityActive()"
+                  [cacheStats]="cacheStats()"
+                  [cacheStatsLoaded]="cacheStatsLoaded()"
+                  [folderPath]="selectedLocation()"
+                  [includeUnsupportedFiles]="includeUnsupportedFiles()"
+                  [includeFilesRecursive]="includeFilesRecursive()"
+                  [loading]="galleryLoading() || galleryRefreshing() || cacheRunActive()"
+                  [sortBy]="sortBy()"
+                  [sortDirection]="sortDirection()"
+                  [thumbSize]="thumbSize()"
+                  [viewMode]="viewMode()"
+                  [detailScrollTop]="detailScrollTop()"
+                  [detailViewportHeight]="detailViewportHeight()"
+                  [detailHeaderHeight]="detailHeaderHeight()"
+                  [detailFirstVisibleIndex]="detailFirstVisibleIndex()"
+                  [windowStart]="galleryWindowStart()"
+                  [totalFileCount]="totalFileCount()"
+                  [totalFileCountKnown]="totalFileCountKnown()"
+                  [unfilteredFileCount]="unfilteredFileCount()"
+                  [thumbnailColumns]="thumbnailColumns()"
+                  [thumbnailRowHeight]="thumbnailRowHeight()"
+                  [style.--detail-font-size.px]="detailFontSize()"
+                  [nameFilter]="nameFilter()"
+                  [nameFilterActive]="nameFilterActive()"
+                  (sortByChanged)="sortByChanged.emit($event)"
+                  (sortDirChanged)="sortDirChanged.emit($event)"
+                  (nameFilterChanged)="updateNameFilter($event)"
+                  (nameFilterActiveChanged)="nameFilterActive.set($event)"
+                  [detailFontSize]="detailFontSize()"
+                  (detailFontSizeChanged)="setDetailFontSize($event)"
+                  (cacheUpdated)="onCacheUpdated($event)"
+                  (selected)="selected.emit($event)"
+                  (openRequested)="openRequested.emit($event)"
+                  (selectedImagePathChanged)="selectedImagePathChanged.emit($event)"
+                  (folderRefreshRequested)="folderRefreshRequested.emit($event)"
+                  (openFolderPathRequested)="openSelectedFolderPath()"
+                  (copyFolderPathRequested)="copySelectedFolderPath()" />
+    </div>
+  </div>
+
+  @if (previewEnabled()) {
+    <div class="gallery-preview-splitter" role="separator" aria-orientation="vertical"
+         aria-label="Resize preview panel" (pointerdown)="startPreviewResize($event)"></div>
+    <aside class="gallery-preview-panel" [style.width.px]="previewWidth()">
+      <div class="gallery-preview-header">
+        <strong>Preview</strong>
+        <span [title]="selectedPreviewFile()?.path ?? ''">{{ selectedPreviewFile()?.name ?? 'No file selected' }}</span>
+      </div>
+      <div class="gallery-preview-surface" #previewSurface>
+        @if (selectedPreviewFile(); as previewFile) {
+          @if (isInternalPreviewFile()) {
+            <img class="gallery-preview-image" [src]="selectedPreviewUrl()" [alt]="previewFile.name"
+                 (error)="onInternalPreviewError()" />
+            @if (internalPreviewError()) {
+              <span class="gallery-preview-message">Unable to render this image.</span>
+            }
+          } @else if (previewHandlerAvailable() === false) {
+            @if (previewFallbackIcon(); as icon) {
+              <img class="gallery-preview-fallback-icon" [src]="icon" [alt]="previewFile.name + ' file icon'" />
+            } @else {
+              <span class="gallery-preview-fallback-glyph" aria-hidden="true">▧</span>
+            }
+          } @else if (previewLoading()) {
+            <span class="gallery-preview-message">Loading preview…</span>
+          }
+        } @else {
+          <span class="gallery-preview-message">Select a file to preview.</span>
+        }
+      </div>
+    </aside>
+  }
 </div>
 
 <ng-template #viewModeMenu>
