@@ -2932,10 +2932,18 @@ export class CacheManager {
       const pathIds = new Map<string, number>();
       const deletePhoto = db.prepare('DELETE FROM photos WHERE id = :id');
       const runTransactionBatch = (work: () => void): void => {
+        const transactionStartedAt = performance.now();
         db.exec('BEGIN IMMEDIATE;');
         try {
           work();
           db.exec('COMMIT;');
+          const transactionDurationMs = performance.now() - transactionStartedAt;
+          if (transactionDurationMs >= 100) {
+            console.warn('[PHOTO-DB-SYNC] Slow SQLite write transaction:', {
+              durationMs: Number(transactionDurationMs.toFixed(1)), databaseKey,
+              batchSize: writeBatchSize
+            });
+          }
         } catch (error) {
           try { db.exec('ROLLBACK;'); } catch { /* Preserve the original database error. */ }
           throw error;
