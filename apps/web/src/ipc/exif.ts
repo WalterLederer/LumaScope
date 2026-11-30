@@ -55,6 +55,7 @@ export class ExifService implements DesktopExif {
     window.desktop.Exif.scanMissingPhotoRecords(roots, dryRun, recursive);
   readonly onScanMissingPhotoRecordsProgress = (callback: (progress: import('internal-api').MissingPhotoRecordsScanProgress) => void): (() => void) =>
     window.desktop.Exif.onScanMissingPhotoRecordsProgress(callback);
+  readonly cancelScanMissingPhotoRecords = (): void => window.desktop.Exif.cancelScanMissingPhotoRecords();
 
   readonly cancelFixFolderLocations = (operationId: string): void => window.desktop.Exif.cancelFixFolderLocations(operationId);
   readonly onFixFolderLocationsProgress = (callback: (progress: FixPhotoLocationsProgress) => void): (() => void) => window.desktop.Exif.onFixFolderLocationsProgress(callback);
