@@ -154,6 +154,8 @@ export interface MissingPhotoRecordsScanResult {
   alreadyInDatabase: number;
   missingRecords: number;
   imageFiles: number;
+  unsupportedFiles: number;
+  dimensionsFound: number;
   gpsFound: number;
   withoutGps: number;
   createdRecords: number;
