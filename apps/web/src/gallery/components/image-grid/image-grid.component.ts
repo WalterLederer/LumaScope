@@ -26,6 +26,7 @@ import {
 } from 'internal-api';
 import { ImagesComponent } from '../images/images.component';
 import { CacheManager } from '../../../ipc/cache-manager';
+import { FileSystem } from '../../../ipc/file-system';
 import { ProcessManager } from '../../../ipc/process-manager';
 import { GalleryCacheBuild } from '../../services/gallery-cache-build/gallery-cache-build';
 import { GalleryViewMode } from '../images/images.component.types';
@@ -97,6 +98,8 @@ export class ImageGridComponent {
   readonly previewLoading = signal(false);
   readonly previewFallbackIcon = signal<string | null>(null);
   readonly internalPreviewError = signal(false);
+  readonly selectedFileExists = signal<boolean | null>(null);
+  readonly selectedFileError = signal('');
 
   readonly selectedPreviewFile = computed(() => {
     const path = this.selectedImagePath();
@@ -321,6 +324,7 @@ export class ImageGridComponent {
   readonly sortDirChanged = output<SortDirection>();
 
   private readonly cacheManager = inject(CacheManager);
+  private readonly fileSystem = inject(FileSystem);
   private readonly galleryState = inject(GalleryState);
   readonly galleryWindowStart = this.galleryState.galleryWindowStart;
   readonly totalFileCount = this.galleryState.totalFileCount;
@@ -470,11 +474,38 @@ export class ImageGridComponent {
   private readonly imagesComponent = viewChild(ImagesComponent);
   private readonly previewSurface = viewChild<ElementRef<HTMLElement>>('previewSurface');
 
+  private readonly verifySelectedDatabaseFile = effect(onCleanup => {
+    const source = this.dataSource();
+    const path = this.selectedImagePath();
+    const file = this.selectedPreviewFile();
+    if (source !== 'database' || !path || !file) {
+      this.selectedFileExists.set(null);
+      this.selectedFileError.set('');
+      return;
+    }
+
+    let active = true;
+    this.selectedFileExists.set(null);
+    this.selectedFileError.set('');
+    void this.fileSystem.fileExists(path).then(exists => {
+      if (!active || this.selectedImagePath() !== path || this.dataSource() !== 'database') return;
+      this.selectedFileExists.set(exists);
+      this.selectedFileError.set(exists ? '' : `File no longer exists or is inaccessible: ${path}`);
+    }).catch(error => {
+      if (!active || this.selectedImagePath() !== path) return;
+      this.selectedFileExists.set(false);
+      this.selectedFileError.set(`Could not verify file: ${error instanceof Error ? error.message : String(error)}`);
+    });
+
+    onCleanup(() => { active = false; });
+  });
+
   private readonly syncWindowsPreview = effect(onCleanup => {
     const enabled = this.previewEnabled() && this.previewVisibilityActive() && this.windowsPreviewSupported();
     const file = this.selectedPreviewFile();
     const surface = this.previewSurface()?.nativeElement;
-    if (!enabled || !file || this.isInternalPreviewFile() || !surface) {
+    const databaseFileNotVerified = this.dataSource() === 'database' && this.selectedFileExists() !== true;
+    if (!enabled || !file || this.isInternalPreviewFile() || !surface || databaseFileNotVerified) {
       this.previewHandlerAvailable.set(null);
       this.previewLoading.set(false);
       this.previewFallbackIcon.set(null);
