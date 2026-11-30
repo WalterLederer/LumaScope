@@ -1,7 +1,7 @@
 import { ButtonTooltipDirective } from '@light-matter/ui';
 import { ChangeDetectionStrategy, Component, computed, DestroyRef, effect, inject, input, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { BackgroundReverseGeocodingStatus, CacheClearResult, CacheInfo, CacheSummary, ExternalProcessCall, GlobalShortcutStatus, MissingPhotoRecordsScanResult, supportedFileFormats, formatOsDateTime } from 'internal-api';
+import { BackgroundReverseGeocodingStatus, CacheClearResult, CacheInfo, CacheSummary, ExternalProcessCall, GlobalShortcutStatus, MissingPhotoRecordsScanIssue, MissingPhotoRecordsScanResult, supportedFileFormats, formatOsDateTime } from 'internal-api';
 import { CacheManager } from '../../../ipc/cache-manager';
 import { ExifService } from '../../../ipc/exif';
 import { ThemeService } from '../../../system/services/theme/theme.service';
@@ -33,6 +33,13 @@ export class SettingsPanelComponent {
   protected readonly setBrowseIncludeUnsupportedFiles = (value: boolean): void => this.galleryState.setIncludeUnsupportedFiles(value);
   protected readonly setBrowseIncludeFilesRecursive = (value: boolean): void => this.galleryState.setIncludeFilesRecursive(value);
   readonly formatDateTime = (value: number | Date | string | null | undefined): string => formatOsDateTime(value);
+  protected readonly scanIssueFileName = (path: string): string => path.split(/[\\/]/).filter(Boolean).pop() ?? path;
+  protected readonly scanIssueTimestampCandidates = (issue: MissingPhotoRecordsScanIssue): string =>
+    issue.timestampCandidates.map(candidate =>
+      `${candidate.tag}: ${candidate.timestamp === null ? `invalid (${candidate.raw})` : formatOsDateTime(candidate.timestamp * 1000)}`
+    ).join(' · ');
+  protected readonly scanIssueTimestampCandidatesTitle = (issue: MissingPhotoRecordsScanIssue): string =>
+    issue.timestampCandidates.map(candidate => `${candidate.tag}: ${candidate.raw}`).join('\\n');
   readonly cacheBuildActive = input(false);
   readonly currentFolderPath = input('');
   readonly cacheFolderPath = signal('');
