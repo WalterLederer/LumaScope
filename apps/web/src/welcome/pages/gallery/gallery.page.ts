@@ -228,7 +228,7 @@ export class GalleryPage {
   ): Promise<TreeNode<string>[]> => {
     const config = await firstValueFrom(this.configuration.config().pipe(take(1)));
     const normalize = (value: string): string =>
-      value.replace(/[\\/]+/g, '/').replace(/\\/+$/, '').toLocaleLowerCase();
+      value.replace(/[\\/]+/g, '/').replace(/\/+$/, '').toLocaleLowerCase();
     const normalizedRoot = normalize(favoriteRoot);
 
     // This helper can be reached for any expanded tree node. Only configured
