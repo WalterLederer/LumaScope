@@ -131,7 +131,7 @@ export class Exif {
       const databaseKeys = [...new Set(roots.map(root => root.slice(0, 2).toUpperCase()))].sort();
       const cacheManager = Injector.getInstance().inject('CacheManager');
       const result: MissingPhotoRecordsScanResult = {
-        dryRun, scannedFiles: 0, alreadyInDatabase: 0, missingRecords: 0,
+        dryRun, recursive, scannedFiles: 0, alreadyInDatabase: 0,
         imageFiles: 0, gpsFound: 0, withoutGps: 0, createdRecords: 0,
         updatedRecords: 0, removedRecords: 0, metadataRecordsChecked: 0,
         metadataRecordsUpdated: 0, fileChangedSkipped: 0, errors: 0,
