@@ -186,6 +186,9 @@ export interface MissingPhotoRecordsScanIssue {
   path: string;
   databaseTimestamp: number | null;
   fileTimestamp: number | null;
+  databaseModifiedAt: number | null;
+  filesystemModifiedAt: number;
+  fileSizeMismatch: boolean;
   timestampDifferenceSeconds: number | null;
   timestampMismatch: boolean;
   timestampMismatchDetails: string[];
