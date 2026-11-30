@@ -400,6 +400,16 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.database-scan-details-summary {
+  margin: 5px 0;
+  color: var(--color-content-default-medium);
+  font-variant-numeric: tabular-nums;
+}
+.database-scan-details-summary span {
+  display: block;
+  margin-top: 2px;
+  opacity: .75;
+}
 .database-scan-issues-scroll {
   max-height: 190px;
   margin-top: 6px;
