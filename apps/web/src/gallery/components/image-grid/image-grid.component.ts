@@ -530,7 +530,7 @@ export class ImageGridComponent {
     void this.fileSystem.readText(file.path).then(result => {
       if (!active || this.selectedPreviewFile()?.path !== file.path) return;
       if (!result.success) {
-        this.textPreviewError.set(result.error || 'Unable to read this text file.');
+        this.textPreviewError.set(result.errorMessage || 'Unable to read this text file.');
         return;
       }
       const maxCharacters = 512 * 1024;
