@@ -2008,7 +2008,7 @@ export class CacheManager {
             : sortBy === 'suffix'
               ? `lower(substr(photos.file_name, length(photos.file_name) - instr(reverse(photos.file_name), '.') + 2)) ${direction}, photos.file_name COLLATE NOCASE ASC, paths.relative_folder_path COLLATE NOCASE ASC`
               : `${sortBy === 'date' ? 'photos.modified_at' : sortBy === 'size' ? 'photos.file_size' : 'photos.file_name COLLATE NOCASE'} ${direction}, paths.relative_folder_path COLLATE NOCASE ASC, photos.file_name COLLATE NOCASE ASC`;
-    const sql = `SELECT photos.file_name, photos.file_size, photos.modified_at, paths.relative_folder_path
+    const sql = `SELECT photos.file_name, photos.file_size, photos.modified_at, photos.gps_timestamp, photos.width, photos.height, paths.relative_folder_path
       ${where}
       ORDER BY ${orderBy}
       LIMIT :limit OFFSET :offset`;
@@ -2017,7 +2017,9 @@ export class CacheManager {
     const queryLogId = nextSqlLogId();
     console.info(`[SQL] ${sqlLogTimestamp()} START #${queryLogId} getGalleryFilesPage | source=${sourceId} | folder=${directory} | recursive=${recursive} | unsupported=${includeUnsupported} | sort=${sortBy} ${sortDir} | offset=${safeOffset} | limit=${safeLimit}${nameFilterTerms.length ? ` | terms=${nameFilterTerms.join(' ')}` : ''}`);
     const rows = db.prepare(sql).all(queryParameters) as Array<{
-      file_name: string; file_size: number; modified_at: number; relative_folder_path: string;
+      file_name: string; file_size: number; modified_at: number;
+      gps_timestamp: number | null; width: number | null; height: number | null;
+      relative_folder_path: string;
     }>;
     console.info(`[SQL] ${sqlLogTimestamp()} END   #${queryLogId} getGalleryFilesPage | ${Date.now() - queryStartedAt}ms | rows=${rows.length}`);
     if (totalCount < 0 && !deferCount) {
@@ -2043,7 +2045,8 @@ export class CacheManager {
       const parent = this.resolveStoredFolderPath(row.relative_folder_path, databaseKey);
       return {
         path: join(parent, row.file_name), name: row.file_name, parent, isDirectory: false,
-        ext: extname(row.file_name), createdAt: row.modified_at, size: row.file_size, modifiedAt: row.modified_at
+        ext: extname(row.file_name), createdAt: row.modified_at, size: row.file_size, modifiedAt: row.modified_at,
+        gpsTimestamp: row.gps_timestamp, width: row.width, height: row.height
       } satisfies FileInfo;
     });
     return { files, totalCount, offset: safeOffset, limit: safeLimit };
