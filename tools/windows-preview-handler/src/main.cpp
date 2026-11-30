@@ -196,7 +196,8 @@ bool OpenPreviewWithContext(const std::wstring& path, DWORD serverContext, bool*
     IInitializeWithFile* initializeWithFile = nullptr;
     HRESULT result = handler->QueryInterface(IID_PPV_ARGS(&initializeWithFile));
     LogResult("QueryInterface(IInitializeWithFile)", result);
-    if (SUCCEEDED(result) && initializeWithFile) {
+    bool hasInitializationInterface = SUCCEEDED(result) && initializeWithFile;
+    if (hasInitializationInterface) {
         result = initializeWithFile->Initialize(path.c_str(), STGM_READ);
         LogResult("IInitializeWithFile::Initialize", result);
         initializeWithFile->Release();
@@ -205,7 +206,6 @@ bool OpenPreviewWithContext(const std::wstring& path, DWORD serverContext, bool*
     // Some Shell preview handlers (including the Windows MSG handler) use
     // IInitializeWithItem rather than IInitializeWithFile/IInitializeWithStream.
     // Try the Shell item contract before falling back to stream initialization.
-    bool hasInitializationInterface = SUCCEEDED(result);
     if (FAILED(result)) {
         IInitializeWithItem* initializeWithItem = nullptr;
         const HRESULT itemInterfaceResult = handler->QueryInterface(IID_PPV_ARGS(&initializeWithItem));
@@ -233,7 +233,7 @@ bool OpenPreviewWithContext(const std::wstring& path, DWORD serverContext, bool*
     // Do not mistake E_NOINTERFACE for a transient failure: probe all supported
     // initialization contracts, then report an unsupported handler without
     // repeating the same activation in another COM context.
-    if (FAILED(result) && !hasInitializationInterface) {
+    if (FAILED(result)) {
         IInitializeWithStream* initializeWithStream = nullptr;
         const HRESULT streamInterfaceResult = handler->QueryInterface(IID_PPV_ARGS(&initializeWithStream));
         LogResult("QueryInterface(IInitializeWithStream)", streamInterfaceResult);
