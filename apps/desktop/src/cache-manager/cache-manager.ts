@@ -141,6 +141,7 @@ interface PhotoRow {
   location_name_id: number | null;
   gps_manually_corrected: number;
   gps_manual_corrected_at: number | null;
+  metadata_checked: number;
 }
 
 
@@ -1968,14 +1969,14 @@ export class CacheManager {
     this.activeDatabaseKey = databaseKey;
     const folder = this.toRelativeFolderPath(directory, databaseKey) ?? '';
     const folderPrefix = folder ? folder.replace(/[\\/]+$/, '') + String.fromCharCode(92) : '';
-    const rows = db.prepare(`SELECT photos.file_name, photos.file_size, photos.modified_at, photos.gps_timestamp, paths.relative_folder_path
+    const rows = db.prepare(`SELECT photos.file_name, photos.file_size, photos.modified_at, photos.gps_timestamp, photos.metadata_checked, paths.relative_folder_path
       FROM photos JOIN paths ON paths.id = photos.path_id
       WHERE paths.relative_folder_path = :folder COLLATE NOCASE
         OR (:recursive = 1
           AND paths.relative_folder_path >= :folderPrefix COLLATE NOCASE
           AND paths.relative_folder_path < (:folderPrefix || char(1114111)) COLLATE NOCASE)`)
       .all({ folder, recursive: recursive ? 1 : 0, folderPrefix }) as Array<{
-        file_name: string; file_size: number; modified_at: number; gps_timestamp: number | null; relative_folder_path: string;
+        file_name: string; file_size: number; modified_at: number; gps_timestamp: number | null; metadata_checked: number; relative_folder_path: string;
       }>;
     const data = rows.map(row => {
       const parent = this.resolveStoredFolderPath(row.relative_folder_path, databaseKey);
@@ -2788,7 +2789,7 @@ export class CacheManager {
           metadataPaths.push(file.path);
         } else {
           unchanged++;
-          if (existing.gps_timestamp === null) metadataPaths.push(file.path);
+          if (existing.metadata_checked !== 1) metadataPaths.push(file.path);
         }
         existingByKey.delete(key);
       }
@@ -2820,6 +2821,7 @@ export class CacheManager {
           coordinate_source_id = CASE WHEN photos.file_size != excluded.file_size OR photos.modified_at != excluded.modified_at THEN NULL ELSE photos.coordinate_source_id END,
           gps_manually_corrected = CASE WHEN photos.file_size != excluded.file_size OR photos.modified_at != excluded.modified_at THEN 0 ELSE photos.gps_manually_corrected END,
           gps_manual_corrected_at = CASE WHEN photos.file_size != excluded.file_size OR photos.modified_at != excluded.modified_at THEN NULL ELSE photos.gps_manual_corrected_at END,
+          metadata_checked = CASE WHEN photos.file_size != excluded.file_size OR photos.modified_at != excluded.modified_at THEN 0 ELSE photos.metadata_checked END,
           file_name = excluded.file_name,
           file_size = excluded.file_size,
           modified_at = excluded.modified_at`);
@@ -3049,6 +3051,7 @@ export class CacheManager {
     if (!gps.gpsMetadataRead) return;
     const hasCoordinates = gps.latitude !== null && gps.longitude !== null;
     db.prepare(`UPDATE photos SET is_hdr = COALESCE(:isHdr, is_hdr),
+      metadata_checked = 1,
       location_name_id = CASE WHEN :hasCoordinates = 0 OR latitude IS NOT :latitude OR longitude IS NOT :longitude THEN NULL ELSE location_name_id END,
       location_lookup_error = CASE WHEN :hasCoordinates = 0 OR latitude IS NOT :latitude OR longitude IS NOT :longitude THEN NULL ELSE location_lookup_error END,
       location_lookup_attempted_at = CASE WHEN :hasCoordinates = 0 OR latitude IS NOT :latitude OR longitude IS NOT :longitude THEN NULL ELSE location_lookup_attempted_at END,
