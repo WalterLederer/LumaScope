@@ -155,6 +155,46 @@
                     (click)="cancelLocationLookup()">{{ locationLookupCancelRequested() ? 'Cancelling…' : 'Cancel' }}</button>
           }
         </div>
+        @if (databaseScanState().phase !== 'idle') {
+          <section class="database-scan-live" aria-live="polite">
+            <div class="database-scan-live-heading">
+              <strong>{{ databaseScanState().dryRun ? 'Database check' : 'Database synchronization' }}</strong>
+              <span>{{ databaseScanState().active ? (databaseScanState().cancelRequested ? 'Cancelling' : 'Running') : databaseScanState().phase === 'cancelled' ? 'Cancelled' : databaseScanState().phase === 'error' ? 'Failed' : 'Completed' }}</span>
+              <span>{{ databaseScanState().directory }}</span>
+            </div>
+            @if (databaseScanState().progress; as progress) {
+              <table class="database-scan-live-table">
+                <thead><tr><th>Phase</th><th>Files enumerated</th><th>Metadata checked</th><th>Current file</th></tr></thead>
+                <tbody><tr>
+                  <td>{{ progress.phase === 'files' ? 'File enumeration' : 'EXIF / XMP metadata' }}</td>
+                  <td>{{ progress.filesFound.toLocaleString() }}</td>
+                  <td>{{ progress.metadataChecked.toLocaleString() }}</td>
+                  <td [title]="progress.currentPath ?? progress.root">{{ progress.currentPath ?? progress.root }}</td>
+                </tr></tbody>
+              </table>
+            }
+            @if (databaseScanState().issues.length) {
+              <div class="database-scan-live-issues">
+                <table class="database-scan-live-table">
+                  <thead><tr><th>File</th><th>Database timestamp</th><th>Selected file timestamp</th><th>Difference (s)</th><th>EXIF / XMP timestamp candidates</th><th>Fields to update</th><th>Missing metadata</th></tr></thead>
+                  <tbody>
+                    @for (issue of databaseScanState().issues.slice(-50); track issue.path) {
+                      <tr>
+                        <td [title]="issue.path">{{ issue.path.split(/[\\/]/).pop() }}</td>
+                        <td>{{ issue.databaseTimestamp === null ? '—' : formatDateTime(issue.databaseTimestamp * 1000) }}</td>
+                        <td>{{ issue.fileTimestamp === null ? '—' : formatDateTime(issue.fileTimestamp * 1000) }}</td>
+                        <td>{{ issue.timestampDifferenceSeconds === null ? '—' : issue.timestampDifferenceSeconds.toFixed(1) }}</td>
+                        <td [title]="issue.timestampCandidates.map(candidate => candidate.tag + ': ' + candidate.raw).join('\\n')">{{ issue.timestampCandidates.map(candidate => candidate.tag + ' = ' + (candidate.timestamp === null ? 'invalid' : formatDateTime(candidate.timestamp * 1000))).join(' · ') || '—' }}</td>
+                        <td>{{ issue.fieldsToUpdate.join(', ') || '—' }}</td>
+                        <td>{{ issue.missingMetadata.join(', ') || '—' }}</td>
+                      </tr>
+                    }
+                  </tbody>
+                </table>
+              </div>
+            }
+          </section>
+        }
         <div class="build-cache-options">
           <label class="setting-toggle build-cache-recursive">
             <input type="checkbox" [checked]="recursiveBuild()" [disabled]="databaseScanActive()" (change)="recursiveBuild.set(($any($event.target)).checked)" />
