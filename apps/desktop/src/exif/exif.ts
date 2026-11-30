@@ -362,7 +362,7 @@ export class Exif {
               ? Math.abs(databaseTimestamp - fileTimestamp) : null;
             const timestampMismatchDetails: string[] = [];
             if (modifiedAtDifferenceSeconds !== null && modifiedAtDifferenceSeconds > 0.00001) {
-              timestampMismatchDetails.push(`Database modified_at differs from filesystem modified time by ${modifiedAtDifferenceSeconds.toFixed(3)} s`);
+              timestampMismatchDetails.push(`Database modified_at differs from filesystem modified time by ${(modifiedAtDifferenceSeconds * 1000).toFixed(2)} ms`);
             }
             if (databaseTimestampDifference !== null && databaseTimestampDifference > 1) {
               timestampMismatchDetails.push(`Database gps_timestamp differs from selected file timestamp by ${databaseTimestampDifference.toFixed(1)} s`);
