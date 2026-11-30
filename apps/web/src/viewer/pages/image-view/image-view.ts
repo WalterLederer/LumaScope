@@ -395,6 +395,9 @@ export class ImageView {
   protected readonly selectedFileRecord = signal<PhotoDatabaseRecord | null>(null);
   private readonly selectedFileRecordEffect = effect(onCleanup => {
     const path = this.selectedImageSignal()?.path ?? '';
+    // Browse status metadata is supplied by the already loaded gallery row.
+    // Do not issue a full photo-database record query for every Up/Down move.
+    if (this.activeImageSidebarTab() === 'gallery') return;
     if (!path) {
       this.selectedFileRecord.set(null);
       this.gallerySelectedDimensions.set({ width: 0, height: 0 });
@@ -1366,6 +1369,28 @@ export class ImageView {
     // The selected row normally belongs to the loaded gallery window, so its
     // absolute position can be resolved without another database query.
     const loadedPosition = this.galleryState.getLoadedGalleryFilePosition(path);
+    const loadedFile = loadedPosition !== null
+      ? this.galleryState.getLoadedGalleryFileAtPosition(loadedPosition)
+      : null;
+    if (loadedFile) {
+      // The Photo Database page already carries these fields. Reuse its
+      // in-memory row instead of asking the main process for the same record.
+      this.selectedFileRecord.set({
+        modified_at: loadedFile.modifiedAt ?? loadedFile.createdAt,
+        gps_timestamp: loadedFile.gpsTimestamp ?? null,
+        file_size: loadedFile.size,
+        width: loadedFile.width ?? null,
+        height: loadedFile.height ?? null
+      });
+      const parseDimension = (value: unknown): number => {
+        const number = Number(value);
+        return Number.isFinite(number) && number > 0 ? Math.trunc(number) : 0;
+      };
+      this.gallerySelectedDimensions.set({
+        width: parseDimension(loadedFile.width),
+        height: parseDimension(loadedFile.height)
+      });
+    }
     const positionPromise = loadedPosition !== null
       ? Promise.resolve(loadedPosition)
       : this.galleryState.getGalleryFilePosition(path);
