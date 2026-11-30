@@ -1,10 +1,16 @@
 import { ApiResponse, ImageHistogram } from 'internal-api';
 import { IpcMainInvokeEvent } from 'electron';
 import { extname } from 'node:path';
+import { existsSync, statSync } from 'node:fs';
 import { IpcHandler } from '../app/decorators/ipc-handler';
 import { Injector } from '../injector/injector';
 
 const requiresConversion = new Set([ '.jxr', '.avif', '.heif', '.heic', '.exr', '.hdr', '.tif', '.tiff' ]);
+const cameraRawFullSizeTags: Record<string, string> = {
+  '.dng': 'dng-full-raw-v2',
+  '.rw2': 'camera-raw-full-v1',
+  '.raw': 'camera-raw-full-v1'
+};
 
 export class Histogram {
   @IpcHandler({ name: 'Histogram.calculate' })
@@ -16,7 +22,24 @@ export class Histogram {
       const extension = extname(fileName).toLowerCase();
       let source = fileName;
 
-      if (requiresConversion.has(extension)) {
+      const cameraRawTag = cameraRawFullSizeTags[extension];
+      if (cameraRawTag) {
+        // Histogram calculation must reuse the already-created full-size image.
+        // Never decode the camera RAW or create a separate histogram derivative here.
+        const cached = cacheManager.exists(fileName, cameraRawTag);
+        const targetPath = cached?.['target_path'];
+        if (typeof targetPath !== 'string' || !existsSync(targetPath)) {
+          throw new Error('The full-size image is not available in the cache yet. Open the image first.');
+        }
+        const sourceStats = statSync(fileName);
+        const targetStats = statSync(targetPath);
+        if (!targetStats.isFile()
+          || Number(cached?.['source_size']) !== sourceStats.size
+          || Number(cached?.['updated_at']) !== sourceStats.mtimeMs) {
+          throw new Error('The cached full-size image is outdated. Open the image again before calculating its histogram.');
+        }
+        source = targetPath;
+      } else if (requiresConversion.has(extension)) {
         const isTiff = extension === '.tif' || extension === '.tiff';
         const tag = `${extension.slice(1)}-full-${isTiff ? 'hdr-v6' : 'uhdr'}`;
         const result = await cacheManager.get(
