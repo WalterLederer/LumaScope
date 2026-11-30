@@ -21,7 +21,8 @@ import {
   FileInfo,
   SortDirection,
   SortType,
-  ThumbnailSize
+  ThumbnailSize,
+  supportedFileExtensions
 } from 'internal-api';
 import { ImagesComponent } from '../images/images.component';
 import { CacheManager } from '../../../ipc/cache-manager';
@@ -30,6 +31,8 @@ import { GalleryCacheBuild } from '../../services/gallery-cache-build/gallery-ca
 import { GalleryViewMode } from '../images/images.component.types';
 import { GalleryState } from '../../services/gallery-state/gallery-state';
 import { formatNumber } from '../../../ui/utils/format-number';
+import { imageUrl } from '../../../viewer/utils/image-url';
+import { getCachedFileTypeIcon } from '../../../ui/utils/file-type-icon-cache';
 
 @Component({
   selector: 'app-image-grid',
@@ -86,6 +89,35 @@ export class ImageGridComponent {
 
   readonly formatNumber = formatNumber;
   readonly viewMode = signal<GalleryViewMode>(this.readStoredViewMode());
+  readonly previewEnabled = signal(false);
+  readonly previewWidth = signal(360);
+  readonly windowsPreviewSupported = signal(false);
+  readonly previewHandlerAvailable = signal<boolean | null>(null);
+  readonly previewLoading = signal(false);
+  readonly previewFallbackIcon = signal<string | null>(null);
+  readonly internalPreviewError = signal(false);
+
+  readonly selectedPreviewFile = computed(() => {
+    const path = this.selectedImagePath();
+    if (!path) return null;
+    return (this.images() ?? []).find(file => file.path === path) ?? null;
+  });
+
+  private readonly selectedPreviewExtension = computed(() => {
+    const file = this.selectedPreviewFile();
+    if (!file) return '';
+    const name = file.name || file.path.split(/[\\/]/).pop() || '';
+    const dot = name.lastIndexOf('.');
+    return dot > 0 ? name.slice(dot + 1).toLowerCase() : '';
+  });
+
+  readonly isInternalPreviewFile = computed(() => supportedFileExtensions.includes(this.selectedPreviewExtension()));
+  readonly selectedPreviewUrl = computed(() => {
+    const file = this.selectedPreviewFile();
+    return file && this.isInternalPreviewFile()
+      ? imageUrl(file.path, this.cacheManager.cacheRevision())
+      : '';
+  });
   readonly detailScrollTop = signal(0);
   readonly detailViewportHeight = signal(1200);
   readonly detailHeaderHeight = signal(0);
@@ -312,6 +344,95 @@ export class ImageGridComponent {
   };
   private readonly processManager = inject(ProcessManager);
 
+  readonly setPreviewEnabled = (enabled: boolean): void => {
+    this.previewEnabled.set(enabled);
+    if (!enabled) {
+      this.previewHandlerAvailable.set(null);
+      this.previewLoading.set(false);
+      void this.processManager.hideWindowsPreview().catch(() => undefined);
+    }
+  };
+
+  readonly onInternalPreviewError = (): void => this.internalPreviewError.set(true);
+
+  readonly startPreviewResize = (event: PointerEvent): void => {
+    event.preventDefault();
+    const view = this.document.defaultView;
+    if (!view) return;
+    const startX = event.clientX;
+    const startWidth = this.previewWidth();
+    const move = (next: PointerEvent): void => {
+      this.previewWidth.set(Math.max(240, Math.min(760, Math.round(startWidth + startX - next.clientX))));
+    };
+    const stop = (): void => {
+      view.removeEventListener('pointermove', move);
+      view.removeEventListener('pointerup', stop);
+      view.removeEventListener('pointercancel', stop);
+    };
+    view.addEventListener('pointermove', move);
+    view.addEventListener('pointerup', stop, { once: true });
+    view.addEventListener('pointercancel', stop, { once: true });
+  };
+
+  private readonly syncWindowsPreview = effect(onCleanup => {
+    const enabled = this.previewEnabled() && this.windowsPreviewSupported();
+    const file = this.selectedPreviewFile();
+    const surface = this.previewSurface()?.nativeElement;
+    if (!enabled || !file || this.isInternalPreviewFile() || !surface) {
+      this.previewHandlerAvailable.set(null);
+      this.previewLoading.set(false);
+      this.previewFallbackIcon.set(null);
+      void this.processManager.hideWindowsPreview().catch(() => undefined);
+      return;
+    }
+
+    let active = true;
+    const bounds = (): { x: number; y: number; width: number; height: number } => {
+      const rect = surface.getBoundingClientRect();
+      return { x: rect.left, y: rect.top, width: rect.width, height: rect.height };
+    };
+    const updateBounds = (): void => {
+      if (!active) return;
+      void this.processManager.resizeWindowsPreview(bounds()).catch(() => undefined);
+    };
+    const observer = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(updateBounds) : null;
+    observer?.observe(surface);
+    const view = this.document.defaultView;
+    view?.addEventListener('resize', updateBounds);
+    this.document.addEventListener('scroll', updateBounds, true);
+
+    this.previewHandlerAvailable.set(null);
+    this.previewLoading.set(true);
+    this.previewFallbackIcon.set(null);
+    this.internalPreviewError.set(false);
+    updateBounds();
+
+    const extension = this.selectedPreviewExtension();
+    void getCachedFileTypeIcon(file.path, extension, path => this.processManager.getFileTypeIcon(path))
+      .then(icon => {
+        if (active && this.selectedPreviewFile()?.path === file.path) this.previewFallbackIcon.set(icon);
+      });
+
+    void this.processManager.showWindowsPreview(file.path, bounds()).then(available => {
+      if (!active || this.selectedPreviewFile()?.path !== file.path) return;
+      this.previewHandlerAvailable.set(available);
+      this.previewLoading.set(false);
+    }).catch(error => {
+      if (!active || this.selectedPreviewFile()?.path !== file.path) return;
+      this.previewHandlerAvailable.set(false);
+      this.previewLoading.set(false);
+      console.warn('[WindowsPreview] Could not show file preview:', error instanceof Error ? error.message : String(error));
+    });
+
+    onCleanup(() => {
+      active = false;
+      observer?.disconnect();
+      view?.removeEventListener('resize', updateBounds);
+      this.document.removeEventListener('scroll', updateBounds, true);
+      void this.processManager.hideWindowsPreview().catch(() => undefined);
+    });
+  });
+
   readonly cacheStats = signal<CacheDirectoryStats>({ total: 0, thumbnails: 0, fullSizeConversions: 0, fullSizeConversionTotal: 0, gps: 0, hdr: 0, location: 0, thumbnailPaths: [], fullSizePaths: [] });
   readonly cacheStatsLoaded = signal(false);
 
@@ -404,6 +525,7 @@ export class ImageGridComponent {
   private readonly scrollBox = viewChild<ElementRef<HTMLDivElement>>('scrollBox');
 
   private readonly imagesComponent = viewChild(ImagesComponent);
+  private readonly previewSurface = viewChild<ElementRef<HTMLElement>>('previewSurface');
   readonly filteredRowColor = computed(() => this.imagesComponent()?.detailPreferenceValues().filteredRow ?? '#e8f1fb');
 
   private readonly galleryCacheBuild = inject(GalleryCacheBuild);
@@ -500,6 +622,9 @@ export class ImageGridComponent {
 
   /* Constructor */
   constructor() {
+    void this.processManager.getPlatform()
+      .then(platform => this.windowsPreviewSupported.set(platform === 'win32'))
+      .catch(() => this.windowsPreviewSupported.set(false));
     // Restore the selected file's viewport position on startup and after a
     // view-mode/folder/selection change. The effect retries when the bounded
     // 250-file window changes, but does not run again for ordinary paging once
