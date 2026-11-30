@@ -80,7 +80,7 @@ void ProcessCommand(const std::wstring& command) {
             // and let the renderer show the existing application file icon.
             ReleasePreview();
         }
-        std::cout << (opened ? "PREVIEW\\tOK\\n" : "PREVIEW\\tNONE\\n") << std::flush;
+        std::cout << (opened ? "PREVIEW\tOK\n" : "PREVIEW\tNONE\n") << std::flush;
         return;
     }
     if (command.rfind(L"RESIZE\t", 0) == 0) {
@@ -133,7 +133,7 @@ void ReadCommands() {
     while (std::getline(std::cin, utf8Line)) {
         const int required = MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, utf8Line.data(), static_cast<int>(utf8Line.size()), nullptr, 0);
         if (required <= 0) continue;
-        std::wstring line(static_cast<size_t>(required), L'\\0');
+        std::wstring line(static_cast<size_t>(required), L'\0');
         MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, utf8Line.data(), static_cast<int>(utf8Line.size()), line.data(), required);
         {
             std::lock_guard<std::mutex> lock(g_commandMutex);
@@ -165,7 +165,7 @@ int Run(HWND parent) {
     }
 
     ShowWindow(g_window, SW_SHOWNOACTIVATE);
-    std::cout << "READY\\n" << std::flush;
+    std::cout << "READY\n" << std::flush;
     std::thread reader(ReadCommands);
     MSG message{};
     while (GetMessageW(&message, nullptr, 0, 0) > 0) {
@@ -184,7 +184,7 @@ int wmain(int argc, wchar_t** argv) {
     if (argc != 2) return 2;
     wchar_t* end = nullptr;
     const unsigned long long rawHandle = _wcstoui64(argv[1], &end, 0);
-    if (!end || *end != L'\\0' || rawHandle == 0) return 3;
+    if (!end || *end != L'\0' || rawHandle == 0) return 3;
     HWND parent = reinterpret_cast<HWND>(static_cast<ULONG_PTR>(rawHandle));
     if (!IsWindow(parent)) return 4;
     return Run(parent);
