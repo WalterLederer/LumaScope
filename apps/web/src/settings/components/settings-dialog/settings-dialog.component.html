@@ -127,7 +127,7 @@
           <span>Selected folder</span>
           <input type="text" [value]="cacheFolderPath()" (input)="cacheFolderPath.set($any($event.target).value)" [placeholder]="cacheFolderPath() ? '' : 'Enter or paste a folder path'" aria-label="Cache target folder" [disabled]="databaseScanActive()" />
         </div>
-        <p>Synchronize photo records in the selected folder with the file system, remove obsolete database entries and read missing photo metadata. Enable <strong>Recursive build</strong> to include all subfolders. Thumbnail and full-size image caches are not generated.</p>
+        <p>Synchronize all regular files in the selected folder, including unsupported formats, remove obsolete database entries and complete missing image metadata. Enable <strong>Recursive build</strong> to include all subfolders. Thumbnail and full-size image caches are not generated.</p>
         <div class="build-cache-actions">
           <button class="cache-button cache-check-button"
                   type="button"
