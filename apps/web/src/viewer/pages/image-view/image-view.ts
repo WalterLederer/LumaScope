@@ -1198,7 +1198,7 @@ export class ImageView {
     const record = this.photoDatabaseRecord();
     if (!record) return [];
     const entries = Object.entries(record)
-      .filter(([key]) => key !== 'database_path' && key !== 'location_name_display' && !key.endsWith('_expanded') && !key.endsWith('_type'));
+      .filter(([key]) => key !== 'database_path' && !key.endsWith('_expanded') && !key.endsWith('_type'));
     const relativeFolderEntry = entries.find(([key]) => key === 'relative_folder_path');
     const orderedEntries = entries.filter(([key]) => key !== 'relative_folder_path');
     const pathIdIndex = orderedEntries.findIndex(([key]) => key === 'path_id');
@@ -1244,6 +1244,13 @@ export class ImageView {
       const record = await this.cacheManager.getPhotoDatabaseRecord(image.path);
       if (request !== this.photoDatabaseRecordRequest) return;
       this.photoDatabaseRecord.set(record);
+      this.selectedFileRecord.set(record);
+      const width = Number(record?.['width']);
+      const height = Number(record?.['height']);
+      this.gallerySelectedDimensions.set({
+        width: Number.isFinite(width) && width > 0 ? Math.trunc(width) : 0,
+        height: Number.isFinite(height) && height > 0 ? Math.trunc(height) : 0
+      });
       this.photoDatabaseRecordStatus.set(record ? '' : 'No database record exists for this image.');
     } catch (error) {
       if (request !== this.photoDatabaseRecordRequest) return;
@@ -1480,6 +1487,7 @@ export class ImageView {
       void this.loadPhotoDatabaseRecord();
     }
     if (tab === 'image' && this.activeImageSubTab() === 'summary') {
+      if (this.sidebarSectionExpanded('database')) void this.loadPhotoDatabaseRecord();
       // The EXIF stream may have completed while the Image tab was inactive.
       this.exifVisible.set(true);
       this.exifState.set(this.imageTags() ?? false);
@@ -1498,6 +1506,7 @@ export class ImageView {
       void this.loadPhotoDatabaseRecord();
     }
     if (tab === 'summary') {
+      if (this.sidebarSectionExpanded('database')) void this.loadPhotoDatabaseRecord();
       // Keep the existing image metadata refresh behavior when Summary is opened.
       this.exifVisible.set(true);
       this.exifState.set(this.imageTags() ?? false);
@@ -1515,6 +1524,7 @@ export class ImageView {
     const sections = { ...this.sidebarSections(), [key]: details.open };
     this.sidebarSections.set(sections);
     this.configuration.updateSystemConfig({ imageSidebarSections: sections });
+    if (key === 'database' && details.open) void this.loadPhotoDatabaseRecord();
   };
 
   protected readonly toggleSidebarSection = (key: string): void => {
