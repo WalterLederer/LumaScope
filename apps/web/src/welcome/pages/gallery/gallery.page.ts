@@ -249,7 +249,7 @@ export class GalleryPage {
     const relativePath = lastUsedPath
       .slice(favoriteRoot.length)
       .replace(/^[/\\]+/, '')
-      .replace(/[/\\]+/g, ' / ');
+      .replace(/[/\\]+/g, '\\\\');
 
     return [
       {
