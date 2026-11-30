@@ -254,7 +254,7 @@ export class GalleryPage {
     return [
       {
         ...treeNode(lastUsedPath, true),
-        label: `Last used: ${relativePath}`,
+        label: relativePath,
         title: `Last used folder: ${lastUsedPath}`,
         hasChildren: false,
         lastUsedShortcut: true
