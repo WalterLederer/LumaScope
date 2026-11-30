@@ -615,6 +615,64 @@ section {
 .build-cache-recursive { justify-self: start; }
 
 
+.database-scan-live {
+  margin: 8px 0;
+  padding: 8px;
+  border: 1px solid var(--color-content-default-low);
+  border-radius: var(--border-radius-small);
+  background: var(--color-surface-default-high);
+  font-size: 0.78rem;
+}
+.database-scan-live-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 5px 14px;
+  margin-bottom: 6px;
+}
+.database-scan-live-heading > span:last-child {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  opacity: .75;
+}
+.database-scan-live-table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: auto;
+  font-variant-numeric: tabular-nums;
+}
+.database-scan-live-table th,
+.database-scan-live-table td {
+  padding: 4px 6px;
+  text-align: left;
+  vertical-align: top;
+  border: 1px solid var(--color-content-default-low);
+}
+.database-scan-live-table td {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.database-scan-live-table td:first-child { white-space: nowrap; }
+.database-scan-live-issues {
+  max-height: 260px;
+  margin-top: 6px;
+  overflow: auto;
+}
+.database-scan-live-issues .database-scan-live-table { min-width: 1050px; }
+.database-scan-live-issues td:first-child {
+  max-width: 220px;
+  white-space: nowrap;
+}
+.database-scan-live-issues td:nth-child(5),
+.database-scan-live-issues td:nth-child(6),
+.database-scan-live-issues td:nth-child(7) {
+  max-width: 260px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
 .build-cache-current-operation,
 .delete-cache-summary {
   min-width: 0;
