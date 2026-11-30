@@ -30,6 +30,10 @@
   <span class="expand-placeholder"></span>
 }
 
+@if (currentNode.lastUsedShortcut === true) {
+  <span class="last-used-label">Last used:</span>
+}
+
 <ui-icon [icon]="icon()" class="prefix" />
 
 <ui-text [attr.title]="currentNode.title ?? currentNode.label">{{ currentNode.label }}</ui-text>
