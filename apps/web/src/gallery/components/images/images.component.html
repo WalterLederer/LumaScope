@@ -32,7 +32,7 @@
               <tbody>
                 @for (issue of databaseScanState().issues.slice(-8); track issue.path) {
                   <tr>
-                    <td [title]="issue.path">{{ issue.path.split(/[\\/]/).pop() }}</td>
+                    <td [title]="issue.path">{{ issue.path }}</td>
                     <td>{{ issue.databaseTimestamp === null ? '—' : formatOsDateTime(issue.databaseTimestamp * 1000) }}</td>
                     <td>{{ issue.fileTimestamp === null ? '—' : formatOsDateTime(issue.fileTimestamp * 1000) }}</td>
                     <td>{{ issue.timestampMismatch ? 'Mismatch' : '—' }}</td>
