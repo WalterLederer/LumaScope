@@ -105,18 +105,21 @@ void LogRegistryServer(const std::wstring& classIdText, const wchar_t* serverKey
 void LogScreenPixelSample(HWND window, const char* stage) {
     if (!IsWindow(window)) return;
     RECT bounds{};
-    if (!GetWindowRect(window, &bounds)) return;
+    if (!GetClientRect(window, &bounds)) return;
     const int width = bounds.right - bounds.left;
     const int height = bounds.bottom - bounds.top;
     if (width < 9 || height < 9) {
-        fprintf(stderr, "[WindowsPreview] %s: screen pixel sample skipped for %dx%d window.\\n",
+        fprintf(stderr, "[WindowsPreview] %s: client pixel sample skipped for %dx%d window.\\n",
             stage, width, height);
         return;
     }
 
-    HDC desktop = GetDC(nullptr);
-    if (!desktop) {
-        fprintf(stderr, "[WindowsPreview] %s: GetDC(nullptr) failed.\\n", stage);
+    // Use this HWND's client DC rather than the desktop DC. GetDC(nullptr)
+    // samples whatever happens to be composited at screen coordinates and
+    // cannot identify which child window supplied the pixels.
+    HDC windowDc = GetDC(window);
+    if (!windowDc) {
+        fprintf(stderr, "[WindowsPreview] %s: GetDC(hwnd) failed.\\n", stage);
         return;
     }
 
@@ -127,9 +130,9 @@ void LogScreenPixelSample(HWND window, const char* stage) {
     unsigned int validSamples = 0;
     for (int row = 0; row < 9; ++row) {
         for (int column = 0; column < 9; ++column) {
-            const int x = bounds.left + ((column + 1) * width) / 10;
-            const int y = bounds.top + ((row + 1) * height) / 10;
-            const COLORREF color = GetPixel(desktop, x, y);
+            const int x = ((column + 1) * width) / 10;
+            const int y = ((row + 1) * height) / 10;
+            const COLORREF color = GetPixel(windowDc, x, y);
             if (color == CLR_INVALID) continue;
             ++validSamples;
             if (std::find(colors.begin(), colors.end(), color) == colors.end()) {
@@ -143,9 +146,9 @@ void LogScreenPixelSample(HWND window, const char* stage) {
             maxB = (std::max)(maxB, GetBValue(color));
         }
     }
-    ReleaseDC(nullptr, desktop);
+    ReleaseDC(window, windowDc);
     fprintf(stderr,
-        "[WindowsPreview] %s: screen pixel sample valid=%u uniqueColors=%zu RGB-range=(%u,%u,%u)-(%u,%u,%u)\\n",
+        "[WindowsPreview] %s: client pixel sample valid=%u uniqueColors=%zu RGB-range=(%u,%u,%u)-(%u,%u,%u)\\n",
         stage, validSamples, colors.size(),
         static_cast<unsigned int>(minR), static_cast<unsigned int>(minG), static_cast<unsigned int>(minB),
         static_cast<unsigned int>(maxR), static_cast<unsigned int>(maxG), static_cast<unsigned int>(maxB));
