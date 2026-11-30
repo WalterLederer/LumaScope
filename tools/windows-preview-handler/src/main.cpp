@@ -49,9 +49,14 @@ public:
     }
 
     HRESULT STDMETHODCALLTYPE GetWindowContext(PREVIEWHANDLERFRAMEINFO* info) override {
-        if (!info) return E_POINTER;
+        fprintf(stderr, "[WindowsPreview] IPreviewHandlerFrame::GetWindowContext called\\n");
+        if (!info) {
+            fprintf(stderr, "[WindowsPreview] GetWindowContext received a null info pointer\\n");
+            return E_POINTER;
+        }
         info->haccel = nullptr;
         info->cAccelEntries = 0;
+        fprintf(stderr, "[WindowsPreview] GetWindowContext returned no accelerator table\\n");
         return S_OK;
     }
 
@@ -423,6 +428,10 @@ bool OpenPreviewWithContext(const std::wstring& path, DWORD serverContext, bool*
         const HRESULT setSiteResult = objectWithSite->SetSite(
             static_cast<IPreviewHandlerFrame*>(g_previewFrame));
         LogResult("IObjectWithSite::SetSite(IPreviewHandlerFrame)", setSiteResult);
+        IUnknown* currentSite = nullptr;
+        const HRESULT getSiteResult = objectWithSite->GetSite(IID_IUnknown, reinterpret_cast<void**>(&currentSite));
+        LogResult("IObjectWithSite::GetSite(IUnknown)", getSiteResult);
+        if (currentSite) currentSite->Release();
         objectWithSite->Release();
     }
 
