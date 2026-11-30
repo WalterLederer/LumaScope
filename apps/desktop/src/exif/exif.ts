@@ -357,12 +357,18 @@ export class Exif {
             const databaseTimestampDifference = databaseTimestamp !== null && fileTimestamp !== null
               && Number.isFinite(databaseTimestamp) && Number.isFinite(fileTimestamp)
               ? Math.abs(databaseTimestamp - fileTimestamp) : null;
-            const candidateMismatch = gps.gpsTimestampCandidates.some(candidate =>
-              candidate.timestamp !== null && fileTimestamp !== null
-              && Math.abs(candidate.timestamp - fileTimestamp) > 1
-            );
-            const timestampMismatch = (databaseTimestampDifference !== null && databaseTimestampDifference > 1)
-              || candidateMismatch;
+            const timestampMismatchDetails: string[] = [];
+            if (databaseTimestampDifference !== null && databaseTimestampDifference > 1) {
+              timestampMismatchDetails.push(`Database gps_timestamp differs from selected file timestamp by ${databaseTimestampDifference.toFixed(1)} s`);
+            }
+            for (const candidate of gps.gpsTimestampCandidates) {
+              if (candidate.timestamp === null || fileTimestamp === null) continue;
+              const difference = Math.abs(candidate.timestamp - fileTimestamp);
+              if (difference > 1) {
+                timestampMismatchDetails.push(`${candidate.tag} differs from selected timestamp by ${difference.toFixed(1)} s`);
+              }
+            }
+            const timestampMismatch = timestampMismatchDetails.length > 0;
             const hasCoordinates = gps.latitude !== null && gps.longitude !== null;
             const expectedFields: Array<[string, number | null]> = [
               ['latitude', hasCoordinates ? gps.latitude : null],
@@ -391,6 +397,7 @@ export class Exif {
               fileTimestamp,
               timestampDifferenceSeconds: databaseTimestampDifference,
               timestampMismatch,
+              timestampMismatchDetails,
               timestampCandidates: gps.gpsTimestampCandidates,
               fieldsToUpdate,
               missingMetadata
