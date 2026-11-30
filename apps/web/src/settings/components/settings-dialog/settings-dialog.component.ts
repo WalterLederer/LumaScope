@@ -761,7 +761,17 @@ export class SettingsPanelComponent {
     ]);
 
     try {
-      const response = await this.exifService.scanMissingPhotoRecords([directory], dryRun, recursive);
+      const removeProgressListener = this.exifService.onScanMissingPhotoRecordsProgress(progress => {
+        const phaseLabel = progress.phase === 'files' ? 'Files enumerated' : 'Metadata checked';
+        const line = `${phaseLabel}: ${progress.processed.toLocaleString()} · Files found: ${progress.filesFound.toLocaleString()} · Metadata checked: ${progress.metadataChecked.toLocaleString()} · ${progress.currentPath ?? progress.root}`;
+        this.cacheCheckLog.update(lines => [...lines.filter(existing => !existing.startsWith('Progress: ')), `Progress: ${line}`]);
+      });
+      let response;
+      try {
+        response = await this.exifService.scanMissingPhotoRecords([directory], dryRun, recursive);
+      } finally {
+        removeProgressListener();
+      }
       if (requestId !== this.cacheCheckRequestId) return;
       if (!response.success) {
         throw new Error(response.errorMessage || 'The database consistency scan failed.');
