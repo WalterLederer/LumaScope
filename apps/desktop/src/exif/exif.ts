@@ -176,7 +176,9 @@ export class Exif {
             filesFound: totalFilesEnumerated,
             metadataChecked: result.metadataRecordsChecked,
             filesChecked,
-            completionPercent: totalFilesEnumerated > 0 ? Math.min(100, filesChecked / totalFilesEnumerated * 100) : 0,
+            completionPercent: phase === 'metadata' && totalFilesEnumerated > 0
+              ? Math.min(100, filesChecked / totalFilesEnumerated * 100)
+              : null,
             elapsedMs: Date.now() - scanStartedAt,
             currentPath,
             root,
