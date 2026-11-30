@@ -44,9 +44,8 @@ export class TreeComponent<T> {
       ...incoming,
       isOpen: current.isOpen ?? incoming.isOpen,
       isLoading: current.isLoading ?? incoming.isLoading,
-      // Keep the tree's current single-selection state; regenerated parent data
-      // must not resurrect an older selected row after resetNodeSelection().
-      isSelected: current.isSelected ?? incoming.isSelected,
+      // Explicit selection state from rebuilt data takes precedence over stale UI state.
+      isSelected: incoming.isSelected ?? current.isSelected,
       children,
       hasChildren: incoming.hasChildren ?? current.hasChildren
     };
