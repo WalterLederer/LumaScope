@@ -115,7 +115,15 @@ export class ViewNavigator {
     if (image) this.selectedPath$.next(image.path);
   };
 
+  private positionSelectionRequest = 0;
+
+  readonly clearSelection = (): void => {
+    this.positionSelectionRequest++;
+    this.selectedPath$.next(null);
+  };
+
   readonly selectPosition = (position: number): void => {
+    const request = ++this.positionSelectionRequest;
     const total = this.galleryState.totalFileCount();
     const target = Math.max(1, Math.min(total, Math.trunc(position)));
     if (total <= 0 || !Number.isFinite(target)) {
@@ -123,13 +131,15 @@ export class ViewNavigator {
       return;
     }
     void this.galleryState.getGalleryFileAtPosition(target).then(image => {
-      this.selectedPath$.next(image?.path ?? null);
-    }).catch(error => console.error('Failed to select gallery position', target, error));
+      if (request === this.positionSelectionRequest) this.selectedPath$.next(image?.path ?? null);
+    }).catch(error => {
+      if (request === this.positionSelectionRequest) console.error('Failed to select gallery position', target, error);
+    });
   };
 
-  readonly selectImage = (path: string): Observable<boolean> => from(
-    this.galleryState.getGalleryFilePosition(path)
-  ).pipe(
+  readonly selectImage = (path: string): Observable<boolean> => {
+    this.positionSelectionRequest++;
+    return from(this.galleryState.getGalleryFilePosition(path)).pipe(
     map(position => position > 0),
     tap(found => this.selectedPath$.next(found ? path : null)),
     catchError(error => {
@@ -138,6 +148,7 @@ export class ViewNavigator {
       return of(false);
     })
   );
+  };
 
   readonly deleteImage = async (path: string): Promise<boolean> => {
     const deletedPosition = await this.galleryState.getGalleryFilePosition(path);
