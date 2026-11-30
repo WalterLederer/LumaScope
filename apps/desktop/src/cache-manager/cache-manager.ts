@@ -50,6 +50,62 @@ const sqlLogTimestamp = (): string => {
 };
 const nextSqlLogId = (): number => ++sqlLogSequence;
 
+// Enable with LUMASCOPE_SQL_TRACE=1 to trace every SQLite statement executed
+// by the photo cache manager, including bound parameters and synchronous duration.
+const SQL_TRACE_ENABLED = process.env.LUMASCOPE_SQL_TRACE === '1';
+const formatSqlTraceValue = (value: unknown): string => {
+  try {
+    const serialized = JSON.stringify(value, (_key, item) =>
+      typeof item === 'bigint' ? item.toString() : item
+    );
+    return serialized === undefined ? String(value) : serialized;
+  } catch {
+    return String(value);
+  }
+};
+const traceSqlDatabase = (db: DatabaseSync, databasePath: string): void => {
+  if (!SQL_TRACE_ENABLED) return;
+  const originalPrepare = db.prepare.bind(db);
+  const originalExec = db.exec.bind(db);
+  const logStatement = (sql: string, operation: string, args: unknown[], execute: () => unknown): unknown => {
+    const id = nextSqlLogId();
+    const startedAt = Date.now();
+    const caller = new Error().stack?.split('\\n').slice(3, 6).map(line => line.trim()).join(' <- ') ?? 'unknown';
+    console.info(`[SQL-TRACE] START #${id} ${operation} | db=${databasePath} | sql=${sql.replace(/\\s+/g, ' ').trim()} | params=${formatSqlTraceValue(args)} | caller=${caller}`);
+    try {
+      const result = execute() as { length?: number; changes?: number; lastInsertRowid?: number | bigint } | undefined;
+      const details = operation === 'all' ? `rows=${Array.isArray(result) ? result.length : '?'}`
+        : operation === 'get' ? `found=${result !== undefined}`
+          : operation === 'run' ? `changes=${result?.changes ?? '?'} lastInsertRowid=${result?.lastInsertRowid ?? '?'}`
+            : 'completed=true';
+      console.info(`[SQL-TRACE] END   #${id} ${Date.now() - startedAt}ms | ${details}`);
+      return result;
+    } catch (error) {
+      console.error(`[SQL-TRACE] ERROR #${id} ${Date.now() - startedAt}ms | ${String(error)}`);
+      throw error;
+    }
+  };
+  Object.defineProperty(db, 'prepare', {
+    configurable: true,
+    value: (sql: string) => {
+      const statement = originalPrepare(sql);
+      return new Proxy(statement, {
+        get(target, property) {
+          const value = Reflect.get(target, property, target);
+          if (property === 'all' || property === 'get' || property === 'run') {
+            return (...args: unknown[]) => logStatement(sql, String(property), args, () => Reflect.apply(value, target, args));
+          }
+          return typeof value === 'function' ? value.bind(target) : value;
+        }
+      });
+    }
+  });
+  Object.defineProperty(db, 'exec', {
+    configurable: true,
+    value: (sql: string) => logStatement(sql, 'exec', [], () => originalExec(sql))
+  });
+};
+
 export interface CacheSummary {
   total: CacheClearResult;
   fullSize: CacheClearResult;
@@ -180,6 +236,7 @@ export class CacheManager {
       mkdirSync(databaseDirectory, { recursive: true });
       const databasePath = join(databaseDirectory, 'LumaScope.cache.sqlite');
       db = new DatabaseSync(databasePath);
+      traceSqlDatabase(db, databasePath);
       try {
         db.function('reverse', (value: unknown) => [...String(value ?? '')].reverse().join(''));
         db.exec('PRAGMA busy_timeout = 10000; PRAGMA foreign_keys = ON;');
@@ -2674,6 +2731,7 @@ export class CacheManager {
     const folder = this.toRelativeFolderPath(directory, databaseKey);
     if (folder === null) throw new Error(`Directory is outside its photo database drive: ${directory}`);
     const readDatabase = new DatabaseSync(databasePath, { readOnly: true });
+    traceSqlDatabase(readDatabase, databasePath);
     try {
       readDatabase.exec('PRAGMA busy_timeout = 10000;');
       const pathRow = readDatabase.prepare(
