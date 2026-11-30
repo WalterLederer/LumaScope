@@ -8,6 +8,8 @@ import { basename, dirname, extname, isAbsolute, join, relative, resolve, sep } 
 import { DatabaseSync, SQLOutputValue } from 'node:sqlite';
 import { promisify } from 'node:util';
 import { setImmediate as yieldToEventLoop } from 'node:timers/promises';
+import { PhotoDbWorkerManager } from './photo-db-worker-manager';
+import type { PhotoMetadataScanUpdate } from './photo-db-worker.types';
 import { IpcHandler } from '../app/decorators/ipc-handler';
 import { CacheClearResult, CacheDirectoryStats, CacheImageStatus, CacheInfo, FileInfo, PhotoLocation, ResolveLocationNamesResult, SortDirection, SortType, supportedFileExtensions, formatOsDateTime } from 'internal-api';
 import type { Exif } from '../exif/exif';
@@ -171,6 +173,7 @@ export class CacheManager {
   private readonly userData = app.getPath('userData');
   private readonly legacyCacheDir = join(this.userData, 'image-cache');
   private readonly databases = new Map<string, DatabaseSync>();
+  private readonly photoDbWorker = new PhotoDbWorkerManager();
   // SQLite schema metadata is stable for the lifetime of an open database. Cache it
   // instead of running two PRAGMA table_info queries for every selected gallery row.
   private readonly photoColumnTypes = new WeakMap<DatabaseSync, Map<string, string>>();
@@ -234,6 +237,7 @@ export class CacheManager {
   constructor() {
     mkdirSync(this.userData, { recursive: true });
     app.on('before-quit', () => {
+      void this.photoDbWorker.shutdown();
       for (const db of this.databases.values()) {
         try { db.close(); } catch { /* Ignore shutdown races. */ }
       }
@@ -3243,83 +3247,14 @@ export class CacheManager {
    * Persist scan metadata in one short SQLite transaction. The scanner verifies
    * the file fingerprint around EXIF reading and reconciliation has created the row.
    */
-  readonly updatePhotoMetadataForScanBatch = (
-    updates: Array<{ path: string; modifiedAt: number; gps: Awaited<ReturnType<Exif['readPhotoMetadata']>> }>
-  ): void => {
+  /**
+   * Persist scan metadata on a dedicated worker thread. Ensure the main-process
+   * connection has completed schema initialization before the worker opens it.
+   */
+  readonly updatePhotoMetadataForScanBatch = async (updates: PhotoMetadataScanUpdate[]): Promise<void> => {
     if (!updates.length) return;
-    const db = this.databaseForPath(updates[0].path);
-    const statement = db.prepare(`UPDATE photos SET
-      metadata_checked = 1,
-      location_name_id = CASE WHEN :hasCoordinates = 0 OR latitude IS NOT :latitude OR longitude IS NOT :longitude THEN NULL ELSE location_name_id END,
-      location_lookup_error = CASE WHEN :hasCoordinates = 0 OR latitude IS NOT :latitude OR longitude IS NOT :longitude THEN NULL ELSE location_lookup_error END,
-      location_lookup_attempted_at = CASE WHEN :hasCoordinates = 0 OR latitude IS NOT :latitude OR longitude IS NOT :longitude THEN NULL ELSE location_lookup_attempted_at END,
-      latitude = :latitude, longitude = :longitude,
-      altitude_m = :altitude, gps_timestamp = :gpsTimestamp,
-      direction_deg = :direction, coordinate_source_id = :sourceId,
-      gps_manually_corrected = :gpsManuallyCorrected,
-      gps_manual_corrected_at = CASE
-        WHEN :gpsManuallyCorrected = 0 THEN NULL
-        WHEN gps_manually_corrected = 1 AND gps_manual_corrected_at IS NOT NULL THEN gps_manual_corrected_at
-        ELSE :gpsManualCorrectedAt
-      END,
-      width = COALESCE(width, :width),
-      height = COALESCE(height, :height)
-      WHERE path_id = (SELECT id FROM paths WHERE relative_folder_path = :folder COLLATE NOCASE)
-        AND file_name = :file COLLATE NOCASE`);
-    const transactionStartedAt = performance.now();
-    let beginDurationMs = 0;
-    let updateDurationMs = 0;
-    let commitDurationMs = 0;
-    let rowsWritten = 0;
-    try {
-      const beginStartedAt = performance.now();
-      db.exec('BEGIN IMMEDIATE;');
-      beginDurationMs = performance.now() - beginStartedAt;
-
-      const updatesStartedAt = performance.now();
-      for (const update of updates) {
-        const gps = update.gps;
-        if (!gps.gpsMetadataRead) continue;
-        const hasCoordinates = gps.latitude !== null && gps.longitude !== null;
-        const folder = this.toRelativeFolderPath(dirname(update.path), this.databaseKeyForPath(update.path));
-        if (folder === null) throw new Error(`Photo path is outside its cache database drive: ${update.path}`);
-        statement.run({
-          hasCoordinates: hasCoordinates ? 1 : 0,
-          latitude: hasCoordinates ? gps.latitude : null,
-          longitude: hasCoordinates ? gps.longitude : null,
-          altitude: gps.altitudeM,
-          gpsTimestamp: gps.gpsTimestamp ?? Math.floor(update.modifiedAt / 1000),
-          direction: gps.directionDeg,
-          sourceId: hasCoordinates ? gps.coordinateSourceId : null,
-          gpsManuallyCorrected: gps.gpsManuallyCorrected && hasCoordinates ? 1 : 0,
-          gpsManualCorrectedAt: Math.floor(Date.now() / 1000),
-          width: gps.width !== null && gps.width > 0 ? Math.round(gps.width) : null,
-          height: gps.height !== null && gps.height > 0 ? Math.round(gps.height) : null,
-          folder,
-          file: basename(update.path)
-        });
-        rowsWritten++;
-      }
-      updateDurationMs = performance.now() - updatesStartedAt;
-
-      const commitStartedAt = performance.now();
-      db.exec('COMMIT;');
-      commitDurationMs = performance.now() - commitStartedAt;
-    } catch (error) {
-      try { db.exec('ROLLBACK;'); } catch { /* Preserve the original database error. */ }
-      throw error;
-    } finally {
-      const totalDurationMs = performance.now() - transactionStartedAt;
-      if (totalDurationMs >= 50) {
-        console.warn('[PHOTO-DB-SCAN] Metadata database batch breakdown:', {
-          totalMs: Number(totalDurationMs.toFixed(1)),
-          beginMs: Number(beginDurationMs.toFixed(1)),
-          updateMs: Number(updateDurationMs.toFixed(1)),
-          commitMs: Number(commitDurationMs.toFixed(1)),
-          rows: rowsWritten
-        });
-      }
-    }
+    this.databaseForPath(updates[0].path);
+    await this.photoDbWorker.updateMetadataBatch(updates);
   };
 
   readonly updatePhotoGpsTimestamp = async (sourceName: string, timestamp: number): Promise<void> => {
