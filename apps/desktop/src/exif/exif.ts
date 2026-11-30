@@ -210,7 +210,14 @@ export class Exif {
           let entries: Iterable<FastDirectoryEntry | NodeDirectoryEntry>;
           if (nativeReadDirectory) {
             try {
+              const enumerationStartedAt = performance.now();
               entries = await nativeReadDirectory(directory, false);
+              const enumerationDurationMs = performance.now() - enumerationStartedAt;
+              if (enumerationDurationMs >= 100) {
+                console.warn('[PHOTO-DB-SCAN] Slow native directory enumeration:', {
+                  durationMs: Number(enumerationDurationMs.toFixed(1)), directory
+                });
+              }
               nativeEntries = true;
               nativeDirectories++;
             } catch (error) {
@@ -326,9 +333,17 @@ export class Exif {
           continue;
         }
 
+        const syncStartedAt = performance.now();
         const sync = await cacheManager.synchronizePhotoRecordsFromDisk(
           undefined as never, root, files, recursive, dryRun
         );
+        const syncDurationMs = performance.now() - syncStartedAt;
+        if (syncDurationMs >= 1000) {
+          console.info('[PHOTO-DB-SCAN] Database reconciliation duration:', {
+            durationMs: Number(syncDurationMs.toFixed(1)), files: files.length,
+            databaseAdded: sync.added, databaseUpdated: sync.updated, databaseRemoved: sync.removed
+          });
+        }
         result.missingRecords += sync.added;
         result.alreadyInDatabase += sync.unchanged + sync.updated;
         result.updatedRecords += sync.updated;
@@ -383,7 +398,14 @@ export class Exif {
               continue;
             }
 
+            const metadataReadStartedAt = performance.now();
             const gps = await this.readPhotoMetadata(path, true);
+            const metadataReadDurationMs = performance.now() - metadataReadStartedAt;
+            if (metadataReadDurationMs >= 1000) {
+              console.info('[PHOTO-DB-SCAN] Slow metadata read:', {
+                durationMs: Number(metadataReadDurationMs.toFixed(1)), path
+              });
+            }
             const existingRecord = sync.metadataRecords[metadataIndex] ?? null;
             const fileTimestamp = gps.gpsTimestamp ?? Math.floor(file.modifiedAt / 1000);
             const recordChange = sync.recordChanges[path.toLocaleLowerCase()];
@@ -492,12 +514,19 @@ export class Exif {
             for (const key of missingMetadataKeys) if (!gps.metadataPresence[key]) result.metadataMissing[key]++;
 
             if (!dryRun && gps.gpsMetadataRead) {
+              const metadataWriteStartedAt = performance.now();
               await cacheManager.updatePhotoMetadata(path, null, gps);
               if (gps.width !== null && gps.width > 0 && gps.height !== null && gps.height > 0) {
                 await cacheManager.updatePhotoDimensions(undefined as never, path, Math.round(gps.width), Math.round(gps.height));
                 result.dimensionsFound++;
               }
               result.metadataRecordsUpdated++;
+              const metadataWriteDurationMs = performance.now() - metadataWriteStartedAt;
+              if (metadataWriteDurationMs >= 100) {
+                console.warn('[PHOTO-DB-SCAN] Slow metadata database update:', {
+                  durationMs: Number(metadataWriteDurationMs.toFixed(1)), path
+                });
+              }
             } else if (dryRun && gps.width !== null && gps.width > 0 && gps.height !== null && gps.height > 0) {
               result.dimensionsFound++;
             }
