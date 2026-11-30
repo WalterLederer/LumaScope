@@ -558,11 +558,6 @@ export class SettingsPanelComponent {
         this.cacheCheckError.set(scan.error);
         this.cacheCheckState.set('error');
       }
-      if (scan.progress) {
-        const progress = scan.progress;
-        const line = `Progress · ${progress.phase === 'files' ? 'Files enumerated' : 'Metadata checked'}: ${progress.processed.toLocaleString()} · Files found: ${progress.filesFound.toLocaleString()} · Metadata checked: ${progress.metadataChecked.toLocaleString()} · ${progress.currentPath ?? progress.root}`;
-        this.cacheCheckLog.update(lines => [...lines.filter(existing => !existing.startsWith('Progress · ')), line]);
-      }
     });
     const favoriteLocationsSubscription = this.galleryLocations.locations().subscribe(locations => {
       const keys = [...new Set(locations.map(path => path.slice(0, 2).toUpperCase()).filter(key => /^[A-Z]:$/.test(key)))].sort();
