@@ -1,7 +1,6 @@
-#define WIN32_LEAN_AND_MEAN
-#define NOMINMAX
 #include <windows.h>
 #include <shobjidl.h>
+#include <shlwapi.h>
 #include <objbase.h>
 #include <string>
 #include <vector>
@@ -23,6 +22,48 @@ std::mutex g_commandMutex;
 std::vector<std::wstring> g_commands;
 std::atomic_bool g_stopping{false};
 
+bool CreateAssociatedPreviewHandler(const std::wstring& path, IPreviewHandler** output) {
+    if (!output) return false;
+    *output = nullptr;
+
+    const size_t separator = path.find_last_of(L"\\\\/");
+    const size_t dot = path.find_last_of(L'.');
+    if (dot == std::wstring::npos || (separator != std::wstring::npos && dot < separator)) return false;
+
+    const std::wstring extension = path.substr(dot);
+    wchar_t progId[256]{};
+    DWORD progIdLength = static_cast<DWORD>(std::size(progId));
+    const HRESULT associationResult = AssocQueryStringW(
+        ASSOCF_INIT_DEFAULTTOSTAR, ASSOCSTR_PROGID, extension.c_str(), nullptr,
+        progId, &progIdLength);
+
+    std::vector<std::wstring> associationKeys;
+    if (SUCCEEDED(associationResult) && progId[0] != L'\\0') {
+        associationKeys.emplace_back(progId);
+    }
+    associationKeys.push_back(extension);
+
+    for (const auto& associationKey : associationKeys) {
+        const std::wstring registryPath = associationKey + kPreviewHandlerKey;
+        wchar_t classIdText[64]{};
+        DWORD classIdBytes = sizeof(classIdText);
+        const LSTATUS registryResult = RegGetValueW(
+            HKEY_CLASSES_ROOT, registryPath.c_str(), nullptr, RRF_RT_REG_SZ,
+            nullptr, classIdText, &classIdBytes);
+        if (registryResult != ERROR_SUCCESS) continue;
+
+        CLSID classId{};
+        if (FAILED(CLSIDFromString(classIdText, &classId))) continue;
+
+        const HRESULT createResult = CoCreateInstance(
+            classId, nullptr, CLSCTX_INPROC_SERVER | CLSCTX_LOCAL_SERVER,
+            IID_PPV_ARGS(output));
+        if (SUCCEEDED(createResult) && *output) return true;
+    }
+
+    return false;
+}
+
 void ReleasePreview() {
     if (g_handler) {
         g_handler->Unload();
@@ -39,17 +80,17 @@ bool OpenPreview(const std::wstring& path) {
     HRESULT result = SHCreateItemFromParsingName(path.c_str(), nullptr, IID_PPV_ARGS(&item));
     if (FAILED(result) || !item) return false;
 
-    IPreviewHandler* handler = nullptr;
-    // Let the Windows Shell resolve the effective file association. Preview
-    // handlers may be registered through an extension, a ProgID, or a
-    // per-user association; a direct .ext registry lookup misses valid cases.
-    result = item->BindToHandler(nullptr, BHID_PreviewHandler, IID_PPV_ARGS(&handler));
     item->Release();
-    if (FAILED(result) || !handler) return false;
+
+    // Preview handlers are registered as the {8895...} Shell extension below
+    // the effective ProgID. Resolve the Windows association first, then
+    // activate the registered COM class in this isolated helper process.
+    IPreviewHandler* handler = nullptr;
+    if (!CreateAssociatedPreviewHandler(path, &handler) || !handler) return false;
 
     RECT bounds{};
     GetClientRect(g_window, &bounds);
-    result = handler->SetWindow(g_window, bounds);
+    result = handler->SetWindow(g_window, &bounds);
     if (SUCCEEDED(result)) result = handler->DoPreview();
     if (FAILED(result)) {
         handler->Unload();
