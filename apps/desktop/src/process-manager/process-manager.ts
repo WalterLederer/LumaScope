@@ -123,9 +123,10 @@ export class ProcessManager {
     const file = await stat(filePath);
     if (!file.isFile()) throw new Error('Windows preview requires a file.');
     const nativeBounds = this.toNativePreviewBounds(bounds);
-    await this.ensureWindowsPreviewHost();
-    const request = this.windowsPreviewRequestQueue.then(() => new Promise<boolean>((resolve, reject) => {
-      this.writeWindowsPreviewCommand(`RESIZE\t${nativeBounds.x},${nativeBounds.y},${nativeBounds.width},${nativeBounds.height}`);
+    const request = this.windowsPreviewRequestQueue.then(async () => {
+      await this.ensureWindowsPreviewHost();
+      return new Promise<boolean>((resolve, reject) => {
+        this.writeWindowsPreviewCommand(`RESIZE\t${nativeBounds.x},${nativeBounds.y},${nativeBounds.width},${nativeBounds.height}`);
       const timeout = setTimeout(() => {
         this.windowsPreviewResponse = null;
         reject(new Error('The Windows preview handler did not respond within 10 seconds.'));
@@ -142,7 +143,8 @@ export class ProcessManager {
         this.windowsPreviewResponse = null;
         reject(error);
       }
-    }));
+      });
+    });
     this.windowsPreviewRequestQueue = request.then(() => undefined, () => undefined);
     return request;
   };
@@ -151,12 +153,20 @@ export class ProcessManager {
   readonly resizeWindowsPreview = async (_: IpcMainInvokeEvent, bounds: { x: number; y: number; width: number; height: number }): Promise<void> => {
     if (!this.windowsPreviewProcess) return;
     const nativeBounds = this.toNativePreviewBounds(bounds);
-    this.writeWindowsPreviewCommand(`RESIZE\t${nativeBounds.x},${nativeBounds.y},${nativeBounds.width},${nativeBounds.height}`);
+    const request = this.windowsPreviewRequestQueue.then(() => {
+      if (this.windowsPreviewProcess) this.writeWindowsPreviewCommand(`RESIZE\t${nativeBounds.x},${nativeBounds.y},${nativeBounds.width},${nativeBounds.height}`);
+    });
+    this.windowsPreviewRequestQueue = request.then(() => undefined, () => undefined);
+    await request;
   };
 
   @IpcHandler({ name: 'ProcessManager.hideWindowsPreview' })
   readonly hideWindowsPreview = async (): Promise<void> => {
-    if (this.windowsPreviewProcess) this.writeWindowsPreviewCommand('RESIZE\t0,0,0,0');
+    const request = this.windowsPreviewRequestQueue.then(() => {
+      if (this.windowsPreviewProcess) this.writeWindowsPreviewCommand('HIDE');
+    });
+    this.windowsPreviewRequestQueue = request.then(() => undefined, () => undefined);
+    await request;
   };
 
   @IpcHandler({ name: 'ProcessManager.stopWindowsPreview' })
@@ -165,6 +175,7 @@ export class ProcessManager {
   };
 
   private async stopWindowsPreviewHost(): Promise<void> {
+    await this.windowsPreviewRequestQueue.catch(() => undefined);
     const child = this.windowsPreviewProcess;
     if (!child) return;
     this.windowsPreviewResponse?.(false);
