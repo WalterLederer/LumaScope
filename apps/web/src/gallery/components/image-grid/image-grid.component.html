@@ -186,6 +186,9 @@
           <span class="gallery-preview-message">Select a file to preview.</span>
         }
       </div>
+      @if (previewDiagnostics().length > 0) {
+        <pre class="gallery-preview-diagnostics" role="status" aria-label="Windows preview diagnostics">{{ previewDiagnostics().join('\n') }}</pre>
+      }
     </aside>
   }
 </div>
