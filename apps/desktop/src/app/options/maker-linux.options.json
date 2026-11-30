@@ -118,7 +118,8 @@
       "from": "desktop",
       "to": "desktop",
       "filter": [
-        "thumb-worker.js"
+        "thumb-worker.js",
+        "photo-db-worker.js"
       ]
     }
   ],
