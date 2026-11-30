@@ -20,6 +20,10 @@
           {
             "entryName": "thumb-worker",
             "entryPath": "apps/desktop/src/thumb-manager/thumb-worker.ts"
+          },
+          {
+            "entryName": "photo-db-worker",
+            "entryPath": "apps/desktop/src/cache-manager/photo-db-worker.ts"
           }
         ]
       },
