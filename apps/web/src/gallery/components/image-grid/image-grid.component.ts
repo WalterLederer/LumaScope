@@ -255,9 +255,23 @@ export class ImageGridComponent {
   };
 
   protected readonly setViewMode = (mode: GalleryViewMode): void => {
-    // A view-mode change does not change the folder query. Keep the currently
-    // loaded file window and scroll position; the selected file is already in
-    // that window when changing from another view.
+    const previousMode = this.viewMode();
+    const enteringThumbnailGrid = (mode === 'thumbnails' || mode === 'tiles')
+      && (previousMode === 'details' || previousMode === 'details-no-thumbnails');
+
+    if (enteringThumbnailGrid) {
+      // Detail rows and thumbnail grid rows have different heights and
+      // different virtualization geometry. Carrying the detail scrollTop
+      // into the grid can position its virtual slice beyond the end of the
+      // currently loaded 250-file window, leaving only a few tiles rendered
+      // until the next real scroll event repairs the window.
+      const viewport = this.scrollBox()?.nativeElement;
+      if (viewport) viewport.scrollTop = 0;
+      this.detailScrollTop.set(0);
+      this.detailViewportHeight.set(viewport?.clientHeight ?? this.detailViewportHeight());
+      this.thumbnailGeometryInitialized = false;
+    }
+
     this.viewMode.set(mode);
     try { this.document.defaultView?.localStorage.setItem('galleryViewMode', mode); }
     catch { /* Keep the selected view for the current session. */ }
