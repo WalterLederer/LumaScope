@@ -1551,7 +1551,7 @@
   min-width: 80px;
   max-width: 560px;
   align-items: center;
-  gap: 6px;
+  gap: 7px;
   padding-inline: 8px;
   margin-inline: 0;
 }
@@ -1562,8 +1562,8 @@
 }
 :host .image-status-bar .status-position-value {
   flex: 0 0 auto;
-  min-width: 76px;
-  text-align: right;
+  min-width: 0;
+  text-align: left;
   font-variant-numeric: tabular-nums;
   opacity: .9;
 }
