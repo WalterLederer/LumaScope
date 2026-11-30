@@ -185,13 +185,15 @@
             @if (databaseScanState().issues.length) {
               <div class="database-scan-live-issues">
                 <table class="database-scan-live-table">
-                  <thead><tr><th>File</th><th>Database timestamp</th><th>Selected file timestamp</th><th>Difference (s)</th><th>Timestamp status</th><th>Mismatch details</th><th>EXIF / XMP timestamp candidates</th><th>Fields to update</th><th>Missing metadata</th></tr></thead>
+                  <thead><tr><th>File</th><th>Database GPS timestamp</th><th>Selected capture timestamp</th><th>DB modified_at</th><th>Filesystem modified time</th><th>Difference (s)</th><th>Timestamp status</th><th>Mismatch details</th><th>EXIF / XMP timestamp candidates</th><th>Fields to update</th><th>Missing metadata</th></tr></thead>
                   <tbody>
                     @for (issue of databaseScanState().issues.slice(-50); track issue.path) {
                       <tr>
                         <td [title]="issue.path">{{ scanIssueFileName(issue.path) }}</td>
                         <td>{{ issue.databaseTimestamp === null ? '—' : formatDateTime(issue.databaseTimestamp * 1000) }}</td>
                         <td>{{ issue.fileTimestamp === null ? '—' : formatDateTime(issue.fileTimestamp * 1000) }}</td>
+                        <td>{{ issue.databaseModifiedAt === null ? '—' : formatDateTime(issue.databaseModifiedAt) }}</td>
+                        <td>{{ formatDateTime(issue.filesystemModifiedAt) }}</td>
                         <td>{{ issue.timestampDifferenceSeconds === null ? '—' : issue.timestampDifferenceSeconds.toFixed(1) }}</td>
                         <td>{{ issue.timestampMismatch ? 'Mismatch' : 'Consistent' }}</td>
                         <td>{{ issue.timestampMismatchDetails.join('; ') || '—' }}</td>
