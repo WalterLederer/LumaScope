@@ -580,7 +580,11 @@ export class SettingsPanelComponent {
 
   private readonly refreshReverseGeocodingStatus = async (): Promise<void> => {
     try {
-      this.reverseGeocodingStatus.set(await this.cacheManager.getBackgroundReverseGeocodingStatus());
+      // The status query must use the drive of the currently selected folder.
+      // Falling back to activeDatabaseKey can query (for example) C: while
+      // Browse and the cache scan are operating on D:.
+      const directory = this.cacheFolderPath().trim();
+      this.reverseGeocodingStatus.set(await this.cacheManager.getBackgroundReverseGeocodingStatus(directory || undefined));
       this.reverseGeocodingStatusError.set(null);
     } catch (error) {
       this.reverseGeocodingStatusError.set(error instanceof Error ? error.message : String(error));
