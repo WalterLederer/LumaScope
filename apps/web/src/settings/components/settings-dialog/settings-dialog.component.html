@@ -173,6 +173,15 @@
                 </tr></tbody>
               </table>
             }
+            @if (databaseScanState().totalIssues > 0) {
+              <p class="database-scan-live-summary">
+                Records requiring attention: {{ databaseScanState().totalIssues.toLocaleString() }} ·
+                Timestamp mismatches: {{ databaseScanState().timestampMismatchCount.toLocaleString() }} ·
+                Fields to update:
+                {{ Object.entries(databaseScanState().fieldUpdateCounts).map(([field, count]) => field + ' (' + count.toLocaleString() + ')').join(' · ') }}
+                <span>Showing the latest {{ databaseScanState().issues.length }} records.</span>
+              </p>
+            }
             @if (databaseScanState().issues.length) {
               <div class="database-scan-live-issues">
                 <table class="database-scan-live-table">
