@@ -178,10 +178,49 @@ bool CreateAssociatedPreviewHandler(const std::wstring& path, DWORD serverContex
         }
     }
 
+    // Use the Shell association API as the final resolver. Unlike a direct
+    // registry lookup, IQueryAssociations applies Windows' association rules
+    // and resolves the CLSID for the requested shell-extension interface.
+    // This is the same mechanism documented for preview-handler hosts.
+    wchar_t shellHandlerClassId[64]{};
+    DWORD shellHandlerClassIdLength =
+        static_cast<DWORD>(sizeof(shellHandlerClassId) / sizeof(shellHandlerClassId[0]));
+    const HRESULT shellHandlerResult = AssocQueryStringW(
+        ASSOCF_INIT_DEFAULTTOSTAR,
+        ASSOCSTR_SHELLEXTENSION,
+        extension.c_str(),
+        L"{8895b1c6-b41f-4c1c-a562-0d564250836f}",
+        shellHandlerClassId,
+        &shellHandlerClassIdLength);
+    LogResult("AssocQueryString(Preview Handler)", shellHandlerResult);
+    if (SUCCEEDED(shellHandlerResult) && shellHandlerClassId[0] != L'\\0') {
+        LogText("Shell-resolved preview handler CLSID", shellHandlerClassId);
+        CLSID classId{};
+        const HRESULT parseResult = CLSIDFromString(shellHandlerClassId, &classId);
+        LogResult("Shell-resolved CLSIDFromString", parseResult);
+        if (SUCCEEDED(parseResult)) {
+            g_previewHandlerFound = true;
+            HRESULT createResult = E_FAIL;
+            for (int attempt = 0; attempt < 4; ++attempt) {
+                createResult = CoCreateInstance(classId, nullptr, serverContext, IID_PPV_ARGS(output));
+                LogResult("CoCreateInstance(IPreviewHandler)", createResult);
+                if (SUCCEEDED(createResult) && *output) return true;
+                if (createResult != RPC_E_SERVERCALL_RETRYLATER &&
+                    createResult != RPC_E_CALL_REJECTED) break;
+                if (attempt < 3) {
+                    const DWORD delay = static_cast<DWORD>(250 * (attempt + 1));
+                    fprintf(stderr, "[WindowsPreview] COM server busy; retrying activation in %lu ms.\\n",
+                        static_cast<unsigned long>(delay));
+                    Sleep(delay);
+                }
+            }
+        }
+    }
+
     if (!g_previewHandlerFound) {
-        fprintf(stderr, "[WindowsPreview] No registered preview handler found.\n");
+        fprintf(stderr, "[WindowsPreview] No registered preview handler found.\\n");
     } else {
-        fprintf(stderr, "[WindowsPreview] A preview handler is registered, but COM activation failed.\n");
+        fprintf(stderr, "[WindowsPreview] A preview handler is registered, but COM activation failed.\\n");
     }
     return false;
 }
