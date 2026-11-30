@@ -354,9 +354,15 @@ export class Exif {
             const existingRecord = await cacheManager.getPhotoDatabaseRecord(undefined as never, path);
             const fileTimestamp = gps.gpsTimestamp ?? Math.floor(file.modifiedAt / 1000);
             const databaseTimestamp = existingRecord?.gps_timestamp == null ? null : Number(existingRecord.gps_timestamp);
-            const timestampMismatch = databaseTimestamp !== null && fileTimestamp !== null
+            const databaseTimestampDifference = databaseTimestamp !== null && fileTimestamp !== null
               && Number.isFinite(databaseTimestamp) && Number.isFinite(fileTimestamp)
-              && Math.abs(databaseTimestamp - fileTimestamp) > 1;
+              ? Math.abs(databaseTimestamp - fileTimestamp) : null;
+            const candidateMismatch = gps.gpsTimestampCandidates.some(candidate =>
+              candidate.timestamp !== null && fileTimestamp !== null
+              && Math.abs(candidate.timestamp - fileTimestamp) > 1
+            );
+            const timestampMismatch = (databaseTimestampDifference !== null && databaseTimestampDifference > 1)
+              || candidateMismatch;
             const hasCoordinates = gps.latitude !== null && gps.longitude !== null;
             const expectedFields: Array<[string, number | null]> = [
               ['latitude', hasCoordinates ? gps.latitude : null],
@@ -382,7 +388,9 @@ export class Exif {
               path,
               databaseTimestamp,
               fileTimestamp,
+              timestampDifferenceSeconds: databaseTimestampDifference,
               timestampMismatch,
+              timestampCandidates: gps.gpsTimestampCandidates,
               fieldsToUpdate,
               missingMetadata
             };
