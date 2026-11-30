@@ -554,15 +554,9 @@ export class SettingsPanelComponent {
       const directory = this.cacheFolderPath().trim();
       void this.updateCacheInfo(global ? undefined : directory || null, !global && recursive);
     });
-    effect(() => {
-      this.cacheFolderPath();
-      this.recursiveBuild();
-      this.cacheCheckRequestId++;
-      this.cacheCheckState.set('idle');
-      this.cacheCheckResult.set(null);
-      this.cacheCheckError.set(null);
-      this.cacheCheckLog.set([]);
-    });
+    // Do not reset scan state when the user switches folders or tabs.
+    // The scan runs independently in the Electron main process and must remain
+    // visible/cancellable when the Cache panel is shown again.
     let previousSummaryBuildState: boolean | null = null;
     effect(() => {
       const buildActive = this.cacheBuildActive();
