@@ -783,6 +783,7 @@ export class SettingsPanelComponent {
         `Missing XMP: GPS coordinates ${result.metadataMissing.xmpGpsCoordinates} · GPS altitude ${result.metadataMissing.xmpGpsAltitude} · GPS date/time ${result.metadataMissing.xmpGpsDateTime} · GPS direction ${result.metadataMissing.xmpGpsDirection}.`,
         `Missing capture date/time (all EXIF/XMP/filename sources): ${result.metadataMissing.captureDateTime}.`,
         `GPS coordinates found: ${result.gpsFound} · without GPS coordinates: ${result.withoutGps}.`,
+        'Place names and addresses are handled separately by Resolve locations (reverse geocoding).',
         `Files changed during scan: ${result.fileChangedSkipped} · Errors: ${result.errors}.`
       ]);
 
