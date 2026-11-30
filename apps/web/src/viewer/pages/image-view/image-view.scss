@@ -1540,9 +1540,9 @@
   line-height: .8;
 }
 :host .image-status-bar .status-navigation {
-  flex: 1 1 auto;
-  min-width: 120px;
-  justify-content: center;
+  flex: 0 1 auto;
+  min-width: 0;
+  justify-content: flex-start;
 }
 :host .image-status-bar .status-position-slider {
   position: relative;
