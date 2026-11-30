@@ -42,7 +42,7 @@ void LogResult(const char* stage, HRESULT result) {
         stage, static_cast<unsigned long>(result));
 }
 
-bool CreateAssociatedPreviewHandler(const std::wstring& path, IPreviewHandler** output) {
+bool CreateAssociatedPreviewHandler(const std::wstring& path, DWORD serverContext, IPreviewHandler** output) {
     if (!output) return false;
     *output = nullptr;
 
@@ -106,8 +106,7 @@ bool CreateAssociatedPreviewHandler(const std::wstring& path, IPreviewHandler** 
         if (FAILED(parseResult)) continue;
 
         const HRESULT createResult = CoCreateInstance(
-            classId, nullptr, CLSCTX_INPROC_SERVER | CLSCTX_LOCAL_SERVER,
-            IID_PPV_ARGS(output));
+            classId, nullptr, serverContext, IID_PPV_ARGS(output));
         LogResult("CoCreateInstance(IPreviewHandler)", createResult);
         if (SUCCEEDED(createResult) && *output) return true;
     }
@@ -125,14 +124,14 @@ void ReleasePreview() {
     if (g_window) ShowWindow(g_window, SW_HIDE);
 }
 
-bool OpenPreview(const std::wstring& path) {
+bool OpenPreviewWithContext(const std::wstring& path, DWORD serverContext) {
     ReleasePreview();
 
     // Preview handlers are registered as the {8895...} Shell extension below
     // the effective ProgID. Resolve the Windows association first, then
     // activate the registered COM class in this isolated helper process.
     IPreviewHandler* handler = nullptr;
-    if (!CreateAssociatedPreviewHandler(path, &handler) || !handler) {
+    if (!CreateAssociatedPreviewHandler(path, serverContext, &handler) || !handler) {
         fprintf(stderr, "[WindowsPreview] Preview handler activation failed.\n");
         return false;
     }
@@ -194,6 +193,22 @@ bool OpenPreview(const std::wstring& path) {
     g_handler = handler;
     ShowWindow(g_window, SW_SHOWNOACTIVATE);
     return true;
+}
+
+
+bool OpenPreview(const std::wstring& path) {
+    // Some handlers (notably Adobe's PDF preview handler) can be activated
+    // in-process but fail from DoPreview(). Other handlers require in-process
+    // activation. Try the out-of-process COM server first, then retry with
+    // the in-process server, creating and initializing a fresh handler each time.
+    constexpr DWORD serverContexts[] = { CLSCTX_LOCAL_SERVER, CLSCTX_INPROC_SERVER };
+    for (const DWORD serverContext : serverContexts) {
+        if (OpenPreviewWithContext(path, serverContext)) return true;
+        LogResult(serverContext == CLSCTX_LOCAL_SERVER
+            ? "Preview attempt using CLSCTX_LOCAL_SERVER failed"
+            : "Preview attempt using CLSCTX_INPROC_SERVER failed", E_FAIL);
+    }
+    return false;
 }
 
 void ApplyBounds(int x, int y, int width, int height) {
