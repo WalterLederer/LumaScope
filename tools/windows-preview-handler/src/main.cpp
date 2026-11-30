@@ -38,7 +38,7 @@ void LogText(const char* stage, const std::wstring& value) {
 }
 
 void LogResult(const char* stage, HRESULT result) {
-    fprintf(stderr, "[WindowsPreview] %s: HRESULT=0x%08lX\\n",
+    fprintf(stderr, "[WindowsPreview] %s: HRESULT=0x%08lX\n",
         stage, static_cast<unsigned long>(result));
 }
 
@@ -112,7 +112,7 @@ bool CreateAssociatedPreviewHandler(const std::wstring& path, IPreviewHandler** 
         if (SUCCEEDED(createResult) && *output) return true;
     }
 
-    fprintf(stderr, "[WindowsPreview] No registered preview handler found.\\n");
+    fprintf(stderr, "[WindowsPreview] No registered preview handler found.\n");
     return false;
 }
 
@@ -133,7 +133,7 @@ bool OpenPreview(const std::wstring& path) {
     // activate the registered COM class in this isolated helper process.
     IPreviewHandler* handler = nullptr;
     if (!CreateAssociatedPreviewHandler(path, &handler) || !handler) {
-        fprintf(stderr, "[WindowsPreview] Preview handler activation failed.\\n");
+        fprintf(stderr, "[WindowsPreview] Preview handler activation failed.\n");
         return false;
     }
 
