@@ -100,6 +100,16 @@ export class ImageGridComponent {
   readonly internalPreviewError = signal(false);
   readonly selectedFileExists = signal<boolean | null>(null);
   readonly selectedFileError = signal('');
+  readonly textPreviewContent = signal('');
+  readonly textPreviewLoading = signal(false);
+  readonly textPreviewError = signal('');
+
+  private readonly textPreviewExtensions = new Set([
+    'txt', 'ini', 'cfg', 'conf', 'config', 'log', 'json', 'xml', 'yaml', 'yml',
+    'md', 'markdown', 'csv', 'tsv', 'gpx', 'html', 'htm', 'css', 'js', 'mjs',
+    'cjs', 'ts', 'sql', 'bat', 'cmd', 'ps1', 'sh', 'properties', 'reg', 'toml',
+    'env', 'nfo', 'srt', 'ass', 'vtt', 'url', 'm3u', 'pls', 'gitignore'
+  ]);
 
   readonly selectedPreviewFile = computed(() => {
     const path = this.selectedImagePath();
@@ -115,6 +125,7 @@ export class ImageGridComponent {
     return dot > 0 ? name.slice(dot + 1).toLowerCase() : '';
   });
 
+  readonly isTextPreviewFile = computed(() => this.textPreviewExtensions.has(this.selectedPreviewExtension()));
   readonly isInternalPreviewFile = computed(() => this.selectedPreviewExtension() === 'jpe' || supportedFileExtensions.includes(this.selectedPreviewExtension()));
   readonly selectedPreviewUrl = computed(() => {
     const file = this.selectedPreviewFile();
@@ -495,6 +506,43 @@ export class ImageGridComponent {
       if (!active || this.selectedImagePath() !== path) return;
       this.selectedFileExists.set(false);
       this.selectedFileError.set(`Could not verify file: ${error instanceof Error ? error.message : String(error)}`);
+    });
+
+    onCleanup(() => { active = false; });
+  });
+
+  private readonly loadTextPreview = effect(onCleanup => {
+    const enabled = this.previewEnabled() && this.previewVisibilityActive();
+    const file = this.selectedPreviewFile();
+    const extension = this.selectedPreviewExtension();
+    const databaseFileNotVerified = this.dataSource() === 'database' && this.selectedFileExists() !== true;
+    if (!enabled || !file || !this.isTextPreviewFile() || databaseFileNotVerified) {
+      this.textPreviewContent.set('');
+      this.textPreviewLoading.set(false);
+      this.textPreviewError.set('');
+      return;
+    }
+
+    let active = true;
+    this.textPreviewContent.set('');
+    this.textPreviewError.set('');
+    this.textPreviewLoading.set(true);
+    void this.fileSystem.readText(file.path).then(result => {
+      if (!active || this.selectedPreviewFile()?.path !== file.path) return;
+      if (!result.success) {
+        this.textPreviewError.set(result.error || 'Unable to read this text file.');
+        return;
+      }
+      const maxCharacters = 512 * 1024;
+      const content = result.data ?? '';
+      this.textPreviewContent.set(content.length > maxCharacters
+        ? content.slice(0, maxCharacters) + '\\n\\n[Preview truncated after 512 KB of text.]'
+        : content);
+    }).catch(error => {
+      if (!active || this.selectedPreviewFile()?.path !== file.path) return;
+      this.textPreviewError.set(error instanceof Error ? error.message : String(error));
+    }).finally(() => {
+      if (active && this.selectedPreviewFile()?.path === file.path) this.textPreviewLoading.set(false);
     });
 
     onCleanup(() => { active = false; });
