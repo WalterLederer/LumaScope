@@ -821,7 +821,7 @@
         <div class="status-control-group status-left">
           <div class="status-file-info" title="Image dimensions · File size · Modified date">
             <span class="status-image-size">{{ activeImageSidebarTab() === 'gallery' ? (gallerySelectedDimensions().width > 0 && gallerySelectedDimensions().height > 0 ? gallerySelectedDimensions().width + ' × ' + gallerySelectedDimensions().height : '—') : (dimensions.width > 0 && dimensions.height > 0 ? dimensions.width + ' × ' + dimensions.height : '—') }}</span>
-            <span>{{ selectedFileRecord()?.['file_size'] != null ? formatFileSize(Number(selectedFileRecord()?.['file_size'])) : '—' }}</span>
+            <span>{{ formatStatusFileSize(selectedFileRecord()?.['file_size']) }}</span>
             <span>{{ formatStatusModifiedDate(selectedFileRecord()?.['modified_at']) }}</span>
           </div>
           @if (viewNavigator.standalone() && activeImageSidebarTab() !== 'gallery') { <button type="button" class="status-icon-button" (click)="goBack()" title="Close image" aria-label="Close image">✕</button> }
