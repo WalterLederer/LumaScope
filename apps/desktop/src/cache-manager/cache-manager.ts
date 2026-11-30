@@ -2930,7 +2930,7 @@ export class CacheManager {
 
       // Keep synchronous SQLite work in short batches. Each batch commits before
       // yielding so renderer IPC and other main-process tasks remain responsive.
-      const writeBatchSize = 250;
+      const writeBatchSize = 100;
       for (let offset = 0; offset < changes.length; offset += writeBatchSize) {
         const batch = changes.slice(offset, offset + writeBatchSize);
         runTransactionBatch(() => {
