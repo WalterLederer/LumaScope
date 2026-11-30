@@ -405,6 +405,10 @@ export class ImageView {
     });
     onCleanup(() => { cancelled = true; });
   });
+  protected readonly formatStatusFileSize = (value: unknown): string => {
+    const size = Number(value);
+    return Number.isFinite(size) && size >= 0 ? this.formatFileSize(size) : '—';
+  };
   protected readonly formatStatusModifiedDate = (value: unknown): string => {
     const timestamp = Number(value);
     return Number.isFinite(timestamp) && timestamp > 0
