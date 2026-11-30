@@ -4407,6 +4407,9 @@ export class ImageView {
 
   protected readonly onMouseWheel = (event: WheelEvent) => {
     event.preventDefault();
+    // Ctrl+wheel is also an explicit image-zoom gesture. Keep it inside the
+    // viewer so a mounted background Browse view cannot process the same event.
+    if (event.ctrlKey) event.stopPropagation();
 
     if (this.loupeEnabled()) {
       if (event.deltaY !== 0) this.loupeSlider.setValue(Math.max(0.1, Math.min(64, Number((this.loupeSlider.value * (event.deltaY < 0 ? 1.25 : 0.8)).toFixed(2)))));
