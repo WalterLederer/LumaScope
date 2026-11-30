@@ -719,8 +719,15 @@ export class Exif {
     gpsMetadataRead: boolean;
     width: number | null;
     height: number | null;
+    metadataPresence: {
+      exifGpsCoordinates: boolean; xmpGpsCoordinates: boolean;
+      exifGpsAltitude: boolean; xmpGpsAltitude: boolean;
+      exifGpsDateTime: boolean; xmpGpsDateTime: boolean;
+      exifGpsDirection: boolean; xmpGpsDirection: boolean;
+      captureDateTime: boolean;
+    };
   }> => {
-    const empty = { latitude: null, longitude: null, altitudeM: null, gpsTimestamp: null, gpsTimestampSource: null, gpsTimestampRaw: null, gpsTimestampCandidates: [], directionDeg: null, coordinateSourceId: null, gpsManuallyCorrected: false, gpsMetadataRead: false, width: null, height: null };
+    const empty = { latitude: null, longitude: null, altitudeM: null, gpsTimestamp: null, gpsTimestampSource: null, gpsTimestampRaw: null, gpsTimestampCandidates: [], directionDeg: null, coordinateSourceId: null, gpsManuallyCorrected: false, gpsMetadataRead: false, width: null, height: null, metadataPresence: { exifGpsCoordinates: false, xmpGpsCoordinates: false, exifGpsAltitude: false, xmpGpsAltitude: false, exifGpsDateTime: false, xmpGpsDateTime: false, exifGpsDirection: false, xmpGpsDirection: false, captureDateTime: false } };
     try {
       const tags = await this.exifTool.read(path) as unknown as Record<string, unknown>;
       const first = (...values: unknown[]) => values.find(value => value !== undefined && value !== null);
@@ -858,7 +865,18 @@ export class Exif {
         coordinateSourceId,
         gpsMetadataRead: true,
         width: numeric(first(tags['ImageWidth'], tags['ExifImageWidth'], tags['PixelXDimension'], tags['SourceImageWidth'])),
-        height: numeric(first(tags['ImageHeight'], tags['ExifImageHeight'], tags['PixelYDimension'], tags['SourceImageHeight']))
+        height: numeric(first(tags['ImageHeight'], tags['ExifImageHeight'], tags['PixelYDimension'], tags['SourceImageHeight'])),
+        metadataPresence: {
+          exifGpsCoordinates: exifLatitude !== null && exifLongitude !== null,
+          xmpGpsCoordinates: xmpLatitude !== null && xmpLongitude !== null,
+          exifGpsAltitude: numeric(tags['GPSAltitude']) !== null,
+          xmpGpsAltitude: numeric(tags['XMP:GPSAltitude']) !== null,
+          exifGpsDateTime: toTimestamp(tags['GPSDateTime'], true) !== null || (!!tags['GPSDateStamp'] && !!tags['GPSTimeStamp']),
+          xmpGpsDateTime: toTimestamp(tags['XMP:GPSDateTime'], true) !== null || (!!tags['XMP:GPSDateStamp'] && !!tags['XMP:GPSTimeStamp']),
+          exifGpsDirection: numeric(tags['GPSImgDirection']) !== null,
+          xmpGpsDirection: numeric(tags['XMP:GPSImgDirection']) !== null,
+          captureDateTime: gpsTimestamp !== null
+        }
       };
     } catch (error) {
       console.warn('[Exif] Could not read photo GPS metadata:', path, error);
