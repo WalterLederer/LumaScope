@@ -2,16 +2,15 @@
 #define NOMINMAX
 #include <windows.h>
 #include <shobjidl.h>
-#include <shlwapi.h>
 #include <objbase.h>
 #include <string>
 #include <vector>
 #include <mutex>
 #include <thread>
 #include <iostream>
-#include <cstdint>
 #include <sstream>
 #include <algorithm>
+#include <atomic>
 
 namespace {
 constexpr wchar_t kWindowClass[] = L"LumaScopeWindowsPreviewHost";
@@ -22,7 +21,7 @@ HWND g_window = nullptr;
 IPreviewHandler* g_handler = nullptr;
 std::mutex g_commandMutex;
 std::vector<std::wstring> g_commands;
-bool g_stopping = false;
+std::atomic_bool g_stopping{false};
 
 void ReleasePreview() {
     if (g_handler) {
