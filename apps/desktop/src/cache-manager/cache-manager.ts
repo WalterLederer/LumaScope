@@ -1833,7 +1833,17 @@ export class CacheManager {
       db.exec('BEGIN IMMEDIATE;');
       try {
         removedStale = Number(deleteStale.run({ pathId: pathRow.id }).changes);
-        db.exec('DELETE FROM paths WHERE id NOT IN (SELECT DISTINCT path_id FROM photos);');
+        // Remove orphaned path rows only inside the scanned folder scope instead
+      // of scanning every path/photo in the drive database after each folder sync.
+      for (let offset = 0; offset < pathFolders.length; offset += writeBatchSize) {
+        const batch = pathFolders.slice(offset, offset + writeBatchSize);
+        const placeholders = batch.map(() => '?').join(', ');
+        db.prepare(`DELETE FROM paths
+          WHERE relative_folder_path COLLATE NOCASE IN (${placeholders})
+            AND NOT EXISTS (SELECT 1 FROM photos WHERE photos.path_id = paths.id)`)
+          .run(...batch);
+        await yieldToEventLoop();
+      }
         db.exec('COMMIT;');
       } catch (error) {
         try { db.exec('ROLLBACK;'); } catch { /* Preserve the original registration error. */ }
@@ -2789,6 +2799,20 @@ export class CacheManager {
     }>) {
       existingRows.push(row);
       if (++databaseRowsRead % 500 === 0) await yieldToEventLoop();
+    }
+
+    const pathFolderStatement = db.prepare(`SELECT relative_folder_path FROM paths
+      WHERE relative_folder_path = :folder COLLATE NOCASE
+        OR (:recursive = 1
+          AND relative_folder_path >= :folderPrefix COLLATE NOCASE
+          AND relative_folder_path < (:folderPrefix || char(1114111)) COLLATE NOCASE)`);
+    const pathFolders: string[] = [];
+    let pathFoldersRead = 0;
+    for (const row of pathFolderStatement.iterate({
+      folder: rootFolder, recursive: recursive ? 1 : 0, folderPrefix
+    }) as Iterable<{ relative_folder_path: string }>) {
+      pathFolders.push(row.relative_folder_path);
+      if (++pathFoldersRead % 500 === 0) await yieldToEventLoop();
     }
 
     const incoming = new Map<string, { path: string; folder: string; fileName: string; size: number; modifiedAt: number }>();
