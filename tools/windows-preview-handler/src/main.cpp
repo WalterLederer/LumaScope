@@ -82,9 +82,32 @@ bool OpenPreview(const std::wstring& path) {
     IPreviewHandler* handler = nullptr;
     if (!CreateAssociatedPreviewHandler(path, &handler) || !handler) return false;
 
+    // Explorer initializes every preview handler with the file before
+    // calling SetWindow/DoPreview. Without this step handlers such as the
+    // Microsoft Word preview handler cannot load the document.
+    IInitializeWithFile* initializeWithFile = nullptr;
+    HRESULT result = handler->QueryInterface(IID_PPV_ARGS(&initializeWithFile));
+    if (SUCCEEDED(result) && initializeWithFile) {
+        result = initializeWithFile->Initialize(path.c_str(), STGM_READ);
+        initializeWithFile->Release();
+    } else {
+        IInitializeWithStream* initializeWithStream = nullptr;
+        result = handler->QueryInterface(IID_PPV_ARGS(&initializeWithStream));
+        if (SUCCEEDED(result) && initializeWithStream) {
+            IStream* stream = nullptr;
+            result = SHCreateStreamOnFileEx(
+                path.c_str(), STGM_READ, FILE_ATTRIBUTE_NORMAL, FALSE, nullptr, &stream);
+            if (SUCCEEDED(result) && stream) {
+                result = initializeWithStream->Initialize(stream, STGM_READ);
+                stream->Release();
+            }
+            initializeWithStream->Release();
+        }
+    }
+
     RECT bounds{};
     GetClientRect(g_window, &bounds);
-    HRESULT result = handler->SetWindow(g_window, &bounds);
+    if (SUCCEEDED(result)) result = handler->SetWindow(g_window, &bounds);
     if (SUCCEEDED(result)) result = handler->DoPreview();
     if (FAILED(result)) {
         handler->Unload();
