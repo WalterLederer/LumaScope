@@ -143,7 +143,7 @@
                   [disabled]="!cacheFolderPath().trim() || databaseScanActive() || cacheBuildActive() || locationLookupActive() || isClearing()"
                   (click)="resolveMissingLocations()">{{ locationLookupActive() ? 'Resolving locations…' : 'Resolve locations' }}</button>
           @if (databaseScanActive()) {
-            <progress class="build-cache-progress-bar" aria-label="Database consistency scan in progress"></progress>
+            <progress class="build-cache-progress-bar" [value]="databaseScanState().progress?.completionPercent ?? 0" max="100" aria-label="Database consistency scan progress" [attr.aria-valuetext]="databaseScanState().progress?.completionPercent === null || databaseScanState().progress?.completionPercent === undefined ? 'File enumeration in progress' : databaseScanState().progress!.completionPercent!.toFixed(1) + ' percent'"></progress>
             <span class="build-cache-progress">{{ databaseScanCancelRequested() ? 'Cancelling database scan…' : databaseScanState().phase === 'files' ? 'Enumerating files…' : 'Checking EXIF / XMP metadata…' }}</span>
             <button class="cache-button warning" type="button"
                     [disabled]="databaseScanCancelRequested()"
