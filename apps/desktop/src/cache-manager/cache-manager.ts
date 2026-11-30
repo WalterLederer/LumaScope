@@ -3074,23 +3074,18 @@ export class CacheManager {
       && targetExistedBefore;
 
     if (extname(sourceName).toLowerCase() === '.dng') {
-      console.info('[ThumbnailCache] DNG cache decision', {
-        sourceTag,
-        cacheScope: full ? 'fullsize' : 'thumbnail',
-        databaseRecordFound: previous !== null,
-        cacheId: cacheId ?? null,
-        storedVersion: cacheVersion ?? null,
-        expectedVersion: storedVersion,
-        sourceSize: Number(sourceStats.size),
-        cachedSourceSize: previousSize ?? null,
-        sourceModifiedAt: Number(sourceStats.mtimeMs),
-        cachedModifiedAt: previousModified ?? null,
-        sourceChanged,
-        targetPath,
-        targetExistedBefore,
-        invalidationReason,
-        decision: cacheHit ? 'reuse_sidecar' : targetExistedBefore && !sourceChanged && !versionMismatch ? 'adopt_existing_file' : 'generate'
-      });
+      const decision = cacheHit
+        ? 'reuse_sidecar'
+        : targetExistedBefore && !sourceChanged && !versionMismatch ? 'adopt_existing_file' : 'generate';
+      const sizeMb = (Number(sourceStats.size) / (1024 * 1024)).toFixed(1);
+      const cacheVersionLabel = cacheVersion === null || cacheVersion === undefined ? 'none' : String(cacheVersion);
+      const details = [
+        `cacheId=${cacheId ?? 'none'}`,
+        `version=${cacheVersionLabel}/${storedVersion ?? 'n/a'}`,
+        `size=${sizeMb}MB`
+      ];
+      if (invalidationReason !== 'none') details.push(`reason=${invalidationReason}`);
+      console.info(`[ThumbnailCache] DNG ${full ? 'fullsize' : 'thumbnail'} ${decision} | ${details.join(' | ')}`);
     }
 
     if (sourceChanged || versionMismatch) await rm(targetPath, { force: true });
