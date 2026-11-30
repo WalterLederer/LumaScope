@@ -24,6 +24,46 @@ std::vector<std::wstring> g_commands;
 std::atomic_bool g_stopping{false};
 bool g_previewHandlerFound = false;
 
+class PreviewHandlerFrame final : public IPreviewHandlerFrame {
+public:
+    HRESULT STDMETHODCALLTYPE QueryInterface(REFIID riid, void** object) override {
+        if (!object) return E_POINTER;
+        *object = nullptr;
+        if (riid == IID_IUnknown || riid == IID_IPreviewHandlerFrame) {
+            *object = static_cast<IPreviewHandlerFrame*>(this);
+            AddRef();
+            return S_OK;
+        }
+        return E_NOINTERFACE;
+    }
+
+    ULONG STDMETHODCALLTYPE AddRef() override {
+        return ++referenceCount_;
+    }
+
+    ULONG STDMETHODCALLTYPE Release() override {
+        const ULONG remaining = --referenceCount_;
+        if (remaining == 0) delete this;
+        return remaining;
+    }
+
+    HRESULT STDMETHODCALLTYPE GetWindowContext(PREVIEWHANDLERFRAMEINFO* info) override {
+        if (!info) return E_POINTER;
+        info->haccel = nullptr;
+        info->cAccelEntries = 0;
+        return S_OK;
+    }
+
+    HRESULT STDMETHODCALLTYPE TranslateAccelerator(MSG*) override {
+        return S_FALSE;
+    }
+
+private:
+    std::atomic<ULONG> referenceCount_{1};
+};
+
+PreviewHandlerFrame* g_previewFrame = nullptr;
+
 std::string ToUtf8(const std::wstring& value) {
     if (value.empty()) return {};
     const int size = WideCharToMultiByte(CP_UTF8, 0, value.c_str(), -1, nullptr, 0, nullptr, nullptr);
@@ -270,6 +310,13 @@ bool CreateAssociatedPreviewHandler(const std::wstring& path, DWORD serverContex
 
 void ReleasePreview() {
     if (g_handler) {
+        IObjectWithSite* objectWithSite = nullptr;
+        const HRESULT siteQueryResult = g_handler->QueryInterface(IID_PPV_ARGS(&objectWithSite));
+        if (SUCCEEDED(siteQueryResult) && objectWithSite) {
+            const HRESULT clearSiteResult = objectWithSite->SetSite(nullptr);
+            LogResult("IObjectWithSite::SetSite(nullptr)", clearSiteResult);
+            objectWithSite->Release();
+        }
         g_handler->Unload();
         g_handler->Release();
         g_handler = nullptr;
@@ -292,6 +339,19 @@ bool OpenPreviewWithContext(const std::wstring& path, DWORD serverContext, bool*
     if (!CreateAssociatedPreviewHandler(path, serverContext, &handler) || !handler) {
         fprintf(stderr, "[WindowsPreview] Preview handler activation failed.\n");
         return false;
+    }
+
+    // Explorer supplies an IPreviewHandlerFrame site so preview handlers can
+    // communicate with the host. Adobe's handler may rely on this host contract
+    // even when the preview itself does not use keyboard accelerators.
+    IObjectWithSite* objectWithSite = nullptr;
+    const HRESULT siteQueryResult = handler->QueryInterface(IID_PPV_ARGS(&objectWithSite));
+    LogResult("QueryInterface(IObjectWithSite)", siteQueryResult);
+    if (SUCCEEDED(siteQueryResult) && objectWithSite && g_previewFrame) {
+        const HRESULT setSiteResult = objectWithSite->SetSite(
+            static_cast<IPreviewHandlerFrame*>(g_previewFrame));
+        LogResult("IObjectWithSite::SetSite(IPreviewHandlerFrame)", setSiteResult);
+        objectWithSite->Release();
     }
 
     // Explorer initializes every preview handler with the file before
@@ -355,7 +415,7 @@ bool OpenPreviewWithContext(const std::wstring& path, DWORD serverContext, bool*
                     // Keep the stream alive for the entire preview lifetime.
                     // Several handlers defer reading/rendering until after Initialize.
                     g_previewStream = stream;
-                    fprintf(stderr, "[WindowsPreview] Keeping initialization stream open until Unload.\\n");
+                    fprintf(stderr, "[WindowsPreview] Keeping initialization stream open until Unload.\n");
                 } else {
                     stream->Release();
                 }
@@ -564,6 +624,13 @@ int Run(HWND parent) {
     }
 
     ShowWindow(g_window, SW_HIDE);
+    g_previewFrame = new (std::nothrow) PreviewHandlerFrame();
+    if (!g_previewFrame) {
+        DestroyWindow(g_window);
+        g_window = nullptr;
+        CoUninitialize();
+        return 12;
+    }
     std::cout << "READY\n" << std::flush;
     std::thread reader(ReadCommands);
     MSG message{};
@@ -573,6 +640,10 @@ int Run(HWND parent) {
     }
     if (reader.joinable()) reader.join();
     ReleasePreview();
+    if (g_previewFrame) {
+        g_previewFrame->Release();
+        g_previewFrame = nullptr;
+    }
     g_window = nullptr;
     CoUninitialize();
     return 0;
