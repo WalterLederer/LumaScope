@@ -409,6 +409,16 @@ export class GalleryPage {
     }
   };
 
+  protected readonly onCopyLocationPath = async (data: TreeNode<string>): Promise<void> => {
+    const path = (data.navigationPath ?? data.id).trim();
+    if (!path) return;
+    try {
+      await this.document.defaultView?.navigator.clipboard.writeText(path);
+    } catch (error) {
+      this.document.defaultView?.alert(error instanceof Error ? error.message : String(error));
+    }
+  };
+
   protected readonly onOpenLocationPath = async (data: TreeNode<string>): Promise<void> => {
     const error = await this.processManager.openPath(data.id);
     if (error) this.document.defaultView?.alert(error);
