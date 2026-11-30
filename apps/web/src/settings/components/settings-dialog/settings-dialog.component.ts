@@ -194,7 +194,7 @@ export class SettingsPanelComponent {
         `New records: ${result.missingRecords}`,
         `Updated records: ${result.updatedRecords}`,
         `Obsolete records removed: ${result.removedRecords}`,
-        `Metadata records checked: ${result.metadataRecordsChecked}`,
+        `Metadata audit: ${result.metadataRecordsChecked} images examined · ${result.metadataRecordsUpdated} records updated`,
         `Metadata records updated: ${result.metadataRecordsUpdated}`,
         `GPS found: ${result.gpsFound}`,
         `Without GPS: ${result.withoutGps}`,
@@ -826,22 +826,9 @@ export class SettingsPanelComponent {
       const hasChanges = result.missingRecords > 0 || result.updatedRecords > 0 || result.removedRecords > 0
         || missingMetadataCount > 0;
       this.cacheCheckState.set(result.errors > 0 ? 'error' : dryRun && hasChanges ? 'missing' : 'complete');
-      this.cacheCheckLog.set([
-        result.cancelled
-          ? (dryRun ? 'Database check cancelled. No database changes were written.' : 'Database synchronization cancelled. Completed changes were retained.')
-          : dryRun ? 'Dry run finished. No database changes were written.' : 'Database synchronization finished.',
-        `Scanned ${result.scannedFiles} files · ${result.imageFiles} supported images · ${result.unsupportedFiles} unsupported files.`,
-        `Database: +${result.missingRecords} missing · ${result.updatedRecords} changed · −${result.removedRecords} obsolete · ${result.alreadyInDatabase} existing.`,
-        `Metadata checked: ${result.metadataRecordsChecked} images · ${result.metadataRecordsUpdated} records updated.`,
-        `Total missing metadata field occurrences: ${missingMetadataCount}.`,
-        `Missing image dimensions: ${result.metadataMissing.dimensions} · dimensions found: ${result.dimensionsFound}.`,
-        `Missing EXIF: GPS coordinates ${result.metadataMissing.exifGpsCoordinates} · GPS altitude ${result.metadataMissing.exifGpsAltitude} · GPS date/time ${result.metadataMissing.exifGpsDateTime} · GPS direction ${result.metadataMissing.exifGpsDirection}.`,
-        `Missing XMP: GPS coordinates ${result.metadataMissing.xmpGpsCoordinates} · GPS altitude ${result.metadataMissing.xmpGpsAltitude} · GPS date/time ${result.metadataMissing.xmpGpsDateTime} · GPS direction ${result.metadataMissing.xmpGpsDirection}.`,
-        `Missing capture date/time (all EXIF/XMP/filename sources): ${result.metadataMissing.captureDateTime}.`,
-        `GPS coordinates found: ${result.gpsFound} · without GPS coordinates: ${result.withoutGps}.`,
-        'Place names and addresses are handled separately by Resolve locations (reverse geocoding).',
-        `Files changed during scan: ${result.fileChangedSkipped} · Errors: ${result.errors}.`
-      ]);
+      this.cacheCheckLog.set(result.cancelled
+        ? [dryRun ? 'Database check cancelled. No database changes were written.' : 'Database synchronization cancelled. Completed changes were retained.']
+        : []);
 
       if (!dryRun) {
         this.cacheManager.cacheRevision.update(value => value + 1);
