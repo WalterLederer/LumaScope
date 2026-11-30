@@ -823,6 +823,7 @@
         </div>
         @if (activeImageSidebarTab() === 'gallery') {
           <div class="status-control-group status-zoom" aria-label="Thumbnail size">
+            <span class="status-slider-label">Zoom</span>
             <div class="status-zoom-slider"><ui-slider class="zoom-purpose-slider" [formControl]="browseThumbnailSizeSlider" [min]="0" [max]="browseThumbnailSliderMax" aria-label="Thumbnail size"/></div>
             <span class="zoom-factor-readout">{{ browseThumbnailZoomFactor() }}</span>
           </div>
@@ -831,6 +832,7 @@
             <button type="button" class="status-icon-button" (click)="resetZoom()" title="Reset zoom / fit to window" aria-label="Reset zoom">⟲</button>
             <button type="button" class="status-icon-button" (click)="zoomOut()" title="Zoom out (−)" aria-label="Zoom out">−</button>
             <button type="button" class="status-icon-button" (click)="zoomIn()" title="Zoom in (+)" aria-label="Zoom in">+</button>
+            <span class="status-slider-label">Zoom</span>
             <div class="status-zoom-slider"><ui-slider class="zoom-purpose-slider" [formControl]="zoomSlider" [min]="zoomConfig.min" [max]="zoomConfig.max"/></div>
             <span class="zoom-factor-readout">{{ getZoomFactor(currentImageLocation).toFixed(2) }}×</span>
           </div>
@@ -841,6 +843,7 @@
           @let statusPosition = activeImageSidebarTab() === 'gallery' && gallerySelectedFilePath() ? gallerySelectedPosition() : (imagePosition?.position ?? 0);
           @let statusTotal = imagePosition?.total ?? 0;
           <div class="status-position-slider" [title]="statusPosition + ' / ' + statusTotal">
+            <span class="status-slider-label">Position</span>
             <ui-slider [min]="1" [max]="statusTotal || 1" [step]="1" [value]="statusPosition || 1"
                    [isDisabled]="statusTotal < 2"
                    [attr.aria-label]="'Image position ' + statusPosition + ' of ' + statusTotal"
