@@ -2768,6 +2768,7 @@ export class CacheManager {
       row.relative_folder_path.toLowerCase() + '\\0' + row.file_name.toLowerCase(), row
     ] as const));
     const metadataPaths: string[] = [];
+    const supportsMetadata = (fileName: string): boolean => supportedFileExtensions.includes(extname(fileName).slice(1).toLowerCase());
     let added = 0;
     let updated = 0;
     let unchanged = 0;
@@ -2779,17 +2780,19 @@ export class CacheManager {
       if (!existing) {
         added++;
         changes.push({ file });
-        metadataPaths.push(file.path);
+        if (supportsMetadata(file.fileName)) metadataPaths.push(file.path);
       } else {
         const changed = existing.file_size !== file.size
           || Math.abs(existing.modified_at - file.modifiedAt) > 0.01;
         if (changed) {
           updated++;
           changes.push({ file, changed: true });
-          metadataPaths.push(file.path);
+          if (supportsMetadata(file.fileName)) metadataPaths.push(file.path);
         } else {
           unchanged++;
-          if (existing.metadata_checked !== 1) metadataPaths.push(file.path);
+          // Audit every supported image on each Check/Sync so the missing-field
+          // summary reflects the complete current folder, not only new records.
+          if (supportsMetadata(file.fileName)) metadataPaths.push(file.path);
         }
         existingByKey.delete(key);
       }
@@ -3065,8 +3068,9 @@ export class CacheManager {
       location_lookup_error = CASE WHEN :hasCoordinates = 0 OR latitude IS NOT :latitude OR longitude IS NOT :longitude THEN NULL ELSE location_lookup_error END,
       location_lookup_attempted_at = CASE WHEN :hasCoordinates = 0 OR latitude IS NOT :latitude OR longitude IS NOT :longitude THEN NULL ELSE location_lookup_attempted_at END,
       latitude = :latitude, longitude = :longitude,
-      altitude_m = :altitude, gps_timestamp = :gpsTimestamp, direction_deg = :direction,
-      coordinate_source_id = :sourceId,
+      altitude_m = :altitude, gps_timestamp = :gpsTimestamp,
+      gps_timestamp_source = :gpsTimestampSource, gps_timestamp_raw = :gpsTimestampRaw,
+      direction_deg = :direction, coordinate_source_id = :sourceId,
       gps_manually_corrected = :gpsManuallyCorrected,
       gps_manual_corrected_at = CASE
         WHEN :gpsManuallyCorrected = 0 THEN NULL
@@ -3087,6 +3091,8 @@ export class CacheManager {
         // last-modified time is the final fallback (e.g. Android/ADB copies
         // where a valid camera filename timestamp must win over copy time).
         gpsTimestamp: gps.gpsTimestamp ?? Math.floor(Number(sourceStats.mtimeMs) / 1000),
+        gpsTimestampSource: gps.gpsTimestampSource,
+        gpsTimestampRaw: gps.gpsTimestampRaw,
         direction: hasCoordinates ? gps.directionDeg : null,
         sourceId: hasCoordinates ? gps.coordinateSourceId : null,
         gpsManuallyCorrected: gps.gpsManuallyCorrected && hasCoordinates ? 1 : 0,
