@@ -2770,7 +2770,11 @@ export class CacheManager {
       id: number; file_name: string; file_size: number; modified_at: number;
       gps_timestamp: number | null; metadata_checked: number; relative_folder_path: string
     }> = [];
-    const existingStatement = db.prepare(`SELECT photos.*, paths.relative_folder_path
+    const existingStatement = db.prepare(`SELECT photos.id, photos.file_name, photos.file_size, photos.modified_at,
+      photos.gps_timestamp, photos.metadata_checked, photos.is_hdr, photos.latitude, photos.longitude,
+      photos.altitude_m, photos.direction_deg, photos.coordinate_source_id, photos.location_name_id,
+      photos.location_lookup_error, photos.location_lookup_attempted_at, photos.gps_manually_corrected,
+      photos.gps_manual_corrected_at, photos.width, photos.height, paths.relative_folder_path
       FROM photos JOIN paths ON paths.id = photos.path_id
       WHERE paths.relative_folder_path = :folder COLLATE NOCASE
         OR (:recursive = 1
