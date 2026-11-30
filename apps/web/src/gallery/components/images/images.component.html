@@ -7,6 +7,44 @@
   </div>
 } @else if (viewMode() === 'details' || viewMode() === 'details-no-thumbnails') {
   <div class="detail-table" [class.without-thumbnails]="viewMode() === 'details-no-thumbnails'">
+    @if (databaseScanState().phase !== 'idle') {
+      <section class="database-scan-details" aria-live="polite">
+        <div class="database-scan-details-heading">
+          <strong>{{ databaseScanState().dryRun ? 'Database check' : 'Database synchronization' }}</strong>
+          <span>{{ databaseScanState().active ? (databaseScanState().cancelRequested ? 'Cancelling' : 'Running') : databaseScanState().phase === 'cancelled' ? 'Cancelled' : databaseScanState().phase === 'error' ? 'Failed' : 'Completed' }}</span>
+          <span>{{ databaseScanState().directory }}</span>
+        </div>
+        @if (databaseScanState().progress; as progress) {
+          <table class="database-scan-progress-table">
+            <thead><tr><th>Phase</th><th>Files enumerated</th><th>Metadata checked</th><th>Current file</th></tr></thead>
+            <tbody><tr>
+              <td>{{ progress.phase === 'files' ? 'File enumeration' : 'EXIF / XMP metadata' }}</td>
+              <td>{{ formatNumber(progress.filesFound) }}</td>
+              <td>{{ formatNumber(progress.metadataChecked) }}</td>
+              <td [title]="progress.currentPath ?? progress.root">{{ progress.currentPath ?? progress.root }}</td>
+            </tr></tbody>
+          </table>
+        }
+        @if (databaseScanState().issues.length) {
+          <div class="database-scan-issues-scroll">
+            <table class="database-scan-issues-table">
+              <thead><tr><th>File</th><th>Database timestamp</th><th>File timestamp</th><th>Timestamp</th><th>Fields to update</th></tr></thead>
+              <tbody>
+                @for (issue of databaseScanState().issues.slice(-8); track issue.path) {
+                  <tr>
+                    <td [title]="issue.path">{{ issue.path.split(/[\\/]/).pop() }}</td>
+                    <td>{{ issue.databaseTimestamp === null ? '—' : formatOsDateTime(issue.databaseTimestamp * 1000) }}</td>
+                    <td>{{ issue.fileTimestamp === null ? '—' : formatOsDateTime(issue.fileTimestamp * 1000) }}</td>
+                    <td>{{ issue.timestampMismatch ? 'Mismatch' : '—' }}</td>
+                    <td [title]="issue.missingMetadata.join(', ')">{{ issue.fieldsToUpdate.length ? issue.fieldsToUpdate.join(', ') : '—' }}</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        }
+      </section>
+    }
     <table class="detail-native-table" [class.actions-column-right]="detailActionsColumnPosition() === 'right'" [class.without-thumbnails]="viewMode() === 'details-no-thumbnails'" aria-label="Image details"
       [style.--detail-col-0-delta.px]="detailColumnWidths()[0]"
       [style.--detail-thumb-width.px]="detailThumbnailWidth()"
