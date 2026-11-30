@@ -2821,6 +2821,7 @@ export class CacheManager {
     let unchanged = 0;
     let removed = 0;
     const changes: Array<{ file: { path: string; folder: string; fileName: string; size: number; modifiedAt: number }; changed?: boolean }> = [];
+    let recordsCompared = 0;
 
     for (const [key, file] of incoming) {
       const existing = existingByKey.get(key);
@@ -2877,6 +2878,7 @@ export class CacheManager {
         }
         existingByKey.delete(key);
       }
+      if (++recordsCompared % 500 === 0) await yieldToEventLoop();
     }
     removed = existingByKey.size;
 
