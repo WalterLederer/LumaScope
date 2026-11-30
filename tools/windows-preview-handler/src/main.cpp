@@ -520,6 +520,13 @@ bool OpenPreviewWithContext(const std::wstring& path, DWORD serverContext, bool*
         result = handler->SetWindow(g_window, &bounds);
         LogResult("IPreviewHandler::SetWindow", result);
     }
+    // Supply the initial client rectangle before DoPreview as well as after it.
+    // Some handlers create their renderer during DoPreview and need the initial
+    // layout to be established before that renderer is started.
+    if (SUCCEEDED(result)) {
+        result = handler->SetRect(&bounds);
+        LogResult("IPreviewHandler::SetRect before DoPreview", result);
+    }
     if (SUCCEEDED(result)) {
         LogWindowState("Before DoPreview");
         ShowWindow(g_window, SW_SHOWNOACTIVATE);
