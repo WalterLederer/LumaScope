@@ -2542,34 +2542,6 @@
 }
 
 
-/* Image and View subtabs, plus comparison modes, are neutral controls. */
-:host .image-controls-sidebar .mode-row > button.mode-button,
-:host .image-controls-sidebar .mode-row > button.mode-button:hover,
-:host .image-controls-sidebar .mode-row > button.mode-button:focus,
-:host .image-controls-sidebar .mode-row > button.mode-button:focus-visible,
-:host .image-controls-sidebar .mode-row > button.mode-button:active {
-  appearance: none !important;
-  -webkit-appearance: none !important;
-  background: #f1f1f1 !important;
-  background-color: #f1f1f1 !important;
-  background-image: none !important;
-  color: #202124 !important;
-  border: 1px solid #a8a8a8 !important;
-  text-shadow: none !important;
-  box-shadow: none !important;
-  outline: none !important;
-  transform: none !important;
-}
-:host .image-controls-sidebar .mode-row > button.mode-button:focus-visible {
-  outline: 2px solid #777 !important;
-  outline-offset: 1px;
-}
-:host .image-controls-sidebar .mode-row > button.mode-button:disabled {
-  opacity: .45;
-  cursor: not-allowed;
-}
-
-
 /* HEX viewer: fixed-height rows with range-based virtual loading for large files. */
 :host .image-controls-sidebar .image-hex-viewer {
   display: flex;
@@ -2815,17 +2787,11 @@
 }
 
 
-/* The Image and View tabs, and the comparison-mode controls, use neutral
-   surfaces so the selected state remains clearly visible without the global
-   blue action-button treatment. */
+/* Keep the View tab neutral rather than using the global action-button theme. */
 :host .image-controls-sidebar .image-sidebar-tabs > button.image-neutral-tab,
 :host .image-controls-sidebar .image-sidebar-tabs > button.image-neutral-tab:hover,
 :host .image-controls-sidebar .image-sidebar-tabs > button.image-neutral-tab:focus,
-:host .image-controls-sidebar .image-sidebar-tabs > button.image-neutral-tab:active,
-:host .image-controls-sidebar .mode-row > button.mode-button,
-:host .image-controls-sidebar .mode-row > button.mode-button:hover,
-:host .image-controls-sidebar .mode-row > button.mode-button:focus,
-:host .image-controls-sidebar .mode-row > button.mode-button:active {
+:host .image-controls-sidebar .image-sidebar-tabs > button.image-neutral-tab:active {
   appearance: none !important;
   -webkit-appearance: none !important;
   background: #ededed !important;
@@ -2837,8 +2803,7 @@
   text-shadow: none !important;
   transform: none !important;
 }
-:host .image-controls-sidebar .image-sidebar-tabs > button.image-neutral-tab.active,
-:host .image-controls-sidebar .mode-row > button.mode-button.selected {
+:host .image-controls-sidebar .image-sidebar-tabs > button.image-neutral-tab.active {
   background: #c9c9c9 !important;
   background-color: #c9c9c9 !important;
   color: #111 !important;
@@ -2846,15 +2811,13 @@
   box-shadow: inset 0 0 0 1px #fff !important;
   font-weight: 700 !important;
 }
-:host-context(html[data-theme='dark']) .image-controls-sidebar .image-sidebar-tabs > button.image-neutral-tab,
-:host-context(html[data-theme='dark']) .image-controls-sidebar .mode-row > button.mode-button {
+:host-context(html[data-theme='dark']) .image-controls-sidebar .image-sidebar-tabs > button.image-neutral-tab {
   background: #34373b !important;
   background-color: #34373b !important;
   color: #e8e8e8 !important;
   border-color: #777 !important;
 }
-:host-context(html[data-theme='dark']) .image-controls-sidebar .image-sidebar-tabs > button.image-neutral-tab.active,
-:host-context(html[data-theme='dark']) .image-controls-sidebar .mode-row > button.mode-button.selected {
+:host-context(html[data-theme='dark']) .image-controls-sidebar .image-sidebar-tabs > button.image-neutral-tab.active {
   background: #555b62 !important;
   background-color: #555b62 !important;
   color: #fff !important;
@@ -2889,41 +2852,6 @@
 
 /* Keep the View-mode buttons independent of the configurable blue
    action-button theme. The Image/View tabs themselves are not modified. */
-:host .image-controls-sidebar .mode-row > button.mode-button,
-:host .image-controls-sidebar .mode-row > button.mode-button:hover,
-:host .image-controls-sidebar .mode-row > button.mode-button:focus,
-:host .image-controls-sidebar .mode-row > button.mode-button:active,
-:host .image-controls-sidebar .mode-row > button.mode-button:focus-visible {
-  appearance: none !important;
-  -webkit-appearance: none !important;
-  background: #fff !important;
-  background-color: #fff !important;
-  background-image: none !important;
-  color: #202124 !important;
-  border: 1px solid #999 !important;
-  box-shadow: none !important;
-  text-shadow: none !important;
-  filter: none !important;
-  transform: none !important;
-}
-:host .image-controls-sidebar .mode-row > button.mode-button.selected {
-  background: #d9d9d9 !important;
-  background-color: #d9d9d9 !important;
-  color: #111 !important;
-  border: 2px solid #666 !important;
-  box-shadow: inset 0 0 0 1px #fff !important;
-  font-weight: 700 !important;
-}
-:host .image-controls-sidebar .mode-row > button.mode-button:focus-visible {
-  outline: 2px solid #777 !important;
-  outline-offset: 2px !important;
-}
-
-/* The two overlay/split indicators previously relied on a tiny text glyph.
-   Draw them as matching, full-size overlapping frames instead. */
-:host .image-controls-sidebar .mode-row > button.mode-button {
-  position: relative;
-}
 :host .image-controls-sidebar .mode-row .mode-layout-icon {
   position: absolute !important;
   top: 5px !important;
