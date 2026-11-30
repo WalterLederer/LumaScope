@@ -374,64 +374,7 @@ export class ImageGridComponent {
     view.addEventListener('pointercancel', stop, { once: true });
   };
 
-  private readonly syncWindowsPreview = effect(onCleanup => {
-    const enabled = this.previewEnabled() && this.windowsPreviewSupported();
-    const file = this.selectedPreviewFile();
-    const surface = this.previewSurface()?.nativeElement;
-    if (!enabled || !file || this.isInternalPreviewFile() || !surface) {
-      this.previewHandlerAvailable.set(null);
-      this.previewLoading.set(false);
-      this.previewFallbackIcon.set(null);
-      void this.processManager.hideWindowsPreview().catch(() => undefined);
-      return;
-    }
 
-    let active = true;
-    const bounds = (): { x: number; y: number; width: number; height: number } => {
-      const rect = surface.getBoundingClientRect();
-      return { x: rect.left, y: rect.top, width: rect.width, height: rect.height };
-    };
-    const updateBounds = (): void => {
-      if (!active) return;
-      void this.processManager.resizeWindowsPreview(bounds()).catch(() => undefined);
-    };
-    const observer = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(updateBounds) : null;
-    observer?.observe(surface);
-    const view = this.document.defaultView;
-    view?.addEventListener('resize', updateBounds);
-    this.document.addEventListener('scroll', updateBounds, true);
-
-    this.previewHandlerAvailable.set(null);
-    this.previewLoading.set(true);
-    this.previewFallbackIcon.set(null);
-    this.internalPreviewError.set(false);
-    updateBounds();
-
-    const extension = this.selectedPreviewExtension();
-    void getCachedFileTypeIcon(file.path, extension, path => this.processManager.getFileTypeIcon(path))
-      .then(icon => {
-        if (active && this.selectedPreviewFile()?.path === file.path) this.previewFallbackIcon.set(icon);
-      });
-
-    void this.processManager.showWindowsPreview(file.path, bounds()).then(available => {
-      if (!active || this.selectedPreviewFile()?.path !== file.path) return;
-      this.previewHandlerAvailable.set(available);
-      this.previewLoading.set(false);
-    }).catch(error => {
-      if (!active || this.selectedPreviewFile()?.path !== file.path) return;
-      this.previewHandlerAvailable.set(false);
-      this.previewLoading.set(false);
-      console.warn('[WindowsPreview] Could not show file preview:', error instanceof Error ? error.message : String(error));
-    });
-
-    onCleanup(() => {
-      active = false;
-      observer?.disconnect();
-      view?.removeEventListener('resize', updateBounds);
-      this.document.removeEventListener('scroll', updateBounds, true);
-      void this.processManager.hideWindowsPreview().catch(() => undefined);
-    });
-  });
 
   readonly cacheStats = signal<CacheDirectoryStats>({ total: 0, thumbnails: 0, fullSizeConversions: 0, fullSizeConversionTotal: 0, gps: 0, hdr: 0, location: 0, thumbnailPaths: [], fullSizePaths: [] });
   readonly cacheStatsLoaded = signal(false);
@@ -526,6 +469,66 @@ export class ImageGridComponent {
 
   private readonly imagesComponent = viewChild(ImagesComponent);
   private readonly previewSurface = viewChild<ElementRef<HTMLElement>>('previewSurface');
+
+  private readonly syncWindowsPreview = effect(onCleanup => {
+    const enabled = this.previewEnabled() && this.windowsPreviewSupported();
+    const file = this.selectedPreviewFile();
+    const surface = this.previewSurface()?.nativeElement;
+    if (!enabled || !file || this.isInternalPreviewFile() || !surface) {
+      this.previewHandlerAvailable.set(null);
+      this.previewLoading.set(false);
+      this.previewFallbackIcon.set(null);
+      this.internalPreviewError.set(false);
+      void this.processManager.hideWindowsPreview().catch(() => undefined);
+      return;
+    }
+
+    let active = true;
+    const bounds = (): { x: number; y: number; width: number; height: number } => {
+      const rect = surface.getBoundingClientRect();
+      return { x: rect.left, y: rect.top, width: rect.width, height: rect.height };
+    };
+    const updateBounds = (): void => {
+      if (!active) return;
+      void this.processManager.resizeWindowsPreview(bounds()).catch(() => undefined);
+    };
+    const observer = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(updateBounds) : null;
+    observer?.observe(surface);
+    const view = this.document.defaultView;
+    view?.addEventListener('resize', updateBounds);
+    this.document.addEventListener('scroll', updateBounds, true);
+
+    this.previewHandlerAvailable.set(null);
+    this.previewLoading.set(true);
+    this.previewFallbackIcon.set(null);
+    this.internalPreviewError.set(false);
+    updateBounds();
+
+    const extension = this.selectedPreviewExtension();
+    void getCachedFileTypeIcon(file.path, extension, path => this.processManager.getFileTypeIcon(path))
+      .then(icon => {
+        if (active && this.selectedPreviewFile()?.path === file.path) this.previewFallbackIcon.set(icon);
+      });
+
+    void this.processManager.showWindowsPreview(file.path, bounds()).then(available => {
+      if (!active || this.selectedPreviewFile()?.path !== file.path) return;
+      this.previewHandlerAvailable.set(available);
+      this.previewLoading.set(false);
+    }).catch(error => {
+      if (!active || this.selectedPreviewFile()?.path !== file.path) return;
+      this.previewHandlerAvailable.set(false);
+      this.previewLoading.set(false);
+      console.warn('[WindowsPreview] Could not show file preview:', error instanceof Error ? error.message : String(error));
+    });
+
+    onCleanup(() => {
+      active = false;
+      observer?.disconnect();
+      view?.removeEventListener('resize', updateBounds);
+      this.document.removeEventListener('scroll', updateBounds, true);
+      void this.processManager.hideWindowsPreview().catch(() => undefined);
+    });
+  });
   readonly filteredRowColor = computed(() => this.imagesComponent()?.detailPreferenceValues().filteredRow ?? '#e8f1fb');
 
   private readonly galleryCacheBuild = inject(GalleryCacheBuild);
