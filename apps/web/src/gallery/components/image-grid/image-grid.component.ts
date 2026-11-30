@@ -350,7 +350,6 @@ export class ImageGridComponent {
     if (!enabled) {
       this.previewHandlerAvailable.set(null);
       this.previewLoading.set(false);
-      void this.processManager.hideWindowsPreview().catch(() => undefined);
     }
   };
 
@@ -480,7 +479,6 @@ export class ImageGridComponent {
       this.previewLoading.set(false);
       this.previewFallbackIcon.set(null);
       this.internalPreviewError.set(false);
-      void this.processManager.hideWindowsPreview().catch(() => undefined);
       return;
     }
 
@@ -497,7 +495,6 @@ export class ImageGridComponent {
     observer?.observe(surface);
     const view = this.document.defaultView;
     view?.addEventListener('resize', updateBounds);
-    this.document.addEventListener('scroll', updateBounds, true);
 
     this.previewHandlerAvailable.set(null);
     this.previewLoading.set(true);
@@ -526,7 +523,6 @@ export class ImageGridComponent {
       active = false;
       observer?.disconnect();
       view?.removeEventListener('resize', updateBounds);
-      this.document.removeEventListener('scroll', updateBounds, true);
       void this.processManager.hideWindowsPreview().catch(() => undefined);
     });
   });
