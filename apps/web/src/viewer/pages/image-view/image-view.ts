@@ -395,13 +395,18 @@ export class ImageView {
   protected readonly selectedFileRecord = signal<PhotoDatabaseRecord | null>(null);
   private readonly selectedFileRecordEffect = effect(onCleanup => {
     const path = this.selectedImageSignal()?.path ?? '';
-    this.selectedFileRecord.set(null);
-    if (!path) return;
+    if (!path) {
+      this.selectedFileRecord.set(null);
+      return;
+    }
     let cancelled = false;
+    // Keep the previous metadata visible while the next record is fetched.
+    // Clearing it here makes the entire status box flash empty on every
+    // selection change during gallery scrolling.
     void this.cacheManager.getPhotoDatabaseRecord(path).then(record => {
       if (!cancelled && this.selectedImageSignal()?.path === path) this.selectedFileRecord.set(record);
     }).catch(() => {
-      if (!cancelled) this.selectedFileRecord.set(null);
+      if (!cancelled && this.selectedImageSignal()?.path === path) this.selectedFileRecord.set(null);
     });
     onCleanup(() => { cancelled = true; });
   });
