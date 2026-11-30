@@ -21,6 +21,7 @@ IPreviewHandler* g_handler = nullptr;
 std::mutex g_commandMutex;
 std::vector<std::wstring> g_commands;
 std::atomic_bool g_stopping{false};
+bool g_previewHandlerFound = false;
 
 std::string ToUtf8(const std::wstring& value) {
     if (value.empty()) return {};
@@ -124,6 +125,7 @@ bool CreateAssociatedPreviewHandler(const std::wstring& path, DWORD serverContex
         const HRESULT parseResult = CLSIDFromString(classIdText, &classId);
         LogResult("CLSIDFromString", parseResult);
         if (FAILED(parseResult)) continue;
+        g_previewHandlerFound = true;
 
         const HRESULT createResult = CoCreateInstance(
             classId, nullptr, serverContext, IID_PPV_ARGS(output));
@@ -222,6 +224,7 @@ bool OpenPreviewWithContext(const std::wstring& path, DWORD serverContext) {
 
 
 bool OpenPreview(const std::wstring& path) {
+    g_previewHandlerFound = false;
     // Some handlers (notably Adobe's PDF preview handler) can be activated
     // in-process but fail from DoPreview(). Other handlers require in-process
     // activation. Try the out-of-process COM server first, then retry with
@@ -261,7 +264,12 @@ void ProcessCommand(const std::wstring& command) {
             // and let the renderer show the existing application file icon.
             ReleasePreview();
         }
-        std::cout << (opened ? "PREVIEW\tOK\n" : "PREVIEW\tNONE\n") << std::flush;
+        const char* response = opened ? "PREVIEW\tOK\n"
+            : g_previewHandlerFound ? "PREVIEW\tERROR\n" : "PREVIEW\tNONE\n";
+        std::cout << response << std::flush;
+        if (!opened && g_previewHandlerFound) {
+            fprintf(stderr, "[WindowsPreview] Handler failed; host will be restarted before the next preview.\n");
+        }
         return;
     }
     if (command.rfind(L"RESIZE\t", 0) == 0) {
