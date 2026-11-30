@@ -193,7 +193,7 @@ export class ImageView {
     this.cacheManager.checkPhotoDatabaseCoverage(directory, recursive);
 
   private readonly openLocationWindowAfterCache = async (directory: string): Promise<void> => {
-    console.warn('[StartupTiming] Location window open flow started after cache confirmation', {
+    console.warn('[StartupTiming] Location window open flow started after database synchronization', {
       timestamp: new Date().toISOString(),
       rendererElapsedMs: Math.round(performance.now()),
       directory,
@@ -205,7 +205,7 @@ export class ImageView {
       if (!scan.success || !scan.data) {
         throw new Error(scan.errorMessage || 'The photo database synchronization failed.');
       }
-      const completeness = await this.checkLocationPhotoDatabase(directory, this.galleryState.includeFilesRecursiveValue());
+      const completeness = await this.checkLocationPhotoDatabase(directory, recursive);
       if (completeness.missingCount > 0) {
         this.document.defaultView?.alert(
           `The photo database is still incomplete: ${completeness.missingCount} of ${completeness.total} images are missing current records. The Location window was not opened.`
@@ -215,7 +215,7 @@ export class ImageView {
       await this.setDetachedMapWindowOpen(true);
     } catch (error) {
       this.document.defaultView?.alert(
-        `Could not complete Cache folder for this location: ${error instanceof Error ? error.message : String(error)}. The Location window was not opened.`
+        `Could not synchronize the photo database for this location: ${error instanceof Error ? error.message : String(error)}. The Location window was not opened.`
       );
     }
   };
