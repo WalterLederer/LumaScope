@@ -1545,15 +1545,15 @@
   line-height: .8;
 }
 :host .image-status-bar .status-navigation {
-  flex: 0 1 auto;
-  min-width: 0;
+  flex: 1 1 280px;
+  min-width: 260px;
   justify-content: flex-start;
 }
 :host .image-status-bar .status-position-slider {
   position: relative;
   display: flex;
-  flex: 1 1 auto;
-  min-width: 80px;
+  flex: 1 1 260px;
+  min-width: 240px;
   max-width: 560px;
   align-items: center;
   gap: 2px;
@@ -1561,8 +1561,9 @@
   margin-inline: 0;
 }
 :host .image-status-bar .status-position-slider ui-slider {
-  width: 100%;
-  min-width: 60px;
+  flex: 1 1 120px;
+  width: auto;
+  min-width: 100px;
   cursor: pointer;
 }
 :host .image-status-bar .status-position-value {
@@ -1573,25 +1574,35 @@
   font-variant-numeric: tabular-nums;
   opacity: .9;
 }
-:host .image-status-bar .status-position-tooltip {
+:host .image-status-bar .status-position-tooltip,
+:host .image-status-bar .status-zoom-tooltip {
   position: absolute;
   left: 50%;
   bottom: calc(100% + 7px);
   z-index: 60;
   transform: translateX(-50%);
-  padding: 3px 7px;
+  padding: 4px 8px;
   border: 1px solid var(--color-content-default-low);
   border-radius: 4px;
   background: var(--color-surface-default);
   color: var(--color-content-default);
-  font-variant-numeric: tabular-nums;
+  font-size: 0.78rem;
+  white-space: nowrap;
+  box-shadow: 0 2px 8px rgb(0 0 0 / 24%);
   opacity: 0;
+  visibility: hidden;
   pointer-events: none;
-  transition: opacity 80ms ease;
+  transition: opacity 80ms ease, visibility 80ms ease;
 }
 :host .image-status-bar .status-position-slider:hover .status-position-tooltip,
-:host .image-status-bar .status-position-slider:focus-within .status-position-tooltip {
+:host .image-status-bar .status-position-slider:focus-within .status-position-tooltip,
+:host .image-status-bar .status-zoom-tooltip-host:hover .status-zoom-tooltip,
+:host .image-status-bar .status-zoom-tooltip-host:focus-within .status-zoom-tooltip {
   opacity: 1;
+  visibility: visible;
+}
+:host .image-status-bar .status-zoom-tooltip-host {
+  position: relative;
 }
 :host .image-status-bar .status-right {
   margin-left: auto;
