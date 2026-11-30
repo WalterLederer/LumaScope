@@ -134,3 +134,18 @@
 
 .tree-row-actions-column-right { margin-left: auto; margin-right: 0; }
 .tree-row-actions-column[hidden] { display: none !important; }
+
+
+.last-used-label {
+  flex: 0 0 auto;
+  color: #b7791f;
+  font-weight: 600;
+  white-space: nowrap;
+}
+:host(.last-used-shortcut) .prefix {
+  color: #b7791f;
+}
+:host-context(html[data-theme='dark']).last-used-shortcut .last-used-label,
+:host-context(html[data-theme='dark']).last-used-shortcut .prefix {
+  color: #e2b45d;
+}
