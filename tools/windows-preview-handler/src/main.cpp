@@ -259,7 +259,7 @@ bool OpenPreviewWithContext(const std::wstring& path, DWORD serverContext, bool*
 
     if (!hasInitializationInterface && unsupportedInitialization) {
         *unsupportedInitialization = true;
-        fprintf(stderr, "[WindowsPreview] Preview handler does not support IInitializeWithFile, IInitializeWithItem, or IInitializeWithStream.\\n");
+        fprintf(stderr, "[WindowsPreview] Preview handler does not support IInitializeWithFile, IInitializeWithItem, or IInitializeWithStream.\n");
     }
 
     RECT bounds{};
@@ -305,7 +305,7 @@ bool OpenPreview(const std::wstring& path) {
             ? "Preview attempt using CLSCTX_LOCAL_SERVER failed"
             : "Preview attempt using CLSCTX_INPROC_SERVER failed", E_FAIL);
         if (unsupportedInitialization) {
-            fprintf(stderr, "[WindowsPreview] Skipping alternate COM activation context because the handler does not expose a supported initialization interface.\\n");
+            fprintf(stderr, "[WindowsPreview] Skipping alternate COM activation context because the handler does not expose a supported initialization interface.\n");
             break;
         }
     }
