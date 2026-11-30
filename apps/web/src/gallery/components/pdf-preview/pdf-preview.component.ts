@@ -75,6 +75,7 @@ export class PdfPreviewComponent {
   private readonly pendingPages = new Map<number, number>();
   private readonly renderedPages = new Set<number>();
   private renderGeneration = 0;
+  private renderRequestId = 0;
 
   constructor() {
     effect(onCleanup => {
@@ -89,7 +90,13 @@ export class PdfPreviewComponent {
       void import('pdfjs-dist').then(pdfjs => {
         if (!active) return null;
         pdfjs.GlobalWorkerOptions.workerSrc = '/assets/pdfjs/pdf.worker.mjs';
-        return pdfjs.getDocument({\n          url: source,\n          cMapUrl: '/assets/pdfjs/cmaps/',\n          cMapPacked: true,\n          standardFontDataUrl: '/assets/pdfjs/standard_fonts/',\n          wasmUrl: '/assets/pdfjs/wasm/'\n        }).promise;
+        return pdfjs.getDocument({
+          url: source,
+          cMapUrl: '/assets/pdfjs/cmaps/',
+          cMapPacked: true,
+          standardFontDataUrl: '/assets/pdfjs/standard_fonts/',
+          wasmUrl: '/assets/pdfjs/wasm/'
+        }).promise;
       }).then(document => {
         if (!active || !document) {
           void document?.destroy();
@@ -122,6 +129,7 @@ export class PdfPreviewComponent {
           const host = entry.target as HTMLDivElement;
           const pageNumber = Number(host.dataset['pageNumber']);
           if (entry.isIntersecting) void this.renderPage(host, pageNumber);
+          else this.releasePage(host, pageNumber);
           if (entry.boundingClientRect.bottom > rootBounds.top && entry.boundingClientRect.top < rootBounds.bottom) {
             const distance = Math.abs((entry.boundingClientRect.top + entry.boundingClientRect.bottom) / 2 - (rootBounds.top + rootBounds.bottom) / 2);
             if (!nearestPage || distance < nearestPage.distance) nearestPage = { page: pageNumber, distance };
@@ -195,11 +203,12 @@ export class PdfPreviewComponent {
     const document = this.pdfDocument;
     if (!document || !Number.isSafeInteger(pageNumber) || pageNumber < 1 || pageNumber > document.numPages) return;
     const generation = this.renderGeneration;
-    if (this.renderedPages.has(pageNumber) || this.pendingPages.get(pageNumber) === generation || this.renderTasks.has(pageNumber)) return;
-    this.pendingPages.set(pageNumber, generation);
+    if (this.renderedPages.has(pageNumber) || this.pendingPages.has(pageNumber) || this.renderTasks.has(pageNumber)) return;
+    const requestId = ++this.renderRequestId;
+    this.pendingPages.set(pageNumber, requestId);
     try {
       const page = await document.getPage(pageNumber);
-      if (generation !== this.renderGeneration || document !== this.pdfDocument) return;
+      if (generation !== this.renderGeneration || document !== this.pdfDocument || this.pendingPages.get(pageNumber) !== requestId) return;
       const baseViewport = page.getViewport({ scale: 1, rotation: this.rotation() });
       const containerWidth = Math.max(180, (this.scrollContainer()?.nativeElement.clientWidth ?? 600) - 48);
       const scale = Math.min(2.5, containerWidth / baseViewport.width) * this.zoom();
@@ -229,8 +238,19 @@ export class PdfPreviewComponent {
         if (generation === this.renderGeneration) this.error.set(error instanceof Error ? error.message : String(error));
       }
     } finally {
-      if (this.pendingPages.get(pageNumber) === generation) this.pendingPages.delete(pageNumber);
+      if (this.pendingPages.get(pageNumber) === requestId) this.pendingPages.delete(pageNumber);
     }
+  };
+
+  private readonly releasePage = (host: HTMLDivElement, pageNumber: number): void => {
+    this.renderTasks.get(pageNumber)?.cancel();
+    this.renderTasks.delete(pageNumber);
+    this.pendingPages.delete(pageNumber);
+    this.renderedPages.delete(pageNumber);
+    const placeholder = host.ownerDocument.createElement('span');
+    placeholder.className = 'pdf-page-placeholder';
+    placeholder.textContent = `Page ${pageNumber}`;
+    host.replaceChildren(placeholder);
   };
 
   private readonly cancelRendering = (): void => {
