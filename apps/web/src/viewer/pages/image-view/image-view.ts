@@ -392,6 +392,25 @@ export class ImageView {
   /* State */
   protected readonly selectedImage$ = this.viewNavigator.selectedImage();
   private readonly selectedImageSignal = toSignal(this.selectedImage$, { initialValue: null });
+  protected readonly selectedFileRecord = signal<PhotoDatabaseRecord | null>(null);
+  private readonly selectedFileRecordEffect = effect(onCleanup => {
+    const path = this.selectedImageSignal()?.path ?? '';
+    this.selectedFileRecord.set(null);
+    if (!path) return;
+    let cancelled = false;
+    void this.cacheManager.getPhotoDatabaseRecord(path).then(record => {
+      if (!cancelled && this.selectedImageSignal()?.path === path) this.selectedFileRecord.set(record);
+    }).catch(() => {
+      if (!cancelled) this.selectedFileRecord.set(null);
+    });
+    onCleanup(() => { cancelled = true; });
+  });
+  protected readonly formatStatusModifiedDate = (value: unknown): string => {
+    const timestamp = Number(value);
+    return Number.isFinite(timestamp) && timestamp > 0
+      ? new Date(timestamp).toLocaleString()
+      : '—';
+  };
   protected readonly selectedFileExtension = computed(() => {
     const path = this.selectedImageSignal()?.path ?? '';
     const name = path.split(/[\\/]/).pop() ?? path;
