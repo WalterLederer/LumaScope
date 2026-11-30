@@ -43,7 +43,7 @@ export const streamFile = (filePath: string, request?: GlobalRequest): GlobalRes
     if (!stats.isFile()) return notFound();
     const mimeType = getMimeType(filePath);
     const rangeHeader = request?.headers.get('range');
-    const rangeMatch = rangeHeader?.match(/^bytes=(\\d*)-(\\d*)$/);
+    const rangeMatch = rangeHeader?.match(/^bytes=(\d*)-(\d*)$/);
     let start = 0;
     let end = Math.max(0, stats.size - 1);
     let status = 200;
@@ -580,7 +580,7 @@ const raw = async (params: URLSearchParams, signal?: AbortSignal, request?: Glob
       return response;
     }
 
-    return streamFile(fileName);
+    return streamFile(fileName, request);
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     console.error(`[protocolHandler] Full-size image request failed for ${fileName}:`, error);
