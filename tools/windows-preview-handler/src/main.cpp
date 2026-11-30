@@ -109,49 +109,64 @@ void LogScreenPixelSample(HWND window, const char* stage) {
     const int width = bounds.right - bounds.left;
     const int height = bounds.bottom - bounds.top;
     if (width < 9 || height < 9) {
-        fprintf(stderr, "[WindowsPreview] %s: client pixel sample skipped for %dx%d window.\\n",
-            stage, width, height);
+        fprintf(stderr, "[WindowsPreview] %s: capture skipped for %dx%d client.\\n", stage, width, height);
         return;
     }
 
-    // Use this HWND's client DC rather than the desktop DC. GetDC(nullptr)
-    // samples whatever happens to be composited at screen coordinates and
-    // cannot identify which child window supplied the pixels.
-    HDC windowDc = GetDC(window);
-    if (!windowDc) {
-        fprintf(stderr, "[WindowsPreview] %s: GetDC(hwnd) failed.\\n", stage);
+    // Preview child HWNDs belong to prevhost/Acrobat, not this helper process.
+    // GetDC(hwnd) cannot reliably expose another process's client rendering.
+    // PrintWindow asks the target window to render into our own bitmap DC.
+    HDC memoryDc = CreateCompatibleDC(nullptr);
+    BITMAPINFO bitmapInfo{};
+    bitmapInfo.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
+    bitmapInfo.bmiHeader.biWidth = width;
+    bitmapInfo.bmiHeader.biHeight = -height;
+    bitmapInfo.bmiHeader.biPlanes = 1;
+    bitmapInfo.bmiHeader.biBitCount = 32;
+    bitmapInfo.bmiHeader.biCompression = BI_RGB;
+    void* pixels = nullptr;
+    HBITMAP bitmap = CreateDIBSection(memoryDc, &bitmapInfo, DIB_RGB_COLORS, &pixels, nullptr, 0);
+    if (!memoryDc || !bitmap || !pixels) {
+        fprintf(stderr, "[WindowsPreview] %s: off-screen bitmap allocation failed.\\n", stage);
+        if (bitmap) DeleteObject(bitmap);
+        if (memoryDc) DeleteDC(memoryDc);
         return;
     }
-
-    std::vector<COLORREF> colors;
-    colors.reserve(81);
-    BYTE minR = 255, minG = 255, minB = 255;
-    BYTE maxR = 0, maxG = 0, maxB = 0;
-    unsigned int validSamples = 0;
-    for (int row = 0; row < 9; ++row) {
-        for (int column = 0; column < 9; ++column) {
-            const int x = ((column + 1) * width) / 10;
-            const int y = ((row + 1) * height) / 10;
-            const COLORREF color = GetPixel(windowDc, x, y);
-            if (color == CLR_INVALID) continue;
-            ++validSamples;
-            if (std::find(colors.begin(), colors.end(), color) == colors.end()) {
-                colors.push_back(color);
+    HGDIOBJ previousBitmap = SelectObject(memoryDc, bitmap);
+    const BOOL printed = PrintWindow(window, memoryDc, PW_RENDERFULLCONTENT);
+    if (!printed) {
+        fprintf(stderr, "[WindowsPreview] %s: PrintWindow returned false.\\n", stage);
+    } else {
+        const auto* bytes = static_cast<const unsigned char*>(pixels);
+        std::vector<COLORREF> colors;
+        colors.reserve(81);
+        BYTE minR = 255, minG = 255, minB = 255;
+        BYTE maxR = 0, maxG = 0, maxB = 0;
+        unsigned int validSamples = 0;
+        for (int row = 0; row < 9; ++row) {
+            for (int column = 0; column < 9; ++column) {
+                const int x = ((column + 1) * width) / 10;
+                const int y = ((row + 1) * height) / 10;
+                const size_t offset = (static_cast<size_t>(y) * width + x) * 4;
+                const BYTE blue = bytes[offset];
+                const BYTE green = bytes[offset + 1];
+                const BYTE red = bytes[offset + 2];
+                const COLORREF color = RGB(red, green, blue);
+                ++validSamples;
+                if (std::find(colors.begin(), colors.end(), color) == colors.end()) colors.push_back(color);
+                minR = (std::min)(minR, red); minG = (std::min)(minG, green); minB = (std::min)(minB, blue);
+                maxR = (std::max)(maxR, red); maxG = (std::max)(maxG, green); maxB = (std::max)(maxB, blue);
             }
-            minR = (std::min)(minR, GetRValue(color));
-            minG = (std::min)(minG, GetGValue(color));
-            minB = (std::min)(minB, GetBValue(color));
-            maxR = (std::max)(maxR, GetRValue(color));
-            maxG = (std::max)(maxG, GetGValue(color));
-            maxB = (std::max)(maxB, GetBValue(color));
         }
+        fprintf(stderr,
+            "[WindowsPreview] %s: PrintWindow sample valid=%u uniqueColors=%zu RGB-range=(%u,%u,%u)-(%u,%u,%u)\\n",
+            stage, validSamples, colors.size(),
+            static_cast<unsigned int>(minR), static_cast<unsigned int>(minG), static_cast<unsigned int>(minB),
+            static_cast<unsigned int>(maxR), static_cast<unsigned int>(maxG), static_cast<unsigned int>(maxB));
     }
-    ReleaseDC(window, windowDc);
-    fprintf(stderr,
-        "[WindowsPreview] %s: client pixel sample valid=%u uniqueColors=%zu RGB-range=(%u,%u,%u)-(%u,%u,%u)\\n",
-        stage, validSamples, colors.size(),
-        static_cast<unsigned int>(minR), static_cast<unsigned int>(minG), static_cast<unsigned int>(minB),
-        static_cast<unsigned int>(maxR), static_cast<unsigned int>(maxG), static_cast<unsigned int>(maxB));
+    SelectObject(memoryDc, previousBitmap);
+    DeleteObject(bitmap);
+    DeleteDC(memoryDc);
 }
 
 struct PreviewChildWindowDiagnostics {
