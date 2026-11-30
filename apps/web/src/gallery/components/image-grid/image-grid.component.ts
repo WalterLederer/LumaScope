@@ -127,6 +127,7 @@ export class ImageGridComponent {
   });
 
   readonly isTextPreviewFile = computed(() => this.textPreviewExtensions.has(this.selectedPreviewExtension()));
+  readonly isWordPreviewFile = computed(() => ['doc', 'docx', 'docm', 'rtf'].includes(this.selectedPreviewExtension()));
   readonly isInternalPreviewFile = computed(() => this.selectedPreviewExtension() === 'jpe' || supportedFileExtensions.includes(this.selectedPreviewExtension()));
   readonly selectedPreviewUrl = computed(() => {
     const file = this.selectedPreviewFile();
