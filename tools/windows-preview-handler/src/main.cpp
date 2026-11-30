@@ -203,8 +203,8 @@ bool OpenPreviewWithContext(const std::wstring& path, DWORD serverContext, bool*
         initializeWithFile->Release();
     }
 
-    // Some Shell preview handlers (including the Windows MSG handler) use
-    // IInitializeWithItem rather than IInitializeWithFile/IInitializeWithStream.
+    // Some Shell preview handlers use IInitializeWithItem rather than
+    // IInitializeWithFile/IInitializeWithStream.
     // Try the Shell item contract before falling back to stream initialization.
     if (FAILED(result)) {
         IInitializeWithItem* initializeWithItem = nullptr;
