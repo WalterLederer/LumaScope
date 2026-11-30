@@ -568,6 +568,13 @@ ALTER TABLE photos ADD COLUMN gps_timestamp_source TEXT;
 ALTER TABLE photos ADD COLUMN gps_timestamp_raw TEXT;
 UPDATE photos SET metadata_checked = 0;
 `
+  },
+  {
+    name: 'removeGpsTimestampProvenanceV31',
+    query: `
+ALTER TABLE photos DROP COLUMN gps_timestamp_source;
+ALTER TABLE photos DROP COLUMN gps_timestamp_raw;
+`
   }
 
 ];
