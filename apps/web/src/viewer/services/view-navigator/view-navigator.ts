@@ -138,16 +138,18 @@ export class ViewNavigator {
   };
 
   readonly selectImage = (path: string): Observable<boolean> => {
-    this.positionSelectionRequest++;
+    const request = ++this.positionSelectionRequest;
     return from(this.galleryState.getGalleryFilePosition(path)).pipe(
-    map(position => position > 0),
-    tap(found => this.selectedPath$.next(found ? path : null)),
-    catchError(error => {
-      console.error('Failed to select gallery image', path, error);
-      this.selectedPath$.next(null);
-      return of(false);
-    })
-  );
+      map(position => position > 0),
+      tap(found => {
+        if (request === this.positionSelectionRequest) this.selectedPath$.next(found ? path : null);
+      }),
+      catchError(error => {
+        console.error('Failed to select gallery image', path, error);
+        if (request === this.positionSelectionRequest) this.selectedPath$.next(null);
+        return of(false);
+      })
+    );
   };
 
   readonly deleteImage = async (path: string): Promise<boolean> => {
