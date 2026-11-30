@@ -13,6 +13,9 @@ export class ProcessManager implements DesktopProcessManager {
   readonly showWindowsPreview = (filePath: string, bounds: { x: number; y: number; width: number; height: number }): Promise<boolean> =>
     window.desktop.ProcessManager.showWindowsPreview(filePath, bounds);
 
+  readonly onWindowsPreviewLog = (callback: (line: string) => void): (() => void) =>
+    window.desktop.ProcessManager.onWindowsPreviewLog(callback);
+
   readonly resizeWindowsPreview = (bounds: { x: number; y: number; width: number; height: number }): Promise<void> =>
     window.desktop.ProcessManager.resizeWindowsPreview(bounds);
 
