@@ -822,13 +822,13 @@
           @if (viewNavigator.standalone() && activeImageSidebarTab() !== 'gallery') { <button type="button" class="status-icon-button" (click)="goBack()" title="Close image" aria-label="Close image">✕</button> }
         </div>
         @if (activeImageSidebarTab() === 'gallery') {
-          <div class="status-control-group status-zoom" aria-label="Thumbnail size">
+          <div class="status-control-group status-zoom lumascope-surface-box" aria-label="Thumbnail size">
             <span class="status-slider-label">Zoom</span>
             <div class="status-zoom-slider"><ui-slider class="zoom-purpose-slider" [formControl]="browseThumbnailSizeSlider" [min]="0" [max]="browseThumbnailSliderMax" aria-label="Thumbnail size"/></div>
             <span class="zoom-factor-readout">{{ browseThumbnailZoomFactor() }}</span>
           </div>
         } @else {
-          <div class="status-control-group status-zoom" aria-label="Zoom">
+          <div class="status-control-group status-zoom lumascope-surface-box" aria-label="Zoom">
             <button type="button" class="status-icon-button" (click)="resetZoom()" title="Reset zoom / fit to window" aria-label="Reset zoom">⟲</button>
             <button type="button" class="status-icon-button" (click)="zoomOut()" title="Zoom out (−)" aria-label="Zoom out">−</button>
             <button type="button" class="status-icon-button" (click)="zoomIn()" title="Zoom in (+)" aria-label="Zoom in">+</button>
@@ -842,7 +842,7 @@
           <button type="button" class="status-icon-button" [disabled]="!(hasNext$ | async)" (click)="nextPhoto()" title="Next image (→, Space, PageDown)" aria-label="Next image">›</button>
           @let statusPosition = activeImageSidebarTab() === 'gallery' && gallerySelectedFilePath() ? gallerySelectedPosition() : (imagePosition?.position ?? 0);
           @let statusTotal = imagePosition?.total ?? 0;
-          <div class="status-position-slider" [title]="statusPosition + ' / ' + statusTotal">
+          <div class="status-position-slider lumascope-surface-box" [title]="statusPosition + ' / ' + statusTotal">
             <span class="status-slider-label">Position</span>
             <ui-slider [min]="1" [max]="statusTotal || 1" [step]="1" [value]="statusPosition || 1"
                    [isDisabled]="statusTotal < 2"
