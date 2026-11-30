@@ -129,6 +129,11 @@ export class ImageGridComponent {
   });
 
   readonly isTextPreviewFile = computed(() => this.textPreviewExtensions.has(this.selectedPreviewExtension()));
+  readonly isVideoPreviewFile = computed(() => this.selectedPreviewExtension() === 'mp4');
+  readonly selectedVideoPreviewUrl = computed(() => {
+    const file = this.selectedPreviewFile();
+    return file && this.isVideoPreviewFile() ? imageUrl(file.path, this.cacheManager.cacheRevision()) : '';
+  });
   readonly isPdfPreviewFile = computed(() => this.selectedPreviewExtension() === 'pdf');
   readonly selectedPdfPreviewUrl = computed(() => {
     const file = this.selectedPreviewFile();
