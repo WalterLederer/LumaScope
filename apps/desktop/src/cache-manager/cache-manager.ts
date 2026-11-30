@@ -3040,7 +3040,7 @@ export class CacheManager {
       .run({ width, height, id: row.id });
   };
 
-  readonly updatePhotoMetadata = async (sourceName: string, isHdr: boolean, gps: Awaited<ReturnType<Exif['readPhotoMetadata']>>): Promise<void> => {
+  readonly updatePhotoMetadata = async (sourceName: string, isHdr: boolean | null, gps: Awaited<ReturnType<Exif['readPhotoMetadata']>>): Promise<void> => {
     const db = this.databaseForPath(sourceName);
     const sourceStats = await stat(sourceName);
     const row = this.ensurePhoto(sourceName, Number(sourceStats.size), Number(sourceStats.mtimeMs), db);
@@ -3048,7 +3048,7 @@ export class CacheManager {
     // Keep existing metadata and leave the check status unknown after a file change.
     if (!gps.gpsMetadataRead) return;
     const hasCoordinates = gps.latitude !== null && gps.longitude !== null;
-    db.prepare(`UPDATE photos SET is_hdr = :isHdr,
+    db.prepare(`UPDATE photos SET is_hdr = COALESCE(:isHdr, is_hdr),
       location_name_id = CASE WHEN :hasCoordinates = 0 OR latitude IS NOT :latitude OR longitude IS NOT :longitude THEN NULL ELSE location_name_id END,
       location_lookup_error = CASE WHEN :hasCoordinates = 0 OR latitude IS NOT :latitude OR longitude IS NOT :longitude THEN NULL ELSE location_lookup_error END,
       location_lookup_attempted_at = CASE WHEN :hasCoordinates = 0 OR latitude IS NOT :latitude OR longitude IS NOT :longitude THEN NULL ELSE location_lookup_attempted_at END,
@@ -3063,7 +3063,7 @@ export class CacheManager {
       END
       WHERE id = :id`)
       .run({
-        isHdr: isHdr ? 1 : 0,
+        isHdr: isHdr === null ? null : isHdr ? 1 : 0,
         hasCoordinates: hasCoordinates ? 1 : 0,
         latitude: hasCoordinates ? gps.latitude : null,
         longitude: hasCoordinates ? gps.longitude : null,
