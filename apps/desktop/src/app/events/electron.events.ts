@@ -891,11 +891,7 @@ export default class ElectronEvents {
       const delayMs = now - expectedTick;
       expectedTick = now + 250;
       if (delayMs >= 150) {
-        console.warn('[Performance] Main process event-loop lag', {
-          delayMs,
-          timestamp: new Date(now).toISOString(),
-          processId: process.pid
-        });
+        console.warn(`[Performance] Main event-loop lag ${Math.round(delayMs)}ms`);
       }
     }, 250);
     eventLoopMonitor.unref();
