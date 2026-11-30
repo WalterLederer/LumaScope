@@ -74,11 +74,13 @@ void ApplyBounds(int x, int y, int width, int height) {
 void ProcessCommand(const std::wstring& command) {
     if (command.rfind(L"PREVIEW\t", 0) == 0) {
         const std::wstring path = command.substr(8);
-        if (!OpenPreview(path)) {
-            // No registered handler, unsupported initialization interface, or
-            // handler failure: leave the host empty for the renderer fallback.
+        const bool opened = OpenPreview(path);
+        if (!opened) {
+            // No registered handler or a handler failure: leave the host empty
+            // and let the renderer show the existing application file icon.
             ReleasePreview();
         }
+        std::cout << (opened ? "PREVIEW\\tOK\\n" : "PREVIEW\\tNONE\\n") << std::flush;
         return;
     }
     if (command.rfind(L"RESIZE\t", 0) == 0) {
@@ -163,6 +165,7 @@ int Run(HWND parent) {
     }
 
     ShowWindow(g_window, SW_SHOWNOACTIVATE);
+    std::cout << "READY\\n" << std::flush;
     std::thread reader(ReadCommands);
     MSG message{};
     while (GetMessageW(&message, nullptr, 0, 0) > 0) {
