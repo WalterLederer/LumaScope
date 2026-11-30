@@ -143,9 +143,15 @@ const getFullSizeDerivative = async (
   fileName: string,
   cacheTag: string,
   cacheManager: CacheManager,
-  thumbManager: ThumbManager
+  thumbManager: ThumbManager,
+  requestKind: 'preview' | 'histogram' | 'raw'
 ): Promise<string | null> => {
   const extension = extname(fileName).toLowerCase();
+  if (extension === '.dng') {
+    console.info('[ThumbnailCache] DNG full-size request', {
+      requestKind, cacheTag, source: basename(fileName)
+    });
+  }
   const derivativeExtensions = new Set([ '.jxr', '.avif', '.heif', '.heic', '.exr', '.hdr', '.tif', '.tiff', '.dng', '.rw2', '.raw', '.jxl', '.png' ]);
   const convertibleExtensions = new Set([ '.jxr', '.avif', '.heif', '.heic', '.exr', '.hdr', '.tif', '.tiff', '.dng', '.rw2', '.raw', '.ohsp' ]);
   if (derivativeExtensions.has(extension)) {
@@ -204,7 +210,7 @@ const histogram = async (params: URLSearchParams, signal?: AbortSignal): Promise
       const thumbManager = injector.inject('ThumbManager');
       const isTiff = [ '.tif', '.tiff' ].includes(extension);
       const tag = extension === '.ohsp' ? 'ohsp-full-spectrum-v15' : ['.dng', '.rw2', '.raw'].includes(extension) ? (extension === '.dng' ? 'dng-full-raw-v2' : 'camera-raw-full-v1') : `${extension.slice(1)}-full-${isTiff ? 'hdr-v6' : extension === '.exr' ? 'uhdr-v2' : 'uhdr'}`;
-      const result = await getFullSizeDerivative(fileName, tag, cacheManager, thumbManager);
+      const result = await getFullSizeDerivative(fileName, tag, cacheManager, thumbManager, 'histogram');
 
       if (signal?.aborted) {
         return notFound();
@@ -364,7 +370,7 @@ const thumb = async (params: URLSearchParams, signal?: AbortSignal): Promise<Glo
         });
       }
       await cacheManager.clearThumbnailCache(fileName);
-      const fullSizePath = await getFullSizeDerivative(fileName, cacheTag, cacheManager, thumbManager);
+      const fullSizePath = await getFullSizeDerivative(fileName, cacheTag, cacheManager, thumbManager, 'preview');
       return fullSizePath ? streamFile(fullSizePath) : notFound();
     }
 
@@ -529,7 +535,7 @@ const raw = async (params: URLSearchParams, signal?: AbortSignal): Promise<Globa
         }
       }
 
-      const result = await getFullSizeDerivative(fileName, cacheTag, cacheManager, thumbManager);
+      const result = await getFullSizeDerivative(fileName, cacheTag, cacheManager, thumbManager, 'raw');
       if (result !== null) {
         const adoptedConversion = cacheManager.exists(fileName, cacheTag)?.['storage_type_id'] === 3;
         fullSizeCacheStatus.set(resolve(fileName), wasCacheHit || adoptedConversion);
