@@ -2944,6 +2944,38 @@ export class CacheManager {
     };
   };
 
+  readonly getThumbnailCacheDiagnostics = (sourceName: string, sourceTag: string): {
+    reason: 'database_record_missing' | 'thumbnail_record_missing' | 'cache_version_mismatch' | 'unsupported_cache_tag' | 'sidecar_file_missing' | 'cache_entry_valid';
+    cacheId: number | null;
+    storedVersion: number | null;
+    expectedVersion: number | null;
+    targetPath: string | null;
+  } => {
+    const row = this.getPhoto(sourceName);
+    if (!row) {
+      return { reason: 'database_record_missing', cacheId: null, storedVersion: null, expectedVersion: getThumbnailCacheVersion(sourceName), targetPath: null };
+    }
+
+    const cacheId = row.thumbnail_cache_id;
+    const storedVersion = row.thumbnail_cache_version;
+    const expectedVersion = getThumbnailCacheVersion(sourceName);
+    if (sourceTag !== THUMBNAIL_CACHE_TAG) {
+      return { reason: 'unsupported_cache_tag', cacheId, storedVersion, expectedVersion, targetPath: null };
+    }
+    if (cacheId === null) {
+      return { reason: 'thumbnail_record_missing', cacheId, storedVersion, expectedVersion, targetPath: this.getSidecarPath(sourceName, false) };
+    }
+    if (storedVersion !== expectedVersion) {
+      return { reason: 'cache_version_mismatch', cacheId, storedVersion, expectedVersion, targetPath: this.getSidecarPath(sourceName, false) };
+    }
+
+    const targetPath = this.getSidecarPath(sourceName, false);
+    if (!existsSync(targetPath)) {
+      return { reason: 'sidecar_file_missing', cacheId, storedVersion, expectedVersion, targetPath };
+    }
+    return { reason: 'cache_entry_valid', cacheId, storedVersion, expectedVersion, targetPath };
+  };
+
   readonly forgetParallel = (sourceName: string, sourceTag: string): void => {
     const db = this.databaseForPath(sourceName);
     const row = this.getPhoto(sourceName, db);
