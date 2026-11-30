@@ -536,7 +536,7 @@ export class ImageGridComponent {
       const maxCharacters = 512 * 1024;
       const content = result.data ?? '';
       this.textPreviewContent.set(content.length > maxCharacters
-        ? content.slice(0, maxCharacters) + \n\n[Preview truncated after 512 KB of text.]
+        ? content.slice(0, maxCharacters) + '\n\n[Preview truncated after 512 KB of text.]'
         : content);
     }).catch(error => {
       if (!active || this.selectedPreviewFile()?.path !== file.path) return;
