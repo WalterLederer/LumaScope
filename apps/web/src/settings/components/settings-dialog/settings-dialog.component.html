@@ -210,7 +210,7 @@
           <span>Background Reverse Geocoding</span>
           <span class="reverse-geocoding-state" [class.running]="reverseGeocodingStatus().status === 'running' && !reverseGeocodingStatus().paused"
                 [class.completed]="reverseGeocodingStatus().status === 'completed'">
-            {{ reverseGeocodingStatus().paused ? 'Paused' : reverseGeocodingStatus().status === 'running' ? 'Running' : reverseGeocodingStatus().status === 'completed' ? 'Completed' : reverseGeocodingStatus().pending > 0 ? 'Idle - ' + reverseGeocodingStatus().pending + ' pending' : 'Idle' }}
+            {{ reverseGeocodingStatus().paused ? 'Paused' : reverseGeocodingStatus().status === 'running' ? 'Running' : reverseGeocodingStatus().status === 'completed' ? 'Completed' : reverseGeocodingStatus().pending > 0 ? 'Idle - ' + formatScanNumber(reverseGeocodingStatus().pending) + ' pending' : 'Idle' }}
           </span>
         </summary>
         <div class="cache-box-content">
@@ -231,19 +231,19 @@
               <progress [value]="reverseGeocodingStatus().resolved + reverseGeocodingStatus().errors"
                         [max]="reverseGeocodingStatus().total || 1"
                         aria-label="Reverse geocoding progress"
-                        [attr.aria-valuetext]="(reverseGeocodingStatus().resolved + reverseGeocodingStatus().errors) + ' of ' + reverseGeocodingStatus().total + ' GPS images processed'"></progress>
-              <strong>{{ reverseGeocodingStatus().resolved + reverseGeocodingStatus().errors }} / {{ reverseGeocodingStatus().total }}</strong>
+                        [attr.aria-valuetext]="formatScanNumber(reverseGeocodingCompleted()) + ' of ' + formatScanNumber(reverseGeocodingStatus().total) + ' GPS images processed'"></progress>
+              <strong>{{ formatScanNumber(reverseGeocodingCompleted()) }} / {{ formatScanNumber(reverseGeocodingStatus().total) }}</strong>
             </div>
             <div class="reverse-geocoding-current">
               <div><span>Current image</span><code [title]="reverseGeocodingStatus().currentFilePath || ''">{{ reverseGeocodingStatus().currentFilePath || '—' }}</code></div>
               <div><span>display_name</span><code [title]="reverseGeocodingStatus().currentDisplayName || ''">{{ reverseGeocodingStatus().currentDisplayName || '—' }}</code></div>
             </div>
             <div class="reverse-geocoding-stats">
-              <div><span>GPS images in database</span><strong>{{ reverseGeocodingStatus().total }}</strong></div>
-              <div><span>Resolved</span><strong>{{ reverseGeocodingStatus().resolved }}</strong></div>
-              <div><span>Pending</span><strong>{{ reverseGeocodingStatus().pending }}</strong></div>
-              <div><span>In progress</span><strong>{{ reverseGeocodingStatus().inProgress }}</strong></div>
-              <div><span>Errors</span><strong [class.has-errors]="reverseGeocodingStatus().errors > 0">{{ reverseGeocodingStatus().errors }}</strong></div>
+              <div><span>GPS images in database</span><strong>{{ formatScanNumber(reverseGeocodingStatus().total) }}</strong></div>
+              <div><span>Resolved</span><strong>{{ formatScanNumber(reverseGeocodingStatus().resolved) }}</strong></div>
+              <div><span>Pending</span><strong>{{ formatScanNumber(reverseGeocodingStatus().pending) }}</strong></div>
+              <div><span>In progress</span><strong>{{ formatScanNumber(reverseGeocodingStatus().inProgress) }}</strong></div>
+              <div><span>Errors</span><strong [class.has-errors]="reverseGeocodingStatus().errors > 0">{{ formatScanNumber(reverseGeocodingStatus().errors) }}</strong></div>
             </div>
           }
           @if (reverseGeocodingStatus().paused) {
@@ -251,7 +251,7 @@
           } @else if (reverseGeocodingStatus().status === 'running') {
             <p class="reverse-geocoding-note">Running. The current request and queued provider requests are being processed. Remaining pending images are not automatically queued. Use Resolve locations to process pending entries.</p>
           } @else if (reverseGeocodingStatus().pending > 0) {
-            <p class="reverse-geocoding-note">Idle - {{ reverseGeocodingStatus().pending }} images are unresolved but are not currently queued. They will not start automatically; use Resolve locations or Show address in the Location window to start lookups.</p>
+            <p class="reverse-geocoding-note">Idle - {{ formatScanNumber(reverseGeocodingStatus().pending) }} images are unresolved but are not currently queued. They will not start automatically; use Resolve locations or Show address in the Location window to start lookups.</p>
           } @else if (reverseGeocodingStatus().status === 'completed') {
             <p class="reverse-geocoding-note">Completed. All GPS images have either a resolved location or a recorded lookup error.</p>
           } @else {
