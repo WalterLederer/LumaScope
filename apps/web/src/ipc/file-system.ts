@@ -9,6 +9,8 @@ export class FileSystem implements DesktopFileSystem {
 
   readonly readDir = (path: string) => window.desktop.FileSystem.readDir(path);
 
+  readonly fileExists = (path: string) => window.desktop.FileSystem.fileExists(path);
+
   readonly readText = (path: string) => window.desktop.FileSystem.readText(path);
 
   readonly readDocumentationFile = (fileName: string) => window.desktop.FileSystem.readDocumentationFile(fileName);
