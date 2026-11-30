@@ -397,17 +397,27 @@ export class ImageView {
     const path = this.selectedImageSignal()?.path ?? '';
     if (!path) {
       this.selectedFileRecord.set(null);
+      this.gallerySelectedDimensions.set({ width: 0, height: 0 });
       return;
     }
     let cancelled = false;
     // Keep the previous metadata visible while the next record is fetched.
     // Clearing it here makes the entire status box flash empty on every
-    // selection change during gallery scrolling.
-    void this.cacheManager.getPhotoDatabaseRecord(path).then(record => {
-      if (!cancelled && this.selectedImageSignal()?.path === path) this.selectedFileRecord.set(record);
-    }).catch(() => {
-      if (!cancelled && this.selectedImageSignal()?.path === path) this.selectedFileRecord.set(null);
-    });
+    // selection change during gallery scrolling. The full database record
+    // already contains dimensions, so reuse it for the Browse status bar.
+    const applyRecord = (record: PhotoDatabaseRecord | null): void => {
+      if (cancelled || this.selectedImageSignal()?.path !== path) return;
+      this.selectedFileRecord.set(record);
+      const parseDimension = (value: unknown): number => {
+        const number = Number(value);
+        return Number.isFinite(number) && number > 0 ? Math.trunc(number) : 0;
+      };
+      this.gallerySelectedDimensions.set({
+        width: parseDimension(record?.['width']),
+        height: parseDimension(record?.['height'])
+      });
+    };
+    void this.cacheManager.getPhotoDatabaseRecord(path).then(applyRecord).catch(() => applyRecord(null));
     onCleanup(() => { cancelled = true; });
   });
   protected readonly formatStatusFileSize = (value: unknown): string => {
@@ -1351,33 +1361,19 @@ export class ImageView {
     }
 
     let cancelled = false;
-    this.gallerySelectedDimensions.set({ width: 0, height: 0 });
-    // Keep the last resolved position while the new selected path is queried.
-    // Resetting to zero here makes the center status slider visibly jump to the
-    // beginning during selection changes caused by gallery scrolling.
-    // The selected row normally belongs to the already loaded gallery window.
-    // Resolve its absolute position from memory instead of issuing a database
-    // position query for every Up/Down selection change.
+    // Keep the last resolved dimensions and position while the new selection
+    // is being resolved; the database-record request supplies dimensions.
+    // The selected row normally belongs to the loaded gallery window, so its
+    // absolute position can be resolved without another database query.
     const loadedPosition = this.galleryState.getLoadedGalleryFilePosition(path);
     const positionPromise = loadedPosition !== null
       ? Promise.resolve(loadedPosition)
       : this.galleryState.getGalleryFilePosition(path);
-    void Promise.all([
-      this.cacheManager.getPhotoDimensions(path),
-      positionPromise
-    ]).then(([record, position]) => {
+    void positionPromise.then(position => {
       if (cancelled || this.gallerySelectedFilePath() !== path) return;
-      const parseDimension = (value: unknown): number => {
-        const number = Number(value);
-        return Number.isFinite(number) && number > 0 ? Math.trunc(number) : 0;
-      };
-      this.gallerySelectedDimensions.set({
-        width: parseDimension(record?.width),
-        height: parseDimension(record?.height)
-      });
       this.gallerySelectedPosition.set(position);
     }).catch(error => {
-      if (!cancelled) console.warn('[Browse] Could not resolve selected row status:', path, error);
+      if (!cancelled) console.warn('[Browse] Could not resolve selected row position:', path, error);
     });
     onCleanup(() => { cancelled = true; });
   });
