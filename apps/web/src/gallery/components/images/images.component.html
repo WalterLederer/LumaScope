@@ -25,6 +25,14 @@
             </tr></tbody>
           </table>
         }
+        @if (databaseScanState().totalIssues > 0) {
+          <p class="database-scan-details-summary">
+            Records requiring attention: {{ formatNumber(databaseScanState().totalIssues) }} ·
+            Timestamp mismatches: {{ formatNumber(databaseScanState().timestampMismatchCount) }} ·
+            Fields to update: {{ databaseScanFieldUpdateSummary() }}
+            <span>Latest {{ databaseScanState().issues.length }} records shown.</span>
+          </p>
+        }
         @if (databaseScanState().issues.length) {
           <div class="database-scan-issues-scroll">
             <table class="database-scan-issues-table">
