@@ -254,6 +254,8 @@ export class GalleryPage {
     return [
       {
         ...treeNode(lastUsedPath, true),
+        id: `\u0000last-used:${normalizedLastUsed}`,
+        navigationPath: lastUsedPath,
         label: relativePath,
         title: `Last used folder: ${lastUsedPath}`,
         hasChildren: false,
