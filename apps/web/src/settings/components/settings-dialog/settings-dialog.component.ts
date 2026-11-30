@@ -588,10 +588,18 @@ export class SettingsPanelComponent {
   private readonly refreshReverseGeocodingStatus = async (): Promise<void> => {
     const requestId = ++this.reverseGeocodingStatusRequestId;
     const directory = this.cacheFolderPath().trim();
+    if (!directory) {
+      this.reverseGeocodingStatus.set({
+        total: 0, resolved: 0, pending: 0, inProgress: 0, errors: 0,
+        status: 'idle', paused: false, currentFilePath: null, currentDisplayName: null
+      });
+      this.reverseGeocodingStatusError.set(null);
+      return;
+    }
     try {
       // Always query the database belonging to the currently selected folder.
       // Ignore stale responses if the folder changes while a request is pending.
-      const status = await this.cacheManager.getBackgroundReverseGeocodingStatus(directory || undefined);
+      const status = await this.cacheManager.getBackgroundReverseGeocodingStatus(directory);
       if (requestId !== this.reverseGeocodingStatusRequestId || directory !== this.cacheFolderPath().trim()) return;
       this.reverseGeocodingStatus.set(status);
       this.reverseGeocodingStatusError.set(null);
