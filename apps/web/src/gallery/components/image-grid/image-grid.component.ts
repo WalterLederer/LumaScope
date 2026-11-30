@@ -95,6 +95,7 @@ export class ImageGridComponent {
   readonly previewWidth = signal(360);
   readonly windowsPreviewSupported = signal(false);
   readonly previewHandlerAvailable = signal<boolean | null>(null);
+  readonly previewDiagnostics = signal<string[]>([]);
   readonly previewLoading = signal(false);
   readonly previewFallbackIcon = signal<string | null>(null);
   readonly internalPreviewError = signal(false);
@@ -549,6 +550,7 @@ export class ImageGridComponent {
   });
 
   private readonly syncWindowsPreview = effect(onCleanup => {
+    this.previewDiagnostics.set([]);
     const enabled = this.previewEnabled() && this.previewVisibilityActive() && this.windowsPreviewSupported();
     const file = this.selectedPreviewFile();
     const surface = this.previewSurface()?.nativeElement;
@@ -701,6 +703,11 @@ export class ImageGridComponent {
 
   /* Constructor */
   constructor() {
+    const unsubscribePreviewLogs = this.processManager.onWindowsPreviewLog(line => {
+      const formatted = line.startsWith('[WindowsPreview]') ? line : `[WindowsPreview] ${line}`;
+      this.previewDiagnostics.update(lines => [...lines.slice(-99), formatted]);
+    });
+    this.destroyRef.onDestroy(unsubscribePreviewLogs);
     void this.processManager.getPlatform()
       .then(platform => this.windowsPreviewSupported.set(platform === 'win32'))
       .catch(() => this.windowsPreviewSupported.set(false));
