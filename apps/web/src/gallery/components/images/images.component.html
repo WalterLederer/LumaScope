@@ -44,7 +44,9 @@
                     <td>{{ issue.databaseTimestamp === null ? '—' : formatOsDateTime(issue.databaseTimestamp * 1000) }}</td>
                     <td>{{ issue.fileTimestamp === null ? '—' : formatOsDateTime(issue.fileTimestamp * 1000) }}</td>
                     <td>{{ issue.timestampMismatch ? 'Mismatch' : '—' }}</td>
-                    <td [title]="issue.missingMetadata.join(', ')">{{ issue.fieldsToUpdate.length ? issue.fieldsToUpdate.join(', ') : '—' }}</td>
+                    <td>{{ issue.timestampMismatchDetails.join('; ') || '—' }}</td>
+                    <td>{{ issue.fieldsToUpdate.join(', ') || '—' }}</td>
+                    <td>{{ issue.missingMetadata.join(', ') || '—' }}</td>
                   </tr>
                 }
               </tbody>
