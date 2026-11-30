@@ -33,6 +33,11 @@ const api: Desktop = {
     getAppVersion: () => ipcRenderer.invoke('ProcessManager.getAppVersion'),
     getFileTypeIcon: (filePath: string) => ipcRenderer.invoke('ProcessManager.getFileTypeIcon', filePath) as Promise<string | null>,
     showWindowsPreview: (filePath: string, bounds: { x: number; y: number; width: number; height: number }) => ipcRenderer.invoke('ProcessManager.showWindowsPreview', filePath, bounds) as Promise<boolean>,
+    onWindowsPreviewLog: callback => {
+      const listener = (_event: Electron.IpcRendererEvent, line: string): void => callback(line);
+      ipcRenderer.on('ProcessManager.windowsPreviewLog', listener);
+      return () => ipcRenderer.removeListener('ProcessManager.windowsPreviewLog', listener);
+    },
     resizeWindowsPreview: (bounds: { x: number; y: number; width: number; height: number }) => ipcRenderer.invoke('ProcessManager.resizeWindowsPreview', bounds) as Promise<void>,
     hideWindowsPreview: () => ipcRenderer.invoke('ProcessManager.hideWindowsPreview') as Promise<void>,
     stopWindowsPreview: () => ipcRenderer.invoke('ProcessManager.stopWindowsPreview') as Promise<void>,
