@@ -2722,7 +2722,14 @@ export class CacheManager {
     sourceFiles: Array<{ path: string; size: number; modifiedAt: number }>,
     recursive = true,
     dryRun = false
-  ): Promise<{ added: number; updated: number; unchanged: number; removed: number; metadataPaths: string[] }> => {
+  ): Promise<{
+    added: number;
+    updated: number;
+    unchanged: number;
+    removed: number;
+    metadataPaths: string[];
+    recordChanges: Map<string, { fields: string[]; previousModifiedAt: number; previousFileSize: number }>;
+  }> => {
     if (typeof directory !== 'string' || !directory.trim() || !Array.isArray(sourceFiles)
       || sourceFiles.length > 1000000
       || sourceFiles.some(file => !file || typeof file.path !== 'string' || !file.path.trim()
@@ -2768,6 +2775,7 @@ export class CacheManager {
       row.relative_folder_path.toLowerCase() + '\\0' + row.file_name.toLowerCase(), row
     ] as const));
     const metadataPaths: string[] = [];
+    const recordChanges = new Map<string, { fields: string[]; previousModifiedAt: number; previousFileSize: number }>();
     const supportsMetadata = (fileName: string): boolean => {
       const extension = extname(fileName).slice(1).toLowerCase();
       return extension !== 'ohsp' && supportedFileExtensions.includes(extension);
@@ -2785,10 +2793,17 @@ export class CacheManager {
         changes.push({ file });
         if (supportsMetadata(file.fileName)) metadataPaths.push(file.path);
       } else {
-        const changed = existing.file_size !== file.size
-          || Math.abs(existing.modified_at - file.modifiedAt) > 0.01;
+        const changedFields: string[] = [];
+        if (existing.file_size !== file.size) changedFields.push('file_size');
+        if (Math.abs(existing.modified_at - file.modifiedAt) > 0.01) changedFields.push('modified_at');
+        const changed = changedFields.length > 0;
         if (changed) {
           updated++;
+          recordChanges.set(file.path.toLocaleLowerCase(), {
+            fields: changedFields,
+            previousModifiedAt: existing.modified_at,
+            previousFileSize: existing.file_size
+          });
           changes.push({ file, changed: true });
           if (supportsMetadata(file.fileName)) metadataPaths.push(file.path);
         } else {
@@ -2855,7 +2870,7 @@ export class CacheManager {
       }
     }
 
-    return { added, updated, unchanged, removed, metadataPaths };
+    return { added, updated, unchanged, removed, metadataPaths, recordChanges };
   };
 
   @IpcHandler({ name: 'CacheManager.getMissingPhotoFileNames' })
