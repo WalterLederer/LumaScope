@@ -376,14 +376,24 @@ export class Exif {
             }
             const timestampMismatch = timestampMismatchDetails.length > 0;
             const hasCoordinates = gps.latitude !== null && gps.longitude !== null;
+            const expectedLatitude = hasCoordinates ? gps.latitude : null;
+            const expectedLongitude = hasCoordinates ? gps.longitude : null;
+            const coordinatesChanged = (existingRecord?.latitude ?? null) !== expectedLatitude
+              || (existingRecord?.longitude ?? null) !== expectedLongitude;
+            const expectedManualCorrection = gps.gpsManuallyCorrected && hasCoordinates ? 1 : 0;
+            const manualCorrectionTimestampNeedsUpdate = expectedManualCorrection === 0
+              ? existingRecord?.gps_manual_corrected_at != null
+              : Number(existingRecord?.gps_manually_corrected ?? 0) !== 1 || existingRecord?.gps_manual_corrected_at == null;
             const expectedFields: Array<[string, number | null]> = [
-              ['latitude', hasCoordinates ? gps.latitude : null],
-              ['longitude', hasCoordinates ? gps.longitude : null],
+              ['latitude', expectedLatitude],
+              ['longitude', expectedLongitude],
               ['altitude_m', gps.altitudeM],
               ['gps_timestamp', fileTimestamp],
               ['modified_at', filesystemModifiedAt],
               ['file_size', file.size],
               ['direction_deg', gps.directionDeg],
+              ['coordinate_source_id', hasCoordinates ? gps.coordinateSourceId : null],
+              ['gps_manually_corrected', expectedManualCorrection],
               ...(gps.width !== null && gps.width > 0 && gps.height !== null && gps.height > 0
                 ? [['width', Math.round(gps.width)] as [string, number], ['height', Math.round(gps.height)] as [string, number]]
                 : []),
@@ -397,7 +407,12 @@ export class Exif {
                   if (expected === null) return current !== null;
                   return current === null || !Number.isFinite(Number(current)) || Math.abs(Number(current) - expected) > 0.01;
                 })
-                .map(([field]) => field)
+                .map(([field]) => field),
+              ...(manualCorrectionTimestampNeedsUpdate ? ['gps_manual_corrected_at'] : []),
+              ...(!hasCoordinates || coordinatesChanged
+                ? ['location_name_id', 'location_lookup_error', 'location_lookup_attempted_at']
+                    .filter(field => existingRecord?.[field] != null)
+                : [])
             ])];
             const missingMetadata = Object.entries(gps.metadataPresence)
               .filter(([, present]) => !present)
