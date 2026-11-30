@@ -285,7 +285,7 @@ export class Exif {
             else result.withoutGps++;
 
             if (!dryRun && gps.gpsMetadataRead) {
-              await cacheManager.updatePhotoMetadata(path, false, gps);
+              await cacheManager.updatePhotoMetadata(path, null, gps);
               result.metadataRecordsUpdated++;
             }
           } catch (error) {
