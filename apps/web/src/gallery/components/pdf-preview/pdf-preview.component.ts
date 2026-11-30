@@ -279,6 +279,10 @@ export class PdfPreviewComponent {
       textLayerDiv.style.height = `${Math.ceil(viewport.height)}px`;
       textLayerDiv.style.setProperty('--scale-factor', String(viewport.scale));
       textLayerDiv.style.setProperty('--total-scale-factor', String(viewport.scale));
+      // setLayerDimensions (called by PDF.js TextLayer) uses these rounding
+      // variables when calculating the text layer's width and height.
+      textLayerDiv.style.setProperty('--scale-round-x', '1px');
+      textLayerDiv.style.setProperty('--scale-round-y', '1px');
       host.replaceChildren(canvas, textLayerDiv);
 
       const task = page.render({
