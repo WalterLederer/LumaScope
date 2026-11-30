@@ -375,6 +375,20 @@ bool OpenPreviewWithContext(const std::wstring& path, DWORD serverContext, bool*
         LogResult("IPreviewHandler::DoPreview", result);
         LogWindowState("After DoPreview");
         LogPreviewChildWindows("After DoPreview");
+
+        // Some handlers (notably Adobe's PDF handler) create their child
+        // rendering windows during DoPreview but do not lay them out until
+        // they receive the final client rectangle afterwards. Re-apply the
+        // documented preview-handler rectangle once initialization is complete.
+        if (SUCCEEDED(result)) {
+            RECT finalBounds{};
+            GetClientRect(g_window, &finalBounds);
+            const HRESULT finalRectResult = handler->SetRect(&finalBounds);
+            LogResult("IPreviewHandler::SetRect after DoPreview", finalRectResult);
+            RedrawWindow(g_window, nullptr, nullptr,
+                RDW_INVALIDATE | RDW_ALLCHILDREN | RDW_UPDATENOW);
+            LogPreviewChildWindows("After final SetRect");
+        }
     }
     if (FAILED(result)) {
         LogResult("Preview initialization failed", result);
