@@ -1,4 +1,4 @@
-import { AfterViewInit, ChangeDetectionStrategy, Component, DestroyRef, ElementRef, effect, inject, input, signal, viewChild, viewChildren } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, effect, inject, input, signal, viewChild, viewChildren } from '@angular/core';
 import type { PDFDocumentProxy, RenderTask } from 'pdfjs-dist';
 
 @Component({
@@ -54,7 +54,7 @@ import type { PDFDocumentProxy, RenderTask } from 'pdfjs-dist';
     .pdf-message.error { color: #c33; }
   `]
 })
-export class PdfPreviewComponent implements AfterViewInit {
+export class PdfPreviewComponent {
   readonly src = input.required<string>();
   readonly pages = signal<number[]>([]);
   readonly totalPages = signal(0);
@@ -108,6 +108,24 @@ export class PdfPreviewComponent implements AfterViewInit {
         this.pdfDocument = null;
         if (document) void document.destroy();
       });
+    });
+
+    effect(() => {
+      const container = this.scrollContainer()?.nativeElement;
+      if (!container || this.observer) return;
+      this.observer = new IntersectionObserver(entries => {
+        for (const entry of entries) {
+          const host = entry.target as HTMLDivElement;
+          const pageNumber = Number(host.dataset['pageNumber']);
+          if (entry.isIntersecting) {
+            this.currentPage.set(pageNumber);
+            void this.renderPage(host, pageNumber);
+          }
+        }
+      }, { root: container, rootMargin: '700px 0px', threshold: 0.01 });
+      for (const host of this.pageHosts()) this.observer.observe(host.nativeElement);
+      this.resizeObserver = new ResizeObserver(() => this.renderVisiblePages());
+      this.resizeObserver.observe(container);
     });
 
     effect(() => {
