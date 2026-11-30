@@ -662,12 +662,12 @@ export class SettingsPanelComponent {
   };
 
   protected readonly refreshCacheSummary = async (): Promise<void> => {
-    if (this.cacheBuildActive() || this.cacheSummaryLoading() || this.physicalCacheVerificationLoading()) return;
+    if (this.cacheBuildActive() || this.databaseScanActive() || this.cacheSummaryLoading() || this.physicalCacheVerificationLoading()) return;
     await this.updateCacheSummary(undefined, true);
   };
 
   protected readonly verifyPhysicalCacheFiles = async (): Promise<void> => {
-    if (this.physicalCacheVerificationLoading() || this.cacheBuildActive() || this.cacheSummaryLoading()) return;
+    if (this.physicalCacheVerificationLoading() || this.cacheBuildActive() || this.databaseScanActive() || this.cacheSummaryLoading()) return;
     const keys = this.cacheSummaryColumns().map(column => column.key);
     if (!keys.length) return;
     this.physicalCacheVerificationLoading.set(true);
@@ -675,7 +675,7 @@ export class SettingsPanelComponent {
     try {
       const byKey = new Map<string | null, CacheSummary>();
       for (const key of keys) {
-        if (this.cacheBuildActive()) throw new Error('Cache verification stopped because a cache build started.');
+        if (this.cacheBuildActive() || this.databaseScanActive()) throw new Error('Cache verification stopped because another cache operation started.');
         const summary = await this.cacheManager.verifyCacheSummary(key);
         byKey.set(summary.selectedDatabaseKey, summary);
       }
@@ -834,7 +834,7 @@ export class SettingsPanelComponent {
     clear: (directory?: string, recursive?: boolean, operationId?: string) => Promise<CacheClearResult>,
     confirmationMessage: string
   ) => {
-    if (this.isClearing()) return;
+    if (this.isClearing() || this.databaseScanActive()) return;
 
     const global = this.deleteCacheGlobal();
     const directory = global ? undefined : this.cacheFolderPath().trim();
