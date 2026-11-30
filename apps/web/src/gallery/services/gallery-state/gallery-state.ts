@@ -272,12 +272,12 @@ export class GalleryState {
   private readonly rememberLastUsedFavoriteFolder = (path: string): void => {
     this.configuration.config().pipe(take(1)).subscribe(config => {
       const normalize = (value: string): string =>
-        value.replace(/[\\/]+/g, '\\\\').replace(/\\+$/, '').toLocaleLowerCase();
+        value.replace(/[\\/]+/g, '/').replace(/\/+$/, '').toLocaleLowerCase();
       const normalizedPath = normalize(path);
       const favorite = config.gallery.locations
         .filter(root => {
           const normalizedRoot = normalize(root);
-          return normalizedPath.startsWith(normalizedRoot + '\\\\');
+          return normalizedPath.startsWith(normalizedRoot + '/');
         })
         .sort((left, right) => normalize(right).length - normalize(left).length)[0];
       if (!favorite) return;
