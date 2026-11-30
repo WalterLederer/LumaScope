@@ -1469,7 +1469,8 @@
   text-align: right;
   font-weight: 600;
 }
-:host .image-status-bar .status-image-size {
+:host .image-status-bar .status-image-size,
+:host .image-status-bar .status-image-number {
   font-variant-numeric: tabular-nums;
   font-weight: 600;
 }
