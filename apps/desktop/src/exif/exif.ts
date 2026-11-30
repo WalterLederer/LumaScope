@@ -183,6 +183,8 @@ export class Exif {
         } catch { /* The requesting window may have closed. */ }
       };
 
+      sendScanProgress('files', 0, null, roots[0] ?? '');
+
       for (const root of roots) {
         const files: Array<{ path: string; size: number; modifiedAt: number }> = [];
         const pendingDirectories = [root];
