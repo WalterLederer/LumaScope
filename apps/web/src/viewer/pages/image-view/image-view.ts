@@ -1528,6 +1528,7 @@ export class ImageView {
     if (!image || !visible) return;
 
     let cancelled = false;
+    this.photoDatabaseRecord.set(null);
     this.photoDatabaseRecordStatus.set('Loading database record…');
     void this.cacheManager.getPhotoDatabaseRecord(image.path).then(record => {
       if (cancelled || this.selectedImageSignal()?.path !== image.path) return;
