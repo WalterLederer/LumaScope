@@ -527,6 +527,9 @@ RemoveExecutableDirs
 & (Join-Path $projectDir "tools/osmand-runtime/stage-helpers.ps1")
 & (Join-Path $projectDir "tools/valhalla-runtime/stage-helpers.ps1")
 
+# Build the native Windows Shell preview host before electron-builder packages resources.
+Invoke-CheckedCommand "npm" @("run", "build:windows-preview-handler")
+
 
 # Produktions-Build
 # Nx-Daemon f�r das Packaging deaktivieren
@@ -565,6 +568,13 @@ if (-not (Test-Path -LiteralPath $mapsforgeJava -PathType Leaf)) {
     throw "Bundled Mapsforge Java runtime is missing from the packaged application: $mapsforgeJava"
 }
 Write-Host "Mapsforge Java runtime package copy verified" -ForegroundColor Green
+
+# Verify the native Windows Shell preview host package copy.
+$previewHostPackagePath = Join-Path $projectDir "dist\executables\win-unpacked\resources\windows-preview-handler\lumascope_windows_preview_handler.exe"
+if (-not (Test-Path -LiteralPath $previewHostPackagePath -PathType Leaf)) {
+    throw "Windows preview host is missing from the packaged application: $previewHostPackagePath"
+}
+Write-Host "Windows preview host package copy verified" -ForegroundColor Green
 
 # Verify the native OsmAnd helper executable. OsmAnd resources are selected
 # from an external folder by the user and are intentionally not packaged.
