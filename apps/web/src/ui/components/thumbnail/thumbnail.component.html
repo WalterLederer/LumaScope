@@ -2,6 +2,7 @@
 @let error = hasError();
 
 @if (viewMode() === 'details' || viewMode() === 'details-no-thumbnails') {
+  @if (actionsColumnPosition() === 'left') {
   <td class="detail-actions" [class.detail-actions-right]="actionsColumnPosition() === 'right'" [attr.data-row-number]="rowNumber()">
     @if (selected()) {
     <button type="button" class="file-row-menu-trigger detail-row-menu-trigger"
@@ -10,6 +11,7 @@
             title="File actions" (click)="$event.stopPropagation()">☰</button>
     }
   </td>
+  }
     @if (viewMode() === 'details') {
     <td class="thumbnail-preview detail-thumb" [title]="image().name" (click)="$event.stopPropagation(); clicked.emit(image())">
       @if (!isSupportedThumbnail()) {
@@ -51,6 +53,16 @@
   <td class="detail-gps" [title]="gpsCoordinates()">{{ gpsCoordinates() }}</td>
   <td class="detail-location" [title]="locationDisplayName() ?? ''">{{ locationDisplayName() ?? '—' }}</td>
   <td class="detail-path" [title]="detailPath()">{{ detailPath() || '.' }}</td>
+  @if (actionsColumnPosition() === 'right') {
+  <td class="detail-actions" [class.detail-actions-right]="actionsColumnPosition() === 'right'" [attr.data-row-number]="rowNumber()">
+    @if (selected()) {
+    <button type="button" class="file-row-menu-trigger detail-row-menu-trigger"
+            [cdkMenuTriggerFor]="rowActionsMenu"
+            [attr.aria-label]="'File actions for ' + image().name"
+            title="File actions" (click)="$event.stopPropagation()">☰</button>
+    }
+  </td>
+  }
 
 } @else {
   @if (viewMode() !== 'details-no-thumbnails') {
