@@ -134,7 +134,7 @@ export class Exif {
         dryRun, recursive, scannedFiles: 0, alreadyInDatabase: 0, missingRecords: 0,
         imageFiles: 0, unsupportedFiles: 0, dimensionsFound: 0, gpsFound: 0, withoutGps: 0, createdRecords: 0,
         updatedRecords: 0, removedRecords: 0, metadataRecordsChecked: 0,
-        metadataRecordsUpdated: 0, fileChangedSkipped: 0, errors: 0,
+        metadataRecordsUpdated: 0, metadataMissing: { dimensions: 0, exifGpsCoordinates: 0, xmpGpsCoordinates: 0, exifGpsAltitude: 0, xmpGpsAltitude: 0, exifGpsDateTime: 0, xmpGpsDateTime: 0, exifGpsDirection: 0, xmpGpsDirection: 0, captureDateTime: 0 }, fileChangedSkipped: 0, errors: 0,
         databaseKeys, roots
       };
 
@@ -299,6 +299,12 @@ export class Exif {
 
             if (gps.latitude !== null && gps.longitude !== null) result.gpsFound++;
             else result.withoutGps++;
+            if (gps.width === null || gps.width <= 0 || gps.height === null || gps.height <= 0) result.metadataMissing.dimensions++;
+            const missingMetadataKeys: Array<keyof typeof gps.metadataPresence> = [
+              'exifGpsCoordinates', 'xmpGpsCoordinates', 'exifGpsAltitude', 'xmpGpsAltitude',
+              'exifGpsDateTime', 'xmpGpsDateTime', 'exifGpsDirection', 'xmpGpsDirection', 'captureDateTime'
+            ];
+            for (const key of missingMetadataKeys) if (!gps.metadataPresence[key]) result.metadataMissing[key]++;
 
             if (!dryRun && gps.gpsMetadataRead) {
               await cacheManager.updatePhotoMetadata(path, null, gps);
