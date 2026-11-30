@@ -10,6 +10,16 @@ export class ProcessManager implements DesktopProcessManager {
 
   readonly getFileTypeIcon = (filePath: string): Promise<string | null> => window.desktop.ProcessManager.getFileTypeIcon(filePath);
 
+  readonly showWindowsPreview = (filePath: string, bounds: { x: number; y: number; width: number; height: number }): Promise<boolean> =>
+    window.desktop.ProcessManager.showWindowsPreview(filePath, bounds);
+
+  readonly resizeWindowsPreview = (bounds: { x: number; y: number; width: number; height: number }): Promise<void> =>
+    window.desktop.ProcessManager.resizeWindowsPreview(bounds);
+
+  readonly hideWindowsPreview = (): Promise<void> => window.desktop.ProcessManager.hideWindowsPreview();
+
+  readonly stopWindowsPreview = (): Promise<void> => window.desktop.ProcessManager.stopWindowsPreview();
+
   readonly getAppSettings = (): Promise<Record<string, unknown>> => window.desktop.ProcessManager.getAppSettings();
 
   readonly setAppSettingsSection = (section: string, values: Record<string, unknown>): Promise<void> =>
