@@ -95,16 +95,24 @@ bool OpenPreview(const std::wstring& path) {
     if (SUCCEEDED(result) && initializeWithFile) {
         result = initializeWithFile->Initialize(path.c_str(), STGM_READ);
         initializeWithFile->Release();
-    } else {
+    }
+
+    // Some handlers expose IInitializeWithFile but reject it for particular
+    // file types. Explorer-compatible handlers may still accept an IStream,
+    // so retry stream initialization whenever file initialization fails.
+    if (FAILED(result)) {
         IInitializeWithStream* initializeWithStream = nullptr;
-        result = handler->QueryInterface(IID_PPV_ARGS(&initializeWithStream));
-        if (SUCCEEDED(result) && initializeWithStream) {
+        const HRESULT streamInterfaceResult = handler->QueryInterface(IID_PPV_ARGS(&initializeWithStream));
+        if (SUCCEEDED(streamInterfaceResult) && initializeWithStream) {
             IStream* stream = nullptr;
-            result = SHCreateStreamOnFileEx(
-                path.c_str(), STGM_READ, FILE_ATTRIBUTE_NORMAL, FALSE, nullptr, &stream);
-            if (SUCCEEDED(result) && stream) {
+            const HRESULT streamResult = SHCreateStreamOnFileEx(
+                path.c_str(), STGM_READ | STGM_SHARE_DENY_NONE, FILE_ATTRIBUTE_NORMAL,
+                FALSE, nullptr, &stream);
+            if (SUCCEEDED(streamResult) && stream) {
                 result = initializeWithStream->Initialize(stream, STGM_READ);
                 stream->Release();
+            } else {
+                result = streamResult;
             }
             initializeWithStream->Release();
         }
