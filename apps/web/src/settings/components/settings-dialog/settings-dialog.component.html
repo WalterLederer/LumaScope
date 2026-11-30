@@ -171,7 +171,7 @@
                   <td>{{ progress.filesFound.toLocaleString() }}</td>
                   <td>{{ progress.filesChecked.toLocaleString() }}</td>
                   <td>{{ progress.metadataChecked.toLocaleString() }}</td>
-                  <td>{{ progress.completionPercent.toFixed(1) }}%</td>
+                  <td>{{ progress.completionPercent === null ? '—' : progress.completionPercent.toFixed(1) + '%' }}</td>
                   <td [title]="progress.currentPath ?? progress.root">{{ progress.currentPath ?? progress.root }}</td>
                 </tr></tbody>
               </table>
