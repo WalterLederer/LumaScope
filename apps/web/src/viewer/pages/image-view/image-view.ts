@@ -2990,7 +2990,9 @@ export class ImageView {
         if (savedSidebarSections['general'] === true) {
           this.configuration.updateSystemConfig({ imageSidebarSections: sidebarSections });
         }
-        this.histogramVisible.set(config.system.histogramVisible === true);
+        // Histogram work is deliberately lazy: a saved visibility preference must
+        // never start RAW decoding during application startup.
+        this.histogramVisible.set(false);
         const savedMode = config.system.comparisonMode ?? 'hdr';
         this.comparisonMode.set(savedMode);
         this.comparisonSplit.set(config.system.comparisonSplit ?? 50);
@@ -3000,11 +3002,6 @@ export class ImageView {
         }
         if (this.exifVisible()) {
           this.exifState.set(this.imageTags() ?? false);
-        }
-        if (this.histogramVisible()) {
-          this.selectedImage$
-            .pipe(take(1), filter(image => image !== null))
-            .subscribe(image => this.loadHistogram(image.path));
         }
       });
 
