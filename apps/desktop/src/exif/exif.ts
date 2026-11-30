@@ -1,1044 +1,941 @@
-import type { Tags } from 'exiftool-vendored';
-import { Arguments } from 'yargs';
-import { FileInfo } from './fs';
+import { IpcMainInvokeEvent } from 'electron';
+import { ExifTool } from 'exiftool-vendored';
+import { open, readdir, stat } from 'node:fs/promises';
+import { setImmediate as yieldToEventLoop } from 'node:timers/promises';
+import { basename, dirname, extname, isAbsolute, join, relative, resolve } from 'node:path';
+import { ApiResponse, ExifTags, FixPhotoLocationsResult, MissingPhotoRecordsScanResult, supportedFileExtensions, formatOsDateTime } from 'internal-api';
+import { Injector } from '../injector/injector';
+import { IpcHandler } from '../app/decorators/ipc-handler';
 
-export interface ExternalProcessCall {
-  id: number;
-  timestamp: number;
-  programName: string;
-  commandLine: string;
-  durationMs: number;
-  exitCode: number | null;
-  signal: string | null;
-}
 
-export interface ProcessMemoryEntry {
+
+type NodeDirectoryEntry = import('node:fs').Dirent<string>;
+
+type FastDirectoryEntry = {
   name: string;
-  pid: number;
-  kind: 'main' | 'app' | 'helper';
-  workingSetBytes: number;
-  privateBytes: number | null;
-}
+  parentPath: string;
+  isDirectory: boolean;
+  attributes: number;
+  length: number;
+  birthtimeMs: number;
+  mtimeMs: number;
+};
 
-export interface ProcessMemorySnapshot {
-  processes: ProcessMemoryEntry[];
-  error: string | null;
-}
+type FastReaddir = (directory: string, recursive: boolean) => Promise<Iterable<FastDirectoryEntry>>;
 
-export interface DesktopProcessManager {
-  readonly getProcessMemoryUsage: () => Promise<ProcessMemorySnapshot>;
-  readonly getAppVersion: () => Promise<string>;
-  readonly getFileTypeIcon: (filePath: string) => Promise<string | null>;
-  readonly showWindowsPreview: (filePath: string, bounds: { x: number; y: number; width: number; height: number }) => Promise<boolean>;
-  readonly onWindowsPreviewLog: (callback: (line: string) => void) => () => void;
-  readonly resizeWindowsPreview: (bounds: { x: number; y: number; width: number; height: number }) => Promise<void>;
-  readonly hideWindowsPreview: () => Promise<void>;
-  readonly stopWindowsPreview: () => Promise<void>;
-  readonly getAppSettings: () => Promise<Record<string, unknown>>;
-  readonly setAppSettingsSection: (section: string, values: Record<string, unknown>) => Promise<void>;
-  readonly onAppSettingsChanged: (callback: (section: string, values: Record<string, unknown>) => void) => () => void;
-  readonly isPackaged: () => Promise<boolean>;
-  readonly getDevToolsOpen: () => Promise<boolean>;
-  readonly setDevToolsOpen: (open: boolean) => Promise<void>;
-  readonly getSystemLocale: () => Promise<string>;
-  readonly getPlatform: () => Promise<string>;
-  readonly argv: () => Promise<Arguments>;
-  readonly getSystemPaths: () => Promise<SystemPathMapping>;
-  readonly openConfigFile: () => Promise<string>;
-  readonly openConfigFolder: () => Promise<string>;
-  readonly openPath: (filePath: string) => Promise<string>;
-  readonly openWith: (filePath: string) => Promise<void>;
-  readonly showWindowsContextMenu: (filePath: string, screenX: number, screenY: number) => Promise<void>;
-  readonly openExternal: (url: string) => Promise<void>;
-  readonly quit: (code: number) => Promise<void>;
-  readonly setWindowTitle: (title: string) => Promise<void>;
-}
+let fastReaddir: FastReaddir | null | undefined;
+let fastReaddirWarningLogged = false;
 
-export interface HexReadRow {
-  offset: number;
-  hex: string;
-  ascii: string;
-  utf16: string;
-  utf16Shifted: string;
-}
+const getFastReaddir = (): FastReaddir | null => {
+  if (process.platform !== 'win32') return null;
+  if (fastReaddir !== undefined) return fastReaddir;
+  try {
+    const nodeModule = process.getBuiltinModule('node:module') as typeof import('node:module') | undefined;
+    if (!nodeModule) throw new Error('Node.js module API is unavailable.');
+    const requireFromDesktop = nodeModule.createRequire(join(__dirname, 'package.json'));
+    const nativeModule = requireFromDesktop('node-windows-readdir-fast') as { readdirFast?: FastReaddir };
+    fastReaddir = typeof nativeModule.readdirFast === 'function' ? nativeModule.readdirFast : null;
+    if (!fastReaddir) throw new Error('The native module does not export readdirFast.');
+  } catch (error) {
+    fastReaddir = null;
+    if (!fastReaddirWarningLogged) {
+      fastReaddirWarningLogged = true;
+      console.warn('[Exif] Native fast directory enumeration unavailable; using readdir/stat fallback:', error);
+    }
+  }
+  return fastReaddir;
+};
 
-export interface HexReadResult {
-  fileSize: number;
-  rows: HexReadRow[];
-}
+export class Exif {
+  private readonly cancelledLocationFixes = new Set<string>();
+  private missingPhotoRecordsScanInProgress = false;
+  private missingPhotoRecordsScanCancelled = false;
+  private readonly exifTool = new ExifTool();
 
-export interface DesktopFileSystem {
-  readonly join: (...paths: string[]) => Promise<string>;
-  readonly dirname: (fileName: string) => Promise<string>;
-  readonly readDir: (path: string) => Promise<FileInfo[]>;
-  readonly fileExists: (path: string) => Promise<boolean>;
-  readonly readText: (path: string) => Promise<ApiResponse<string>>;
-  readonly readDocumentationFile: (fileName: string) => Promise<ApiResponse<string>>;
-  readonly openDocumentationFile: (fileName: string) => Promise<string>;
-  readonly readDocumentationImage: (fileName: string) => Promise<ApiResponse<string>>;
-  readonly writeText: (path: string, content: string) => Promise<ApiResponse<undefined>>;
-  readonly exportHex: (sourcePath: string) => Promise<ApiResponse<undefined>>;
-  readonly readHexRange: (sourcePath: string, startOffset: number, rowCount: number) => Promise<ApiResponse<HexReadResult>>;
-  readonly searchBytes: (sourcePath: string, bytes: number[], startOffset: number, direction: 1 | -1) => Promise<ApiResponse<number | null>>;
-  readonly readJson: <T>(path: string) => Promise<ApiResponse<T>>;
-  readonly writeJson: <T>(path: string, data: T) => Promise<ApiResponse<undefined>>;
-  /**
-   * @deprecated Use readDirectories() and readImages() instead
-   */
-  readonly readGalleryLocation: (path: string) => Promise<ApiResponse<FileInfo[]>>;
-  readonly readDirectories: (path: string) => Promise<ApiResponse<FileInfo[]>>;
-  readonly prepareGalleryLocation: (path: string) => Promise<ApiResponse<undefined>>;
-  readonly readImages: (path: string, sortBy: SortType, sortDir: SortDirection, includeUnsupported?: boolean, recursive?: boolean) => Promise<ApiResponse<FileInfo[]>>;
-  readonly deleteFile: (path: string) => Promise<ApiResponse<undefined>>;
-  readonly copyFile: (sourcePath: string, destinationDirectory: string) => Promise<ApiResponse<undefined>>;
-}
+  @IpcHandler({ name: 'Exif.read' })
+  readonly read = async (_: IpcMainInvokeEvent, path: string): Promise<ApiResponse<ExifTags>> => {
+    try {
+      const tags = await this.exifTool.read(path);
 
-export interface DesktopDialogs {
-  readonly openFolder: (initialPath?: string) => Promise<ApiResponse<string>>;
-  readonly saveFile: (defaultPath?: string) => Promise<ApiResponse<string>>;
-}
+      if (/\.jpe?g$/i.test(path) && await this.hasUltraHdrGainMap(path)) {
+        (tags as ExifTags & { HDRGainMap?: boolean }).HDRGainMap = true;
+      }
 
-export interface FixPhotoLocationsResult {
-  rootFolder: string;
-  totalFilesProcessed: number;
-  totalFoldersProcessed: number;
-  elapsedMilliseconds: number;
-  scanned: number;
-  withGps: number;
-  withoutGps: number;
-  matched: number;
-  updated: number;
-  unmatched: number;
-  ignoredTooFar: number;
-  minDeviationSeconds: number | null;
-  meanDeviationSeconds: number | null;
-  maxDeviationSeconds: number | null;
-  errors: number;
-  aborted: boolean;
-  gpxFromTimestamp: number | null;
-  gpxToTimestamp: number | null;
-  photoFromTimestamp: number | null;
-  photoToTimestamp: number | null;
-  databaseKeys: string[];
-}
-
-export interface FixPhotoLocationsProgress {
-  scanned: number;
-  total: number;
-  withGps: number;
-  withoutGps: number;
-  matched: number;
-  unmatched: number;
-  ignoredTooFar: number;
-  updated: number;
-  errors: number;
-  totalFilesProcessed: number;
-  totalFoldersProcessed: number;
-  minDeviationSeconds: number | null;
-  meanDeviationSeconds: number | null;
-  maxDeviationSeconds: number | null;
-  elapsedMilliseconds: number;
-  rootFolder: string;
-  currentFolder: string;
-  gpxFromTimestamp: number | null;
-  gpxToTimestamp: number | null;
-  photoFromTimestamp: number | null;
-  photoToTimestamp: number | null;
-  databaseKeys: string[];
-}
-
-export interface MissingPhotoRecordsScanResult {
-  cancelled: boolean;
-  dryRun: boolean;
-  recursive: boolean;
-  scannedFiles: number;
-  alreadyInDatabase: number;
-  missingRecords: number;
-  imageFiles: number;
-  unsupportedFiles: number;
-  dimensionsFound: number;
-  metadataMissing: {
-    dimensions: number;
-    exifGpsCoordinates: number;
-    xmpGpsCoordinates: number;
-    exifGpsAltitude: number;
-    xmpGpsAltitude: number;
-    exifGpsDateTime: number;
-    xmpGpsDateTime: number;
-    exifGpsDirection: number;
-    xmpGpsDirection: number;
-    captureDateTime: number;
+      return { success: true, data: tags };
+    } catch (e) {
+      return { success: false, errorMessage: e.message };
+    }
   };
-  gpsFound: number;
-  withoutGps: number;
-  createdRecords: number;
-  updatedRecords: number;
-  removedRecords: number;
-  metadataRecordsChecked: number;
-  metadataRecordsUpdated: number;
-  fileChangedSkipped: number;
-  errors: number;
-  databaseKeys: string[];
-  roots: string[];
-}
 
-export interface MissingPhotoRecordsScanProgress {
-  phase: 'files' | 'metadata';
-  processed: number;
-  filesFound: number;
-  metadataChecked: number;
-  currentPath: string | null;
-  root: string;
-}
+  @IpcHandler({ name: 'Exif.refreshGpsMetadata' })
+  readonly refreshGpsMetadata = async (_: IpcMainInvokeEvent, path: string): Promise<ApiResponse<{ latitude: number | null; longitude: number | null }>> => {
+    try {
+      if (typeof path !== 'string' || !path.trim()) throw new Error('A valid image path is required.');
+      const injector = Injector.getInstance();
+      const cacheManager = injector.inject('CacheManager');
+      const existingRecord = await cacheManager.getPhotoDatabaseRecord(undefined as never, path);
+      const gps = await this.readPhotoMetadata(path, true);
+      const hasCoordinates = gps.latitude !== null && gps.longitude !== null;
+      const expectedGpsCheckStatus = hasCoordinates ? 1 : 2;
+      const databaseMatchesFile = !!existingRecord
+        && Number(existingRecord.gps_check_status ?? 0) === expectedGpsCheckStatus
+        && existingRecord.gps_checked_at != null
+        && (existingRecord.latitude ?? null) === gps.latitude
+        && (existingRecord.longitude ?? null) === gps.longitude
+        && (existingRecord.altitude_m ?? null) === (hasCoordinates ? gps.altitudeM : null)
+        && (existingRecord.direction_deg ?? null) === (hasCoordinates ? gps.directionDeg : null)
+        && (existingRecord.coordinate_source_id ?? null) === (hasCoordinates ? gps.coordinateSourceId : null)
+        && Number(existingRecord.gps_manually_corrected ?? 0) === (gps.gpsManuallyCorrected && hasCoordinates ? 1 : 0)
+        && (hasCoordinates || (
+          existingRecord.location_name_id == null
+          && existingRecord.location_lookup_error == null
+          && existingRecord.location_lookup_attempted_at == null
+        ));
+      if (!databaseMatchesFile) {
+        await cacheManager.updatePhotoMetadata(path, Number(existingRecord?.is_hdr) === 1, gps);
+      }
+      return { success: true, data: { latitude: gps.latitude, longitude: gps.longitude } };
+    } catch (error) {
+      return { success: false, errorMessage: error instanceof Error ? error.message : String(error) };
+    }
+  };
 
-export interface DesktopExif {
-  readonly read: (path: string) => Promise<ApiResponse<ExifTags>>;
-  readonly writeGpsPosition: (path: string, latitude: number, longitude: number) => Promise<ApiResponse<undefined>>;
-  readonly refreshGpsMetadata: (path: string) => Promise<ApiResponse<{ latitude: number | null; longitude: number | null }>>;
-  readonly scanMissingPhotoRecords: (roots: string[], dryRun: boolean, recursive: boolean) => Promise<ApiResponse<MissingPhotoRecordsScanResult>>;
-  readonly onScanMissingPhotoRecordsProgress: (callback: (progress: MissingPhotoRecordsScanProgress) => void) => () => void;
-  readonly cancelScanMissingPhotoRecords: () => void;
-  readonly removeGpsMetadata: (path: string) => Promise<ApiResponse<undefined>>;
-  readonly fixFolderLocations: (folder: string, checkOnly: boolean, maxDifferenceSeconds: number, operationId: string, databaseKeys?: string[]) => Promise<ApiResponse<FixPhotoLocationsResult>>;
-  readonly cancelFixFolderLocations: (operationId: string) => void;
-  readonly onFixFolderLocationsProgress: (callback: (progress: FixPhotoLocationsProgress) => void) => () => void;
-}
+  @IpcHandler({ name: 'Exif.cancelScanMissingPhotoRecords' })
+  readonly cancelScanMissingPhotoRecords = (): void => {
+    if (this.missingPhotoRecordsScanInProgress) this.missingPhotoRecordsScanCancelled = true;
+  };
 
-export interface CacheSummary {
-  total: CacheClearResult;
-  fullSize: CacheClearResult;
-  thumbnails: CacheClearResult;
-  sidecar: CacheClearResult;
-  gps: CacheClearResult;
-  gpsResolved: number;
-  gpsUnresolved: number;
-  selectedDatabaseKey: string | null;
-  databases: Array<{ key: string; path: string; bytes: number }>;
-  physicalFilesVerified: boolean;
-}
+  @IpcHandler({ name: 'Exif.scanMissingPhotoRecords' })
+  readonly scanMissingPhotoRecords = async (
+    event: IpcMainInvokeEvent, requestedRoots: string[], dryRun: boolean, recursive: boolean
+  ): Promise<ApiResponse<MissingPhotoRecordsScanResult>> => {
+    if (this.missingPhotoRecordsScanInProgress) {
+      return { success: false, errorMessage: 'A database consistency scan is already running.' };
+    }
+    this.missingPhotoRecordsScanInProgress = true;
+    this.missingPhotoRecordsScanCancelled = false;
+    try {
+      if (!Array.isArray(requestedRoots) || requestedRoots.length === 0
+        || requestedRoots.some(root => typeof root !== 'string' || !root.trim())) {
+        throw new Error('Provide one or more valid photo-folder roots.');
+      }
+      if (typeof dryRun !== 'boolean') throw new Error('The dry-run flag must be explicitly true or false.');
+      if (typeof recursive !== 'boolean') throw new Error('The recursive flag must be explicitly true or false.');
 
-export type PhotoDatabaseRecord = Record<string, string | number | null>;
+      const candidates = [...new Set(requestedRoots.map(root => resolve(root)))].sort((a, b) => a.length - b.length);
+      const roots: string[] = [];
+      for (const candidate of candidates) {
+        if (!roots.some(parent => {
+          const childPath = relative(parent, candidate);
+          return childPath === '' || (!childPath.startsWith('..') && !isAbsolute(childPath));
+        })) roots.push(candidate);
+      }
+      roots.sort();
+      for (const root of roots) {
+        if (!/^[a-z]:\\/i.test(root)) throw new Error(`Only local drive folders are supported: ${root}`);
+        const rootStats = await stat(root);
+        if (!rootStats.isDirectory()) throw new Error(`The selected path is not a folder: ${root}`);
+      }
 
-export interface ResolveLocationNamesResult {
-  total: number;
-  resolved: number;
-  unresolved: number;
-  cancelled?: boolean;
-}
+      const databaseKeys = [...new Set(roots.map(root => root.slice(0, 2).toUpperCase()))].sort();
+      const cacheManager = Injector.getInstance().inject('CacheManager');
+      const result: MissingPhotoRecordsScanResult = {
+        cancelled: false, dryRun, recursive, scannedFiles: 0, alreadyInDatabase: 0, missingRecords: 0,
+        imageFiles: 0, unsupportedFiles: 0, dimensionsFound: 0, gpsFound: 0, withoutGps: 0, createdRecords: 0,
+        updatedRecords: 0, removedRecords: 0, metadataRecordsChecked: 0,
+        metadataRecordsUpdated: 0, metadataMissing: { dimensions: 0, exifGpsCoordinates: 0, xmpGpsCoordinates: 0, exifGpsAltitude: 0, xmpGpsAltitude: 0, exifGpsDateTime: 0, xmpGpsDateTime: 0, exifGpsDirection: 0, xmpGpsDirection: 0, captureDateTime: 0 }, fileChangedSkipped: 0, errors: 0,
+        databaseKeys, roots
+      };
 
-export interface BackgroundReverseGeocodingStatus {
-  total: number;
-  resolved: number;
-  pending: number;
-  inProgress: number;
-  errors: number;
-  status: 'running' | 'idle' | 'completed';
-  paused: boolean;
-  currentFilePath: string | null;
-  currentDisplayName: string | null;
-}
+      // Every regular file is registered, including unsupported formats. EXIF/XMP
+      // completion is attempted only for image formats supported by LumaScope.
+      // OHSP is a custom spectral container without an EXIF/XMP block.
+      const imageExtensions = new Set(supportedFileExtensions);
+      const metadataReadableExtensions = new Set(supportedFileExtensions.filter(extension => extension !== 'ohsp'));
+      const nativeReadDirectory = getFastReaddir();
+      let nativeDirectories = 0;
+      let fallbackDirectories = 0;
+      let totalFilesEnumerated = 0;
+      const sendScanProgress = (
+        phase: 'files' | 'metadata',
+        processed: number,
+        currentPath: string | null,
+        root: string
+      ): void => {
+        try {
+          event.sender.send('Exif.scanMissingPhotoRecordsProgress', {
+            phase,
+            processed,
+            filesFound: totalFilesEnumerated,
+            metadataChecked: result.metadataRecordsChecked,
+            currentPath,
+            root
+          });
+        } catch { /* The requesting window may have closed. */ }
+      };
 
-export interface GpxElevationProfile {
-  databaseKey: string;
-  fileName: string;
-  relativePath: string;
-  importedAt: number;
-  pointCount: number;
-  minElevationM: number;
-  maxElevationM: number;
-  startTimestampMs: number;
-  endTimestampMs: number;
-  points: Array<{ timestampMs: number; elevationM: number }>;
-}
+      for (const root of roots) {
+        const files: Array<{ path: string; size: number; modifiedAt: number }> = [];
+        const pendingDirectories = [root];
+        let rootErrors = 0;
+        let entriesProcessed = 0;
 
-export interface DesktopCacheManager {
-  readonly getMissingPhotoFileNames: (directory: string, fileNames: string[]) => Promise<string[]>;
-  readonly registerMissingPhotoRecord: (sourceName: string, fileSize: number, modifiedAt: number) => Promise<boolean>;
-  readonly updatePhotoDimensions: (sourceName: string, width: number, height: number) => Promise<void>;
-  readonly updatePhotoMetadata: (sourceName: string, isHdr: boolean, gps: {
+        while (pendingDirectories.length > 0 && !this.missingPhotoRecordsScanCancelled) {
+          const directory = pendingDirectories.pop()!;
+          let nativeEntries = false;
+          let entries: Iterable<FastDirectoryEntry | NodeDirectoryEntry>;
+          if (nativeReadDirectory) {
+            try {
+              entries = await nativeReadDirectory(directory, false);
+              nativeEntries = true;
+              nativeDirectories++;
+            } catch (error) {
+              console.warn('[Exif] Native directory enumeration failed; retrying with Node.js readdir:', {
+                directory, error: error instanceof Error ? error.message : String(error)
+              });
+              entries = await readdir(directory, { withFileTypes: true });
+              fallbackDirectories++;
+            }
+          } else {
+            try {
+              entries = await readdir(directory, { withFileTypes: true });
+              fallbackDirectories++;
+            } catch (error) {
+              rootErrors++;
+              result.errors++;
+              console.warn('[Exif] Could not scan directory:', directory, error);
+              continue;
+            }
+          }
+
+          const childDirectories: string[] = [];
+          for (const entry of entries) {
+            if (this.missingPhotoRecordsScanCancelled) break;
+            entriesProcessed++;
+            if (entriesProcessed % 1000 === 0) {
+              console.info('[Exif] Database consistency scan progress:', {
+                root, entriesProcessed, filesFound: totalFilesEnumerated, nativeDirectories, fallbackDirectories, errors: result.errors
+              });
+              await yieldToEventLoop();
+            }
+            const name = entry.name;
+            if (nativeEntries) {
+              const nativeEntry = entry as FastDirectoryEntry;
+              // Do not follow junctions, symbolic links or other Windows reparse points.
+              if ((nativeEntry.attributes & 0x400) !== 0) continue;
+              if (nativeEntry.isDirectory) {
+                if (!['.cache', '.thumbnails'].includes(name.toLowerCase())) {
+                  childDirectories.push(join(directory, name));
+                }
+                continue;
+              }
+              if (!Number.isSafeInteger(nativeEntry.length) || nativeEntry.length < 0
+                || !Number.isFinite(nativeEntry.mtimeMs) || nativeEntry.mtimeMs < 0) {
+                rootErrors++;
+                result.errors++;
+                continue;
+              }
+              const filePath = join(directory, name);
+              files.push({
+                path: filePath,
+                size: nativeEntry.length,
+                modifiedAt: nativeEntry.mtimeMs
+              });
+              totalFilesEnumerated++;
+              if (totalFilesEnumerated % 1000 === 0) {
+                sendScanProgress('files', totalFilesEnumerated, filePath, root);
+                await yieldToEventLoop();
+              }
+              continue;
+            }
+
+            const dirent = entry as import('node:fs').Dirent;
+            if (dirent.isSymbolicLink()) continue;
+            if (dirent.isDirectory()) {
+              if (!['.cache', '.thumbnails'].includes(name.toLowerCase())) {
+                childDirectories.push(join(directory, name));
+              }
+              continue;
+            }
+            if (!dirent.isFile()) continue;
+            try {
+              const filePath = join(directory, name);
+              const metadata = await stat(filePath);
+              if (metadata.isFile()) {
+                files.push({ path: filePath, size: Number(metadata.size), modifiedAt: Number(metadata.mtimeMs) });
+                totalFilesEnumerated++;
+                if (totalFilesEnumerated % 1000 === 0) {
+                  sendScanProgress('files', totalFilesEnumerated, filePath, root);
+                  await yieldToEventLoop();
+                }
+              }
+            } catch (error) {
+              rootErrors++;
+              result.errors++;
+              console.warn('[Exif] Could not read file metadata:', join(directory, name), error);
+            }
+          }
+
+          if (recursive) {
+            for (const childDirectory of childDirectories) pendingDirectories.push(childDirectory);
+          }
+        }
+
+        if (this.missingPhotoRecordsScanCancelled) {
+          result.cancelled = true;
+          break; // Do not reconcile a root from an incomplete filesystem snapshot.
+        }
+        result.scannedFiles += files.length;
+        const supportedImageCount = files.reduce((count, file) => count + (imageExtensions.has(extname(file.path).slice(1).toLowerCase()) ? 1 : 0), 0);
+        result.imageFiles += supportedImageCount;
+        result.unsupportedFiles += files.length - supportedImageCount;
+        // Never delete database rows based on a partial scan. An inaccessible subfolder
+        // makes the root snapshot incomplete, so leave that root's database untouched.
+        if (rootErrors > 0) {
+          console.warn('[Exif] Skipping database reconciliation for an incomplete root:', {
+            root, files: files.length, errors: rootErrors
+          });
+          continue;
+        }
+
+        const sync = await cacheManager.synchronizePhotoRecordsFromDisk(
+          undefined as never, root, files, recursive, dryRun
+        );
+        result.missingRecords += sync.added;
+        result.alreadyInDatabase += sync.unchanged + sync.updated;
+        result.updatedRecords += sync.updated;
+        result.removedRecords += sync.removed;
+        if (!dryRun) result.createdRecords += sync.added;
+
+        const filesByPath = new Map(files.map(file => [file.path.toLocaleLowerCase(), file]));
+        sendScanProgress('metadata', result.metadataRecordsChecked, sync.metadataPaths[0] ?? null, root);
+        for (const path of sync.metadataPaths) {
+          if (this.missingPhotoRecordsScanCancelled) {
+            result.cancelled = true;
+            break;
+          }
+          const file = filesByPath.get(path.toLocaleLowerCase());
+          if (!file) continue;
+          const extension = extname(path).slice(1).toLowerCase();
+          result.metadataRecordsChecked++;
+          if (result.metadataRecordsChecked % 1000 === 0) {
+            sendScanProgress('metadata', result.metadataRecordsChecked, path, root);
+            await yieldToEventLoop();
+          }
+
+          try {
+            const beforeRead = await stat(path);
+            if (!beforeRead.isFile() || beforeRead.size !== file.size
+              || Math.abs(beforeRead.mtimeMs - file.modifiedAt) > 0.01) {
+              result.fileChangedSkipped++;
+              continue;
+            }
+            if (!metadataReadableExtensions.has(extension)) {
+              const afterRead = await stat(path);
+              if (!afterRead.isFile() || afterRead.size !== file.size
+                || Math.abs(afterRead.mtimeMs - file.modifiedAt) > 0.01) {
+                result.fileChangedSkipped++;
+                continue;
+              }
+              if (!dryRun) await cacheManager.markPhotoMetadataChecked(undefined as never, path);
+              continue;
+            }
+
+            const gps = await this.readPhotoMetadata(path, true);
+            const afterRead = await stat(path);
+            if (!afterRead.isFile() || afterRead.size !== file.size
+              || Math.abs(afterRead.mtimeMs - file.modifiedAt) > 0.01) {
+              result.fileChangedSkipped++;
+              continue;
+            }
+
+            if (gps.latitude !== null && gps.longitude !== null) result.gpsFound++;
+            else result.withoutGps++;
+            if (gps.width === null || gps.width <= 0 || gps.height === null || gps.height <= 0) result.metadataMissing.dimensions++;
+            const missingMetadataKeys: Array<keyof typeof gps.metadataPresence> = [
+              'exifGpsCoordinates', 'xmpGpsCoordinates', 'exifGpsAltitude', 'xmpGpsAltitude',
+              'exifGpsDateTime', 'xmpGpsDateTime', 'exifGpsDirection', 'xmpGpsDirection', 'captureDateTime'
+            ];
+            for (const key of missingMetadataKeys) if (!gps.metadataPresence[key]) result.metadataMissing[key]++;
+
+            if (!dryRun && gps.gpsMetadataRead) {
+              await cacheManager.updatePhotoMetadata(path, null, gps);
+              if (gps.width !== null && gps.width > 0 && gps.height !== null && gps.height > 0) {
+                await cacheManager.updatePhotoDimensions(undefined as never, path, Math.round(gps.width), Math.round(gps.height));
+                result.dimensionsFound++;
+              }
+              result.metadataRecordsUpdated++;
+            } else if (dryRun && gps.width !== null && gps.width > 0 && gps.height !== null && gps.height > 0) {
+              result.dimensionsFound++;
+            }
+          } catch (error) {
+            result.errors++;
+            console.warn('[Exif] Could not refresh photo metadata:', path, error);
+          }
+        }
+      }
+
+      result.cancelled ||= this.missingPhotoRecordsScanCancelled;
+      sendScanProgress('metadata', result.metadataRecordsChecked, null, roots[roots.length - 1]);
+      console.info('[Exif] Database consistency scan complete:', {
+        ...result, nativeDirectories, fallbackDirectories
+      });
+      return { success: true, data: result };
+    } catch (error) {
+      return { success: false, errorMessage: error instanceof Error ? error.message : String(error) };
+    } finally {
+      this.missingPhotoRecordsScanInProgress = false;
+      this.missingPhotoRecordsScanCancelled = false;
+    }
+  };
+
+  @IpcHandler({ name: 'Exif.writeGpsPosition' })
+  readonly writeGpsPosition = async (
+    _: IpcMainInvokeEvent, path: string, latitude: number, longitude: number
+  ): Promise<ApiResponse<undefined>> => {
+    try {
+      if (!path || !Number.isFinite(latitude) || latitude < -90 || latitude > 90
+        || !Number.isFinite(longitude) || longitude < -180 || longitude > 180) {
+        throw new Error('A valid image path and GPS coordinate pair are required.');
+      }
+      await this.exifTool.write(path, {
+        GPSLatitude: Math.abs(latitude),
+        GPSLatitudeRef: latitude < 0 ? 'South' : 'North',
+        GPSLongitude: Math.abs(longitude),
+        GPSLongitudeRef: longitude < 0 ? 'West' : 'East',
+        GPSProcessingMethod: 'LumaScope manual correction'
+      });
+
+      // Verify the provenance marker from the file before reporting a successful correction.
+      const gps = await this.readPhotoMetadata(path, true);
+      if (!gps.gpsManuallyCorrected) {
+        throw new Error('The GPS position was written, but the EXIF manual-correction marker could not be verified.');
+      }
+
+      // Keep the Browse tab's database-backed GPS data in sync immediately.
+      // A successful manual correction requires both the file marker and DB flag.
+      const injector = Injector.getInstance();
+      const cacheManager = injector.inject('CacheManager');
+      const existingRecord = await cacheManager.getPhotoDatabaseRecord(undefined as never, path);
+      await cacheManager.updatePhotoMetadata(path, Number(existingRecord?.is_hdr) === 1, gps);
+
+      return { success: true, data: undefined };
+    } catch (error) {
+      return { success: false, errorMessage: error instanceof Error ? error.message : String(error) };
+    }
+  };
+
+  @IpcHandler({ name: 'Exif.removeGpsMetadata' })
+  readonly removeGpsMetadata = async (_: IpcMainInvokeEvent, path: string): Promise<ApiResponse<undefined>> => {
+    try {
+      if (typeof path !== 'string' || !path.trim()) throw new Error('A valid image path is required.');
+      await this.exifTool.write(path, {
+        GPSLatitude: null, GPSLatitudeRef: null, GPSLongitude: null, GPSLongitudeRef: null,
+        GPSAltitude: null, GPSAltitudeRef: null, GPSDateStamp: null, GPSTimeStamp: null,
+        GPSImgDirection: null, GPSImgDirectionRef: null, GPSProcessingMethod: null
+      }, [
+        '-XMP:GPSLatitude=', '-XMP:GPSLongitude=', '-XMP:GPSAltitude=',
+        '-XMP:GPSImgDirection=', '-XMP:GPSDateTime='
+      ]);
+
+      const gps = await this.readPhotoMetadata(path, true);
+      if (gps.latitude !== null || gps.longitude !== null) {
+        throw new Error('GPS coordinates remain in the image file; the database was not changed.');
+      }
+
+      const injector = Injector.getInstance();
+      const cacheManager = injector.inject('CacheManager');
+      const existingRecord = await cacheManager.getPhotoDatabaseRecord(undefined as never, path);
+      await cacheManager.updatePhotoMetadata(path, Number(existingRecord?.is_hdr) === 1, gps);
+      return { success: true, data: undefined };
+    } catch (error) {
+      return { success: false, errorMessage: error instanceof Error ? error.message : String(error) };
+    }
+  };
+
+  @IpcHandler({ name: 'Exif.cancelFixFolderLocations' })
+  readonly cancelFixFolderLocations = (_event: IpcMainInvokeEvent, operationId: string): void => {
+    if (typeof operationId === 'string' && operationId) this.cancelledLocationFixes.add(operationId);
+  };
+
+  @IpcHandler({ name: 'Exif.fixFolderLocations' })
+  readonly fixFolderLocations = async (
+    event: IpcMainInvokeEvent, folder: string, checkOnly: boolean, maxDifferenceSeconds = 120, operationId = '', requestedDatabaseKeys: string[] = []
+  ): Promise<ApiResponse<FixPhotoLocationsResult>> => {
+    if (operationId) this.cancelledLocationFixes.delete(operationId);
+    try {
+      if (!folder || typeof folder !== 'string') throw new Error('Select a valid photo folder first.');
+      if (!Number.isFinite(maxDifferenceSeconds) || maxDifferenceSeconds < 0 || maxDifferenceSeconds > 86_400) {
+        throw new Error('Maximum time difference must be between 0 and 1440 minutes.');
+      }
+      const startedAt = Date.now();
+      const root = resolve(folder);
+      const rootInfo = await stat(root);
+      if (!rootInfo.isDirectory()) throw new Error('The selected path is not a folder.');
+      const imageExtensions = new Set([
+        '.jpg', '.jpeg', '.tif', '.tiff', '.heic', '.heif', '.png', '.webp',
+        '.dng', '.cr2', '.cr3', '.nef', '.arw', '.orf', '.rw2', '.raf', '.raw'
+      ]);
+      const candidates: string[] = [];
+      let totalFilesProcessed = 0;
+      let totalFoldersProcessed = 0;
+      const pending = [root];
+      while (pending.length) {
+        const directory = pending.pop()!;
+        totalFoldersProcessed++;
+        let entries;
+        try { entries = await readdir(directory, { withFileTypes: true }); }
+        catch { continue; }
+        for (const entry of entries) {
+          if (entry.isSymbolicLink()) continue;
+          const path = join(directory, entry.name);
+          if (entry.isDirectory()) {
+            if (!['.cache', '$RECYCLE.BIN', 'System Volume Information', 'node_modules', '.git'].includes(entry.name)) pending.push(path);
+          } else if (entry.isFile()) {
+            totalFilesProcessed++;
+            if (imageExtensions.has(extname(entry.name).toLowerCase())) candidates.push(path);
+          }
+        }
+      }
+
+      const result: FixPhotoLocationsResult = {
+        rootFolder: root,
+        totalFilesProcessed,
+        totalFoldersProcessed,
+        elapsedMilliseconds: 0,
+        scanned: 0, withGps: 0, withoutGps: 0, matched: 0, updated: 0, unmatched: 0,
+        ignoredTooFar: 0, minDeviationSeconds: null, meanDeviationSeconds: null, maxDeviationSeconds: null, errors: 0,
+        aborted: false,
+        gpxFromTimestamp: null, gpxToTimestamp: null,
+        photoFromTimestamp: null, photoToTimestamp: null,
+        databaseKeys: []
+      };
+      const deviations: number[] = [];
+      let lastProgressFolder = '';
+      const sendProgress = (currentPhotoPath?: string): void => {
+        const currentFolder = currentPhotoPath ? (relative(root, dirname(currentPhotoPath)) || '.') : '.';
+        lastProgressFolder = currentFolder;
+        try {
+          event.sender.send('Exif.fixFolderLocationsProgress', {
+            scanned: result.scanned, total: candidates.length,
+            withGps: result.withGps, withoutGps: result.withoutGps, matched: result.matched,
+            unmatched: result.unmatched, ignoredTooFar: result.ignoredTooFar,
+            updated: result.updated, errors: result.errors,
+            totalFilesProcessed: result.totalFilesProcessed, totalFoldersProcessed: result.totalFoldersProcessed,
+            minDeviationSeconds: deviations.length ? Math.min(...deviations) : null,
+            meanDeviationSeconds: deviations.length ? deviations.reduce((sum, value) => sum + value, 0) / deviations.length : null,
+            maxDeviationSeconds: deviations.length ? Math.max(...deviations) : null,
+            elapsedMilliseconds: Date.now() - startedAt,
+            rootFolder: root, currentFolder,
+            gpxFromTimestamp: result.gpxFromTimestamp, gpxToTimestamp: result.gpxToTimestamp,
+            photoFromTimestamp: result.photoFromTimestamp, photoToTimestamp: result.photoToTimestamp,
+            databaseKeys: result.databaseKeys
+          });
+        } catch { /* The requesting window may have closed. */ }
+      };
+      sendProgress();
+      const injector = Injector.getInstance();
+      const cacheManager = injector.inject('CacheManager');
+      const rootDrive = root.slice(0, 2).toUpperCase();
+      const databaseKeys = [...new Set([rootDrive, ...(Array.isArray(requestedDatabaseKeys) ? requestedDatabaseKeys : [])]
+        .filter(key => typeof key === 'string' && /^[a-z]:$/i.test(key))
+        .map(key => key.toUpperCase()))].sort((a, b) => a.localeCompare(b));
+      const gpxDatabaseStats = await Promise.all(databaseKeys.map(async databaseKey => ({
+        databaseKey,
+        stats: await cacheManager.getGpxDatabaseStats(undefined as never, databaseKey)
+      })));
+      result.databaseKeys = databaseKeys;
+      const gpxDatabaseRanges = await Promise.all(databaseKeys.map(databaseKey =>
+        cacheManager.getGpxDatabaseTimeRange(undefined as never, databaseKey)
+      ));
+      const gpxTimestamps = gpxDatabaseRanges.flatMap(range =>
+        [range.from, range.to].filter((value): value is number => typeof value === 'number' && Number.isFinite(value))
+      );
+      result.gpxFromTimestamp = gpxTimestamps.length ? Math.min(...gpxTimestamps) : null;
+      result.gpxToTimestamp = gpxTimestamps.length ? Math.max(...gpxTimestamps) : null;
+      const hasTimestampedGpxData = gpxDatabaseStats.some(({ stats }) =>
+        stats.files > 0 && stats.segments > 0 && stats.points > 0 && stats.timestampedPoints > 0
+      );
+      if (!hasTimestampedGpxData) {
+        console.info('[Exif] No timestamped GPX track points found; GPS Auto Fix will still use cached geotagged images as reference positions.');
+      }
+      sendProgress();
+      try {
+        await cacheManager.resetGpsAutoFixDebug([
+          `GPS Auto Fix debug started: ${formatOsDateTime(new Date())}`,
+          `Folder: ${root}`,
+          `Check only: ${checkOnly}`,
+          `Maximum time difference: ${maxDifferenceSeconds} seconds`,
+          `Timezone: ${Intl.DateTimeFormat().resolvedOptions().timeZone}`,
+          `Local UTC offset now: ${new Date().getTimezoneOffset()} minutes`,
+          `Photo candidates: ${candidates.length}`,
+          ''
+        ].join('\n'));
+      } catch (logError) {
+        console.warn('[Exif] Could not initialize GPS Auto Fix debug log:', logError);
+      }
+      const writeGpsDebug = async (label: string, details: unknown): Promise<void> => {
+        try {
+          await cacheManager.appendGpsAutoFixDebug(`[${formatOsDateTime(new Date())}] ${label} ${JSON.stringify(details)}`);
+        } catch (logError) {
+          console.warn('[Exif] Could not write GPS Auto Fix debug log:', logError);
+        }
+      };
+      for (const path of candidates) {
+        if (operationId && this.cancelledLocationFixes.has(operationId)) {
+          result.aborted = true;
+          break;
+        }
+        result.scanned++;
+        try {
+          const metadata = await this.readPhotoMetadata(path);
+          if (!checkOnly) {
+            // The image file is the authoritative GPS source. Always synchronize
+            // the database so removed file coordinates clear stale GPS metadata.
+            await cacheManager.registerPhotoFile(path);
+            const existingRecord = await cacheManager.getPhotoDatabaseRecord(undefined as never, path);
+            await cacheManager.updatePhotoMetadata(path, Number(existingRecord?.is_hdr) === 1, metadata);
+          }
+          // Prefer camera-generated filename timestamps over filesystem dates:
+          // Android/ADB copies can replace Created/Modified times with copy time.
+          // Filesystem last-modified remains the final fallback.
+          let photoTimestamp = metadata.gpsTimestamp;
+          let photoTimestampSource = metadata.gpsTimestampCandidates.find(candidate => candidate.timestamp === metadata.gpsTimestamp)?.tag ?? null;
+          let filesystemModifiedAt: string | null = null;
+          if (photoTimestamp === null) {
+            const fileInfo = await stat(path);
+            if (Number.isFinite(fileInfo.mtimeMs) && fileInfo.mtimeMs > 0) {
+              photoTimestamp = Math.floor(fileInfo.mtimeMs / 1000);
+              photoTimestampSource = 'Filesystem:LastModified';
+              filesystemModifiedAt = fileInfo.mtime.toISOString();
+            }
+          }
+          if (photoTimestamp !== null && Number.isFinite(photoTimestamp)) {
+            const timestampMs = photoTimestamp * 1000;
+            result.photoFromTimestamp = result.photoFromTimestamp === null
+              ? timestampMs : Math.min(result.photoFromTimestamp, timestampMs);
+            result.photoToTimestamp = result.photoToTimestamp === null
+              ? timestampMs : Math.max(result.photoToTimestamp, timestampMs);
+          }
+          // Keep the selected capture timestamp in SQLite even when the photo
+          // already has coordinates or no GPX match is found. Check-only runs
+          // remain read-only.
+          if (!checkOnly && photoTimestamp !== null) {
+            await cacheManager.updatePhotoGpsTimestamp(path, photoTimestamp);
+          }
+          if (metadata.latitude !== null && metadata.longitude !== null) {
+            result.withGps++;
+            continue;
+          }
+          result.withoutGps++;
+          if (photoTimestamp === null) {
+            const missingTimestampDetails = {
+              photo: path,
+              selectedExifTag: photoTimestampSource,
+              allExifTimestampCandidates: metadata.gpsTimestampCandidates,
+              filesystemModifiedAt,
+              timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+              localNow: formatOsDateTime(new Date()),
+              utcNow: new Date().toISOString()
+            };
+            console.info('[Exif GPX time debug] Photo has no usable EXIF or filesystem timestamp:', missingTimestampDetails);
+            await writeGpsDebug('No timestamp: ' + basename(path), { source: photoTimestampSource || '—' });
+            result.unmatched++;
+            continue;
+          }
+          const photoTimestampDetails = {
+            photo: path,
+            timestampSeconds: photoTimestamp,
+            timestampUtc: new Date(photoTimestamp * 1000).toISOString(),
+            timestampLocal: formatOsDateTime(new Date(photoTimestamp * 1000)),
+            selectedExifTag: photoTimestampSource,
+            filesystemModifiedAt,
+            allExifTimestampCandidates: metadata.gpsTimestampCandidates,
+            timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+            localOffsetMinutes: new Date(photoTimestamp * 1000).getTimezoneOffset(),
+            maxDifferenceSeconds
+          };
+          console.info('[Exif GPX time debug] Photo timestamp:', photoTimestampDetails);
+          await writeGpsDebug('Photo: ' + basename(path), { time: photoTimestampDetails.timestampLocal, source: photoTimestampSource || '—' });
+          let position: { latitude: number; longitude: number; deviationSeconds: number; source: string } | null = null;
+          for (const databaseKey of databaseKeys) {
+            const [trackCandidate, imageCandidate] = await Promise.all([
+              cacheManager.getInterpolatedGpxPosition(undefined as never, root, photoTimestamp * 1000, maxDifferenceSeconds, databaseKey),
+              cacheManager.getInterpolatedPhotoGpsPosition(undefined as never, path, photoTimestamp * 1000, databaseKey)
+            ]);
+            if (trackCandidate && (!position || trackCandidate.deviationSeconds < position.deviationSeconds)) {
+              position = { ...trackCandidate, source: `GPX track points (${databaseKey})` };
+            }
+            if (imageCandidate && (!position || imageCandidate.deviationSeconds < position.deviationSeconds)) {
+              position = { ...imageCandidate, source: `geotagged images (${databaseKey})` };
+            }
+          }
+          await writeGpsDebug('Reference comparison: ' + basename(path), {
+            selectedSource: position?.source ?? 'none',
+            selectedDeviationSeconds: position?.deviationSeconds ?? null,
+            searchedDatabaseKeys: databaseKeys,
+            sources: ['GPX track points', 'cached image GPS positions']
+          });
+          if (!position) {
+            result.unmatched++;
+            continue;
+          }
+          deviations.push(position.deviationSeconds);
+          if (position.deviationSeconds > maxDifferenceSeconds) {
+            result.ignoredTooFar++;
+            continue;
+          }
+          result.matched++;
+          if (checkOnly) continue;
+
+          await this.exifTool.write(path, {
+            GPSLatitude: Math.abs(position.latitude),
+            GPSLatitudeRef: position.latitude < 0 ? 'South' : 'North',
+            GPSLongitude: Math.abs(position.longitude),
+            GPSLongitudeRef: position.longitude < 0 ? 'West' : 'East'
+          });
+          const existingRecord = await cacheManager.getPhotoDatabaseRecord(undefined as never, path);
+          const updatedMetadata = await this.readPhotoMetadata(path);
+          await cacheManager.updatePhotoMetadata(path, Number(existingRecord?.is_hdr) === 1, updatedMetadata);
+          result.updated++;
+        } catch (error) {
+          result.errors++;
+          console.warn('[Exif] Automatic GPS correction failed:', path, error);
+          await writeGpsDebug('Photo processing error:', {
+            photo: path,
+            error: error instanceof Error ? { name: error.name, message: error.message, stack: error.stack } : String(error)
+          });
+        } finally {
+          const currentFolder = relative(root, dirname(path)) || '.';
+          sendProgress(path);
+          if (result.scanned % 25 === 0) await new Promise<void>(resolveYield => setImmediate(resolveYield));
+        }
+      }
+      result.elapsedMilliseconds = Date.now() - startedAt;
+      await writeGpsDebug('GPS Auto Fix summary:', result);
+      if (operationId) this.cancelledLocationFixes.delete(operationId);
+      if (deviations.length) {
+        result.minDeviationSeconds = Math.min(...deviations);
+        result.meanDeviationSeconds = deviations.reduce((sum, value) => sum + value, 0) / deviations.length;
+        result.maxDeviationSeconds = Math.max(...deviations);
+      }
+      sendProgress(result.scanned ? candidates[result.scanned - 1] : undefined);
+      return { success: true, data: result };
+    } catch (error) {
+      if (operationId) this.cancelledLocationFixes.delete(operationId);
+      return { success: false, errorMessage: error instanceof Error ? error.message : String(error) };
+    }
+  };
+
+  private readonly hasUltraHdrGainMap = async (path: string): Promise<boolean> => {
+    const file = await open(path, 'r');
+
+    try {
+      // Gain-map metadata can occur after the first MiB, for example in the
+      // embedded secondary JPEG. Scan the complete file in chunks instead.
+      const buffer = Buffer.alloc(64 * 1024);
+      const markerPattern = /hdrgm|gainmap|mincontentboost|maxcontentboost|ultrahdr/i;
+      const overlapLength = 32;
+      let position = 0;
+      let overlap = '';
+
+      while (true) {
+        const { bytesRead } = await file.read(buffer, 0, buffer.length, position);
+        if (bytesRead === 0) {
+          return false;
+        }
+
+        const text = overlap + buffer.subarray(0, bytesRead).toString('latin1');
+        if (markerPattern.test(text)) {
+          return true;
+        }
+
+        overlap = text.slice(-overlapLength);
+        position += bytesRead;
+      }
+    } finally {
+      await file.close();
+    }
+  };
+
+  readonly readPhotoMetadata = async (path: string, throwOnError = false): Promise<{
     latitude: number | null;
     longitude: number | null;
     altitudeM: number | null;
     gpsTimestamp: number | null;
+    gpsTimestampCandidates: Array<{ tag: string; raw: string; timestamp: number | null }>;
     directionDeg: number | null;
     coordinateSourceId: number | null;
     gpsManuallyCorrected: boolean;
     gpsMetadataRead: boolean;
-  }) => Promise<void>;
-  readonly getOsmAndTileCacheSummary: () => Promise<{ path: string; entries: number; bytes: number; available: boolean }>;
-  readonly importGpxFolder: () => Promise<{ folder: string | null; files: number; segments: number; points: number; imported: number; unchanged: number; duplicates: number; errors: number; cancelled: boolean }>;
-  readonly importGpxFiles: (filePaths: string[]) => Promise<{ files: number; imported: number; unchanged: number; duplicates: number; errors: number }>;
-  readonly exportGpxFileFromDatabase: (sourcePath: string, databaseKey?: string) => Promise<{ cancelled: boolean; path: string | null; points: number; elevationPoints: number }>;
-  readonly exportGpxTrackFromMemory: (trackName: string, segments: Array<Array<{ latitude: number; longitude: number; elevation: number | null; timestamp: string | null }>>) => Promise<{ cancelled: boolean; path: string | null; points: number; elevationPoints: number }>;
-  readonly getGpxDatabaseStats: (databaseKey?: string) => Promise<{ files: number; segments: number; points: number; timestampedPoints: number }>;
-  readonly clearAllGpxDatabaseEntries: () => Promise<{ databases: number; files: number; segments: number; points: number }>;
-  readonly deleteGpxDatabaseEntriesForFile: (sourcePath: string, databaseKey?: string) => Promise<{ deleted: boolean; files: number; segments: number; points: number }>;
-  readonly getGpxDatabaseTimeRange: (databaseKey?: string) => Promise<{ from: number | null; to: number | null }>;
-  readonly getLatestGpxElevationProfile: (sourcePath?: string) => Promise<GpxElevationProfile | null>;
-  readonly getGpxFilesInBounds: (bounds: { west: number; south: number; east: number; north: number }, databaseKey?: string) => Promise<Array<{ id: number; path: string; name: string; sizeBytes: number; lastModified: number; matchingPoints: number; segments: Array<Array<{ latitude: number; longitude: number; timestamp: number | null; inViewport: boolean }>> }>>;
-  readonly getInterpolatedGpxPosition: (folder: string, timestampMs: number, maxDifferenceSeconds?: number, databaseKey?: string) => Promise<{ latitude: number; longitude: number; deviationSeconds: number } | null>;
-  readonly getInterpolatedPhotoGpsPosition: (sourceName: string, timestampMs: number, databaseKey: string) => Promise<{ latitude: number; longitude: number; deviationSeconds: number } | null>;
-  readonly clearOsmAndTileCache: () => Promise<CacheClearResult>;
-  readonly clear: (directory?: string, recursive?: boolean, operationId?: string) => Promise<CacheClearResult>;
-  readonly clearFullSize: (directory?: string, recursive?: boolean, operationId?: string) => Promise<CacheClearResult>;
-  readonly clearThumbnails: (directory?: string, recursive?: boolean, operationId?: string) => Promise<CacheClearResult>;
-  readonly cancelClear: (operationId: string) => Promise<boolean>;
-  readonly deleteImage: (sourceName: string) => Promise<CacheClearResult>;
-  readonly cacheSize: () => Promise<number>;
-  readonly getCacheSummary: (databaseKey?: string) => Promise<CacheSummary>;
-  readonly verifyCacheSummary: (databaseKey?: string) => Promise<CacheSummary>;
-  readonly resolveMissingLocationNames: (directory: string, recursive?: boolean) => Promise<ResolveLocationNamesResult>;
-  readonly cancelResolveMissingLocationNames: () => Promise<boolean>;
-  readonly pauseBackgroundReverseGeocoding: () => Promise<boolean>;
-  readonly resumeBackgroundReverseGeocoding: () => Promise<boolean>;
-  readonly abortBackgroundReverseGeocoding: () => Promise<boolean>;
-  readonly getBackgroundReverseGeocodingStatus: (directory?: string) => Promise<BackgroundReverseGeocodingStatus>;
-  readonly onBackgroundReverseGeocodingStatusChanged: (callback: () => void) => () => void;
-  readonly onDirectoryPhotoLocationsChanged: (callback: (directory: string) => void) => () => void;
-  readonly cacheInfo: (directory?: string, recursive?: boolean) => Promise<CacheInfo>;
-  readonly imageCachePath: (sourceName: string) => Promise<string | null>;
-  readonly getImageCacheStatuses: (sourceNames: string[], verifyCacheFiles?: boolean, sourceMetadata?: Array<{ path: string; size: number; modifiedAt: number }>) => Promise<CacheImageStatus[]>;
-  readonly getBuildLogPath: () => Promise<string>;
-  readonly resetBuildLog: () => Promise<void>;
-  readonly appendBuildLog: (line: string) => Promise<void>;
-  readonly registerGalleryFiles: (directory: string, files: FileInfo[]) => Promise<number>;
-  readonly scanGalleryDirectory: (directory: string, verifyCacheFiles?: boolean, notifyChanges?: boolean) => Promise<{ files: number; directories: string[]; removedStale: number; removedCacheFiles: number; removedCacheBytes: number; complete: boolean }>;
-  readonly notifyGalleryFilesChanged: (directory: string) => Promise<void>;
-  readonly removeGalleryFile: (sourceName: string) => Promise<boolean>;
-  readonly getGalleryFiles: (directory: string, recursive?: boolean, includeUnsupported?: boolean, sortBy?: SortType, sortDir?: SortDirection) => Promise<FileInfo[]>;
-  readonly getGalleryFilesPage: (directory: string, recursive?: boolean, includeUnsupported?: boolean, sortBy?: SortType, sortDir?: SortDirection, offset?: number, limit?: number, nameFilter?: string, sourceId?: string, deferCount?: boolean) => Promise<GalleryFilesPage>;
-  readonly getGalleryFileByPath: (directory: string, sourcePath: string, recursive?: boolean) => Promise<FileInfo | null>;
-  readonly getGalleryFileAtPosition: (directory: string, recursive?: boolean, includeUnsupported?: boolean, sortBy?: SortType, sortDir?: SortDirection, position?: number) => Promise<FileInfo | null>;
-  readonly getGalleryFilePosition: (directory: string, sourcePath: string, recursive?: boolean, includeUnsupported?: boolean, sortBy?: SortType, sortDir?: SortDirection) => Promise<number>;
-  readonly getGalleryUnsupportedSummary: (directory: string, recursive?: boolean) => Promise<{ count: number; suffixes: string[] }>;
-  readonly onGalleryFilesChanged: (callback: (directory: string) => void) => () => void;
-  readonly getGalleryCacheStats: (directory: string, recursive?: boolean, includeUnsupported?: boolean, nameFilter?: string, sourceId?: string) => Promise<CacheDirectoryStats>;
-  readonly getDirectoryCacheStats: (sourceNames: string[], verifyCacheFiles?: boolean, sourceId?: string) => Promise<CacheDirectoryStats>;
-  readonly reconcilePhotoRecords: (directory: string, sourceNames: string[], recursive?: boolean) => Promise<number>;
-  readonly reconcilePhotoRecordsFromDisk: (directory: string, recursive?: boolean) => Promise<number>;
-  readonly selectDatabaseForDirectory: (directory: string) => Promise<boolean>;
-  readonly getDirectoryPhotoLocations: (directory: string, recursive?: boolean, reconcile?: boolean) => Promise<PhotoLocation[]>;
-  readonly getPhotoLocationsInBounds: (bounds: { west: number; south: number; east: number; north: number }, databaseKey: string) => Promise<PhotoLocation[]>;
-  readonly checkPhotoDatabaseCoverage: (directory: string, recursive?: boolean) => Promise<{ total: number; missingCount: number }>;
-  readonly getPhotoDatabaseRecord: (sourceName: string) => Promise<PhotoDatabaseRecord | null>;
-  readonly getPhotoDimensions: (sourceName: string) => Promise<{ width: number | null; height: number | null } | null>;
-  readonly resolvePhotoLocation: (sourceName: string, latitude: number, longitude: number) => Promise<string | null>;
-}
-
-export interface GalleryFilesPage {
-  files: FileInfo[];
-  totalCount: number;
-  offset: number;
-  limit: number;
-}
-
-export interface PhotoLocation {
-  path: string;
-  fileName: string;
-  latitude: number | null;
-  longitude: number | null;
-  gpsTimestamp: number | null;
-  displayName: string | null;
-  fileSize?: number;
-  modifiedAt?: number;
-}
-
-export interface CacheClearResult {
-  entries: number;
-  bytes: number;
-  cancelled?: boolean;
-}
-
-export interface CacheDirectoryStats {
-  total: number;
-  thumbnails: number;
-  fullSizeConversions: number;
-  fullSizeConversionTotal: number;
-  gps: number;
-  hdr: number;
-  location: number;
-  thumbnailPaths: string[];
-  fullSizePaths: string[];
-}
-
-export interface CacheInfo extends CacheClearResult {
-  fullSize: CacheClearResult;
-  thumbnails: CacheClearResult;
-}
-
-export interface CacheEntryStatus {
-  status: 'valid' | 'missing' | 'stale';
-  path: string;
-  storageType: 'sidecar' | 'parallel';
-  sourceTag: string;
-}
-
-export interface CacheImageStatus {
-  sourceName: string;
-  thumbnail: CacheEntryStatus | null;
-  fullSize: CacheEntryStatus | null;
-  fullSizeRequired: boolean;
-  latitude: number | null;
-  longitude: number | null;
-  gpsTimestamp: number | null;
-  width: number | null;
-  height: number | null;
-  isHdr: boolean | null;
-  thumbnailDirect?: boolean;
-  verification?: {
-    sourceChecked: boolean;
-    thumbnailChecked: boolean;
-    fullSizeChecked: boolean;
-    invalidEntries: number;
-    redundantThumbnailRemoved?: boolean;
-  };
-}
-
-export interface DesktopLoupe {
-  readonly capture: () => Promise<{ width: number; height: number; x: number; y: number; contentX: number; contentY: number; windowWidth: number; windowHeight: number; scaleFactor: number }>;
-  readonly region: (x: number, y: number, width: number, height: number) => Promise<{
-    width: number; height: number; x: number; y: number;
-    regionWidth: number; regionHeight: number; centerX: number; centerY: number; data: Uint16Array;
-  } | null>;
-  readonly sample: (x: number, y: number, radius?: number) => Promise<{
-    width: number; height: number; x: number; y: number; radius: number;
-    regionWidth: number; regionHeight: number; centerX: number; centerY: number; data: Uint16Array;
-    center: { r: number; g: number; b: number; rHex: string; gHex: string; bHex: string; color: string };
-    pixels: Array<{ x: number; y: number; color: string }>;
-  } | null>;
-  readonly release: () => Promise<void>;
-  readonly onWindowGeometryChanged: (callback: () => void) => () => void;
-}
-
-export interface CaptureMonitor {
-  index: number;
-  name: string;
-  deviceName: string;
-  width: number;
-  height: number;
-  refreshRate: number;
-  /** Windows advanced-color mode for this monitor, when available. */
-  isHdr?: boolean;
-}
-
-export interface CaptureWindow {
-  title: string;
-  processName: string;
-  /** Stable executable path, when provided by the native window enumerator. */
-  executablePath?: string;
-  processId: number;
-  handle: number;
-  width: number;
-  height: number;
-  /** Zero-based position in the native Windows Z-order (0 is frontmost). */
-  zOrder: number;
-  /** Whether this window passes the current Top Window selection filters. */
-  isTopWindowCandidate: boolean;
-  monitorIndex?: number;
-  /** Win32 monitor device name (for example, \\.\DISPLAY1), when resolved. */
-  monitorDeviceName?: string;
-  /** Whether the window is currently minimized. */
-  isMinimized?: boolean;
-}
-
-export interface CaptureSources {
-  monitors: CaptureMonitor[];
-  windows: CaptureWindow[];
-  sourceErrors?: string[];
-}
-
-export type CaptureTarget =
-  | { kind: 'monitor'; index: number }
-  | { kind: 'window'; handle: number }
-  | { kind: 'top-window'; includeAppWindows?: boolean }
-  | { kind: 'rectangle' };
-
-export interface CaptureResult {
-  path: string;
-  width: number;
-  height: number;
-}
-
-export interface CapturePreview {
-  width: number;
-  height: number;
-  /** Packed RGBA16F/scRGB pixels from the native HDR capture. */
-  pixels: Uint16Array;
-  /** Browser-decodable Ultra HDR JPEG used as the SDR readback reference. */
-  sdrImage?: Uint8Array;
-  /** Native source details for diagnosing Top Window selection. */
-  sourceDetails?: string;
-}
-
-export type CaptureFormat = 'exr' | 'jxr' | 'uhdr' | 'clipboard';
-
-export interface OfflineMapStatus { obfMetadataAvailable?:boolean; obfSectionCount?:number; obfSections?:Array<{name:string;minZoom:number;maxZoom:number;levels?:Array<{minZoom:number;maxZoom:number;bounds:string}>}>; obfIsBasemap?:boolean; obfMetadataError?:string; type?:'mbtiles'|'obf'|'mapsforge'; updateMatched?:boolean; id:string; available:boolean; enabled:boolean; filePath:string; fileName:string; fileSize:number; lastModified:number; name:string; format:string; minZoom:number; maxZoom:number; bounds:string|null; error:string|null; schema?:'shortbread'|'openmaptiles'; vectorLayers?:string[]; updateAvailable?:boolean|null; updateChecked?:boolean; updateDate?:string|null; updateSource?:string|null; }
-export interface OfflineMapImportResult { maps:OfflineMapStatus[]; errors:string[]; }
-export interface OfflineMapCatalogueFile { fileName:string; fileType:'obf'|'mbtiles'|'mapsforge'; dateMs:number|null; source:string; url:string; matched:boolean; }
-export interface OfflineMapUpdateCheckResult { maps:OfflineMapStatus[]; checkedAt:string; filesFound:number; matchedMaps:number; unmatchedMaps:number; catalogueFiles:OfflineMapCatalogueFile[]; sourceErrors:string[]; }
-export interface ResourcePackageEntry { type:'valhalla'|'osmand-resources'|'mapsforge-theme'; fileName:string; path:string; sourcePath:string; fileSize:number; }
-export interface ResourcePackageScanResult { rootPath:string; obfFiles:string[]; mbtilesFiles:string[]; mapsforgeFiles:string[]; hillshadeFiles:string[]; valhallaConfigs:string[]; osmAndResourcesPath:string|null; mapsforgeThemeFolder:string|null; resourceEntries:ResourcePackageEntry[]; errors:string[]; }
-export interface DesktopOfflineMap {
- readonly chooseFile:()=>Promise<OfflineMapImportResult>;
- readonly importFiles:(paths:string[])=>Promise<OfflineMapImportResult>;
- readonly reconcileFiles:(paths:string[])=>Promise<OfflineMapImportResult>;
- readonly scanResourcePackage:(rootPath:string)=>Promise<ResourcePackageScanResult>;
- readonly getMaps:()=>Promise<OfflineMapStatus[]>;
- readonly checkFiles:()=>Promise<OfflineMapStatus[]>;
- readonly checkForUpdates:()=>Promise<OfflineMapUpdateCheckResult>;
- readonly removeFile:(id:string)=>Promise<OfflineMapStatus[]>;
- readonly setEnabled:(id:string,enabled:boolean)=>Promise<OfflineMapStatus[]>;
- readonly setEnabledBatch:(updates:Array<{id:string;enabled:boolean}>)=>Promise<OfflineMapStatus[]>;
- readonly setAllEnabled:(enabled:boolean)=>Promise<OfflineMapStatus[]>;
- readonly getStatus:()=>Promise<OfflineMapStatus>;
- readonly selectForCoordinates:(latitude:number,longitude:number)=>Promise<OfflineMapStatus|null>;
-}
-
-export interface DesktopMapWindow {
-  readonly getZoom: () => Promise<number>;
-  readonly setZoom: (zoom: number) => Promise<void>;
-  readonly open: (latitude: number | null, longitude: number | null, bearing?: number, imagePath?: string | null, folderPath?: string | null, recursive?: boolean, focusWindow?: boolean) => Promise<boolean>;
-  readonly getLocation: () => Promise<{ latitude: number | null; longitude: number | null; bearing: number | null; imagePath: string | null; folderPath: string | null; recursive: boolean }>;
-  readonly getImagePreview: (imagePath: string) => Promise<string | null>;
-  readonly close: () => Promise<void>;
-  readonly isOpen: () => Promise<boolean>;
-  readonly focus: () => Promise<boolean>;
-  readonly setAlwaysOnTop: (enabled: boolean) => Promise<boolean>;
-  readonly selectImage: (path: string) => Promise<boolean>;
-  readonly openHelpDocument: (fileName: string) => Promise<boolean>;
-  readonly onHelpDocument: (callback: (fileName: string) => void) => () => void;
-  readonly onImageSelected: (callback: (path: string) => void) => () => void;
-  readonly onStateChanged: (callback: (open: boolean) => void) => () => void;
-  readonly onLocationChanged: (callback: (location: { latitude: number | null; longitude: number | null; bearing?: number | null; imagePath?: string | null; folderPath?: string | null; recursive?: boolean }) => void) => () => void;
-}
-
-export interface DesktopMapOverlayWindow {
-  readonly open: (latitude: number | null, longitude: number | null, bearing?: number, imagePath?: string | null) => Promise<boolean>;
-  readonly close: () => Promise<void>;
-  readonly isOpen: () => Promise<boolean>;
-  readonly focus: () => Promise<boolean>;
-  readonly setAlwaysOnTop: (enabled: boolean) => Promise<boolean>;
-  readonly getBounds: () => Promise<{ x: number; y: number; width: number; height: number } | null>;
-  readonly setBounds: (bounds: { x: number; y: number; width: number; height: number }) => Promise<boolean>;
-  readonly onStateChanged: (callback: (open: boolean) => void) => () => void;
-}
-
-export interface DesktopCapturePreviewWindow {
-  readonly open: () => Promise<boolean>;
-  readonly close: () => Promise<void>;
-  readonly isOpen: () => Promise<boolean>;
-  readonly getFrame: () => Promise<CapturePreview | null>;
-  readonly onStateChanged: (callback: (open: boolean) => void) => () => void;
-  readonly onFrameChanged: (callback: (frame: CapturePreview) => void) => () => void;
-}
-
-export interface GlobalShortcutStatus {
-  id: 'top-window' | 'rectangle';
-  accelerator: string;
-  active: boolean;
-  error: string | null;
-}
-
-export interface DesktopCapture {
-  readonly listSources: () => Promise<CaptureSources>;
-  readonly chooseFolder: (initialPath?: string) => Promise<string | null>;
-  readonly preview: (target: CaptureTarget) => Promise<CapturePreview>;
-  readonly capture: (target: CaptureTarget, folder: string, format?: CaptureFormat, gammaCorrection?: number, encoderQuality?: number, previewFrame?: CapturePreview) => Promise<CaptureResult>;
-  readonly copyPreviewToClipboard: (pngData: Uint8Array, playFeedback?: boolean) => Promise<CaptureResult>;
-  readonly getGlobalShortcutStatus: () => Promise<GlobalShortcutStatus[]>;
-  readonly onGlobalShortcutStatusChanged: (callback: (statuses: GlobalShortcutStatus[]) => void) => () => void;
-  readonly onTopWindowClipboardHotkey: (callback: () => void) => () => void;
-  readonly onRectangleClipboardHotkey: (callback: () => void) => () => void;
-  readonly notifyPreviewRendererReady: () => void;
-}
-
-export interface DesktopHistogram {
-  readonly calculate: (path: string) => Promise<ApiResponse<ImageHistogram>>;
-}
-
-export interface OsmAndTileResult {
-  width: number;
-  height: number;
-  stride: number;
-  pixels: Uint8Array;
-  cacheHit: boolean;
-}
-
-export interface OsmAndRuntimeStatus {
-  helperPath: string;
-  helperAvailable: boolean;
-  obfPath: string;
-  obfPaths: string[];
-  obfAvailable: boolean;
-  resourcesPath: string;
-  resourcesAvailable: boolean;
-  stylePath: string;
-  styleAvailable: boolean;
-  cachePath: string;
-}
-
-export interface OsmAndRenderingStyle { fileName: string; label: string; selected: boolean; }
-
-export type ValhallaRouteProfile = 'driving-car' | 'cycling-regular' | 'foot-walking';
-
-export interface ValhallaRoutePoint {
-  latitude: number;
-  longitude: number;
-}
-
-export interface ValhallaRouteRequest {
-  points: ValhallaRoutePoint[];
-  profile: ValhallaRouteProfile;
-}
-
-export interface ValhallaRouteResult {
-  provider: 'offline-valhalla';
-  coordinates: ValhallaRoutePoint[];
-}
-
-export interface ValhallaAdminArea {
-  admin_level: number;
-  name: string;
-  name_en?: string;
-  iso_code?: string;
-}
-
-export interface ValhallaAdminLookupResult {
-  available: boolean;
-  admin_areas: ValhallaAdminArea[];
-}
-
-export interface ValhallaConfigEntry {
-  path: string;
-  name: string;
-  available: boolean;
-}
-
-export interface ValhallaRuntimeStatus {
-  helperPath: string;
-  helperAvailable: boolean;
-  configPath: string;
-  configAvailable: boolean;
-  configurations: ValhallaConfigEntry[];
-  running: boolean;
-}
-
-export interface DesktopValhalla {
-  readonly getRuntimeStatus: () => Promise<ValhallaRuntimeStatus>;
-  readonly addConfig: () => Promise<ValhallaRuntimeStatus>;
-  readonly addConfigsFromPaths: (paths: string[]) => Promise<ValhallaRuntimeStatus>;
-  readonly removeConfig: (configPath: string) => Promise<ValhallaRuntimeStatus>;
-  readonly setConfigPath: (configPath: string) => Promise<ValhallaRuntimeStatus>;
-  readonly route: (request: ValhallaRouteRequest) => Promise<ValhallaRouteResult>;
-  readonly lookupAdminAreas: (latitude: number, longitude: number) => Promise<ValhallaAdminLookupResult>;
-  readonly shutdown: () => Promise<void>;
-}
-
-export interface DesktopOsmAnd {
-  readonly getRuntimeStatus: () => Promise<OsmAndRuntimeStatus>;
-  readonly getRenderingStyles: () => Promise<OsmAndRenderingStyle[]>;
-  readonly setRenderingStyle: (fileName: string) => Promise<OsmAndRuntimeStatus>;
-  readonly setResourcesPath: (resourcesPath: string) => Promise<OsmAndRuntimeStatus>;
-  readonly renderTile: (z: number, x: number, y: number, forceRender?: boolean) => Promise<OsmAndTileResult>;
-  readonly setActiveObfMaps: (paths: string[]) => Promise<string[]>;
-  readonly cancelRendering: () => Promise<void>;
-  readonly shutdown: () => Promise<void>;
-}
-
-export interface OsmAndAtlasTileResult {
-  width: number;
-  height: number;
-  stride: number;
-  pixels: Uint8Array;
-  cacheHit: boolean;
-  queueWaitMs?: number;
-  diagnostics?: {
-    helperPath: string;
-    geometryEnabled: boolean;
-    nativeRender: boolean;
-    forceRender: boolean;
-    geometryMessages: string[];
-  };
-}
-
-export interface OsmAndObfMapRootLevelMetadata { minZoom: number; maxZoom: number; bounds: string; }
-export interface OsmAndObfMapSectionMetadata { name: string; minZoom: number; maxZoom: number; levels?: OsmAndObfMapRootLevelMetadata[]; }
-export interface OsmAndObfMetadata { filePath: string; metadataAvailable: boolean; sectionCount?: number; isBasemap?: boolean; sections?: OsmAndObfMapSectionMetadata[]; minZoom?: number; maxZoom?: number; bounds?: string | null; error?: string; }
-
-export interface OsmAndAtlasRuntimeStatus {
-  helperPath: string;
-  helperAvailable: boolean;
-  obfPath: string;
-  obfPaths: string[];
-  obfAvailable: boolean;
-  resourcesPath: string;
-  resourcesAvailable: boolean;
-  stylePath: string;
-  styleAvailable: boolean;
-}
-
-export interface OsmAndHillshadeDatabase { id: string; path: string; enabled: boolean; available: boolean; lastModified: number | null; sizeBytes: number | null; }
-
-export interface OsmAndAddressSearchResult {
-  display_name: string;
-  secondary_text: string;
-  longitude: number;
-  latitude: number;
-  source_kind: string;
-  match_kind: string;
-  category: string;
-  subcategory: string;
-}
-
-export interface OsmAndReverseGeocodeResult {
-  found: boolean;
-  latitude: number;
-  longitude: number;
-  building: string;
-  street: string;
-  place: string;
-  place_type: string;
-  postcode: string;
-  administrative_areas: Array<{ admin_level: number; name: string }>;
-  selection_comments: string[];
-  helper_version: string;
-  osmand_sdk_revision: string;
-  diagnostics: {
-      loaded_map_objects: number;
-      administrative_boundary_objects: number;
-      loaded_address_boundary_groups: number;
-      matching_address_boundary_groups: number;
-      matched_address_boundary_object_ids: number;
-      map_boundary_object_ids: string[];
-      address_boundary_object_ids: string[];
-      matched_boundary_object_ids: string[];
-      resolved_administrative_areas: number;
-      address_section_regions: Array<{ name: string; contains_point: boolean; bbox31: number[] }>;
-      boundary_search_area_available: boolean;
-      boundary_line_diagnostics_enabled: boolean;
-      boundary_line_counts: Array<{ admin_level: number; line_segments: number; unique_endpoints: number; dangling_endpoints: number; degree_two_endpoints: number; branch_or_duplicate_endpoints: number }>;
-      boundary_line_relation_groups: Array<{ admin_level: number; osm_id: string; is_relation: boolean; has_split_ids: boolean; name: string; line_segments: number; unique_endpoints: number; dangling_endpoints: number; degree_two_endpoints: number; branch_or_duplicate_endpoints: number }>;
-      boundary_line_relation_group_count: number;
-      target_boundary_line_relation_group_count: number;
-      target_boundary_line_relation_groups: Array<{ admin_level: number; osm_id: string; is_relation: boolean; has_split_ids: boolean; name: string; line_segments: number; unique_endpoints: number; dangling_endpoints: number; degree_two_endpoints: number; branch_or_duplicate_endpoints: number }>;
-      target_boundary_line_segments: Array<{ admin_level: number; osm_id: string; object_key: string; raw_id: string; is_relation: boolean; is_split: boolean; is_area: boolean; is_closed_figure: boolean; point_count: number; first: string; last: string; bbox: string; name: string }>;
-      boundary_geometry_points: number;
-      boundary_area_objects: number;
-      boundary_line_samples: Array<{ id: string; osm_id: string; admin_level: number; is_area: boolean; point_count: number; first: string; last: string; name: string }>;
+    width: number | null;
+    height: number | null;
+    metadataPresence: {
+      exifGpsCoordinates: boolean; xmpGpsCoordinates: boolean;
+      exifGpsAltitude: boolean; xmpGpsAltitude: boolean;
+      exifGpsDateTime: boolean; xmpGpsDateTime: boolean;
+      exifGpsDirection: boolean; xmpGpsDirection: boolean;
+      captureDateTime: boolean;
     };
-  distance_m: number | null;
-  source: string;
-}
+  }> => {
+    const empty = { latitude: null, longitude: null, altitudeM: null, gpsTimestamp: null, gpsTimestampCandidates: [], directionDeg: null, coordinateSourceId: null, gpsManuallyCorrected: false, gpsMetadataRead: false, width: null, height: null, metadataPresence: { exifGpsCoordinates: false, xmpGpsCoordinates: false, exifGpsAltitude: false, xmpGpsAltitude: false, exifGpsDateTime: false, xmpGpsDateTime: false, exifGpsDirection: false, xmpGpsDirection: false, captureDateTime: false } };
+    try {
+      const tags = await this.exifTool.read(path) as unknown as Record<string, unknown>;
+      const first = (...values: unknown[]) => values.find(value => value !== undefined && value !== null);
+      const numeric = (value: unknown): number | null => {
+        if (typeof value === 'number' && Number.isFinite(value)) return value;
+        if (typeof value === 'string' && value.trim() && Number.isFinite(Number(value))) return Number(value);
+        return null;
+      };
+      const exifLatitude = numeric(tags['GPSLatitude']);
+      const exifLongitude = numeric(tags['GPSLongitude']);
+      const xmpLatitude = numeric(tags['XMP:GPSLatitude']);
+      const xmpLongitude = numeric(tags['XMP:GPSLongitude']);
+      const coordinateSourceId = exifLatitude !== null && exifLongitude !== null ? 1
+        : xmpLatitude !== null && xmpLongitude !== null ? 2 : null;
+      const latitudeValue = exifLatitude ?? xmpLatitude;
+      const longitudeValue = exifLongitude ?? xmpLongitude;
+      const latitudeRef = String(first(tags['GPSLatitudeRef'], tags['XMP:GPSLatitudeRef']) ?? '').toUpperCase();
+      const longitudeRef = String(first(tags['GPSLongitudeRef'], tags['XMP:GPSLongitudeRef']) ?? '').toUpperCase();
+      const latitude = latitudeValue === null ? null
+        : latitudeRef === 'S' ? -Math.abs(latitudeValue) : latitudeRef === 'N' ? Math.abs(latitudeValue) : latitudeValue;
+      const longitude = longitudeValue === null ? null
+        : longitudeRef === 'W' ? -Math.abs(longitudeValue) : longitudeRef === 'E' ? Math.abs(longitudeValue) : longitudeValue;
+      const altitudeValue = numeric(first(tags['GPSAltitude'], tags['XMP:GPSAltitude']));
+      const altitudeRef = String(first(tags['GPSAltitudeRef'], tags['XMP:GPSAltitudeRef']) ?? '').toLowerCase();
+      const altitudeM = altitudeValue === null ? null
+        : altitudeRef === '1' || altitudeRef.includes('below') ? -Math.abs(altitudeValue)
+          : altitudeRef === '0' || altitudeRef.includes('above') ? Math.abs(altitudeValue) : altitudeValue;
+      const toTimestamp = (value: unknown, assumeUtc = false): number | null => {
+        if (value instanceof Date) {
+          return Number.isFinite(value.getTime()) ? Math.floor(value.getTime() / 1000) : null;
+        }
 
-export interface DesktopOsmAndAtlas {
-  readonly getObfMetadata: (paths: string[]) => Promise<OsmAndObfMetadata[]>;
-  readonly searchAddresses: (paths: string[], query: string, limit?: number) => Promise<OsmAndAddressSearchResult[]>;
-  readonly reverseGeocode: (latitude: number, longitude: number, locale?: string) => Promise<OsmAndReverseGeocodeResult>;
-  readonly getHillshadeDatabases: () => Promise<OsmAndHillshadeDatabase[]>;
-  readonly addHillshadeDatabases: () => Promise<OsmAndHillshadeDatabase[]>;
-  readonly addHillshadeDatabasePaths: (paths: string[]) => Promise<OsmAndHillshadeDatabase[]>;
-  readonly reconcileHillshadeDatabasePaths: (paths: string[]) => Promise<OsmAndHillshadeDatabase[]>;
-  readonly setHillshadeDatabaseEnabled: (id: string, enabled: boolean) => Promise<OsmAndHillshadeDatabase[]>;
-  readonly removeHillshadeDatabase: (id: string) => Promise<OsmAndHillshadeDatabase[]>;
-  readonly renderHillshadeTile: (databasePath: string, z: number, x: number, y: number, scale?: number) => Promise<Uint8Array>;
-  readonly getRuntimeStatus: () => Promise<OsmAndAtlasRuntimeStatus>;
-  readonly getRenderingStyles: () => Promise<OsmAndRenderingStyle[]>;
-  readonly setRenderingStyle: (fileName: string) => Promise<OsmAndAtlasRuntimeStatus>;
-  readonly setResourcesPath: (resourcesPath: string) => Promise<OsmAndAtlasRuntimeStatus>;
-  readonly renderTile: (z: number, x: number, y: number, displayScale?: number, forceRender?: boolean) => Promise<OsmAndAtlasTileResult>;
-  readonly renderLargeTile: (z: number, x: number, y: number, displayScale?: number, forceRender?: boolean) => Promise<OsmAndAtlasTileResult>;
-  readonly renderLabelsTile: (z: number, x: number, y: number, displayScale?: number, forceRender?: boolean) => Promise<OsmAndAtlasTileResult>;
-  readonly setActiveObfMaps: (paths: string[]) => Promise<string[]>;
-  readonly cancelPendingRendering: () => Promise<void>;
-  readonly cancelRendering: () => Promise<void>;
-  readonly shutdown: () => Promise<void>;
-}
-
-export interface MapsforgeTileResult {
-  status: 'ok';
-  command?: string;
-  request_id?: number;
-  z?: number;
-  x?: number;
-  y?: number;
-  width?: number;
-  height?: number;
-  format?: 'png';
-  covering_map_count?: number;
-  png_base64?: string;
-  opened?: boolean;
-  map_path?: string;
-  map_paths?: string[];
-  map_count?: number;
-  tile_size?: number;
-  message?: string;
-  [key: string]: unknown;
-}
-
-export interface MapsforgeTheme { path: string; fileName: string; relativePath: string; }
-
-export interface DesktopMapsforge {
-  readonly getStatus: () => Promise<MapsforgeTileResult>;
-  readonly scanCatalog: (rootPath: string) => Promise<MapsforgeTileResult>;
-  readonly scanThemes: (folderPath: string) => Promise<MapsforgeTheme[]>;
-  readonly open: (mapPaths: string[], themePath?: string | null, deviceScaleFactor?: number) => Promise<MapsforgeTileResult>;
-  readonly renderTile: (z: number, x: number, y: number) => Promise<MapsforgeTileResult>;
-  readonly close: () => Promise<MapsforgeTileResult>;
-  readonly shutdown: () => Promise<void>;
-}
-
-export interface DesktopTheme {
-  readonly broadcast: (theme: 'dark' | 'light') => void;
-  readonly onChanged: (callback: (theme: 'dark' | 'light') => void) => () => void;
-}
-
-export interface Desktop {
-  readonly Diagnostics: {
-    readonly ping: () => Promise<{ receivedAt: number; windowRole: string }>;
-  };
-  readonly onFilesOpened: (callback: (paths: string[]) => void) => () => void;
-  readonly Theme: DesktopTheme;
-  readonly ProcessManager: DesktopProcessManager;
-  readonly Profiling: {
-    readonly getExternalProcessCalls: () => Promise<ExternalProcessCall[]>;
-    readonly onExternalProcessCall: (callback: (call: ExternalProcessCall) => void) => () => void;
-  };
-  readonly FileSystem: DesktopFileSystem;
-  readonly Dialogs: DesktopDialogs;
-  readonly Exif: DesktopExif;
-  readonly CacheManager: DesktopCacheManager;
-  readonly Histogram: DesktopHistogram;
-  readonly Loupe: DesktopLoupe;
-  readonly Capture: DesktopCapture;
-  readonly MapWindow: DesktopMapWindow;
-  readonly MapOverlayWindow: DesktopMapOverlayWindow;
-  readonly OfflineMap: DesktopOfflineMap;
-  readonly OsmAnd: DesktopOsmAnd;
-  readonly Valhalla: DesktopValhalla;
-  readonly OsmAndAtlas: DesktopOsmAndAtlas;
-  readonly Mapsforge: DesktopMapsforge;
-  readonly CapturePreviewWindow: DesktopCapturePreviewWindow;
-
-  openFolder: () => Promise<FileListing>;
-  openFile: () => Promise<FileListing>;
-  openFileFromArgs: (fileName: string) => Promise<FileListing>;
-  getPathForFile: (file: File) => string;
-}
-
-export interface Success<T> {
-  success: true;
-  data: T;
-}
-
-export interface Failure {
-  success: false;
-  errorMessage: string;
-}
-
-export interface FileListingData {
-  folder: string;
-  files: string[];
-  selected?: string;
-}
-
-export type FileListing = Success<FileListingData> | Failure;
-
-export type ApiResponse<T> = Success<T> | Failure;
-
-export interface ImageHistogram {
-  linear: {
-    white: number[];
-    red: number[];
-    green: number[];
-    blue: number[];
-  };
-  logarithmic: {
-    white: number[];
-    red: number[];
-    green: number[];
-    blue: number[];
-  };
-  /** Upper bound of the displayed luminance range, based on this image's actual peak. */
-  maximumNits: number;
-  /** Lower bound of the logarithmic luminance range. */
-  minimumLogNits: number;
-  /** True only when the JPEG decoder successfully applied an embedded Ultra HDR gain map. */
-  hasGainmap?: boolean;
-}
-
-export const appProtocol = 'atom';
-
-export const appConfigName = 'LumaScope.config.json';
-
-export const appPaths = {
-  thumbs: '/thumbs',
-  raw: '/raw',
-  histogram: '/histogram',
-  conversionTime: '/conversion-time',
-  offlineTiles: '/offline-tiles'
-};
-
-export type SystemPath =
-  | 'home'
-  | 'appData'
-  | 'userData'
-  | 'temp'
-  | 'exe'
-  | 'desktop'
-  | 'documents'
-  | 'downloads'
-  | 'music'
-  | 'pictures'
-  | 'videos'
-  | 'recent'
-  | 'appConfig';
-
-export type SystemPathMapping = Record<SystemPath, string>;
-
-export const supportedFileFormats = [
-  {
-    name: 'AVIF',
-    extensions: [ 'avif' ],
-    hdr: true,
-    fullSizeCache: true,
-    bitDepth: '8, 10 or 12 bit/channel',
-    details: 'HDR preview for Rec. 2020 PQ and HLG profiles.'
-  },
-  {
-    name: 'BMP',
-    extensions: [ 'bmp' ],
-    hdr: false,
-    fullSizeCache: false,
-    bitDepth: '1, 4, 8, 16, 24 or 32 bit/pixel',
-    details: 'Raster bitmap format.'
-  },
-  {
-    name: 'GIF',
-    extensions: [ 'gif' ],
-    hdr: false,
-    fullSizeCache: false,
-    bitDepth: 'Up to 8 bit indexed color',
-    details: 'Palette-based raster format; animation is supported by the image viewer.'
-  },
-  {
-    name: 'HEIF / HEIC',
-    extensions: [ 'heif', 'heic' ],
-    hdr: true,
-    fullSizeCache: true,
-    bitDepth: '8 bit SDR; HDR 10 bit and above',
-    details: 'HDR preview for Rec. 2020 PQ and HLG profiles.'
-  },
-  {
-    name: 'JPEG',
-    extensions: [ 'jpg', 'jpeg' ],
-    hdr: false,
-    fullSizeCache: false,
-    bitDepth: '8 bit/channel',
-    details: 'Raster image, usually SDR.'
-  },
-  {
-    name: 'JPEG XL',
-    extensions: [ 'jxl' ],
-    hdr: true,
-    fullSizeCache: false,
-    bitDepth: '8–16 bit integer; 16/32 bit float',
-    details: 'Supports high bit depth and HDR where the file and decoder expose it.'
-  },
-  {
-    name: 'JPEG XR',
-    extensions: [ 'jxr' ],
-    hdr: true,
-    fullSizeCache: true,
-    bitDepth: '8/16 bit integer; 16/32 bit float',
-    details: 'High bit depth and floating-point images are converted through the HDR display path.'
-  },
-  {
-    name: 'OpenEXR',
-    extensions: [ 'exr' ],
-    hdr: true,
-    fullSizeCache: true,
-    bitDepth: '16 bit half or 32 bit float',
-    details: 'HDR; the viewer currently uses the standard RGB channels.'
-  },
-  {
-    name: 'OHSP Spectral Measurement',
-    extensions: [ 'ohsp' ],
-    hdr: true,
-    fullSizeCache: true,
-    bitDepth: '601 IEEE-754 32-bit floating-point spectral samples',
-    details: 'OHSP-350SF spectral measurements; wavelength range is read from the file metadata and rendered as a wavelength-coloured spectrum chart.'
-  },
-  {
-    name: 'PNG',
-    extensions: [ 'png' ],
-    hdr: true,
-    fullSizeCache: false,
-    bitDepth: '1/2/4/8/16 bit/channel',
-    details: 'Lossless raster format with transparency and HDR support for high bit-depth images.'
-  },
-  {
-    name: 'Camera RAW (DNG / Panasonic RW2 / RAW)',
-    extensions: [ 'dng', 'rw2', 'raw' ],
-    hdr: false,
-    fullSizeCache: true,
-    bitDepth: 'Depends on camera; commonly 10–16 bit sensor data',
-    details: 'Camera RAW developed by LibRaw to linear 16-bit RGB; RAW dynamic range is not treated as an embedded HDR gain map. The .raw extension is accepted as a camera RAW input when the file is supported by LibRaw.'
-  },
-  {
-    name: 'Radiance HDR',
-    extensions: [ 'hdr' ],
-    hdr: true,
-    fullSizeCache: true,
-    bitDepth: '32 bit RGBE per pixel',
-    details: 'HDR RGBE data is expanded to floating-point RGB for display.'
-  },
-  {
-    name: 'SVG',
-    extensions: [ 'svg' ],
-    hdr: false,
-    fullSizeCache: false,
-    bitDepth: 'Not applicable',
-    details: 'Vector graphics; rasterized for display at the required size.'
-  },
-  {
-    name: 'TIFF',
-    extensions: [ 'tif', 'tiff' ],
-    hdr: true,
-    fullSizeCache: true,
-    bitDepth: 'Depends on file; common 8/16 bit integer and float variants',
-    details: '16-bit HDR TIFF images use the HDR display path; other TIFFs are converted for display.'
-  },
-  {
-    name: 'Ultra HDR JPEG',
-    extensions: [ 'jpg', 'jpeg' ],
-    hdr: true,
-    fullSizeCache: false,
-    bitDepth: '8 bit base image + HDR gain map',
-    details: 'JPEG with an embedded gain map; HDR is displayed when the image contains a supported gain map.'
-  },
-  {
-    name: 'WebP',
-    extensions: [ 'webp' ],
-    hdr: false,
-    fullSizeCache: false,
-    bitDepth: '8 bit/channel',
-    details: 'Lossy or lossless raster format with transparency and animation.'
-  }
-] as const;
-
-export const supportedFileExtensions: string[] = [ ...new Set(
-  supportedFileFormats.flatMap(format => [ ...format.extensions ])
-) ];
-
-export type ExifTags =
-  & Tags
-  & {
-    ImagePixelDepth?: string;
-    ChromaFormat?: string;
+        // exiftool-vendored can return date tags as ExifDateTime objects
+        // rather than native Date or string values. Their string form carries
+        // the original EXIF timestamp (including any timezone suffix).
+        const text = typeof value === 'string'
+          ? value.trim()
+          : value && typeof value === 'object'
+            ? String(value).trim()
+            : '';
+        if (!text || text === '[object Object]') return null;
+        // ExifTool may return EXIF date strings without timezone information.
+        // Interpret those camera-local values in the local timezone rather than
+        // letting Date.parse reject the colon-separated date format.
+        const exifDate = text.match(/^(\d{4}):(\d{2}):(\d{2})[ T](\d{2}):(\d{2}):(\d{2})(?:\.(\d+))?(Z|[+-]\d{2}:?\d{2})?$/i);
+        const date = exifDate
+          ? exifDate[8]
+            ? new Date(exifDate[1] + '-' + exifDate[2] + '-' + exifDate[3] + 'T'
+              + exifDate[4] + ':' + exifDate[5] + ':' + exifDate[6]
+              + (exifDate[7] ? '.' + exifDate[7] : '')
+              + (exifDate[8].length === 5 && exifDate[8] !== 'Z'
+                ? exifDate[8].slice(0, 3) + ':' + exifDate[8].slice(3)
+                : exifDate[8]))
+            : assumeUtc
+              ? new Date(Date.UTC(
+                  Number(exifDate[1]), Number(exifDate[2]) - 1, Number(exifDate[3]),
+                  Number(exifDate[4]), Number(exifDate[5]), Number(exifDate[6]),
+                  Number((exifDate[7] ?? '').padEnd(3, '0').slice(0, 3))
+                ))
+              : new Date(
+                  Number(exifDate[1]), Number(exifDate[2]) - 1, Number(exifDate[3]),
+                  Number(exifDate[4]), Number(exifDate[5]), Number(exifDate[6]),
+                  Number((exifDate[7] ?? '').padEnd(3, '0').slice(0, 3))
+                )
+          : new Date(text);
+        return Number.isFinite(date.getTime()) ? Math.floor(date.getTime() / 1000) : null;
+      };
+      // Samsung camera filenames such as IMG_20261009_093728.jpg retain the
+      // original capture time even when Android/ADB does not preserve the
+      // filesystem timestamps during copying. Interpret filename times locally,
+      // like EXIF DateTimeOriginal values without an explicit timezone.
+      const fileName = basename(path);
+      const fileNameDate = fileName.match(/(?:^|[^0-9])(\d{4})(\d{2})(\d{2})[_-]?(\d{2})(\d{2})(\d{2})(?=[^0-9]|$)/);
+      let fileNameTimestamp: Date | null = null;
+      if (fileNameDate) {
+        const [, year, month, day, hour, minute, second] = fileNameDate;
+        const parsed = new Date(
+          Number(year), Number(month) - 1, Number(day),
+          Number(hour), Number(minute), Number(second)
+        );
+        if (parsed.getFullYear() === Number(year)
+          && parsed.getMonth() === Number(month) - 1
+          && parsed.getDate() === Number(day)
+          && parsed.getHours() === Number(hour)
+          && parsed.getMinutes() === Number(minute)
+          && parsed.getSeconds() === Number(second)) {
+          fileNameTimestamp = parsed;
+        }
+      }
+      const gpsComponent = (value: unknown): string => {
+        const text = String(value ?? '').trim();
+        const parts = text.split('/');
+        const number = parts.length === 2 ? Number(parts[0]) / Number(parts[1]) : Number(text);
+        return Number.isFinite(number) ? String(number).padStart(2, '0') : text;
+      };
+      const combineGpsDateTime = (dateStamp: unknown, timeStamp: unknown): string | null => {
+        if (!dateStamp || !timeStamp) return null;
+        const timeText = Array.isArray(timeStamp)
+          ? timeStamp.slice(0, 3).map(gpsComponent).join(':')
+          : String(timeStamp).trim();
+        return timeText
+          ? `${String(dateStamp).replace(/-/g, ':')} ${timeText.replace(/Z$/i, '')}Z`
+          : null;
+      };
+      const exifGpsDateTime = combineGpsDateTime(tags['GPSDateStamp'], tags['GPSTimeStamp']);
+      const xmpGpsDateTime = combineGpsDateTime(tags['XMP:GPSDateStamp'], tags['XMP:GPSTimeStamp']);
+      const timestampTags: Array<{ tag: string; value: unknown; assumeUtc: boolean }> = [
+        { tag: 'GPSDateTime', value: tags['GPSDateTime'], assumeUtc: true },
+        { tag: 'XMP:GPSDateTime', value: tags['XMP:GPSDateTime'], assumeUtc: true },
+        { tag: 'GPSDateStamp+GPSTimeStamp', value: exifGpsDateTime, assumeUtc: true },
+        { tag: 'XMP:GPSDateStamp+XMP:GPSTimeStamp', value: xmpGpsDateTime, assumeUtc: true },
+        { tag: 'Filename:YYYYMMDD_HHmmss', value: fileNameTimestamp, assumeUtc: false },
+        { tag: 'DateTimeOriginal', value: tags['DateTimeOriginal'], assumeUtc: false },
+        { tag: 'XMP:DateCreated', value: tags['XMP:DateCreated'], assumeUtc: false },
+        { tag: 'CreateDate', value: tags['CreateDate'], assumeUtc: false }
+      ];
+      const gpsTimestampCandidates = timestampTags.map(candidate => ({
+        tag: candidate.tag,
+        raw: candidate.tag === 'Filename:YYYYMMDD_HHmmss'
+          ? (fileNameDate?.[0]?.trim() ?? '')
+          : candidate.value === undefined || candidate.value === null ? '' : String(candidate.value),
+        timestamp: toTimestamp(candidate.value, candidate.assumeUtc)
+      }));
+      const selectedTimestamp = gpsTimestampCandidates.find(candidate => candidate.timestamp !== null);
+      const gpsTimestamp = selectedTimestamp?.timestamp ?? null;
+      const directionDeg = numeric(first(tags['GPSImgDirection'], tags['XMP:GPSImgDirection']));
+      const gpsProcessingMethod = String(tags['GPSProcessingMethod'] ?? '').toLowerCase();
+      const gpsManuallyCorrected = gpsProcessingMethod.includes('lumascope') && gpsProcessingMethod.includes('manual');
+      return {
+        latitude: latitude !== null && latitude >= -90 && latitude <= 90 ? latitude : null,
+        longitude: longitude !== null && longitude >= -180 && longitude <= 180 ? longitude : null,
+        altitudeM,
+        gpsTimestamp,
+        gpsTimestampCandidates,
+        directionDeg: directionDeg !== null && directionDeg >= 0 && directionDeg < 360 ? directionDeg : null,
+        gpsManuallyCorrected,
+        coordinateSourceId,
+        gpsMetadataRead: true,
+        width: numeric(first(tags['ImageWidth'], tags['ExifImageWidth'], tags['PixelXDimension'], tags['SourceImageWidth'])),
+        height: numeric(first(tags['ImageHeight'], tags['ExifImageHeight'], tags['PixelYDimension'], tags['SourceImageHeight'])),
+        metadataPresence: {
+          exifGpsCoordinates: exifLatitude !== null && exifLongitude !== null,
+          xmpGpsCoordinates: xmpLatitude !== null && xmpLongitude !== null,
+          exifGpsAltitude: numeric(tags['GPSAltitude']) !== null,
+          xmpGpsAltitude: numeric(tags['XMP:GPSAltitude']) !== null,
+          exifGpsDateTime: toTimestamp(tags['GPSDateTime'], true) !== null || toTimestamp(exifGpsDateTime, true) !== null,
+          xmpGpsDateTime: toTimestamp(tags['XMP:GPSDateTime'], true) !== null || toTimestamp(xmpGpsDateTime, true) !== null,
+          exifGpsDirection: numeric(tags['GPSImgDirection']) !== null,
+          xmpGpsDirection: numeric(tags['XMP:GPSImgDirection']) !== null,
+          captureDateTime: gpsTimestamp !== null
+        }
+      };
+    } catch (error) {
+      console.warn('[Exif] Could not read photo GPS metadata:', path, error);
+      if (throwOnError) throw error;
+      return empty;
+    }
   };
 
-export const allSortTypes = [ 'date', 'gpsDate', 'gps', 'location', 'name', 'path', 'size', 'suffix' ] as const;
-export type SortType = typeof allSortTypes[number];
-
-export const allSortDirections = [ 'desc', 'asc' ] as const;
-export type SortDirection = typeof allSortDirections[number];
+}
