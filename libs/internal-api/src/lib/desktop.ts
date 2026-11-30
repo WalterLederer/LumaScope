@@ -30,6 +30,7 @@ export interface DesktopProcessManager {
   readonly getAppVersion: () => Promise<string>;
   readonly getFileTypeIcon: (filePath: string) => Promise<string | null>;
   readonly showWindowsPreview: (filePath: string, bounds: { x: number; y: number; width: number; height: number }) => Promise<boolean>;
+  readonly onWindowsPreviewLog: (callback: (line: string) => void) => () => void;
   readonly resizeWindowsPreview: (bounds: { x: number; y: number; width: number; height: number }) => Promise<void>;
   readonly hideWindowsPreview: () => Promise<void>;
   readonly stopWindowsPreview: () => Promise<void>;
