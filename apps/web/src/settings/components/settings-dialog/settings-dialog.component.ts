@@ -532,9 +532,14 @@ export class SettingsPanelComponent {
     });
     destroyRef.onDestroy(() => favoriteLocationsSubscription.unsubscribe());
     effect(() => this.cacheFolderPath.set(this.currentFolderPath()));
-    void this.refreshReverseGeocodingStatus();
-    const reverseGeocodingTimer = setInterval(() => void this.refreshReverseGeocodingStatus(), 1000);
-    destroyRef.onDestroy(() => clearInterval(reverseGeocodingTimer));
+    effect(() => {
+      this.cacheFolderPath();
+      void this.refreshReverseGeocodingStatus();
+    });
+    const removeReverseGeocodingStatusListener = this.cacheManager.onBackgroundReverseGeocodingStatusChanged(() => {
+      void this.refreshReverseGeocodingStatus();
+    });
+    destroyRef.onDestroy(removeReverseGeocodingStatusListener);
     const removeShortcutStatusListener = window.desktop.Capture.onGlobalShortcutStatusChanged(statuses => {
       this.globalShortcutStatuses.set(statuses);
       this.globalShortcutLoading.set(false);
@@ -578,15 +583,20 @@ export class SettingsPanelComponent {
     this.loadDevToolsSetting().then();
   }
 
+  private reverseGeocodingStatusRequestId = 0;
+
   private readonly refreshReverseGeocodingStatus = async (): Promise<void> => {
+    const requestId = ++this.reverseGeocodingStatusRequestId;
+    const directory = this.cacheFolderPath().trim();
     try {
-      // The status query must use the drive of the currently selected folder.
-      // Falling back to activeDatabaseKey can query (for example) C: while
-      // Browse and the cache scan are operating on D:.
-      const directory = this.cacheFolderPath().trim();
-      this.reverseGeocodingStatus.set(await this.cacheManager.getBackgroundReverseGeocodingStatus(directory || undefined));
+      // Always query the database belonging to the currently selected folder.
+      // Ignore stale responses if the folder changes while a request is pending.
+      const status = await this.cacheManager.getBackgroundReverseGeocodingStatus(directory || undefined);
+      if (requestId !== this.reverseGeocodingStatusRequestId || directory !== this.cacheFolderPath().trim()) return;
+      this.reverseGeocodingStatus.set(status);
       this.reverseGeocodingStatusError.set(null);
     } catch (error) {
+      if (requestId !== this.reverseGeocodingStatusRequestId) return;
       this.reverseGeocodingStatusError.set(error instanceof Error ? error.message : String(error));
     }
   };
