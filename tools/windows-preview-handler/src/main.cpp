@@ -153,6 +153,9 @@ void ReadCommands() {
 }
 
 int Run(HWND parent) {
+    // Match Electron's per-monitor DPI awareness so child-window coordinates
+    // use physical pixels consistently on scaled and mixed-DPI displays.
+    SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
     const HRESULT comResult = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
     if (FAILED(comResult)) return 10;
 
