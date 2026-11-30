@@ -178,7 +178,7 @@
                 Records requiring attention: {{ databaseScanState().totalIssues.toLocaleString() }} ·
                 Timestamp mismatches: {{ databaseScanState().timestampMismatchCount.toLocaleString() }} ·
                 Fields to update:
-                {{ Object.entries(databaseScanState().fieldUpdateCounts).map(([field, count]) => field + ' (' + count.toLocaleString() + ')').join(' · ') }}
+                {{ scanFieldUpdateSummary(databaseScanState().fieldUpdateCounts) }}
                 <span>Showing the latest {{ databaseScanState().issues.length }} records.</span>
               </p>
             }
