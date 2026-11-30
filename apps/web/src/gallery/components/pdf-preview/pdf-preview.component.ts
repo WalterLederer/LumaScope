@@ -90,13 +90,16 @@ export class PdfPreviewComponent {
       this.currentPage.set(1);
       void import('pdfjs-dist').then(pdfjs => {
         if (!active) return null;
-        pdfjs.GlobalWorkerOptions.workerSrc = '/assets/pdfjs/pdf.worker.mjs';
+        // Resolve bundled assets against the actual renderer document URL. A leading
+        // slash resolves to the drive root under Electron's packaged file:// URL.
+        const pdfjsAssets = new URL('assets/pdfjs/', document.baseURI).href;
+        pdfjs.GlobalWorkerOptions.workerSrc = `${pdfjsAssets}pdf.worker.mjs`;
         this.loadingTask = pdfjs.getDocument({
           url: source,
-          cMapUrl: '/assets/pdfjs/cmaps/',
+          cMapUrl: `${pdfjsAssets}cmaps/`,
           cMapPacked: true,
-          standardFontDataUrl: '/assets/pdfjs/standard_fonts/',
-          wasmUrl: '/assets/pdfjs/wasm/'
+          standardFontDataUrl: `${pdfjsAssets}standard_fonts/`,
+          wasmUrl: `${pdfjsAssets}wasm/`
         });
         return this.loadingTask.promise;
       }).then(document => {
