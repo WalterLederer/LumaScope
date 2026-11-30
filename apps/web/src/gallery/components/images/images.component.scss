@@ -377,24 +377,19 @@
   white-space: nowrap;
   opacity: .75;
 }
-.database-scan-progress-table,
-.database-scan-issues-table {
+.database-scan-progress-table {
   width: 100%;
   border-collapse: collapse;
   table-layout: auto;
   font-variant-numeric: tabular-nums;
 }
 .database-scan-progress-table th,
-.database-scan-progress-table td,
-.database-scan-issues-table th,
-.database-scan-issues-table td {
+.database-scan-progress-table td {
   padding: 3px 7px;
   text-align: left;
   border: 1px solid var(--color-border-default, rgb(128 128 128 / 25%));
 }
-.database-scan-progress-table td:last-child,
-.database-scan-issues-table td:first-child,
-.database-scan-issues-table td:last-child {
+.database-scan-progress-table td:last-child {
   max-width: 520px;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -410,12 +405,6 @@
   margin-top: 2px;
   opacity: .75;
 }
-.database-scan-issues-scroll {
-  max-height: 190px;
-  margin-top: 6px;
-  overflow: auto;
-}
-
 /* Native image details table */
 .detail-table {
   display: block;
