@@ -21,7 +21,8 @@ export class ProcessManager {
   private windowsPreviewLines: Interface | null = null;
   private windowsPreviewErrorLines: Interface | null = null;
   private windowsPreviewReady: Promise<void> | null = null;
-  private windowsPreviewResponse: ((available: boolean) => void) | null = null;
+  private windowsPreviewResponse: ((available: boolean, restartRequired?: boolean) => void) | null = null;
+  private windowsPreviewRestartRequired = false;
   private windowsPreviewRequestQueue: Promise<void> = Promise.resolve();
 
   constructor() {
@@ -64,8 +65,8 @@ export class ProcessManager {
           ready = true;
           clearTimeout(timeout);
           resolve();
-        } else if (line === 'PREVIEW\tOK' || line === 'PREVIEW\tNONE') {
-          this.windowsPreviewResponse?.(line === 'PREVIEW\tOK');
+        } else if (line === 'PREVIEW\tOK' || line === 'PREVIEW\tNONE' || line === 'PREVIEW\tERROR') {
+          this.windowsPreviewResponse?.(line === 'PREVIEW\tOK', line === 'PREVIEW\tERROR');
         }
       });
       child.once('error', error => fail(error));
@@ -80,7 +81,7 @@ export class ProcessManager {
           this.windowsPreviewErrorLines = null;
           this.windowsPreviewReady = null;
         }
-        this.windowsPreviewResponse?.(false);
+        this.windowsPreviewResponse?.(false, false);
         if (code !== 0 && code !== null) console.warn(`[WindowsPreview] Host exited with code ${code} (signal ${signal ?? 'none'}).`);
       });
       errorLines.on('line', line => {
@@ -135,6 +136,7 @@ export class ProcessManager {
     const nativeBounds = this.toNativePreviewBounds(bounds);
     const request = this.windowsPreviewRequestQueue.then(async () => {
       await this.ensureWindowsPreviewHost();
+      let restartRequired = false;
       return new Promise<boolean>((resolve, reject) => {
         this.writeWindowsPreviewCommand(`RESIZE\t${nativeBounds.x},${nativeBounds.y},${nativeBounds.width},${nativeBounds.height}`);
         const timeout = setTimeout(() => {
@@ -151,9 +153,11 @@ export class ProcessManager {
           }
           reject(new Error('The Windows preview handler did not respond within 10 seconds.'));
         }, 10000);
-        this.windowsPreviewResponse = available => {
+        this.windowsPreviewResponse = (available, shouldRestart = false) => {
           clearTimeout(timeout);
           this.windowsPreviewResponse = null;
+          restartRequired = shouldRestart;
+          this.windowsPreviewRestartRequired = shouldRestart;
           resolve(available);
         };
         try {
@@ -166,7 +170,17 @@ export class ProcessManager {
       });
     });
     this.windowsPreviewRequestQueue = request.then(() => undefined, () => undefined);
-    return request;
+    const available = await request;
+    if (!available) {
+      // A registered handler that failed to initialize or render may leave
+      // its COM state unusable. Restart the isolated host only for that case;
+      // files without a registered preview handler keep the host alive.
+      if (this.windowsPreviewRestartRequired) {
+        this.windowsPreviewRestartRequired = false;
+        await this.stopWindowsPreviewHost();
+      }
+    }
+    return available;
   };
 
   @IpcHandler({ name: 'ProcessManager.resizeWindowsPreview' })
