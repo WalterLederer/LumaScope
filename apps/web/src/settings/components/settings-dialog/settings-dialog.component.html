@@ -144,7 +144,10 @@
                   (click)="resolveMissingLocations()">{{ locationLookupActive() ? 'Resolving locations…' : 'Resolve locations' }}</button>
           @if (databaseScanActive()) {
             <progress class="build-cache-progress-bar" aria-label="Database consistency scan in progress"></progress>
-            <span class="build-cache-progress">Scanning files and photo metadata…</span>
+            <span class="build-cache-progress">{{ databaseScanCancelRequested() ? 'Cancelling database scan…' : 'Scanning files and photo metadata…' }}</span>
+            <button class="cache-button warning" type="button"
+                    [disabled]="databaseScanCancelRequested()"
+                    (click)="cancelDatabaseConsistencyScan()">{{ databaseScanCancelRequested() ? 'Cancelling…' : 'Cancel' }}</button>
           }
           @if (locationLookupActive()) {
             <button class="cache-button warning" type="button"
