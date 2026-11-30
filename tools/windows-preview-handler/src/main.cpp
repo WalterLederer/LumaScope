@@ -57,6 +57,48 @@ void LogRegistryServer(const std::wstring& classIdText, const wchar_t* serverKey
     else fprintf(stderr, "[WindowsPreview] %s: registry status=%ld\n", label.c_str(), static_cast<long>(status));
 }
 
+struct PreviewChildWindowDiagnostics {
+    unsigned int count = 0;
+};
+
+BOOL CALLBACK LogPreviewChildWindow(HWND child, LPARAM parameter) {
+    auto* diagnostics = reinterpret_cast<PreviewChildWindowDiagnostics*>(parameter);
+    if (!diagnostics) return TRUE;
+    ++diagnostics->count;
+
+    wchar_t className[256]{};
+    wchar_t windowText[256]{};
+    RECT bounds{};
+    DWORD processId = 0;
+    GetClassNameW(child, className, static_cast<int>(std::size(className)));
+    GetWindowTextW(child, windowText, static_cast<int>(std::size(windowText)));
+    GetWindowRect(child, &bounds);
+    GetWindowThreadProcessId(child, &processId);
+    const LONG_PTR style = GetWindowLongPtrW(child, GWL_STYLE);
+    const LONG_PTR extendedStyle = GetWindowLongPtrW(child, GWL_EXSTYLE);
+
+    fprintf(stderr,
+        "[WindowsPreview] Child window #%u: hwnd=%p parent=%p pid=%lu visible=%d class=%s text=%s rect=(%ld,%ld)-(%ld,%ld) style=0x%llX exStyle=0x%llX\\n",
+        diagnostics->count, static_cast<void*>(child),
+        static_cast<void*>(GetParent(child)), static_cast<unsigned long>(processId),
+        IsWindowVisible(child) ? 1 : 0, ToUtf8(className).c_str(),
+        ToUtf8(windowText).c_str(), static_cast<long>(bounds.left),
+        static_cast<long>(bounds.top), static_cast<long>(bounds.right),
+        static_cast<long>(bounds.bottom),
+        static_cast<unsigned long long>(style),
+        static_cast<unsigned long long>(extendedStyle));
+    return TRUE;
+}
+
+void LogPreviewChildWindows(const char* stage) {
+    if (!g_window) return;
+    PreviewChildWindowDiagnostics diagnostics{};
+    EnumChildWindows(g_window, LogPreviewChildWindow,
+        reinterpret_cast<LPARAM>(&diagnostics));
+    fprintf(stderr, "[WindowsPreview] %s: descendant child window count=%u\\n",
+        stage, diagnostics.count);
+}
+
 void LogWindowState(const char* stage) {
     if (!g_window) {
         fprintf(stderr, "[WindowsPreview] %s: preview HWND is null.\n", stage);
@@ -332,6 +374,7 @@ bool OpenPreviewWithContext(const std::wstring& path, DWORD serverContext, bool*
         result = handler->DoPreview();
         LogResult("IPreviewHandler::DoPreview", result);
         LogWindowState("After DoPreview");
+        LogPreviewChildWindows("After DoPreview");
     }
     if (FAILED(result)) {
         LogResult("Preview initialization failed", result);
