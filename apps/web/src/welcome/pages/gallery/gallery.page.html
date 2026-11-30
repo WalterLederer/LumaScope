@@ -122,6 +122,10 @@
           <ui-text [inherit]="true">Windows context menu</ui-text>
         </button>
       }
+      <button type="button" class="gallery-location-menu-action" cdkMenuItem (click)="onCopyLocationPath(data)">
+        <ui-icon icon="copy" [inherit]="true" />
+        <ui-text [inherit]="true">Copy path</ui-text>
+      </button>
       <button type="button" class="gallery-location-menu-action" cdkMenuItem (click)="onOpenLocationPath(data)">
         <ui-icon icon="folderOpenFilled" [inherit]="true" />
         <ui-text [inherit]="true">Open path</ui-text>
