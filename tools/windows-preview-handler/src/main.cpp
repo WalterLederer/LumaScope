@@ -32,59 +32,20 @@ void ReleasePreview() {
     }
 }
 
-bool GetPreviewHandlerClsid(const std::wstring& path, CLSID& clsid) {
-    const auto dot = path.find_last_of(L'.');
-    if (dot == std::wstring::npos) return false;
-    const auto slash = path.find_last_of(L"\\/");
-    if (slash != std::wstring::npos && dot < slash) return false;
-
-    const std::wstring extension = path.substr(dot);
-    const std::wstring keyPath = extension + kPreviewHandlerKey;
-    wchar_t value[128]{};
-    DWORD bytes = sizeof(value);
-    const LSTATUS status = RegGetValueW(HKEY_CLASSES_ROOT, keyPath.c_str(), nullptr,
-        RRF_RT_REG_SZ, nullptr, value, &bytes);
-    if (status != ERROR_SUCCESS) return false;
-    return SUCCEEDED(CLSIDFromString(value, &clsid));
-}
-
 bool OpenPreview(const std::wstring& path) {
     ReleasePreview();
 
-    CLSID clsid{};
-    if (!GetPreviewHandlerClsid(path, clsid)) return false;
+    IShellItem* item = nullptr;
+    HRESULT result = SHCreateItemFromParsingName(path.c_str(), nullptr, IID_PPV_ARGS(&item));
+    if (FAILED(result) || !item) return false;
 
     IPreviewHandler* handler = nullptr;
-    HRESULT result = CoCreateInstance(clsid, nullptr, CLSCTX_INPROC_SERVER,
-        IID_PPV_ARGS(&handler));
+    // Let the Windows Shell resolve the effective file association. Preview
+    // handlers may be registered through an extension, a ProgID, or a
+    // per-user association; a direct .ext registry lookup misses valid cases.
+    result = item->BindToHandler(nullptr, BHID_PreviewHandler, IID_PPV_ARGS(&handler));
+    item->Release();
     if (FAILED(result) || !handler) return false;
-
-    IInitializeWithFile* initialize = nullptr;
-    result = handler->QueryInterface(IID_PPV_ARGS(&initialize));
-    if (SUCCEEDED(result) && initialize) {
-        result = initialize->Initialize(path.c_str(), STGM_READ);
-        initialize->Release();
-    } else {
-        IInitializeWithStream* initializeStream = nullptr;
-        result = handler->QueryInterface(IID_PPV_ARGS(&initializeStream));
-        if (SUCCEEDED(result) && initializeStream) {
-            // Stream-based handlers need an IStream; use SHCreateStreamOnFileEx
-            // so the handler receives a read-only stream for this exact file.
-            IStream* stream = nullptr;
-            result = SHCreateStreamOnFileEx(path.c_str(), STGM_READ | STGM_SHARE_DENY_NONE,
-                FILE_ATTRIBUTE_NORMAL, FALSE, nullptr, &stream);
-            if (SUCCEEDED(result) && stream) {
-                result = initializeStream->Initialize(stream, STGM_READ);
-                stream->Release();
-            }
-            initializeStream->Release();
-        }
-    }
-
-    if (FAILED(result)) {
-        handler->Release();
-        return false;
-    }
 
     RECT bounds{};
     GetClientRect(g_window, &bounds);
