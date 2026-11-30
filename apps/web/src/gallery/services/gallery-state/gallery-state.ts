@@ -274,19 +274,19 @@ export class GalleryState {
       const normalize = (value: string): string =>
         value.replace(/[\\/]+/g, '/').replace(/\/+$/, '').toLocaleLowerCase();
       const normalizedPath = normalize(path);
-      const favorite = config.gallery.locations
-        .filter(root => {
-          const normalizedRoot = normalize(root);
-          return normalizedPath.startsWith(normalizedRoot + '/');
-        })
-        .sort((left, right) => normalize(right).length - normalize(left).length)[0];
-      if (!favorite) return;
+      const favorites = config.gallery.locations.filter(root =>
+        normalizedPath.startsWith(normalize(root) + '/')
+      );
+      if (favorites.length === 0) return;
 
-      const previous = config.gallery.lastUsedFoldersByFavorite ?? {};
-      if (previous[favorite] === path) return;
-      this.configuration.updateGalleryConfig({
-        lastUsedFoldersByFavorite: { ...previous, [favorite]: path }
-      });
+      const updated = { ...(config.gallery.lastUsedFoldersByFavorite ?? {}) };
+      let changed = false;
+      for (const favorite of favorites) {
+        if (updated[favorite] === path) continue;
+        updated[favorite] = path;
+        changed = true;
+      }
+      if (changed) this.configuration.updateGalleryConfig({ lastUsedFoldersByFavorite: updated });
     });
   };
 
