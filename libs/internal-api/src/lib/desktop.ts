@@ -163,6 +163,18 @@ export interface MissingPhotoRecordsScanResult {
   removedRecords: number;
   metadataRecordsChecked: number;
   metadataRecordsUpdated: number;
+  metadataMissing: {
+    dimensions: number;
+    exifGpsCoordinates: number;
+    xmpGpsCoordinates: number;
+    exifGpsAltitude: number;
+    xmpGpsAltitude: number;
+    exifGpsDateTime: number;
+    xmpGpsDateTime: number;
+    exifGpsDirection: number;
+    xmpGpsDirection: number;
+    captureDateTime: number;
+  };
   fileChangedSkipped: number;
   errors: number;
   databaseKeys: string[];
@@ -236,6 +248,8 @@ export interface DesktopCacheManager {
     longitude: number | null;
     altitudeM: number | null;
     gpsTimestamp: number | null;
+    gpsTimestampSource: string | null;
+    gpsTimestampRaw: string | null;
     directionDeg: number | null;
     coordinateSourceId: number | null;
     gpsManuallyCorrected: boolean;
