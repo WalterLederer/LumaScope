@@ -776,7 +776,12 @@ export class SettingsPanelComponent {
         dryRun ? 'Dry run finished. No database changes were written.' : 'Database synchronization finished.',
         `Scanned ${result.scannedFiles} files · ${result.imageFiles} supported images · ${result.unsupportedFiles} unsupported files.`,
         `Database: +${result.missingRecords} missing · ${result.updatedRecords} changed · −${result.removedRecords} obsolete · ${result.alreadyInDatabase} existing.`,
-        `Metadata: ${result.metadataRecordsChecked} checked · ${result.metadataRecordsUpdated} completed · ${result.dimensionsFound} dimensions found · ${result.gpsFound} with GPS · ${result.withoutGps} without GPS.`,
+        `Metadata checked: ${result.metadataRecordsChecked} images · ${result.metadataRecordsUpdated} records updated.`,
+        `Missing image dimensions: ${result.metadataMissing.dimensions}.`,
+        `Missing EXIF: GPS coordinates ${result.metadataMissing.exifGpsCoordinates} · GPS altitude ${result.metadataMissing.exifGpsAltitude} · GPS date/time ${result.metadataMissing.exifGpsDateTime} · GPS direction ${result.metadataMissing.exifGpsDirection}.`,
+        `Missing XMP: GPS coordinates ${result.metadataMissing.xmpGpsCoordinates} · GPS altitude ${result.metadataMissing.xmpGpsAltitude} · GPS date/time ${result.metadataMissing.xmpGpsDateTime} · GPS direction ${result.metadataMissing.xmpGpsDirection}.`,
+        `Missing capture date/time (all EXIF/XMP/filename sources): ${result.metadataMissing.captureDateTime}.`,
+        `GPS coordinates found: ${result.gpsFound} · without GPS coordinates: ${result.withoutGps}.`,
         `Files changed during scan: ${result.fileChangedSkipped} · Errors: ${result.errors}.`
       ]);
 
