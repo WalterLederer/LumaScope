@@ -157,6 +157,7 @@ export class GalleryPage {
       // false when the folder is empty.
       const children = (root.children ?? []).map(node => ({
         ...node,
+        isSelected: false,
         hasChildren: true
       }));
 
@@ -256,6 +257,7 @@ export class GalleryPage {
         ...treeNode(lastUsedPath, true),
         id: `\u0000last-used:${normalizedLastUsed}`,
         navigationPath: lastUsedPath,
+        isSelected: false,
         label: relativePath,
         title: `Last used folder: ${lastUsedPath}`,
         hasChildren: false,
@@ -307,6 +309,7 @@ export class GalleryPage {
         const childContents = await this.galleryState.getDirContents(directory.path);
         return {
           ...treeNode(directory.path, true),
+          isSelected: false,
           // Populate expandability for siblings too, so the restored branch behaves
           // exactly like a branch opened manually by the user.
           hasChildren: childContents.success ? childContents.data.length > 0 : undefined
