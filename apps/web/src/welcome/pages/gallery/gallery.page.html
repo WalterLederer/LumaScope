@@ -32,7 +32,7 @@
         </section>
       </ui-vertical-stack>
     </aside>
-    <app-image-grid [selectedLocation]="selectedLocation" [selectedImagePath]="selectedImagePath()" [selectionVisibilityActive]="selectionVisibilityActive()"
+    <app-image-grid [previewVisibilityActive]="previewVisibilityActive()" [selectedLocation]="selectedLocation" [selectedImagePath]="selectedImagePath()" [selectionVisibilityActive]="selectionVisibilityActive()"
                     [images]="images"
                     [sortBy]="sorting.sortBy"
                     [sortDirection]="sorting.sortDir"
@@ -71,7 +71,7 @@
     </aside>
   }
   @if (showImageGrid()) {
-    <app-image-grid [selectedLocation]="selectedLocation" [selectedImagePath]="selectedImagePath()"
+    <app-image-grid [previewVisibilityActive]="previewVisibilityActive()" [selectedLocation]="selectedLocation" [selectedImagePath]="selectedImagePath()"
                     [selectionVisibilityActive]="selectionVisibilityActive()"
                     [images]="images"
                     [sortBy]="sorting.sortBy"
