@@ -11,4 +11,6 @@ export interface FileInfo {
   gpsTimestamp?: number | null;
   width?: number | null;
   height?: number | null;
+  latitude?: number | null;
+  longitude?: number | null;
 }
