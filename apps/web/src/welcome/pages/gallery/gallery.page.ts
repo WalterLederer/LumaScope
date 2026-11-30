@@ -219,22 +219,26 @@ export class GalleryPage {
 
 
   /**
-   * Adds a direct shortcut to the last visited descendant of a favorite.
-   * The shortcut is a normal selectable tree row, but it does not expand as a
-   * directory. If the saved folder is already an immediate child, that row is
-   * labelled in place instead of showing the same path twice.
+   * Adds a distinct shortcut row directly below a favorite root. The real
+   * directory entry keeps its original name and remains independently expandable.
    */
   private readonly withLastUsedShortcut = async (
     favoriteRoot: string,
     children: TreeNode<string>[]
   ): Promise<TreeNode<string>[]> => {
     const config = await firstValueFrom(this.configuration.config().pipe(take(1)));
+    const normalize = (value: string): string =>
+      value.replace(/[\\/]+/g, '/').replace(/\\/+$/, '').toLocaleLowerCase();
+    const normalizedRoot = normalize(favoriteRoot);
+
+    // This helper can be reached for any expanded tree node. Only configured
+    // favorite roots may receive a Last used row, never nested directories.
+    const isFavoriteRoot = config.gallery.locations.some(path => normalize(path) === normalizedRoot);
+    if (!isFavoriteRoot) return children;
+
     const lastUsedPath = config.gallery.lastUsedFoldersByFavorite?.[favoriteRoot];
     if (!lastUsedPath) return children;
 
-    const normalize = (value: string): string =>
-      value.replace(/[\\/]+/g, '/').replace(/\/+$/, '').toLocaleLowerCase();
-    const normalizedRoot = normalize(favoriteRoot);
     const normalizedLastUsed = normalize(lastUsedPath);
     if (!normalizedLastUsed.startsWith(normalizedRoot + '/')) return children;
 
@@ -246,20 +250,14 @@ export class GalleryPage {
       .slice(favoriteRoot.length)
       .replace(/^[/\\]+/, '')
       .replace(/[/\\]+/g, ' / ');
-    const label = `Last used: ${relativePath}`;
-    const existingChild = children.find(child => normalize(child.id) === normalizedLastUsed);
-    if (existingChild) {
-      return children.map(child => child === existingChild
-        ? { ...child, label, title: `Last used folder: ${lastUsedPath}` }
-        : child);
-    }
 
     return [
       {
         ...treeNode(lastUsedPath, true),
-        label,
+        label: `Last used: ${relativePath}`,
         title: `Last used folder: ${lastUsedPath}`,
-        hasChildren: false
+        hasChildren: false,
+        lastUsedShortcut: true
       },
       ...children
     ];
