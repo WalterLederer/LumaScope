@@ -89,7 +89,7 @@ export class PdfPreviewComponent {
       void import('pdfjs-dist').then(pdfjs => {
         if (!active) return null;
         pdfjs.GlobalWorkerOptions.workerSrc = '/assets/pdfjs/pdf.worker.mjs';
-        return pdfjs.getDocument({ url: source }).promise;
+        return pdfjs.getDocument({\n          url: source,\n          cMapUrl: '/assets/pdfjs/cmaps/',\n          cMapPacked: true,\n          standardFontDataUrl: '/assets/pdfjs/standard_fonts/',\n          wasmUrl: '/assets/pdfjs/wasm/'\n        }).promise;
       }).then(document => {
         if (!active || !document) {
           void document?.destroy();
