@@ -19,4 +19,6 @@ export interface TreeNode<T> {
   groupStart?: boolean;
   /** Marks a synthetic shortcut to the last-used folder. */
   lastUsedShortcut?: boolean;
+  /** Actual filesystem path represented by a synthetic tree entry. */
+  navigationPath?: string;
 }
