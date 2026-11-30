@@ -133,9 +133,9 @@ export class ProcessManager {
     const file = await stat(filePath);
     if (!file.isFile()) throw new Error('Windows preview requires a file.');
     const nativeBounds = this.toNativePreviewBounds(bounds);
+    let restartRequired = false;
     const request = this.windowsPreviewRequestQueue.then(async () => {
       await this.ensureWindowsPreviewHost();
-      let restartRequired = false;
       return new Promise<boolean>((resolve, reject) => {
         this.writeWindowsPreviewCommand(`RESIZE\t${nativeBounds.x},${nativeBounds.y},${nativeBounds.width},${nativeBounds.height}`);
         const timeout = setTimeout(() => {
