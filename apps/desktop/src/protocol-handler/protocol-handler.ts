@@ -313,7 +313,7 @@ const thumb = async (params: URLSearchParams, signal?: AbortSignal): Promise<Glo
     // This request already points to a generated sidecar JPEG. Its source path
     // is not available here, so source dimensions are persisted by the request
     // that generated or selected the original image.
-    return streamFile(fileName, request);
+    return streamFile(fileName);
   }
 
   try {
