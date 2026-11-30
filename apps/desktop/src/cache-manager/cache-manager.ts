@@ -1833,17 +1833,7 @@ export class CacheManager {
       db.exec('BEGIN IMMEDIATE;');
       try {
         removedStale = Number(deleteStale.run({ pathId: pathRow.id }).changes);
-        // Remove orphaned path rows only inside the scanned folder scope instead
-      // of scanning every path/photo in the drive database after each folder sync.
-      for (let offset = 0; offset < pathFolders.length; offset += writeBatchSize) {
-        const batch = pathFolders.slice(offset, offset + writeBatchSize);
-        const placeholders = batch.map(() => '?').join(', ');
-        db.prepare(`DELETE FROM paths
-          WHERE relative_folder_path COLLATE NOCASE IN (${placeholders})
-            AND NOT EXISTS (SELECT 1 FROM photos WHERE photos.path_id = paths.id)`)
-          .run(...batch);
-        await yieldToEventLoop();
-      }
+        db.exec('DELETE FROM paths WHERE id NOT IN (SELECT DISTINCT path_id FROM photos);');
         db.exec('COMMIT;');
       } catch (error) {
         try { db.exec('ROLLBACK;'); } catch { /* Preserve the original registration error. */ }
@@ -2981,7 +2971,18 @@ export class CacheManager {
         });
         await yieldToEventLoop();
       }
-      db.exec('DELETE FROM paths WHERE id NOT IN (SELECT DISTINCT path_id FROM photos);');
+
+      // Remove orphaned path rows only inside the scanned folder scope instead
+      // of scanning every path/photo in the drive database after each folder sync.
+      for (let offset = 0; offset < pathFolders.length; offset += writeBatchSize) {
+        const batch = pathFolders.slice(offset, offset + writeBatchSize);
+        const placeholders = batch.map(() => '?').join(', ');
+        db.prepare(`DELETE FROM paths
+          WHERE relative_folder_path COLLATE NOCASE IN (${placeholders})
+            AND NOT EXISTS (SELECT 1 FROM photos WHERE photos.path_id = paths.id)`)
+          .run(...batch);
+        await yieldToEventLoop();
+      }
     }
 
     return { added, updated, unchanged, removed, metadataPaths, metadataRecords, recordChanges };
