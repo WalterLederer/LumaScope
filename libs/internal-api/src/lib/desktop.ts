@@ -181,11 +181,21 @@ export interface MissingPhotoRecordsScanResult {
   roots: string[];
 }
 
+export interface MissingPhotoRecordsScanProgress {
+  phase: 'files' | 'metadata';
+  processed: number;
+  filesFound: number;
+  metadataChecked: number;
+  currentPath: string | null;
+  root: string;
+}
+
 export interface DesktopExif {
   readonly read: (path: string) => Promise<ApiResponse<ExifTags>>;
   readonly writeGpsPosition: (path: string, latitude: number, longitude: number) => Promise<ApiResponse<undefined>>;
   readonly refreshGpsMetadata: (path: string) => Promise<ApiResponse<{ latitude: number | null; longitude: number | null }>>;
   readonly scanMissingPhotoRecords: (roots: string[], dryRun: boolean, recursive: boolean) => Promise<ApiResponse<MissingPhotoRecordsScanResult>>;
+  readonly onScanMissingPhotoRecordsProgress: (callback: (progress: MissingPhotoRecordsScanProgress) => void) => () => void;
   readonly removeGpsMetadata: (path: string) => Promise<ApiResponse<undefined>>;
   readonly fixFolderLocations: (folder: string, checkOnly: boolean, maxDifferenceSeconds: number, operationId: string, databaseKeys?: string[]) => Promise<ApiResponse<FixPhotoLocationsResult>>;
   readonly cancelFixFolderLocations: (operationId: string) => void;
