@@ -560,6 +560,14 @@ CREATE INDEX IF NOT EXISTS idx_photos_metadata_checked
 -- dimensions and the combined EXIF GPSDateStamp / GPSTimeStamp value.
 UPDATE photos SET metadata_checked = 0;
 `
+  },
+  {
+    name: 'storeGpsTimestampProvenanceV30',
+    query: `
+ALTER TABLE photos ADD COLUMN gps_timestamp_source TEXT;
+ALTER TABLE photos ADD COLUMN gps_timestamp_raw TEXT;
+UPDATE photos SET metadata_checked = 0;
+`
   }
 
 ];
