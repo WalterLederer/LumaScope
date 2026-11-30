@@ -10,7 +10,7 @@ export interface DatabaseScanUiState {
   directory: string;
   phase: 'idle' | 'files' | 'metadata' | 'complete' | 'cancelled' | 'error';
   progress: MissingPhotoRecordsScanProgress | null;
-  issues: MissingPhotoRecordsScanProgress['issue'][];
+  issues: NonNullable<MissingPhotoRecordsScanProgress['issue']>[];
   result: MissingPhotoRecordsScanResult | null;
   error: string | null;
 }
@@ -21,16 +21,18 @@ export class ExifService implements DesktopExif {
     active: false, cancelRequested: false, dryRun: true, recursive: false, directory: '',
     phase: 'idle', progress: null, issues: [], result: null, error: null
   });
-  private readonly scanProgressListener = window.desktop.Exif.onScanMissingPhotoRecordsProgress(progress => {
-    this.databaseScanState.update(state => ({
-      ...state,
-      phase: progress.phase,
-      progress,
-      issues: progress.issue
-        ? [...state.issues, progress.issue].slice(-150)
-        : state.issues
-    }));
-  });
+  constructor() {
+    window.desktop.Exif.onScanMissingPhotoRecordsProgress(progress => {
+      this.databaseScanState.update(state => ({
+        ...state,
+        phase: progress.phase,
+        progress,
+        issues: progress.issue
+          ? [...state.issues, progress.issue].slice(-150)
+          : state.issues
+      }));
+    });
+  }
   private readonly metadataCache = new Map<string, { expiresAt: number; result: Promise<ApiResponse<ExifTags>> }>();
 
   readonly readFresh = (path: string): Promise<ApiResponse<ExifTags>> => {
