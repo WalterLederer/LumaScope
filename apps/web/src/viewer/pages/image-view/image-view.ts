@@ -3518,7 +3518,23 @@ export class ImageView {
     try { this.document.defaultView?.localStorage.setItem('imageSidebarVisible', String(visible)); } catch { /* Keep the current session state. */ }
   };
 
+  private galleryPositionSelectionRequest = 0;
+
   protected readonly changeImagePosition = (value: number): void => {
+    if (this.activeImageSidebarTab() === 'gallery') {
+      // Browse has its own marked-row selection; changing the status slider
+      // must move that selection without opening the image in the viewer.
+      const request = ++this.galleryPositionSelectionRequest;
+      void this.galleryState.getGalleryFileAtPosition(value).then(image => {
+        if (request !== this.galleryPositionSelectionRequest || !image) return;
+        this.onGallerySelectedFileChanged(image.path);
+      }).catch(error => {
+        if (request === this.galleryPositionSelectionRequest) {
+          console.warn('[Browse] Could not select image at status-bar position:', value, error);
+        }
+      });
+      return;
+    }
     this.viewNavigator.selectPosition(value);
   };
 
