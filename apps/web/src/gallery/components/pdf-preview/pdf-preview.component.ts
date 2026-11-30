@@ -100,11 +100,7 @@ export class PdfPreviewComponent {
         });
         return this.loadingTask.promise;
       }).then(document => {
-        if (!active || !document) {
-          void document?.destroy();
-          return;
-        }
-        this.loadingTask = null;
+        if (!active || !document) return;
         this.pdfDocument = document;
         this.totalPages.set(document.numPages);
         this.pages.set(Array.from({ length: document.numPages }, (_, index) => index + 1));
@@ -118,10 +114,8 @@ export class PdfPreviewComponent {
         this.cancelRendering();
         const loadingTask = this.loadingTask;
         this.loadingTask = null;
-        if (loadingTask) void loadingTask.destroy();
-        const document = this.pdfDocument;
         this.pdfDocument = null;
-        if (document) void document.destroy();
+        if (loadingTask) void loadingTask.destroy();
       });
     });
 
@@ -228,6 +222,7 @@ export class PdfPreviewComponent {
       const context = canvas.getContext('2d');
       if (!context) throw new Error('Canvas 2D rendering is unavailable.');
       const task = page.render({
+        canvas,
         canvasContext: context,
         viewport,
         transform: pixelRatio === 1 ? undefined : [pixelRatio, 0, 0, pixelRatio, 0, 0]
