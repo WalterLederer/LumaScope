@@ -821,13 +821,15 @@
     <footer class="image-status-bar" aria-label="Image status">
       <div class="status-control-groups">
         <div class="status-control-group status-left">
-          <div class="status-file-info" title="Image number | Image dimensions | Modified date | GPS date | File size">
+          <div class="status-file-info" title="Image number | Image dimensions | Modified date | GPS date | GPS location | File size">
             @if (statusPosition > 0) { <span class="status-image-number">#{{ statusPosition }}:</span> }
             <span class="status-image-size">{{ activeImageSidebarTab() === 'gallery' ? (gallerySelectedDimensions().width > 0 && gallerySelectedDimensions().height > 0 ? gallerySelectedDimensions().width + ' × ' + gallerySelectedDimensions().height : '—') : (dimensions.width > 0 && dimensions.height > 0 ? dimensions.width + ' × ' + dimensions.height : '—') }}</span>
             <span class="status-file-separator">|</span>
             <span class="status-file-date">Modified {{ formatStatusDate(selectedFileRecord()?.['modified_at']) }}</span>
             <span class="status-file-separator">|</span>
             <span class="status-file-date">GPS {{ formatStatusDate(selectedFileRecord()?.['gps_timestamp'], true) }}</span>
+            <span class="status-file-separator">|</span>
+            <span class="status-file-location">GPS location {{ formatStatusGpsLocation(selectedFileRecord()) }}</span>
             <span class="status-file-separator">|</span>
             <span class="status-file-size">{{ formatStatusFileSize(selectedFileRecord()?.['file_size']) }}</span>
           </div>
