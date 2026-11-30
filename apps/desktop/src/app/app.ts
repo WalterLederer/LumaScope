@@ -264,11 +264,7 @@ export default class App {
     let rendererNavigationCount = 0;
     App.mainWindow.webContents.on('did-start-loading', () => {
       rendererNavigationCount++;
-      logRendererStartup('Renderer navigation started', {
-        navigation: rendererNavigationCount,
-        url: App.mainWindow && !App.mainWindow.isDestroyed() ? App.mainWindow.webContents.getURL() : null,
-        loadingMainFrame: App.mainWindow && !App.mainWindow.isDestroyed() ? App.mainWindow.webContents.isLoadingMainFrame() : null
-      });
+      console.info(`[Startup +${Date.now() - startupStartedAt}ms] nav#${rendererNavigationCount} start main=${App.mainWindow && !App.mainWindow.isDestroyed() && App.mainWindow.webContents.isLoadingMainFrame() ? 1 : 0}`);
       // Attach after Chromium has created the navigation target, but before
       // the renderer executes the application entry bundle.
       if (!devToolsAttachedForMainNavigation && App.startupConfig.devToolsOpen()) {
@@ -277,22 +273,15 @@ export default class App {
         logRendererStartup('DevTools attached to active renderer navigation');
       }
     });
-    App.mainWindow.webContents.on('dom-ready', () => logRendererStartup('Renderer DOM ready', {
-      navigation: rendererNavigationCount,
-      url: App.mainWindow && !App.mainWindow.isDestroyed() ? App.mainWindow.webContents.getURL() : null
-    }));
-    App.mainWindow.webContents.on('did-navigate', (_event, url, httpResponseCode, httpStatusText) =>
-      logRendererStartup('Renderer main-frame navigation committed', {
-        navigation: rendererNavigationCount, url, httpResponseCode, httpStatusText
-      })
+    App.mainWindow.webContents.on('did-navigate', (_event, _url, httpResponseCode, httpStatusText) =>
+      console.info(`[Startup +${Date.now() - startupStartedAt}ms] nav#${rendererNavigationCount} commit ${httpResponseCode} ${httpStatusText}`)
     );
-    App.mainWindow.webContents.on('did-navigate-in-page', (_event, url, isMainFrame) =>
-      logRendererStartup('Renderer in-page navigation', { navigation: rendererNavigationCount, url, isMainFrame })
-    );
-    App.mainWindow.webContents.on('did-finish-load', () => logRendererStartup('Renderer document finished loading', {
-      navigation: rendererNavigationCount,
-      url: App.mainWindow && !App.mainWindow.isDestroyed() ? App.mainWindow.webContents.getURL() : null
-    }));
+    App.mainWindow.webContents.on('did-navigate-in-page', (_event, url, isMainFrame) => {
+      if (isMainFrame) {
+        const route = url.includes('#') ? url.slice(url.indexOf('#')) : url;
+        console.info(`[Startup +${Date.now() - startupStartedAt}ms] nav#${rendererNavigationCount} route ${route}`);
+      }
+    });
     App.mainWindow.webContents.on('console-message', ({ level, message, lineNumber, sourceId }) => {
       const label = level === 'error' ? 'ERROR'
         : level === 'warning' ? 'WARN'
