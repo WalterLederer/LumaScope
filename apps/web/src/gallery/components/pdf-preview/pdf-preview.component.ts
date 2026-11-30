@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, effect, inject, input, signal, viewChild, viewChildren } from '@angular/core';
-import type { PDFDocumentProxy, RenderTask } from 'pdfjs-dist';
+import type { PDFDocumentLoadingTask, PDFDocumentProxy, RenderTask } from 'pdfjs-dist';
 
 @Component({
   selector: 'app-pdf-preview',
@@ -69,6 +69,7 @@ export class PdfPreviewComponent {
   private readonly pageHosts = viewChildren<ElementRef<HTMLDivElement>>('pageHost');
   private readonly destroyRef = inject(DestroyRef);
   private pdfDocument: PDFDocumentProxy | null = null;
+  private loadingTask: PDFDocumentLoadingTask | null = null;
   private observer: IntersectionObserver | null = null;
   private resizeObserver: ResizeObserver | null = null;
   private readonly renderTasks = new Map<number, RenderTask>();
@@ -90,18 +91,20 @@ export class PdfPreviewComponent {
       void import('pdfjs-dist').then(pdfjs => {
         if (!active) return null;
         pdfjs.GlobalWorkerOptions.workerSrc = '/assets/pdfjs/pdf.worker.mjs';
-        return pdfjs.getDocument({
+        this.loadingTask = pdfjs.getDocument({
           url: source,
           cMapUrl: '/assets/pdfjs/cmaps/',
           cMapPacked: true,
           standardFontDataUrl: '/assets/pdfjs/standard_fonts/',
           wasmUrl: '/assets/pdfjs/wasm/'
-        }).promise;
+        });
+        return this.loadingTask.promise;
       }).then(document => {
         if (!active || !document) {
           void document?.destroy();
           return;
         }
+        this.loadingTask = null;
         this.pdfDocument = document;
         this.totalPages.set(document.numPages);
         this.pages.set(Array.from({ length: document.numPages }, (_, index) => index + 1));
@@ -113,6 +116,9 @@ export class PdfPreviewComponent {
       onCleanup(() => {
         active = false;
         this.cancelRendering();
+        const loadingTask = this.loadingTask;
+        this.loadingTask = null;
+        if (loadingTask) void loadingTask.destroy();
         const document = this.pdfDocument;
         this.pdfDocument = null;
         if (document) void document.destroy();
