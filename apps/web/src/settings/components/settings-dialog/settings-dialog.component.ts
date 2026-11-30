@@ -769,8 +769,9 @@ export class SettingsPanelComponent {
 
       const result = response.data;
       this.cacheCheckResult.set(result);
+      const missingMetadataCount = Object.values(result.metadataMissing).reduce((sum, count) => sum + count, 0);
       const hasChanges = result.missingRecords > 0 || result.updatedRecords > 0 || result.removedRecords > 0
-        || result.metadataRecordsChecked > 0;
+        || missingMetadataCount > 0;
       this.cacheCheckState.set(result.errors > 0 ? 'error' : dryRun && hasChanges ? 'missing' : 'complete');
       this.cacheCheckLog.set([
         dryRun ? 'Dry run finished. No database changes were written.' : 'Database synchronization finished.',
