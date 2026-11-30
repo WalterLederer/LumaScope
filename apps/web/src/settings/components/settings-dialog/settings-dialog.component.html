@@ -125,7 +125,7 @@
         <div class="cache-box-content">
         <div class="build-cache-current-folder">
           <span>Selected folder</span>
-          <input type="text" [value]="cacheFolderPath()" (input)="cacheFolderPath.set($any($event.target).value)" [placeholder]="cacheFolderPath() ? '' : 'Enter or paste a folder path'" aria-label="Cache target folder" />
+          <input type="text" [value]="cacheFolderPath()" (input)="cacheFolderPath.set($any($event.target).value)" [placeholder]="cacheFolderPath() ? '' : 'Enter or paste a folder path'" aria-label="Cache target folder" [disabled]="databaseScanActive()" />
         </div>
         <p>Synchronize photo records in the selected folder with the file system, remove obsolete database entries and read missing photo metadata. Enable <strong>Recursive build</strong> to include all subfolders. Thumbnail and full-size image caches are not generated.</p>
         <div class="build-cache-actions">
@@ -154,7 +154,7 @@
         </div>
         <div class="build-cache-options">
           <label class="setting-toggle build-cache-recursive">
-            <input type="checkbox" [checked]="recursiveBuild()" (change)="recursiveBuild.set(($any($event.target)).checked)" />
+            <input type="checkbox" [checked]="recursiveBuild()" [disabled]="databaseScanActive()" (change)="recursiveBuild.set(($any($event.target)).checked)" />
             <span>Recursive scan</span>
           </label>
         </div>
