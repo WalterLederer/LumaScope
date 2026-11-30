@@ -164,11 +164,14 @@
             </div>
             @if (databaseScanState().progress; as progress) {
               <table class="database-scan-live-table">
-                <thead><tr><th>Phase</th><th>Files enumerated</th><th>Metadata checked</th><th>Current file</th></tr></thead>
+                <thead><tr><th>Phase</th><th>Elapsed</th><th>Files enumerated</th><th>Files checked</th><th>Metadata checked</th><th>Progress</th><th>Current file</th></tr></thead>
                 <tbody><tr>
                   <td>{{ progress.phase === 'files' ? 'File enumeration' : 'EXIF / XMP metadata' }}</td>
+                  <td>{{ (progress.elapsedMs / 1000).toFixed(1) }} s</td>
                   <td>{{ progress.filesFound.toLocaleString() }}</td>
+                  <td>{{ progress.filesChecked.toLocaleString() }}</td>
                   <td>{{ progress.metadataChecked.toLocaleString() }}</td>
+                  <td>{{ progress.completionPercent.toFixed(1) }}%</td>
                   <td [title]="progress.currentPath ?? progress.root">{{ progress.currentPath ?? progress.root }}</td>
                 </tr></tbody>
               </table>
