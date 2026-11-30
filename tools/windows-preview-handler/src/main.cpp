@@ -178,7 +178,7 @@ void ReleasePreview() {
     if (g_window) ShowWindow(g_window, SW_HIDE);
 }
 
-bool OpenPreviewWithContext(const std::wstring& path, DWORD serverContext) {
+bool OpenPreviewWithContext(const std::wstring& path, DWORD serverContext, bool* unsupportedInitialization) {
     ReleasePreview();
 
     // Preview handlers are registered as the {8895...} Shell extension below
@@ -202,14 +202,43 @@ bool OpenPreviewWithContext(const std::wstring& path, DWORD serverContext) {
         initializeWithFile->Release();
     }
 
-    // Some handlers expose IInitializeWithFile but reject it for particular
-    // file types. Explorer-compatible handlers may still accept an IStream,
-    // so retry stream initialization whenever file initialization fails.
+    // Some Shell preview handlers (including the Windows MSG handler) use
+    // IInitializeWithItem rather than IInitializeWithFile/IInitializeWithStream.
+    // Try the Shell item contract before falling back to stream initialization.
+    bool hasInitializationInterface = SUCCEEDED(result);
     if (FAILED(result)) {
+        IInitializeWithItem* initializeWithItem = nullptr;
+        const HRESULT itemInterfaceResult = handler->QueryInterface(IID_PPV_ARGS(&initializeWithItem));
+        LogResult("QueryInterface(IInitializeWithItem)", itemInterfaceResult);
+        if (SUCCEEDED(itemInterfaceResult) && initializeWithItem) {
+            IShellItem* shellItem = nullptr;
+            const HRESULT itemResult = SHCreateItemFromParsingName(
+                path.c_str(), nullptr, IID_PPV_ARGS(&shellItem));
+            LogResult("SHCreateItemFromParsingName", itemResult);
+            if (SUCCEEDED(itemResult) && shellItem) {
+                result = initializeWithItem->Initialize(shellItem, STGM_READ);
+                LogResult("IInitializeWithItem::Initialize", result);
+                shellItem->Release();
+            } else {
+                result = itemResult;
+            }
+            initializeWithItem->Release();
+            hasInitializationInterface = true;
+        } else if (itemInterfaceResult != E_NOINTERFACE && FAILED(itemInterfaceResult)) {
+            result = itemInterfaceResult;
+        }
+    }
+
+    // Some handlers accept an IStream, while others require IInitializeWithItem.
+    // Do not mistake E_NOINTERFACE for a transient failure: probe all supported
+    // initialization contracts, then report an unsupported handler without
+    // repeating the same activation in another COM context.
+    if (FAILED(result) && !hasInitializationInterface) {
         IInitializeWithStream* initializeWithStream = nullptr;
         const HRESULT streamInterfaceResult = handler->QueryInterface(IID_PPV_ARGS(&initializeWithStream));
         LogResult("QueryInterface(IInitializeWithStream)", streamInterfaceResult);
         if (SUCCEEDED(streamInterfaceResult) && initializeWithStream) {
+            hasInitializationInterface = true;
             IStream* stream = nullptr;
             const HRESULT streamResult = SHCreateStreamOnFileEx(
                 path.c_str(), STGM_READ | STGM_SHARE_DENY_NONE, FILE_ATTRIBUTE_NORMAL,
@@ -223,7 +252,14 @@ bool OpenPreviewWithContext(const std::wstring& path, DWORD serverContext) {
                 result = streamResult;
             }
             initializeWithStream->Release();
+        } else if (streamInterfaceResult != E_NOINTERFACE && FAILED(streamInterfaceResult)) {
+            result = streamInterfaceResult;
         }
+    }
+
+    if (!hasInitializationInterface && unsupportedInitialization) {
+        *unsupportedInitialization = true;
+        fprintf(stderr, "[WindowsPreview] Preview handler does not support IInitializeWithFile, IInitializeWithItem, or IInitializeWithStream.\\n");
     }
 
     RECT bounds{};
@@ -263,10 +299,15 @@ bool OpenPreview(const std::wstring& path) {
     // the in-process server, creating and initializing a fresh handler each time.
     constexpr DWORD serverContexts[] = { CLSCTX_LOCAL_SERVER, CLSCTX_INPROC_SERVER };
     for (const DWORD serverContext : serverContexts) {
-        if (OpenPreviewWithContext(path, serverContext)) return true;
+        bool unsupportedInitialization = false;
+        if (OpenPreviewWithContext(path, serverContext, &unsupportedInitialization)) return true;
         LogResult(serverContext == CLSCTX_LOCAL_SERVER
             ? "Preview attempt using CLSCTX_LOCAL_SERVER failed"
             : "Preview attempt using CLSCTX_INPROC_SERVER failed", E_FAIL);
+        if (unsupportedInitialization) {
+            fprintf(stderr, "[WindowsPreview] Skipping alternate COM activation context because the handler does not expose a supported initialization interface.\\n");
+            break;
+        }
     }
     return false;
 }
