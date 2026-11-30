@@ -1,11 +1,12 @@
 import { app, BrowserWindow, IpcMainInvokeEvent, screen, shell } from 'electron';
-import { execFile } from 'node:child_process';
+import { ChildProcessWithoutNullStreams, execFile, spawn } from 'node:child_process';
+import { createInterface, Interface } from 'node:readline';
 import { promisify } from 'node:util';
 import { ProcessMemorySnapshot, SystemPathMapping, formatOsDateTime } from 'internal-api';
 import * as fs from 'node:fs/promises';
 import { stat } from 'node:fs/promises';
 import { existsSync, readFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { dirname, isAbsolute, join } from 'node:path';
 import yargs from 'yargs';
 import { hideBin } from 'yargs/helpers';
 import App from '../app/app';
@@ -16,6 +17,173 @@ import { migrateOfflineFileSettings, readAppSettings, updateAppSettingsSection }
 const execFileAsync = promisify(execFile);
 
 export class ProcessManager {
+  private windowsPreviewProcess: ChildProcessWithoutNullStreams | null = null;
+  private windowsPreviewLines: Interface | null = null;
+  private windowsPreviewReady: Promise<void> | null = null;
+  private windowsPreviewResponse: ((available: boolean) => void) | null = null;
+
+  constructor() {
+    app.on('will-quit', () => { void this.stopWindowsPreviewHost(); });
+  }
+
+  private async ensureWindowsPreviewHost(): Promise<void> {
+    if (process.platform !== 'win32') throw new Error('Windows Shell preview is only available on Windows.');
+    if (this.windowsPreviewProcess && this.windowsPreviewProcess.exitCode === null && this.windowsPreviewReady) {
+      await this.windowsPreviewReady;
+      return;
+    }
+
+    const helperName = 'lumascope_windows_preview_handler.exe';
+    const helperPath = app.isPackaged
+      ? join(process.resourcesPath, 'windows-preview-handler', helperName)
+      : join(process.cwd(), 'tools', 'windows-preview-handler', 'stage', helperName);
+    if (!existsSync(helperPath)) {
+      throw new Error('The Windows preview host is missing. Run npm run build:windows-preview-handler first.');
+    }
+    const mainWindow = App.mainWindow;
+    if (!mainWindow || mainWindow.isDestroyed()) throw new Error('The main application window is not available.');
+    const handle = mainWindow.getNativeWindowHandle().readBigUInt64LE(0).toString();
+    const child = spawn(helperPath, [handle], { stdio: 'pipe', windowsHide: true });
+    this.windowsPreviewProcess = child;
+    const lines = createInterface({ input: child.stdout });
+    this.windowsPreviewLines = lines;
+
+    this.windowsPreviewReady = new Promise<void>((resolve, reject) => {
+      const timeout = setTimeout(() => reject(new Error('The Windows preview host did not become ready within 10 seconds.')), 10000);
+      const fail = (error: Error): void => {
+        clearTimeout(timeout);
+        reject(error);
+      };
+      lines.on('line', line => {
+        if (line === 'READY') {
+          clearTimeout(timeout);
+          resolve();
+        } else if (line === 'PREVIEW\tOK' || line === 'PREVIEW\tNONE') {
+          this.windowsPreviewResponse?.(line === 'PREVIEW\tOK');
+        }
+      });
+      child.once('error', error => fail(error));
+      child.once('exit', (code, signal) => {
+        clearTimeout(timeout);
+        if (this.windowsPreviewProcess === child) {
+          this.windowsPreviewProcess = null;
+          this.windowsPreviewLines?.close();
+          this.windowsPreviewLines = null;
+          this.windowsPreviewReady = null;
+        }
+        this.windowsPreviewResponse?.(false);
+        if (code !== 0 && code !== null) console.warn(`[WindowsPreview] Host exited with code ${code} (signal ${signal ?? 'none'}).`);
+      });
+      child.stderr.on('data', chunk => {
+        const message = String(chunk).trim();
+        if (message) console.warn(`[WindowsPreview] ${message}`);
+      });
+    });
+
+    try {
+      await this.windowsPreviewReady;
+    } catch (error) {
+      child.kill();
+      throw error;
+    }
+  }
+
+  private writeWindowsPreviewCommand(command: string): void {
+    const child = this.windowsPreviewProcess;
+    if (!child || child.exitCode !== null || !child.stdin.writable) {
+      throw new Error('The Windows preview host is not running.');
+    }
+    child.stdin.write(`${command}\n`, 'utf8');
+  }
+
+  private toNativePreviewBounds(bounds: { x: number; y: number; width: number; height: number }): { x: number; y: number; width: number; height: number } {
+    if (!bounds || ![bounds.x, bounds.y, bounds.width, bounds.height].every(Number.isFinite)
+      || Math.abs(bounds.x) > 100000 || Math.abs(bounds.y) > 100000
+      || bounds.width < 0 || bounds.height < 0 || bounds.width > 100000 || bounds.height > 100000) {
+      throw new Error('Invalid Windows preview panel bounds.');
+    }
+    const mainWindow = App.mainWindow;
+    if (!mainWindow || mainWindow.isDestroyed()) throw new Error('The main application window is not available.');
+    const scale = screen.getDisplayMatching(mainWindow.getBounds()).scaleFactor;
+    return {
+      x: Math.round(bounds.x * scale),
+      y: Math.round(bounds.y * scale),
+      width: Math.round(bounds.width * scale),
+      height: Math.round(bounds.height * scale)
+    };
+  }
+
+  @IpcHandler({ name: 'ProcessManager.showWindowsPreview' })
+  readonly showWindowsPreview = async (_: IpcMainInvokeEvent, filePath: string, bounds: { x: number; y: number; width: number; height: number }): Promise<boolean> => {
+    if (typeof filePath !== 'string' || !isAbsolute(filePath)) throw new Error('An absolute file path is required for Windows preview.');
+    const file = await stat(filePath);
+    if (!file.isFile()) throw new Error('Windows preview requires a file.');
+    const nativeBounds = this.toNativePreviewBounds(bounds);
+    await this.ensureWindowsPreviewHost();
+    this.writeWindowsPreviewCommand(`RESIZE\t${nativeBounds.x},${nativeBounds.y},${nativeBounds.width},${nativeBounds.height}`);
+    return new Promise<boolean>((resolve, reject) => {
+      const timeout = setTimeout(() => {
+        this.windowsPreviewResponse = null;
+        reject(new Error('The Windows preview handler did not respond within 10 seconds.'));
+      }, 10000);
+      this.windowsPreviewResponse = available => {
+        clearTimeout(timeout);
+        this.windowsPreviewResponse = null;
+        resolve(available);
+      };
+      try {
+        this.writeWindowsPreviewCommand(`PREVIEW\t${filePath}`);
+      } catch (error) {
+        clearTimeout(timeout);
+        this.windowsPreviewResponse = null;
+        reject(error);
+      }
+    });
+  };
+
+  @IpcHandler({ name: 'ProcessManager.resizeWindowsPreview' })
+  readonly resizeWindowsPreview = async (_: IpcMainInvokeEvent, bounds: { x: number; y: number; width: number; height: number }): Promise<void> => {
+    if (!this.windowsPreviewProcess) return;
+    const nativeBounds = this.toNativePreviewBounds(bounds);
+    this.writeWindowsPreviewCommand(`RESIZE\t${nativeBounds.x},${nativeBounds.y},${nativeBounds.width},${nativeBounds.height}`);
+  };
+
+  @IpcHandler({ name: 'ProcessManager.hideWindowsPreview' })
+  readonly hideWindowsPreview = async (): Promise<void> => {
+    if (this.windowsPreviewProcess) this.writeWindowsPreviewCommand('RESIZE\t0,0,0,0');
+  };
+
+  @IpcHandler({ name: 'ProcessManager.stopWindowsPreview' })
+  readonly stopWindowsPreview = async (): Promise<void> => {
+    await this.stopWindowsPreviewHost();
+  };
+
+  private async stopWindowsPreviewHost(): Promise<void> {
+    const child = this.windowsPreviewProcess;
+    if (!child) return;
+    this.windowsPreviewResponse?.(false);
+    this.windowsPreviewResponse = null;
+    try {
+      if (child.exitCode === null && child.stdin.writable) child.stdin.write('STOP\n', 'utf8');
+    } catch { /* The process may already be exiting. */ }
+    await new Promise<void>(resolve => {
+      if (child.exitCode !== null) return resolve();
+      const timeout = setTimeout(() => {
+        if (child.exitCode === null) child.kill();
+        resolve();
+      }, 1500);
+      child.once('exit', () => {
+        clearTimeout(timeout);
+        resolve();
+      });
+    });
+    if (this.windowsPreviewProcess === child) {
+      this.windowsPreviewProcess = null;
+      this.windowsPreviewLines?.close();
+      this.windowsPreviewLines = null;
+      this.windowsPreviewReady = null;
+    }
+  }
   @IpcHandler({ name: 'ProcessManager.getProcessMemoryUsage' })
   readonly getProcessMemoryUsage = async (): Promise<ProcessMemorySnapshot> => {
     const mainMemory = process.memoryUsage();
