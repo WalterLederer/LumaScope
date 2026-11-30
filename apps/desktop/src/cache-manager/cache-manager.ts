@@ -2841,7 +2841,7 @@ export class CacheManager {
           });
         }
         for (const row of existingByKey.values()) deletePhoto.run({ id: row.id });
-        if (removed > 0) db.exec('DELETE FROM paths WHERE id NOT IN (SELECT DISTINCT path_id FROM photos);');
+        db.exec('DELETE FROM paths WHERE id NOT IN (SELECT DISTINCT path_id FROM photos);');
         db.exec('COMMIT;');
       } catch (error) {
         try { db.exec('ROLLBACK;'); } catch { /* Preserve the original database error. */ }
