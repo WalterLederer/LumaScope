@@ -1432,22 +1432,35 @@
   padding-left: 2px;
   gap: 10px;
 }
+:host .image-status-bar .status-file-info {
+  display: inline-flex;
+  flex: 0 0 360px;
+  width: 360px;
+  min-width: 360px;
+  max-width: 360px;
+  box-sizing: border-box;
+  align-items: center;
+  gap: 12px;
+  overflow: hidden;
+  padding: 0 8px;
+  border: 1px solid var(--color-content-default-low);
+  border-radius: 4px;
+  background: var(--color-surface-default-medium);
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+:host .image-status-bar .status-file-info > span {
+  flex: 0 0 auto;
+}
+:host .image-status-bar .status-file-info > span:last-child {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 :host .image-status-bar .status-image-size {
   font-variant-numeric: tabular-nums;
-}
-:host .image-status-bar .status-dimensions-slot {
-  display: flex;
-  flex: 0 0 132px;
-  width: 132px;
-  min-width: 132px;
-  max-width: 132px;
-  align-items: center;
-  justify-content: flex-end;
-  margin-left: 8px;
-  overflow: hidden;
-  text-align: right;
-  white-space: nowrap;
-  font-variant-numeric: tabular-nums;
+  font-weight: 600;
 }
 .image-controls-sidebar .viewer-zoom-controls {
   display: flex;
