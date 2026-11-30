@@ -965,6 +965,8 @@ export class ImagesComponent {
     // Only let its document-level navigation handler run when Browse is visible;
     // otherwise the ImageView keyup handler would navigate a second time.
     if (!this.selectionVisibilityActive()) return;
+    // Ignore browser-generated repeat keydowns so one physical press moves exactly one row.
+    if (event.repeat) return;
     if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
     const target = event.target;
     if (target instanceof HTMLElement) {
