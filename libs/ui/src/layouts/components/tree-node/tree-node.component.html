@@ -4,7 +4,7 @@
 @if (inlineActions() || currentMenu !== null) {
   <span class="tree-row-actions-column" [hidden]="actionsColumnPosition() !== 'left'">
     <span class="tree-row-number" aria-hidden="true">{{ rowNumber() ?? '' }}</span>
-    @if (currentMenu !== null) {
+    @if (currentMenu !== null && (isRootNode() || level() <= 1 || isSelected())) {
       <button type="button"
               class="file-row-menu-trigger tree-row-menu-trigger"
               [cdkMenuTriggerFor]="currentMenu"
@@ -45,7 +45,7 @@
 @if (inlineActions() || currentMenu !== null) {
   <span class="tree-row-actions-column tree-row-actions-column-right" [hidden]="actionsColumnPosition() !== 'right'">
     <span class="tree-row-number" aria-hidden="true">{{ rowNumber() ?? '' }}</span>
-    @if (currentMenu !== null) {
+    @if (currentMenu !== null && (isRootNode() || level() <= 1 || isSelected())) {
       <button type="button"
               class="file-row-menu-trigger tree-row-menu-trigger"
               [cdkMenuTriggerFor]="currentMenu"
