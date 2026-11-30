@@ -47,7 +47,7 @@ import type { PDFDocumentProxy, RenderTask } from 'pdfjs-dist';
     .pdf-toolbar input { width: 48px; height: 25px; box-sizing: border-box; text-align: center; border: 1px solid var(--color-border-default, #8886); border-radius: 4px; background: var(--color-surface-default-high, #fff); color: inherit; }
     .pdf-view-controls span, .pdf-page-navigation span { min-width: 34px; text-align: center; font-size: 11px; font-variant-numeric: tabular-nums; }
     .pdf-scroll-container { display: flex; flex: 1 1 auto; flex-direction: column; align-items: center; gap: 14px; min-height: 0; overflow: auto; padding: 14px; background: #59636d; }
-    .pdf-page { position: relative; display: flex; flex: 0 0 auto; justify-content: center; align-items: flex-start; min-width: 180px; min-height: 240px; width: 100%; }
+    .pdf-page { position: relative; display: flex; flex: 0 0 auto; justify-content: center; align-items: flex-start; min-width: 180px; min-height: 240px; width: 100%; aspect-ratio: 0.707; }
     .pdf-page-placeholder { padding: 12px; color: #777; font-size: 11px; }
     .pdf-page canvas { display: block; max-width: 100%; height: auto; background: white; box-shadow: 0 2px 8px #0005; }
     .pdf-message { display: flex; flex: 1 1 auto; align-items: center; justify-content: center; padding: 16px; text-align: center; }
@@ -130,7 +130,7 @@ export class PdfPreviewComponent {
         if (nearestPage) this.currentPage.set(nearestPage.page);
       }, { root: container, rootMargin: '700px 0px', threshold: 0.01 });
       for (const host of this.pageHosts()) this.observer.observe(host.nativeElement);
-      this.resizeObserver = new ResizeObserver(() => this.renderVisiblePages());
+      this.resizeObserver = new ResizeObserver(() => { this.cancelRendering(); this.renderVisiblePages(); });
       this.resizeObserver.observe(container);
     });
 
