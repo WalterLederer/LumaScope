@@ -637,6 +637,25 @@ section {
   white-space: nowrap;
   opacity: .75;
 }
+.database-scan-live-table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: auto;
+  font-variant-numeric: tabular-nums;
+}
+.database-scan-live-table th,
+.database-scan-live-table td {
+  padding: 4px 6px;
+  text-align: left;
+  vertical-align: top;
+  border: 1px solid var(--color-content-default-low);
+}
+.database-scan-live-table td:last-child {
+  max-width: 520px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .database-scan-live-summary {
   margin: 6px 0;
   color: var(--color-content-default-medium);
