@@ -582,14 +582,7 @@
         @let cacheSelectedImage = selectedImage$ | async;
         <app-settings-panel mode="cache"
                             [cacheBuildActive]="galleryCacheBuild.cacheRunActive()"
-                            [cacheBuildProgress]="galleryCacheBuild.cacheRunProgress()"
-                            [cacheBuildCurrentOperation]="galleryCacheBuild.cacheRunCurrentOperation()"
-                            [currentFolderPath]="imageFolderPath(cacheSelectedImage?.path ?? '') || (gallerySelectedLocation() ?? '')"
-                            [verifyCacheFiles]="galleryCacheBuild.verifyCacheFiles()"
-                            (verifyCacheFilesChange)="galleryCacheBuild.setVerifyCacheFiles($event)"
-                            [startCacheBuild]="galleryCacheBuild.startManualCacheBuild"
-                            [startRecursiveCacheBuild]="galleryCacheBuild.startManualRecursiveCacheBuild"
-                            [cancelCacheBuild]="galleryCacheBuild.cancelCacheBuild" />
+                            [currentFolderPath]="imageFolderPath(cacheSelectedImage?.path ?? '') || (gallerySelectedLocation() ?? '')" />
       }
       @if (activeImageSidebarTab() === 'image' && activeImageSubTab() === 'ocr') {
         <section class="image-ocr-viewer" aria-label="Optical character recognition">
@@ -786,14 +779,7 @@
       @if (activeImageSidebarTab() === 'cache') {
         <app-settings-panel mode="cache"
                             [cacheBuildActive]="galleryCacheBuild.cacheRunActive()"
-                            [cacheBuildProgress]="galleryCacheBuild.cacheRunProgress()"
-                            [cacheBuildCurrentOperation]="galleryCacheBuild.cacheRunCurrentOperation()"
-                            [currentFolderPath]="gallerySelectedLocation() ?? ''"
-                            [verifyCacheFiles]="galleryCacheBuild.verifyCacheFiles()"
-                            (verifyCacheFilesChange)="galleryCacheBuild.setVerifyCacheFiles($event)"
-                            [startCacheBuild]="galleryCacheBuild.startManualCacheBuild"
-                            [startRecursiveCacheBuild]="galleryCacheBuild.startManualRecursiveCacheBuild"
-                            [cancelCacheBuild]="galleryCacheBuild.cancelCacheBuild" />
+                            [currentFolderPath]="gallerySelectedLocation() ?? ''" />
       }
       @if (activeImageSidebarTab() === 'help') {
         <app-markdown-viewer [initialDocument]="helpDocument()" />
