@@ -284,7 +284,7 @@
 
               <div class="images" [class.info-tiles]="viewMode() === 'tiles'">
                 @for (image of monthGroup.images; track image.path) {
-                  <app-thumbnail [attr.data-image-path]="image.path" [class.selected-image]="selectedImagePath() === image.path" [selected]="selectedImagePath() === image.path" [image]="image" [viewMode]="viewMode()" [rowNumber]="imageRowNumber(image)"
+                  <app-thumbnail [attr.data-image-path]="image.path" [class.selected-image]="selectedImagePath() === image.path" [selected]="selectedImagePath() === image.path" [image]="image" [viewMode]="viewMode()" [cacheStatus]="cacheStatuses().get(image.path) ?? null" [rowNumber]="imageRowNumber(image)"
                                  (hovered)="hovered.emit($event)"
                                  (cacheUpdated)="cacheUpdated.emit($event)"
                                  (clicked)="selectThumbnail($event)"
@@ -319,7 +319,7 @@
       }
     }
     @for (image of (viewMode() === 'thumbnails' || viewMode() === 'tiles' ? visibleThumbnailImages() : imageList); track image.path; let rowIndex = $index) {
-      <app-thumbnail [attr.data-image-path]="image.path" [class.selected-image]="selectedImagePath() === image.path" [selected]="selectedImagePath() === image.path" [image]="image" [viewMode]="viewMode()" [rowNumber]="windowStart() + thumbnailVirtualStart() + rowIndex + 1"
+      <app-thumbnail [attr.data-image-path]="image.path" [class.selected-image]="selectedImagePath() === image.path" [selected]="selectedImagePath() === image.path" [image]="image" [viewMode]="viewMode()" [cacheStatus]="cacheStatuses().get(image.path) ?? null" [rowNumber]="windowStart() + thumbnailVirtualStart() + rowIndex + 1"
                      (hovered)="hovered.emit($event)"
                      (cacheUpdated)="cacheUpdated.emit($event)"
                      (click)="selectThumbnail(image)"
