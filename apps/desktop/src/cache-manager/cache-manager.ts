@@ -2728,7 +2728,7 @@ export class CacheManager {
     unchanged: number;
     removed: number;
     metadataPaths: string[];
-    recordChanges: Map<string, { fields: string[]; previousModifiedAt: number; previousFileSize: number; previousGpsTimestamp: number | null }>;
+    recordChanges: Map<string, { fields: string[]; previousModifiedAt: number; previousGpsTimestamp: number | null }>;
   }> => {
     if (typeof directory !== 'string' || !directory.trim() || !Array.isArray(sourceFiles)
       || sourceFiles.length > 1000000
@@ -2802,7 +2802,6 @@ export class CacheManager {
           recordChanges.set(file.path.toLocaleLowerCase(), {
             fields: changedFields,
             previousModifiedAt: existing.modified_at,
-            previousFileSize: existing.file_size,
             previousGpsTimestamp: existing.gps_timestamp
           });
           changes.push({ file, changed: true });
