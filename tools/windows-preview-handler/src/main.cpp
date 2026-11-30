@@ -70,15 +70,15 @@ BOOL CALLBACK LogPreviewChildWindow(HWND child, LPARAM parameter) {
     wchar_t windowText[256]{};
     RECT bounds{};
     DWORD processId = 0;
-    GetClassNameW(child, className, static_cast<int>(std::size(className)));
-    GetWindowTextW(child, windowText, static_cast<int>(std::size(windowText)));
+    GetClassNameW(child, className, static_cast<int>((sizeof(className) / sizeof(className[0]))));
+    GetWindowTextW(child, windowText, static_cast<int>((sizeof(windowText) / sizeof(windowText[0]))));
     GetWindowRect(child, &bounds);
     GetWindowThreadProcessId(child, &processId);
     const LONG_PTR style = GetWindowLongPtrW(child, GWL_STYLE);
     const LONG_PTR extendedStyle = GetWindowLongPtrW(child, GWL_EXSTYLE);
 
     fprintf(stderr,
-        "[WindowsPreview] Child window #%u: hwnd=%p parent=%p pid=%lu visible=%d class=%s text=%s rect=(%ld,%ld)-(%ld,%ld) style=0x%llX exStyle=0x%llX\\n",
+        "[WindowsPreview] Child window #%u: hwnd=%p parent=%p pid=%lu visible=%d class=%s text=%s rect=(%ld,%ld)-(%ld,%ld) style=0x%llX exStyle=0x%llX\n",
         diagnostics->count, static_cast<void*>(child),
         static_cast<void*>(GetParent(child)), static_cast<unsigned long>(processId),
         IsWindowVisible(child) ? 1 : 0, ToUtf8(className).c_str(),
@@ -95,7 +95,7 @@ void LogPreviewChildWindows(const char* stage) {
     PreviewChildWindowDiagnostics diagnostics{};
     EnumChildWindows(g_window, LogPreviewChildWindow,
         reinterpret_cast<LPARAM>(&diagnostics));
-    fprintf(stderr, "[WindowsPreview] %s: descendant child window count=%u\\n",
+    fprintf(stderr, "[WindowsPreview] %s: descendant child window count=%u\n",
         stage, diagnostics.count);
 }
 
