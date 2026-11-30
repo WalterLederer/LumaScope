@@ -775,7 +775,7 @@ export class SettingsPanelComponent {
       this.cacheCheckLog.set([
         dryRun ? 'Dry run finished. No database changes were written.' : 'Database synchronization finished.',
         `Scanned ${result.scannedFiles} files · ${result.imageFiles} supported images · ${result.unsupportedFiles} unsupported files.`,
-        `Database: +${result.missingRecords} missing · ${result.updatedRecords} changed · −${result.removedRecords} obsolete · ${result.alreadyInDatabase} unchanged.`,
+        `Database: +${result.missingRecords} missing · ${result.updatedRecords} changed · −${result.removedRecords} obsolete · ${result.alreadyInDatabase} existing.`,
         `Metadata: ${result.metadataRecordsChecked} checked · ${result.metadataRecordsUpdated} completed · ${result.dimensionsFound} dimensions found · ${result.gpsFound} with GPS · ${result.withoutGps} without GPS.`,
         `Files changed during scan: ${result.fileChangedSkipped} · Errors: ${result.errors}.`
       ]);
