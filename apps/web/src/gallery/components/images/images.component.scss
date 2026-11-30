@@ -1782,3 +1782,11 @@
 .detail-native-table > tbody.images.details-list > tr > td.detail-actions-right {
   grid-column: -1;
 }
+
+
+/* Make the active image unmistakable in Thumbnails mode, even over a bright preview. */
+.images.thumbnails-mode app-thumbnail.selected-image::after {
+  border: 5px solid #ffd400;
+  background: rgb(255 212 0 / 12%);
+  box-shadow: inset 0 0 0 2px #171717, 0 0 0 1px #171717;
+}
