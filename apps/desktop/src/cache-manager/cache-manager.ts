@@ -2772,13 +2772,13 @@ export class CacheManager {
     let updated = 0;
     let unchanged = 0;
     let removed = 0;
-    const changes: Array<{ file: typeof incoming extends Map<string, infer T> ? T : never; changed: boolean }> = [];
+    const changes: Array<{ file: { path: string; folder: string; fileName: string; size: number; modifiedAt: number } }> = [];
 
     for (const [key, file] of incoming) {
       const existing = existingByKey.get(key);
       if (!existing) {
         added++;
-        changes.push({ file, changed: true });
+        changes.push({ file });
         metadataPaths.push(file.path);
       } else {
         const changed = existing.file_size !== file.size
