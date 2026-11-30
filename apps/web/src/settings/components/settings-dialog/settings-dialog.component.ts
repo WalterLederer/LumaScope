@@ -185,6 +185,7 @@ export class SettingsPanelComponent {
     const lines = [...this.cacheCheckLog()];
     const result = this.cacheCheckResult();
     if (result) {
+      const missingMetadataCount = Object.values(result.metadataMissing).reduce((sum, count) => sum + count, 0);
       lines.push(
         result.dryRun ? 'Database consistency check completed (dry run)' : 'Database synchronization completed',
         `Scope: ${result.recursive ? 'Current folder and all subfolders' : 'Current folder only'}`,
@@ -195,12 +196,16 @@ export class SettingsPanelComponent {
         `Updated records: ${result.updatedRecords}`,
         `Obsolete records removed: ${result.removedRecords}`,
         `Metadata audit: ${result.metadataRecordsChecked} images examined · ${result.metadataRecordsUpdated} records updated`,
-        `Metadata records updated: ${result.metadataRecordsUpdated}`,
-        `GPS found: ${result.gpsFound}`,
-        `Without GPS: ${result.withoutGps}`,
+        `Missing metadata field occurrences: ${missingMetadataCount}`,
+        `Missing image dimensions: ${result.metadataMissing.dimensions} · dimensions found: ${result.dimensionsFound}`,
+        `Missing EXIF: GPS coordinates ${result.metadataMissing.exifGpsCoordinates} · altitude ${result.metadataMissing.exifGpsAltitude} · GPS date/time ${result.metadataMissing.exifGpsDateTime} · direction ${result.metadataMissing.exifGpsDirection}`,
+        `Missing XMP: GPS coordinates ${result.metadataMissing.xmpGpsCoordinates} · altitude ${result.metadataMissing.xmpGpsAltitude} · GPS date/time ${result.metadataMissing.xmpGpsDateTime} · direction ${result.metadataMissing.xmpGpsDirection}`,
+        `Missing capture date/time (EXIF/XMP/filename): ${result.metadataMissing.captureDateTime}`,
+        `GPS found: ${result.gpsFound} · without GPS: ${result.withoutGps}`,
         `Files changed during scan: ${result.fileChangedSkipped}`,
         `Errors: ${result.errors}`,
-        `Databases: ${result.databaseKeys.join(', ')}`
+        `Databases: ${result.databaseKeys.join(', ')}`,
+        'Place names and addresses are handled separately by Resolve locations.'
       );
     }
     const error = this.cacheCheckError();
