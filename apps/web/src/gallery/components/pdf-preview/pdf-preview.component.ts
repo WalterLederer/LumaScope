@@ -22,24 +22,23 @@ import type { PDFDocumentLoadingTask, PDFDocumentProxy, RenderTask } from 'pdfjs
           <button type="button" (click)="rotate(90)" title="Rotate clockwise" aria-label="Rotate clockwise">↷</button>
         </div>
       </div>
+      <div class="pdf-scroll-container" #scrollContainer>
+        @for (page of pages(); track page) {
+          <div class="pdf-page" #pageHost [attr.data-page-number]="page">
+            <span class="pdf-page-placeholder">Page {{ page }}</span>
+          </div>
+        }
+      </div>
       @if (loading()) {
         <div class="pdf-message">Loading PDF…</div>
       } @else if (error()) {
         <div class="pdf-message error" role="alert">{{ error() }}</div>
-      } @else {
-        <div class="pdf-scroll-container" #scrollContainer>
-          @for (page of pages(); track page) {
-            <div class="pdf-page" #pageHost [attr.data-page-number]="page">
-              <span class="pdf-page-placeholder">Page {{ page }}</span>
-            </div>
-          }
-        </div>
       }
     </div>
   `,
   styles: [`
     :host { display: flex; flex: 1 1 auto; min-width: 0; min-height: 0; width: 100%; height: 100%; }
-    .pdf-preview { display: flex; flex: 1 1 auto; flex-direction: column; min-width: 0; min-height: 0; width: 100%; height: 100%; color: var(--color-content-primary-high, #222); }
+    .pdf-preview { position: relative; display: flex; flex: 1 1 auto; flex-direction: column; min-width: 0; min-height: 0; width: 100%; height: 100%; color: var(--color-content-primary-high, #222); }
     .pdf-toolbar { display: flex; flex: 0 0 auto; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 8px; border-bottom: 1px solid var(--color-border-default, #8885); background: var(--color-surface-default-low, #eee); }
     .pdf-page-navigation, .pdf-view-controls { display: inline-flex; align-items: center; gap: 5px; }
     .pdf-toolbar button { min-width: 28px; height: 26px; border: 1px solid var(--color-border-default, #8886); border-radius: 4px; background: var(--color-surface-default-high, #fff); color: inherit; cursor: pointer; }
@@ -50,8 +49,33 @@ import type { PDFDocumentLoadingTask, PDFDocumentProxy, RenderTask } from 'pdfjs
     .pdf-page { position: relative; display: flex; flex: 0 0 auto; justify-content: center; align-items: flex-start; min-width: 180px; min-height: 240px; width: 100%; aspect-ratio: 0.707; }
     .pdf-page-placeholder { padding: 12px; color: #777; font-size: 11px; }
     .pdf-page canvas { display: block; max-width: 100%; height: auto; background: white; box-shadow: 0 2px 8px #0005; }
-    .pdf-message { display: flex; flex: 1 1 auto; align-items: center; justify-content: center; padding: 16px; text-align: center; }
+    .pdf-message { position: absolute; inset: 34px 0 0; z-index: 3; display: flex; align-items: center; justify-content: center; padding: 16px; text-align: center; background: var(--color-surface-default, #fff); }
     .pdf-message.error { color: #c33; }
+    .pdf-page { position: relative; }
+    .pdf-page canvas { position: relative; z-index: 0; }
+    :host ::ng-deep .pdf-page .textLayer {
+      position: absolute;
+      top: 0;
+      left: 50%;
+      z-index: 1;
+      overflow: hidden;
+      line-height: 1;
+      text-align: initial;
+      transform: translateX(-50%);
+      transform-origin: 0 0;
+      pointer-events: auto;
+      --min-font-size: 1px;
+      --scale-factor: 1;
+    }
+    :host ::ng-deep .pdf-page .textLayer span,
+    :host ::ng-deep .pdf-page .textLayer br {
+      position: absolute;
+      color: transparent;
+      white-space: pre;
+      cursor: text;
+      transform-origin: 0 0;
+    }
+    :host ::ng-deep .pdf-page .textLayer ::selection { background: rgba(0, 100, 255, 0.28); }
   `]
 })
 export class PdfPreviewComponent {
@@ -69,6 +93,7 @@ export class PdfPreviewComponent {
   private readonly pageHosts = viewChildren<ElementRef<HTMLDivElement>>('pageHost');
   private readonly destroyRef = inject(DestroyRef);
   private pdfDocument: PDFDocumentProxy | null = null;
+  private pdfjsModule: typeof import('pdfjs-dist') | null = null;
   private loadingTask: PDFDocumentLoadingTask | null = null;
   private observer: IntersectionObserver | null = null;
   private resizeObserver: ResizeObserver | null = null;
@@ -93,6 +118,7 @@ export class PdfPreviewComponent {
         // Resolve bundled assets against the actual renderer document URL. A leading
         // slash resolves to the drive root under Electron's packaged file:// URL.
         const pdfjsAssets = new URL('assets/pdfjs/', document.baseURI).href;
+        this.pdfjsModule = pdfjs;
         pdfjs.GlobalWorkerOptions.workerSrc = `${pdfjsAssets}pdf.worker.mjs`;
         this.loadingTask = pdfjs.getDocument({
           url: source,
@@ -118,6 +144,7 @@ export class PdfPreviewComponent {
         const loadingTask = this.loadingTask;
         this.loadingTask = null;
         this.pdfDocument = null;
+        this.pdfjsModule = null;
         if (loadingTask) void loadingTask.destroy();
       });
     });
@@ -224,6 +251,13 @@ export class PdfPreviewComponent {
       host.replaceChildren(canvas);
       const context = canvas.getContext('2d');
       if (!context) throw new Error('Canvas 2D rendering is unavailable.');
+      const textLayerDiv = host.ownerDocument.createElement('div');
+      textLayerDiv.className = 'textLayer';
+      textLayerDiv.style.width = `${Math.ceil(viewport.width)}px`;
+      textLayerDiv.style.height = `${Math.ceil(viewport.height)}px`;
+      textLayerDiv.style.setProperty('--scale-factor', String(viewport.scale));
+      host.replaceChildren(canvas, textLayerDiv);
+
       const task = page.render({
         canvas,
         canvasContext: context,
@@ -232,6 +266,21 @@ export class PdfPreviewComponent {
       });
       this.renderTasks.set(pageNumber, task);
       await task.promise;
+      if (generation !== this.renderGeneration || document !== this.pdfDocument
+        || this.pendingPages.get(pageNumber) !== requestId) return;
+
+      const textContent = await page.getTextContent();
+      if (generation !== this.renderGeneration || document !== this.pdfDocument
+        || this.pendingPages.get(pageNumber) !== requestId) return;
+      const TextLayer = this.pdfjsModule?.TextLayer;
+      if (!TextLayer) throw new Error('PDF.js text layer is unavailable.');
+      const textLayer = new TextLayer({
+        textContentSource: textContent,
+        container: textLayerDiv,
+        viewport
+      });
+      await textLayer.render();
+
       if (generation === this.renderGeneration && this.renderTasks.get(pageNumber) === task) {
         this.renderTasks.delete(pageNumber);
         this.renderedPages.add(pageNumber);
