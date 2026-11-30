@@ -817,24 +817,28 @@ export class Exif {
           fileNameTimestamp = parsed;
         }
       }
-      const gpsDateStamp = first(tags['GPSDateStamp'], tags['XMP:GPSDateStamp']);
-      const gpsTimeStamp = first(tags['GPSTimeStamp'], tags['XMP:GPSTimeStamp']);
       const gpsComponent = (value: unknown): string => {
         const text = String(value ?? '').trim();
         const parts = text.split('/');
         const number = parts.length === 2 ? Number(parts[0]) / Number(parts[1]) : Number(text);
         return Number.isFinite(number) ? String(number).padStart(2, '0') : text;
       };
-      const gpsTimeText = Array.isArray(gpsTimeStamp)
-        ? gpsTimeStamp.slice(0, 3).map(gpsComponent).join(':')
-        : gpsTimeStamp === undefined || gpsTimeStamp === null ? '' : String(gpsTimeStamp).trim();
-      const gpsDateTime = gpsDateStamp && gpsTimeText
-        ? `${String(gpsDateStamp).replace(/-/g, ':')} ${gpsTimeText.replace(/Z$/i, '')}Z`
-        : null;
+      const combineGpsDateTime = (dateStamp: unknown, timeStamp: unknown): string | null => {
+        if (!dateStamp || !timeStamp) return null;
+        const timeText = Array.isArray(timeStamp)
+          ? timeStamp.slice(0, 3).map(gpsComponent).join(':')
+          : String(timeStamp).trim();
+        return timeText
+          ? `${String(dateStamp).replace(/-/g, ':')} ${timeText.replace(/Z$/i, '')}Z`
+          : null;
+      };
+      const exifGpsDateTime = combineGpsDateTime(tags['GPSDateStamp'], tags['GPSTimeStamp']);
+      const xmpGpsDateTime = combineGpsDateTime(tags['XMP:GPSDateStamp'], tags['XMP:GPSTimeStamp']);
       const timestampTags: Array<{ tag: string; value: unknown; assumeUtc: boolean }> = [
         { tag: 'GPSDateTime', value: tags['GPSDateTime'], assumeUtc: true },
         { tag: 'XMP:GPSDateTime', value: tags['XMP:GPSDateTime'], assumeUtc: true },
-        { tag: 'GPSDateStamp+GPSTimeStamp', value: gpsDateTime, assumeUtc: true },
+        { tag: 'GPSDateStamp+GPSTimeStamp', value: exifGpsDateTime, assumeUtc: true },
+        { tag: 'XMP:GPSDateStamp+XMP:GPSTimeStamp', value: xmpGpsDateTime, assumeUtc: true },
         { tag: 'Filename:YYYYMMDD_HHmmss', value: fileNameTimestamp, assumeUtc: false },
         { tag: 'DateTimeOriginal', value: tags['DateTimeOriginal'], assumeUtc: false },
         { tag: 'XMP:DateCreated', value: tags['XMP:DateCreated'], assumeUtc: false },
@@ -871,8 +875,8 @@ export class Exif {
           xmpGpsCoordinates: xmpLatitude !== null && xmpLongitude !== null,
           exifGpsAltitude: numeric(tags['GPSAltitude']) !== null,
           xmpGpsAltitude: numeric(tags['XMP:GPSAltitude']) !== null,
-          exifGpsDateTime: toTimestamp(tags['GPSDateTime'], true) !== null || (!!tags['GPSDateStamp'] && !!tags['GPSTimeStamp']),
-          xmpGpsDateTime: toTimestamp(tags['XMP:GPSDateTime'], true) !== null || (!!tags['XMP:GPSDateStamp'] && !!tags['XMP:GPSTimeStamp']),
+          exifGpsDateTime: toTimestamp(tags['GPSDateTime'], true) !== null || toTimestamp(exifGpsDateTime, true) !== null,
+          xmpGpsDateTime: toTimestamp(tags['XMP:GPSDateTime'], true) !== null || toTimestamp(xmpGpsDateTime, true) !== null,
           exifGpsDirection: numeric(tags['GPSImgDirection']) !== null,
           xmpGpsDirection: numeric(tags['XMP:GPSImgDirection']) !== null,
           captureDateTime: gpsTimestamp !== null
