@@ -2748,6 +2748,7 @@ export class CacheManager {
     unchanged: number;
     removed: number;
     metadataPaths: string[];
+    metadataRecords: Array<Record<string, string | number | null> | null>;
     recordChanges: Record<string, { fields: string[]; previousModifiedAt: number; previousGpsTimestamp: number | null }>;
   }> => {
     if (typeof directory !== 'string' || !directory.trim() || !Array.isArray(sourceFiles)
@@ -2764,8 +2765,7 @@ export class CacheManager {
     const rootFolder = this.toRelativeFolderPath(root, databaseKey);
     if (rootFolder === null) throw new Error(`Directory is outside its photo database drive: ${root}`);
     const folderPrefix = rootFolder ? rootFolder.replace(/[\\/]+$/, '') + String.fromCharCode(92) : '';
-    const existingRows = db.prepare(`SELECT photos.id, photos.file_name, photos.file_size, photos.modified_at,
-        photos.gps_timestamp, photos.metadata_checked, paths.relative_folder_path
+    const existingRows = db.prepare(`SELECT photos.*, paths.relative_folder_path
       FROM photos JOIN paths ON paths.id = photos.path_id
       WHERE paths.relative_folder_path = :folder COLLATE NOCASE
         OR (:recursive = 1
@@ -2795,6 +2795,7 @@ export class CacheManager {
       row.relative_folder_path.toLowerCase() + '\\0' + row.file_name.toLowerCase(), row
     ] as const));
     const metadataPaths: string[] = [];
+    const metadataRecords: Array<Record<string, string | number | null> | null> = [];
     const recordChanges: Record<string, { fields: string[]; previousModifiedAt: number; previousGpsTimestamp: number | null }> = {};
     const supportsMetadata = (fileName: string): boolean => {
       const extension = extname(fileName).slice(1).toLowerCase();
@@ -2811,7 +2812,10 @@ export class CacheManager {
       if (!existing) {
         added++;
         changes.push({ file });
-        if (supportsMetadata(file.fileName)) metadataPaths.push(file.path);
+        if (supportsMetadata(file.fileName)) {
+          metadataPaths.push(file.path);
+          metadataRecords.push(null);
+        }
       } else {
         const changedFields: string[] = [];
         if (existing.file_size !== file.size) changedFields.push('file_size');
@@ -2825,12 +2829,18 @@ export class CacheManager {
             previousGpsTimestamp: existing.gps_timestamp
           };
           changes.push({ file, changed: true });
-          if (supportsMetadata(file.fileName)) metadataPaths.push(file.path);
+          if (supportsMetadata(file.fileName)) {
+            metadataPaths.push(file.path);
+            metadataRecords.push(existing as unknown as Record<string, string | number | null>);
+          }
         } else {
           unchanged++;
           // Audit every supported image on each Check/Sync so the missing-field
           // summary reflects the complete current folder, not only new records.
-          if (supportsMetadata(file.fileName)) metadataPaths.push(file.path);
+          if (supportsMetadata(file.fileName)) {
+            metadataPaths.push(file.path);
+            metadataRecords.push(existing as unknown as Record<string, string | number | null>);
+          }
         }
         existingByKey.delete(key);
       }
@@ -2890,7 +2900,7 @@ export class CacheManager {
       }
     }
 
-    return { added, updated, unchanged, removed, metadataPaths, recordChanges };
+    return { added, updated, unchanged, removed, metadataPaths, metadataRecords, recordChanges };
   };
 
   @IpcHandler({ name: 'CacheManager.getMissingPhotoFileNames' })
