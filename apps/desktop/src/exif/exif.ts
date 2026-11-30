@@ -160,7 +160,15 @@ export class Exif {
         phase: 'files' | 'metadata',
         processed: number,
         currentPath: string | null,
-        root: string
+        root: string,
+        issue?: {
+          path: string;
+          databaseTimestamp: number | null;
+          fileTimestamp: number | null;
+          timestampMismatch: boolean;
+          fieldsToUpdate: string[];
+          missingMetadata: string[];
+        }
       ): void => {
         try {
           event.sender.send('Exif.scanMissingPhotoRecordsProgress', {
@@ -169,7 +177,8 @@ export class Exif {
             filesFound: totalFilesEnumerated,
             metadataChecked: result.metadataRecordsChecked,
             currentPath,
-            root
+            root,
+            ...(issue ? { issue } : {})
           });
         } catch { /* The requesting window may have closed. */ }
       };
@@ -342,6 +351,41 @@ export class Exif {
             }
 
             const gps = await this.readPhotoMetadata(path, true);
+            const existingRecord = await cacheManager.getPhotoDatabaseRecord(undefined as never, path);
+            const fileTimestamp = gps.gpsTimestamp ?? Math.floor(file.modifiedAt / 1000);
+            const databaseTimestamp = existingRecord?.gps_timestamp == null ? null : Number(existingRecord.gps_timestamp);
+            const timestampMismatch = databaseTimestamp !== null && fileTimestamp !== null
+              && Number.isFinite(databaseTimestamp) && Number.isFinite(fileTimestamp)
+              && Math.abs(databaseTimestamp - fileTimestamp) > 1;
+            const hasCoordinates = gps.latitude !== null && gps.longitude !== null;
+            const expectedFields: Array<[string, number | null]> = [
+              ['latitude', hasCoordinates ? gps.latitude : null],
+              ['longitude', hasCoordinates ? gps.longitude : null],
+              ['altitude_m', gps.altitudeM],
+              ['gps_timestamp', fileTimestamp],
+              ['direction_deg', gps.directionDeg],
+              ['width', gps.width !== null && gps.width > 0 ? Math.round(gps.width) : null],
+              ['height', gps.height !== null && gps.height > 0 ? Math.round(gps.height) : null],
+              ['metadata_checked', 1]
+            ];
+            const fieldsToUpdate = expectedFields
+              .filter(([field, expected]) => {
+                const current = existingRecord?.[field] ?? null;
+                if (expected === null) return current !== null;
+                return current === null || !Number.isFinite(Number(current)) || Math.abs(Number(current) - expected) > 0.01;
+              })
+              .map(([field]) => field);
+            const missingMetadata = Object.entries(gps.metadataPresence)
+              .filter(([, present]) => !present)
+              .map(([field]) => field);
+            const issue = {
+              path,
+              databaseTimestamp,
+              fileTimestamp,
+              timestampMismatch,
+              fieldsToUpdate,
+              missingMetadata
+            };
             const afterRead = await stat(path);
             if (!afterRead.isFile() || afterRead.size !== file.size
               || Math.abs(afterRead.mtimeMs - file.modifiedAt) > 0.01) {
@@ -352,6 +396,9 @@ export class Exif {
             if (gps.latitude !== null && gps.longitude !== null) result.gpsFound++;
             else result.withoutGps++;
             if (gps.width === null || gps.width <= 0 || gps.height === null || gps.height <= 0) result.metadataMissing.dimensions++;
+            if (timestampMismatch || fieldsToUpdate.length > 0) {
+              sendScanProgress('metadata', result.metadataRecordsChecked, path, root, issue);
+            }
             const missingMetadataKeys: Array<keyof typeof gps.metadataPresence> = [
               'exifGpsCoordinates', 'xmpGpsCoordinates', 'exifGpsAltitude', 'xmpGpsAltitude',
               'exifGpsDateTime', 'xmpGpsDateTime', 'exifGpsDirection', 'xmpGpsDirection', 'captureDateTime'
