@@ -53,6 +53,7 @@ const nextSqlLogId = (): number => ++sqlLogSequence;
 // Enable with LUMASCOPE_SQL_TRACE=1 to trace every SQLite statement executed
 // by the photo cache manager, including bound parameters and synchronous duration.
 const SQL_TRACE_ENABLED = process.env.LUMASCOPE_SQL_TRACE === '1';
+let sqlTraceSuppressionDepth = 0;
 const formatSqlTraceValue = (value: unknown): string => {
   try {
     const serialized = JSON.stringify(value, (_key, item) =>
@@ -68,6 +69,14 @@ const traceSqlDatabase = (db: DatabaseSync, databasePath: string): void => {
   const originalPrepare = db.prepare.bind(db);
   const originalExec = db.exec.bind(db);
   const logStatement = (sql: string, operation: string, args: unknown[], execute: () => unknown): unknown => {
+    if (sqlTraceSuppressionDepth > 0) {
+      try {
+        return execute();
+      } catch (error) {
+        console.error(`[SQL-TRACE] ERROR (bulk trace suppressed) | db=${databasePath} | operation=${operation} | ${String(error)}`);
+        throw error;
+      }
+    }
     const id = nextSqlLogId();
     const startedAt = Date.now();
     const caller = new Error().stack?.split('\\n').slice(3, 6).map(line => line.trim()).join(' <- ') ?? 'unknown';
@@ -147,6 +156,17 @@ interface PhotoRow {
 
 
 export class CacheManager {
+  /** Suppress per-statement SQL tracing during large batch operations while retaining SQL errors. */
+  readonly suppressSqlTraceForBulkOperation = (): (() => void) => {
+    sqlTraceSuppressionDepth++;
+    let released = false;
+    return () => {
+      if (released) return;
+      released = true;
+      sqlTraceSuppressionDepth = Math.max(0, sqlTraceSuppressionDepth - 1);
+    };
+  };
+
   private readonly userData = app.getPath('userData');
   private readonly legacyCacheDir = join(this.userData, 'image-cache');
   private readonly databases = new Map<string, DatabaseSync>();
