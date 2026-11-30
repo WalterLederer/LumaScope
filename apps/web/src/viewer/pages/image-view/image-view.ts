@@ -423,6 +423,14 @@ export class ImageView {
     void this.cacheManager.getPhotoDatabaseRecord(path).then(applyRecord).catch(() => applyRecord(null));
     onCleanup(() => { cancelled = true; });
   });
+  protected readonly formatStatusGpsLocation = (record: PhotoDatabaseRecord | null): string => {
+    const latitude = Number(record?.['latitude']);
+    const longitude = Number(record?.['longitude']);
+    return Number.isFinite(latitude) && latitude >= -90 && latitude <= 90
+      && Number.isFinite(longitude) && longitude >= -180 && longitude <= 180
+      ? formatGpsCoordinates(latitude, longitude)
+      : '—';
+  };
   protected readonly formatStatusFileSize = (value: unknown): string => {
     const size = Number(value);
     return Number.isFinite(size) && size >= 0 ? this.formatFileSize(size) : '—';
@@ -1380,7 +1388,9 @@ export class ImageView {
         gps_timestamp: loadedFile.gpsTimestamp ?? null,
         file_size: loadedFile.size,
         width: loadedFile.width ?? null,
-        height: loadedFile.height ?? null
+        height: loadedFile.height ?? null,
+        latitude: loadedFile.latitude ?? null,
+        longitude: loadedFile.longitude ?? null
       });
       const parseDimension = (value: unknown): number => {
         const number = Number(value);
