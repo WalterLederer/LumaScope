@@ -30,7 +30,7 @@
             Records requiring attention: {{ formatNumber(databaseScanState().totalIssues) }} ·
             Timestamp mismatches: {{ formatNumber(databaseScanState().timestampMismatchCount) }} ·
             Fields to update: {{ databaseScanFieldUpdateSummary() }}
-            <span>Latest {{ databaseScanState().issues.length }} records shown.</span>
+            <span>Latest 8 issue rows; {{ formatNumber(databaseScanState().totalIssues) }} affected records counted.</span>
           </p>
         }
         @if (databaseScanState().issues.length) {
