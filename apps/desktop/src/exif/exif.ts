@@ -538,7 +538,7 @@ export class Exif {
             if (!dryRun && gps.gpsMetadataRead) {
               pendingMetadataUpdates.push({ path, modifiedAt: file.modifiedAt, gps });
               // SQLite transactions run on the dedicated database worker thread.
-              if (pendingMetadataUpdates.length >= 5) {
+              if (pendingMetadataUpdates.length >= 50) {
                 await flushMetadataUpdates();
               }
             } else if (dryRun && gps.width !== null && gps.width > 0 && gps.height !== null && gps.height > 0) {
