@@ -166,7 +166,6 @@ export class PdfPreviewComponent {
       this.observer?.disconnect();
       this.resizeObserver?.disconnect();
       this.cancelRendering();
-      if (this.pdfDocument) void this.pdfDocument.destroy();
     });
   }
 
