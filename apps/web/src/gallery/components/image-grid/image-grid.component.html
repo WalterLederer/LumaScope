@@ -95,7 +95,7 @@
   </div>
 }
 
-<div class="wrapper" [class.details-mode]="viewMode() === 'details' || viewMode() === 'details-no-thumbnails'" #scrollBox (scroll)="onGalleryScroll($event)">
+<div class="wrapper" [class.details-mode]="viewMode() === 'details' || viewMode() === 'details-no-thumbnails'" #scrollBox (scroll)="onGalleryScroll($event)" (wheel)="onGalleryWheel($event)">
   <app-images [images]="images()" [selectedImagePath]="selectedImagePath()" [selectionVisibilityActive]="selectionVisibilityActive()"
               [cacheStats]="cacheStats()"
               [cacheStatsLoaded]="cacheStatsLoaded()"
