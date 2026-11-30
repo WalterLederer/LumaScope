@@ -804,6 +804,20 @@ export class Exif {
           fileNameTimestamp = parsed;
         }
       }
+      const gpsDateStamp = first(tags['GPSDateStamp'], tags['XMP:GPSDateStamp']);
+      const gpsTimeStamp = first(tags['GPSTimeStamp'], tags['XMP:GPSTimeStamp']);
+      const gpsComponent = (value: unknown): string => {
+        const text = String(value ?? '').trim();
+        const parts = text.split('/');
+        const number = parts.length === 2 ? Number(parts[0]) / Number(parts[1]) : Number(text);
+        return Number.isFinite(number) ? String(number).padStart(2, '0') : text;
+      };
+      const gpsTimeText = Array.isArray(gpsTimeStamp)
+        ? gpsTimeStamp.slice(0, 3).map(gpsComponent).join(':')
+        : gpsTimeStamp === undefined || gpsTimeStamp === null ? '' : String(gpsTimeStamp).trim();
+      const gpsDateTime = gpsDateStamp && gpsTimeText
+        ? `${String(gpsDateStamp).replace(/-/g, ':')} ${gpsTimeText.replace(/Z$/i, '')}Z`
+        : null;
       const timestampTags: Array<{ tag: string; value: unknown; assumeUtc: boolean }> = [
         { tag: 'GPSDateTime', value: tags['GPSDateTime'], assumeUtc: true },
         { tag: 'XMP:GPSDateTime', value: tags['XMP:GPSDateTime'], assumeUtc: true },
@@ -822,20 +836,6 @@ export class Exif {
       }));
       const selectedTimestamp = gpsTimestampCandidates.find(candidate => candidate.timestamp !== null);
       const gpsTimestamp = selectedTimestamp?.timestamp ?? null;
-      const gpsDateStamp = first(tags['GPSDateStamp'], tags['XMP:GPSDateStamp']);
-      const gpsTimeStamp = first(tags['GPSTimeStamp'], tags['XMP:GPSTimeStamp']);
-      const gpsComponent = (value: unknown): string => {
-        const text = String(value ?? '').trim();
-        const rational = text.match(/^(-?\\d+)\\/(\\d+)$/);
-        const number = rational ? Number(rational[1]) / Number(rational[2]) : Number(text);
-        return Number.isFinite(number) ? String(number).padStart(2, '0') : text;
-      };
-      const gpsTimeText = Array.isArray(gpsTimeStamp)
-        ? gpsTimeStamp.slice(0, 3).map(gpsComponent).join(':')
-        : gpsTimeStamp === undefined || gpsTimeStamp === null ? '' : String(gpsTimeStamp).trim();
-      const gpsDateTime = gpsDateStamp && gpsTimeText
-        ? `${String(gpsDateStamp).replace(/-/g, ':')} ${gpsTimeText.replace(/Z$/i, '')}Z`
-        : null;
       const directionDeg = numeric(first(tags['GPSImgDirection'], tags['XMP:GPSImgDirection']));
       const gpsProcessingMethod = String(tags['GPSProcessingMethod'] ?? '').toLowerCase();
       const gpsManuallyCorrected = gpsProcessingMethod.includes('lumascope') && gpsProcessingMethod.includes('manual');
