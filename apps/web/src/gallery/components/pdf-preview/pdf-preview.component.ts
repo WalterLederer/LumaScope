@@ -75,7 +75,6 @@ export class PdfPreviewComponent {
   private readonly pendingPages = new Map<number, number>();
   private readonly renderedPages = new Set<number>();
   private renderGeneration = 0;
-  private readonly renderedPages = new Set<number>();
 
   constructor() {
     effect(onCleanup => {
@@ -117,13 +116,13 @@ export class PdfPreviewComponent {
       const container = this.scrollContainer()?.nativeElement;
       if (!container || this.observer) return;
       this.observer = new IntersectionObserver(entries => {
-        const rootBounds = this.scrollContainer()?.nativeElement.getBoundingClientRect();
+        const rootBounds = container.getBoundingClientRect();
         let nearestPage: { page: number; distance: number } | null = null;
         for (const entry of entries) {
           const host = entry.target as HTMLDivElement;
           const pageNumber = Number(host.dataset['pageNumber']);
           if (entry.isIntersecting) void this.renderPage(host, pageNumber);
-          if (rootBounds && entry.boundingClientRect.bottom > rootBounds.top && entry.boundingClientRect.top < rootBounds.bottom) {
+          if (entry.boundingClientRect.bottom > rootBounds.top && entry.boundingClientRect.top < rootBounds.bottom) {
             const distance = Math.abs((entry.boundingClientRect.top + entry.boundingClientRect.bottom) / 2 - (rootBounds.top + rootBounds.bottom) / 2);
             if (!nearestPage || distance < nearestPage.distance) nearestPage = { page: pageNumber, distance };
           }
@@ -145,6 +144,7 @@ export class PdfPreviewComponent {
     effect(() => {
       this.zoom();
       this.rotation();
+      this.cancelRendering();
       if (this.pdfDocument) this.renderVisiblePages();
     });
 
@@ -154,24 +154,6 @@ export class PdfPreviewComponent {
       this.cancelRendering();
       if (this.pdfDocument) void this.pdfDocument.destroy();
     });
-  }
-
-  ngAfterViewInit(): void {
-    const container = this.scrollContainer()?.nativeElement;
-    if (!container) return;
-    this.observer = new IntersectionObserver(entries => {
-      for (const entry of entries) {
-        const host = entry.target as HTMLDivElement;
-        const pageNumber = Number(host.dataset['pageNumber']);
-        if (entry.isIntersecting) {
-          this.currentPage.set(pageNumber);
-          void this.renderPage(host, pageNumber);
-        }
-      }
-    }, { root: container, rootMargin: '700px 0px', threshold: 0.01 });
-    for (const host of this.pageHosts()) this.observer.observe(host.nativeElement);
-    this.resizeObserver = new ResizeObserver(() => this.renderVisiblePages());
-    this.resizeObserver.observe(container);
   }
 
   protected readonly changeZoom = (delta: number): void => {
@@ -212,14 +194,9 @@ export class PdfPreviewComponent {
   private readonly renderPage = async (host: HTMLDivElement, pageNumber: number): Promise<void> => {
     const document = this.pdfDocument;
     if (!document || !Number.isSafeInteger(pageNumber) || pageNumber < 1 || pageNumber > document.numPages) return;
-    const previousTask = this.renderTasks.get(pageNumber);
-    if (previousTask) {
-      previousTask.cancel();
-      this.renderTasks.delete(pageNumber);
-    }
-    const canvas = host.querySelector('canvas') ?? host.appendChild(host.ownerDocument.createElement('canvas'));
-    const placeholder = host.querySelector('.pdf-page-placeholder');
-    if (placeholder) placeholder.remove();
+    const generation = this.renderGeneration;
+    if (this.renderedPages.has(pageNumber) || this.pendingPages.get(pageNumber) === generation || this.renderTasks.has(pageNumber)) return;
+    this.pendingPages.set(pageNumber, generation);
     try {
       const page = await document.getPage(pageNumber);
       if (generation !== this.renderGeneration || document !== this.pdfDocument) return;
@@ -228,10 +205,12 @@ export class PdfPreviewComponent {
       const scale = Math.min(2.5, containerWidth / baseViewport.width) * this.zoom();
       const viewport = page.getViewport({ scale, rotation: this.rotation() });
       const pixelRatio = Math.min(2, window.devicePixelRatio || 1);
+      const canvas = host.ownerDocument.createElement('canvas');
       canvas.width = Math.ceil(viewport.width * pixelRatio);
       canvas.height = Math.ceil(viewport.height * pixelRatio);
       canvas.style.width = `${Math.ceil(viewport.width)}px`;
       canvas.style.height = `${Math.ceil(viewport.height)}px`;
+      host.replaceChildren(canvas);
       const context = canvas.getContext('2d');
       if (!context) throw new Error('Canvas 2D rendering is unavailable.');
       const task = page.render({
@@ -241,20 +220,24 @@ export class PdfPreviewComponent {
       });
       this.renderTasks.set(pageNumber, task);
       await task.promise;
-      if (this.renderTasks.get(pageNumber) === task) {
+      if (generation === this.renderGeneration && this.renderTasks.get(pageNumber) === task) {
         this.renderTasks.delete(pageNumber);
         this.renderedPages.add(pageNumber);
       }
     } catch (error) {
       if (!(error instanceof Error) || error.name !== 'RenderingCancelledException') {
-        this.error.set(error instanceof Error ? error.message : String(error));
+        if (generation === this.renderGeneration) this.error.set(error instanceof Error ? error.message : String(error));
       }
+    } finally {
+      if (this.pendingPages.get(pageNumber) === generation) this.pendingPages.delete(pageNumber);
     }
   };
 
   private readonly cancelRendering = (): void => {
+    this.renderGeneration++;
     for (const task of this.renderTasks.values()) task.cancel();
     this.renderTasks.clear();
+    this.pendingPages.clear();
     this.renderedPages.clear();
   };
 }
