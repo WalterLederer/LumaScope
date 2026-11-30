@@ -50,7 +50,7 @@ See [Supported image formats](docs/image-formats.md) for bit depth, decoder and 
 
 ## Browse and file handling
 
-The **Browse** area is the folder-oriented entry point to the image collection. It supports folder navigation, thumbnail browsing, image selection and cache-status inspection. Images can also be opened by:
+The **Browse** area is the folder-oriented entry point to the image collection. It supports folder navigation, thumbnail browsing, image selection and cache-status inspection. In the Details list, hold `Ctrl` and scroll the mouse wheel to change the thumbnail image size. Images can also be opened by:
 
 - using **Open with** from Windows Explorer after installing LumaScope and registering its file associations;
 - passing an image path to the application at startup;
