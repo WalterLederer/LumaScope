@@ -4204,6 +4204,11 @@ export class MapWindow implements OnInit, OnDestroy {
       registerOsmAndLabelsTileProtocol(desktop, () => this.displayDensityFactor());
 
       this.rendererTransition = this.rendererTransition.then(async () => {
+        console.info('[MapSource][renderer-identity]', {
+          from: previousSource, to: nextSource,
+          rendererId: renderer.diagnosticInstanceId,
+          mapStyleLoaded: renderer.map.isStyleLoaded()
+        });
         await desktop.OsmAndAtlas.cancelPendingRendering();
         if (generation !== this.mapSourceGeneration || this.offlineRenderer !== renderer) return;
         await this.updateActiveObfMapsForViewport(renderer, nextSource);
@@ -4284,7 +4289,8 @@ export class MapWindow implements OnInit, OnDestroy {
             window.dispatchEvent(new CustomEvent('lumascope-map-display-ready'));
           });
           console.info('[MapSource][timing] retained MapLibre renderer across source switch', {
-            from: previousSource, to: nextSource
+            from: previousSource, to: nextSource,
+            rendererId: renderer.diagnosticInstanceId
           });
           return;
         }
@@ -8378,11 +8384,24 @@ ${points}
     return result;
   }
 
+  private gpxApplyDiagnosticCount = 0;
+
   private applyGpxTrack(): void {
+    const applySequence = ++this.gpxApplyDiagnosticCount;
     const renderTracks = this.gpxListMode() === 'database' ? this.gpxDatabaseTracks() : this.gpxTracks();
     const activeTracks = this.gpxVisible() ? renderTracks.filter(track => track.active !== false) : [];
     const trackBasedColorByPath = new Map(activeTracks.map((track, index) => [track.path, this.gpxTrackBasedColor(index)]));
     if (this.offlineRenderer) {
+      if (activeTracks.length && (applySequence <= 10 || applySequence % 50 === 0)) {
+        console.info('[GPX][apply-diagnostic]', {
+          sequence: applySequence,
+          rendererId: this.offlineRenderer.diagnosticInstanceId,
+          activeTracks: activeTracks.length,
+          activeTrackNames: activeTracks.slice(0, 5).map(track => track.name),
+          timeSliderActive: this.timeSliderActive(),
+          hillshadeVisible: this.hillshadeVisible()
+        });
+      }
       this.offlineRenderer.setTrack(activeTracks.map(track => {
         const speedSegments = track.colorMode === 'speed' ? this.gpxSpeedSegments(track) : track.colorMode === 'elevation' ? this.gpxElevationSegments(track) : [];
         const normalSegments = this.visibleGpxSegments(track);
