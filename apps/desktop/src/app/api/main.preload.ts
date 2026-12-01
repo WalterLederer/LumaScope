@@ -270,7 +270,7 @@ const api: Desktop = {
     scanCatalog: (rootPath: string) => ipcRenderer.invoke('Mapsforge.scanCatalog', rootPath),
     scanThemes: (folderPath: string) => ipcRenderer.invoke('Mapsforge.scanThemes', folderPath),
     open: (mapPaths: string[], themePath?: string | null, deviceScaleFactor?: number) => ipcRenderer.invoke('Mapsforge.open', mapPaths, themePath, deviceScaleFactor),
-    renderTile: (z: number, x: number, y: number) => ipcRenderer.invoke('Mapsforge.renderTile', z, x, y),
+    renderTile: (z: number, x: number, y: number, tileSize?: 256 | 1024) => ipcRenderer.invoke('Mapsforge.renderTile', z, x, y, tileSize),
     close: () => ipcRenderer.invoke('Mapsforge.close'),
     shutdown: () => ipcRenderer.invoke('Mapsforge.shutdown')
   },
