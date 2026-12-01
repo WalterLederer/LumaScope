@@ -4251,11 +4251,11 @@ export class MapWindow implements OnInit, OnDestroy {
             registerOsmAndAtlasTileProtocol(desktop, () => this.displayDensityFactor());
             registerOsmAndAtlasLargeTileProtocol(desktop, () => this.displayDensityFactor());
             registerOsmAndLabelsTileProtocol(desktop, () => this.displayDensityFactor());
-            await this.updateActiveObfMapsForViewport(renderer, nextSource);
+            await this.updateActiveObfMapsForViewport(renderer, nextSource as 'osmand-atlas' | 'osmand-atlas-large');
           }
 
           if (this.offlineRenderer !== renderer || this.mapSource() !== nextSource) return;
-          const protocol = nextSource === 'mapsforge' ? 'mapsforge' : nextSource;
+          const protocol: 'mapsforge' | 'osmand-atlas' | 'osmand-atlas-large' = nextSource === 'mapsforge' ? 'mapsforge' : nextSource as 'osmand-atlas' | 'osmand-atlas-large';
           if (!renderer.switchOfflineRasterBasemap(protocol)) {
             throw new Error('Could not replace the active raster basemap in the existing MapLibre style.');
           }
@@ -4293,7 +4293,8 @@ export class MapWindow implements OnInit, OnDestroy {
         if (previousSource === 'osmand' && nextSource !== 'osmand') {
           await this.desktop?.OsmAnd.shutdown();
         }
-        if (previousSource === 'mapsforge' && nextSource !== 'mapsforge' && this.mapsforgeWorkerOpened) {
+        const nextUsesRetainedOfflineRenderer = nextSource === 'mapsforge' || this.isOsmAndAtlasSource(nextSource);
+        if (!nextUsesRetainedOfflineRenderer && this.mapsforgeWorkerOpened) {
           this.mapsforgeWorkerOpened = false;
           await this.desktop?.Mapsforge.close();
         }
