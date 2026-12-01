@@ -3449,6 +3449,9 @@ export class MapWindow implements OnInit, OnDestroy {
     this.offlineMapStatus.set(status ?? null);
     if (this.desktop) registerOsmAndLabelsTileProtocol(this.desktop, () => this.displayDensityFactor());
     this.beginMapLoading('offline');
+    console.info('[OsmAnd Atlas][timing] creating MapLibre renderer', {
+      source: this.mapSource(), generation, tileSize: this.mapSource() === 'osmand-atlas-large' ? 1024 : 256
+    });
     const renderer = new OfflineMapRenderer(
       this.mapElement().nativeElement,
       [longitude, latitude],
@@ -3467,9 +3470,14 @@ export class MapWindow implements OnInit, OnDestroy {
       status.vectorLayers ?? []
     );
     this.offlineRenderer = renderer;
+    console.info('[OsmAnd Atlas][timing] MapLibre renderer created; waiting for ready', { generation });
     window.dispatchEvent(new CustomEvent('lumascope-osmand-tile-visuals', { detail: { enabled: this.renderVisualsEnabled() } }));
     try {
+      const rendererReadyStartedAt = performance.now();
       await renderer.ready;
+      console.info('[OsmAnd Atlas][timing] MapLibre renderer ready', {
+        generation, durationMs: Math.round(performance.now() - rendererReadyStartedAt)
+      });
     } catch (error) {
       renderer.remove();
       if (this.offlineRenderer === renderer) this.offlineRenderer = null;
@@ -3544,6 +3552,7 @@ export class MapWindow implements OnInit, OnDestroy {
       return;
     }
     if (generation !== this.mapSourceGeneration || !this.isOsmAndAtlasSource()) return;
+    console.info('[OsmAnd Atlas][timing] runtime ready', { source: this.mapSource(), generation });
     this.mapDisplayNotice.set(!runtime.resourcesAvailable ? 'The OsmAnd resources folder is missing or invalid. Select the extracted resources folder in the Download tab; it must contain rendering_styles/default.render.xml.' : '');
     const missing = [
       !runtime.helperAvailable ? 'render helper: ' + runtime.helperPath : '',
@@ -3618,7 +3627,12 @@ export class MapWindow implements OnInit, OnDestroy {
       (this.locationVisible() ? this.locationOpacity() / 100 : 0), this.currentMarkerShape()
     );
     renderer.map.jumpTo({ center: [latestLongitude, latestLatitude] });
+    const obfUpdateStartedAt = performance.now();
+    console.info('[OsmAnd Atlas][timing] updating active OBF maps', { generation });
     await this.updateActiveObfMapsForViewport(renderer, this.mapSource() as 'osmand-atlas' | 'osmand-atlas-large');
+    console.info('[OsmAnd Atlas][timing] active OBF maps updated', {
+      generation, durationMs: Math.round(performance.now() - obfUpdateStartedAt)
+    });
     try { renderer.refreshVisibleTiles(); } catch (error) { console.warn('[OsmAnd Atlas] Initial visible-tile refresh failed:', error); }
     this.applyMapColor();
     this.applyMapOpacity();
