@@ -1427,6 +1427,21 @@ app-map-window .location-reverse-geocoding .fix-location-position-table tr.fix-l
   min-width: 0 !important;
   margin: 0;
 }
+/* Percentage labels reserve the same space at every value, including 100%.
+   Hiding the text must not make the slider or its value column grow/shrink. */
+.map-window .slider-setting-box > .range-value.percentage-value {
+  box-sizing: border-box;
+  width: 4ch;
+  min-width: 4ch;
+  max-width: 4ch;
+  flex: 0 0 4ch;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.map-window .slider-setting-box > .range-value.percentage-value.range-value-hidden {
+  visibility: hidden;
+}
+
 .map-window .slider-setting-box > .range-value {
   grid-column: 2;
   grid-row: 2;
