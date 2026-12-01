@@ -3326,7 +3326,15 @@ export class MapWindow implements OnInit, OnDestroy {
         this.offlineMaps.set(mapsWithMetadata);
       }
     }
+    if (this.mapSource() === 'osmand-atlas-large' && sourceBeforeRenderer === 'osmand-atlas-large') {
+      // Keep initialization sequencing observable when switching from a different renderer.
+    }
+    const transitionWaitStartedAt = performance.now();
+    console.info('[MapSource][timing] waiting for renderer transition', { source: sourceBeforeRenderer });
     await this.rendererTransition;
+    console.info('[MapSource][timing] renderer transition completed', {
+      source: this.mapSource(), durationMs: Math.round(performance.now() - transitionWaitStartedAt)
+    });
     let generation = this.mapSourceGeneration;
     if (this.mapSource() === 'mapsforge') {
       if (this.offlineRenderer) {
@@ -4176,8 +4184,18 @@ export class MapWindow implements OnInit, OnDestroy {
         // otherwise block the Location window while protocol callbacks remain
         // active (especially when switching between Mapsforge and Atlas).
         if (nextCenter && this.offlineRenderer) {
-          this.offlineRenderer.remove();
-          this.offlineRenderer = null;
+          const renderer = this.offlineRenderer;
+          const teardownStartedAt = performance.now();
+          console.info('[MapSource][timing] renderer teardown starting', {
+            from: previousSource, to: nextSource,
+            mapsforgeWorkerOpened: this.mapsforgeWorkerOpened
+          });
+          renderer.remove();
+          console.info('[MapSource][timing] renderer teardown completed', {
+            from: previousSource, to: nextSource,
+            durationMs: Math.round(performance.now() - teardownStartedAt)
+          });
+          if (this.offlineRenderer === renderer) this.offlineRenderer = null;
           this.clearDirectoryMarkers();
         }
       }).catch(error => console.warn('Could not stop previous map renderer:', error));
