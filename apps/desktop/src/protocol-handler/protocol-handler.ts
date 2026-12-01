@@ -166,9 +166,6 @@ export const streamFile = (filePath: string, request?: GlobalRequest): GlobalRes
     });
     return notFound();
   }
-};);
-    return notFound();
-  }
 };
 
 const fullSizeCacheStatus = new Map<string, boolean>();
