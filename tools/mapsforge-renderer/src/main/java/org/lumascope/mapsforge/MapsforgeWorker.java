@@ -36,7 +36,7 @@ import java.util.Base64;
  */
 public final class MapsforgeWorker {
     private static final Gson GSON = new Gson();
-    private static final int TILE_SIZE = 256;
+    private static final int DEFAULT_TILE_SIZE = 256;
     private static final int TILE_CACHE_CAPACITY = 64;
 
     private MapDataStore mapDataStore;
@@ -105,7 +105,7 @@ public final class MapsforgeWorker {
                 activeMapPaths.forEach(openedPaths::add);
                 opened.add("map_paths", openedPaths);
                 opened.addProperty("map_count", activeMapPaths.size());
-                opened.addProperty("tile_size", TILE_SIZE);
+                opened.addProperty("tile_size", DEFAULT_TILE_SIZE);
                 return opened;
             case "render":
                 return render(request);
@@ -217,7 +217,7 @@ public final class MapsforgeWorker {
             DisplayModel.textScale = 1f;
             this.renderTextScale = 1f;
             DisplayModel newDisplayModel = new DisplayModel();
-            newDisplayModel.setFixedTileSize(TILE_SIZE);
+            newDisplayModel.setFixedTileSize(DEFAULT_TILE_SIZE);
 
             XmlRenderTheme theme;
             if (themePathValue == null || themePathValue.isBlank()) {
@@ -280,7 +280,14 @@ public final class MapsforgeWorker {
             throw new IllegalArgumentException("XYZ tile coordinates are outside the selected zoom level.");
         }
 
-        Tile tile = new Tile(x, y, (byte) zoom, TILE_SIZE);
+        int tileSize = request.has("tile_size") ? requiredInt(request, "tile_size") : DEFAULT_TILE_SIZE;
+        if (tileSize != 256 && tileSize != 1024) {
+            throw new IllegalArgumentException("Mapsforge tile size must be 256 or 1024 pixels.");
+        }
+        // The worker is single-threaded, so the shared display model can safely
+        // switch dimensions between requests without restarting the renderer.
+        displayModel.setFixedTileSize(tileSize);
+        Tile tile = new Tile(x, y, (byte) zoom, tileSize);
         int coveringMapCount = 0;
         for (MapDataStore store : activeMapStores) {
             if (store.supportsTile(tile)) coveringMapCount++;
@@ -303,8 +310,8 @@ public final class MapsforgeWorker {
         response.addProperty("z", zoom);
         response.addProperty("x", x);
         response.addProperty("y", y);
-        response.addProperty("width", TILE_SIZE);
-        response.addProperty("height", TILE_SIZE);
+        response.addProperty("width", tileSize);
+        response.addProperty("height", tileSize);
         response.addProperty("format", "png");
         response.addProperty("covering_map_count", coveringMapCount);
         response.addProperty("png_base64", Base64.getEncoder().encodeToString(output.toByteArray()));
