@@ -384,6 +384,28 @@ export class ImageGridComponent {
 
   readonly onInternalPreviewError = (): void => this.internalPreviewError.set(true);
 
+  readonly onVideoPreviewEvent = (event: Event): void => {
+    const video = event.currentTarget as HTMLVideoElement | null;
+    if (!video) return;
+
+    const error = video.error;
+    const details = {
+      event: event.type,
+      file: this.selectedPreviewFile()?.name ?? video.currentSrc,
+      source: video.currentSrc,
+      errorCode: error?.code ?? null,
+      errorMessage: error?.message || null,
+      networkState: video.networkState,
+      readyState: video.readyState,
+      currentTime: Number.isFinite(video.currentTime) ? Number(video.currentTime.toFixed(3)) : null,
+      duration: Number.isFinite(video.duration) ? Number(video.duration.toFixed(3)) : null,
+      videoWidth: video.videoWidth,
+      videoHeight: video.videoHeight
+    };
+    const log = event.type === 'error' ? console.error : console.info;
+    log.call(console, '[VideoPreview]', details);
+  };
+
   readonly startPreviewResize = (event: PointerEvent): void => {
     event.preventDefault();
     const view = this.document.defaultView;
