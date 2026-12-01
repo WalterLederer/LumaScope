@@ -4269,6 +4269,7 @@ export class MapWindow implements OnInit, OnDestroy {
             const boundsValues = selected.bounds?.split(',').map(Number) ?? [];
             const bounds = boundsValues.length === 4 && boundsValues.every(Number.isFinite)
               ? boundsValues as [number, number, number, number] : undefined;
+            this.beginMapLoading('offline');
             if (!renderer.switchOfflineVectorBasemap(
               this.offlineMapStyle(), selected.id, selected.minZoom, selected.maxZoom,
               bounds, selected.schema ?? 'shortbread', selected.vectorLayers ?? []
@@ -4292,7 +4293,7 @@ export class MapWindow implements OnInit, OnDestroy {
             this.applyOpacitySettings();
             renderer.map.once('idle', () => {
               if (this.offlineRenderer !== renderer || this.mapSource() !== nextSource) return;
-              this.renderInitStatus.set('');
+              this.finishMapLoading('offline');
               window.dispatchEvent(new CustomEvent('lumascope-map-display-ready'));
             });
           } else if (nextSource === 'online') {
@@ -4302,6 +4303,7 @@ export class MapWindow implements OnInit, OnDestroy {
               renderer.setOnlineMbtilesLabelSource(null);
             }
             const style = this.styles[this.mapStyle()];
+            this.beginMapLoading('online');
             if (!renderer.switchOnlineRasterBasemap(style.url, style.attribution, style.maxNativeZoom ?? style.maxZoom)) {
               throw new Error('Could not replace the active basemap with the online map source.');
             }
@@ -4323,7 +4325,7 @@ export class MapWindow implements OnInit, OnDestroy {
             void this.updateOnlineMbtilesLabelSource(renderer);
             renderer.map.once('idle', () => {
               if (this.offlineRenderer !== renderer || this.mapSource() !== nextSource) return;
-              this.renderInitStatus.set('');
+              this.finishMapLoading('online');
               window.dispatchEvent(new CustomEvent('lumascope-map-display-ready'));
             });
           } else {
