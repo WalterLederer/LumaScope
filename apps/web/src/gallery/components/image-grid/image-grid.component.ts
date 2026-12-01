@@ -402,8 +402,12 @@ export class ImageGridComponent {
       videoWidth: video.videoWidth,
       videoHeight: video.videoHeight
     };
-    const log = event.type === 'error' ? console.error : console.info;
-    log.call(console, '[VideoPreview]', details);
+    const serializedDetails = JSON.stringify(details);
+    if (event.type === 'error') {
+      console.error('[VideoPreview] ' + serializedDetails);
+    } else {
+      console.info('[VideoPreview] ' + serializedDetails);
+    }
   };
 
   readonly startPreviewResize = (event: PointerEvent): void => {
