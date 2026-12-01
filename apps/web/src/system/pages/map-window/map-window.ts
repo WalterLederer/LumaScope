@@ -4115,6 +4115,40 @@ export class MapWindow implements OnInit, OnDestroy {
       clearTimeout(this.mapLoadingTimer);
       this.mapLoadingTimer = null;
     }
+    if (previousSource !== nextSource
+      && this.isOsmAndAtlasSource(previousSource)
+      && this.isOsmAndAtlasSource(nextSource)
+      && this.offlineRenderer && this.desktop) {
+      // The 256px and 1024px Atlas variants share the same MapLibre instance.
+      // Replace only the raster source so the WebGL context and all overlays survive.
+      const renderer = this.offlineRenderer;
+      const generation = ++this.mapSourceGeneration;
+      const desktop = this.desktop;
+      this.mapSource.set(nextSource);
+      this.saveSetting('source', nextSource);
+      this.renderInitStatus.set('Loading first tile …');
+      registerOsmAndAtlasTileProtocol(desktop, () => this.displayDensityFactor());
+      registerOsmAndAtlasLargeTileProtocol(desktop, () => this.displayDensityFactor());
+      registerOsmAndLabelsTileProtocol(desktop, () => this.displayDensityFactor());
+
+      this.rendererTransition = this.rendererTransition.then(async () => {
+        await desktop.OsmAndAtlas.cancelPendingRendering();
+        if (generation !== this.mapSourceGeneration || this.offlineRenderer !== renderer) return;
+        await this.updateActiveObfMapsForViewport(renderer, nextSource);
+        if (generation !== this.mapSourceGeneration || this.offlineRenderer !== renderer) return;
+        if (!renderer.switchOsmAndAtlasTileSize(nextSource === 'osmand-atlas-large')) {
+          throw new Error('The active MapLibre renderer is not using an OsmAnd Atlas tile source.');
+        }
+        renderer.refreshVisibleTiles();
+      }).catch(error => {
+        if (generation !== this.mapSourceGeneration) return;
+        this.renderInitStatus.set('');
+        this.recordMapError('OsmAnd Atlas source switch', error instanceof Error ? error.message : String(error));
+        console.error('[OsmAnd Atlas] Could not switch tile size:', error);
+      });
+      return;
+    }
+
     if (previousSource !== nextSource) {
       // Serialize teardown before the next renderer initializes. Atlas may have
       // many queued OBF tiles; Mapsforge must not wait for their 30-second timeout.
