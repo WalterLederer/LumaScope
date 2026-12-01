@@ -4237,6 +4237,7 @@ export class MapWindow implements OnInit, OnDestroy {
       return;
     }
 
+    let rendererRetainedForTransition = false;
     if (previousSource !== nextSource) {
       // Atlas and Mapsforge share one persistent MapLibre instance. Only their
       // native tile providers and the raster basemap source are switched.
@@ -4244,6 +4245,7 @@ export class MapWindow implements OnInit, OnDestroy {
         source === 'online' || source === 'offline' || this.isOsmAndAtlasSource(source) || this.isMapsforgeSource(source);
       const retainRenderer = !!this.offlineRenderer
         && retainedBasemapSources(previousSource) && retainedBasemapSources(nextSource);
+      rendererRetainedForTransition = retainRenderer;
       this.rendererTransition = this.rendererTransition.then(async () => {
         if (retainRenderer) {
           const renderer = this.offlineRenderer;
@@ -4468,7 +4470,7 @@ export class MapWindow implements OnInit, OnDestroy {
       this.activeOfflineMapId.set(null);
       this.offlineMapStatus.set(null);
     }
-    if (nextCenter) {
+    if (nextCenter && !rendererRetainedForTransition) {
       // Same-source reinitialization has no renderer transition to wait for.
       if (previousSource === nextSource) {
         this.offlineRenderer?.remove();
