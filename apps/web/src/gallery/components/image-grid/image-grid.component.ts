@@ -383,6 +383,10 @@ export class ImageGridComponent {
 
   readonly onInternalPreviewError = (): void => this.internalPreviewError.set(true);
 
+  readonly onVideoPreviewEvent = (event: Event): void => {
+    const video = event.currentTarget as HTMLVideoElement | null;
+    if (!video) return;
+
     const error = video.error;
     const details = {
       event: event.type,
