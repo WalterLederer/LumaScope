@@ -3716,7 +3716,7 @@ export class MapWindow implements OnInit, OnDestroy {
       if (generation !== this.mapSourceGeneration || this.mapSource() !== 'mapsforge') {
         renderer.remove();
         if (this.offlineRenderer === renderer) this.offlineRenderer = null;
-        await this.desktop.Mapsforge.close();
+        // The worker is intentionally retained for a quick switch back.
         return;
       }
       renderer.map.on('style.load', () => {
