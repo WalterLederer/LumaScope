@@ -3161,7 +3161,7 @@ export class OfflineMapRenderer {
     }
 
     this.schema = schema;
-    this.tileProtocol = 'mbtiles';
+    this.tileProtocol = null;
     this.tileStatuses.clear();
     for (const element of this.tileStatusElements.values()) element.remove();
     this.tileStatusElements.clear();
@@ -3202,7 +3202,7 @@ export class OfflineMapRenderer {
     if (this.map.getLayer('background')) {
       this.map.setPaintProperty('background', 'background-color', '#e8e6df');
     }
-    this.tileProtocol = 'online';
+    this.tileProtocol = null;
     this.map.triggerRepaint();
     console.info('[OfflineMap] Switched to online raster basemap without recreating MapLibre');
     return true;
