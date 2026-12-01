@@ -14,6 +14,7 @@ export type OfflineMapStyle = 'lumascope' | 'versatiles-colorful' | 'versatiles-
 let osmAndProtocolRegistered = false;
 let osmAndAtlasProtocolRegistered = false;
 let osmAndAtlasLargeProtocolRegistered = false;
+let osmAndAtlasLargeProtocolDiagnosticRequestId = 0;
 let osmAndAtlasDisplayScaleProvider: (() => number) | null = null;
 let osmAndHillshadeDatabasesProvider: (() => OsmAndHillshadeDatabase[]) | null = null;
 let osmAndHillshadeProtocolRegistered = false;
@@ -400,6 +401,14 @@ export function registerOsmAndAtlasLargeTileProtocol(desktop: Desktop, getDispla
       return { data: await createImageBitmap(new ImageData(empty, 1024, 1024)) };
     }
     emitOsmAndTileStatus({ ...tileCoordinates, status: 'loading' });
+    const diagnosticRequestId = ++osmAndAtlasLargeProtocolDiagnosticRequestId;
+    const traceRequest = diagnosticRequestId <= 8;
+    const requestStartedAt = performance.now();
+    if (traceRequest) {
+      console.info('[AtlasLarge][protocol] request', {
+        requestId: diagnosticRequestId, zoom, column, row, aborted: abortController.signal.aborted
+      });
+    }
     try {
       const displayScale = osmAndAtlasDisplayScaleProvider?.() ?? window.devicePixelRatio ?? 1;
       // The Atlas source uses native 1024px tiles.
@@ -410,12 +419,28 @@ export function registerOsmAndAtlasLargeTileProtocol(desktop: Desktop, getDispla
       // this state with "Loading cached tile …" as soon as the lookup returns.
       emitOsmAndTileStatus({ ...tileCoordinates, status: 'rendering' });
       const renderStartedAt = performance.now();
+      if (traceRequest) {
+        console.info('[AtlasLarge][protocol] native render started', {
+          requestId: diagnosticRequestId, zoom, column, row, displayScale
+        });
+      }
       tile = await runOfflineRenderTask(
         () => desktop.OsmAndAtlas.renderLargeTile(zoom, column, row, displayScale),
         'OsmAnd Atlas',
         `Tile z${zoom}/${column}/${row}`,
         abortController.signal
       );
+      if (traceRequest) {
+        console.info('[AtlasLarge][protocol] native render completed', {
+          requestId: diagnosticRequestId,
+          durationMs: Math.round((performance.now() - renderStartedAt) * 10) / 10,
+          cacheHit: tile.cacheHit,
+          width: tile.width,
+          height: tile.height,
+          pixelBytes: tile.pixels.byteLength,
+          queueWaitMs: tile.queueWaitMs
+        });
+      }
       if (abortController.signal.aborted) throw new Error('Atlas tile request was cancelled.');
       // Only explicit helper warnings/errors belong in the Error tab.
       // Geometry traces and ordinary helper lifecycle messages are diagnostics,
@@ -433,9 +458,18 @@ export function registerOsmAndAtlasLargeTileProtocol(desktop: Desktop, getDispla
         || tile.pixels.byteLength !== tile.width * tile.height * 4) {
         throw new Error('OsmAnd Atlas returned an invalid RGBA8 frame.');
       }
+      const bitmapStartedAt = performance.now();
       const pixels = new Uint8ClampedArray(tile.pixels.byteLength);
       pixels.set(tile.pixels);
       const bitmap = await createImageBitmap(new ImageData(pixels, tile.width, tile.height));
+      if (traceRequest) {
+        console.info('[AtlasLarge][protocol] bitmap ready', {
+          requestId: diagnosticRequestId,
+          bitmapDurationMs: Math.round((performance.now() - bitmapStartedAt) * 10) / 10,
+          totalDurationMs: Math.round((performance.now() - requestStartedAt) * 10) / 10,
+          aborted: abortController.signal.aborted
+        });
+      }
       if (abortController.signal.aborted) {
         bitmap.close();
         throw new Error('OsmAnd Atlas tile request was cancelled.');
@@ -453,6 +487,12 @@ export function registerOsmAndAtlasLargeTileProtocol(desktop: Desktop, getDispla
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       const cancelled = abortController.signal.aborted || /\b(cancelled|canceled)\b/i.test(message);
+      console.error('[AtlasLarge][protocol] request failed', {
+        requestId: diagnosticRequestId, zoom, column, row, cancelled,
+        elapsedMs: Math.round((performance.now() - requestStartedAt) * 10) / 10,
+        aborted: abortController.signal.aborted,
+        error: message
+      });
       emitOsmAndTileStatus({ ...tileCoordinates, status: cancelled ? 'cancelled' : 'error', error: message });
       throw error;
     }
