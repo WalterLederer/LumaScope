@@ -37,7 +37,9 @@ import java.util.Base64;
 public final class MapsforgeWorker {
     private static final Gson GSON = new Gson();
     private static final int DEFAULT_TILE_SIZE = 256;
-    private static final int TILE_CACHE_CAPACITY = 64;
+    // Large 1024px tiles use 16x the pixel memory of 256px tiles.
+    // Keep the persistent worker's bitmap cache bounded for both modes.
+    private static final int TILE_CACHE_CAPACITY = 16;
 
     private MapDataStore mapDataStore;
     private InMemoryTileCache tileCache;
