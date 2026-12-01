@@ -84,6 +84,24 @@ export const streamFile = (filePath: string, request?: GlobalRequest): GlobalRes
     }
 
     const nodeStream = createReadStream(filePath, status === 206 || rangeHeader ? { start, end } : undefined);
+    if (isVideo) {
+      const expectedBytes = status === 206 ? end - start + 1 : stats.size;
+      const logStreamState = (event: string, error?: Error): void => {
+        console.info('[VideoPreview][Stream]', {
+          event,
+          file: basename(filePath),
+          expectedBytes,
+          bytesRead: nodeStream.bytesRead,
+          readableEnded: nodeStream.readableEnded,
+          destroyed: nodeStream.destroyed,
+          error: error ? { name: error.name, message: error.message, code: (error as NodeJS.ErrnoException).code ?? null } : null
+        });
+      };
+      nodeStream.once('end', () => logStreamState('end'));
+      nodeStream.once('close', () => logStreamState('close'));
+      nodeStream.once('error', error => logStreamState('error', error));
+      request?.signal.addEventListener('abort', () => logStreamState('request-abort'), { once: true });
+    }
     const webStream = Readable.toWeb(nodeStream) as unknown as ReadableStream;
     const headers: Record<string, string> = {
       'Content-Type': mimeType,
