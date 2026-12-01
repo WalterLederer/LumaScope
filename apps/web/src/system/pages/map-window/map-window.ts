@@ -8408,6 +8408,32 @@ ${points}
         const coloredMode = track.colorMode === 'speed' || track.colorMode === 'elevation';
         const sourceSegments = coloredMode ? this.coloredGpxViewportSource(track.path, speedSegments) : normalSegments;
         const viewportSegments = this.viewportGpxSegments(track, sourceSegments);
+        if (applySequence <= 10 || applySequence % 50 === 0) {
+          const chunkCache = this.gpxViewportChunkCache.get(track.path);
+          const sourcePointCount = sourceSegments.reduce((total, segment) => total + segment.length, 0);
+          const viewportPointCount = viewportSegments.reduce((total, item) => total + item.coordinates.length, 0);
+          const bounds = this.offlineRenderer?.map.getBounds();
+          const viewportBounds = bounds ? {
+            south: bounds.getSouth(), north: bounds.getNorth(),
+            west: bounds.getWest(), east: bounds.getEast()
+          } : null;
+          console.info('[GPX][viewport-diagnostic]', {
+            sequence: applySequence,
+            rendererId: this.offlineRenderer?.diagnosticInstanceId,
+            track: track.name,
+            sourceSegmentCount: sourceSegments.length,
+            sourcePointCount,
+            cachedChunkCount: chunkCache?.source === sourceSegments ? chunkCache.chunks.length : null,
+            viewportChunkCount: viewportSegments.length,
+            viewportPointCount,
+            state: !chunkCache || chunkCache.source !== sourceSegments
+              ? 'preparing'
+              : sourcePointCount === 0
+                ? 'no-source-geometry'
+                : viewportSegments.length === 0 ? 'offscreen' : 'visible',
+            viewportBounds
+          });
+        }
         const segments = viewportSegments.map(item => item.coordinates);
         const segmentColors = coloredMode
           ? viewportSegments.map(item => speedSegments[item.sourceSegmentIndex]?.color || track.color || this.gpxColor())
