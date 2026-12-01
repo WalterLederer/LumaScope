@@ -2932,6 +2932,13 @@ export class OfflineMapRenderer {
     this.refreshTextLabels();
   }
 
+  private forgetBasemapOpacityDefaults(layerId: string): void {
+    const prefix = layerId + ':';
+    for (const key of this.basemapOpacityDefaults.keys()) {
+      if (key.startsWith(prefix)) this.basemapOpacityDefaults.delete(key);
+    }
+  }
+
   setOnlineBasemap(tileUrl: string, attribution: string, maxNativeZoom: number): void {
     if (!this.map.isStyleLoaded()) {
       this.map.once('style.load', () => this.setOnlineBasemap(tileUrl, attribution, maxNativeZoom));
@@ -2939,6 +2946,7 @@ export class OfflineMapRenderer {
     }
     const style = this.map.getStyle();
     for (const layer of style.layers.filter(item => 'source' in item && item.source === 'online-basemap')) {
+      this.forgetBasemapOpacityDefaults(layer.id);
       this.map.removeLayer(layer.id);
     }
     if (this.map.getSource('online-basemap')) this.map.removeSource('online-basemap');
@@ -3142,7 +3150,10 @@ export class OfflineMapRenderer {
       'osmand-atlas', 'osmand-atlas-large'
     ]);
     for (const layer of [...this.map.getStyle().layers]) {
-      if ('source' in layer && basemapSources.has(String(layer.source))) this.map.removeLayer(layer.id);
+      if ('source' in layer && basemapSources.has(String(layer.source))) {
+        this.forgetBasemapOpacityDefaults(layer.id);
+        this.map.removeLayer(layer.id);
+      }
     }
     for (const sourceId of basemapSources) {
       if (this.map.getSource(sourceId)) this.map.removeSource(sourceId);
@@ -3221,7 +3232,10 @@ export class OfflineMapRenderer {
       'osmand-atlas', 'osmand-atlas-large'
     ]);
     for (const layer of [...this.map.getStyle().layers]) {
-      if ('source' in layer && previousBasemaps.has(String(layer.source))) this.map.removeLayer(layer.id);
+      if ('source' in layer && previousBasemaps.has(String(layer.source))) {
+        this.forgetBasemapOpacityDefaults(layer.id);
+        this.map.removeLayer(layer.id);
+      }
     }
     for (const previous of previousBasemaps) {
       if (this.map.getSource(previous)) this.map.removeSource(previous);
