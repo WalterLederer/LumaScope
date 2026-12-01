@@ -2555,6 +2555,14 @@ export class OfflineMapRenderer {
   }
 
   rerenderHillshadeTiles(): void {
+    // When Hillshade is disabled there is nothing to rebuild. In particular,
+    // do not wait for MapLibre idle: that can keep an unnecessary callback
+    // alive while the base-map renderer is switching sources.
+    if (!this.hillshadeVisible) {
+      if (this.map.isStyleLoaded()) this.syncHillshadeLayers();
+      return;
+    }
+
     const styleLoaded = this.map.isStyleLoaded();
     const currentStyle = this.map.getStyle();
     const currentSources = currentStyle?.sources ?? {};
