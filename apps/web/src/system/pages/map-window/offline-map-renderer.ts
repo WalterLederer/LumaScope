@@ -379,6 +379,10 @@ export function registerOsmAndAtlasLargeTileProtocol(desktop: Desktop, getDispla
   // Always refresh the provider before the one-time protocol registration so
   // requests never keep reading a destroyed component's stale density value.
   osmAndAtlasDisplayScaleProvider = getDisplayScale;
+  // The protocol remains registered across map-window source switches.
+  // Restart the bounded trace for each activation so the first viewport
+  // after returning from Mapsforge is captured as well.
+  osmAndAtlasLargeProtocolDiagnosticRequestId = 0;
   if (osmAndAtlasLargeProtocolRegistered) return;
   addProtocol('osmand-atlas-large', async (request, abortController) => {
     const match = /^osmand-atlas-large:\/\/(\d+)\/(\d+)\/(\d+)(?:\?refresh=\d+)?$/.exec(request.url);
