@@ -6141,6 +6141,9 @@ export class MapWindow implements OnInit, OnDestroy {
       if (queryGeneration !== this.gpxDatabaseQueryGeneration) return;
       for (const previous of this.gpxDatabaseTracks()) {
         this.gpxSegmentsByTrack.delete(previous.path);
+        this.gpxVisibleSegmentsCache.delete(previous.path);
+        this.gpxViewportChunkCache.delete(previous.path);
+        this.gpxViewportChunkPreparing.delete(previous.path);
         this.gpxPointDataByTrack.delete(previous.path);
         this.gpxSpeedSegmentsCache.delete(previous.path);
       }
@@ -6221,7 +6224,9 @@ export class MapWindow implements OnInit, OnDestroy {
 
   protected readonly deleteAllGpxTracks = async (): Promise<void> => {
     this.gpxSegmentsByTrack.clear();
+    this.gpxVisibleSegmentsCache.clear();
     this.gpxViewportChunkCache.clear();
+    this.gpxViewportChunkPreparing.clear();
     this.gpxPointDataByTrack.clear();
     this.gpxSegmentNamesByTrack.clear();
     this.gpxSpeedSegmentsCache.clear();
@@ -6345,7 +6350,9 @@ export class MapWindow implements OnInit, OnDestroy {
   protected readonly removeGpxTrack = async (path: string): Promise<void> => {
     const next = this.gpxTracks().filter(track => track.path !== path);
     this.gpxSegmentsByTrack.delete(path);
+    this.gpxVisibleSegmentsCache.delete(path);
     this.gpxViewportChunkCache.delete(path);
+    this.gpxViewportChunkPreparing.delete(path);
     this.gpxPointDataByTrack.delete(path);
     this.gpxSegmentNamesByTrack.delete(path);
     this.gpxSpeedSegmentsCache.delete(path);
