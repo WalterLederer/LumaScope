@@ -65,34 +65,64 @@ export function setOfflineRenderConcurrency(value: number): void {
 export async function runOfflineRenderTask<T>(
   task: () => Promise<T>,
   helper: OfflineRenderHelper,
-  description: string
+  description: string,
+  signal?: AbortSignal
 ): Promise<T> {
   const id = ++offlineRenderTaskId;
   const queuedAt = Date.now();
+  let acquired = false;
+  const createAbortError = (): Error => {
+    const error = new Error('Offline render task was cancelled.');
+    error.name = 'AbortError';
+    return error;
+  };
   try {
+    if (signal?.aborted) throw createAbortError();
     if (offlineRenderActive >= offlineRenderConcurrency) {
-      await new Promise<void>(resolve => {
-        offlineRenderTasks.set(id, { id, helper, state: 'Queued', description, queuedAt });
-        offlineRenderQueue.push({
+      await new Promise<void>((resolve, reject) => {
+        const queuedTask = {
           id, helper, description, queuedAt,
           start: () => {
+            signal?.removeEventListener('abort', onAbort);
+            if (signal?.aborted) {
+              offlineRenderTasks.delete(id);
+              publishOfflineRenderStatus();
+              reject(createAbortError());
+              return;
+            }
+            acquired = true;
             offlineRenderTasks.set(id, { id, helper, state: 'Running', description, queuedAt });
             offlineRenderActive++;
             publishOfflineRenderStatus();
             resolve();
           }
-        });
+        };
+        const onAbort = (): void => {
+          const index = offlineRenderQueue.indexOf(queuedTask);
+          if (index < 0) return;
+          offlineRenderQueue.splice(index, 1);
+          signal?.removeEventListener('abort', onAbort);
+          offlineRenderTasks.delete(id);
+          publishOfflineRenderStatus();
+          reject(createAbortError());
+        };
+        signal?.addEventListener('abort', onAbort, { once: true });
+        offlineRenderQueue.push(queuedTask);
         publishOfflineRenderStatus();
+        // Cover an abort that happened immediately before the listener was attached.
+        if (signal?.aborted) onAbort();
       });
     } else {
+      acquired = true;
       offlineRenderActive++;
       offlineRenderTasks.set(id, { id, helper, state: 'Running', description, queuedAt });
       publishOfflineRenderStatus();
     }
+    if (signal?.aborted) throw createAbortError();
     return await task();
   } finally {
     offlineRenderTasks.delete(id);
-    offlineRenderActive = Math.max(0, offlineRenderActive - 1);
+    if (acquired) offlineRenderActive = Math.max(0, offlineRenderActive - 1);
     publishOfflineRenderStatus();
     if (offlineRenderQueue.length && offlineRenderActive < offlineRenderConcurrency) {
       offlineRenderQueue.shift()?.start();
@@ -289,7 +319,7 @@ export function registerOsmAndAtlasTileProtocol(desktop: Desktop, getDisplayScal
       emitOsmAndTileStatus({ ...tileCoordinates, status: 'rendering' });
       const renderStartedAt = performance.now();
       try {
-        tile = await runOfflineRenderTask(() => desktop.OsmAndAtlas.renderTile(zoom, column, row, displayScale), 'OsmAnd Atlas', `Tile z${zoom}/${column}/${row}`);
+        tile = await runOfflineRenderTask(() => desktop.OsmAndAtlas.renderTile(zoom, column, row, displayScale), 'OsmAnd Atlas', `Tile z${zoom}/${column}/${row}`, abortController.signal);
       } catch (error) {
         const message = error instanceof Error ? error.message : String(error);
         if (abortController.signal.aborted || /\b(cancelled|canceled)\b/i.test(message)) {
@@ -388,7 +418,7 @@ export function registerOsmAndAtlasLargeTileProtocol(desktop: Desktop, getDispla
       emitOsmAndTileStatus({ ...tileCoordinates, status: 'rendering' });
       const renderStartedAt = performance.now();
       try {
-        tile = await runOfflineRenderTask(() => desktop.OsmAndAtlas.renderLargeTile(zoom, column, row, displayScale), 'OsmAnd Atlas', `Tile z${zoom}/${column}/${row}`);
+        tile = await runOfflineRenderTask(() => desktop.OsmAndAtlas.renderLargeTile(zoom, column, row, displayScale), 'OsmAnd Atlas', `Tile z${zoom}/${column}/${row}`, abortController.signal);
       } catch (error) {
         const message = error instanceof Error ? error.message : String(error);
         if (abortController.signal.aborted || /\b(cancelled|canceled)\b/i.test(message)) {
