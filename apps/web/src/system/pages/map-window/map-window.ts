@@ -4170,6 +4170,16 @@ export class MapWindow implements OnInit, OnDestroy {
         // Keep the Mapsforge worker and its open MAP files warm while another
         // source is active. Reopening the same configuration then reuses its
         // renderer and tile cache; ngOnDestroy closes it with the map window.
+      }).finally(() => {
+        // Do not tear down MapLibre while the previous native renderer is
+        // still cancelling requests or shutting down. MapLibre removal can
+        // otherwise block the Location window while protocol callbacks remain
+        // active (especially when switching between Mapsforge and Atlas).
+        if (nextCenter && this.offlineRenderer) {
+          this.offlineRenderer.remove();
+          this.offlineRenderer = null;
+          this.clearDirectoryMarkers();
+        }
       }).catch(error => console.warn('Could not stop previous map renderer:', error));
     }
     this.mapSourceGeneration++;
@@ -4202,7 +4212,12 @@ export class MapWindow implements OnInit, OnDestroy {
       this.offlineMapStatus.set(null);
     }
     if (nextCenter) {
-      this.offlineRenderer?.remove(); this.offlineRenderer = null; this.clearDirectoryMarkers();
+      // Same-source reinitialization has no renderer transition to wait for.
+      if (previousSource === nextSource) {
+        this.offlineRenderer?.remove();
+        this.offlineRenderer = null;
+        this.clearDirectoryMarkers();
+      }
       void this.initialize(nextCenter.lat, nextCenter.lng);
     }
   };
