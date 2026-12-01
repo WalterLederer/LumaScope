@@ -3159,10 +3159,10 @@ export class OfflineMapRenderer {
       if (layer.type === 'background') continue;
       this.map.addLayer(layer, firstOverlayLayer);
     }
+    this.schema = schema;
     this.map.once('idle', () => this.refreshTextLabels());
     this.refreshTextLabels();
 
-    this.schema = schema;
     this.tileProtocol = null;
     this.tileStatuses.clear();
     for (const element of this.tileStatusElements.values()) element.remove();
