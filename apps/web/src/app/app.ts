@@ -51,7 +51,13 @@ export class App {
           durationMs: Math.round(entry.duration),
           startTimeMs: Math.round(entry.startTime),
           page: window.location.href,
-          visibility: document.visibilityState
+          visibility: document.visibilityState,
+          attribution: (entry as PerformanceEntry & { attribution?: Array<{ name?: string; containerType?: string; containerName?: string; containerId?: string }> }).attribution?.map(item => ({
+            name: item.name,
+            containerType: item.containerType,
+            containerName: item.containerName,
+            containerId: item.containerId
+          })) ?? []
         });
       }
     })
