@@ -1,7 +1,6 @@
 import { appPaths } from 'internal-api';
-import { net } from 'electron';
 import { createReadStream, existsSync, statSync } from 'node:fs';
-import { rm } from 'node:fs/promises';
+import { open, rm } from 'node:fs/promises';
 import { basename, dirname, extname, join, resolve } from 'node:path';
 import { Readable } from 'node:stream';
 import * as url from 'node:url';
@@ -132,36 +131,148 @@ export const streamFile = (filePath: string, request?: GlobalRequest): GlobalRes
  * range requests and seeking use the same semantics as ordinary file URLs.
  */
 const streamVideoFile = async (filePath: string, request?: GlobalRequest): Promise<GlobalResponse> => {
-  if (!existsSync(filePath)) return notFound();
+  let fileHandle: Awaited<ReturnType<typeof open>> | null = null;
 
   try {
-    const stats = statSync(filePath);
-    if (!stats.isFile()) return notFound();
+    fileHandle = await open(filePath, 'r');
+    const stats = await fileHandle.stat();
+    if (!stats.isFile()) {
+      await fileHandle.close();
+      return notFound();
+    }
 
-    // Let Chromium's native file protocol loader serve the bytes. Besides
-    // avoiding Node/Web stream cancellation issues, this preserves the native
-    // file response semantics needed by the media pipeline.
-    const fileUrl = url.pathToFileURL(filePath).toString();
-    const response = await net.fetch(fileUrl, {
-      method: request?.method ?? 'GET',
-      headers: request?.headers,
-      signal: request?.signal
-    });
+    const rangeHeader = request?.headers.get('range') ?? null;
+    const rangeMatch = rangeHeader?.match(/^bytes=(\\d*)-(\\d*)$/);
+    let start = 0;
+    let end = Math.max(0, stats.size - 1);
+    let status = 200;
 
-    console.info('[VideoPreview][FileProtocol]', {
+    if (rangeHeader) {
+      if (!rangeMatch || stats.size === 0) {
+        await fileHandle.close();
+        return new Response(null, {
+          status: 416,
+          headers: {
+            'Content-Range': `bytes */${stats.size}`,
+            'Accept-Ranges': 'bytes'
+          }
+        });
+      }
+
+      const [, startText, endText] = rangeMatch;
+      if (!startText && !endText) {
+        await fileHandle.close();
+        return new Response(null, {
+          status: 416,
+          headers: {
+            'Content-Range': `bytes */${stats.size}`,
+            'Accept-Ranges': 'bytes'
+          }
+        });
+      }
+
+      if (!startText) {
+        const suffixLength = Number(endText);
+        if (!Number.isSafeInteger(suffixLength) || suffixLength <= 0) {
+          await fileHandle.close();
+          return new Response(null, {
+            status: 416,
+            headers: {
+              'Content-Range': `bytes */${stats.size}`,
+              'Accept-Ranges': 'bytes'
+            }
+          });
+        }
+        start = Math.max(0, stats.size - suffixLength);
+      } else {
+        start = Number(startText);
+        end = endText ? Math.min(Number(endText), stats.size - 1) : stats.size - 1;
+      }
+
+      if (!Number.isSafeInteger(start) || !Number.isSafeInteger(end)
+        || start < 0 || start >= stats.size || end < start) {
+        await fileHandle.close();
+        return new Response(null, {
+          status: 416,
+          headers: {
+            'Content-Range': `bytes */${stats.size}`,
+            'Accept-Ranges': 'bytes'
+          }
+        });
+      }
+      status = 206;
+    }
+
+    const contentLength = status === 206 ? end - start + 1 : stats.size;
+    const headers: Record<string, string> = {
+      'Content-Type': 'video/mp4',
+      'Content-Length': String(contentLength),
+      'Accept-Ranges': 'bytes',
+      'Cache-Control': 'no-store',
+      'Access-Control-Allow-Origin': '*'
+    };
+    if (status === 206) {
+      headers['Content-Range'] = `bytes ${start}-${end}/${stats.size}`;
+    }
+
+    console.info('[VideoPreview][FileRange]', {
       file: basename(filePath),
       method: request?.method ?? 'GET',
-      range: request?.headers.get('range') ?? null,
-      status: response.status,
-      contentLength: response.headers.get('content-length'),
-      contentRange: response.headers.get('content-range'),
-      acceptRanges: response.headers.get('accept-ranges'),
+      range: rangeHeader,
+      status,
+      contentLength,
+      contentRange: headers['Content-Range'] ?? null,
       fileSize: stats.size
     });
 
-    return response;
+    if (request?.method === 'HEAD') {
+      await fileHandle.close();
+      return new Response(null, { status, headers });
+    }
+
+    let position = start;
+    let remaining = contentLength;
+    const activeHandle = fileHandle;
+    const body = new ReadableStream<Uint8Array>({
+      async pull(controller) {
+        try {
+          if (remaining <= 0) {
+            controller.close();
+            await activeHandle.close();
+            return;
+          }
+
+          const chunk = new Uint8Array(Math.min(256 * 1024, remaining));
+          const result = await activeHandle.read(chunk, 0, chunk.byteLength, position);
+          if (result.bytesRead <= 0) {
+            controller.close();
+            await activeHandle.close();
+            return;
+          }
+
+          position += result.bytesRead;
+          remaining -= result.bytesRead;
+          controller.enqueue(chunk.subarray(0, result.bytesRead));
+
+          if (remaining <= 0) {
+            controller.close();
+            await activeHandle.close();
+          }
+        } catch (error) {
+          await activeHandle.close().catch(() => undefined);
+          controller.error(error);
+        }
+      },
+      async cancel() {
+        await activeHandle.close().catch(() => undefined);
+      }
+    });
+
+    fileHandle = null;
+    return new Response(body, { status, headers });
   } catch (error) {
-    console.error('[VideoPreview][FileProtocol] request failed', {
+    await fileHandle?.close().catch(() => undefined);
+    console.error('[VideoPreview][FileRange] request failed', {
       file: basename(filePath),
       message: error instanceof Error ? error.message : String(error)
     });
