@@ -4320,6 +4320,20 @@ export class MapWindow implements OnInit, OnDestroy {
         this.renderInitStatus.set('');
         this.recordMapError('Map source switch', error instanceof Error ? error.message : String(error));
         console.error('[MapSource] Could not switch map source:', error);
+        // If an in-place transition cannot complete, discard the partially
+        // switched map and fall back to a clean initialization of the target.
+        if (retainRenderer && this.offlineRenderer) {
+          this.offlineRenderer.remove();
+          this.offlineRenderer = null;
+          this.clearDirectoryMarkers();
+          if (nextCenter) {
+            window.setTimeout(() => {
+              if (this.mapSource() === nextSource && !this.offlineRenderer) {
+                void this.initialize(nextCenter.lat, nextCenter.lng);
+              }
+            }, 0);
+          }
+        }
       });
     }
     this.mapSourceGeneration++;
