@@ -82,7 +82,8 @@ LONG WINAPI atlasUnhandledExceptionFilter(EXCEPTION_POINTERS* exceptionInfo)
 
 constexpr char kHelperVersion[] = "0.30";
 constexpr int kFramePollIntervalMs = 100;
-constexpr int kFrameTimeoutMs = 5000;
+constexpr int kFrameTimeoutMs = 30000;
+constexpr int kStalledRendererTimeoutMs = 5000;
 constexpr int kMaximumDimension = 8192;
 // Render beyond the requested output image and crop its centre. Keep a 192px
 // base margin (scaled for display DPI) so labels have placement context around
@@ -860,7 +861,14 @@ int main(int argc, char* argv[])
                 }
             }
 
-            if (requestTimer.elapsed() >= kFrameTimeoutMs)
+            // A renderer that is neither idle nor invalidating a frame is stalled.
+            // Abort that state quickly, but allow genuinely active first renders
+            // (which can take >5 seconds with multiple OBF files) the normal timeout.
+            const auto requestTimeoutMs =
+                !rendererIdle && !frameInvalidated
+                    ? kStalledRendererTimeoutMs
+                    : kFrameTimeoutMs;
+            if (requestTimer.elapsed() >= requestTimeoutMs)
             {
                 captureTimer.stop();
                 requestActive = false;
@@ -880,7 +888,7 @@ int main(int argc, char* argv[])
                     activeRequestId,
                     captureError.isEmpty()
                     ? QStringLiteral("Atlas did not settle within %1 ms (rendererIdle=%2, frameInvalidated=%3, widget=%4x%5)")
-                        .arg(kFrameTimeoutMs).arg(rendererIdle ? 1 : 0).arg(frameInvalidated ? 1 : 0)
+                        .arg(requestTimeoutMs).arg(rendererIdle ? 1 : 0).arg(frameInvalidated ? 1 : 0)
                         .arg(widget->width()).arg(widget->height())
                     : QStringLiteral("Frame readiness/capture failed: %1").arg(captureError));
             }
