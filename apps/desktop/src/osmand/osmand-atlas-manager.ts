@@ -419,7 +419,22 @@ class OsmAndAtlasWorker {
     for (let attempt = 0; ; attempt++) {
       try {
         await this.ensureStarted();
-        return await this.renderOnce(longitude, latitude, zoom, outputSize);
+        // A source switch may invalidate this request while the native helper
+        // is starting. Do not submit obsolete work after that point.
+        if (generation !== this.renderGeneration) {
+          return { pixels: Buffer.alloc(tileByteLength(outputSize)), geometryMessages: [] };
+        }
+        const rendered = await this.renderOnce(longitude, latitude, zoom, outputSize);
+        // cancelPending() cannot interrupt a native frame already in progress.
+        // Discard its result as soon as it returns so obsolete 256px requests
+        // neither reach MapLibre nor get written to the tile cache.
+        if (generation !== this.renderGeneration) {
+          console.info('[Atlas] discarded obsolete render after source switch', {
+            outputSize, generation, currentGeneration: this.renderGeneration
+          });
+          return { pixels: Buffer.alloc(tileByteLength(outputSize)), geometryMessages: [] };
+        }
+        return rendered;
       } catch (error) {
         const message = error instanceof Error ? error.message : String(error);
         if (generation !== this.renderGeneration) {
