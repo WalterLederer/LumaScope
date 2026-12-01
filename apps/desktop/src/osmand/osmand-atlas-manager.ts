@@ -15,6 +15,18 @@ interface HillshadeDatabaseInfo { id: string; path: string; enabled: boolean; av
 const ATLAS_TILE_SIZE = 256;
 const LARGE_ATLAS_TILE_SIZE = 1024;
 const tileByteLength = (size: number): number => size * size * 4;
+const isUniformAtlasTile = (pixels: Uint8Array): boolean => {
+  if (pixels.length < 4 || pixels.length % 4 !== 0) return false;
+  const red = pixels[0];
+  const green = pixels[1];
+  const blue = pixels[2];
+  const alpha = pixels[3];
+  for (let offset = 4; offset < pixels.length; offset += 4) {
+    if (pixels[offset] !== red || pixels[offset + 1] !== green
+      || pixels[offset + 2] !== blue || pixels[offset + 3] !== alpha) return false;
+  }
+  return true;
+};
 const HEADER_BYTES = 40;
 const MAX_RESPONSE_BYTES = 512 * 1024 * 1024;
 // Worker counts are shared with the View > Render concurrency setting.
@@ -1672,16 +1684,22 @@ export class OsmAndAtlasManager {
       queueWaitMs = rendered.queueWaitMs;
     }
 
-    const tilePixelDiagnostics = getAtlasPixelDiagnostics(tilePixels, tileSize);
-    if (tilePixelDiagnostics.uniqueRgbaColors === 1) {
-      geometryMessages.push('Atlas returned a uniform tile: uniqueRgbColors=1, rgb=' + tilePixelDiagnostics.rgbMin.join(','));
+    // The full diagnostic scan builds several color maps and sets. Run it only
+    // once per tile; subsequent requests use a lightweight uniform-pixel check.
+    const needsPixelDiagnostics = forceRender || !this.diagnosedTiles.has(cacheFile);
+    const diagnostic = needsPixelDiagnostics ? getAtlasPixelDiagnostics(tilePixels, tileSize) : null;
+    const uniformTile = diagnostic
+      ? diagnostic.uniqueRgbaColors === 1
+      : isUniformAtlasTile(tilePixels);
+    if (uniformTile) {
+      const rgb = diagnostic?.rgbMin ?? [tilePixels[0], tilePixels[1], tilePixels[2]];
+      geometryMessages.push('Atlas returned a uniform tile: uniqueRgbColors=1, rgb=' + rgb.join(','));
     }
     // Diagnose each tile once per application session. This deliberately
     // examines the exact RGBA bytes returned to the renderer, whether they came
     // from the native helper or from the PNG disk cache.
-    if (forceRender || !this.diagnosedTiles.has(cacheFile)) {
+    if (needsPixelDiagnostics && diagnostic) {
       this.diagnosedTiles.add(cacheFile);
-      const diagnostic = getAtlasPixelDiagnostics(tilePixels, tileSize);
       const colorCount = (value: number): string => diagnostic.uniqueCountCapped && value > 4096 ? '>4096' : String(value);
       const rgb = (value: [number, number, number, number]): string => value.slice(0, 3).join(',');
       const alpha = diagnostic.nonOpaquePixels === 0
@@ -1758,8 +1776,9 @@ export class OsmAndAtlasManager {
     // The native helper uses outputSize to derive the pixel zoom compensation.
     const rendered = await worker.render(longitude, latitude, z, tileSize);
     const pixels = rendered.pixels;
-    const pixelDiagnostics = getAtlasPixelDiagnostics(pixels, tileSize);
-    if (!labelsOnly && pixelDiagnostics.uniqueRgbaColors === 1) {
+    if (!labelsOnly && isUniformAtlasTile(pixels)) {
+      // Detailed color statistics are only needed for the rare uniform-tile case.
+      const pixelDiagnostics = getAtlasPixelDiagnostics(pixels, tileSize);
       console.info('[OsmAnd Atlas] Uniform tile not cached', {
         zoom: z, tileX, tileY,
         uniqueRgbColors: pixelDiagnostics.uniqueRgbColors,
@@ -1814,7 +1833,7 @@ export class OsmAndAtlasManager {
         rgba[i + 2] = bgra[i];
         rgba[i + 3] = bgra[i + 3];
       }
-      if (!allowUniform && getAtlasPixelDiagnostics(rgba, tileSize).uniqueRgbaColors === 1) {
+      if (!allowUniform && isUniformAtlasTile(rgba)) {
         await unlink(path).catch(() => undefined);
         console.info('[OsmAnd Atlas] Removed uniform tile from disk cache:', path);
         return null;
