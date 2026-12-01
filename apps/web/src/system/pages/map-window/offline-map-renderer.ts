@@ -1154,7 +1154,7 @@ export class OfflineMapRenderer {
   private readonly overlayElement: HTMLDivElement;
   private walkingFigureElement: HTMLDivElement | null = null;
   private walkingFigureCoordinates: [number, number] | null = null;
-  private readonly tileProtocol: OsmAndTileProtocol | null;
+  private tileProtocol: OsmAndTileProtocol | null;
   private readonly tileStatusLayer: HTMLDivElement;
   private readonly tileStatuses = new Map<string, OsmAndTileStatusEventDetail>();
   private tileVisualsEnabled = true;
@@ -2931,6 +2931,43 @@ export class OfflineMapRenderer {
       this.map.setPaintProperty('gpx-track-direction-arrows-' + interval, 'text-opacity', opacity * 0.92);
       this.map.setPaintProperty('gpx-track-direction-arrows-shadow-' + interval, 'text-opacity', ['*', ['get', 'arrowShadow'], opacity]);
     }
+  }
+
+  switchOsmAndAtlasTileSize(useLargeTiles: boolean): boolean {
+    const nextProtocol: OsmAndTileProtocol = useLargeTiles ? 'osmand-atlas-large' : 'osmand-atlas';
+    if (this.tileProtocol !== 'osmand-atlas' && this.tileProtocol !== 'osmand-atlas-large') return false;
+    if (this.tileProtocol === nextProtocol) return true;
+
+    const previousLayerId = this.tileProtocol === 'osmand-atlas-large'
+      ? 'osmand-atlas-large-raster' : 'osmand-atlas-raster';
+    const previousSourceId = this.tileProtocol;
+    if (this.map.getLayer(previousLayerId)) this.map.removeLayer(previousLayerId);
+    if (this.map.getSource(previousSourceId)) this.map.removeSource(previousSourceId);
+
+    this.map.addSource(nextProtocol, {
+      type: 'raster',
+      tiles: [`${nextProtocol}://{z}/{x}/{y}?refresh=${Date.now()}`],
+      tileSize: useLargeTiles ? 1024 : 256,
+      minzoom: useLargeTiles ? 1 : 2,
+      maxzoom: useLargeTiles ? 20 : 21,
+      attribution: '© OpenStreetMap contributors'
+    });
+
+    const layers = this.map.getStyle().layers ?? [];
+    const firstOverlayLayer = layers.find(layer => layer.id !== 'background')?.id;
+    this.map.addLayer({
+      id: useLargeTiles ? 'osmand-atlas-large-raster' : 'osmand-atlas-raster',
+      type: 'raster',
+      source: nextProtocol,
+      paint: { 'raster-fade-duration': 0 }
+    }, firstOverlayLayer);
+
+    this.tileProtocol = nextProtocol;
+    this.map.triggerRepaint();
+    console.info('[OsmAnd Atlas] Switched raster source without recreating MapLibre', {
+      tileSize: useLargeTiles ? 1024 : 256
+    });
+    return true;
   }
 
   refreshVisibleTiles(): void {
