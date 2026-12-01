@@ -25,7 +25,7 @@ type MapColor = 'original' | 'light' | 'extra-light' | 'ultra-light' | 'dark' | 
 type MarkerShape = 'double-circle' | 'hexagon' | 'circle' | 'square';
 type CurrentMarkerShape = 'pin' | 'circle' | 'square' | 'diamond';
 type BoundsMapKind = 'world' | 'europe';
-type MapSourceId = 'online' | 'offline' | 'osmand' | 'osmand-atlas' | 'osmand-atlas-large' | 'mapsforge';
+type MapSourceId = 'online' | 'offline' | 'osmand' | 'osmand-atlas' | 'osmand-atlas-large' | 'mapsforge' | 'mapsforge-large';
 interface BoundsMapView { x: number; y: number; width: number; height: number; }
 interface ObfBoundsPreview {
   name: string;
@@ -384,7 +384,7 @@ export class MapWindow implements OnInit, OnDestroy {
   };
   protected readonly renderInitStatus = signal('');
   private readonly onMapsforgeTileError = (event: Event): void => {
-    if (this.mapSource() !== 'mapsforge') return;
+    if (!this.isMapsforgeSource()) return;
     const detail = (event as CustomEvent<{ message?: string; zoom?: number; column?: number; row?: number }>).detail;
     const message = detail?.message ?? 'Unknown Mapsforge tile error.';
     const noCoverage = /No loaded Mapsforge map covers tile/i.test(message);
@@ -416,9 +416,13 @@ export class MapWindow implements OnInit, OnDestroy {
     return source === 'osmand-atlas' || source === 'osmand-atlas-large';
   }
 
+  private isMapsforgeSource(source: string = this.mapSource()): source is 'mapsforge' | 'mapsforge-large' {
+    return source === 'mapsforge' || source === 'mapsforge-large';
+  }
+
   private readonly onOsmAndTileStatus = (event: Event): void => {
     const detail = (event as CustomEvent<{ protocol?: string; status?: string; error?: string; zoom?: number; column?: number; row?: number; totalDurationMs?: number; queueWaitMs?: number }>).detail;
-    const expectedProtocol = this.mapSource() === 'osmand-atlas-large' ? 'osmand-atlas-large' : this.isOsmAndAtlasSource() ? 'osmand-atlas' : this.mapSource() === 'osmand' ? 'osmand' : this.mapSource() === 'mapsforge' ? 'mapsforge' : null;
+    const expectedProtocol = this.mapSource() === 'osmand-atlas-large' ? 'osmand-atlas-large' : this.isOsmAndAtlasSource() ? 'osmand-atlas' : this.mapSource() === 'osmand' ? 'osmand' : this.isMapsforgeSource() ? (this.mapSource() === 'mapsforge-large' ? 'mapsforge-large' : 'mapsforge') : null;
     if (detail?.status === 'diagnostic' && (detail.protocol === 'osmand-atlas' || detail.protocol === 'osmand-atlas-large') && detail.error) {
       this.recordMapError('OsmAnd Atlas helper', detail.error);
       return;
@@ -574,7 +578,8 @@ export class MapWindow implements OnInit, OnDestroy {
     osmand: 'OsmAnd (no labels)',
     'osmand-atlas': 'OsmAnd Atlas (tile 256)',
     'osmand-atlas-large': 'OsmAnd Atlas (tile 1024)',
-    mapsforge: 'Mapsforge'
+    mapsforge: 'MapsForge (tile 256)',
+    'mapsforge-large': 'MapsForge (tile 1024)'
   })[this.mapSource()]);
   protected readonly selectMapSource = (source: MapSourceId): void => {
     this.mapSourceMenuOpen.set(false);
@@ -583,7 +588,7 @@ export class MapWindow implements OnInit, OnDestroy {
   protected readonly alwaysOnTop = signal(this.readSetting('alwaysOnTop', 'false') === 'true');
   protected readonly mapStyle = signal<MapStyle>(this.readSetting('style', 'standard') as MapStyle);
   protected readonly onlineCenterTileUrl = signal('');
-  protected readonly mapSource = signal<MapSourceId>((['online', 'offline', 'osmand', 'osmand-atlas', 'osmand-atlas-large', 'mapsforge'] as string[]).includes(this.readSetting('source', 'online')) ? this.readSetting('source', 'online') as MapSourceId : 'online');
+  protected readonly mapSource = signal<MapSourceId>((['online', 'offline', 'osmand', 'osmand-atlas', 'osmand-atlas-large', 'mapsforge', 'mapsforge-large'] as string[]).includes(this.readSetting('source', 'online')) ? this.readSetting('source', 'online') as MapSourceId : 'online');
   protected readonly offlineMapStyle = signal<OfflineMapStyle>(this.readSetting('offlineStyle', 'lumascope') as OfflineMapStyle);
   protected readonly osmAndStyle = signal('default.render.xml');
   protected readonly osmAndStyles = signal<import('internal-api').OsmAndRenderingStyle[]>([]);
@@ -662,7 +667,7 @@ export class MapWindow implements OnInit, OnDestroy {
   protected readonly activeOsmandMapCount = computed(() => this.viewportObfMapIds().length);
   protected readonly configuredOsmandMapCount = computed(() => this.offlineMaps().filter(map => map.type === 'obf' && map.enabled && map.available).length);
   protected readonly configuredMbtilesMapCount = computed(() => this.offlineMaps().filter(map => (map.type === 'mbtiles' || !map.type) && map.enabled && map.available).length);
-  protected readonly canShowMbtilesLabels = computed(() => ['offline', 'online', 'mapsforge', 'osmand', 'osmand-atlas', 'osmand-atlas-large'].includes(this.mapSource()) && this.configuredMbtilesMapCount() > 0);
+  protected readonly canShowMbtilesLabels = computed(() => ['offline', 'online', 'mapsforge', 'mapsforge-large', 'osmand', 'osmand-atlas', 'osmand-atlas-large'].includes(this.mapSource()) && this.configuredMbtilesMapCount() > 0);
   protected readonly inUseOfflineMapCount = computed(() => this.offlineMapStats().inUseIds.size);
   protected readonly filteredOffline = computed(() => {
     const maps = this.offlineMaps();
@@ -2101,7 +2106,7 @@ export class MapWindow implements OnInit, OnDestroy {
       this.offlineMapsLoaded.set(true);
       this.applyMapBoundsVisibility();
 
-      if (this.mapSource() === 'mapsforge' && this.currentLatitude !== null && this.currentLongitude !== null) {
+      if (this.isMapsforgeSource() && this.currentLatitude !== null && this.currentLongitude !== null) {
         this.mapSourceGeneration++;
         this.mapInitialization = null;
         this.offlineRenderer?.remove();
@@ -2213,7 +2218,7 @@ export class MapWindow implements OnInit, OnDestroy {
       this.photoAddressComments.set([]);
       this.locationAddress.set('');
       this.bearing.set(typeof location.bearing === 'number' && Number.isFinite(location.bearing) ? location.bearing : null);
-      if (this.mapSource() === 'offline' || this.mapSource() === 'osmand' || this.isOsmAndAtlasSource() || this.mapSource() === 'mapsforge') {
+      if (this.mapSource() === 'offline' || this.mapSource() === 'osmand' || this.isOsmAndAtlasSource() || this.isMapsforgeSource()) {
         // Re-evaluate geographic coverage when the active renderer requires it.
         void this.initialize(nextLatitude!, nextLongitude!);
       } else if (this.offlineRenderer) {
@@ -2873,7 +2878,8 @@ export class MapWindow implements OnInit, OnDestroy {
       osmand: 'OsmAnd renderer',
       'osmand-atlas': 'OsmAnd Atlas renderer',
       'osmand-atlas-large': 'OsmAnd Atlas large-tile renderer',
-      mapsforge: 'Mapsforge renderer'
+      mapsforge: 'Mapsforge renderer',
+      'mapsforge-large': 'Mapsforge 1024px renderer'
     } as const)[mapSource] ?? 'Unknown';
     const style = mapSource === 'osmand' || this.isOsmAndAtlasSource(mapSource)
       ? this.osmAndStyle()
@@ -2881,8 +2887,8 @@ export class MapWindow implements OnInit, OnDestroy {
         ? this.offlineMapStyle()
         : mapSource === 'online'
           ? this.mapStyle()
-          : mapSource === 'mapsforge'
-            ? 'Mapsforge'
+          : mapSource === 'mapsforge' || mapSource === 'mapsforge-large'
+            ? (mapSource === 'mapsforge-large' ? 'MapsForge (tile 1024)' : 'MapsForge (tile 256)')
             : 'Unknown';
     const now = Date.now();
     const timestamp = new Date(now).toLocaleString(this.locale);
@@ -3382,14 +3388,14 @@ export class MapWindow implements OnInit, OnDestroy {
       source: this.mapSource(), durationMs: Math.round(performance.now() - transitionWaitStartedAt)
     });
     let generation = this.mapSourceGeneration;
-    if (this.mapSource() === 'mapsforge') {
+    if (this.isMapsforgeSource()) {
       if (this.offlineRenderer) {
         this.updateCurrentMapLocation(latitude, longitude);
         this.centerMapAt(latitude, longitude);
         return;
       }
       if (this.mapInitialization) await this.mapInitialization;
-      if (generation !== this.mapSourceGeneration || this.mapSource() !== 'mapsforge' || this.offlineRenderer) return;
+      if (generation !== this.mapSourceGeneration || !this.isMapsforgeSource() || this.offlineRenderer) return;
       const initialization = this.createMapsforgeMap(latitude, longitude, generation);
       this.mapInitialization = initialization;
       try { await initialization; } finally { if (this.mapInitialization === initialization) this.mapInitialization = null; }
@@ -3734,7 +3740,7 @@ export class MapWindow implements OnInit, OnDestroy {
   }
 
   private async createMapsforgeMap(latitude: number, longitude: number, generation: number): Promise<void> {
-    if (generation !== this.mapSourceGeneration || this.mapSource() !== 'mapsforge') return;
+    if (generation !== this.mapSourceGeneration || !this.isMapsforgeSource()) return;
     this.renderInitStatus.set('Render init …');
     if (!this.desktop) {
       this.renderInitStatus.set('');
@@ -3755,7 +3761,7 @@ export class MapWindow implements OnInit, OnDestroy {
     try {
       await this.desktop.Mapsforge.open(maps.map(map => map.filePath), this.mapsforgeThemePath() || null, this.displayDensityFactor());
       this.mapsforgeWorkerOpened = true;
-      if (generation !== this.mapSourceGeneration || this.mapSource() !== 'mapsforge') {
+      if (generation !== this.mapSourceGeneration || !this.isMapsforgeSource()) {
         // changeMapSource() already queued close() after this open request.
         // Closing again here is unsafe: a rapid switch back to Mapsforge may
         // have queued a newer open(), which this stale continuation would close.
@@ -3773,7 +3779,7 @@ export class MapWindow implements OnInit, OnDestroy {
           this.recordMapError('Mapsforge rendering', message);
           console.error('[Mapsforge] Tile rendering error:', message);
         },
-        'lumascope', '', 0, 22, undefined, 'shortbread', [], createMapsforgeMapStyle()
+        'lumascope', '', 0, 22, undefined, 'shortbread', [], createMapsforgeMapStyle(this.mapSource() === 'mapsforge-large' ? 1024 : 256)
       );
       this.offlineRenderer = renderer;
       window.dispatchEvent(new CustomEvent('lumascope-osmand-tile-visuals', { detail: { enabled: this.renderVisualsEnabled() } }));
@@ -3784,7 +3790,7 @@ export class MapWindow implements OnInit, OnDestroy {
         if (this.offlineRenderer === renderer) this.offlineRenderer = null;
         throw error;
       }
-      if (generation !== this.mapSourceGeneration || this.mapSource() !== 'mapsforge') {
+      if (generation !== this.mapSourceGeneration || !this.isMapsforgeSource()) {
         renderer.remove();
         if (this.offlineRenderer === renderer) this.offlineRenderer = null;
         // The worker is intentionally retained for a quick switch back.
@@ -4161,7 +4167,7 @@ export class MapWindow implements OnInit, OnDestroy {
   };
 
   protected readonly changeMapSource = (value: string): void => {
-    if (value !== 'online' && value !== 'offline' && value !== 'osmand' && value !== 'osmand-atlas' && value !== 'osmand-atlas-large' && value !== 'mapsforge') return;
+    if (value !== 'online' && value !== 'offline' && value !== 'osmand' && value !== 'osmand-atlas' && value !== 'osmand-atlas-large' && value !== 'mapsforge' && value !== 'mapsforge-large') return;
     // MBTiles selection is validated against enabled maps and geographic bounds during initialization.
     const nextSource = value;
     const previousSource = this.mapSource();
@@ -4230,8 +4236,9 @@ export class MapWindow implements OnInit, OnDestroy {
       // Atlas and Mapsforge share one persistent MapLibre instance. Only their
       // native tile providers and the raster basemap source are switched.
       const retainRenderer = !!this.offlineRenderer
-        && ((this.isOsmAndAtlasSource(previousSource) && nextSource === 'mapsforge')
-          || (previousSource === 'mapsforge' && this.isOsmAndAtlasSource(nextSource)));
+        && ((this.isOsmAndAtlasSource(previousSource) && this.isMapsforgeSource(nextSource))
+          || (this.isMapsforgeSource(previousSource) && this.isOsmAndAtlasSource(nextSource))
+          || (this.isMapsforgeSource(previousSource) && this.isMapsforgeSource(nextSource)));
       this.rendererTransition = this.rendererTransition.then(async () => {
         if (retainRenderer) {
           const renderer = this.offlineRenderer;
@@ -4242,7 +4249,7 @@ export class MapWindow implements OnInit, OnDestroy {
             await desktop.OsmAndAtlas.cancelPendingRendering();
           }
 
-          if (nextSource === 'mapsforge') {
+          if (this.isMapsforgeSource(nextSource)) {
             const maps = this.offlineMaps().filter(map => map.type === 'mapsforge' && map.enabled && map.available);
             if (!maps.length) throw new Error('No active Mapsforge .map files are available.');
             if (!this.mapsforgeWorkerOpened) {
@@ -4267,7 +4274,7 @@ export class MapWindow implements OnInit, OnDestroy {
           }
 
           if (this.offlineRenderer !== renderer || this.mapSource() !== nextSource) return;
-          const protocol: 'mapsforge' | 'osmand-atlas' | 'osmand-atlas-large' = nextSource === 'mapsforge' ? 'mapsforge' : nextSource as 'osmand-atlas' | 'osmand-atlas-large';
+          const protocol: 'mapsforge' | 'mapsforge-large' | 'osmand-atlas' | 'osmand-atlas-large' = nextSource as 'mapsforge' | 'mapsforge-large' | 'osmand-atlas' | 'osmand-atlas-large';
           if (!renderer.switchOfflineRasterBasemap(protocol)) {
             throw new Error('Could not replace the active raster basemap in the existing MapLibre style.');
           }
@@ -4306,7 +4313,7 @@ export class MapWindow implements OnInit, OnDestroy {
         if (previousSource === 'osmand' && nextSource !== 'osmand') {
           await this.desktop?.OsmAnd.shutdown();
         }
-        const nextUsesRetainedOfflineRenderer = nextSource === 'mapsforge' || this.isOsmAndAtlasSource(nextSource);
+        const nextUsesRetainedOfflineRenderer = this.isMapsforgeSource(nextSource) || this.isOsmAndAtlasSource(nextSource);
         if (!nextUsesRetainedOfflineRenderer && this.mapsforgeWorkerOpened) {
           this.mapsforgeWorkerOpened = false;
           await this.desktop?.Mapsforge.close();
@@ -4922,7 +4929,7 @@ export class MapWindow implements OnInit, OnDestroy {
     this.offlineMapImportErrors.set(result.errors);
     if (this.mapSource() === 'offline' && !result.maps.some(map => map.enabled && (map.type === 'mbtiles' || !map.type))) this.changeMapSource('online');
     else if (result.maps.length === 0 && this.mapSource() === 'offline') this.changeMapSource('online');
-    else if (this.currentLatitude !== null && this.currentLongitude !== null && (this.mapSource() === 'offline' || this.mapSource() === 'osmand' || this.isOsmAndAtlasSource() || this.mapSource() === 'mapsforge')) {
+    else if (this.currentLatitude !== null && this.currentLongitude !== null && (this.mapSource() === 'offline' || this.mapSource() === 'osmand' || this.isOsmAndAtlasSource() || this.isMapsforgeSource())) {
       this.mapSourceGeneration++; this.mapInitialization = null;
       this.offlineRenderer?.remove(); this.offlineRenderer = null;
       this.currentOfflineMapId = null;
@@ -5359,7 +5366,7 @@ export class MapWindow implements OnInit, OnDestroy {
       return (this.mapSource() === 'osmand' || this.isOsmAndAtlasSource())
         && this.obfMapMatchesPreset(map);
     }
-    if (map.type === 'mapsforge') return this.mapSource() === 'mapsforge';
+    if (map.type === 'mapsforge') return this.isMapsforgeSource();
     return this.mapSource() === 'offline' && map.id === this.activeOfflineMapId();
   }
 
@@ -5422,7 +5429,7 @@ export class MapWindow implements OnInit, OnDestroy {
 
   private refreshOfflineMapRendering(): void {
     if (this.currentLatitude !== null && this.currentLongitude !== null
-      && (this.mapSource() === 'offline' || this.mapSource() === 'osmand' || this.isOsmAndAtlasSource() || this.mapSource() === 'mapsforge')) {
+      && (this.mapSource() === 'offline' || this.mapSource() === 'osmand' || this.isOsmAndAtlasSource() || this.isMapsforgeSource())) {
       this.mapSourceGeneration++; this.mapInitialization = null;
       this.offlineRenderer?.remove(); this.offlineRenderer = null;
       this.currentOfflineMapId = null;
@@ -5538,7 +5545,7 @@ export class MapWindow implements OnInit, OnDestroy {
       if (activatedMap) this.obfBoundsPreview.set(this.createObfBoundsPreview(activatedMap));
     }
     this.offlineMapPreset.set(this.getOfflineMapPresetForMaps(updated) ?? 'custom');
-    if (this.currentLatitude !== null && this.currentLongitude !== null && (this.mapSource() === 'offline' || this.mapSource() === 'osmand' || this.isOsmAndAtlasSource() || this.mapSource() === 'mapsforge')) {
+    if (this.currentLatitude !== null && this.currentLongitude !== null && (this.mapSource() === 'offline' || this.mapSource() === 'osmand' || this.isOsmAndAtlasSource() || this.isMapsforgeSource())) {
       this.mapSourceGeneration++; this.mapInitialization = null;
       this.offlineRenderer?.remove(); this.offlineRenderer = null;
       this.currentOfflineMapId = null;
@@ -5621,7 +5628,7 @@ export class MapWindow implements OnInit, OnDestroy {
         return;
       }
       if (this.currentLatitude !== null && this.currentLongitude !== null
-        && (this.mapSource() === 'offline' || this.mapSource() === 'osmand' || this.isOsmAndAtlasSource() || this.mapSource() === 'mapsforge')) {
+        && (this.mapSource() === 'offline' || this.mapSource() === 'osmand' || this.isOsmAndAtlasSource() || this.isMapsforgeSource())) {
         this.mapSourceGeneration++; this.mapInitialization = null;
         this.offlineRenderer?.remove(); this.offlineRenderer = null;
         this.currentOfflineMapId = null;
@@ -5642,7 +5649,7 @@ export class MapWindow implements OnInit, OnDestroy {
       this.changeMapSource('online');
       return;
     }
-    if (this.currentLatitude !== null && this.currentLongitude !== null && (this.mapSource() === 'offline' || this.mapSource() === 'osmand' || this.isOsmAndAtlasSource() || this.mapSource() === 'mapsforge')) {
+    if (this.currentLatitude !== null && this.currentLongitude !== null && (this.mapSource() === 'offline' || this.mapSource() === 'osmand' || this.isOsmAndAtlasSource() || this.isMapsforgeSource())) {
       this.mapSourceGeneration++; this.mapInitialization = null;
       this.offlineRenderer?.remove(); this.offlineRenderer = null;
       this.currentOfflineMapId = null;
@@ -5696,7 +5703,7 @@ export class MapWindow implements OnInit, OnDestroy {
       await this.desktop.ProcessManager.setAppSettingsSection('mapsforge', {
         themeFolder: this.mapsforgeThemeFolder(), themePath: selectedPath
       });
-      if (this.mapSource() === 'mapsforge' && this.currentLatitude !== null && this.currentLongitude !== null) {
+      if (this.isMapsforgeSource() && this.currentLatitude !== null && this.currentLongitude !== null) {
         this.refreshOfflineMapRendering();
       }
     } catch (error) {
@@ -5709,7 +5716,7 @@ export class MapWindow implements OnInit, OnDestroy {
     await this.desktop?.ProcessManager.setAppSettingsSection('mapsforge', {
       themeFolder: this.mapsforgeThemeFolder(), themePath: path
     });
-    if (this.mapSource() === 'mapsforge' && this.currentLatitude !== null && this.currentLongitude !== null) {
+    if (this.isMapsforgeSource() && this.currentLatitude !== null && this.currentLongitude !== null) {
       this.refreshOfflineMapRendering();
     }
   };
@@ -5725,7 +5732,7 @@ export class MapWindow implements OnInit, OnDestroy {
       await this.desktop.OsmAnd.setResourcesPath(result.data);
       this.osmAndResourcesPath.set(result.data);
       this.osmAndStyles.set(await this.desktop.OsmAndAtlas.getRenderingStyles());
-      if ((this.isOsmAndAtlasSource() || this.mapSource() === 'mapsforge') && this.currentLatitude !== null && this.currentLongitude !== null) {
+      if ((this.isOsmAndAtlasSource() || this.isMapsforgeSource()) && this.currentLatitude !== null && this.currentLongitude !== null) {
         this.refreshOfflineMapRendering();
       }
     } catch (error) {
@@ -5984,7 +5991,7 @@ export class MapWindow implements OnInit, OnDestroy {
     const next = Math.round(Math.max(1, Math.min(3, density)) * 20) / 20;
     this.displayDensityFactor.set(next);
     this.saveSetting('displayDensityFactor', next);
-    if ((this.isOsmAndAtlasSource() || this.mapSource() === 'mapsforge') && this.currentLatitude !== null && this.currentLongitude !== null) {
+    if ((this.isOsmAndAtlasSource() || this.isMapsforgeSource()) && this.currentLatitude !== null && this.currentLongitude !== null) {
       this.mapSourceGeneration++;
       this.mapInitialization = null;
       this.offlineRenderer?.remove();
