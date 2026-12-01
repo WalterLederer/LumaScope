@@ -128,9 +128,10 @@ export const streamFile = (filePath: string, request?: GlobalRequest): GlobalRes
 
 
 /**
- * MP4 files use Node's native file Readable and Node's supported Web Stream
- * adapter. This is the implementation that previously allowed playback
- * without the custom FileHandlconst streamVideoFile = async (filePath: string, request?: GlobalRequest): Promise<GlobalResponse> => {
+ * MP4 files are delegated to Chromium's native file protocol loader so media
+ * range requests and seeking use the same semantics as ordinary file URLs.
+ */
+const streamVideoFile = async (filePath: string, request?: GlobalRequest): Promise<GlobalResponse> => {
   if (!existsSync(filePath)) return notFound();
 
   try {
