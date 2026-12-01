@@ -809,7 +809,7 @@ export interface DesktopMapsforge {
   readonly scanCatalog: (rootPath: string) => Promise<MapsforgeTileResult>;
   readonly scanThemes: (folderPath: string) => Promise<MapsforgeTheme[]>;
   readonly open: (mapPaths: string[], themePath?: string | null, deviceScaleFactor?: number) => Promise<MapsforgeTileResult>;
-  readonly renderTile: (z: number, x: number, y: number) => Promise<MapsforgeTileResult>;
+  readonly renderTile: (z: number, x: number, y: number, tileSize?: 256 | 1024) => Promise<MapsforgeTileResult>;
   readonly close: () => Promise<MapsforgeTileResult>;
   readonly shutdown: () => Promise<void>;
 }
