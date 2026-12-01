@@ -1,6 +1,6 @@
 import { appPaths } from 'internal-api';
 import { createReadStream, existsSync, statSync } from 'node:fs';
-import { rm } from 'node:fs/promises';
+import { open as openFile, rm } from 'node:fs/promises';
 import { basename, dirname, extname, join, resolve } from 'node:path';
 import { Readable } from 'node:stream';
 import * as url from 'node:url';
@@ -121,6 +121,181 @@ export const streamFile = (filePath: string, request?: GlobalRequest): GlobalRes
     return new Response(webStream, { status, headers });
   } catch (err) {
     console.error(`[protocolHandler] Failed to stream file ${filePath}:`, err);
+    return notFound();
+  }
+};
+
+
+/**
+ * MP4 files use a native Web ReadableStream instead of bridging a Node stream
+ * through Readable.toWeb(). Each range request owns an independent file handle
+ * and reads from explicit absolute offsets.
+ */
+const streamVideoFile = async (filePath: string, request?: GlobalRequest): Promise<GlobalResponse> => {
+  if (!existsSync(filePath)) return notFound();
+
+  let fileHandle: Awaited<ReturnType<typeof openFile>> | null = null;
+  try {
+    const stats = statSync(filePath);
+    if (!stats.isFile()) return notFound();
+
+    const rangeHeader = request?.headers.get('range');
+    const rangeMatch = rangeHeader?.match(/^bytes=(\\d*)-(\\d*)$/);
+    let start = 0;
+    let end = Math.max(0, stats.size - 1);
+    let status = 200;
+
+    if (rangeHeader) {
+      if (!rangeMatch || stats.size === 0) {
+        return new Response(null, {
+          status: 416,
+          headers: { 'Content-Range': `bytes */${stats.size}`, 'Accept-Ranges': 'bytes' }
+        });
+      }
+
+      const [, startText, endText] = rangeMatch;
+      if (!startText && !endText) {
+        return new Response(null, {
+          status: 416,
+          headers: { 'Content-Range': `bytes */${stats.size}`, 'Accept-Ranges': 'bytes' }
+        });
+      }
+
+      if (!startText) {
+        const suffixLength = Number(endText);
+        if (!Number.isSafeInteger(suffixLength) || suffixLength <= 0) {
+          return new Response(null, {
+            status: 416,
+            headers: { 'Content-Range': `bytes */${stats.size}`, 'Accept-Ranges': 'bytes' }
+          });
+        }
+        start = Math.max(0, stats.size - suffixLength);
+      } else {
+        start = Number(startText);
+        end = endText ? Math.min(Number(endText), stats.size - 1) : stats.size - 1;
+      }
+
+      if (!Number.isSafeInteger(start) || !Number.isSafeInteger(end)
+        || start < 0 || start >= stats.size || end < start) {
+        return new Response(null, {
+          status: 416,
+          headers: { 'Content-Range': `bytes */${stats.size}`, 'Accept-Ranges': 'bytes' }
+        });
+      }
+      status = 206;
+    }
+
+    const contentLength = status === 206 ? end - start + 1 : stats.size;
+    const headers: Record<string, string> = {
+      'Content-Type': 'video/mp4',
+      'Content-Length': String(contentLength),
+      'Accept-Ranges': 'bytes',
+      'Access-Control-Allow-Origin': '*'
+    };
+    if (status === 206) headers['Content-Range'] = `bytes ${start}-${end}/${stats.size}`;
+
+    console.info('[VideoPreview][FileStream] response', {
+      file: basename(filePath),
+      method: request?.method ?? 'GET',
+      range: rangeHeader ?? null,
+      status,
+      contentLength,
+      contentRange: headers['Content-Range'] ?? null
+    });
+
+    if (request?.method === 'HEAD' || contentLength === 0) {
+      return new Response(null, { status, headers });
+    }
+
+    fileHandle = await openFile(filePath, 'r');
+    const handle = fileHandle;
+    const expectedBytes = contentLength;
+    const chunkSize = 128 * 1024;
+    let position = start;
+    let bytesSent = 0;
+    let closed = false;
+    let streamController: ReadableStreamDefaultController<Uint8Array> | null = null;
+
+    const closeFile = async (event: string, detail?: unknown): Promise<void> => {
+      if (closed) return;
+      closed = true;
+      request?.signal.removeEventListener('abort', onAbort);
+      await handle.close().catch(error => {
+        console.warn('[VideoPreview][FileStream] close failed', {
+          file: basename(filePath),
+          message: error instanceof Error ? error.message : String(error)
+        });
+      });
+      console.info('[VideoPreview][FileStream]', {
+        event,
+        file: basename(filePath),
+        expectedBytes,
+        bytesSent,
+        remainingBytes: Math.max(0, expectedBytes - bytesSent),
+        detail: detail instanceof Error
+          ? { name: detail.name, message: detail.message, code: (detail as NodeJS.ErrnoException).code ?? null }
+          : detail ?? null
+      });
+    };
+
+    const onAbort = (): void => {
+      void closeFile('request-abort');
+      try {
+        streamController?.error(new DOMException('The request was aborted.', 'AbortError'));
+      } catch {
+        // The stream may already have been canceled or closed by Chromium.
+      }
+    };
+
+    const body = new ReadableStream<Uint8Array>({
+      start(controller) {
+        streamController = controller;
+        request?.signal.addEventListener('abort', onAbort, { once: true });
+        if (request?.signal.aborted) onAbort();
+      },
+      async pull(controller) {
+        if (closed) return;
+        try {
+          const remaining = end - position + 1;
+          if (remaining <= 0) {
+            await closeFile('end');
+            controller.close();
+            return;
+          }
+
+          const buffer = Buffer.allocUnsafe(Math.min(chunkSize, remaining));
+          const result = await handle.read(buffer, 0, buffer.length, position);
+          if (result.bytesRead <= 0) {
+            throw new Error(`Unexpected end of file at byte offset ${position}.`);
+          }
+
+          position += result.bytesRead;
+          bytesSent += result.bytesRead;
+          controller.enqueue(new Uint8Array(buffer.buffer, buffer.byteOffset, result.bytesRead));
+
+          if (position > end) {
+            await closeFile('end');
+            controller.close();
+          }
+        } catch (error) {
+          await closeFile('read-error', error);
+          controller.error(error);
+        }
+      },
+      async cancel(reason) {
+        await closeFile('cancel', reason instanceof Error
+          ? { name: reason.name, message: reason.message }
+          : reason === undefined ? null : String(reason));
+      }
+    });
+
+    return new Response(body, { status, headers });
+  } catch (error) {
+    await fileHandle?.close().catch(() => undefined);
+    console.error('[VideoPreview][FileStream] open failed', {
+      file: basename(filePath),
+      message: error instanceof Error ? error.message : String(error)
+    });
     return notFound();
   }
 };
@@ -585,7 +760,7 @@ const raw = async (params: URLSearchParams, signal?: AbortSignal, request?: Glob
 
   try {
     if (extname(fileName).toLowerCase() === '.mp4') {
-      return streamFile(fileName, request);
+      return await streamVideoFile(fileName, request);
     }
 
     if ([ '.jxr', '.avif', '.heif', '.heic', '.exr', '.hdr', '.tif', '.tiff', '.dng', '.rw2', '.raw', '.ohsp' ].includes(extname(fileName).toLowerCase())) {
