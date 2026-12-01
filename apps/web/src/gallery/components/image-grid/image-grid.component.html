@@ -171,7 +171,19 @@
             @if (selectedVideoPreviewUrl(); as videoUrl) {
               @for (sourceUrl of [videoUrl]; track sourceUrl) {
                 <video class="gallery-preview-video" [src]="sourceUrl" controls playsinline preload="metadata"
-                       [attr.aria-label]="previewFile.name"></video>
+                       [attr.aria-label]="previewFile.name"
+                       (loadstart)="onVideoPreviewEvent($event)"
+                       (loadedmetadata)="onVideoPreviewEvent($event)"
+                       (canplay)="onVideoPreviewEvent($event)"
+                       (playing)="onVideoPreviewEvent($event)"
+                       (waiting)="onVideoPreviewEvent($event)"
+                       (stalled)="onVideoPreviewEvent($event)"
+                       (seeking)="onVideoPreviewEvent($event)"
+                       (seeked)="onVideoPreviewEvent($event)"
+                       (abort)="onVideoPreviewEvent($event)"
+                       (emptied)="onVideoPreviewEvent($event)"
+                       (suspend)="onVideoPreviewEvent($event)"
+                       (error)="onVideoPreviewEvent($event)"></video>
               }
             }
           } @else if (isInternalPreviewFile()) {
