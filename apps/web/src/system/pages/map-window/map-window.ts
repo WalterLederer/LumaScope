@@ -4231,9 +4231,14 @@ export class MapWindow implements OnInit, OnDestroy {
         if (previousSource === 'osmand' && nextSource !== 'osmand') {
           await this.desktop?.OsmAnd.shutdown();
         }
-        // Keep the Mapsforge worker and its open MAP files warm while another
-        // source is active. Reopening the same configuration then reuses its
-        // renderer and tile cache; ngOnDestroy closes it with the map window.
+        if (previousSource === 'mapsforge' && nextSource !== 'mapsforge' && this.mapsforgeWorkerOpened) {
+          // Stop the Mapsforge renderer before removing its MapLibre instance.
+          // Its protocol requests are serialized in the native worker queue;
+          // close() therefore drains in-flight renders and releases MAP/theme
+          // resources instead of keeping them alive beside the next renderer.
+          this.mapsforgeWorkerOpened = false;
+          await this.desktop?.Mapsforge.close();
+        }
       }).finally(() => {
         // Do not tear down MapLibre while the previous native renderer is
         // still cancelling requests or shutting down. MapLibre removal can
