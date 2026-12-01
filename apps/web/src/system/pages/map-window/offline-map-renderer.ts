@@ -318,20 +318,13 @@ export function registerOsmAndAtlasTileProtocol(desktop: Desktop, getDisplayScal
       // this state with "Loading cached tile …" as soon as the lookup returns.
       emitOsmAndTileStatus({ ...tileCoordinates, status: 'rendering' });
       const renderStartedAt = performance.now();
-      try {
-        tile = await runOfflineRenderTask(() => desktop.OsmAndAtlas.renderTile(zoom, column, row, displayScale), 'OsmAnd Atlas', `Tile z${zoom}/${column}/${row}`, abortController.signal);
-      } catch (error) {
-        const message = error instanceof Error ? error.message : String(error);
-        if (abortController.signal.aborted || /\b(cancelled|canceled)\b/i.test(message)) {
-          emitOsmAndTileStatus({ ...tileCoordinates, status: 'cancelled', error: message });
-          return { data: await createImageBitmap(new ImageData(new Uint8ClampedArray(256 * 256 * 4), 256, 256)) };
-        }
-        throw error;
-      }
-      if (abortController.signal.aborted) {
-        emitOsmAndTileStatus({ ...tileCoordinates, status: 'cancelled', error: 'Atlas tile request aborted after rendering.' });
-        return { data: await createImageBitmap(new ImageData(new Uint8ClampedArray(256 * 256 * 4), 256, 256)) };
-      }
+      tile = await runOfflineRenderTask(
+        () => desktop.OsmAndAtlas.renderTile(zoom, column, row, displayScale),
+        'OsmAnd Atlas',
+        `Tile z${zoom}/${column}/${row}`,
+        abortController.signal
+      );
+      if (abortController.signal.aborted) throw new Error('Atlas tile request was cancelled.');
       // Only explicit helper warnings/errors belong in the Error tab.
       // Geometry traces and ordinary helper lifecycle messages are diagnostics,
       // not application errors; keep them in the console only.
@@ -417,20 +410,13 @@ export function registerOsmAndAtlasLargeTileProtocol(desktop: Desktop, getDispla
       // this state with "Loading cached tile …" as soon as the lookup returns.
       emitOsmAndTileStatus({ ...tileCoordinates, status: 'rendering' });
       const renderStartedAt = performance.now();
-      try {
-        tile = await runOfflineRenderTask(() => desktop.OsmAndAtlas.renderLargeTile(zoom, column, row, displayScale), 'OsmAnd Atlas', `Tile z${zoom}/${column}/${row}`, abortController.signal);
-      } catch (error) {
-        const message = error instanceof Error ? error.message : String(error);
-        if (abortController.signal.aborted || /\b(cancelled|canceled)\b/i.test(message)) {
-          emitOsmAndTileStatus({ ...tileCoordinates, status: 'cancelled', error: message });
-          return { data: await createImageBitmap(new ImageData(new Uint8ClampedArray(1024 * 1024 * 4), 1024, 1024)) };
-        }
-        throw error;
-      }
-      if (abortController.signal.aborted) {
-        emitOsmAndTileStatus({ ...tileCoordinates, status: 'cancelled', error: 'Atlas tile request aborted after rendering.' });
-        return { data: await createImageBitmap(new ImageData(new Uint8ClampedArray(1024 * 1024 * 4), 1024, 1024)) };
-      }
+      tile = await runOfflineRenderTask(
+        () => desktop.OsmAndAtlas.renderLargeTile(zoom, column, row, displayScale),
+        'OsmAnd Atlas',
+        `Tile z${zoom}/${column}/${row}`,
+        abortController.signal
+      );
+      if (abortController.signal.aborted) throw new Error('Atlas tile request was cancelled.');
       // Only explicit helper warnings/errors belong in the Error tab.
       // Geometry traces and ordinary helper lifecycle messages are diagnostics,
       // not application errors; keep them in the console only.
