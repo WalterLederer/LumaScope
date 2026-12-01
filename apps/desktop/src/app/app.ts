@@ -10,6 +10,18 @@ import { cleanupStaleJsonTemporaryFiles } from '../file-system/json-file';
 import { flushAppSettingsWrites, startAppSettingsCheckpoint } from '../settings/app-settings';
 import { rendererAppName, rendererAppPort } from './constants';
 
+// Register the app protocol before Electron becomes ready. A stable standard
+// origin is required for Chromium media range requests and seeking.
+protocol.registerSchemesAsPrivileged([{
+  scheme: appProtocol,
+  privileges: {
+    standard: true,
+    secure: true,
+    supportFetchAPI: true,
+    stream: true
+  }
+}]);
+
 export default class App {
   // Keep a global reference of the window object, if you don't, the window will
   // be closed automatically when the JavaScript object is garbage collected.
