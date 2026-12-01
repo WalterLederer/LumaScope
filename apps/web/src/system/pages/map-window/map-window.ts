@@ -122,6 +122,7 @@ export class MapWindow implements OnInit, OnDestroy {
   protected readonly themeService = inject(ThemeService);
   private readonly mapElement = viewChild.required<ElementRef<HTMLElement>>('map');
   private offlineRenderer: OfflineMapRenderer | null = null;
+  private mapsforgeWorkerOpened = false;
   private onlineMbtilesLabelMapId: string | null = null;
   private onlineMbtilesLabelRequest = 0;
   private mapLoadingTimer: ReturnType<typeof setTimeout> | null = null;
@@ -2240,7 +2241,8 @@ export class MapWindow implements OnInit, OnDestroy {
     this.mapSourceGeneration++;
     this.mapInitialization = null;
     setMapsforgeTileProtocolActive(false);
-    if (this.mapSource() === 'mapsforge') {
+    if (this.mapsforgeWorkerOpened) {
+      this.mapsforgeWorkerOpened = false;
       void this.desktop?.Mapsforge.close().catch(error => console.warn('Could not close Mapsforge renderer:', error));
     }
     this.unsubscribeLocation?.();
@@ -3681,6 +3683,7 @@ export class MapWindow implements OnInit, OnDestroy {
     }
     try {
       await this.desktop.Mapsforge.open(maps.map(map => map.filePath), this.mapsforgeThemePath() || null, this.displayDensityFactor());
+      this.mapsforgeWorkerOpened = true;
       if (generation !== this.mapSourceGeneration || this.mapSource() !== 'mapsforge') {
         // changeMapSource() already queued close() after this open request.
         // Closing again here is unsafe: a rapid switch back to Mapsforge may
@@ -4129,9 +4132,9 @@ export class MapWindow implements OnInit, OnDestroy {
         if (previousSource === 'osmand' && nextSource !== 'osmand') {
           await this.desktop?.OsmAnd.shutdown();
         }
-        if (previousSource === 'mapsforge' && nextSource !== 'mapsforge') {
-          await this.desktop?.Mapsforge.close();
-        }
+        // Keep the Mapsforge worker and its open MAP files warm while another
+        // source is active. Reopening the same configuration then reuses its
+        // renderer and tile cache; ngOnDestroy closes it with the map window.
       }).catch(error => console.warn('Could not stop previous map renderer:', error));
     }
     this.mapSourceGeneration++;
