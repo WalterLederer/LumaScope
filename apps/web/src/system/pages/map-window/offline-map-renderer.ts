@@ -420,20 +420,36 @@ export function registerOsmAndAtlasLargeTileProtocol(desktop: Desktop, getDispla
       emitOsmAndTileStatus({ ...tileCoordinates, status: 'rendering' });
       const renderStartedAt = performance.now();
       if (traceRequest) {
-        console.info('[AtlasLarge][protocol] native render started', {
+        console.info('[AtlasLarge][protocol] render task submitted', {
           requestId: diagnosticRequestId, zoom, column, row, displayScale
         });
       }
       tile = await runOfflineRenderTask(
-        () => desktop.OsmAndAtlas.renderLargeTile(zoom, column, row, displayScale),
+        async () => {
+          const nativeStartedAt = performance.now();
+          if (traceRequest) {
+            console.info('[AtlasLarge][protocol] native IPC started', {
+              requestId: diagnosticRequestId
+            });
+          }
+          const result = await desktop.OsmAndAtlas.renderLargeTile(zoom, column, row, displayScale);
+          if (traceRequest) {
+            console.info('[AtlasLarge][protocol] native IPC completed', {
+              requestId: diagnosticRequestId,
+              durationMs: Math.round((performance.now() - nativeStartedAt) * 10) / 10,
+              cacheHit: result.cacheHit
+            });
+          }
+          return result;
+        },
         'OsmAnd Atlas',
         `Tile z${zoom}/${column}/${row}`,
         abortController.signal
       );
       if (traceRequest) {
-        console.info('[AtlasLarge][protocol] native render completed', {
+        console.info('[AtlasLarge][protocol] render task completed', {
           requestId: diagnosticRequestId,
-          durationMs: Math.round((performance.now() - renderStartedAt) * 10) / 10,
+          elapsedMs: Math.round((performance.now() - renderStartedAt) * 10) / 10,
           cacheHit: tile.cacheHit,
           width: tile.width,
           height: tile.height,
