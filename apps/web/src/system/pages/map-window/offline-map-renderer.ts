@@ -3123,6 +3123,91 @@ export class OfflineMapRenderer {
     }
   }
 
+  switchOfflineVectorBasemap(
+    styleName: OfflineMapStyle,
+    mapId: string,
+    minZoom: number,
+    maxZoom: number,
+    bounds: [number, number, number, number] | undefined,
+    schema: 'shortbread' | 'openmaptiles',
+    vectorLayers: string[]
+  ): boolean {
+    if (!this.map.isStyleLoaded()) return false;
+    const style = createOfflineMapStyle(styleName, mapId, minZoom, maxZoom, bounds, schema, vectorLayers);
+    const vectorSource = style.sources?.['shortbread'];
+    if (!vectorSource || vectorSource.type !== 'vector') return false;
+
+    const basemapSources = new Set([
+      'online-basemap', 'shortbread', 'mapsforge', 'mapsforge-large',
+      'osmand-atlas', 'osmand-atlas-large'
+    ]);
+    for (const layer of [...this.map.getStyle().layers]) {
+      if ('source' in layer && basemapSources.has(String(layer.source))) this.map.removeLayer(layer.id);
+    }
+    for (const sourceId of basemapSources) {
+      if (this.map.getSource(sourceId)) this.map.removeSource(sourceId);
+    }
+
+    this.map.addSource('shortbread', vectorSource);
+    const background = style.layers.find(layer => layer.type === 'background');
+    if (background && 'paint' in background && background.paint
+      && 'background-color' in background.paint && this.map.getLayer('background')) {
+      this.map.setPaintProperty('background', 'background-color', background.paint['background-color'] as string);
+    }
+    const firstOverlayLayer = this.map.getStyle().layers.find(layer => layer.id !== 'background')?.id;
+    for (const layer of style.layers) {
+      if (layer.type === 'background') continue;
+      this.map.addLayer(layer, firstOverlayLayer);
+    }
+
+    this.schema = schema;
+    this.tileProtocol = 'mbtiles';
+    this.tileStatuses.clear();
+    for (const element of this.tileStatusElements.values()) element.remove();
+    this.tileStatusElements.clear();
+    this.map.triggerRepaint();
+    console.info('[OfflineMap] Switched to MBTiles vector basemap without recreating MapLibre', {
+      mapId, schema, vectorLayerCount: vectorLayers.length
+    });
+    return true;
+  }
+
+  switchOnlineRasterBasemap(tileUrl: string, attribution: string, maxNativeZoom: number): boolean {
+    if (!this.map.isStyleLoaded()) return false;
+    const basemapSources = new Set([
+      'online-basemap', 'shortbread', 'mapsforge', 'mapsforge-large',
+      'osmand-atlas', 'osmand-atlas-large'
+    ]);
+    for (const layer of [...this.map.getStyle().layers]) {
+      if ('source' in layer && basemapSources.has(String(layer.source))) this.map.removeLayer(layer.id);
+    }
+    for (const sourceId of basemapSources) {
+      if (this.map.getSource(sourceId)) this.map.removeSource(sourceId);
+    }
+    this.map.addSource('online-basemap', {
+      type: 'raster',
+      tiles: [tileUrl.replace(/\\{s\\}/g, '{a,b,c}')],
+      tileSize: 256,
+      minzoom: 0,
+      maxzoom: Math.max(0, Math.min(22, Math.round(maxNativeZoom))),
+      attribution
+    });
+    const firstOverlayLayer = this.map.getStyle().layers.find(layer => layer.id !== 'background')?.id;
+    this.map.addLayer({
+      id: 'online-basemap-layer',
+      type: 'raster',
+      source: 'online-basemap',
+      paint: { 'raster-fade-duration': 0, 'raster-opacity': this.basemapOpacity }
+    }, firstOverlayLayer);
+    if (this.map.getLayer('background')) {
+      this.map.setPaintProperty('background', 'background-color', '#e8e6df');
+    }
+    this.tileProtocol = 'online';
+    this.map.triggerRepaint();
+    console.info('[OfflineMap] Switched to online raster basemap without recreating MapLibre');
+    return true;
+  }
+
   switchOfflineRasterBasemap(protocol: 'mapsforge' | 'mapsforge-large' | 'osmand-atlas' | 'osmand-atlas-large'): boolean {
     if (!this.map.isStyleLoaded()) return false;
     const sourceId = protocol;
