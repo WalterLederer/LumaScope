@@ -4239,8 +4239,8 @@ export class MapWindow implements OnInit, OnDestroy {
 
     let rendererRetainedForTransition = false;
     if (previousSource !== nextSource) {
-      // Atlas and Mapsforge share one persistent MapLibre instance. Only their
-      // native tile providers and the raster basemap source are switched.
+      // All supported basemaps share one MapLibre instance. Only the basemap
+      // source/layers and the corresponding native tile provider are switched.
       const retainedBasemapSources = (source: string): boolean =>
         source === 'online' || source === 'offline' || this.isOsmAndAtlasSource(source) || this.isMapsforgeSource(source);
       const retainRenderer = !!this.offlineRenderer
@@ -4431,7 +4431,11 @@ export class MapWindow implements OnInit, OnDestroy {
           this.offlineRenderer.remove();
           this.offlineRenderer = null;
           this.clearDirectoryMarkers();
-          if (nextCenter) {
+          if (nextSource === 'offline') {
+            // Do not fall back through initialize(): its photo-location path
+            // may move the camera away from the viewport the user preserved.
+            this.mapDisplayNotice.set('MBTiles could not be activated at the current map position.');
+          } else if (nextCenter) {
             window.setTimeout(() => {
               if (this.mapSource() === nextSource && !this.offlineRenderer) {
                 void this.initialize(nextCenter.lat, nextCenter.lng);
