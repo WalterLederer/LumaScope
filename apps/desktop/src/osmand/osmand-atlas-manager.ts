@@ -29,6 +29,7 @@ const isUniformAtlasTile = (pixels: Uint8Array): boolean => {
 };
 const HEADER_BYTES = 40;
 const MAX_RESPONSE_BYTES = 512 * 1024 * 1024;
+const ATLAS_PIXEL_DIAGNOSTICS_ENABLED = process.env.LUMASCOPE_DEBUG_ATLAS_PIXELS === '1';
 // Worker counts are shared with the View > Render concurrency setting.
 // Valid transparent PNG returned for XYZ cells outside a regional hillshade database.
 const EMPTY_HILLSHADE_TILE_PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAQAAAAEACAQAAAD2e2DtAAAAlUlEQVR42u3BAQ0AAADCoPdP7ewBFAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA3AR4AAY/4QuAAAAAASUVORK5CYII=', 'base64');
@@ -1686,7 +1687,8 @@ export class OsmAndAtlasManager {
 
     // The full diagnostic scan builds several color maps and sets. Run it only
     // once per tile; subsequent requests use a lightweight uniform-pixel check.
-    const needsPixelDiagnostics = forceRender || !this.diagnosedTiles.has(cacheFile);
+    const needsPixelDiagnostics = ATLAS_PIXEL_DIAGNOSTICS_ENABLED
+      && (forceRender || !this.diagnosedTiles.has(cacheFile));
     const diagnostic = needsPixelDiagnostics ? getAtlasPixelDiagnostics(tilePixels, tileSize) : null;
     const uniformTile = diagnostic
       ? diagnostic.uniqueRgbaColors === 1
@@ -1777,18 +1779,19 @@ export class OsmAndAtlasManager {
     const rendered = await worker.render(longitude, latitude, z, tileSize);
     const pixels = rendered.pixels;
     if (!labelsOnly && isUniformAtlasTile(pixels)) {
-      // Detailed color statistics are only needed for the rare uniform-tile case.
-      const pixelDiagnostics = getAtlasPixelDiagnostics(pixels, tileSize);
-      console.info('[OsmAnd Atlas] Uniform tile not cached', {
-        zoom: z, tileX, tileY,
-        uniqueRgbColors: pixelDiagnostics.uniqueRgbColors,
-        uniqueRgbaColors: pixelDiagnostics.uniqueRgbaColors,
-        transparentPixels: pixelDiagnostics.transparentPixels,
-        nonOpaquePixels: pixelDiagnostics.nonOpaquePixels,
-        topLeft: pixelDiagnostics.topLeft,
-        center: pixelDiagnostics.center,
-        rgbMin: pixelDiagnostics.rgbMin, rgbMax: pixelDiagnostics.rgbMax
-      });
+      if (ATLAS_PIXEL_DIAGNOSTICS_ENABLED) {
+        const pixelDiagnostics = getAtlasPixelDiagnostics(pixels, tileSize);
+        console.info('[OsmAnd Atlas] Uniform tile not cached', {
+          zoom: z, tileX, tileY,
+          uniqueRgbColors: pixelDiagnostics.uniqueRgbColors,
+          uniqueRgbaColors: pixelDiagnostics.uniqueRgbaColors,
+          transparentPixels: pixelDiagnostics.transparentPixels,
+          nonOpaquePixels: pixelDiagnostics.nonOpaquePixels,
+          topLeft: pixelDiagnostics.topLeft,
+          center: pixelDiagnostics.center,
+          rgbMin: pixelDiagnostics.rgbMin, rgbMax: pixelDiagnostics.rgbMax
+        });
+      }
       return rendered;
     }
 
