@@ -367,6 +367,10 @@ export class SettingsPanelComponent {
   protected readonly profilingSortIndicator = (column: string): string =>
     this.profilingSortColumn() === column ? (this.profilingSortDirection() === 'asc' ? '▲' : '▼') : '↕';
 
+  protected readonly appEnvironmentVariables = signal<Array<{ name: string; value: string }>>([]);
+  protected readonly appEnvironmentVariablesLoading = signal(true);
+  protected readonly appEnvironmentVariablesError = signal<string | null>(null);
+
   protected readonly devToolsOpen = signal(false);
 
   protected readonly debugImageSwitching = signal(this.readDebugImageSwitching());
@@ -612,6 +616,7 @@ export class SettingsPanelComponent {
       if (firstSummaryPass || buildFinished) void this.updateCacheSummary(undefined, true);
     });
     this.loadDevToolsSetting().then();
+    this.loadAppEnvironmentVariables().then();
   }
 
   private reverseGeocodingStatusRequestId = 0;
@@ -663,6 +668,17 @@ export class SettingsPanelComponent {
       this.profilingError.set(null);
     } catch (error) {
       this.profilingError.set(error instanceof Error ? error.message : String(error));
+    }
+  };
+
+  private readonly loadAppEnvironmentVariables = async (): Promise<void> => {
+    try {
+      this.appEnvironmentVariables.set(await this.processManager.getAppEnvironmentVariables());
+      this.appEnvironmentVariablesError.set(null);
+    } catch (error) {
+      this.appEnvironmentVariablesError.set(error instanceof Error ? error.message : String(error));
+    } finally {
+      this.appEnvironmentVariablesLoading.set(false);
     }
   };
 
