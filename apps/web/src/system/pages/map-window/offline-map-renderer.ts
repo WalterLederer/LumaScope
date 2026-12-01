@@ -3212,15 +3212,15 @@ export class OfflineMapRenderer {
     if (!this.map.isStyleLoaded()) return false;
     const sourceId = protocol;
     const layerId = protocol + '-raster';
-    const previousBasemaps = [
-      { source: 'mapsforge', layer: 'mapsforge-raster' },
-      { source: 'mapsforge-large', layer: 'mapsforge-large-raster' },
-      { source: 'osmand-atlas', layer: 'osmand-atlas-raster' },
-      { source: 'osmand-atlas-large', layer: 'osmand-atlas-large-raster' }
-    ];
+    const previousBasemaps = new Set([
+      'online-basemap', 'shortbread', 'mapsforge', 'mapsforge-large',
+      'osmand-atlas', 'osmand-atlas-large'
+    ]);
+    for (const layer of [...this.map.getStyle().layers]) {
+      if ('source' in layer && previousBasemaps.has(String(layer.source))) this.map.removeLayer(layer.id);
+    }
     for (const previous of previousBasemaps) {
-      if (this.map.getLayer(previous.layer)) this.map.removeLayer(previous.layer);
-      if (this.map.getSource(previous.source)) this.map.removeSource(previous.source);
+      if (this.map.getSource(previous)) this.map.removeSource(previous);
     }
 
     const tileSize = protocol === 'osmand-atlas-large' || protocol === 'mapsforge-large' ? 1024 : 256;
