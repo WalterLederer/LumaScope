@@ -127,8 +127,8 @@ export const streamFile = (filePath: string, request?: GlobalRequest): GlobalRes
 
 
 /**
- * MP4 files are delegated to Chromium's native file protocol loader so media
- * range requests and seeking use the same semantics as ordinary file URLs.
+ * MP4 files are served with explicit byte ranges and a cancellable file-backed
+ * Web Stream, avoiding Node stream adapter cancellation errors.
  */
 const streamVideoFile = async (filePath: string, request?: GlobalRequest): Promise<GlobalResponse> => {
   let fileHandle: Awaited<ReturnType<typeof open>> | null = null;
