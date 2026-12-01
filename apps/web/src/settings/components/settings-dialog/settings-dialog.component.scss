@@ -860,6 +860,26 @@ section {
   }
 }
 
+.environment-variables-table {
+  min-width: 420px;
+}
+
+.environment-variable-name,
+.environment-variable-value {
+  font-family: var(--font-family-monospace, monospace);
+  font-size: 0.74rem;
+  overflow-wrap: anywhere;
+}
+
+.environment-variable-name {
+  width: 38%;
+  white-space: nowrap;
+}
+
+.environment-variable-value {
+  white-space: pre-wrap;
+}
+
 .profiling-command {
   min-width: 320px;
   max-width: 760px;
