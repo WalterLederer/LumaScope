@@ -269,11 +269,12 @@ export class MapsforgeManager {
   };
 
   @IpcHandler({ name: 'Mapsforge.renderTile' })
-  readonly renderTile = async (_event: IpcMainInvokeEvent, z: number, x: number, y: number): Promise<MapsforgeResponse> => {
+  readonly renderTile = async (_event: IpcMainInvokeEvent, z: number, x: number, y: number, tileSize: number = 256): Promise<MapsforgeResponse> => {
     if (![z, x, y].every(Number.isInteger) || z < 0 || z > 22) throw new Error('Invalid Mapsforge XYZ tile coordinates.');
+    if (tileSize !== 256 && tileSize !== 1024) throw new Error('Mapsforge tile size must be 256 or 1024 pixels.');
     const dimension = 2 ** z;
     if (x < 0 || x >= dimension || y < 0 || y >= dimension) throw new Error('Mapsforge XYZ tile coordinates are outside the selected zoom level.');
-    return this.worker.request('render', { z, x, y });
+    return this.worker.request('render', { z, x, y, tile_size: tileSize });
   };
 
   @IpcHandler({ name: 'Mapsforge.close' })
