@@ -4240,66 +4240,144 @@ export class MapWindow implements OnInit, OnDestroy {
     if (previousSource !== nextSource) {
       // Atlas and Mapsforge share one persistent MapLibre instance. Only their
       // native tile providers and the raster basemap source are switched.
+      const retainedBasemapSources = (source: string): boolean =>
+        source === 'online' || source === 'offline' || this.isOsmAndAtlasSource(source) || this.isMapsforgeSource(source);
       const retainRenderer = !!this.offlineRenderer
-        && ((this.isOsmAndAtlasSource(previousSource) && this.isMapsforgeSource(nextSource))
-          || (this.isMapsforgeSource(previousSource) && this.isOsmAndAtlasSource(nextSource))
-          || (this.isMapsforgeSource(previousSource) && this.isMapsforgeSource(nextSource)));
+        && retainedBasemapSources(previousSource) && retainedBasemapSources(nextSource);
       this.rendererTransition = this.rendererTransition.then(async () => {
         if (retainRenderer) {
           const renderer = this.offlineRenderer;
           const desktop = this.desktop;
           if (!renderer || !desktop) throw new Error('The active MapLibre renderer or Desktop API is unavailable.');
+          if (this.mapSource() !== nextSource) return;
 
           if (this.isOsmAndAtlasSource(previousSource)) {
             await desktop.OsmAndAtlas.cancelPendingRendering();
           }
 
-          if (this.isMapsforgeSource(nextSource)) {
-            const maps = this.offlineMaps().filter(map => map.type === 'mapsforge' && map.enabled && map.available);
-            if (!maps.length) throw new Error('No active Mapsforge .map files are available.');
-            if (!this.mapsforgeWorkerOpened) {
-              await desktop.Mapsforge.open(maps.map(map => map.filePath), this.mapsforgeThemePath() || null, this.displayDensityFactor());
-              this.mapsforgeWorkerOpened = true;
+          if (nextSource === 'offline') {
+            const center = nextCenter ?? this.currentMapCenter();
+            if (!center) throw new Error('The current map center is unavailable.');
+            const selected = await desktop.OfflineMap.selectForCoordinates(center.lat, center.lng);
+            if (!selected) throw new Error('No active MBTiles map covers the current map center.');
+            if (this.mapSource() !== nextSource || this.offlineRenderer !== renderer) return;
+            this.onlineMbtilesLabelMapId = null;
+            this.onlineMbtilesLabelRequest++;
+            renderer.setOnlineMbtilesLabelSource(null);
+            const boundsValues = selected.bounds?.split(',').map(Number) ?? [];
+            const bounds = boundsValues.length === 4 && boundsValues.every(Number.isFinite)
+              ? boundsValues as [number, number, number, number] : undefined;
+            if (!renderer.switchOfflineVectorBasemap(
+              this.offlineMapStyle(), selected.id, selected.minZoom, selected.maxZoom,
+              bounds, selected.schema ?? 'shortbread', selected.vectorLayers ?? []
+            )) {
+              throw new Error('Could not replace the active basemap with the selected MBTiles map.');
             }
-            registerMapsforgeTileProtocol(desktop);
-            setMapsforgeTileProtocolActive(true);
+            this.currentOfflineMapId = selected.id;
+            this.activeOfflineMapId.set(selected.id);
+            this.offlineMapStatus.set(selected);
+            this.mapDisplayNotice.set('');
+            renderer.setCurrentLocation(
+              this.currentLatitude ?? center.lat, this.currentLongitude ?? center.lng,
+              this.currentMarkerColor(), this.locationVisible() ? this.locationOpacity() / 100 : 0,
+              this.currentMarkerShape()
+            );
+            renderer.setCurrentPhotoPreview(this.currentImagePath, this.currentImagePath?.split(/[\\/]/).pop() ?? '');
+            this.applyMapBoundsVisibility();
+            this.applyMapColor();
+            this.applyMapOpacity();
+            this.applyHillshadeSettings(renderer);
+            this.applyOpacitySettings();
+            renderer.map.once('idle', () => {
+              if (this.offlineRenderer !== renderer || this.mapSource() !== nextSource) return;
+              this.renderInitStatus.set('');
+              window.dispatchEvent(new CustomEvent('lumascope-map-display-ready'));
+            });
+          } else if (nextSource === 'online') {
+            if (previousSource !== 'offline') {
+              this.onlineMbtilesLabelMapId = null;
+              this.onlineMbtilesLabelRequest++;
+              renderer.setOnlineMbtilesLabelSource(null);
+            }
+            const style = this.styles[this.mapStyle()];
+            if (!renderer.switchOnlineRasterBasemap(style.url, style.attribution, style.maxNativeZoom ?? style.maxZoom)) {
+              throw new Error('Could not replace the active basemap with the online map source.');
+            }
+            this.currentOfflineMapId = null;
+            this.activeOfflineMapId.set(null);
+            this.offlineMapStatus.set(null);
+            this.mapDisplayNotice.set('');
+            this.onlineCenterTileUrl.set('');
+            renderer.setCurrentLocation(
+              this.currentLatitude ?? nextCenter?.lat ?? 0, this.currentLongitude ?? nextCenter?.lng ?? 0,
+              this.currentMarkerColor(), this.coordinatesAvailable() && this.locationVisible() ? this.locationOpacity() / 100 : 0,
+              this.currentMarkerShape()
+            );
+            renderer.setCurrentPhotoPreview(this.currentImagePath, this.currentImagePath?.split(/[\\/]/).pop() ?? '');
+            this.applyMapColor();
+            this.applyMapOpacity();
+            this.applyHillshadeSettings(renderer);
+            this.applyOpacitySettings();
+            void this.updateOnlineMbtilesLabelSource(renderer);
+            renderer.map.once('idle', () => {
+              if (this.offlineRenderer !== renderer || this.mapSource() !== nextSource) return;
+              this.renderInitStatus.set('');
+              window.dispatchEvent(new CustomEvent('lumascope-map-display-ready'));
+            });
           } else {
-            const runtime = await desktop.OsmAndAtlas.getRuntimeStatus();
-            const missing = [
-              !runtime.helperAvailable ? 'render helper' : '',
-              !runtime.obfAvailable ? 'OBF map' : '',
-              !runtime.resourcesAvailable ? 'OsmAnd resources' : '',
-              !runtime.styleAvailable ? 'rendering style' : ''
-            ].filter(Boolean);
-            if (missing.length) throw new Error('OsmAnd Atlas is not ready. Missing ' + missing.join('; ') + '.');
-            registerOsmAndAtlasTileProtocol(desktop, () => this.displayDensityFactor());
-            registerOsmAndAtlasLargeTileProtocol(desktop, () => this.displayDensityFactor());
-            registerOsmAndLabelsTileProtocol(desktop, () => this.displayDensityFactor());
-            await this.updateActiveObfMapsForViewport(renderer, nextSource as 'osmand-atlas' | 'osmand-atlas-large');
-          }
+            if (previousSource !== 'offline') {
+              this.onlineMbtilesLabelMapId = null;
+              this.onlineMbtilesLabelRequest++;
+              renderer.setOnlineMbtilesLabelSource(null);
+            }
+            if (this.isMapsforgeSource(nextSource)) {
+              const maps = this.offlineMaps().filter(map => map.type === 'mapsforge' && map.enabled && map.available);
+              if (!maps.length) throw new Error('No active Mapsforge .map files are available.');
+              if (!this.mapsforgeWorkerOpened) {
+                await desktop.Mapsforge.open(maps.map(map => map.filePath), this.mapsforgeThemePath() || null, this.displayDensityFactor());
+                this.mapsforgeWorkerOpened = true;
+              }
+              registerMapsforgeTileProtocol(desktop);
+              setMapsforgeTileProtocolActive(true);
+            } else {
+              const runtime = await desktop.OsmAndAtlas.getRuntimeStatus();
+              const missing = [
+                !runtime.helperAvailable ? 'render helper' : '',
+                !runtime.obfAvailable ? 'OBF map' : '',
+                !runtime.resourcesAvailable ? 'OsmAnd resources' : '',
+                !runtime.styleAvailable ? 'rendering style' : ''
+              ].filter(Boolean);
+              if (missing.length) throw new Error('OsmAnd Atlas is not ready. Missing ' + missing.join('; ') + '.');
+              registerOsmAndAtlasTileProtocol(desktop, () => this.displayDensityFactor());
+              registerOsmAndAtlasLargeTileProtocol(desktop, () => this.displayDensityFactor());
+              registerOsmAndLabelsTileProtocol(desktop, () => this.displayDensityFactor());
+              await this.updateActiveObfMapsForViewport(renderer, nextSource as 'osmand-atlas' | 'osmand-atlas-large');
+            }
 
-          if (this.offlineRenderer !== renderer || this.mapSource() !== nextSource) return;
-          const protocol: 'mapsforge' | 'mapsforge-large' | 'osmand-atlas' | 'osmand-atlas-large' = nextSource as 'mapsforge' | 'mapsforge-large' | 'osmand-atlas' | 'osmand-atlas-large';
-          if (!renderer.switchOfflineRasterBasemap(protocol)) {
-            throw new Error('Could not replace the active raster basemap in the existing MapLibre style.');
-          }
-          if (this.isOsmAndAtlasSource(nextSource)) renderer.refreshVisibleTiles();
-          this.applyMapBoundsVisibility();
-          this.applyMapOpacity();
-          this.applyHillshadeSettings(renderer);
-          this.applyOpacitySettings();
-          renderer.setCurrentLocation(
-            this.currentLatitude ?? nextCenter?.lat ?? 0,
-            this.currentLongitude ?? nextCenter?.lng ?? 0,
-            this.currentMarkerColor(),
-            this.locationVisible() ? this.locationOpacity() / 100 : 0,
-            this.currentMarkerShape()
-          );
-          renderer.map.once('idle', () => {
             if (this.offlineRenderer !== renderer || this.mapSource() !== nextSource) return;
-            this.renderInitStatus.set('');
-            window.dispatchEvent(new CustomEvent('lumascope-map-display-ready'));
-          });
+            const protocol: 'mapsforge' | 'mapsforge-large' | 'osmand-atlas' | 'osmand-atlas-large' = nextSource as 'mapsforge' | 'mapsforge-large' | 'osmand-atlas' | 'osmand-atlas-large';
+            if (!renderer.switchOfflineRasterBasemap(protocol)) {
+              throw new Error('Could not replace the active raster basemap in the existing MapLibre style.');
+            }
+            if (this.isOsmAndAtlasSource(nextSource)) renderer.refreshVisibleTiles();
+            this.applyMapBoundsVisibility();
+            this.applyMapOpacity();
+            this.applyHillshadeSettings(renderer);
+            this.applyOpacitySettings();
+            renderer.setCurrentLocation(
+              this.currentLatitude ?? nextCenter?.lat ?? 0,
+              this.currentLongitude ?? nextCenter?.lng ?? 0,
+              this.currentMarkerColor(),
+              this.locationVisible() ? this.locationOpacity() / 100 : 0,
+              this.currentMarkerShape()
+            );
+            void this.updateOnlineMbtilesLabelSource(renderer);
+            renderer.map.once('idle', () => {
+              if (this.offlineRenderer !== renderer || this.mapSource() !== nextSource) return;
+              this.renderInitStatus.set('');
+              window.dispatchEvent(new CustomEvent('lumascope-map-display-ready'));
+            });
+          }
           console.info('[MapSource][timing] retained MapLibre renderer across source switch', {
             from: previousSource, to: nextSource,
             rendererId: renderer.diagnosticInstanceId
