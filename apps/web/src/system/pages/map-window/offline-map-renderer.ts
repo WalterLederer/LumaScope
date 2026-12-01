@@ -3204,7 +3204,9 @@ export class OfflineMapRenderer {
     if (this.map.getLayer('background')) {
       this.map.setPaintProperty('background', 'background-color', '#e8e6df');
     }
+    this.schema = 'shortbread';
     this.tileProtocol = null;
+    this.refreshTextLabels();
     this.map.triggerRepaint();
     console.info('[OfflineMap] Switched to online raster basemap without recreating MapLibre');
     return true;
@@ -3248,6 +3250,7 @@ export class OfflineMapRenderer {
     if (this.map.getLayer('background')) {
       this.map.setPaintProperty('background', 'background-color', '#e8e6df');
     }
+    this.schema = 'shortbread';
     this.tileProtocol = protocol;
     this.tileStatuses.clear();
     for (const element of this.tileStatusElements.values()) element.remove();
