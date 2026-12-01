@@ -4010,7 +4010,7 @@ export class MapWindow implements OnInit, OnDestroy {
 
   private async updateOnlineMbtilesLabelSource(renderer: OfflineMapRenderer): Promise<void> {
     const request = ++this.onlineMbtilesLabelRequest;
-    if (!['online', 'mapsforge', 'osmand', 'osmand-atlas', 'osmand-atlas-large'].includes(this.mapSource()) || this.offlineRenderer !== renderer) return;
+    if (!['online', 'mapsforge', 'mapsforge-large', 'osmand', 'osmand-atlas', 'osmand-atlas-large'].includes(this.mapSource()) || this.offlineRenderer !== renderer) return;
     if (!this.labelsVisible()) {
       this.onlineMbtilesLabelMapId = null;
       renderer.setOnlineMbtilesLabelSource(null);
@@ -4030,7 +4030,7 @@ export class MapWindow implements OnInit, OnDestroy {
       console.warn('[OnlineMap] Could not select MBTiles label source:', error);
       return;
     }
-    if (request !== this.onlineMbtilesLabelRequest || !['online', 'mapsforge', 'osmand', 'osmand-atlas', 'osmand-atlas-large'].includes(this.mapSource()) || this.offlineRenderer !== renderer) return;
+    if (request !== this.onlineMbtilesLabelRequest || !['online', 'mapsforge', 'mapsforge-large', 'osmand', 'osmand-atlas', 'osmand-atlas-large'].includes(this.mapSource()) || this.offlineRenderer !== renderer) return;
     const nextId = selected?.id ?? null;
     console.info('[MBTiles Labels] Map source selection:', {
       mapSource: this.mapSource(),
@@ -5965,7 +5965,7 @@ export class MapWindow implements OnInit, OnDestroy {
       opacity: this.labelOpacity()
     });
     const renderer = this.offlineRenderer;
-    if (renderer && ['online', 'mapsforge', 'osmand', 'osmand-atlas', 'osmand-atlas-large'].includes(this.mapSource())) {
+    if (renderer && ['online', 'mapsforge', 'mapsforge-large', 'osmand', 'osmand-atlas', 'osmand-atlas-large'].includes(this.mapSource())) {
       // Enabling attaches the selected MBTiles source; disabling removes it
       // entirely so MapLibre cannot continue requesting hidden vector tiles.
       void this.updateOnlineMbtilesLabelSource(renderer);
