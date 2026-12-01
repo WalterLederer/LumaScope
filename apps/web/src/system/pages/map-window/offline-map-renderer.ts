@@ -943,10 +943,12 @@ export function registerMapsforgeTileProtocol(desktop: Desktop): void {
     addProtocol(protocol, async (request, abortController) => {
       const prefix = protocol + '://';
       if (!request.url.startsWith(prefix)) throw new Error('Invalid Mapsforge XYZ tile URL: ' + request.url);
-      const [coordinatePath] = request.url.slice(prefix.length).split('?');
-      const coordinates = coordinatePath.split('/').map(Number);
+      const coordinatePath = request.url.slice(prefix.length).split('?')[0] ?? '';
+      const coordinates = coordinatePath.split('/');
       if (coordinates.length !== 3) throw new Error('Invalid Mapsforge XYZ tile URL: ' + request.url);
-      const [zoom, column, row] = coordinates;
+      const zoom = Number(coordinates[0]);
+      const column = Number(coordinates[1]);
+      const row = Number(coordinates[2]);
       const tileCount = 2 ** zoom;
       if (!Number.isInteger(zoom) || zoom < 0 || zoom > 22
         || !Number.isInteger(column) || !Number.isInteger(row)
@@ -1246,7 +1248,7 @@ export class OfflineMapRenderer {
   private readonly onMapLibreTileLoaded = (event: unknown): void => {
     const data = event as { sourceId?: string; sourceDataType?: string; coord?: { canonical?: { z: number; x: number; y: number } } };
     const canonical = data.coord?.canonical;
-    if (!canonical || data.sourceDataType !== 'content' || data.sourceId === 'osmand-hillshade' || String(data.sourceId ?? '').startsWith('osmand-hillshade-')) return;
+    if (!canonical || data.sourceDataType !== 'content' || data.sourceId === 'mapsforge' || data.sourceId === 'mapsforge-large' || data.sourceId === 'osmand-hillshade' || String(data.sourceId ?? '').startsWith('osmand-hillshade-')) return;
     const sourceId = data.sourceId ?? 'map';
     this.setMapLibreTileStatus(sourceId, canonical.z, canonical.x, canonical.y, 'loaded');
 
@@ -1568,7 +1570,8 @@ export class OfflineMapRenderer {
       : styleOverride?.name === 'LumaScope OsmAnd Atlas'
         ? 'osmand-atlas'
         : styleOverride?.name === 'LumaScope OsmAnd OBF' ? 'osmand'
-        : styleOverride?.name === 'LumaScope Mapsforge' ? 'mapsforge' : null;
+        : styleOverride?.name === 'LumaScope Mapsforge' ? 'mapsforge'
+          : styleOverride?.name === 'LumaScope Mapsforge Large' ? 'mapsforge-large' : null;
     this.tileStatusLayer = document.createElement('div');
     this.tileStatusLayer.className = 'osmand-tile-status-layer';
     this.tileStatusLayer.style.cssText = 'position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:15;';
