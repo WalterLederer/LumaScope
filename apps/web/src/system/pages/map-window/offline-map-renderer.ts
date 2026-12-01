@@ -973,7 +973,9 @@ export function registerMapsforgeTileProtocol(desktop: Desktop): void {
         );
         if (abortController.signal.aborted) throw new Error('Mapsforge tile request was cancelled.');
         if (result.width !== tileSize || result.height !== tileSize || result.format !== 'png' || typeof result.png_base64 !== 'string') {
-          throw new Error('Mapsforge renderer returned an invalid ' + tileSize + 'px PNG tile.');
+          throw new Error('Mapsforge renderer returned an invalid ' + tileSize + 'px PNG tile '
+            + '(width=' + String(result.width) + ', height=' + String(result.height)
+            + ', format=' + String(result.format) + ', pngBase64Type=' + typeof result.png_base64 + ').');
         }
         const binary = atob(result.png_base64);
         const bytes = new Uint8Array(binary.length);
