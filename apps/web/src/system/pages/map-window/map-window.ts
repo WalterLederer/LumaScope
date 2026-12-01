@@ -146,6 +146,14 @@ export class MapWindow implements OnInit, OnDestroy {
   private osmAndStyleChangeGeneration = 0;
   private osmAndStyleRestore: Promise<void> = Promise.resolve();
   private readonly gpxViewportChunkCache = new Map<string, GpxViewportChunkCache>();
+  private readonly gpxVisibleSegmentsCache = new Map<string, {
+    source: [number, number][][];
+    pointSegments: GpxTrackPoint[][];
+    databaseTrack: boolean;
+    timeStart: number | null;
+    timeEnd: number | null;
+    segments: [number, number][][];
+  }>();
   private readonly gpxViewportRevision = signal(0);
   private readonly gpxViewportRenderingActive = signal(true);
   private readonly gpxRenderedPercentCache = new Map<string, { revision: number; source: object; percent: number }>();
@@ -6615,7 +6623,27 @@ export class MapWindow implements OnInit, OnDestroy {
     const timeRange = this.timeSliderActive()
       ? { start: this.timeSliderStart(), end: this.timeSliderEnd() }
       : null;
-    return getVisibleGpxSegments(source, pointSegments, !!track.databasePath, timeRange);
+    const databaseTrack = !!track.databasePath;
+    const timeStart = timeRange?.start ?? null;
+    const timeEnd = timeRange?.end ?? null;
+    const cached = this.gpxVisibleSegmentsCache.get(track.path);
+    // Keep the filtered geometry reference stable. viewportGpxSegments uses
+    // this reference to identify its chunk cache; returning a fresh array on
+    // every applyGpxTrack call would otherwise restart chunk preparation
+    // indefinitely while the Time Slider is active.
+    if (cached
+      && cached.source === source
+      && cached.pointSegments === pointSegments
+      && cached.databaseTrack === databaseTrack
+      && cached.timeStart === timeStart
+      && cached.timeEnd === timeEnd) {
+      return cached.segments;
+    }
+    const segments = getVisibleGpxSegments(source, pointSegments, databaseTrack, timeRange);
+    this.gpxVisibleSegmentsCache.set(track.path, {
+      source, pointSegments, databaseTrack, timeStart, timeEnd, segments
+    });
+    return segments;
   }
 
   private async prepareGpxViewportChunks(track: GpxTrackFile, segments: [number, number][][]): Promise<void> {
