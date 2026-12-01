@@ -12,6 +12,11 @@ export interface ExternalProcessCall {
   signal: string | null;
 }
 
+export interface AppEnvironmentVariable {
+  name: string;
+  value: string;
+}
+
 export interface ProcessMemoryEntry {
   name: string;
   pid: number;
@@ -26,6 +31,7 @@ export interface ProcessMemorySnapshot {
 }
 
 export interface DesktopProcessManager {
+  readonly getAppEnvironmentVariables: () => Promise<AppEnvironmentVariable[]>;
   readonly getProcessMemoryUsage: () => Promise<ProcessMemorySnapshot>;
   readonly getAppVersion: () => Promise<string>;
   readonly getFileTypeIcon: (filePath: string) => Promise<string | null>;
