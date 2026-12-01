@@ -521,6 +521,30 @@ export class ProcessManager {
   @IpcHandler({ name: 'ProcessManager.openConfigFolder' })
   readonly openConfigFolder = async (): Promise<string> => shell.openPath(dirname(App.startupConfig.configPath()));
 
+  @IpcHandler({ name: 'ProcessManager.getAppEnvironmentVariables' })
+  readonly getAppEnvironmentVariables = async (): Promise<Array<{ name: string; value: string }>> => {
+    const explicitlyRelevant = new Set([
+      'APPDATA', 'LOCALAPPDATA', 'ELECTRON_CACHE', 'ELECTRON_IS_DEV',
+      'JAVA_HOME', 'NODE_ENV', 'PATH', 'TEMP', 'TMP'
+    ]);
+    return Object.entries(process.env)
+      .filter(([name, value]) => value !== undefined && (
+        name.startsWith('LUMASCOPE_')
+        || name.startsWith('OSMAND_')
+        || name.startsWith('IPHOTO_')
+        || explicitlyRelevant.has(name)
+      ))
+      .sort(([left], [right]) => left.localeCompare(right))
+      .map(([name, value]) => ({
+        name,
+        value: /KEY|TOKEN|PASSWORD|SECRET|CREDENTIAL/i.test(name)
+          ? '<redacted>'
+          : name === 'PATH'
+            ? '<set>'
+            : value ?? ''
+      }));
+  };
+
   @IpcHandler({ name: 'ProcessManager.getSystemLocale' })
   readonly getSystemLocale = async (): Promise<string> => app.getSystemLocale();
 
