@@ -140,7 +140,7 @@ const streamVideoFile = async (filePath: string, request?: GlobalRequest): Promi
     if (!stats.isFile()) return notFound();
 
     const rangeHeader = request?.headers.get('range');
-    const rangeMatch = rangeHeader?.match(/^bytes=(\\d*)-(\\d*)$/);
+    const rangeMatch = rangeHeader?.match(/^bytes=(\d*)-(\d*)$/);
     let start = 0;
     let end = Math.max(0, stats.size - 1);
     let status = 200;
