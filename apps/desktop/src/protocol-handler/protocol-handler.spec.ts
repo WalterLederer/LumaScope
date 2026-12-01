@@ -136,6 +136,21 @@ describe('protocolHandler', () => {
         const response = await protocolHandler(request);
         expect(response.status).toBe(404);
       });
+
+      it('should serve MP4 byte ranges through the positional Web stream', async () => {
+        const encodedPath = encodeURIComponent(testMp4Path);
+        const request = new Request(`atom://app/raw?image=${encodedPath}`, {
+          headers: { Range: 'bytes=2-5' }
+        });
+        const response = await protocolHandler(request);
+
+        expect(response.status).toBe(206);
+        expect(response.headers.get('Content-Type')).toBe('video/mp4');
+        expect(response.headers.get('Content-Length')).toBe('4');
+        expect(response.headers.get('Content-Range')).toBe('bytes 2-5/10');
+        expect(response.headers.get('Accept-Ranges')).toBe('bytes');
+        expect(await response.text()).toBe('2345');
+      });
     });
 
     describe('/thumbs endpoint', () => {
