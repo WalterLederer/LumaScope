@@ -1600,7 +1600,6 @@ export class OfflineMapRenderer {
     });
     this.map.on('webglcontextlost', event => {
       console.error('[OfflineMap][display-trace] WebGL context lost', {
-        statusMessage: event.statusMessage,
         renderEvents: displayRenderEventCount
       });
     });
