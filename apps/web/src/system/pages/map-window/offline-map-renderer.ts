@@ -1559,7 +1559,8 @@ export class OfflineMapRenderer {
       ? 'osmand-atlas-large'
       : styleOverride?.name === 'LumaScope OsmAnd Atlas'
         ? 'osmand-atlas'
-        : styleOverride?.name === 'LumaScope OsmAnd OBF' ? 'osmand' : null;
+        : styleOverride?.name === 'LumaScope OsmAnd OBF' ? 'osmand'
+        : styleOverride?.name === 'LumaScope Mapsforge' ? 'mapsforge' : null;
     this.tileStatusLayer = document.createElement('div');
     this.tileStatusLayer.className = 'osmand-tile-status-layer';
     this.tileStatusLayer.style.cssText = 'position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:15;';
