@@ -2963,7 +2963,7 @@ export class OfflineMapRenderer {
       id: 'online-basemap-layer',
       type: 'raster',
       source: 'online-basemap',
-      paint: { 'raster-fade-duration': 0, 'raster-opacity': this.basemapOpacity }
+      paint: { 'raster-fade-duration': 0, 'raster-opacity': 1 }
     }, firstOverlayLayer);
     this.map.triggerRepaint();
   }
@@ -3192,7 +3192,10 @@ export class OfflineMapRenderer {
       'osmand-atlas', 'osmand-atlas-large'
     ]);
     for (const layer of [...this.map.getStyle().layers]) {
-      if ('source' in layer && basemapSources.has(String(layer.source))) this.map.removeLayer(layer.id);
+      if ('source' in layer && basemapSources.has(String(layer.source))) {
+        this.forgetBasemapOpacityDefaults(layer.id);
+        this.map.removeLayer(layer.id);
+      }
     }
     for (const sourceId of basemapSources) {
       if (this.map.getSource(sourceId)) this.map.removeSource(sourceId);
@@ -3210,7 +3213,7 @@ export class OfflineMapRenderer {
       id: 'online-basemap-layer',
       type: 'raster',
       source: 'online-basemap',
-      paint: { 'raster-fade-duration': 0, 'raster-opacity': this.basemapOpacity }
+      paint: { 'raster-fade-duration': 0, 'raster-opacity': 1 }
     }, firstOverlayLayer);
     if (this.map.getLayer('background')) {
       this.map.setPaintProperty('background', 'background-color', '#e8e6df');
@@ -3258,7 +3261,7 @@ export class OfflineMapRenderer {
       id: layerId,
       type: 'raster',
       source: sourceId,
-      paint: { 'raster-fade-duration': 0, 'raster-opacity': this.basemapOpacity }
+      paint: { 'raster-fade-duration': 0, 'raster-opacity': 1 }
     }, firstOverlayLayer);
 
     if (this.map.getLayer('background')) {
