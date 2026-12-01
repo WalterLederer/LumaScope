@@ -82,7 +82,7 @@ LONG WINAPI atlasUnhandledExceptionFilter(EXCEPTION_POINTERS* exceptionInfo)
 
 constexpr char kHelperVersion[] = "0.30";
 constexpr int kFramePollIntervalMs = 100;
-constexpr int kFrameTimeoutMs = 30000;
+constexpr int kFrameTimeoutMs = 5000;
 constexpr int kMaximumDimension = 8192;
 // Render beyond the requested output image and crop its centre. Keep a 192px
 // base margin (scaled for display DPI) so labels have placement context around
