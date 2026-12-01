@@ -4215,13 +4215,75 @@ export class MapWindow implements OnInit, OnDestroy {
     }
 
     if (previousSource !== nextSource) {
-      // Serialize teardown before the next renderer initializes. Atlas may have
-      // many queued OBF tiles; Mapsforge must not wait for their 30-second timeout.
+      // Atlas and Mapsforge share one persistent MapLibre instance. Only their
+      // native tile providers and the raster basemap source are switched.
+      const retainRenderer = !!this.offlineRenderer
+        && ((this.isOsmAndAtlasSource(previousSource) && nextSource === 'mapsforge')
+          || (previousSource === 'mapsforge' && this.isOsmAndAtlasSource(nextSource)));
       this.rendererTransition = this.rendererTransition.then(async () => {
+        if (retainRenderer) {
+          const renderer = this.offlineRenderer;
+          const desktop = this.desktop;
+          if (!renderer || !desktop) throw new Error('The active MapLibre renderer or Desktop API is unavailable.');
+
+          if (this.isOsmAndAtlasSource(previousSource)) {
+            await desktop.OsmAndAtlas.cancelPendingRendering();
+          }
+
+          if (nextSource === 'mapsforge') {
+            const maps = this.offlineMaps().filter(map => map.type === 'mapsforge' && map.enabled && map.available);
+            if (!maps.length) throw new Error('No active Mapsforge .map files are available.');
+            if (!this.mapsforgeWorkerOpened) {
+              await desktop.Mapsforge.open(maps.map(map => map.filePath), this.mapsforgeThemePath() || null, this.displayDensityFactor());
+              this.mapsforgeWorkerOpened = true;
+            }
+            registerMapsforgeTileProtocol(desktop);
+            setMapsforgeTileProtocolActive(true);
+          } else {
+            const runtime = await desktop.OsmAndAtlas.getRuntimeStatus();
+            const missing = [
+              !runtime.helperAvailable ? 'render helper' : '',
+              !runtime.obfAvailable ? 'OBF map' : '',
+              !runtime.resourcesAvailable ? 'OsmAnd resources' : '',
+              !runtime.styleAvailable ? 'rendering style' : ''
+            ].filter(Boolean);
+            if (missing.length) throw new Error('OsmAnd Atlas is not ready. Missing ' + missing.join('; ') + '.');
+            registerOsmAndAtlasTileProtocol(desktop, () => this.displayDensityFactor());
+            registerOsmAndAtlasLargeTileProtocol(desktop, () => this.displayDensityFactor());
+            registerOsmAndLabelsTileProtocol(desktop, () => this.displayDensityFactor());
+            await this.updateActiveObfMapsForViewport(renderer, nextSource);
+          }
+
+          if (this.offlineRenderer !== renderer || this.mapSource() !== nextSource) return;
+          const protocol = nextSource === 'mapsforge' ? 'mapsforge' : nextSource;
+          if (!renderer.switchOfflineRasterBasemap(protocol)) {
+            throw new Error('Could not replace the active raster basemap in the existing MapLibre style.');
+          }
+          if (this.isOsmAndAtlasSource(nextSource)) renderer.refreshVisibleTiles();
+          this.applyMapBoundsVisibility();
+          this.applyMapOpacity();
+          this.applyHillshadeSettings(renderer);
+          this.applyOpacitySettings();
+          renderer.setCurrentLocation(
+            this.currentLatitude ?? nextCenter?.lat ?? 0,
+            this.currentLongitude ?? nextCenter?.lng ?? 0,
+            this.currentMarkerColor(),
+            this.locationVisible() ? this.locationOpacity() / 100 : 0,
+            this.currentMarkerShape()
+          );
+          renderer.map.once('idle', () => {
+            if (this.offlineRenderer !== renderer || this.mapSource() !== nextSource) return;
+            this.renderInitStatus.set('');
+            window.dispatchEvent(new CustomEvent('lumascope-map-display-ready'));
+          });
+          console.info('[MapSource][timing] retained MapLibre renderer across source switch', {
+            from: previousSource, to: nextSource
+          });
+          return;
+        }
+
         if (this.isOsmAndAtlasSource(previousSource)) {
           if (this.isOsmAndAtlasSource(nextSource)) {
-            // No live MapLibre renderer is available to update in place; only
-            // invalidate obsolete requests and keep the shared native helper.
             await this.desktop?.OsmAndAtlas.cancelPendingRendering();
           } else {
             await this.desktop?.OsmAndAtlas.cancelRendering();
@@ -4232,18 +4294,12 @@ export class MapWindow implements OnInit, OnDestroy {
           await this.desktop?.OsmAnd.shutdown();
         }
         if (previousSource === 'mapsforge' && nextSource !== 'mapsforge' && this.mapsforgeWorkerOpened) {
-          // Stop the Mapsforge renderer before removing its MapLibre instance.
-          // Its protocol requests are serialized in the native worker queue;
-          // close() therefore drains in-flight renders and releases MAP/theme
-          // resources instead of keeping them alive beside the next renderer.
           this.mapsforgeWorkerOpened = false;
           await this.desktop?.Mapsforge.close();
         }
       }).finally(() => {
-        // Do not tear down MapLibre while the previous native renderer is
-        // still cancelling requests or shutting down. MapLibre removal can
-        // otherwise block the Location window while protocol callbacks remain
-        // active (especially when switching between Mapsforge and Atlas).
+        // Keep the existing MapLibre instance alive for Atlas <-> Mapsforge.
+        if (retainRenderer) return;
         if (nextCenter && this.offlineRenderer) {
           const renderer = this.offlineRenderer;
           const teardownStartedAt = performance.now();
@@ -4259,7 +4315,11 @@ export class MapWindow implements OnInit, OnDestroy {
           if (this.offlineRenderer === renderer) this.offlineRenderer = null;
           this.clearDirectoryMarkers();
         }
-      }).catch(error => console.warn('Could not stop previous map renderer:', error));
+      }).catch(error => {
+        this.renderInitStatus.set('');
+        this.recordMapError('Map source switch', error instanceof Error ? error.message : String(error));
+        console.error('[MapSource] Could not switch map source:', error);
+      });
     }
     this.mapSourceGeneration++;
     this.mapInitialization = null;
