@@ -30,6 +30,7 @@ const api: Desktop = {
   },
   ProcessManager: {
     getProcessMemoryUsage: () => ipcRenderer.invoke('ProcessManager.getProcessMemoryUsage'),
+    getAppEnvironmentVariables: () => ipcRenderer.invoke('ProcessManager.getAppEnvironmentVariables'),
     getAppVersion: () => ipcRenderer.invoke('ProcessManager.getAppVersion'),
     getFileTypeIcon: (filePath: string) => ipcRenderer.invoke('ProcessManager.getFileTypeIcon', filePath) as Promise<string | null>,
     showWindowsPreview: (filePath: string, bounds: { x: number; y: number; width: number; height: number }) => ipcRenderer.invoke('ProcessManager.showWindowsPreview', filePath, bounds) as Promise<boolean>,
