@@ -3312,22 +3312,41 @@ export class MapWindow implements OnInit, OnDestroy {
     }
   }
   private async initialize(latitude: number, longitude: number): Promise<void> {
+    const initializeStartedAt = performance.now();
+    const sourceBeforeRenderer = this.mapSource();
+    console.info('[MapSource][timing] initialize started', { source: sourceBeforeRenderer });
     // Restore persisted mapWindow values before creating any renderer. In
     // particular, Mapsforge must receive the saved opacity on its first style.
+    let stageStartedAt = performance.now();
     await this.mapWindowConfigRestore;
+    console.info('[MapSource][timing] map window config restored', {
+      source: sourceBeforeRenderer, durationMs: Math.round(performance.now() - stageStartedAt)
+    });
+    stageStartedAt = performance.now();
     await this.mapZoomRestore;
+    console.info('[MapSource][timing] map zoom restored', {
+      source: sourceBeforeRenderer, durationMs: Math.round(performance.now() - stageStartedAt)
+    });
     // OsmAnd style restoration is irrelevant to Mapsforge, MBTiles and
     // online maps. Do not make those renderers wait for OsmAnd resource scans.
-    const sourceBeforeRenderer = this.mapSource();
     if (sourceBeforeRenderer === 'osmand' || this.isOsmAndAtlasSource(sourceBeforeRenderer)) {
+      stageStartedAt = performance.now();
+      console.info('[OsmAnd Atlas][timing] waiting for style restoration', { source: sourceBeforeRenderer });
       await this.osmAndStyleRestore;
+      console.info('[OsmAnd Atlas][timing] style restoration completed', {
+        source: sourceBeforeRenderer, durationMs: Math.round(performance.now() - stageStartedAt)
+      });
       if (this.offlineMapsLoaded()) {
+        stageStartedAt = performance.now();
+        console.info('[OsmAnd Atlas][timing] enriching OBF metadata', {
+          source: sourceBeforeRenderer, mapCount: this.offlineMaps().length
+        });
         const mapsWithMetadata = await this.enrichObfMetadata(this.offlineMaps());
         this.offlineMaps.set(mapsWithMetadata);
+        console.info('[OsmAnd Atlas][timing] OBF metadata enriched', {
+          source: sourceBeforeRenderer, durationMs: Math.round(performance.now() - stageStartedAt)
+        });
       }
-    }
-    if (this.mapSource() === 'osmand-atlas-large' && sourceBeforeRenderer === 'osmand-atlas-large') {
-      // Keep initialization sequencing observable when switching from a different renderer.
     }
     const transitionWaitStartedAt = performance.now();
     console.info('[MapSource][timing] waiting for renderer transition', { source: sourceBeforeRenderer });
@@ -3357,6 +3376,9 @@ export class MapWindow implements OnInit, OnDestroy {
       }
       if (this.mapInitialization) await this.mapInitialization;
       if (generation !== this.mapSourceGeneration || !this.isOsmAndAtlasSource() || this.offlineRenderer) return;
+      console.info('[OsmAnd Atlas][timing] starting createOsmAndAtlasMap', {
+        source: this.mapSource(), generation, elapsedSinceInitializeMs: Math.round(performance.now() - initializeStartedAt)
+      });
       const initialization = this.createOsmAndAtlasMap(latitude, longitude, generation);
       this.mapInitialization = initialization;
       try { await initialization; } finally { if (this.mapInitialization === initialization) this.mapInitialization = null; }
