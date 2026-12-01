@@ -861,7 +861,19 @@ export class MapWindow implements OnInit, OnDestroy {
   protected readonly mapOpacity = signal(this.readNumber('opacity', 100, 0, 100));
   protected readonly labelOpacity = signal(this.readNumber('labelOpacity', 100, 0, 100));
   protected readonly labelsVisible = signal(this.readSetting('labelsVisible', 'true') === 'true');
-  protected readonly displayDensityFactor = signal(this.readNumber('displayDensityFactor', this.readNumber('atlasDisplayDensityFactor', window.devicePixelRatio || 1, 1, 3), 1, 3));
+  private readonly legacyDisplayDensityFactor = this.readNumber('displayDensityFactor', this.readNumber('atlasDisplayDensityFactor', window.devicePixelRatio || 1, 1, 3), 1, 3);
+  private readonly displayDensityFactors = signal<Record<'osmand-atlas' | 'osmand-atlas-large' | 'mapsforge' | 'mapsforge-large', number>>({
+    'osmand-atlas': this.readNumber('displayDensityFactor.osmand-atlas', this.legacyDisplayDensityFactor, 1, 3),
+    'osmand-atlas-large': this.readNumber('displayDensityFactor.osmand-atlas-large', this.legacyDisplayDensityFactor, 1, 3),
+    'mapsforge': this.readNumber('displayDensityFactor.mapsforge', this.legacyDisplayDensityFactor, 1, 3),
+    'mapsforge-large': this.readNumber('displayDensityFactor.mapsforge-large', this.legacyDisplayDensityFactor, 1, 3)
+  });
+  protected readonly displayDensityFactor = computed(() => {
+    const source = this.mapSource();
+    return source === 'osmand-atlas' || source === 'osmand-atlas-large' || source === 'mapsforge' || source === 'mapsforge-large'
+      ? this.displayDensityFactors()[source]
+      : this.legacyDisplayDensityFactor;
+  });
   protected readonly overlayOpacity = signal(this.readNumber('overlayOpacity', 100, 0, 100));
   protected readonly mapVisible = signal(this.readSetting('mapVisible', 'true') === 'true');
   protected readonly hillshadeVisible = signal(this.readSetting('hillshadeVisible', 'false') === 'true');
@@ -4337,10 +4349,8 @@ export class MapWindow implements OnInit, OnDestroy {
             if (this.isMapsforgeSource(nextSource)) {
               const maps = this.offlineMaps().filter(map => map.type === 'mapsforge' && map.enabled && map.available);
               if (!maps.length) throw new Error('No active Mapsforge .map files are available.');
-              if (!this.mapsforgeWorkerOpened) {
-                await desktop.Mapsforge.open(maps.map(map => map.filePath), this.mapsforgeThemePath() || null, this.displayDensityFactor());
-                this.mapsforgeWorkerOpened = true;
-              }
+              await desktop.Mapsforge.open(maps.map(map => map.filePath), this.mapsforgeThemePath() || null, this.displayDensityFactor());
+              this.mapsforgeWorkerOpened = true;
               registerMapsforgeTileProtocol(desktop);
               setMapsforgeTileProtocolActive(true);
             } else {
@@ -6073,16 +6083,20 @@ export class MapWindow implements OnInit, OnDestroy {
   protected readonly previewDisplayDensity = (value: string | number): void => {
     const density = Number(value);
     if (!Number.isFinite(density)) return;
+    const source = this.mapSource();
+    if (source !== 'osmand-atlas' && source !== 'osmand-atlas-large' && source !== 'mapsforge' && source !== 'mapsforge-large') return;
     const next = Math.round(Math.max(1, Math.min(3, density)) * 20) / 20;
-    this.displayDensityFactor.set(next);
+    this.displayDensityFactors.update(values => ({ ...values, [source]: next }));
   };
   protected readonly changeDisplayDensity = (value: string | number): void => {
     const density = Number(value);
     if (!Number.isFinite(density)) return;
+    const source = this.mapSource();
+    if (source !== 'osmand-atlas' && source !== 'osmand-atlas-large' && source !== 'mapsforge' && source !== 'mapsforge-large') return;
     const next = Math.round(Math.max(1, Math.min(3, density)) * 20) / 20;
-    this.displayDensityFactor.set(next);
-    this.saveSetting('displayDensityFactor', next);
-    if ((this.isOsmAndAtlasSource() || this.isMapsforgeSource()) && this.currentLatitude !== null && this.currentLongitude !== null) {
+    this.displayDensityFactors.update(values => ({ ...values, [source]: next }));
+    this.saveSetting('displayDensityFactor.' + source, next);
+    if (this.currentLatitude !== null && this.currentLongitude !== null) {
       this.mapSourceGeneration++;
       this.mapInitialization = null;
       this.offlineRenderer?.remove();
