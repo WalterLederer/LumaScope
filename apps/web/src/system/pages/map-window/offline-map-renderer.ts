@@ -3159,6 +3159,8 @@ export class OfflineMapRenderer {
       if (layer.type === 'background') continue;
       this.map.addLayer(layer, firstOverlayLayer);
     }
+    this.map.once('idle', () => this.refreshTextLabels());
+    this.refreshTextLabels();
 
     this.schema = schema;
     this.tileProtocol = null;
@@ -3186,7 +3188,7 @@ export class OfflineMapRenderer {
     }
     this.map.addSource('online-basemap', {
       type: 'raster',
-      tiles: [tileUrl.replace(/\\{s\\}/g, '{a,b,c}')],
+      tiles: [tileUrl.replace(/\{s\}/g, '{a,b,c}')],
       tileSize: 256,
       minzoom: 0,
       maxzoom: Math.max(0, Math.min(22, Math.round(maxNativeZoom))),
