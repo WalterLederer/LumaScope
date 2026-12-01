@@ -3252,6 +3252,7 @@ export class OfflineMapRenderer {
     }
     this.schema = 'shortbread';
     this.tileProtocol = protocol;
+    this.refreshTextLabels();
     this.tileStatuses.clear();
     for (const element of this.tileStatusElements.values()) element.remove();
     this.tileStatusElements.clear();
