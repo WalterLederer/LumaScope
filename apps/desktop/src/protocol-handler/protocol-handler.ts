@@ -1,9 +1,11 @@
 import { appPaths } from 'internal-api';
+import { net } from 'electron';
 import { createReadStream, existsSync, statSync } from 'node:fs';
 import { rm } from 'node:fs/promises';
 import { basename, dirname, extname, join, resolve } from 'node:path';
 import { Readable } from 'node:stream';
 import * as url from 'node:url';
+import { pathToFileURL } from 'node:url';
 import { gunzipSync } from 'node:zlib';
 import { Injector } from '../injector/injector';
 import type { CacheManager } from '../cache-manager/cache-manager';
@@ -33,6 +35,27 @@ const MIME_TYPES: Record<string, string> = {
 export const getMimeType = (filePath: string): string => {
   const ext = extname(filePath).toLowerCase();
   return MIME_TYPES[ext] || 'application/octet-stream';
+};
+
+const streamVideoFile = async (filePath: string, request?: GlobalRequest): Promise<GlobalResponse> => {
+  const fileUrl = pathToFileURL(filePath).toString();
+  const response = await net.fetch(fileUrl, {
+    method: request?.method ?? 'GET',
+    headers: request?.headers,
+    signal: request?.signal
+  });
+
+  console.info('[VideoPreview][FileProtocol]', {
+    file: basename(filePath),
+    method: request?.method ?? 'GET',
+    range: request?.headers.get('range') ?? null,
+    status: response.status,
+    contentLength: response.headers.get('content-length'),
+    contentRange: response.headers.get('content-range'),
+    acceptRanges: response.headers.get('accept-ranges')
+  });
+
+  return response;
 };
 
 export const streamFile = (filePath: string, request?: GlobalRequest): GlobalResponse => {
@@ -584,6 +607,10 @@ const raw = async (params: URLSearchParams, signal?: AbortSignal, request?: Glob
   }
 
   try {
+    if (extname(fileName).toLowerCase() === '.mp4') {
+      return await streamVideoFile(fileName, request);
+    }
+
     if ([ '.jxr', '.avif', '.heif', '.heic', '.exr', '.hdr', '.tif', '.tiff', '.dng', '.rw2', '.raw', '.ohsp' ].includes(extname(fileName).toLowerCase())) {
       const injector = Injector.getInstance();
       const cacheManager = injector.inject('CacheManager');
