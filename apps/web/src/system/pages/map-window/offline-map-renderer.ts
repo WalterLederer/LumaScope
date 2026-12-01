@@ -987,7 +987,7 @@ export function registerMapsforgeTileProtocol(desktop: Desktop): void {
         return { data: bitmap };
       } catch (error) {
         const message = error instanceof Error ? error.message : String(error);
-        const cancelled = abortController.signal.aborted || /\\b(cancelled|canceled|abort(?:ed|ion)?)\\b/i.test(message);
+        const cancelled = abortController.signal.aborted || /\b(cancelled|canceled|abort(?:ed|ion)?)\\b/i.test(message);
         tileStatus(cancelled ? 'cancelled' : 'error', message);
         if (!cancelled) {
           window.dispatchEvent(new CustomEvent('lumascope-mapsforge-tile-error', { detail: { message, zoom, column, row } }));
