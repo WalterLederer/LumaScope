@@ -48,6 +48,8 @@ public final class MapsforgeWorker {
     private String activeMapPath = "";
     private final java.util.List<String> activeMapPaths = new java.util.ArrayList<>();
     private final java.util.List<MapDataStore> activeMapStores = new java.util.ArrayList<>();
+    private String activeThemePath = "";
+    private float activeDeviceScaleFactor = 1f;
 
     private MapsforgeWorker() {}
 
@@ -176,12 +178,26 @@ public final class MapsforgeWorker {
             throw new IllegalArgumentException("At least one Mapsforge map path is required.");
         }
 
+        java.util.List<String> normalizedPaths = new java.util.ArrayList<>();
+        for (String value : mapPathValues) {
+            normalizedPaths.add(Path.of(value).toAbsolutePath().normalize().toString());
+        }
+        String normalizedThemePath = themePathValue == null || themePathValue.isBlank()
+                ? "" : Path.of(themePathValue).toAbsolutePath().normalize().toString();
+        float effectiveScale = Math.max(1f, Math.min(3f, deviceScaleFactor));
+        if (renderer != null
+                && activeMapPaths.equals(normalizedPaths)
+                && activeThemePath.equals(normalizedThemePath)
+                && Float.compare(activeDeviceScaleFactor, effectiveScale) == 0) {
+            return;
+        }
+
         closeMap();
         java.util.List<MapDataStore> openedStores = new java.util.ArrayList<>();
         MultiMapDataStore combinedStore = null;
         InMemoryTileCache newTileCache = null;
         try {
-            for (String mapPathValue : mapPathValues) {
+            for (String mapPathValue : normalizedPaths) {
                 Path mapPath = Path.of(mapPathValue).toAbsolutePath().normalize();
                 if (!Files.isRegularFile(mapPath)) {
                     throw new IllegalArgumentException("Mapsforge map file not found: " + mapPath);
@@ -197,7 +213,6 @@ public final class MapsforgeWorker {
             // Keep XYZ tile geometry fixed at 256 px, but apply the selected
             // density to Mapsforge's DisplayModel so render-theme text, symbols,
             // and strokes use the same scale as the other map renderers.
-            float effectiveScale = Math.max(1f, Math.min(3f, deviceScaleFactor));
             DisplayModel.setDeviceScaleFactor(effectiveScale);
             DisplayModel.textScale = 1f;
             this.renderTextScale = 1f;
@@ -241,6 +256,8 @@ public final class MapsforgeWorker {
                 this.activeMapPaths.add(Path.of(value).toAbsolutePath().normalize().toString());
             }
             this.activeMapPath = String.join(";", this.activeMapPaths);
+            this.activeThemePath = normalizedThemePath;
+            this.activeDeviceScaleFactor = effectiveScale;
         } catch (Exception error) {
             if (newTileCache != null) newTileCache.destroy();
             if (combinedStore != null) combinedStore.close();
@@ -310,6 +327,8 @@ public final class MapsforgeWorker {
             mapDataStore = null;
         }
         activeMapPath = "";
+        activeThemePath = "";
+        activeDeviceScaleFactor = 1f;
         activeMapPaths.clear();
         activeMapStores.clear();
     }
