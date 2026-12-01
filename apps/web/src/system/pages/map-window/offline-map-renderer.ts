@@ -941,7 +941,61 @@ export function registerMapsforgeTileProtocol(desktop: Desktop): void {
   if (mapsforgeProtocolRegistered) return;
   for (const [protocol, tileSize] of [['mapsforge', 256], ['mapsforge-large', 1024]] as const) {
     addProtocol(protocol, async (request, abortController) => {
-      const match = new RegExp('^' + protocol + '://(\\d+)/(\\d+)/(\\d+)(?:\\?refresh=\\d+)?
+      const prefix = protocol + '://';
+      if (!request.url.startsWith(prefix)) throw new Error('Invalid Mapsforge XYZ tile URL: ' + request.url);
+      const [coordinatePath] = request.url.slice(prefix.length).split('?');
+      const coordinates = coordinatePath.split('/').map(Number);
+      if (coordinates.length !== 3) throw new Error('Invalid Mapsforge XYZ tile URL: ' + request.url);
+      const [zoom, column, row] = coordinates;
+      const tileCount = 2 ** zoom;
+      if (!Number.isInteger(zoom) || zoom < 0 || zoom > 22
+        || !Number.isInteger(column) || !Number.isInteger(row)
+        || column < 0 || column >= tileCount || row < 0 || row >= tileCount) {
+        throw new Error('Invalid Mapsforge XYZ tile coordinates.');
+      }
+      const tileStatus = (status: OsmAndTileStatus, error?: string): void => {
+        window.dispatchEvent(new CustomEvent<OsmAndTileStatusEventDetail>('lumascope-osmand-tile-status', {
+          detail: { protocol, zoom, column, row, status, ...(error ? { error } : {}) }
+        }));
+      };
+      if (!mapsforgeProtocolActive || abortController.signal.aborted) {
+        throw new Error('Mapsforge tile request was cancelled because the renderer is inactive.');
+      }
+      tileStatus('loading');
+      try {
+        const provider = mapsforgeDesktopProvider;
+        if (!provider) throw new Error('Mapsforge desktop renderer is unavailable.');
+        const result = await runOfflineRenderTask(
+          () => provider.Mapsforge.renderTile(zoom, column, row, tileSize),
+          'Mapsforge', `Tile ${tileSize} z${zoom}/${column}/${row}`, abortController.signal
+        );
+        if (abortController.signal.aborted) throw new Error('Mapsforge tile request was cancelled.');
+        if (result.width !== tileSize || result.height !== tileSize || result.format !== 'png' || typeof result.png_base64 !== 'string') {
+          throw new Error('Mapsforge renderer returned an invalid ' + tileSize + 'px PNG tile.');
+        }
+        const binary = atob(result.png_base64);
+        const bytes = new Uint8Array(binary.length);
+        for (let index = 0; index < binary.length; index++) bytes[index] = binary.charCodeAt(index);
+        const bitmap = await createImageBitmap(new Blob([bytes], { type: 'image/png' }));
+        if (abortController.signal.aborted) {
+          bitmap.close();
+          throw new Error('Mapsforge tile request was cancelled.');
+        }
+        tileStatus('loaded');
+        return { data: bitmap };
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error);
+        const cancelled = abortController.signal.aborted || /\\b(cancelled|canceled|abort(?:ed|ion)?)\\b/i.test(message);
+        tileStatus(cancelled ? 'cancelled' : 'error', message);
+        if (!cancelled) {
+          window.dispatchEvent(new CustomEvent('lumascope-mapsforge-tile-error', { detail: { message, zoom, column, row } }));
+        }
+        throw error;
+      }
+    });
+  }
+  mapsforgeProtocolRegistered = true;
+}
 
 export function createOsmAndMapStyle(): StyleSpecification {
   return {
@@ -1186,7 +1240,7 @@ export class OfflineMapRenderer {
   private readonly onMapLibreTileLoading = (event: unknown): void => {
     const data = event as { sourceId?: string; sourceDataType?: string; coord?: { canonical?: { z: number; x: number; y: number } } };
     const canonical = data.coord?.canonical;
-    if (!canonical || data.sourceDataType !== 'content' || data.sourceId === 'osmand' || data.sourceId === 'osmand-atlas' || data.sourceId === 'osmand-atlas-large' || data.sourceId === 'osmand-hillshade' || String(data.sourceId ?? '').startsWith('osmand-hillshade-')) return;
+    if (!canonical || data.sourceDataType !== 'content' || data.sourceId === 'osmand' || data.sourceId === 'osmand-atlas' || data.sourceId === 'osmand-atlas-large' || data.sourceId === 'mapsforge' || data.sourceId === 'mapsforge-large' || data.sourceId === 'osmand-hillshade' || String(data.sourceId ?? '').startsWith('osmand-hillshade-')) return;
     this.setMapLibreTileStatus(data.sourceId ?? 'map', canonical.z, canonical.x, canonical.y, 'loading');
   };
   private readonly onMapLibreTileLoaded = (event: unknown): void => {
@@ -1209,7 +1263,7 @@ export class OfflineMapRenderer {
   };
   private readonly onMapLibreTileError = (event: unknown): void => {
     const data = event as { sourceId?: string; coord?: { canonical?: { z: number; x: number; y: number } }; error?: unknown };
-    if (data.sourceId === 'osmand' || data.sourceId === 'osmand-atlas' || data.sourceId === 'osmand-atlas-large' || data.sourceId === 'osmand-hillshade' || String(data.sourceId ?? '').startsWith('osmand-hillshade-')) return;
+    if (data.sourceId === 'osmand' || data.sourceId === 'osmand-atlas' || data.sourceId === 'osmand-atlas-large' || data.sourceId === 'mapsforge' || data.sourceId === 'mapsforge-large' || data.sourceId === 'osmand-hillshade' || String(data.sourceId ?? '').startsWith('osmand-hillshade-')) return;
     const message = data.error instanceof Error ? data.error.message : String(data.error ?? 'Unknown tile loading error');
     const canonical = data.coord?.canonical;
     if (canonical) {
@@ -3739,7 +3793,7 @@ export class OfflineMapRenderer {
   private readonly onMapLibreTileLoading = (event: unknown): void => {
     const data = event as { sourceId?: string; sourceDataType?: string; coord?: { canonical?: { z: number; x: number; y: number } } };
     const canonical = data.coord?.canonical;
-    if (!canonical || data.sourceDataType !== 'content' || data.sourceId === 'osmand' || data.sourceId === 'osmand-atlas' || data.sourceId === 'osmand-atlas-large' || data.sourceId === 'osmand-hillshade' || String(data.sourceId ?? '').startsWith('osmand-hillshade-')) return;
+    if (!canonical || data.sourceDataType !== 'content' || data.sourceId === 'osmand' || data.sourceId === 'osmand-atlas' || data.sourceId === 'osmand-atlas-large' || data.sourceId === 'mapsforge' || data.sourceId === 'mapsforge-large' || data.sourceId === 'osmand-hillshade' || String(data.sourceId ?? '').startsWith('osmand-hillshade-')) return;
     this.setMapLibreTileStatus(data.sourceId ?? 'map', canonical.z, canonical.x, canonical.y, 'loading');
   };
   private readonly onMapLibreTileLoaded = (event: unknown): void => {
@@ -3762,7 +3816,7 @@ export class OfflineMapRenderer {
   };
   private readonly onMapLibreTileError = (event: unknown): void => {
     const data = event as { sourceId?: string; coord?: { canonical?: { z: number; x: number; y: number } }; error?: unknown };
-    if (data.sourceId === 'osmand' || data.sourceId === 'osmand-atlas' || data.sourceId === 'osmand-atlas-large' || data.sourceId === 'osmand-hillshade' || String(data.sourceId ?? '').startsWith('osmand-hillshade-')) return;
+    if (data.sourceId === 'osmand' || data.sourceId === 'osmand-atlas' || data.sourceId === 'osmand-atlas-large' || data.sourceId === 'mapsforge' || data.sourceId === 'mapsforge-large' || data.sourceId === 'osmand-hillshade' || String(data.sourceId ?? '').startsWith('osmand-hillshade-')) return;
     const message = data.error instanceof Error ? data.error.message : String(data.error ?? 'Unknown tile loading error');
     const canonical = data.coord?.canonical;
     if (canonical) {
