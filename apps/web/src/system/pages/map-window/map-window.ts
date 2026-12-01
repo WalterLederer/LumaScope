@@ -467,6 +467,14 @@ export class MapWindow implements OnInit, OnDestroy {
     this.renderActiveCount.set(this.activeRenderTiles.size);
     if (this.activeRenderTiles.size === 0 && ['loaded', 'error', 'cancelled', 'warning'].includes(detail.status ?? '')) {
       this.renderDisplayPending.set(true);
+      console.info('[MapDisplay][status] waiting for MapLibre display', {
+        protocol: detail.protocol,
+        status: detail.status,
+        renderTotal: this.renderTotalCount(),
+        renderActive: this.renderActiveCount(),
+        hillshadeActive: this.hillshadeActiveCount(),
+        time: Math.round(performance.now())
+      });
       this.scheduleRenderDisplayFallback();
     }
     if (!expectedProtocol || detail.protocol !== expectedProtocol || !this.renderInitStatus()) return;
@@ -526,12 +534,24 @@ export class MapWindow implements OnInit, OnDestroy {
     this.renderDisplayFallbackTimer = setTimeout(() => {
       this.renderDisplayFallbackTimer = null;
       if (this.renderActiveCount() === 0 && this.hillshadeActiveCount() === 0 && !this.rerenderVisibleTilesBusy()) {
+        console.warn('[MapDisplay][status] idle event not received; releasing display status via fallback', {
+          renderTotal: this.renderTotalCount(),
+          renderActive: this.renderActiveCount(),
+          hillshadeActive: this.hillshadeActiveCount(),
+          time: Math.round(performance.now())
+        });
         this.renderDisplayPending.set(false);
         this.hillshadeDisplayPending.set(false);
       }
     }, 1000);
   }
   private readonly onMapDisplayReady = (): void => {
+    console.info('[MapDisplay][status] MapLibre idle/display-ready received', {
+      renderActive: this.renderActiveCount(),
+      hillshadeActive: this.hillshadeActiveCount(),
+      rerenderBusy: this.rerenderVisibleTilesBusy(),
+      time: Math.round(performance.now())
+    });
     if (this.renderActiveCount() === 0 && this.hillshadeActiveCount() === 0 && !this.rerenderVisibleTilesBusy()) {
       this.clearRenderDisplayFallback();
       this.renderDisplayPending.set(false);
