@@ -383,62 +383,6 @@ export class ImageGridComponent {
 
   readonly onInternalPreviewError = (): void => this.internalPreviewError.set(true);
 
-  private readonly videoCapabilityChecks = new WeakSet<HTMLVideoElement>();
-
-  readonly onVideoPreviewEvent = (event: Event): void => {
-    const video = event.currentTarget as HTMLVideoElement | null;
-    if (!video) return;
-
-    if (event.type === 'loadstart' && !this.videoCapabilityChecks.has(video)) {
-      this.videoCapabilityChecks.add(video);
-      const view = video.ownerDocument.defaultView;
-      const navigator = view?.navigator;
-      const codecSupport = {
-        hevcHvc1: video.canPlayType('video/mp4; codecs="hvc1"'),
-        hevcHev1: video.canPlayType('video/mp4; codecs="hev1"'),
-        hevcMain: video.canPlayType('video/mp4; codecs="hvc1.1.6.L93.B0"'),
-        hevcMain10: video.canPlayType('video/mp4; codecs="hvc1.2.4.L120.B0"'),
-        h264: video.canPlayType('video/mp4; codecs="avc1.640028"'),
-        aac: video.canPlayType('audio/mp4; codecs="mp4a.40.2"')
-      };
-      console.info('[VideoPreview][CodecSupport]', JSON.stringify({
-        userAgent: navigator?.userAgent ?? null,
-        codecSupport
-      }));
-
-      const mediaCapabilities = navigator?.mediaCapabilities;
-      if (mediaCapabilities) {
-        const queries = [
-          { label: 'hevc-main', codec: 'hvc1.1.6.L93.B0' },
-          { label: 'hevc-main10', codec: 'hvc1.2.4.L120.B0' }
-        ];
-        for (const query of queries) {
-          void mediaCapabilities.decodingInfo({
-            type: 'file',
-            video: {
-              contentType: `video/mp4; codecs="${query.codec}"`,
-              width: 1920,
-              height: 1080,
-              bitrate: 8_000_000,
-              framerate: 30
-            }
-          }).then(result => {
-            console.info('[VideoPreview][MediaCapabilities]', JSON.stringify({
-              codec: query.label,
-              supported: result.supported,
-              smooth: result.smooth,
-              powerEfficient: result.powerEfficient
-            }));
-          }).catch(error => {
-            console.warn('[VideoPreview][MediaCapabilities]', JSON.stringify({
-              codec: query.label,
-              error: error instanceof Error ? error.message : String(error)
-            }));
-          });
-        }
-      }
-    }
-
     const error = video.error;
     const details = {
       event: event.type,
