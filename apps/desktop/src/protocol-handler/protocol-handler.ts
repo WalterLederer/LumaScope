@@ -1,4 +1,5 @@
 import { appPaths } from 'internal-api';
+import { net } from 'electron';
 import { createReadStream, existsSync, statSync } from 'node:fs';
 import { rm } from 'node:fs/promises';
 import { basename, dirname, extname, join, resolve } from 'node:path';
@@ -129,110 +130,43 @@ export const streamFile = (filePath: string, request?: GlobalRequest): GlobalRes
 /**
  * MP4 files use Node's native file Readable and Node's supported Web Stream
  * adapter. This is the implementation that previously allowed playback
- * without the custom FileHandle/Web ReadableStream layer.
- */
-const streamVideoFile = async (filePath: string, request?: GlobalRequest): Promise<GlobalResponse> => {
+ * without the custom FileHandlconst streamVideoFile = async (filePath: string, request?: GlobalRequest): Promise<GlobalResponse> => {
   if (!existsSync(filePath)) return notFound();
 
   try {
     const stats = statSync(filePath);
     if (!stats.isFile()) return notFound();
 
-    const rangeHeader = request?.headers.get('range');
-    const rangeMatch = rangeHeader?.match(/^bytes=(\d*)-(\d*)$/);
-    let start = 0;
-    let end = Math.max(0, stats.size - 1);
-    let status = 200;
-
-    if (rangeHeader) {
-      if (!rangeMatch || stats.size === 0) {
-        return new Response(null, {
-          status: 416,
-          headers: { 'Content-Range': `bytes */${stats.size}`, 'Accept-Ranges': 'bytes' }
-        });
-      }
-
-      const [, startText, endText] = rangeMatch;
-      if (!startText && !endText) {
-        return new Response(null, {
-          status: 416,
-          headers: { 'Content-Range': `bytes */${stats.size}`, 'Accept-Ranges': 'bytes' }
-        });
-      }
-
-      if (!startText) {
-        const suffixLength = Number(endText);
-        if (!Number.isSafeInteger(suffixLength) || suffixLength <= 0) {
-          return new Response(null, {
-            status: 416,
-            headers: { 'Content-Range': `bytes */${stats.size}`, 'Accept-Ranges': 'bytes' }
-          });
-        }
-        start = Math.max(0, stats.size - suffixLength);
-      } else {
-        start = Number(startText);
-        end = endText ? Math.min(Number(endText), stats.size - 1) : stats.size - 1;
-      }
-
-      if (!Number.isSafeInteger(start) || !Number.isSafeInteger(end)
-        || start < 0 || start >= stats.size || end < start) {
-        return new Response(null, {
-          status: 416,
-          headers: { 'Content-Range': `bytes */${stats.size}`, 'Accept-Ranges': 'bytes' }
-        });
-      }
-      status = 206;
-    }
-
-    const contentLength = status === 206 ? end - start + 1 : stats.size;
-    const headers: Record<string, string> = {
-      'Content-Type': 'video/mp4',
-      'Content-Length': String(contentLength),
-      'Accept-Ranges': 'bytes',
-      'Access-Control-Allow-Origin': '*'
-    };
-    if (status === 206) headers['Content-Range'] = `bytes ${start}-${end}/${stats.size}`;
-
-    console.info('[VideoPreview][Protocol] response', {
-      file: basename(filePath),
+    // Let Chromium's native file protocol loader serve the bytes. Besides
+    // avoiding Node/Web stream cancellation issues, this preserves the native
+    // file response semantics needed by the media pipeline.
+    const fileUrl = url.pathToFileURL(filePath).toString();
+    const response = await net.fetch(fileUrl, {
       method: request?.method ?? 'GET',
-      range: rangeHeader ?? null,
-      status,
-      contentLength,
-      contentRange: headers['Content-Range'] ?? null
+      headers: request?.headers,
+      signal: request?.signal
     });
 
-    if (request?.method === 'HEAD' || contentLength === 0) {
-      return new Response(null, { status, headers });
-    }
+    console.info('[VideoPreview][FileProtocol]', {
+      file: basename(filePath),
+      method: request?.method ?? 'GET',
+      range: request?.headers.get('range') ?? null,
+      status: response.status,
+      contentLength: response.headers.get('content-length'),
+      contentRange: response.headers.get('content-range'),
+      acceptRanges: response.headers.get('accept-ranges'),
+      fileSize: stats.size
+    });
 
-    const nodeStream = createReadStream(filePath, { start, end });
-    const expectedBytes = contentLength;
-    const logStreamState = (event: string, error?: Error): void => {
-      console.info('[VideoPreview][NodeStream]', {
-        event,
-        file: basename(filePath),
-        expectedBytes,
-        bytesRead: nodeStream.bytesRead,
-        readableEnded: nodeStream.readableEnded,
-        destroyed: nodeStream.destroyed,
-        error: error
-          ? { name: error.name, message: error.message, code: (error as NodeJS.ErrnoException).code ?? null }
-          : null
-      });
-    };
-    nodeStream.once('end', () => logStreamState('end'));
-    nodeStream.once('close', () => logStreamState('close'));
-    nodeStream.once('error', error => logStreamState('error', error));
-    request?.signal.addEventListener('abort', () => logStreamState('request-abort'), { once: true });
-
-    const webStream = Readable.toWeb(nodeStream) as unknown as ReadableStream<Uint8Array>;
-    return new Response(webStream, { status, headers });
+    return response;
   } catch (error) {
-    console.error('[VideoPreview][Protocol] stream failed', {
+    console.error('[VideoPreview][FileProtocol] request failed', {
       file: basename(filePath),
       message: error instanceof Error ? error.message : String(error)
     });
+    return notFound();
+  }
+};);
     return notFound();
   }
 };
