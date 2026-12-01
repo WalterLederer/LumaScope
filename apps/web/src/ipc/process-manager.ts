@@ -4,6 +4,8 @@ import { Arguments } from 'yargs';
 
 @Injectable({ providedIn: 'root' })
 export class ProcessManager implements DesktopProcessManager {
+  readonly getAppEnvironmentVariables = () => window.desktop.ProcessManager.getAppEnvironmentVariables();
+
   readonly getProcessMemoryUsage = () => window.desktop.ProcessManager.getProcessMemoryUsage();
 
   readonly getAppVersion = (): Promise<string> => window.desktop.ProcessManager.getAppVersion();
