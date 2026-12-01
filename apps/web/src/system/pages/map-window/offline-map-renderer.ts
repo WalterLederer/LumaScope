@@ -962,7 +962,7 @@ export function registerMapsforgeTileProtocol(desktop: Desktop): void {
     try {
       const provider = mapsforgeDesktopProvider;
       if (!provider) throw new Error('Mapsforge desktop renderer is unavailable.');
-      const result = await runOfflineRenderTask(() => provider.Mapsforge.renderTile(zoom, column, row), 'Mapsforge', `Tile z${zoom}/${column}/${row}`);
+      const result = await runOfflineRenderTask(() => provider.Mapsforge.renderTile(zoom, column, row), 'Mapsforge', `Tile z${zoom}/${column}/${row}`, abortController.signal);
       if (abortController.signal.aborted) throw new Error('Mapsforge tile request was cancelled.');
       if (result.width !== 256 || result.height !== 256 || result.format !== 'png' || typeof result.png_base64 !== 'string') {
         throw new Error('Mapsforge renderer returned an invalid PNG tile.');
