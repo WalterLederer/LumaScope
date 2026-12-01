@@ -3245,6 +3245,9 @@ export class OfflineMapRenderer {
       paint: { 'raster-fade-duration': 0, 'raster-opacity': this.basemapOpacity }
     }, firstOverlayLayer);
 
+    if (this.map.getLayer('background')) {
+      this.map.setPaintProperty('background', 'background-color', '#e8e6df');
+    }
     this.tileProtocol = protocol;
     this.tileStatuses.clear();
     for (const element of this.tileStatusElements.values()) element.remove();
