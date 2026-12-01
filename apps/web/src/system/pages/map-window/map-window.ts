@@ -3564,7 +3564,8 @@ export class MapWindow implements OnInit, OnDestroy {
     renderer.setCurrentLocation(latestLatitude, latestLongitude, this.currentMarkerColor(), (this.locationVisible() ? this.locationOpacity() / 100 : 0), this.currentMarkerShape());
     renderer.setCurrentPhotoPreview(this.currentImagePath, this.currentImagePath?.split(/[\\/]/).pop() ?? '');
     renderer.setTextLabelOpacity(this.labelsVisible() ? this.labelOpacity() / 100 : 0);
-    renderer.map.jumpTo({ center: [latestLongitude, latestLatitude] });
+    // The renderer was constructed with the preserved map viewport. Keep that
+    // camera position; latestLatitude/latestLongitude above are only the photo marker.
     this.applyMapColor(); this.applyMapOpacity();
     this.applyHillshadeSettings(renderer);
     const syncOfflineZoom = (): void => this.persistZoom(renderer.map.getZoom());
