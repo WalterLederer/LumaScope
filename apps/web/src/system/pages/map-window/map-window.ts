@@ -166,6 +166,10 @@ export class MapWindow implements OnInit, OnDestroy {
   protected readonly hasDirectoryPhotoMarkers = (): boolean => this.directoryPhotoMarkers.length > 0;
   private readonly gpxSegmentsByTrack = new Map<string, [number, number][][]>();
   private readonly gpxPointDataByTrack = new Map<string, GpxTrackPoint[][]>();
+  // Shared empty fallbacks keep GPX viewport cache keys stable for tracks whose
+  // geometry has not been loaded (or contains no points).
+  private readonly emptyGpxCoordinateSegments: [number, number][][] = [];
+  private readonly emptyGpxPointSegments: GpxTrackPoint[][] = [];
   private readonly gpxSegmentNamesByTrack = new Map<string, string[]>();
   private readonly gpxSpeedSegmentsCache = new Map<string, { points: GpxTrackPoint[][]; key: string; segments: Array<{ coordinates: [number, number][]; color: string }> }>();
   private directoryPhotoMarkers: Array<OfflinePhotoMarker & { gpsTimestamp?: number | null }> = [];
@@ -6638,8 +6642,8 @@ export class MapWindow implements OnInit, OnDestroy {
   }
 
   private visibleGpxSegments(track: GpxTrackFile): [number, number][][] {
-    const source = this.gpxSegmentsByTrack.get(track.path) ?? [];
-    const pointSegments = this.gpxPointDataByTrack.get(track.path) ?? [];
+    const source = this.gpxSegmentsByTrack.get(track.path) ?? this.emptyGpxCoordinateSegments;
+    const pointSegments = this.gpxPointDataByTrack.get(track.path) ?? this.emptyGpxPointSegments;
     const timeRange = this.timeSliderActive()
       ? { start: this.timeSliderStart(), end: this.timeSliderEnd() }
       : null;
@@ -6686,6 +6690,10 @@ export class MapWindow implements OnInit, OnDestroy {
     track: GpxTrackFile,
     segments: [number, number][][]
   ): { coordinates: [number, number][]; sourceSegmentIndex: number }[] {
+    // A track with no drawable line geometry has no viewport chunks to build.
+    // In particular, do not schedule an empty-cache completion that calls
+    // applyGpxTrack() again: an empty source must not create an async apply loop.
+    if (!segments.some(segment => segment.length >= 2)) return [];
     const bounds = this.offlineRenderer?.map.getBounds();
     const cached = this.gpxViewportChunkCache.get(track.path);
     // Never build chunk bounds synchronously during rendering. If preparation is
