@@ -1572,6 +1572,43 @@ export class OfflineMapRenderer {
     this.map.on('sourcedataloading', this.onMapLibreTileLoading);
     this.map.on('sourcedata', this.onMapLibreTileLoaded);
     this.map.on('error', this.onMapLibreTileError);
+    // Trace the MapLibre display pipeline after raster bitmaps have been returned.
+    // Keep render logging bounded: a frozen renderer must not be overwhelmed by diagnostics.
+    let displayRenderEventCount = 0;
+    let displayLastRenderLogAt = performance.now();
+    this.map.on('render', () => {
+      displayRenderEventCount++;
+      if (displayRenderEventCount <= 12 || displayRenderEventCount % 60 === 0) {
+        const now = performance.now();
+        console.info('[OfflineMap][display-trace] render', {
+          count: displayRenderEventCount,
+          sincePreviousLogMs: Math.round(now - displayLastRenderLogAt),
+          loaded: this.map.loaded(),
+          styleLoaded: this.map.isStyleLoaded(),
+          zoom: Math.round(this.map.getZoom() * 100) / 100
+        });
+        displayLastRenderLogAt = now;
+      }
+    });
+    this.map.on('idle', () => {
+      console.info('[OfflineMap][display-trace] idle', {
+        renderEvents: displayRenderEventCount,
+        loaded: this.map.loaded(),
+        styleLoaded: this.map.isStyleLoaded(),
+        zoom: Math.round(this.map.getZoom() * 100) / 100
+      });
+    });
+    this.map.on('webglcontextlost', event => {
+      console.error('[OfflineMap][display-trace] WebGL context lost', {
+        statusMessage: event.statusMessage,
+        renderEvents: displayRenderEventCount
+      });
+    });
+    this.map.on('webglcontextrestored', () => {
+      console.warn('[OfflineMap][display-trace] WebGL context restored', {
+        renderEvents: displayRenderEventCount
+      });
+    });
     this.map.on('movestart', this.onMapMoveStart);
     // Use a dedicated geographic overlay rather than MapLibre DOM Marker. The
     // overlay is positioned from MapLibre's current projection on every render,
