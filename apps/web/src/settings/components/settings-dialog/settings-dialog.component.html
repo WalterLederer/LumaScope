@@ -500,6 +500,33 @@
     <details class="app-disclosure">
       <summary>Debug</summary>
       <div class="debug-settings-content">
+        <details class="profiling-section app-disclosure">
+          <summary>Application environment variables · {{ appEnvironmentVariables().length }}</summary>
+          <p class="format-note">Active environment variables used by LumaScope and its native helpers. Secret-like values are hidden.</p>
+          @if (appEnvironmentVariablesLoading()) {
+            <p class="cache-status" role="status">Loading environment variables…</p>
+          } @else if (appEnvironmentVariablesError() !== null) {
+            <p class="cache-status error" role="alert">Could not load environment variables: {{ appEnvironmentVariablesError() }}</p>
+          } @else {
+            <div class="profiling-table-scroll">
+              <table class="profiling-table environment-variables-table">
+                <thead>
+                  <tr><th scope="col">Variable</th><th scope="col">Active value</th></tr>
+                </thead>
+                <tbody>
+                  @for (variable of appEnvironmentVariables(); track variable.name) {
+                    <tr>
+                      <td class="environment-variable-name">{{ variable.name }}</td>
+                      <td class="environment-variable-value">{{ variable.value }}</td>
+                    </tr>
+                  } @empty {
+                    <tr><td colspan="2" class="profiling-empty">No relevant environment variables are set.</td></tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          }
+        </details>
         <div class="setting-row">
           <div class="setting-description">
             <strong>Debug image switching</strong>
