@@ -42,28 +42,17 @@ export const streamFile = (filePath: string, request?: GlobalRequest): GlobalRes
     const stats = statSync(filePath);
     if (!stats.isFile()) return notFound();
     const mimeType = getMimeType(filePath);
-    const isVideo = extname(filePath).toLowerCase() === '.mp4';
     const rangeHeader = request?.headers.get('range');
-    if (isVideo) {
-      console.info('[VideoPreview][Protocol] request', {
-        method: request?.method ?? 'GET',
-        file: basename(filePath),
-        size: stats.size,
-        range: rangeHeader ?? null
-      });
-    }
     const rangeMatch = rangeHeader?.match(/^bytes=(\d*)-(\d*)$/);
     let start = 0;
     let end = Math.max(0, stats.size - 1);
     let status = 200;
     if (rangeHeader) {
       if (!rangeMatch || stats.size === 0) {
-        if (isVideo) console.warn('[VideoPreview][Protocol] response', { file: basename(filePath), status: 416, contentRange: `bytes */${stats.size}` });
         return new Response(null, { status: 416, headers: { 'Content-Range': `bytes */${stats.size}`, 'Accept-Ranges': 'bytes' } });
       }
       const [, startText, endText] = rangeMatch;
       if (!startText && !endText) {
-        if (isVideo) console.warn('[VideoPreview][Protocol] response', { file: basename(filePath), status: 416, contentRange: `bytes */${stats.size}` });
         return new Response(null, { status: 416, headers: { 'Content-Range': `bytes */${stats.size}`, 'Accept-Ranges': 'bytes' } });
       }
       if (!startText) {
@@ -77,31 +66,12 @@ export const streamFile = (filePath: string, request?: GlobalRequest): GlobalRes
         end = endText ? Math.min(Number(endText), stats.size - 1) : stats.size - 1;
       }
       if (!Number.isSafeInteger(start) || !Number.isSafeInteger(end) || start < 0 || start >= stats.size || end < start) {
-        if (isVideo) console.warn('[VideoPreview][Protocol] response', { file: basename(filePath), status: 416, contentRange: `bytes */${stats.size}` });
         return new Response(null, { status: 416, headers: { 'Content-Range': `bytes */${stats.size}`, 'Accept-Ranges': 'bytes' } });
       }
       status = 206;
     }
 
     const nodeStream = createReadStream(filePath, status === 206 || rangeHeader ? { start, end } : undefined);
-    if (isVideo) {
-      const expectedBytes = status === 206 ? end - start + 1 : stats.size;
-      const logStreamState = (event: string, error?: Error): void => {
-        console.info('[VideoPreview][Stream]', {
-          event,
-          file: basename(filePath),
-          expectedBytes,
-          bytesRead: nodeStream.bytesRead,
-          readableEnded: nodeStream.readableEnded,
-          destroyed: nodeStream.destroyed,
-          error: error ? { name: error.name, message: error.message, code: (error as NodeJS.ErrnoException).code ?? null } : null
-        });
-      };
-      nodeStream.once('end', () => logStreamState('end'));
-      nodeStream.once('close', () => logStreamState('close'));
-      nodeStream.once('error', error => logStreamState('error', error));
-      request?.signal.addEventListener('abort', () => logStreamState('request-abort'), { once: true });
-    }
     const webStream = Readable.toWeb(nodeStream) as unknown as ReadableStream;
     const headers: Record<string, string> = {
       'Content-Type': mimeType,
@@ -110,14 +80,6 @@ export const streamFile = (filePath: string, request?: GlobalRequest): GlobalRes
       'Access-Control-Allow-Origin': '*'
     };
     if (status === 206) headers['Content-Range'] = `bytes ${start}-${end}/${stats.size}`;
-    if (isVideo) {
-      console.info('[VideoPreview][Protocol] response', {
-        file: basename(filePath),
-        status,
-        contentLength: headers['Content-Length'],
-        contentRange: headers['Content-Range'] ?? null
-      });
-    }
     return new Response(webStream, { status, headers });
   } catch (err) {
     console.error(`[protocolHandler] Failed to stream file ${filePath}:`, err);
@@ -215,15 +177,10 @@ const streamVideoFile = async (filePath: string, request?: GlobalRequest): Promi
       headers['Content-Range'] = `bytes ${start}-${end}/${stats.size}`;
     }
 
-    console.info('[VideoPreview][FileRange]', {
-      file: basename(filePath),
-      method: request?.method ?? 'GET',
-      range: rangeHeader,
-      status,
-      contentLength,
-      contentRange: headers['Content-Range'] ?? null,
-      fileSize: stats.size
-    });
+    // Log only actual seeks; initial media loading is intentionally quiet.
+    if (rangeHeader && start > 0) {
+      console.debug('[VideoPreview] seek', basename(filePath), `${start}-${end}`);
+    }
 
     if (request?.method === 'HEAD') {
       await fileHandle.close();
@@ -272,10 +229,7 @@ const streamVideoFile = async (filePath: string, request?: GlobalRequest): Promi
     return new Response(body, { status, headers });
   } catch (error) {
     await fileHandle?.close().catch(() => undefined);
-    console.error('[VideoPreview][FileRange] request failed', {
-      file: basename(filePath),
-      message: error instanceof Error ? error.message : String(error)
-    });
+    console.error('[VideoPreview] stream failed:', basename(filePath), error);
     return notFound();
   }
 };
