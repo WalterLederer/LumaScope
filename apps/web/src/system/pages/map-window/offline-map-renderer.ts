@@ -1605,14 +1605,37 @@ export class OfflineMapRenderer {
     this.map.on('style.load', () => {
       // Style reloads recreate paint properties. Reapply the current user values
       // after every load, not only when the opacity controls are interacted with.
-      this.setBasemapOpacity(this.basemapOpacity);
-      this.setHillshadeOpacity(this.hillshadeOpacity);
-      this.setOsmAndLabelsOpacity(this.osmAndLabelsOpacity);
-      this.setOsmAndLabelsVisibility(this.osmAndLabelsVisible);
-      this.setTextLabelOpacity(this.textLabelOpacity);
-      this.applyMapBoundsOverlay();
+      const stage = (name: string, action: () => void): void => {
+        const startedAt = performance.now();
+        console.info('[OfflineMap][post-load] stage started', name);
+        action();
+        const durationMs = performance.now() - startedAt;
+        console.info('[OfflineMap][post-load] stage completed', { name, durationMs: Math.round(durationMs * 10) / 10 });
+      };
+      stage('setBasemapOpacity', () => this.setBasemapOpacity(this.basemapOpacity));
+      stage('setHillshadeOpacity', () => this.setHillshadeOpacity(this.hillshadeOpacity));
+      stage('setOsmAndLabelsOpacity', () => this.setOsmAndLabelsOpacity(this.osmAndLabelsOpacity));
+      stage('setOsmAndLabelsVisibility', () => this.setOsmAndLabelsVisibility(this.osmAndLabelsVisible));
+      stage('setTextLabelOpacity', () => this.setTextLabelOpacity(this.textLabelOpacity));
+      stage('applyMapBoundsOverlay', () => this.applyMapBoundsOverlay());
     });
-    this.map.on('load', () => { console.info('[OfflineMap] MapLibre style loaded.'); this.syncHillshadeLayers(); this.initializeOsmAndLabelsLayer(); });
+    this.map.on('load', () => {
+      console.info('[OfflineMap] MapLibre style loaded.');
+      const hillshadeStartedAt = performance.now();
+      console.info('[OfflineMap][post-load] stage started', 'syncHillshadeLayers');
+      this.syncHillshadeLayers();
+      console.info('[OfflineMap][post-load] stage completed', {
+        name: 'syncHillshadeLayers',
+        durationMs: Math.round((performance.now() - hillshadeStartedAt) * 10) / 10
+      });
+      const labelsStartedAt = performance.now();
+      console.info('[OfflineMap][post-load] stage started', 'initializeOsmAndLabelsLayer');
+      this.initializeOsmAndLabelsLayer();
+      console.info('[OfflineMap][post-load] stage completed', {
+        name: 'initializeOsmAndLabelsLayer',
+        durationMs: Math.round((performance.now() - labelsStartedAt) * 10) / 10
+      });
+    });
     this.ready = new Promise((resolve, reject) => {
       let settled = false;
       const timeout = window.setTimeout(() => {
@@ -1628,7 +1651,13 @@ export class OfflineMapRenderer {
         settled = true;
         window.clearTimeout(timeout);
         try {
+          const startedAt = performance.now();
+          console.info('[OfflineMap][post-load] stage started', 'initializePhotoLayers');
           this.initializePhotoLayers();
+          console.info('[OfflineMap][post-load] stage completed', {
+            name: 'initializePhotoLayers',
+            durationMs: Math.round((performance.now() - startedAt) * 10) / 10
+          });
           resolve();
         } catch (error) {
           reject(error);
@@ -1753,9 +1782,30 @@ export class OfflineMapRenderer {
     }
     // Reconcile overlays after tile/camera updates; retain existing DOM markers.
     const refreshOverlays = (): void => {
+      const startedAt = performance.now();
+      const clusterStartedAt = performance.now();
       this.refreshClusterLabels();
+      const clusterDurationMs = performance.now() - clusterStartedAt;
+      const textStartedAt = performance.now();
       this.refreshTextLabels();
+      const textDurationMs = performance.now() - textStartedAt;
+      const diagnosticsStartedAt = performance.now();
       this.logVectorSourceDiagnostics();
+      const diagnosticsDurationMs = performance.now() - diagnosticsStartedAt;
+      const totalDurationMs = performance.now() - startedAt;
+      if (totalDurationMs >= 25) {
+        console.warn('[OfflineMap][overlay-refresh] slow callback', {
+          trigger: 'idle/moveend/zoomend/sourcedata',
+          totalDurationMs: Math.round(totalDurationMs * 10) / 10,
+          clusterDurationMs: Math.round(clusterDurationMs * 10) / 10,
+          textDurationMs: Math.round(textDurationMs * 10) / 10,
+          diagnosticsDurationMs: Math.round(diagnosticsDurationMs * 10) / 10,
+          photoMarkers: this.photoMarkers.length,
+          clusterLabels: this.clusterLabels.size,
+          textLabels: this.textLabels.size,
+          styleLoaded: this.map.isStyleLoaded()
+        });
+      }
     };
     // Re-run after source tiles finish loading as well as after camera movement.
     // This is important when switching online/offline: the first idle can occur
@@ -2165,6 +2215,7 @@ export class OfflineMapRenderer {
   }
 
   private readonly updateOverlayPositions = (): void => {
+    const startedAt = performance.now();
     if (this.walkingFigureElement && this.walkingFigureCoordinates) {
       const point = this.map.project(this.walkingFigureCoordinates);
       this.walkingFigureElement.style.left = `${point.x}px`;
@@ -2187,6 +2238,17 @@ export class OfflineMapRenderer {
     }
     this.updatePhotoPreviewPosition();
     this.updateOsmAndTileStatusPositions();
+    const durationMs = performance.now() - startedAt;
+    if (durationMs >= 25) {
+      console.warn('[OfflineMap][overlay-position] slow render callback', {
+        durationMs: Math.round(durationMs * 10) / 10,
+        walkingFigure: !!this.walkingFigureElement,
+        currentMarker: !!this.currentMarkerElement,
+        textLabels: this.textLabels.size,
+        clusterLabels: this.clusterLabels.size,
+        tileStatuses: this.tileStatuses.size
+      });
+    }
   };
 
   private updateOsmAndTileStatusPositions(): void {
