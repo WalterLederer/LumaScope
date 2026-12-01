@@ -2274,18 +2274,17 @@ export class MapWindow implements OnInit, OnDestroy {
     this.clearDirectoryMarkers();
     window.removeEventListener('resize', this.onResize);
     this.offlineRenderer?.remove(); this.offlineRenderer = null;
-    // Native OsmAnd render helpers are persistent main-process workers. Stop them
-    // when their map window goes away so they cannot keep GPU contexts alive.
-    if (this.isOsmAndAtlasSource()) {
-      void (async () => {
-        try {
-          await this.desktop?.OsmAndAtlas.cancelRendering();
-          await this.desktop?.OsmAndAtlas.shutdown();
-        } catch (error) {
-          console.warn('Could not stop OsmAnd Atlas helpers:', error);
-        }
-      })();
-    }
+    // The Atlas helper may have been retained while Mapsforge was active.
+    // Always stop it when the Location window closes, not only when Atlas is
+    // the currently selected source.
+    void (async () => {
+      try {
+        await this.desktop?.OsmAndAtlas.cancelRendering();
+        await this.desktop?.OsmAndAtlas.shutdown();
+      } catch (error) {
+        console.warn('Could not stop OsmAnd Atlas helpers:', error);
+      }
+    })();
     if (this.mapSource() === 'osmand') void this.desktop?.OsmAnd.shutdown().catch(error => console.warn('Could not stop OsmAnd helpers:', error));
   }
 
