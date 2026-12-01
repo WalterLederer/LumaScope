@@ -4406,7 +4406,7 @@ export class MapWindow implements OnInit, OnDestroy {
           await this.desktop?.Mapsforge.close();
         }
       }).finally(() => {
-        // Keep the existing MapLibre instance alive for Atlas <-> Mapsforge.
+        // Retained basemap transitions keep the existing MapLibre instance alive.
         if (retainRenderer) return;
         if (nextCenter && this.offlineRenderer) {
           const renderer = this.offlineRenderer;
