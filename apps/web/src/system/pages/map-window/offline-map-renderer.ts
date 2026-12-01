@@ -19,6 +19,8 @@ let osmAndAtlasDisplayScaleProvider: (() => number) | null = null;
 let osmAndHillshadeDatabasesProvider: (() => OsmAndHillshadeDatabase[]) | null = null;
 let osmAndHillshadeProtocolRegistered = false;
 let osmAndHillshadeDiagnosticCount = 0;
+let offlineMapRendererInstanceSequence = 0;
+let gpxSetTrackDiagnosticCount = 0;
 
 export type OfflineRenderHelper = 'OsmAnd' | 'OsmAnd Atlas' | 'OsmAnd Labels' | 'Mapsforge' | 'Hillshade';
 export interface OfflineRenderTaskStatus {
@@ -1191,6 +1193,7 @@ export function createOfflineMapStyle(styleName: OfflineMapStyle, mapId: string,
 }
 
 export class OfflineMapRenderer {
+  readonly diagnosticInstanceId = ++offlineMapRendererInstanceSequence;
   readonly map: MapLibreMap;
   private trackHoverHandler: ((path: string, latitude: number, longitude: number, segmentIndex?: number) => void) | null = null;
   readonly ready: Promise<void>;
@@ -3072,6 +3075,16 @@ export class OfflineMapRenderer {
   }
 
   setTrack(tracks: Array<{ path: string; segments: [number, number][][]; segmentSourceIndices?: number[]; segmentColors?: string[]; color: string; lineStyle: 'solid' | 'dashed' | 'dotted' | 'long-dashed' | 'short-dashed' | 'dash-dot' | 'dash-dot-dot'; lineWidth: number; trackShadowStrength?: number; arrowShadowStrength?: number; trackOutlineStrength?: number; showDirection?: boolean; directionStyle?: 'classic' | 'chevron' | 'triangle' | 'thin' | 'large-classic' | 'large-chevron' | 'large-triangle'; directionIntervalPx?: number; directionArrowSizePx?: number; directionArrowOutlineWidthPx?: number }>, opacity: number): void {
+    const diagnosticSequence = ++gpxSetTrackDiagnosticCount;
+    if (tracks.length && (diagnosticSequence <= 10 || diagnosticSequence % 50 === 0)) {
+      console.info('[GPX][set-track-diagnostic]', {
+        sequence: diagnosticSequence,
+        rendererId: this.diagnosticInstanceId,
+        tracks: tracks.length,
+        segments: tracks.reduce((total, track) => total + track.segments.length, 0),
+        points: tracks.reduce((total, track) => total + track.segments.reduce((count, segment) => count + segment.length, 0), 0)
+      });
+    }
     const source = this.map.getSource('gpx-track') as import('maplibre-gl').GeoJSONSource | undefined;
     if (!source) return;
     source.setData({
