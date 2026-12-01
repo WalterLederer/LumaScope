@@ -3099,6 +3099,52 @@ export class OfflineMapRenderer {
     }
   }
 
+  switchOfflineRasterBasemap(protocol: 'mapsforge' | 'osmand-atlas' | 'osmand-atlas-large'): boolean {
+    if (!this.map.isStyleLoaded()) return false;
+    const sourceId = protocol;
+    const layerId = protocol === 'mapsforge' ? 'mapsforge-raster'
+      : protocol === 'osmand-atlas-large' ? 'osmand-atlas-large-raster' : 'osmand-atlas-raster';
+    const previousBasemaps = [
+      { source: 'mapsforge', layer: 'mapsforge-raster' },
+      { source: 'osmand-atlas', layer: 'osmand-atlas-raster' },
+      { source: 'osmand-atlas-large', layer: 'osmand-atlas-large-raster' }
+    ];
+    for (const previous of previousBasemaps) {
+      if (this.map.getLayer(previous.layer)) this.map.removeLayer(previous.layer);
+      if (this.map.getSource(previous.source)) this.map.removeSource(previous.source);
+    }
+
+    const tileSize = protocol === 'osmand-atlas-large' ? 1024 : 256;
+    const minzoom = protocol === 'osmand-atlas-large' ? 1 : protocol === 'mapsforge' ? 0 : 2;
+    const maxzoom = protocol === 'mapsforge' ? 22 : protocol === 'osmand-atlas-large' ? 20 : 21;
+    const refresh = Date.now();
+    this.map.addSource(sourceId, {
+      type: 'raster',
+      tiles: [`${protocol}://{z}/{x}/{y}${protocol === 'mapsforge' ? `?refresh=${refresh}` : ''}`],
+      tileSize,
+      minzoom,
+      maxzoom,
+      attribution: '© OpenStreetMap contributors'
+    });
+    const firstOverlayLayer = this.map.getStyle().layers.find(layer => layer.id !== 'background')?.id;
+    this.map.addLayer({
+      id: layerId,
+      type: 'raster',
+      source: sourceId,
+      paint: { 'raster-fade-duration': 0, 'raster-opacity': this.basemapOpacity }
+    }, firstOverlayLayer);
+
+    this.tileProtocol = protocol;
+    this.tileStatuses.clear();
+    for (const element of this.tileStatusElements.values()) element.remove();
+    this.tileStatusElements.clear();
+    this.map.triggerRepaint();
+    console.info('[OfflineMap] Switched raster basemap without recreating MapLibre', {
+      protocol, tileSize
+    });
+    return true;
+  }
+
   switchOsmAndAtlasTileSize(useLargeTiles: boolean): boolean {
     const nextProtocol: OsmAndTileProtocol = useLargeTiles ? 'osmand-atlas-large' : 'osmand-atlas';
     if (this.tileProtocol !== 'osmand-atlas' && this.tileProtocol !== 'osmand-atlas-large') return false;
