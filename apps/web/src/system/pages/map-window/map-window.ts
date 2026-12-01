@@ -427,7 +427,7 @@ export class MapWindow implements OnInit, OnDestroy {
       this.recordMapError('OsmAnd Atlas helper', detail.error);
       return;
     }
-    if (!detail || (detail.protocol !== 'osmand' && detail.protocol !== 'osmand-atlas' && detail.protocol !== 'osmand-atlas-large' && detail.protocol !== 'osmand-labels' && detail.protocol !== 'mapsforge')) return;
+    if (!detail || (detail.protocol !== 'osmand' && detail.protocol !== 'osmand-atlas' && detail.protocol !== 'osmand-atlas-large' && detail.protocol !== 'osmand-labels' && detail.protocol !== 'mapsforge' && detail.protocol !== 'mapsforge-large')) return;
     const key = `${detail.protocol}/${detail.zoom}/${detail.column}/${detail.row}`;
     if (detail.status === 'loading' || detail.status === 'rerendering') {
       this.clearRenderDisplayFallback();
@@ -462,7 +462,7 @@ export class MapWindow implements OnInit, OnDestroy {
       this.currentTileRequestResults.delete(key);
       this.activeRenderTiles.delete(key);
     } else if (detail.status === 'error') {
-      if (detail.protocol !== 'mapsforge') {
+      if (detail.protocol !== 'mapsforge' && detail.protocol !== 'mapsforge-large') {
         this.recordMapError(
           (detail.protocol === 'osmand-atlas' || detail.protocol === 'osmand-atlas-large') ? 'OsmAnd Atlas tile' : 'OsmAnd tile',
           (detail.error || 'Tile rendering failed') + ' [z=' + detail.zoom + ', x=' + detail.column + ', y=' + detail.row + ']'
