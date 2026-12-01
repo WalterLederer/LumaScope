@@ -4124,7 +4124,8 @@ export class OfflineMapRenderer {
       : styleOverride?.name === 'LumaScope OsmAnd Atlas'
         ? 'osmand-atlas'
         : styleOverride?.name === 'LumaScope OsmAnd OBF' ? 'osmand'
-        : styleOverride?.name === 'LumaScope Mapsforge' ? 'mapsforge' : null;
+        : styleOverride?.name === 'LumaScope Mapsforge' ? 'mapsforge'
+          : styleOverride?.name === 'LumaScope Mapsforge Large' ? 'mapsforge-large' : null;
     this.tileStatusLayer = document.createElement('div');
     this.tileStatusLayer.className = 'osmand-tile-status-layer';
     this.tileStatusLayer.style.cssText = 'position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:15;';
@@ -5674,13 +5675,13 @@ export class OfflineMapRenderer {
     }
   }
 
-  switchOfflineRasterBasemap(protocol: 'mapsforge' | 'osmand-atlas' | 'osmand-atlas-large'): boolean {
+  switchOfflineRasterBasemap(protocol: 'mapsforge' | 'mapsforge-large' | 'osmand-atlas' | 'osmand-atlas-large'): boolean {
     if (!this.map.isStyleLoaded()) return false;
     const sourceId = protocol;
-    const layerId = protocol === 'mapsforge' ? 'mapsforge-raster'
-      : protocol === 'osmand-atlas-large' ? 'osmand-atlas-large-raster' : 'osmand-atlas-raster';
+    const layerId = protocol + '-raster';
     const previousBasemaps = [
       { source: 'mapsforge', layer: 'mapsforge-raster' },
+      { source: 'mapsforge-large', layer: 'mapsforge-large-raster' },
       { source: 'osmand-atlas', layer: 'osmand-atlas-raster' },
       { source: 'osmand-atlas-large', layer: 'osmand-atlas-large-raster' }
     ];
@@ -5689,13 +5690,13 @@ export class OfflineMapRenderer {
       if (this.map.getSource(previous.source)) this.map.removeSource(previous.source);
     }
 
-    const tileSize = protocol === 'osmand-atlas-large' ? 1024 : 256;
-    const minzoom = protocol === 'osmand-atlas-large' ? 1 : protocol === 'mapsforge' ? 0 : 2;
-    const maxzoom = protocol === 'mapsforge' ? 22 : protocol === 'osmand-atlas-large' ? 20 : 21;
+    const tileSize = protocol === 'osmand-atlas-large' || protocol === 'mapsforge-large' ? 1024 : 256;
+    const minzoom = protocol === 'osmand-atlas-large' ? 1 : protocol === 'mapsforge' || protocol === 'mapsforge-large' ? 0 : 2;
+    const maxzoom = protocol === 'mapsforge' || protocol === 'mapsforge-large' ? 22 : protocol === 'osmand-atlas-large' ? 20 : 21;
     const refresh = Date.now();
     this.map.addSource(sourceId, {
       type: 'raster',
-      tiles: [`${protocol}://{z}/{x}/{y}${protocol === 'mapsforge' ? `?refresh=${refresh}` : ''}`],
+      tiles: [`${protocol}://{z}/{x}/{y}${protocol === 'mapsforge' || protocol === 'mapsforge-large' ? `?refresh=${refresh}` : ''}`],
       tileSize,
       minzoom,
       maxzoom,
