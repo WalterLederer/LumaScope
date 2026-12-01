@@ -80,7 +80,7 @@ LONG WINAPI atlasUnhandledExceptionFilter(EXCEPTION_POINTERS* exceptionInfo)
 }
 #endif
 
-constexpr char kHelperVersion[] = "0.30";
+constexpr char kHelperVersion[] = "0.31";
 constexpr int kFramePollIntervalMs = 100;
 constexpr int kFrameTimeoutMs = 30000;
 constexpr int kStalledRendererTimeoutMs = 5000;
@@ -880,6 +880,7 @@ int main(int argc, char* argv[])
                 std::cerr << "[Atlas] pid=" << helperPid
                           << " req=" << activeRequestId
                           << " result=timeout elapsed=" << requestTimer.elapsed() << "ms"
+                          << " timeout_ms=" << requestTimeoutMs
                           << " idle=" << (rendererIdle ? 1 : 0)
                           << " invalidated=" << (frameInvalidated ? 1 : 0)
                           << " frame=" << widget->width() << "x" << widget->height()
