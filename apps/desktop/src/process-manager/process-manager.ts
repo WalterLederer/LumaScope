@@ -524,25 +524,29 @@ export class ProcessManager {
   @IpcHandler({ name: 'ProcessManager.getAppEnvironmentVariables' })
   readonly getAppEnvironmentVariables = async (): Promise<Array<{ name: string; value: string }>> => {
     const explicitlyRelevant = new Set([
-      'APPDATA', 'LOCALAPPDATA', 'ELECTRON_CACHE', 'ELECTRON_IS_DEV',
-      'JAVA_HOME', 'NODE_ENV', 'PATH', 'TEMP', 'TMP'
+      'APPDATA', 'LOCALAPPDATA', 'ELECTRON_CACHE', 'JAVA_HOME',
+      'PATH', 'TEMP', 'TMP'
     ]);
+    const relevantPrefixes = ['LUMASCOPE_', 'OSMAND_', 'IPHOTO_', 'ELECTRON_', 'NODE_', 'QT_', 'VIPS_', 'OMP_', 'VALHALLA_'];
     return Object.entries(process.env)
-      .filter(([name, value]) => value !== undefined && (
-        name.startsWith('LUMASCOPE_')
-        || name.startsWith('OSMAND_')
-        || name.startsWith('IPHOTO_')
-        || explicitlyRelevant.has(name)
-      ))
+      .filter(([name, value]) => {
+        if (value === undefined) return false;
+        const normalizedName = name.toUpperCase();
+        return explicitlyRelevant.has(normalizedName)
+          || relevantPrefixes.some(prefix => normalizedName.startsWith(prefix));
+      })
       .sort(([left], [right]) => left.localeCompare(right))
-      .map(([name, value]) => ({
-        name,
-        value: /KEY|TOKEN|PASSWORD|SECRET|CREDENTIAL/i.test(name)
-          ? '<redacted>'
-          : name === 'PATH'
-            ? '<set>'
-            : value ?? ''
-      }));
+      .map(([name, value]) => {
+        const normalizedName = name.toUpperCase();
+        return {
+          name,
+          value: /KEY|TOKEN|PASSWORD|SECRET|CREDENTIAL/i.test(normalizedName)
+            ? '<redacted>'
+            : normalizedName === 'PATH'
+              ? '<set>'
+              : value ?? ''
+        };
+      });
   };
 
   @IpcHandler({ name: 'ProcessManager.getSystemLocale' })
