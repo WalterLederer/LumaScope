@@ -6129,7 +6129,7 @@ export class MapWindow implements OnInit, OnDestroy {
     const detailZoom = Number(value);
     const source = this.mapSource();
     if (!Number.isFinite(detailZoom) || (source !== 'osmand-atlas' && source !== 'osmand-atlas-large')) return;
-    const next = Math.round(Math.max(-2, Math.min(2, detailZoom)) * 4) / 4;
+    const next = Math.round(Math.max(-0.25, Math.min(1, detailZoom)) * 20) / 20;
     this.atlasDetailZooms.update(values => ({ ...values, [source]: next }));
     this.saveSetting('detailZoom.' + source, next);
     if (this.currentLatitude !== null && this.currentLongitude !== null) {
