@@ -7,6 +7,7 @@
 #include <QBuffer>
 #include <QByteArray>
 #include <QDir>
+#include <QElapsedTimer>
 #include <QFileInfo>
 #include <QGuiApplication>
 #include <QImage>
@@ -148,13 +149,13 @@ public:
         const int imgZoom = z + (tileSize == 1024 ? 10 : 8);
         for (auto& entry : maps_) {
             const QVector<IMG::Zoom>& availableZooms = entry.map->zoomLevels();
-            const bool hasOverviewLevels = !availableZooms.isEmpty() &&
-                std::any_of(availableZooms.cbegin() + 1, availableZooms.cend(),
-                    [previous = availableZooms.cbegin()](const IMG::Zoom& zoom) mutable {
-                        const bool increased = zoom.level() > previous->level();
-                        ++previous;
-                        return increased;
-                    });
+            bool hasOverviewLevels = false;
+            for (int i = 1; i < availableZooms.size(); ++i) {
+                if (availableZooms.at(i).level() > availableZooms.at(i - 1).level()) {
+                    hasOverviewLevels = true;
+                    break;
+                }
+            }
             const int minZoomBits = availableZooms.isEmpty() ? 0 :
                 std::max(0, static_cast<int>(availableZooms.first().bits()) - (hasOverviewLevels ? 0 : 2));
             const bool intersects = entry.bounds.intersects(tileBounds);
