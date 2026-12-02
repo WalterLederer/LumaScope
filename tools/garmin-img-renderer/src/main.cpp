@@ -105,12 +105,15 @@ public:
         const double latTop = std::min(kMaxMercatorLatitude, tileLatitude(y, tileCount));
         const double latBottom = std::max(-kMaxMercatorLatitude, tileLatitude(y + 1, tileCount));
         const RectC tileBounds(Coordinates(lonLeft, latTop), Coordinates(lonRight, latBottom));
-        QImage tile(tileSize, tileSize, QImage::Format_ARGB32_Premultiplied); tile.fill(Qt::transparent);
+        const int renderSize = qMax(tileSize, qRound(tileSize * displayDensity));
+        QImage tile(renderSize, renderSize, QImage::Format_ARGB32_Premultiplied);
+        tile.setDevicePixelRatio(static_cast<qreal>(renderSize) / tileSize);
+        tile.fill(Qt::transparent);
         QPainter painter(&tile); painter.setRenderHint(QPainter::Antialiasing); painter.setRenderHint(QPainter::TextAntialiasing);
         int coveringMapCount = 0;
-        // Keep XYZ geographic bounds unchanged. Density raises the GPXSee render
-        // resolution while the painter scales the result back to the fixed tile size.
-        const qreal imgZoom = static_cast<qreal>(z + (tileSize == 1024 ? 10 : 8)) + std::log2(displayDensity);
+        // Keep the geographic extent and GPXSee's integer zoom unchanged.
+        // Device-pixel-ratio supersampling renders the same tile at higher resolution.
+        const int imgZoom = z + (tileSize == 1024 ? 10 : 8);
         for (auto& entry : maps_) {
             if (!entry.bounds.intersects(tileBounds)) continue;
             entry.map->setZoom(imgZoom);
@@ -118,16 +121,16 @@ public:
             const QPointF bottomRight = entry.map->ll2xy(Coordinates(lonRight, latBottom));
             const QRectF mapRect(topLeft, bottomRight);
             if (!std::isfinite(mapRect.left()) || !std::isfinite(mapRect.top()) || mapRect.width() <= 0.0 || mapRect.height() <= 0.0) continue;
-            painter.save();
-            painter.scale(1.0 / displayDensity, 1.0 / displayDensity);
-            painter.translate(-mapRect.left(), -mapRect.top());
-            entry.map->draw(&painter, mapRect, Map::Block);
-            painter.restore();
-            ++coveringMapCount;
+            painter.save(); painter.translate(-mapRect.left(), -mapRect.top());
+            entry.map->draw(&painter, mapRect, Map::Block); painter.restore(); ++coveringMapCount;
         }
         painter.end();
+        QImage outputTile = renderSize == tileSize
+            ? tile
+            : tile.scaled(tileSize, tileSize, Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
+        outputTile.setDevicePixelRatio(1.0);
         QByteArray png; QBuffer buffer(&png);
-        if (!buffer.open(QIODevice::WriteOnly) || !tile.save(&buffer, "PNG")) return makeError(QStringLiteral("render"), requestId, QStringLiteral("Could not encode the Garmin IMG tile as PNG."));
+        if (!buffer.open(QIODevice::WriteOnly) || !outputTile.save(&buffer, "PNG")) return makeError(QStringLiteral("render"), requestId, QStringLiteral("Could not encode the Garmin IMG tile as PNG."));
         auto response = makeResponse(QStringLiteral("ok"), QStringLiteral("render"), requestId);
         response.insert(QStringLiteral("z"), z); response.insert(QStringLiteral("x"), x); response.insert(QStringLiteral("y"), y);
         response.insert(QStringLiteral("width"), tileSize); response.insert(QStringLiteral("height"), tileSize); response.insert(QStringLiteral("tile_size"), tileSize);
