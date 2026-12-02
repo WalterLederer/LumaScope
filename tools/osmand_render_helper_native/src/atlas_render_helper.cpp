@@ -741,6 +741,11 @@ int main(int argc, char* argv[])
     int activeOutputHeight = 0;
     int activeOverscanX = 0;
     int activeOverscanY = 0;
+    double activeZoom = 0.0;
+    double activeDetailZoom = 0.0;
+    double activeLongitude = 0.0;
+    double activeLatitude = 0.0;
+    qint64 lastRenderDiagnosticMs = 0;
 
     QObject::connect(&captureTimer, &QTimer::timeout, &app,
         [&]() {
@@ -773,6 +778,32 @@ int main(int argc, char* argv[])
                           << " context_samples=" << contextFormat.samples()
                           << std::endl;
                 framebufferDiagnosticsReported = true;
+            }
+
+            if (requestTimer.isValid()
+                && requestTimer.elapsed() - lastRenderDiagnosticMs >= 2000)
+            {
+                lastRenderDiagnosticMs = requestTimer.elapsed();
+#ifdef _WIN32
+                const auto diagnosticPid = GetCurrentProcessId();
+#else
+                const auto diagnosticPid = QCoreApplication::applicationPid();
+#endif
+                std::cerr << "[Atlas][render-diagnostic]"
+                          << " pid=" << diagnosticPid
+                          << " req=" << activeRequestId
+                          << " elapsed_ms=" << requestTimer.elapsed()
+                          << " zoom=" << activeZoom
+                          << " detail_zoom=" << activeDetailZoom
+                          << " center_lon_lat=" << activeLongitude << "," << activeLatitude
+                          << " obf_count=" << obfPaths.size()
+                          << " renderer_idle=" << (stateChecked && rendererIdle ? 1 : 0)
+                          << " frame_invalidated=" << (stateChecked && frameInvalidated ? 1 : 0)
+                          << " state_checked=" << (stateChecked ? 1 : 0)
+                          << " frame=" << widget->width() << "x" << widget->height()
+                          << (captureError.isEmpty() ? "" : " state_error=")
+                          << (captureError.isEmpty() ? "" : captureError.toStdString())
+                          << std::endl;
             }
 
             if (stateChecked && !initializationReported)
@@ -1034,6 +1065,20 @@ int main(int argc, char* argv[])
                 activeOutputHeight = requestedHeight;
                 activeOverscanX = requestedOverscan;
                 activeOverscanY = std::min(requestedOverscan, safeVerticalOverscan);
+                activeZoom = zoom;
+                activeDetailZoom = detailZoom;
+                activeLongitude = longitude;
+                activeLatitude = latitude;
+                lastRenderDiagnosticMs = 0;
+
+                std::cerr << "[Atlas][render-start]"
+                          << " req=" << requestId
+                          << " zoom=" << activeZoom
+                          << " detail_zoom=" << activeDetailZoom
+                          << " center_lon_lat=" << activeLongitude << "," << activeLatitude
+                          << " output=" << activeOutputWidth << "x" << activeOutputHeight
+                          << " obf_count=" << obfPaths.size()
+                          << std::endl;
                 const auto renderWidth = requestedWidth + activeOverscanX * 2;
                 const auto renderHeight = requestedHeight + activeOverscanY * 2;
 #ifdef _WIN32
