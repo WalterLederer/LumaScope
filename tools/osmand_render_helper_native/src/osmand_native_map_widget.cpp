@@ -63,7 +63,7 @@ public:
     explicit DetailZoomMapRasterLayerProvider(
         const std::shared_ptr<OsmAnd::MapPrimitivesProvider>& primitivesProvider,
         int detailZoomOffset = 0)
-        : OsmAnd::MapRasterLayerProvider_Software(primitivesProvider, true, true, false)
+        : OsmAnd::MapRasterLayerProvider_Software(primitivesProvider, true, true, true)
         , _detailZoomOffset(std::clamp(detailZoomOffset, -2, 2))
     {
     }
@@ -327,13 +327,17 @@ void OsmAndNativeMapWidget::setDetailZoom(double detailZoom)
 {
     const auto clampedDetailZoom = std::clamp(detailZoom, -0.5, 1.0);
     const auto detailZoomOffset = static_cast<int>(std::lround(clampedDetailZoom * 2.0));
-    if (_mapRasterLayerProvider
-        && _mapRasterLayerProvider->detailZoomOffset() == detailZoomOffset)
+    if (_detailZoomOffset == detailZoomOffset && _mapRasterLayerProvider)
         return;
+
+    // Keep the requested offset even when setDetailZoom() is called before
+    // initializeResources() has created the primitives/raster providers.
+    _detailZoomOffset = detailZoomOffset;
 
     std::cerr << "[OsmAnd Atlas][detail-zoom] requested="
               << (1.0 + clampedDetailZoom) * 100.0
-              << "% dataZoomOffset=" << detailZoomOffset << std::endl;
+              << "% dataZoomOffset=" << _detailZoomOffset
+              << " provider_ready=" << (_mapPrimitivesProvider ? 1 : 0) << std::endl;
 
     // Replace only the raster provider. The renderer then drops its old tile
     // resource collection and requests tiles with the new detailedZoom value;
@@ -341,7 +345,7 @@ void OsmAndNativeMapWidget::setDetailZoom(double detailZoom)
     if (_mapPrimitivesProvider)
     {
         _mapRasterLayerProvider = std::make_shared<DetailZoomMapRasterLayerProvider>(
-            _mapPrimitivesProvider, detailZoomOffset);
+            _mapPrimitivesProvider, _detailZoomOffset);
         if (_mapRenderer && !_configuration.labelsOnly)
             _mapRenderer->setMapLayerProvider(0, _mapRasterLayerProvider, true);
     }
@@ -1084,7 +1088,7 @@ bool OsmAndNativeMapWidget::ensureRenderer()
         std::shared_ptr<const OsmAnd::SymbolRasterizer>(),
         true);
     _mapRasterLayerProvider = std::make_shared<DetailZoomMapRasterLayerProvider>(
-        _mapPrimitivesProvider);
+        _mapPrimitivesProvider, _detailZoomOffset);
     _mapRenderer = OsmAnd::createMapRenderer(OsmAnd::MapRendererClass::AtlasMapRenderer_OpenGL2plus);
     if (!_mapRenderer)
     {
