@@ -95,7 +95,12 @@ if ($LASTEXITCODE -ne 0) {
     throw "CMake build failed with exit code $LASTEXITCODE"
 }
 
-Write-Host "Helper version: 0.30 (OsmAnd SDK $sdkRevision)"
+$atlasHelper = Join-Path $projectRoot 'dist\osmand_atlas_render_helper.exe'
+$atlasVersionOutput = (& $atlasHelper --version 2>&1 | Out-String).Trim()
+if ($LASTEXITCODE -ne 0 -or $atlasVersionOutput -notmatch 'Helper ([0-9]+\.[0-9]+)') {
+    throw "Could not read the built Atlas helper version: $atlasVersionOutput"
+}
+Write-Host "Helper version: $($Matches[1]) (OsmAnd SDK $sdkRevision)"
 Write-Host "Helper built at: $(Join-Path $projectRoot 'dist\osmand_render_helper.exe')"
 Write-Host "Atlas frame POC built at: $(Join-Path $projectRoot 'dist\osmand_atlas_frame_poc.exe')"
 Write-Host "Persistent Atlas helper built at: $(Join-Path $projectRoot 'dist\osmand_atlas_render_helper.exe')"
