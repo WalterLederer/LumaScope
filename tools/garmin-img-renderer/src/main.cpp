@@ -139,12 +139,28 @@ public:
         tile.fill(Qt::transparent);
         QPainter painter(&tile); painter.setRenderHint(QPainter::Antialiasing); painter.setRenderHint(QPainter::TextAntialiasing);
         int coveringMapCount = 0;
+        QJsonArray zoomSelections;
         // Display density is passed to GPXSee's IMG style as its device-pixel ratio.
         // This scales map labels/symbol styling while preserving the tile dimensions and map extent.
         const int imgZoom = z + (tileSize == 1024 ? 10 : 8);
         for (auto& entry : maps_) {
             if (!entry.bounds.intersects(tileBounds)) continue;
             entry.map->setZoom(imgZoom);
+            const QVector<IMG::Zoom>& availableZooms = entry.map->zoomLevels();
+            int selectedZoomIndex = 0;
+            for (int i = 1; i < availableZooms.size(); ++i) {
+                if (availableZooms.at(i).bits() > imgZoom) break;
+                selectedZoomIndex = i;
+            }
+            if (entry.map->name().contains(QStringLiteral("Worldwide"), Qt::CaseInsensitive)) {
+                const IMG::Zoom& selectedZoom = availableZooms.at(selectedZoomIndex);
+                zoomSelections.append(QJsonObject{
+                    {QStringLiteral("name"), entry.map->name()},
+                    {QStringLiteral("img_zoom"), imgZoom},
+                    {QStringLiteral("selected_level"), static_cast<int>(selectedZoom.level())},
+                    {QStringLiteral("selected_bits"), static_cast<int>(selectedZoom.bits())}
+                });
+            }
             const QPointF topLeft = entry.map->ll2xy(Coordinates(lonLeft, latTop));
             const QPointF bottomRight = entry.map->ll2xy(Coordinates(lonRight, latBottom));
             const QRectF mapRect(topLeft, bottomRight);
@@ -159,6 +175,7 @@ public:
         response.insert(QStringLiteral("z"), z); response.insert(QStringLiteral("x"), x); response.insert(QStringLiteral("y"), y);
         response.insert(QStringLiteral("width"), tileSize); response.insert(QStringLiteral("height"), tileSize); response.insert(QStringLiteral("tile_size"), tileSize);
         response.insert(QStringLiteral("format"), QStringLiteral("png")); response.insert(QStringLiteral("covering_map_count"), coveringMapCount);
+        if (!zoomSelections.isEmpty()) response.insert(QStringLiteral("zoom_selections"), zoomSelections);
         response.insert(QStringLiteral("png_base64"), QString::fromLatin1(png.toBase64())); return response;
     }
     QJsonObject close(const QJsonValue& requestId) { maps_.clear(); auto r = makeResponse(QStringLiteral("ok"), QStringLiteral("close"), requestId); r.insert(QStringLiteral("opened"), false); r.insert(QStringLiteral("map_count"), 0); return r; }
