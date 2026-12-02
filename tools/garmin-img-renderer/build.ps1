@@ -81,12 +81,17 @@ if ($headerApplied -and $sourceApplied) {
 	static quint64 diagnosticPolygons();
 	static quint64 diagnosticLines();
 	static quint64 diagnosticPoints();
+	static int diagnosticFallbackBits();
+	static int diagnosticFallbackLevel();
 
 	static std::atomic<quint64> _diagnosticSubdivisions;
 	static std::atomic<quint64> _diagnosticPolygons;
 	static std::atomic<quint64> _diagnosticLines;
 	static std::atomic<quint64> _diagnosticPoints;
+	static std::atomic<int> _diagnosticFallbackBits;
+	static std::atomic<int> _diagnosticFallbackLevel;
 '@
+    $vectorSourceContent = Replace-SourceAnchor $vectorSourceContent '#include "vectortile_img.h"' ('#include "vectortile_img.h"' + $lf + '#include <algorithm>')
     $vectorSourceContent = Replace-SourceAnchor $vectorSourceContent ("using namespace IMG;" + $lf) @'
 using namespace IMG;
 
@@ -94,6 +99,8 @@ std::atomic<quint64> VectorTile::_diagnosticSubdivisions{0};
 std::atomic<quint64> VectorTile::_diagnosticPolygons{0};
 std::atomic<quint64> VectorTile::_diagnosticLines{0};
 std::atomic<quint64> VectorTile::_diagnosticPoints{0};
+std::atomic<int> VectorTile::_diagnosticFallbackBits{-1};
+std::atomic<int> VectorTile::_diagnosticFallbackLevel{-1};
 
 void VectorTile::resetDiagnostics()
 {
@@ -101,18 +108,66 @@ void VectorTile::resetDiagnostics()
 	_diagnosticPolygons = 0;
 	_diagnosticLines = 0;
 	_diagnosticPoints = 0;
+	_diagnosticFallbackBits = -1;
+	_diagnosticFallbackLevel = -1;
 }
 
 quint64 VectorTile::diagnosticSubdivisions() {return _diagnosticSubdivisions.load();}
 quint64 VectorTile::diagnosticPolygons() {return _diagnosticPolygons.load();}
 quint64 VectorTile::diagnosticLines() {return _diagnosticLines.load();}
 quint64 VectorTile::diagnosticPoints() {return _diagnosticPoints.load();}
+int VectorTile::diagnosticFallbackBits() {return _diagnosticFallbackBits.load();}
+int VectorTile::diagnosticFallbackLevel() {return _diagnosticFallbackLevel.load();}
+
+static QList<SubDiv*> findSubdivisions(TREFile *tre, QFile *file,
+  const RectC &rect, const Zoom &zoom)
+{
+	QList<SubDiv*> result = tre->subdivs(file, rect, zoom);
+	if (!result.isEmpty())
+		return result;
+
+	QVector<Zoom> levels = tre->zooms();
+	bool hasOverviewLevels = false;
+	for (int i = 1; i < levels.size(); i++) {
+		if (levels.at(i).level() > levels.at(i - 1).level()) {
+			hasOverviewLevels = true;
+			break;
+		}
+	}
+	if (!hasOverviewLevels)
+		return result;
+
+	std::stable_sort(levels.begin(), levels.end(), [&zoom](const Zoom &left,
+	  const Zoom &right) {
+		const int leftDistance = qAbs(static_cast<int>(left.bits())
+		  - static_cast<int>(zoom.bits()));
+		const int rightDistance = qAbs(static_cast<int>(right.bits())
+		  - static_cast<int>(zoom.bits()));
+		if (leftDistance != rightDistance)
+			return leftDistance < rightDistance;
+		return left.bits() > right.bits();
+	});
+
+	for (int i = 0; i < levels.size(); i++) {
+		const Zoom &candidate = levels.at(i);
+		if (candidate.bits() == zoom.bits()
+		  && candidate.level() == zoom.level())
+			continue;
+		QList<SubDiv*> candidateResult = tre->subdivs(file, rect, candidate);
+		if (!candidateResult.isEmpty()) {
+			VectorTile::_diagnosticFallbackBits = candidate.bits();
+			VectorTile::_diagnosticFallbackLevel = candidate.level();
+			return candidateResult;
+		}
+	}
+	return result;
+}
 '@
     $polysHandleAnchor = $tab + "SubFile::Handle *rgnHdl = 0, *lblHdl = 0, *netHdl = 0, *nodHdl = 0,"
     $polysHandleInsert = $tab + "const int polygonStart = polygons->size();" + $lf + $tab + "const int lineStart = lines ? lines->size() : 0;" + $lf + $polysHandleAnchor
     $vectorSourceContent = Replace-SourceAnchor $vectorSourceContent $polysHandleAnchor $polysHandleInsert
     $subdivAnchor = $tab + "QList<SubDiv*> subdivs = _tre->subdivs(file, rect, zoom);"
-    $subdivInsert = $subdivAnchor + $lf + $tab + "_diagnosticSubdivisions.fetch_add(static_cast<quint64>(subdivs.size()));"
+    $subdivInsert = $tab + "QList<SubDiv*> subdivs = findSubdivisions(_tre, file, rect, zoom);" + $lf + $tab + "_diagnosticSubdivisions.fetch_add(static_cast<quint64>(subdivs.size()));"
     $vectorSourceContent = Replace-SourceAnchor $vectorSourceContent $subdivAnchor $subdivInsert 2
     $vectorSourceContent = Replace-SourceAnchor $vectorSourceContent ($tab + "delete rgnHdl; delete lblHdl; delete netHdl; delete nodHdl; delete nodHdl2;") @'
 	_diagnosticPolygons.fetch_add(static_cast<quint64>(polygons->size() - polygonStart));
