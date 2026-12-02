@@ -894,12 +894,13 @@
           <label for="map-display-density">Display density</label>
           <button type="button" class="map-toolbar-button" (click)="resetDisplayDensity()" [disabled]="mapSource() !== 'osmand-atlas' && mapSource() !== 'osmand-atlas-large' && mapSource() !== 'mapsforge' && mapSource() !== 'mapsforge-large'" title="Reset to Windows display scaling">Windows</button>
         </div>
-        <input id="map-display-density" class="opacity-slider" type="range" min="1" max="3" step="0.05"
+        <ui-slider id="map-display-density" class="opacity-slider" [min]="1" [max]="3" [step]="0.05"
           [value]="displayDensityFactor()"
-          (input)="previewDisplayDensity($any($event.target).value)"
-          (change)="changeDisplayDensity($any($event.target).value)"
-          [disabled]="mapSource() !== 'osmand-atlas' && mapSource() !== 'osmand-atlas-large' && mapSource() !== 'mapsforge' && mapSource() !== 'mapsforge-large'"
-          aria-label="Map display density">
+          (valueChange)="previewDisplayDensity($event)"
+          (pointerup)="changeDisplayDensity(displayDensityFactor())"
+          (keyup)="changeDisplayDensity(displayDensityFactor())"
+          [isDisabled]="mapSource() !== 'osmand-atlas' && mapSource() !== 'osmand-atlas-large' && mapSource() !== 'mapsforge' && mapSource() !== 'mapsforge-large'"
+          aria-label="Map display density" />
         <span class="range-value percentage-value">{{ displayDensityFactor() }}×</span>
       </div>
       @if (mapSource() === 'osmand-atlas' || mapSource() === 'osmand-atlas-large') {
@@ -908,11 +909,12 @@
             <label for="map-detail-zoom">Detail zoom</label>
             <button type="button" class="map-toolbar-button" (click)="resetAtlasDetailZoom()" [disabled]="atlasDetailZoom() === 0" title="Reset detail zoom">Reset</button>
           </div>
-          <input id="map-detail-zoom" class="opacity-slider" type="range" min="-0.5" max="1" step="0.5"
+          <ui-slider id="map-detail-zoom" class="opacity-slider" [min]="-0.5" [max]="1" [step]="0.5"
             [value]="atlasDetailZoom()" title="Changes vector-map detail without changing map scale or symbol size"
-            (input)="previewAtlasDetailZoom($any($event.target).value)"
-            (change)="changeAtlasDetailZoom($any($event.target).value)"
-            aria-label="OsmAnd Atlas detail zoom">
+            (valueChange)="previewAtlasDetailZoom($event)"
+            (pointerup)="changeAtlasDetailZoom(atlasDetailZoom())"
+            (keyup)="changeAtlasDetailZoom(atlasDetailZoom())"
+            aria-label="OsmAnd Atlas detail zoom" />
           <span class="range-value percentage-value">{{ atlasDetailZoomPercent() }}%</span>
         </div>
       }
@@ -1203,12 +1205,12 @@
               </div>
       <div class="range-setting slider-setting-box lumascope-surface-box location-opacity-surface-box">
         <div class="opacity-row-label"><label class="visibility-toggle">Location <input type="checkbox" [checked]="locationVisible()" (change)="changeLocationVisibility($any($event.target).checked)" aria-label="Show location"></label><button type="button" class="routing-help-button opacity-fit-button" (click)="centerSelectedImageLocation()" [disabled]="!canCenterSelectedImageLocation()" title="Center map on selected image" aria-label="Center map on selected image"><span aria-hidden="true">◎</span></button></div>
-        <ui-slider class="opacity-slider" [min]="0" [max]="100" [step]="1" [value]="locationOpacity()" [color]="themeService.sliderColor()" (valueChange)="changeLocationOpacity($event)" />
+        <ui-slider class="opacity-slider" [min]="0" [max]="100" [step]="1" [value]="locationOpacity()" [color]="'#e8a0ad'" (valueChange)="changeLocationOpacity($event)" />
         <span class="range-value percentage-value" [class.range-value-hidden]="locationOpacity() === 100">{{ locationOpacity() }}%</span>
       </div>
       <div class="range-setting slider-setting-box lumascope-surface-box crosshair-opacity-surface-box">
         <label class="visibility-toggle">Crosshair <input type="checkbox" [checked]="fixLocationEnabled()" (change)="setFixLocationEnabled($any($event.target).checked)" aria-label="Show crosshair"></label>
-        <ui-slider id="crosshair-opacity" class="opacity-slider" [min]="0" [max]="100" [step]="1" [value]="crosshairOpacity()" [color]="themeService.sliderColor()" (valueChange)="changeCrosshairOpacity($event)" [isDisabled]="!fixLocationEnabled()" aria-label="Crosshair opacity" />
+        <ui-slider id="crosshair-opacity" class="opacity-slider" [min]="0" [max]="100" [step]="1" [value]="crosshairOpacity()" [color]="'#e8a0ad'" (valueChange)="changeCrosshairOpacity($event)" [isDisabled]="!fixLocationEnabled()" aria-label="Crosshair opacity" />
         <span class="range-value percentage-value" [class.range-value-hidden]="crosshairOpacity() === 100">{{ crosshairOpacity() }}%</span>
       </div>
       <div class="range-setting slider-setting-box lumascope-surface-box map-scale-opacity-surface-box">
