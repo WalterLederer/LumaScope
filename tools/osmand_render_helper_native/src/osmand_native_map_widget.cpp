@@ -1284,7 +1284,7 @@ void OsmAndNativeMapWidget::syncRendererCamera(bool forcedUpdate)
     const auto target31 = OsmAnd::Utilities::convertLatLonTo31(OsmAnd::LatLon(center.y(), center.x()));
     _mapRenderer->setTarget(target31, forcedUpdate);
     _mapRenderer->setZoom(static_cast<float>(_zoomLevel), forcedUpdate);
-    _mapRenderer->setVisualZoomShift(static_cast<float>(_visualZoomShift));
+    _mapRenderer->setVisualZoomShift(static_cast<float>(_visualZoomShift), forcedUpdate);
     _mapRenderer->setAzimuth(0.0f, forcedUpdate);
     _mapRenderer->setElevationAngle(kDefaultElevationAngle, forcedUpdate);
     if (forcedUpdate)
