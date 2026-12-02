@@ -998,10 +998,21 @@ int main(int argc, char* argv[])
                     || zoom < 1.0 || zoom > 22.0
                     || !std::isfinite(detailZoom) || detailZoom < -0.5 || detailZoom > 1.0)
                 {
-                    writeError(
-                        requestNumber >= 0.0 && requestNumber <= std::numeric_limits<std::uint32_t>::max()
-                            ? static_cast<std::uint32_t>(requestNumber) : 0,
-                        QStringLiteral("render parameters are outside supported ranges"));
+                    const auto requestId = requestNumber >= 0.0 && requestNumber <= std::numeric_limits<std::uint32_t>::max()
+                        ? static_cast<std::uint32_t>(requestNumber) : 0;
+                    const auto reason = QStringLiteral(
+                        "render parameters are outside supported ranges: request=%1 width=%2 height=%3 overscan=%4 "
+                        "longitude=%5 latitude=%6 zoom=%7 detailZoom=%8 displayScale=%9")
+                        .arg(requestId)
+                        .arg(requestedWidth)
+                        .arg(requestedHeight)
+                        .arg(requestedOverscan)
+                        .arg(longitude, 0, 'g', 17)
+                        .arg(latitude, 0, 'g', 17)
+                        .arg(zoom, 0, 'g', 17)
+                        .arg(detailZoom, 0, 'g', 17)
+                        .arg(displayScale, 0, 'g', 17);
+                    writeError(requestId, reason);
                     return;
                 }
 
