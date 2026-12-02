@@ -930,7 +930,7 @@ int main(int argc, char* argv[])
             }
         });
 
-    std::thread inputThread([&app, widget, displayScale, obfPaths, &captureTimer, &requestActive, &activeRequestId, &requestTimer, &activeOutputWidth, &activeOutputHeight, &activeOverscanX, &activeOverscanY]() {
+    std::thread inputThread([&app, widget, displayScale, obfPaths, &captureTimer, &requestActive, &activeRequestId, &requestTimer, &activeOutputWidth, &activeOutputHeight, &activeOverscanX, &activeOverscanY, &activeZoom, &activeDetailZoom, &activeLongitude, &activeLatitude, &lastRenderDiagnosticMs]() {
         std::string line;
         while (std::getline(std::cin, line))
         {
