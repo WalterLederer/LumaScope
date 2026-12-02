@@ -50,6 +50,7 @@ public:
     double minZoomLevel() const;
     double maxZoomLevel() const;
     void setZoomLevel(double zoomLevel);
+    void setVisualZoomShift(double visualZoomShift);
     void resetView();
     void panByPixels(double deltaX, double deltaY);
     void setCenterLonLat(double longitude, double latitude);
@@ -104,6 +105,7 @@ private:
     double _centerX = 0.5;
     double _centerY = 0.5;
     double _zoomLevel = 2.0;
+    double _visualZoomShift = 0.0;
     double _minZoomLevel = 2.0;
     double _maxZoomLevel = 19.0;
     double _defaultZoomLevel = 2.0;
