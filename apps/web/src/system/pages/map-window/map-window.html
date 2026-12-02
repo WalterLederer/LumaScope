@@ -891,7 +891,7 @@
       </div>
       <div class="range-setting slider-setting-box lumascope-surface-box atlas-density-setting" [class.setting-unavailable]="mapSource() !== 'osmand-atlas' && mapSource() !== 'osmand-atlas-large' && mapSource() !== 'mapsforge' && mapSource() !== 'mapsforge-large'">
         <div class="atlas-density-heading">
-          <label for="map-display-density">Display density factor</label>
+          <label for="map-display-density">Display density</label>
           <button type="button" class="map-toolbar-button" (click)="resetDisplayDensity()" [disabled]="mapSource() !== 'osmand-atlas' && mapSource() !== 'osmand-atlas-large' && mapSource() !== 'mapsforge' && mapSource() !== 'mapsforge-large'" title="Reset to Windows display scaling">Windows</button>
         </div>
         <input id="map-display-density" class="opacity-slider" type="range" min="1" max="3" step="0.05"
