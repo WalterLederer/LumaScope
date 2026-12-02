@@ -884,6 +884,8 @@ export class MapWindow implements OnInit, OnDestroy {
       ? this.atlasDetailZooms()[source]
       : 0;
   });
+  protected readonly atlasDetailZoomPercent = computed(() =>
+    Math.round((1 + this.atlasDetailZoom()) * 100));
   protected readonly overlayOpacity = signal(this.readNumber('overlayOpacity', 100, 0, 100));
   protected readonly mapVisible = signal(this.readSetting('mapVisible', 'true') === 'true');
   protected readonly hillshadeVisible = signal(this.readSetting('hillshadeVisible', 'false') === 'true');
