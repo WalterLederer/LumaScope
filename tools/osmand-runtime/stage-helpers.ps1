@@ -37,8 +37,11 @@ foreach ($name in $requiredFiles) {
 $atlasHelper = Join-Path $source 'osmand_atlas_render_helper.exe'
 $atlasVersion = (& $atlasHelper --version 2>&1 | Out-String).Trim()
 $atlasVersionExitCode = $LASTEXITCODE
-if ($atlasVersionExitCode -ne 0 -or $atlasVersion -notmatch '0\.30') {
-    throw "The Atlas helper in '$source' must be version 0.30 or newer for large 1024px XYZ tiles. Rebuild it with tools/osmand_render_helper_native/build_helper.ps1."
+$atlasVersionMatch = [regex]::Match($atlasVersion, 'Helper ([0-9]+\.[0-9]+)')
+$parsedAtlasVersion = [version]'0.0'
+$validAtlasVersion = $atlasVersionMatch.Success -and [version]::TryParse($atlasVersionMatch.Groups[1].Value, [ref]$parsedAtlasVersion)
+if ($atlasVersionExitCode -ne 0 -or -not $validAtlasVersion -or $parsedAtlasVersion -lt [version]'0.30') {
+    throw "The Atlas helper in '$source' must be version 0.30 or newer for large 1024px XYZ tiles. Detected: '$atlasVersion'. Rebuild it with tools/osmand_render_helper_native/build_helper.ps1."
 }
 $atlasUsage = (& $atlasHelper 2>&1 | Out-String)
 $atlasExitCode = $LASTEXITCODE
