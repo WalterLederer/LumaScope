@@ -21,6 +21,12 @@ interface GarminImgResponse {
   opened?: boolean;
   map_paths?: string[];
   map_count?: number;
+  maps?: Array<{
+    path: string;
+    name: string;
+    bounds: { west: number; south: number; east: number; north: number };
+    zoom_levels: Array<{ level: number; bits: number }>;
+  }>;
   [key: string]: unknown;
 }
 
@@ -52,6 +58,11 @@ class GarminImgWorkerClient {
       const workerStartedAt = performance.now();
       try {
         const response = await this.sendRequest(command, values);
+        if (command === 'open' && Array.isArray(response.maps)) {
+          console.info('[Garmin IMG] Loaded map metadata:', response.maps.map(map => ({
+            name: map.name, path: map.path, bounds: map.bounds, zoomLevels: map.zoom_levels
+          })));
+        }
         console.info(label, { queueWaitMs: Math.round(queueWaitMs), startupMs: Math.round(startupMs),
           workerResponseMs: Math.round(performance.now() - workerStartedAt),
           totalMs: Math.round(performance.now() - requestedAt), status: response.status });
