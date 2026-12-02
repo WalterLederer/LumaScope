@@ -219,6 +219,7 @@ export class MapWindow implements OnInit, OnDestroy {
   private readonly activeRenderTiles = new Set<string>();
   private readonly seenRenderTiles = new Set<string>();
   private renderDisplayFallbackTimer: ReturnType<typeof setTimeout> | null = null;
+  private mapDisplayReadyDuringForcedRerender = false;
   private readonly currentTileRequestResults = new Map<string, 'pending' | 'cached'>();
   protected readonly totalRenderTileCounts = signal({ rendered: 0, cached: 0, failed: 0 });
   protected readonly lastRenderTileCounts = signal({ rendered: 0, cached: 0, failed: 0 });
@@ -568,10 +569,17 @@ export class MapWindow implements OnInit, OnDestroy {
       rerenderBusy: this.rerenderVisibleTilesBusy(),
       time: Math.round(performance.now())
     });
-    if (this.renderActiveCount() === 0 && this.hillshadeActiveCount() === 0 && !this.rerenderVisibleTilesBusy()) {
-      this.clearRenderDisplayFallback();
-      this.renderDisplayPending.set(false);
-      this.hillshadeDisplayPending.set(false);
+    if (this.renderActiveCount() === 0 && this.hillshadeActiveCount() === 0) {
+      if (this.rerenderVisibleTilesBusy()) {
+        // MapLibre can become idle before the forced-rerender task has finished
+        // its cache refresh. Remember the event so the status can be released
+        // immediately when that task drops its busy flag.
+        this.mapDisplayReadyDuringForcedRerender = true;
+      } else {
+        this.clearRenderDisplayFallback();
+        this.renderDisplayPending.set(false);
+        this.hillshadeDisplayPending.set(false);
+      }
     }
   };
   protected readonly colorMenuOpen = signal(false);
@@ -5321,6 +5329,7 @@ export class MapWindow implements OnInit, OnDestroy {
     });
     this.currentTileRequestResults.clear();
     this.lastRenderTileCounts.set({ rendered: 0, cached: 0, failed: 0 });
+    this.mapDisplayReadyDuringForcedRerender = false;
     this.rerenderVisibleTilesBusy.set(true);
     this.rerenderVisibleTilesStatus.set(`Rendering visible ${this.isOsmAndAtlasSource(source) ? 'Atlas' : 'no-label'} tiles without using the disk cache…`);
     try {
@@ -5357,6 +5366,18 @@ export class MapWindow implements OnInit, OnDestroy {
     } finally {
       this.rerenderVisibleTilesBusy.set(false);
       this.rerenderVisibleTilesProgress.set({ completed: 0, total: 0 });
+      if (this.renderActiveCount() === 0 && this.hillshadeActiveCount() === 0) {
+        if (this.mapDisplayReadyDuringForcedRerender) {
+          this.clearRenderDisplayFallback();
+          this.renderDisplayPending.set(false);
+          this.hillshadeDisplayPending.set(false);
+        } else if (this.renderDisplayPending() || this.hillshadeDisplayPending()) {
+          // The previous fallback may have expired while rerenderBusy was
+          // still true. Restart it now that the forced rerender has completed.
+          this.scheduleRenderDisplayFallback();
+        }
+      }
+      this.mapDisplayReadyDuringForcedRerender = false;
     }
   };
   protected readonly formatOfflineMapDate = (timestamp: number): string =>
