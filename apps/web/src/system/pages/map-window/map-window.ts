@@ -5313,6 +5313,7 @@ export class MapWindow implements OnInit, OnDestroy {
   protected readonly rerenderVisibleTiles = async (): Promise<void> => {
     const renderer = this.offlineRenderer;
     const source = this.mapSource();
+    const detailZoom = this.atlasDetailZoom();
     if (!this.desktop || !renderer || (!this.isOsmAndAtlasSource(source) && source !== 'osmand') || this.rerenderVisibleTilesBusy()) return;
     this.currentTileRequestResults.clear();
     this.lastRenderTileCounts.set({ rendered: 0, cached: 0, failed: 0 });
