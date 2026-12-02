@@ -80,7 +80,7 @@ LONG WINAPI atlasUnhandledExceptionFilter(EXCEPTION_POINTERS* exceptionInfo)
 }
 #endif
 
-constexpr char kHelperVersion[] = "0.31";
+constexpr char kHelperVersion[] = "0.32";
 constexpr int kFramePollIntervalMs = 100;
 constexpr int kFrameTimeoutMs = 30000;
 constexpr int kStalledRendererTimeoutMs = 5000;
@@ -961,7 +961,7 @@ int main(int argc, char* argv[])
                     || longitude < -180.0 || longitude > 180.0
                     || latitude < -90.0 || latitude > 90.0
                     || zoom < 1.0 || zoom > 22.0
-                    || !std::isfinite(detailZoom) || detailZoom < -2.0 || detailZoom > 2.0)
+                    || !std::isfinite(detailZoom) || detailZoom < -0.25 || detailZoom > 1.0)
                 {
                     writeError(
                         requestNumber >= 0.0 && requestNumber <= std::numeric_limits<std::uint32_t>::max()
