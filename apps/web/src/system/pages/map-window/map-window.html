@@ -908,7 +908,7 @@
             <label for="map-detail-zoom">Detail zoom</label>
             <button type="button" class="map-toolbar-button" (click)="resetAtlasDetailZoom()" [disabled]="atlasDetailZoom() === 0" title="Reset detail zoom">Reset</button>
           </div>
-          <input id="map-detail-zoom" class="opacity-slider" type="range" min="-0.25" max="1" step="0.5"
+          <input id="map-detail-zoom" class="opacity-slider" type="range" min="-0.5" max="1" step="0.5"
             [value]="atlasDetailZoom()" title="Changes vector-map detail without changing map scale or symbol size"
             (input)="previewAtlasDetailZoom($any($event.target).value)"
             (change)="changeAtlasDetailZoom($any($event.target).value)"
