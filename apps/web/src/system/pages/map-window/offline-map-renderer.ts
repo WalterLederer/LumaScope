@@ -3269,7 +3269,7 @@ export class OfflineMapRenderer {
 
     const basemapSources = new Set([
       'online-basemap', 'shortbread', 'mapsforge', 'mapsforge-large',
-      'osmand-atlas', 'osmand-atlas-large'
+      'osmand-atlas', 'osmand-atlas-large', 'garmin-img'
     ]);
     for (const layer of [...this.map.getStyle().layers]) {
       if ('source' in layer && basemapSources.has(String(layer.source))) {
@@ -3311,7 +3311,7 @@ export class OfflineMapRenderer {
     if (!this.map.isStyleLoaded()) return false;
     const basemapSources = new Set([
       'online-basemap', 'shortbread', 'mapsforge', 'mapsforge-large',
-      'osmand-atlas', 'osmand-atlas-large'
+      'osmand-atlas', 'osmand-atlas-large', 'garmin-img'
     ]);
     for (const layer of [...this.map.getStyle().layers]) {
       if ('source' in layer && basemapSources.has(String(layer.source))) {
@@ -3354,7 +3354,7 @@ export class OfflineMapRenderer {
     const layerId = protocol + '-raster';
     const previousBasemaps = new Set([
       'online-basemap', 'shortbread', 'mapsforge', 'mapsforge-large',
-      'osmand-atlas', 'osmand-atlas-large'
+      'osmand-atlas', 'osmand-atlas-large', 'garmin-img'
     ]);
     for (const layer of [...this.map.getStyle().layers]) {
       if ('source' in layer && previousBasemaps.has(String(layer.source))) {
