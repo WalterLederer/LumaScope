@@ -35,6 +35,8 @@ add_executable(garmin_img_render_helper
     src/main.cpp
     ${GPXSEE_MAP_SOURCES}
     ${GPXSEE_MAP_HEADERS}
+    "${GPXSEE_ROOT}/src/GUI/format.cpp"
+    "${GPXSEE_ROOT}/src/GUI/format.h"
     "${GPXSEE_ROOT}/common.qrc"
 )
 
