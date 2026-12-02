@@ -3968,6 +3968,8 @@ export class MapWindow implements OnInit, OnDestroy {
       this.garminImgWorkerOpened = true;
       if (generation !== this.mapSourceGeneration || !this.isGarminImgSource()) return;
       registerGarminImgTileProtocol(this.desktop);
+      // The independent OsmAnd labels overlay must also be registered for Garmin basemaps.
+      registerOsmAndLabelsTileProtocol(this.desktop, () => this.displayDensityFactor());
       setGarminImgTileProtocolActive(true);
       this.mapDisplayNotice.set('');
       const renderer = new OfflineMapRenderer(
