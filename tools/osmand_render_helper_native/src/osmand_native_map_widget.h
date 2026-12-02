@@ -62,6 +62,8 @@ public:
         bool& rendererIdle, bool& frameInvalidated, QString& errorMessage);
 
     bool isFrameReady(bool& rendererIdle, bool& frameInvalidated, QString& errorMessage);
+    QString rendererNotIdleReason() const;
+    unsigned int activeResourceRequestsCount() const;
     qint64 openGlInitializationMs() const;
     qint64 firstFrameMs() const;
 
