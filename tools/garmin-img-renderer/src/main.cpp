@@ -215,6 +215,8 @@ public:
             diagnostic.insert(QStringLiteral("polygons_found"), static_cast<qint64>(IMG::VectorTile::diagnosticPolygons()));
             diagnostic.insert(QStringLiteral("lines_found"), static_cast<qint64>(IMG::VectorTile::diagnosticLines()));
             diagnostic.insert(QStringLiteral("points_found"), static_cast<qint64>(IMG::VectorTile::diagnosticPoints()));
+            diagnostic.insert(QStringLiteral("fallback_zoom_bits"), IMG::VectorTile::diagnosticFallbackBits());
+            diagnostic.insert(QStringLiteral("fallback_zoom_level"), IMG::VectorTile::diagnosticFallbackLevel());
             mapRenderDiagnostics.append(diagnostic);
         }
         painter.end();
