@@ -64,6 +64,9 @@ class GarminImgWorkerClient {
             name: map.name, path: map.path, bounds: map.bounds, hasOverviewLevels: map.has_overview_levels, zoomLevels: map.zoom_levels
           })), null, 2));
         }
+        if (command === 'render' && Array.isArray(response.zoom_selections) && response.zoom_selections.length) {
+          console.info('[Garmin IMG] World Map TRE selection:', response.zoom_selections);
+        }
         console.info(label, { queueWaitMs: Math.round(queueWaitMs), startupMs: Math.round(startupMs),
           workerResponseMs: Math.round(performance.now() - workerStartedAt),
           totalMs: Math.round(performance.now() - requestedAt), status: response.status });
