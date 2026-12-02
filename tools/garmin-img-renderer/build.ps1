@@ -68,7 +68,7 @@ $vectorHeaderContent = Read-NormalizedSource $vectorTileHeader
 $vectorSourceContent = Read-NormalizedSource $vectorSource
 $headerApplied = $vectorHeaderContent.Contains("diagnosticSubdivisions()")
 $sourceApplied = $vectorSourceContent.Contains("VectorTile::_diagnosticSubdivisions")
-if ($headerApplied -and $sourceApplied -and $vectorHeaderContent.Contains("diagnosticFallbackBits()")) {
+if ($headerApplied -and $sourceApplied -and $vectorHeaderContent.Contains("diagnosticFallbackBits()") -and $vectorSourceContent.Contains("findSubdivisions(")) {
     Write-Host "GPXSee IMG render diagnostics and overview fallback already applied."
 } elseif ($headerApplied -and $sourceApplied) {
     $vectorHeaderContent = Replace-SourceAnchor $vectorHeaderContent @'
