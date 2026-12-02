@@ -172,6 +172,63 @@ else()
     endif()
 endif()
 
+# OsmAnd's standard detailedZoom currently affects line-style evaluation, but
+# ObfMapObjectsProvider still selects OBF map sections and filters map objects
+# with request.zoom. Use detailedZoom for those data-selection decisions while
+# keeping tileBBox31 based on request.zoom, so the geographic tile extent and
+# the renderer's camera remain unchanged.
+set(OSMAND_OBF_MAP_OBJECTS_PROVIDER_SOURCE
+    "${OSMAND_VENDOR_ROOT}/core/src/Map/ObfMapObjectsProvider_P.cpp")
+if(NOT EXISTS "${OSMAND_OBF_MAP_OBJECTS_PROVIDER_SOURCE}")
+    message(FATAL_ERROR "Missing OsmAnd OBF map objects provider source: ${OSMAND_OBF_MAP_OBJECTS_PROVIDER_SOURCE}")
+endif()
+
+file(READ "${OSMAND_OBF_MAP_OBJECTS_PROVIDER_SOURCE}" _osmand_obf_map_objects_source)
+set(_osmand_detail_zoom_patch_marker
+    "// LumaScope: select OBF map objects using detailedZoom without changing tileBBox31.")
+string(FIND "${_osmand_obf_map_objects_source}" "${_osmand_detail_zoom_patch_marker}" _osmand_detail_zoom_patch_index)
+if(_osmand_detail_zoom_patch_index EQUAL -1)
+    set(_osmand_zoom_declaration_anchor
+        "    const auto zoom = request.zoom;\n    const auto tileBBox31")
+    set(_osmand_zoom_declaration_replacement
+        "    const auto zoom = request.zoom;\n    ${_osmand_detail_zoom_patch_marker}\n    const auto detailedZoom = request.detailedZoom != InvalidZoomLevel ? request.detailedZoom : request.zoom;\n    const auto tileBBox31")
+    string(FIND "${_osmand_obf_map_objects_source}" "${_osmand_zoom_declaration_anchor}" _osmand_zoom_declaration_index)
+    if(_osmand_zoom_declaration_index EQUAL -1)
+        message(FATAL_ERROR "Could not locate the expected OBF tile zoom declaration; review the OsmAndCore source version.")
+    endif()
+    string(REPLACE "${_osmand_zoom_declaration_anchor}" "${_osmand_zoom_declaration_replacement}"
+        _osmand_obf_map_objects_source "${_osmand_obf_map_objects_source}")
+
+    set(_osmand_data_interface_zoom_anchor
+        "&tileBBox31,\n        request.zoom,\n        request.zoom,\n        requiredDataTypes);")
+    set(_osmand_data_interface_zoom_replacement
+        "&tileBBox31,\n        detailedZoom,\n        detailedZoom,\n        requiredDataTypes);")
+    string(FIND "${_osmand_obf_map_objects_source}" "${_osmand_data_interface_zoom_anchor}" _osmand_data_interface_zoom_index)
+    if(_osmand_data_interface_zoom_index EQUAL -1)
+        message(FATAL_ERROR "Could not locate the expected OBF data-interface zoom arguments.")
+    endif()
+    string(REPLACE "${_osmand_data_interface_zoom_anchor}" "${_osmand_data_interface_zoom_replacement}"
+        _osmand_obf_map_objects_source "${_osmand_obf_map_objects_source}")
+
+    set(_osmand_map_object_load_zoom_anchor
+        "owner->environment,\n            request.zoom,\n            &tileBBox31,")
+    set(_osmand_map_object_load_zoom_replacement
+        "owner->environment,\n            detailedZoom,\n            &tileBBox31,")
+    string(FIND "${_osmand_obf_map_objects_source}" "${_osmand_map_object_load_zoom_anchor}" _osmand_map_object_load_zoom_index)
+    if(_osmand_map_object_load_zoom_index EQUAL -1)
+        message(FATAL_ERROR "Could not locate the expected OBF map-object loading zoom arguments.")
+    endif()
+    string(REPLACE "${_osmand_map_object_load_zoom_anchor}" "${_osmand_map_object_load_zoom_replacement}"
+        _osmand_obf_map_objects_source "${_osmand_obf_map_objects_source}")
+
+    file(WRITE "${OSMAND_OBF_MAP_OBJECTS_PROVIDER_SOURCE}" "${_osmand_obf_map_objects_source}")
+else()
+    string(FIND "${_osmand_obf_map_objects_source}" "const auto detailedZoom = request.detailedZoom" _osmand_detail_zoom_declaration_index)
+    if(_osmand_detail_zoom_declaration_index EQUAL -1)
+        message(FATAL_ERROR "The OsmAnd OBF detailedZoom patch marker exists but its implementation is missing.")
+    endif()
+endif()
+
 # The SDK must provide AddressIndex attribute support; do not patch the
 # AddressIndex reader or StreetGroup header during a LumaScope configure/build.
 set(OSMAND_STREET_GROUP_HEADER "${OSMAND_VENDOR_ROOT}/core/include/OsmAndCore/Data/StreetGroup.h")
