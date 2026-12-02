@@ -381,8 +381,13 @@ class OsmAndAtlasWorker {
   }
 
   async cancelPending(): Promise<void> {
-    // Invalidate queued requests while allowing the current frame to finish.
+    // Invalidate queued requests and stop an obsolete native frame. The helper
+    // protocol is request/response only, so an active render cannot be cancelled
+    // in place; leaving it alive can block the single worker until its 30s timeout.
     this.renderGeneration++;
+    if (this.activeRequestId !== null) {
+      await this.shutdown('cancel-pending');
+    }
   }
 
   async abort(): Promise<void> {
