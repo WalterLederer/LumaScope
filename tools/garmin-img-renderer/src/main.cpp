@@ -71,7 +71,7 @@ public:
             if (duplicate) continue;
             auto map = std::make_unique<IMGMap>(path, false);
             if (!map->isValid()) return makeError(QStringLiteral("open"), requestId, QStringLiteral("GPXSee could not open '%1': %2").arg(path, map->errorString()));
-            map->load(Projection(), Projection(PCS::pcs(3857)), 1.0, false, false, -1, 0);
+            map->load(Projection(), Projection(PCS::pcs(3857)), displayDensity_, false, false, -1, 0);
             const RectC bounds = map->llBounds();
             if (!bounds.isValid()) return makeError(QStringLiteral("open"), requestId, QStringLiteral("GPXSee returned invalid geographic bounds for: %1").arg(path));
             normalizedPaths.append(path); nextMaps.push_back(OpenMap{path, std::move(map), bounds});
@@ -97,6 +97,13 @@ public:
                 return makeError(QStringLiteral("render"), requestId, QStringLiteral("Display density must be a finite number."));
             displayDensity = std::clamp(densityValue.toDouble(), 1.0, 3.0);
         }
+        if (std::abs(displayDensity - displayDensity_) > 0.001) {
+            for (auto& entry : maps_) {
+                entry.map->unload();
+                entry.map->load(Projection(), Projection(PCS::pcs(3857)), displayDensity, false, false, -1, 0);
+            }
+            displayDensity_ = displayDensity;
+        }
         if (z < 0 || z > 22) return makeError(QStringLiteral("render"), requestId, QStringLiteral("Tile zoom is outside the supported range 0–22."));
         const double tileCount = std::ldexp(1.0, z);
         if (x < 0 || y < 0 || x >= tileCount || y >= tileCount) return makeError(QStringLiteral("render"), requestId, QStringLiteral("Tile x/y coordinates are outside the selected zoom."));
@@ -105,14 +112,12 @@ public:
         const double latTop = std::min(kMaxMercatorLatitude, tileLatitude(y, tileCount));
         const double latBottom = std::max(-kMaxMercatorLatitude, tileLatitude(y + 1, tileCount));
         const RectC tileBounds(Coordinates(lonLeft, latTop), Coordinates(lonRight, latBottom));
-        const int renderSize = qMax(tileSize, qRound(tileSize * displayDensity));
-        QImage tile(renderSize, renderSize, QImage::Format_ARGB32_Premultiplied);
-        tile.setDevicePixelRatio(static_cast<qreal>(renderSize) / tileSize);
+        QImage tile(tileSize, tileSize, QImage::Format_ARGB32_Premultiplied);
         tile.fill(Qt::transparent);
         QPainter painter(&tile); painter.setRenderHint(QPainter::Antialiasing); painter.setRenderHint(QPainter::TextAntialiasing);
         int coveringMapCount = 0;
-        // Keep the geographic extent and GPXSee's integer zoom unchanged.
-        // Device-pixel-ratio supersampling renders the same tile at higher resolution.
+        // Display density is passed to GPXSee's IMG style as its device-pixel ratio.
+        // This scales map labels/symbol styling while preserving the tile dimensions and map extent.
         const int imgZoom = z + (tileSize == 1024 ? 10 : 8);
         for (auto& entry : maps_) {
             if (!entry.bounds.intersects(tileBounds)) continue;
@@ -125,12 +130,8 @@ public:
             entry.map->draw(&painter, mapRect, Map::Block); painter.restore(); ++coveringMapCount;
         }
         painter.end();
-        QImage outputTile = renderSize == tileSize
-            ? tile
-            : tile.scaled(tileSize, tileSize, Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
-        outputTile.setDevicePixelRatio(1.0);
         QByteArray png; QBuffer buffer(&png);
-        if (!buffer.open(QIODevice::WriteOnly) || !outputTile.save(&buffer, "PNG")) return makeError(QStringLiteral("render"), requestId, QStringLiteral("Could not encode the Garmin IMG tile as PNG."));
+        if (!buffer.open(QIODevice::WriteOnly) || !tile.save(&buffer, "PNG")) return makeError(QStringLiteral("render"), requestId, QStringLiteral("Could not encode the Garmin IMG tile as PNG."));
         auto response = makeResponse(QStringLiteral("ok"), QStringLiteral("render"), requestId);
         response.insert(QStringLiteral("z"), z); response.insert(QStringLiteral("x"), x); response.insert(QStringLiteral("y"), y);
         response.insert(QStringLiteral("width"), tileSize); response.insert(QStringLiteral("height"), tileSize); response.insert(QStringLiteral("tile_size"), tileSize);
@@ -139,7 +140,9 @@ public:
     }
     QJsonObject close(const QJsonValue& requestId) { maps_.clear(); auto r = makeResponse(QStringLiteral("ok"), QStringLiteral("close"), requestId); r.insert(QStringLiteral("opened"), false); r.insert(QStringLiteral("map_count"), 0); return r; }
     QJsonObject status(const QJsonValue& requestId) const { auto r = makeResponse(QStringLiteral("ok"), QStringLiteral("status"), requestId); r.insert(QStringLiteral("opened"), !maps_.empty()); r.insert(QStringLiteral("map_count"), static_cast<int>(maps_.size())); return r; }
-private: std::vector<OpenMap> maps_;
+private:
+    std::vector<OpenMap> maps_;
+    double displayDensity_ = 1.0;
 };
 }
 
