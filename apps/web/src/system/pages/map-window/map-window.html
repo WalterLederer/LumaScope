@@ -895,7 +895,7 @@
           <button type="button" class="map-toolbar-button" (click)="resetDisplayDensity()" [disabled]="mapSource() !== 'osmand-atlas' && mapSource() !== 'osmand-atlas-large' && mapSource() !== 'mapsforge' && mapSource() !== 'mapsforge-large'" title="Reset to Windows display scaling">Windows</button>
         </div>
         <ui-slider id="map-display-density" class="opacity-slider" [min]="1" [max]="3" [step]="0.05"
-          [value]="displayDensityFactor()"
+          [value]="displayDensityFactor()" [color]="themeService.sliderColor()"
           (valueChange)="previewDisplayDensity($event)"
           (valueCommit)="changeDisplayDensity($event)"
           [isDisabled]="mapSource() !== 'osmand-atlas' && mapSource() !== 'osmand-atlas-large' && mapSource() !== 'mapsforge' && mapSource() !== 'mapsforge-large'"
@@ -909,7 +909,7 @@
             <button type="button" class="map-toolbar-button" (click)="resetAtlasDetailZoom()" [disabled]="atlasDetailZoom() === 0" title="Reset detail zoom">Reset</button>
           </div>
           <ui-slider id="map-detail-zoom" class="opacity-slider" [min]="-0.5" [max]="1" [step]="0.5"
-            [value]="atlasDetailZoom()" title="Changes vector-map detail without changing map scale or symbol size"
+            [value]="atlasDetailZoom()" [color]="themeService.sliderColor()" title="Changes vector-map detail without changing map scale or symbol size"
             (valueChange)="previewAtlasDetailZoom($event)"
             (valueCommit)="changeAtlasDetailZoom($event)"
             aria-label="OsmAnd Atlas detail zoom" />
