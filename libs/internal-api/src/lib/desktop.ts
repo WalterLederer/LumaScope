@@ -21,6 +21,10 @@ export interface ProcessMemoryEntry {
   name: string;
   pid: number;
   kind: 'main' | 'app' | 'helper';
+  processType: string | null;
+  serviceName: string | null;
+  webContentsId: number | null;
+  windowLabel: string | null;
   workingSetBytes: number;
   privateBytes: number | null;
 }
