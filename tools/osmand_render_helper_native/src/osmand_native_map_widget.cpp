@@ -8,7 +8,6 @@
 #include <cstdint>
 #include <cmath>
 #include <memory>
-#include <atomic>
 #include <iostream>
 
 #include <QDir>
@@ -62,15 +61,16 @@ class DetailZoomMapRasterLayerProvider final : public OsmAnd::MapRasterLayerProv
 {
 public:
     explicit DetailZoomMapRasterLayerProvider(
-        const std::shared_ptr<OsmAnd::MapPrimitivesProvider>& primitivesProvider)
+        const std::shared_ptr<OsmAnd::MapPrimitivesProvider>& primitivesProvider,
+        int detailZoomOffset = 0)
         : OsmAnd::MapRasterLayerProvider_Software(primitivesProvider, true, true, false)
+        , _detailZoomOffset(std::clamp(detailZoomOffset, -2, 2))
     {
     }
 
-    bool setDetailZoomOffset(int offset)
+    int detailZoomOffset() const
     {
-        const auto clampedOffset = std::clamp(offset, -2, 2);
-        return _detailZoomOffset.exchange(clampedOffset, std::memory_order_relaxed) != clampedOffset;
+        return _detailZoomOffset;
     }
 
     bool obtainData(
@@ -82,7 +82,7 @@ public:
         if (detailedRequest.zoom != OsmAnd::InvalidZoomLevel)
         {
             const auto requestedDetailZoom = static_cast<int>(detailedRequest.zoom)
-                + _detailZoomOffset.load(std::memory_order_relaxed);
+                + _detailZoomOffset;
             const auto clampedDetailZoom = std::clamp(
                 requestedDetailZoom,
                 static_cast<int>(OsmAnd::ZoomLevel::MinZoomLevel),
@@ -95,7 +95,7 @@ public:
     }
 
 private:
-    std::atomic<int> _detailZoomOffset{0};
+    const int _detailZoomOffset;
 };
 
 namespace
@@ -303,19 +303,24 @@ void OsmAndNativeMapWidget::setDetailZoom(double detailZoom)
 {
     const auto clampedDetailZoom = std::clamp(detailZoom, -0.25, 1.0);
     const auto detailZoomOffset = static_cast<int>(std::lround(clampedDetailZoom * 2.0));
-    const auto changed = _mapRasterLayerProvider
-        && _mapRasterLayerProvider->setDetailZoomOffset(detailZoomOffset);
-    if (!changed)
+    if (_mapRasterLayerProvider
+        && _mapRasterLayerProvider->detailZoomOffset() == detailZoomOffset)
         return;
 
     std::cerr << "[OsmAnd Atlas][detail-zoom] requested="
               << (1.0 + clampedDetailZoom) * 100.0
               << "% dataZoomOffset=" << detailZoomOffset << std::endl;
 
-    // Rebind only the raster layer so OsmAndCore discards its existing tile
-    // resources and requests them again with the new detailedZoom value.
-    if (_mapRenderer && !_configuration.labelsOnly)
-        _mapRenderer->setMapLayerProvider(0, _mapRasterLayerProvider, true);
+    // Replace only the raster provider. The renderer then drops its old tile
+    // resource collection and requests tiles with the new detailedZoom value;
+    // the shared OBF and symbol providers remain alive.
+    if (_mapPrimitivesProvider)
+    {
+        _mapRasterLayerProvider = std::make_shared<DetailZoomMapRasterLayerProvider>(
+            _mapPrimitivesProvider, detailZoomOffset);
+        if (_mapRenderer && !_configuration.labelsOnly)
+            _mapRenderer->setMapLayerProvider(0, _mapRasterLayerProvider, true);
+    }
     requestFullUpdate();
 }
 
