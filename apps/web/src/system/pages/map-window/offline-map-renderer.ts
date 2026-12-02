@@ -316,6 +316,9 @@ export function registerOsmAndAtlasTileProtocol(desktop: Desktop, getDisplayScal
     try {
       const displayScale = osmAndAtlasDisplayScaleProvider?.() ?? window.devicePixelRatio ?? 1;
       const detailZoom = osmAndAtlasDetailZoomProvider?.() ?? 0;
+      console.info('[AtlasDetailZoom][protocol-256]', {
+        zoom, column, row, detailZoom, percent: Math.round((1 + detailZoom) * 100)
+      });
       // The Atlas source uses native 256px tiles.
       // Render the exact 256px XYZ cell at its requested zoom.
       let tile: Awaited<ReturnType<Desktop['OsmAndAtlas']['renderTile']>>;
@@ -422,6 +425,9 @@ export function registerOsmAndAtlasLargeTileProtocol(desktop: Desktop, getDispla
     try {
       const displayScale = osmAndAtlasDisplayScaleProvider?.() ?? window.devicePixelRatio ?? 1;
       const detailZoom = osmAndAtlasDetailZoomProvider?.() ?? 0;
+      console.info('[AtlasDetailZoom][protocol-1024]', {
+        zoom, column, row, detailZoom, percent: Math.round((1 + detailZoom) * 100)
+      });
       // The Atlas source uses native 1024px tiles.
       // The 1024px image covers the geographic extent of 16 standard 256px cells.
       let tile: Awaited<ReturnType<Desktop['OsmAndAtlas']['renderLargeTile']>>;
