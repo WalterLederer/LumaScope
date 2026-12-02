@@ -4,19 +4,20 @@ import { basename, dirname, extname, join, resolve } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { IpcHandler } from '../app/decorators/ipc-handler';
 import { getOfflineFileEntries, readAppSettings, updateAppSettingsSection } from '../settings/app-settings';
-export interface OfflineMapStatus { obfMetadataAvailable?:boolean; obfSectionCount?:number; obfSections?:Array<{name:string;minZoom:number;maxZoom:number}>; obfIsBasemap?:boolean; obfMetadataError?:string; type?:'mbtiles'|'obf'|'mapsforge'; updateMatched?:boolean; id:string; available:boolean; enabled:boolean; filePath:string; fileName:string; fileSize:number; lastModified:number; name:string; format:string; minZoom:number; maxZoom:number; bounds:string|null; error:string|null; schema?:'shortbread'|'openmaptiles'; vectorLayers?:string[]; updateAvailable?:boolean|null; updateChecked?:boolean; updateDate?:string|null; updateSource?:string|null; }
+export interface OfflineMapStatus { obfMetadataAvailable?:boolean; obfSectionCount?:number; obfSections?:Array<{name:string;minZoom:number;maxZoom:number}>; obfIsBasemap?:boolean; obfMetadataError?:string; type?:'mbtiles'|'obf'|'mapsforge'|'garmin-img'; updateMatched?:boolean; id:string; available:boolean; enabled:boolean; filePath:string; fileName:string; fileSize:number; lastModified:number; name:string; format:string; minZoom:number; maxZoom:number; bounds:string|null; error:string|null; schema?:'shortbread'|'openmaptiles'; vectorLayers?:string[]; updateAvailable?:boolean|null; updateChecked?:boolean; updateDate?:string|null; updateSource?:string|null; }
 export interface OfflineMapCatalogueFile { fileName:string; fileType:'obf'|'mbtiles'|'mapsforge'; dateMs:number|null; source:string; url:string; matched:boolean; }
 export interface OfflineMapUpdateCheckResult { maps:OfflineMapStatus[]; checkedAt:string; filesFound:number; matchedMaps:number; unmatchedMaps:number; catalogueFiles:OfflineMapCatalogueFile[]; sourceErrors:string[]; }
 interface RemoteMapFile { fileName:string; dateMs:number|null; source:string; fileType:'obf'|'mbtiles'|'mapsforge'; url:string; }
 export interface OfflineMapImportResult { maps:OfflineMapStatus[]; errors:string[]; }
 export interface ResourcePackageEntry { type:'valhalla'|'osmand-resources'|'mapsforge-theme'; fileName:string; path:string; sourcePath:string; fileSize:number; }
-export interface ResourcePackageScanResult { rootPath:string; obfFiles:string[]; mbtilesFiles:string[]; mapsforgeFiles:string[]; hillshadeFiles:string[]; valhallaConfigs:string[]; osmAndResourcesPath:string|null; mapsforgeThemeFolder:string|null; resourceEntries:ResourcePackageEntry[]; errors:string[]; }
+export interface ResourcePackageScanResult { rootPath:string; obfFiles:string[]; mbtilesFiles:string[]; mapsforgeFiles:string[]; garminImgFiles:string[]; hillshadeFiles:string[]; valhallaConfigs:string[]; osmAndResourcesPath:string|null; mapsforgeThemeFolder:string|null; resourceEntries:ResourcePackageEntry[]; errors:string[]; }
 interface OpenOfflineMap { database:DatabaseSync; tileStatement:ReturnType<DatabaseSync['prepare']>; status:OfflineMapStatus; bounds:[number,number,number,number]; area:number; }
 const EMPTY_STATUS:OfflineMapStatus={id:'',available:false,enabled:false,filePath:'',fileName:'',fileSize:0,lastModified:0,name:'',format:'',minZoom:0,maxZoom:0,bounds:null,error:null};
 export class OfflineMapManager {
  private readonly opened=new Map<string,OpenOfflineMap>();
  private readonly obfFiles=new Map<string,OfflineMapStatus>();
  private readonly mapsforgeFiles=new Map<string,OfflineMapStatus>();
+ private readonly garminImgFiles=new Map<string,OfflineMapStatus>();
  private activeId:string|null=null;
  private readonly enabledByPath=new Map<string,boolean>();
  private tileDiagnosticsCount=0;
@@ -49,6 +50,7 @@ export class OfflineMapManager {
   }
   for(const path of this.obfFiles.keys())if(!wanted.has(path.toLocaleLowerCase())){this.obfFiles.delete(path);changed=true;}
   for(const path of this.mapsforgeFiles.keys())if(!wanted.has(path.toLocaleLowerCase())){this.mapsforgeFiles.delete(path);changed=true;}
+  for(const path of this.garminImgFiles.keys())if(!wanted.has(path.toLocaleLowerCase())){this.garminImgFiles.delete(path);changed=true;}
   const result=await this.importFilePaths(normalizedPaths);
   if(!normalizedPaths.length&&changed)await this.persistMaps();
   return result;
@@ -58,7 +60,7 @@ export class OfflineMapManager {
   if(typeof rootPath!=='string'||!rootPath.trim())throw new Error('Select the extracted resource-package folder.');
   const root=resolve(rootPath.trim());
   if(!existsSync(root)||!statSync(root).isDirectory())throw new Error('Resource-package folder not found: '+root);
-  const result:ResourcePackageScanResult={rootPath:root,obfFiles:[],mbtilesFiles:[],mapsforgeFiles:[],hillshadeFiles:[],valhallaConfigs:[],osmAndResourcesPath:null,mapsforgeThemeFolder:null,resourceEntries:[],errors:[]};
+  const result:ResourcePackageScanResult={rootPath:root,obfFiles:[],mbtilesFiles:[],mapsforgeFiles:[],garminImgFiles:[],hillshadeFiles:[],valhallaConfigs:[],osmAndResourcesPath:null,mapsforgeThemeFolder:null,resourceEntries:[],errors:[]};
   const seen=new Set<string>();
   const directorySizes=new Map<string,number>();
   const mapsforgeThemeFolders=new Map<string,string>();
@@ -104,6 +106,7 @@ export class OfflineMapManager {
     if(ext==='.mbtiles')add(result.mbtilesFiles,path);
     if(ext==='.obf'&&segments.includes('osmand')&&segments.includes('files'))add(result.obfFiles,path);
     if(ext==='.map'&&segments.includes('mapsforge'))add(result.mapsforgeFiles,path);
+    if(ext==='.img'&&segments.includes('garmin'))add(result.garminImgFiles,path);
     if(['.sqlitedb','.sqlite','.db'].includes(ext)&&segments.includes('osmand')&&segments.includes('tiles'))add(result.hillshadeFiles,path);
     if(ext==='.json'&&segments.includes('openstreetmap')){
      try{const parsed=JSON.parse(readFileSync(path,'utf8')) as Record<string,unknown>;if(parsed&&typeof parsed==='object'&&'mjolnir' in parsed)add(result.valhallaConfigs,path);}catch{/* Ignore unrelated or invalid JSON files. */}
@@ -111,7 +114,7 @@ export class OfflineMapManager {
    }
   };
   walk(root);
-  for(const key of ['obfFiles','mbtilesFiles','mapsforgeFiles','hillshadeFiles','valhallaConfigs'] as const)result[key].sort((a,b)=>a.localeCompare(b,undefined,{numeric:true,sensitivity:'base'}));
+  for(const key of ['obfFiles','mbtilesFiles','mapsforgeFiles','garminImgFiles','hillshadeFiles','valhallaConfigs'] as const)result[key].sort((a,b)=>a.localeCompare(b,undefined,{numeric:true,sensitivity:'base'}));
 
   const directorySize=(folder:string):number=>directorySizes.get(resolve(folder).toLocaleLowerCase())??(resolve(folder).toLocaleLowerCase()===resolve(dirname(root)).toLocaleLowerCase()?directorySizes.get(resolve(root).toLocaleLowerCase())??0:0);
   const seenResourceEntries=new Set<string>();
@@ -161,10 +164,11 @@ export class OfflineMapManager {
   for(const item of this.opened.values())item.status=refresh(item.status);
   for(const [path,status] of this.obfFiles)this.obfFiles.set(path,refresh(status));
   for(const [path,status] of this.mapsforgeFiles)this.mapsforgeFiles.set(path,refresh(status));
+  for(const [path,status] of this.garminImgFiles)this.garminImgFiles.set(path,refresh(status));
   return this.getMaps();
  };
  @IpcHandler({name:'OfflineMap.getMaps'})
- readonly getMaps=async(_event?:IpcMainInvokeEvent):Promise<OfflineMapStatus[]>=>[...this.opened.values()].map(item=>({...item.status})).concat([...this.obfFiles.values()].map(item=>({...item})),[...this.mapsforgeFiles.values()].map(item=>({...item})));
+ readonly getMaps=async(_event?:IpcMainInvokeEvent):Promise<OfflineMapStatus[]>=>[...this.opened.values()].map(item=>({...item.status})).concat([...this.obfFiles.values()].map(item=>({...item})),[...this.mapsforgeFiles.values()].map(item=>({...item})),[...this.garminImgFiles.values()].map(item=>({...item})));
  @IpcHandler({name:'OfflineMap.checkForUpdates'})
  readonly checkForUpdates=async(_event?:IpcMainInvokeEvent):Promise<OfflineMapUpdateCheckResult>=>{
   const offlineSettings=(readAppSettings().offline??{}) as Record<string,unknown>;
@@ -281,8 +285,9 @@ export class OfflineMapManager {
   updates:Array<{id:string;enabled:boolean}>
  ):Promise<OfflineMapStatus[]>{
   for(const {id,enabled} of updates){
-   const item=this.opened.get(id);const obf=this.obfFiles.get(id);const mapsforge=this.mapsforgeFiles.get(id);
+   const item=this.opened.get(id);const obf=this.obfFiles.get(id);const mapsforge=this.mapsforgeFiles.get(id);const garmin=this.garminImgFiles.get(id);
    if(mapsforge){mapsforge.enabled=enabled;this.enabledByPath.set(id,enabled);}
+   if(garmin){garmin.enabled=enabled;this.enabledByPath.set(id,enabled);}
    if(obf){obf.enabled=enabled;this.enabledByPath.set(id,enabled);}
    if(item){item.status.enabled=enabled;this.enabledByPath.set(id,enabled);if(!enabled&&this.activeId===id)this.activeId=null;}
   }
@@ -295,13 +300,14 @@ export class OfflineMapManager {
   for(const [id,item] of this.opened){item.status.enabled=enabled;this.enabledByPath.set(id,enabled);}
   for(const [id,item] of this.obfFiles){item.enabled=enabled;this.enabledByPath.set(id,enabled);}
   for(const [id,item] of this.mapsforgeFiles){item.enabled=enabled;this.enabledByPath.set(id,enabled);}
+  for(const [id,item] of this.garminImgFiles){item.enabled=enabled;this.enabledByPath.set(id,enabled);}
   if(!enabled)this.activeId=null;
   await this.persistMaps();
   return this.getMaps();
  };
  @IpcHandler({name:'OfflineMap.removeFile'})
  readonly removeFile=async(_event:IpcMainInvokeEvent,id:string):Promise<OfflineMapStatus[]>=>{
-  const obf=this.obfFiles.get(id);if(obf)this.obfFiles.delete(id);const mapsforge=this.mapsforgeFiles.get(id);if(mapsforge)this.mapsforgeFiles.delete(id); const item=this.opened.get(id); if(item){item.database.close();this.opened.delete(id);if(this.activeId===id)this.activeId=null;} if(obf||mapsforge||item)await this.persistMaps(); return this.getMaps();
+  const obf=this.obfFiles.get(id);if(obf)this.obfFiles.delete(id);const mapsforge=this.mapsforgeFiles.get(id);if(mapsforge)this.mapsforgeFiles.delete(id);const garmin=this.garminImgFiles.get(id);if(garmin)this.garminImgFiles.delete(id); const item=this.opened.get(id); if(item){item.database.close();this.opened.delete(id);if(this.activeId===id)this.activeId=null;} if(obf||mapsforge||garmin||item)await this.persistMaps(); return this.getMaps();
  };
  @IpcHandler({name:'OfflineMap.getStatus'})
  readonly getStatus=async(_event?:IpcMainInvokeEvent):Promise<OfflineMapStatus>=>{const item=this.activeId?this.opened.get(this.activeId):null;return item?{...item.status}:{...EMPTY_STATUS};};
@@ -338,7 +344,7 @@ export class OfflineMapManager {
    }
    if(typeof offlineSettings.lastDirectory==='string'&&existsSync(offlineSettings.lastDirectory))this.lastDirectory=offlineSettings.lastDirectory;
    const configuredEntries=getOfflineFileEntries(sourceSettings);
-   const mapEntries=configuredEntries.filter(entry=>['mbtiles','obf','mapsforge-map'].includes(entry.type));
+   const mapEntries=configuredEntries.filter(entry=>['mbtiles','obf','mapsforge-map','garmin-img'].includes(entry.type));
    const retainedEntries:typeof configuredEntries=[];
    let removedMissingPaths=false;
    for(const entry of mapEntries){
@@ -349,10 +355,11 @@ export class OfflineMapManager {
      if(entry.type==='obf'||extname(path).toLowerCase()==='.obf')this.openObfFile(path);
      else if(entry.type==='mbtiles'||extname(path).toLowerCase()==='.mbtiles')this.openFile(path);
      else if(entry.type==='mapsforge-map'||extname(path).toLowerCase()==='.map')this.openMapsforgeFile(path);
+     else if(entry.type==='garmin-img'||extname(path).toLowerCase()==='.img')this.openGarminImgFile(path);
      retainedEntries.push(entry);
     }catch(error){console.warn('[OfflineMap] Could not restore offline map:',path,error);}
    }
-   const allEntries=configuredEntries.filter(entry=>!['mbtiles','obf','mapsforge-map'].includes(entry.type)).concat(retainedEntries);
+   const allEntries=configuredEntries.filter(entry=>!['mbtiles','obf','mapsforge-map','garmin-img'].includes(entry.type)).concat(retainedEntries);
    const hasTypedEntries=Array.isArray(offlineSettings.paths)
     && offlineSettings.paths.every((entry:unknown)=>!!entry&&typeof entry==='object'
       && typeof (entry as {path?:unknown}).path==='string'
@@ -369,14 +376,14 @@ export class OfflineMapManager {
   const errors:string[]=[];
   const uniquePaths=[...new Set(paths.filter(path=>typeof path==='string'&&path.trim()).map(path=>path.trim()))];
   for(const filePath of uniquePaths){
-   try{const ext=extname(filePath).toLowerCase();if(ext==='.obf')this.openObfFile(filePath);else if(ext==='.map')this.openMapsforgeFile(filePath);else if(ext==='.mbtiles')this.openFile(filePath);else errors.push(filePath+': unsupported offline map file type');}
+   try{const ext=extname(filePath).toLowerCase();if(ext==='.obf')this.openObfFile(filePath);else if(ext==='.map')this.openMapsforgeFile(filePath);else if(ext==='.mbtiles')this.openFile(filePath);else if(ext==='.img')this.openGarminImgFile(filePath);else errors.push(filePath+': unsupported offline map file type');}
    catch(error){errors.push(filePath+': '+(error instanceof Error?error.message:String(error)));}
   }
   if(uniquePaths.length){this.lastDirectory=dirname(resolve(uniquePaths[0]));await this.persistMaps();}
   if(errors.length)console.error('[OfflineMap] Some offline maps could not be added:',errors);
   return {maps:await this.getMaps(),errors};
  }
- private persistMaps():Promise<void>{const entries=new Map<string,{path:string;enabled:boolean;type:'mbtiles'|'obf'|'mapsforge-map';size:number}>();for(const [path,item] of this.opened)entries.set(path,{path,enabled:item.status.enabled,type:'mbtiles',size:item.status.fileSize});for(const [path,item] of this.obfFiles)entries.set(path,{path,enabled:item.enabled,type:'obf',size:item.fileSize});for(const [path,item] of this.mapsforgeFiles)entries.set(path,{path,enabled:item.enabled,type:'mapsforge-map',size:item.fileSize});const paths=[...entries.values()];return updateAppSettingsSection('offline',{paths,lastDirectory:this.lastDirectory}).catch(error=>{console.error('[OfflineMap] Could not save map settings:',error);throw error;});}
+ private persistMaps():Promise<void>{const entries=new Map<string,{path:string;enabled:boolean;type:'mbtiles'|'obf'|'mapsforge-map'|'garmin-img';size:number}>();for(const [path,item] of this.opened)entries.set(path,{path,enabled:item.status.enabled,type:'mbtiles',size:item.status.fileSize});for(const [path,item] of this.obfFiles)entries.set(path,{path,enabled:item.enabled,type:'obf',size:item.fileSize});for(const [path,item] of this.mapsforgeFiles)entries.set(path,{path,enabled:item.enabled,type:'mapsforge-map',size:item.fileSize});for(const [path,item] of this.garminImgFiles)entries.set(path,{path,enabled:item.enabled,type:'garmin-img',size:item.fileSize});const paths=[...entries.values()];return updateAppSettingsSection('offline',{paths,lastDirectory:this.lastDirectory}).catch(error=>{console.error('[OfflineMap] Could not save map settings:',error);throw error;});}
  private openMapsforgeFile(filePath:string):void{
   const absolutePath=resolve(filePath);
   if(extname(absolutePath).toLowerCase()!=='.map')throw new Error('The selected file must have the .map extension.');
@@ -386,6 +393,16 @@ export class OfflineMapManager {
   if(!fileStats.isFile()||fileStats.size<=0)throw new Error('The selected Mapsforge map file is empty or invalid.');
   const fileName=basename(absolutePath);
   this.mapsforgeFiles.set(absolutePath,{type:'mapsforge',id:absolutePath,available:true,enabled:this.enabledByPath.get(absolutePath)??true,filePath:absolutePath,fileName,fileSize:fileStats.size,lastModified:fileStats.mtimeMs,name:fileName.replace(/\\.map$/i,''),format:'Mapsforge',minZoom:0,maxZoom:22,bounds:null,error:null});
+ }
+ private openGarminImgFile(filePath:string):void{
+  const absolutePath=resolve(filePath);
+  if(extname(absolutePath).toLowerCase()!=='.img')throw new Error('The selected Garmin map file must have the .img extension.');
+  if(!existsSync(absolutePath))throw new Error('The selected Garmin IMG file does not exist.');
+  if(this.garminImgFiles.has(absolutePath))return;
+  const fileStats=statSync(absolutePath);
+  if(!fileStats.isFile()||fileStats.size<=0)throw new Error('The selected Garmin IMG file is empty or invalid.');
+  const fileName=basename(absolutePath);
+  this.garminImgFiles.set(absolutePath,{type:'garmin-img',id:absolutePath,available:true,enabled:this.enabledByPath.get(absolutePath)??true,filePath:absolutePath,fileName,fileSize:fileStats.size,lastModified:fileStats.mtimeMs,name:fileName.replace(/\\.img$/i,''),format:'Garmin IMG',minZoom:0,maxZoom:0,bounds:null,error:null});
  }
  private openObfFile(filePath:string):void{
   const absolutePath=resolve(filePath);if(extname(absolutePath).toLowerCase()!=='.obf')throw new Error('The selected file must have the .obf extension.');

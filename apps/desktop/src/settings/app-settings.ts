@@ -171,7 +171,7 @@ const backupUserAppSettings = async (): Promise<void> => {
 
 
 export type OfflineFileType =
-  | 'mbtiles' | 'obf' | 'mapsforge-map' | 'hillshade'
+  | 'mbtiles' | 'obf' | 'mapsforge-map' | 'garmin-img' | 'hillshade'
   | 'valhalla-config' | 'osmand-resources' | 'mapsforge-theme-folder' | 'mapsforge-theme';
 
 export interface OfflineFileConfigEntry {
@@ -188,6 +188,7 @@ const inferOfflineFileType = (path: string): OfflineFileType | null => {
   if (extension === '.mbtiles') return 'mbtiles';
   if (extension === '.obf') return 'obf';
   if (extension === '.map') return 'mapsforge-map';
+  if (extension === '.img') return 'garmin-img';
   if (['.sqlitedb', '.sqlite', '.db'].includes(extension)) return 'hillshade';
   if (extension === '.json' && /valhalla/i.test(path)) return 'valhalla-config';
   if (extension === '.xml') return 'mapsforge-theme';
@@ -231,7 +232,7 @@ const normalizeOfflineFileEntries = (settings: AppSettings): OfflineFileConfigEn
     if (!isPlainObject(raw) || typeof raw['path'] !== 'string' || !raw['path'].trim()) return;
     const path = raw['path'].trim();
     const type = (typeof raw['type'] === 'string' ? raw['type'] : fallbackType ?? inferOfflineFileType(path)) as OfflineFileType | null;
-    if (!type || !['mbtiles','obf','mapsforge-map','hillshade','valhalla-config','osmand-resources','mapsforge-theme-folder','mapsforge-theme'].includes(type)) return;
+    if (!type || !['mbtiles','obf','mapsforge-map','garmin-img','hillshade','valhalla-config','osmand-resources','mapsforge-theme-folder','mapsforge-theme'].includes(type)) return;
     const sourcePath = typeof raw['sourcePath'] === 'string' ? raw['sourcePath'] : undefined;
     const name = typeof raw['name'] === 'string' ? raw['name'] : undefined;
     const key = type + '|' + resolve(path).toLocaleLowerCase() + '|' + (sourcePath ? resolve(sourcePath).toLocaleLowerCase() : name ?? '');

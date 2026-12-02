@@ -36,7 +36,7 @@ interface ObfBoundsPreview {
 }
 
 type RouteProfile = 'driving-car' | 'cycling-regular' | 'foot-walking';
-type OfflineMapListFilter = 'all' | 'mbtiles' | 'obf' | 'map' | 'hillshade' | 'valhalla' | 'osmandResources' | 'mapsforgeTheme' | 'inUse' | 'active' | 'inactive' | 'missing' | 'updates' | 'current' | 'noMatch';
+type OfflineMapListFilter = 'all' | 'mbtiles' | 'obf' | 'map' | 'garminImg' | 'hillshade' | 'valhalla' | 'osmandResources' | 'mapsforgeTheme' | 'inUse' | 'active' | 'inactive' | 'missing' | 'updates' | 'current' | 'noMatch';
 type RouteProviderId = 'openrouteservice' | 'offline-valhalla';
 interface RouteCalculationRequest {
   points: Array<Pick<RouteWaypoint, 'latitude' | 'longitude'>>;
@@ -107,10 +107,11 @@ export class MapWindow implements OnInit, OnDestroy {
     mbtiles: 'MBTiles (.mbtiles)',
     obf: 'OsmAnd (.obf)',
     mapsforge: 'MapsForge (.map)',
+    garminImg: 'Garmin IMG (.img)',
     hillshade: 'Hillshade (.sqlitedb)'
   } as const;
   protected readonly offlineMapTypeLabel = (type?: string): string =>
-    this.offlineMapTypeLabels[type === 'obf' ? 'obf' : type === 'mapsforge' || type === 'map' ? 'mapsforge' : type === 'hillshade' ? 'hillshade' : 'mbtiles'];
+    this.offlineMapTypeLabels[type === 'obf' ? 'obf' : type === 'garmin-img' ? 'garminImg' : type === 'mapsforge' || type === 'map' ? 'mapsforge' : type === 'hillshade' ? 'hillshade' : 'mbtiles'];
 
   private readonly route = inject(ActivatedRoute);
   private readonly galleryLocations = inject(GalleryLocations);
@@ -622,9 +623,9 @@ export class MapWindow implements OnInit, OnDestroy {
     kind: BoundsMapKind; pointerId: number; startX: number; startY: number;
     startView: BoundsMapView; rect: DOMRect;
   } | null = null;
-  protected readonly offlineMapListFilter = signal<OfflineMapListFilter>(this.readEnumSetting<OfflineMapListFilter>('offlineMapListFilter', 'all', ['all', 'mbtiles', 'obf', 'map', 'hillshade', 'valhalla', 'osmandResources', 'mapsforgeTheme', 'inUse', 'active', 'inactive', 'missing', 'updates', 'current', 'noMatch']));
+  protected readonly offlineMapListFilter = signal<OfflineMapListFilter>(this.readEnumSetting<OfflineMapListFilter>('offlineMapListFilter', 'all', ['all', 'mbtiles', 'obf', 'map', 'garminImg', 'hillshade', 'valhalla', 'osmandResources', 'mapsforgeTheme', 'inUse', 'active', 'inactive', 'missing', 'updates', 'current', 'noMatch']));
   protected readonly changeOfflineMapListFilter = (value: string): void => {
-    const allowed: readonly OfflineMapListFilter[] = ['all', 'mbtiles', 'obf', 'map', 'hillshade', 'valhalla', 'osmandResources', 'mapsforgeTheme', 'inUse', 'active', 'inactive', 'missing', 'updates', 'current', 'noMatch'];
+    const allowed: readonly OfflineMapListFilter[] = ['all', 'mbtiles', 'obf', 'map', 'garminImg', 'hillshade', 'valhalla', 'osmandResources', 'mapsforgeTheme', 'inUse', 'active', 'inactive', 'missing', 'updates', 'current', 'noMatch'];
     if (!allowed.includes(value as OfflineMapListFilter)) return;
     this.offlineMapListFilter.set(value as OfflineMapListFilter);
     this.saveSetting('offlineMapListFilter', value);
@@ -687,6 +688,7 @@ export class MapWindow implements OnInit, OnDestroy {
     if (filter === 'mbtiles') return maps.filter(map => map.type === 'mbtiles' || !map.type);
     if (filter === 'obf') return maps.filter(map => map.type === 'obf');
     if (filter === 'map') return maps.filter(map => map.type === 'mapsforge');
+    if (filter === 'garminImg') return maps.filter(map => map.type === 'garmin-img');
     if (filter === 'hillshade') return [];
     if (filter === 'inUse') { const inUse = this.offlineMapStats().inUseIds; return maps.filter(map => inUse.has(map.id)); }
     if (filter === 'active') return maps.filter(map => map.enabled && map.available);
@@ -4897,7 +4899,7 @@ export class MapWindow implements OnInit, OnDestroy {
       );
 
       const normalizePath = (path: string): string => path.replace(/\\/g, '/').replace(/\/+$/, '').toLocaleLowerCase();
-      const mapPaths = [...scan.obfFiles, ...scan.mbtilesFiles, ...scan.mapsforgeFiles];
+      const mapPaths = [...scan.obfFiles, ...scan.mbtilesFiles, ...scan.mapsforgeFiles, ...scan.garminImgFiles];
       const previousMapPaths = new Set(this.offlineMaps().map(map => normalizePath(map.filePath)));
       const wantedMapPaths = new Set(mapPaths.map(normalizePath));
       const mapsRemoved = [...previousMapPaths].filter(path => !wantedMapPaths.has(path)).length;
@@ -5031,6 +5033,7 @@ export class MapWindow implements OnInit, OnDestroy {
         scan.obfFiles.length + ' OBF',
         scan.mbtilesFiles.length + ' MBTiles',
         scan.mapsforgeFiles.length + ' Mapsforge MAP',
+        scan.garminImgFiles.length + ' Garmin IMG',
         scan.hillshadeFiles.length + ' hillshade',
         scan.valhallaConfigs.length + ' Valhalla configuration(s)',
         (scan.osmAndResourcesPath ? 'OsmAnd resources folder found' : 'no OsmAnd resources folder'),
