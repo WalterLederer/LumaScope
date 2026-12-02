@@ -8,6 +8,7 @@
 #include <cstdint>
 #include <cmath>
 #include <memory>
+#include <atomic>
 #include <iostream>
 
 #include <QDir>
@@ -56,6 +57,45 @@
 #include <OsmAndCore/Map/SymbolRasterizer.h>
 #include <OsmAndCore/Map/MapStylesCollection.h>
 #include <OsmAndCore/Map/ObfMapObjectsProvider.h>
+
+class DetailZoomMapRasterLayerProvider final : public OsmAnd::MapRasterLayerProvider_Software
+{
+public:
+    explicit DetailZoomMapRasterLayerProvider(
+        const std::shared_ptr<OsmAnd::MapPrimitivesProvider>& primitivesProvider)
+        : OsmAnd::MapRasterLayerProvider_Software(primitivesProvider, true, true, false)
+    {
+    }
+
+    void setDetailZoomOffset(int offset)
+    {
+        _detailZoomOffset.store(std::clamp(offset, -2, 2), std::memory_order_relaxed);
+    }
+
+    bool obtainData(
+        const OsmAnd::IMapDataProvider::Request& request,
+        std::shared_ptr<OsmAnd::IMapDataProvider::Data>& outData,
+        std::shared_ptr<OsmAnd::Metric>* const pOutMetric = nullptr) override
+    {
+        OsmAnd::IMapTiledDataProvider::Request detailedRequest(request);
+        if (detailedRequest.zoom != OsmAnd::InvalidZoomLevel)
+        {
+            const auto requestedDetailZoom = static_cast<int>(detailedRequest.zoom)
+                + _detailZoomOffset.load(std::memory_order_relaxed);
+            const auto clampedDetailZoom = std::clamp(
+                requestedDetailZoom,
+                static_cast<int>(OsmAnd::ZoomLevel::MinZoomLevel),
+                static_cast<int>(OsmAnd::ZoomLevel::MaxZoomLevel));
+            detailedRequest.detailedZoom = static_cast<OsmAnd::ZoomLevel>(clampedDetailZoom);
+        }
+
+        return OsmAnd::MapRasterLayerProvider_Software::obtainData(
+            detailedRequest, outData, pOutMetric);
+    }
+
+private:
+    std::atomic<int> _detailZoomOffset{0};
+};
 
 namespace
 {
@@ -258,14 +298,16 @@ double OsmAndNativeMapWidget::maxZoomLevel() const
     return _maxZoomLevel;
 }
 
-void OsmAndNativeMapWidget::setVisualZoomShift(double visualZoomShift)
+void OsmAndNativeMapWidget::setDetailZoom(double detailZoom)
 {
-    const auto clampedShift = std::clamp(visualZoomShift, -0.25, 1.0);
-    if (std::abs(clampedShift - _visualZoomShift) <= 1e-6)
-        return;
+    const auto clampedDetailZoom = std::clamp(detailZoom, -0.25, 1.0);
+    const auto detailZoomOffset = static_cast<int>(std::lround(clampedDetailZoom * 2.0));
+    if (_mapRasterLayerProvider)
+        _mapRasterLayerProvider->setDetailZoomOffset(detailZoomOffset);
 
-    _visualZoomShift = clampedShift;
-    syncRendererCamera(false);
+    std::cerr << "[OsmAnd Atlas][detail-zoom] requested="
+              << (1.0 + clampedDetailZoom) * 100.0
+              << "% dataZoomOffset=" << detailZoomOffset << std::endl;
     requestFullUpdate();
 }
 
@@ -994,10 +1036,8 @@ bool OsmAndNativeMapWidget::ensureRenderer()
         kReferenceTileSize,
         std::shared_ptr<const OsmAnd::SymbolRasterizer>(),
         true);
-    _mapRasterLayerProvider = std::make_shared<OsmAnd::MapRasterLayerProvider_Software>(
-        _mapPrimitivesProvider,
-        true,
-        true);
+    _mapRasterLayerProvider = std::make_shared<DetailZoomMapRasterLayerProvider>(
+        _mapPrimitivesProvider);
     _mapRenderer = OsmAnd::createMapRenderer(OsmAnd::MapRendererClass::AtlasMapRenderer_OpenGL2plus);
     if (!_mapRenderer)
     {
@@ -1312,7 +1352,6 @@ void OsmAndNativeMapWidget::syncRendererCamera(bool forcedUpdate)
     const auto target31 = OsmAnd::Utilities::convertLatLonTo31(OsmAnd::LatLon(center.y(), center.x()));
     _mapRenderer->setTarget(target31, forcedUpdate);
     _mapRenderer->setZoom(static_cast<float>(_zoomLevel), forcedUpdate);
-    _mapRenderer->setVisualZoomShift(static_cast<float>(_visualZoomShift), forcedUpdate);
     _mapRenderer->setAzimuth(0.0f, forcedUpdate);
     _mapRenderer->setElevationAngle(kDefaultElevationAngle, forcedUpdate);
     if (forcedUpdate)
