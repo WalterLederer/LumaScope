@@ -1,0 +1,233 @@
+import { app, type IpcMainInvokeEvent } from 'electron';
+import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process';
+import { existsSync } from 'node:fs';
+import { delimiter, dirname, join } from 'node:path';
+import { IpcHandler } from '../app/decorators/ipc-handler';
+
+interface GarminImgResponse {
+  status: 'ok' | 'error';
+  command?: string;
+  message?: string;
+  request_id?: number;
+  z?: number;
+  x?: number;
+  y?: number;
+  width?: number;
+  height?: number;
+  tile_size?: number;
+  format?: 'png';
+  covering_map_count?: number;
+  png_base64?: string;
+  opened?: boolean;
+  map_paths?: string[];
+  map_count?: number;
+  [key: string]: unknown;
+}
+
+class GarminImgWorkerClient {
+  private child: ChildProcessWithoutNullStreams | null = null;
+  private stdoutBuffer = '';
+  private stderrBuffer = '';
+  private pending: Array<{ resolve: (value: GarminImgResponse) => void; reject: (error: Error) => void; timer: ReturnType<typeof setTimeout> }> = [];
+  private queue: Promise<void> = Promise.resolve();
+  private nextRequestId = 1;
+  private starting: Promise<void> | null = null;
+
+  constructor(private readonly helperPath: string, private readonly environment: NodeJS.ProcessEnv) {}
+
+  request(command: string, values: Record<string, unknown> = {}): Promise<GarminImgResponse> {
+    const requestedAt = performance.now();
+    const detail = command === 'open'
+      ? 'maps=' + String(Array.isArray(values['map_paths']) ? values['map_paths'].length : 0)
+      : command === 'render'
+        ? 'z' + String(values['z']) + '/' + String(values['x']) + '/' + String(values['y'])
+        : '';
+    const label = '[Garmin IMG][timing] ' + command + (detail ? ' (' + detail + ')' : '');
+    const result = this.queue.then(async () => {
+      const queueWaitMs = performance.now() - requestedAt;
+      const startupStartedAt = performance.now();
+      await this.ensureStarted();
+      const startupMs = performance.now() - startupStartedAt;
+      console.info(label + ' started', { queueWaitMs: Math.round(queueWaitMs), startupMs: Math.round(startupMs) });
+      const workerStartedAt = performance.now();
+      try {
+        const response = await this.sendRequest(command, values);
+        console.info(label, { queueWaitMs: Math.round(queueWaitMs), startupMs: Math.round(startupMs),
+          workerResponseMs: Math.round(performance.now() - workerStartedAt),
+          totalMs: Math.round(performance.now() - requestedAt), status: response.status });
+        return response;
+      } catch (error) {
+        console.warn(label, { queueWaitMs: Math.round(queueWaitMs), startupMs: Math.round(startupMs),
+          workerResponseMs: Math.round(performance.now() - workerStartedAt),
+          totalMs: Math.round(performance.now() - requestedAt),
+          error: error instanceof Error ? error.message : String(error) });
+        throw error;
+      }
+    });
+    this.queue = result.then(() => undefined, () => undefined);
+    return result;
+  }
+
+  async shutdown(): Promise<void> {
+    await this.queue.catch(() => undefined);
+    const child = this.child;
+    if (!child) return;
+    this.child = null;
+    if (child.exitCode !== null || child.killed) return;
+    try {
+      if (child.stdin.writable && !child.stdin.destroyed) child.stdin.write(JSON.stringify({ command: 'quit' }) + '\n');
+    } catch { /* The helper may already be closing. */ }
+    await new Promise<void>(resolve => {
+      if (child.exitCode !== null) return resolve();
+      const timer = setTimeout(resolve, 1500);
+      child.once('close', () => { clearTimeout(timer); resolve(); });
+    });
+    if (child.exitCode === null) child.kill();
+  }
+
+  private async ensureStarted(): Promise<void> {
+    if (this.child && this.child.exitCode === null && this.child.stdin.writable && !this.child.stdin.destroyed) return;
+    if (this.starting) return this.starting;
+    this.starting = (async () => {
+      if (!existsSync(this.helperPath)) throw new Error('Garmin IMG renderer helper not found: ' + this.helperPath
+        + '. Build it with npm run build:garmin-img-renderer.');
+      const child = spawn(this.helperPath, ['--worker'], {
+        stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true, cwd: dirname(this.helperPath), env: this.environment
+      });
+      this.child = child;
+      this.stdoutBuffer = '';
+      this.stderrBuffer = '';
+      child.stdout.setEncoding('utf8');
+      child.stdout.on('data', chunk => this.readStdout(String(chunk)));
+      child.stderr.setEncoding('utf8');
+      child.stderr.on('data', chunk => {
+        this.stderrBuffer += String(chunk);
+        if (this.stderrBuffer.length > 16000) this.stderrBuffer = this.stderrBuffer.slice(-16000);
+      });
+      child.stdin.on('error', error => {
+        const code = (error as NodeJS.ErrnoException).code;
+        if (code !== 'EPIPE' && code !== 'ERR_STREAM_DESTROYED') console.warn('[Garmin IMG] Worker stdin error:', error);
+      });
+      child.once('error', error => this.failPending(error));
+      child.once('close', (code, signal) => {
+        const details = this.stderrBuffer.trim();
+        this.failPending(new Error('Garmin IMG worker exited (code ' + String(code) + ', signal ' + String(signal) + ').'
+          + (details ? ' ' + details : '')));
+        if (this.child === child) this.child = null;
+      });
+      await new Promise<void>((resolve, reject) => {
+        child.once('spawn', resolve);
+        child.once('error', reject);
+      });
+    })();
+    try { await this.starting; } finally { this.starting = null; }
+  }
+
+  private readStdout(chunk: string): void {
+    this.stdoutBuffer += chunk;
+    if (this.stdoutBuffer.length > 16 * 1024 * 1024) {
+      this.failPending(new Error('Garmin IMG worker response exceeded the 16 MB line limit.'));
+      this.child?.kill();
+      this.stdoutBuffer = '';
+      return;
+    }
+    while (true) {
+      const newline = this.stdoutBuffer.indexOf('\n');
+      if (newline < 0) break;
+      const line = this.stdoutBuffer.slice(0, newline).trim();
+      this.stdoutBuffer = this.stdoutBuffer.slice(newline + 1);
+      if (!line) continue;
+      const waiter = this.pending.shift();
+      if (!waiter) { console.warn('[Garmin IMG] Ignoring unsolicited worker output:', line.slice(0, 500)); continue; }
+      clearTimeout(waiter.timer);
+      try {
+        const response = JSON.parse(line) as GarminImgResponse;
+        if (response.status === 'error') waiter.reject(new Error(String(response.message ?? 'Garmin IMG worker request failed.')));
+        else waiter.resolve(response);
+      } catch (error) {
+        waiter.reject(new Error('Invalid JSON response from Garmin IMG worker: ' + (error instanceof Error ? error.message : String(error))));
+      }
+    }
+  }
+
+  private failPending(error: Error): void {
+    while (this.pending.length) {
+      const waiter = this.pending.shift()!;
+      clearTimeout(waiter.timer);
+      waiter.reject(error);
+    }
+  }
+
+  private async sendRequest(command: string, values: Record<string, unknown>): Promise<GarminImgResponse> {
+    const child = this.child;
+    if (!child || !child.stdin.writable || child.stdin.destroyed || child.stdin.writableEnded) {
+      throw new Error('Garmin IMG worker streams are unavailable.');
+    }
+    const requestId = this.nextRequestId++;
+    const response = new Promise<GarminImgResponse>((resolve, reject) => {
+      const timeoutMs = command === 'open' ? 180000 : command === 'render' ? 45000 : 10000;
+      const timer = setTimeout(() => {
+        const index = this.pending.findIndex(item => item.timer === timer);
+        if (index >= 0) this.pending.splice(index, 1);
+        reject(new Error('Garmin IMG worker timed out while handling "' + command + '".'));
+        child.kill();
+      }, timeoutMs);
+      this.pending.push({ resolve, reject, timer });
+    });
+    try {
+      await new Promise<void>((resolve, reject) => {
+        child.stdin.write(JSON.stringify({ command, request_id: requestId, ...values }) + '\n',
+          error => error ? reject(error) : resolve());
+      });
+    } catch (error) {
+      const waiter = this.pending.shift();
+      if (waiter) { clearTimeout(waiter.timer); waiter.reject(error instanceof Error ? error : new Error(String(error))); }
+    }
+    const result = await response;
+    if (result.request_id !== undefined && Number(result.request_id) !== requestId) throw new Error('Garmin IMG worker response ID mismatch.');
+    return result;
+  }
+}
+
+export class GarminImgManager {
+  private readonly helperCandidates = [
+    join(process.resourcesPath, 'osmand', 'helpers', 'garmin_img_render_helper.exe'),
+    join(process.cwd(), 'tools', 'osmand_render_helper_native', 'dist', 'garmin_img_render_helper.exe'),
+    join(app.getAppPath(), '..', '..', 'tools', 'osmand_render_helper_native', 'dist', 'garmin_img_render_helper.exe'),
+    join(app.getAppPath(), 'tools', 'osmand_render_helper_native', 'dist', 'garmin_img_render_helper.exe')
+  ];
+  private readonly helperPath = this.helperCandidates.find(path => existsSync(path)) ?? this.helperCandidates[1];
+  private readonly environment: NodeJS.ProcessEnv = {
+    ...process.env,
+    PATH: [dirname(this.helperPath), process.env.PATH || ''].filter(Boolean).join(delimiter),
+    ...(process.platform !== 'win32' && !process.env.QT_QPA_PLATFORM ? { QT_QPA_PLATFORM: 'offscreen' } : {})
+  };
+  private readonly worker = new GarminImgWorkerClient(this.helperPath, this.environment);
+
+  constructor() { app.once('will-quit', () => { void this.worker.shutdown(); }); }
+
+  @IpcHandler({ name: 'GarminImg.getStatus' })
+  readonly getStatus = async (): Promise<GarminImgResponse> => this.worker.request('status');
+
+  @IpcHandler({ name: 'GarminImg.open' })
+  readonly open = async (_event: IpcMainInvokeEvent, mapPaths: string[]): Promise<GarminImgResponse> => {
+    if (!Array.isArray(mapPaths) || mapPaths.length === 0 || mapPaths.some(path => typeof path !== 'string' || !path.trim())) {
+      throw new Error('Select at least one valid Garmin .img file.');
+    }
+    return this.worker.request('open', { map_paths: [...new Set(mapPaths.map(path => path.trim()))] });
+  };
+
+  @IpcHandler({ name: 'GarminImg.renderTile' })
+  readonly renderTile = async (_event: IpcMainInvokeEvent, z: number, x: number, y: number): Promise<GarminImgResponse> => {
+    if (![z, x, y].every(Number.isInteger) || z < 0 || z > 22) throw new Error('Invalid Garmin IMG XYZ tile coordinates.');
+    const dimension = 2 ** z;
+    if (x < 0 || x >= dimension || y < 0 || y >= dimension) throw new Error('Garmin IMG XYZ tile coordinates are outside the selected zoom level.');
+    return this.worker.request('render', { z, x, y });
+  };
+
+  @IpcHandler({ name: 'GarminImg.close' })
+  readonly close = async (): Promise<GarminImgResponse> => this.worker.request('close');
+
+  @IpcHandler({ name: 'GarminImg.shutdown' })
+  readonly shutdown = async (): Promise<void> => this.worker.shutdown();
+}
