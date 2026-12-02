@@ -515,6 +515,9 @@ if ($currentBranch -ne $workBranch) {
 Invoke-CheckedCommand $gitExe @("-C", "..\OsmAnd-SDK", "pull")
 Invoke-CheckedCommand $gitExe @("pull", "origin", $workBranch)
 
+# Build the pinned GPXSee-based Garmin IMG renderer before staging native helpers.
+Invoke-CheckedCommand "npm" @("run", "build:garmin-img-renderer")
+
 Invoke-CheckedCommand "npx" @("nx", "reset")
 Invoke-CheckedCommand "npm" @("run", "build:all")
 

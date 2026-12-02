@@ -16,9 +16,12 @@ $requiredFiles = @(
     'osmand_render_helper.exe',
     'osmand_atlas_render_helper.exe',
     'osmand_search_helper.exe',
+    'garmin_img_render_helper.exe',
     'Qt6Core.dll',
     'Qt6Gui.dll',
     'Qt6Widgets.dll',
+    'Qt6Concurrent.dll',
+    'Qt6Sql.dll',
     'Qt6OpenGL.dll',
     'Qt6OpenGLWidgets.dll',
     'libgcc_s_seh-1.dll',
@@ -63,6 +66,12 @@ $atlasMetadataUsage = (& $atlasHelper --obf-metadata 2>&1 | Out-String)
 $atlasMetadataExitCode = $LASTEXITCODE
 if ($atlasMetadataExitCode -ne 2 -or $atlasMetadataUsage -notmatch '--obf-metadata requires an OBF path JSON file and resources root') {
     throw "The Atlas helper in '$source' does not support OBF metadata mode. Rebuild osmand_atlas_render_helper from the current LumaScope tools source before packaging."
+}
+
+$garminHelper = Join-Path $source 'garmin_img_render_helper.exe'
+$garminVersion = (& $garminHelper --version 2>&1 | Out-String).Trim()
+if ($LASTEXITCODE -ne 0 -or $garminVersion -notmatch '^Garmin IMG Helper 0\.1') {
+    throw "The Garmin IMG helper is missing or outdated. Rebuild it with npm run build:garmin-img-renderer. Detected: '$garminVersion'."
 }
 
 $searchHelper = Join-Path $source 'osmand_search_helper.exe'

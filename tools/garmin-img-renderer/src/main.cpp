@@ -1,0 +1,150 @@
+#include "map/imgmap.h"
+#include "map/pcs.h"
+#include "map/projection.h"
+#include "common/coordinates.h"
+#include "common/rectc.h"
+
+#include <QBuffer>
+#include <QByteArray>
+#include <QDir>
+#include <QFileInfo>
+#include <QGuiApplication>
+#include <QImage>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QPainter>
+#include <QResource>
+
+#include <cmath>
+#include <iostream>
+#include <limits>
+#include <memory>
+#include <vector>
+
+namespace {
+constexpr int kTileSize = 256;
+constexpr double kMaxMercatorLatitude = 85.0511287798066;
+constexpr const char* kVersion = "Garmin IMG Helper 0.1 (GPXSee 16.21)";
+struct OpenMap { QString path; std::unique_ptr<IMGMap> map; RectC bounds; };
+
+QJsonObject makeResponse(const QString& status, const QString& command, const QJsonValue& requestId) {
+    QJsonObject response{{QStringLiteral("status"), status}, {QStringLiteral("command"), command}};
+    if (!requestId.isUndefined() && !requestId.isNull()) response.insert(QStringLiteral("request_id"), requestId);
+    return response;
+}
+QJsonObject makeError(const QString& command, const QJsonValue& requestId, const QString& message) {
+    auto response = makeResponse(QStringLiteral("error"), command, requestId);
+    response.insert(QStringLiteral("message"), message);
+    return response;
+}
+void writeResponse(const QJsonObject& response) {
+    const QByteArray json = QJsonDocument(response).toJson(QJsonDocument::Compact);
+    std::cout.write(json.constData(), json.size()); std::cout.put('\n'); std::cout.flush();
+}
+double tileLatitude(double y, double tileCount) {
+    const double n = M_PI * (1.0 - 2.0 * y / tileCount);
+    return std::atan(std::sinh(n)) * 180.0 / M_PI;
+}
+bool parseInteger(const QJsonObject& request, const char* key, int& value) {
+    const QJsonValue v = request.value(QLatin1String(key));
+    if (!v.isDouble()) return false;
+    const double n = v.toDouble();
+    if (!std::isfinite(n) || std::floor(n) != n || n < std::numeric_limits<int>::min() || n > std::numeric_limits<int>::max()) return false;
+    value = static_cast<int>(n); return true;
+}
+
+class GarminImgSession {
+public:
+    QJsonObject open(const QJsonObject& request, const QJsonValue& requestId) {
+        const QJsonValue pathsValue = request.value(QStringLiteral("map_paths"));
+        if (!pathsValue.isArray() || pathsValue.toArray().isEmpty()) return makeError(QStringLiteral("open"), requestId, QStringLiteral("No Garmin IMG map paths were supplied."));
+        std::vector<OpenMap> nextMaps; QJsonArray normalizedPaths;
+        for (const QJsonValue& pathValue : pathsValue.toArray()) {
+            if (!pathValue.isString() || pathValue.toString().trimmed().isEmpty()) return makeError(QStringLiteral("open"), requestId, QStringLiteral("A Garmin IMG path is empty or invalid."));
+            const QString path = QDir::cleanPath(QFileInfo(pathValue.toString().trimmed()).absoluteFilePath());
+            const QFileInfo info(path);
+            if (info.suffix().compare(QStringLiteral("img"), Qt::CaseInsensitive) != 0 || !info.isFile())
+                return makeError(QStringLiteral("open"), requestId, QStringLiteral("Garmin IMG file does not exist or has an invalid extension: %1").arg(path));
+            bool duplicate = false;
+            for (const auto& existing : nextMaps) if (existing.path.compare(path, Qt::CaseInsensitive) == 0) { duplicate = true; break; }
+            if (duplicate) continue;
+            auto map = std::make_unique<IMGMap>(path, false);
+            if (!map->isValid()) return makeError(QStringLiteral("open"), requestId, QStringLiteral("GPXSee could not open '%1': %2").arg(path, map->errorString()));
+            map->load(Projection(), Projection(PCS::pcs(3857)), 1.0, false, false, -1, 0);
+            const RectC bounds = map->llBounds();
+            if (!bounds.isValid()) return makeError(QStringLiteral("open"), requestId, QStringLiteral("GPXSee returned invalid geographic bounds for: %1").arg(path));
+            normalizedPaths.append(path); nextMaps.push_back(OpenMap{path, std::move(map), bounds});
+        }
+        if (nextMaps.empty()) return makeError(QStringLiteral("open"), requestId, QStringLiteral("No usable Garmin IMG maps were found."));
+        maps_.swap(nextMaps);
+        auto response = makeResponse(QStringLiteral("ok"), QStringLiteral("open"), requestId);
+        response.insert(QStringLiteral("opened"), true); response.insert(QStringLiteral("map_count"), static_cast<int>(maps_.size())); response.insert(QStringLiteral("map_paths"), normalizedPaths);
+        return response;
+    }
+    QJsonObject render(const QJsonObject& request, const QJsonValue& requestId) {
+        if (maps_.empty()) return makeError(QStringLiteral("render"), requestId, QStringLiteral("No Garmin IMG maps are open."));
+        int z = 0, x = 0, y = 0;
+        if (!parseInteger(request, "z", z) || !parseInteger(request, "x", x) || !parseInteger(request, "y", y)) return makeError(QStringLiteral("render"), requestId, QStringLiteral("Tile coordinates must be integers."));
+        if (z < 0 || z > 22) return makeError(QStringLiteral("render"), requestId, QStringLiteral("Tile zoom is outside the supported range 0–22."));
+        const double tileCount = std::ldexp(1.0, z);
+        if (x < 0 || y < 0 || x >= tileCount || y >= tileCount) return makeError(QStringLiteral("render"), requestId, QStringLiteral("Tile x/y coordinates are outside the selected zoom."));
+        const double lonLeft = static_cast<double>(x) / tileCount * 360.0 - 180.0;
+        const double lonRight = static_cast<double>(x + 1) / tileCount * 360.0 - 180.0;
+        const double latTop = std::min(kMaxMercatorLatitude, tileLatitude(y, tileCount));
+        const double latBottom = std::max(-kMaxMercatorLatitude, tileLatitude(y + 1, tileCount));
+        const RectC tileBounds(Coordinates(lonLeft, latTop), Coordinates(lonRight, latBottom));
+        QImage tile(kTileSize, kTileSize, QImage::Format_ARGB32_Premultiplied); tile.fill(Qt::transparent);
+        QPainter painter(&tile); painter.setRenderHint(QPainter::Antialiasing); painter.setRenderHint(QPainter::TextAntialiasing);
+        int coveringMapCount = 0;
+        // GPXSee IMGMap zoom is pixels-per-world exponents: XYZ z maps to IMGMap z + 8 for 256px tiles.
+        const int imgZoom = z + 8;
+        for (auto& entry : maps_) {
+            if (!entry.bounds.intersects(tileBounds)) continue;
+            entry.map->setZoom(imgZoom);
+            const QPointF topLeft = entry.map->ll2xy(Coordinates(lonLeft, latTop));
+            const QPointF bottomRight = entry.map->ll2xy(Coordinates(lonRight, latBottom));
+            const QRectF mapRect(topLeft, bottomRight);
+            if (!std::isfinite(mapRect.left()) || !std::isfinite(mapRect.top()) || mapRect.width() <= 0.0 || mapRect.height() <= 0.0) continue;
+            painter.save(); painter.translate(-mapRect.left(), -mapRect.top());
+            entry.map->draw(&painter, mapRect, Map::Block); painter.restore(); ++coveringMapCount;
+        }
+        painter.end();
+        QByteArray png; QBuffer buffer(&png);
+        if (!buffer.open(QIODevice::WriteOnly) || !tile.save(&buffer, "PNG")) return makeError(QStringLiteral("render"), requestId, QStringLiteral("Could not encode the Garmin IMG tile as PNG."));
+        auto response = makeResponse(QStringLiteral("ok"), QStringLiteral("render"), requestId);
+        response.insert(QStringLiteral("z"), z); response.insert(QStringLiteral("x"), x); response.insert(QStringLiteral("y"), y);
+        response.insert(QStringLiteral("width"), kTileSize); response.insert(QStringLiteral("height"), kTileSize); response.insert(QStringLiteral("tile_size"), kTileSize);
+        response.insert(QStringLiteral("format"), QStringLiteral("png")); response.insert(QStringLiteral("covering_map_count"), coveringMapCount);
+        response.insert(QStringLiteral("png_base64"), QString::fromLatin1(png.toBase64())); return response;
+    }
+    QJsonObject close(const QJsonValue& requestId) { maps_.clear(); auto r = makeResponse(QStringLiteral("ok"), QStringLiteral("close"), requestId); r.insert(QStringLiteral("opened"), false); r.insert(QStringLiteral("map_count"), 0); return r; }
+    QJsonObject status(const QJsonValue& requestId) const { auto r = makeResponse(QStringLiteral("ok"), QStringLiteral("status"), requestId); r.insert(QStringLiteral("opened"), !maps_.empty()); r.insert(QStringLiteral("map_count"), static_cast<int>(maps_.size())); return r; }
+private: std::vector<OpenMap> maps_;
+};
+}
+
+int main(int argc, char* argv[]) {
+    if (argc > 1 && QByteArray(argv[1]) == "--version") { std::cout << kVersion << std::endl; return 0; }
+    if (argc > 1 && QByteArray(argv[1]) == "--help") { std::cout << "Usage: garmin_img_render_helper [--worker|--version|--help]\n"; return 2; }
+#if defined(Q_OS_LINUX) || defined(Q_OS_MACOS)
+    if (qEnvironmentVariableIsEmpty("DISPLAY") && qEnvironmentVariableIsEmpty("WAYLAND_DISPLAY")) qputenv("QT_QPA_PLATFORM", "offscreen");
+#endif
+    QGuiApplication app(argc, argv); QCoreApplication::setApplicationName(QStringLiteral("LumaScope Garmin IMG renderer")); Q_INIT_RESOURCE(common);
+    GarminImgSession session; std::string line;
+    while (std::getline(std::cin, line)) {
+        const QByteArray json = QByteArray::fromStdString(line); QJsonParseError parseError;
+        const QJsonDocument document = QJsonDocument::fromJson(json, &parseError);
+        if (parseError.error != QJsonParseError::NoError || !document.isObject()) { writeResponse(makeError(QStringLiteral("unknown"), QJsonValue(), QStringLiteral("Invalid JSON request: %1").arg(parseError.errorString()))); continue; }
+        const QJsonObject request = document.object(); const QString command = request.value(QStringLiteral("command")).toString(); const QJsonValue requestId = request.value(QStringLiteral("request_id"));
+        QJsonObject response;
+        if (command == QStringLiteral("open")) response = session.open(request, requestId);
+        else if (command == QStringLiteral("render")) response = session.render(request, requestId);
+        else if (command == QStringLiteral("close")) response = session.close(requestId);
+        else if (command == QStringLiteral("status")) response = session.status(requestId);
+        else if (command == QStringLiteral("quit")) { response = session.close(requestId); response.insert(QStringLiteral("command"), QStringLiteral("quit")); writeResponse(response); break; }
+        else response = makeError(command, requestId, QStringLiteral("Unsupported command: %1").arg(command));
+        writeResponse(response);
+    }
+    session.close(QJsonValue()); return 0;
+}

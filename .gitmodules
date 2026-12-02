@@ -1,0 +1,3 @@
+[submodule "vendor/gpxsee"]
+	path = vendor/gpxsee
+	url = https://github.com/tumic0/GPXSee.git
