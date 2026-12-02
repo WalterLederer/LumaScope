@@ -114,6 +114,7 @@ private:
     bool _interactiveRendering = false;
     bool _symbolsSuspendedByInteraction = false;
     bool _captionDiagnosticsDumped = false;
+    int _detailZoomOffset = 0;
 
     std::shared_ptr<OsmAnd::MapStylesCollection> _stylesCollection;
     std::shared_ptr<OsmAnd::ObfsCollection> _obfsCollection;
