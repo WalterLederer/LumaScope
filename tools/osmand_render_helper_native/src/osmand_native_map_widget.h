@@ -26,6 +26,8 @@ namespace OsmAnd
     class MapRasterLayerProvider_Software;
 }
 
+class DetailZoomMapRasterLayerProvider;
+
 class OsmAndNativeMapWidget final : public QOpenGLWidget
 {
 public:
@@ -50,7 +52,7 @@ public:
     double minZoomLevel() const;
     double maxZoomLevel() const;
     void setZoomLevel(double zoomLevel);
-    void setVisualZoomShift(double visualZoomShift);
+    void setDetailZoom(double detailZoom);
     void resetView();
     void panByPixels(double deltaX, double deltaY);
     void setCenterLonLat(double longitude, double latitude);
@@ -105,7 +107,6 @@ private:
     double _centerX = 0.5;
     double _centerY = 0.5;
     double _zoomLevel = 2.0;
-    double _visualZoomShift = 0.0;
     double _minZoomLevel = 2.0;
     double _maxZoomLevel = 19.0;
     double _defaultZoomLevel = 2.0;
@@ -121,6 +122,6 @@ private:
     std::shared_ptr<OsmAnd::ObfMapObjectsProvider> _mapObjectsProvider;
     std::shared_ptr<OsmAnd::MapPrimitivesProvider> _mapPrimitivesProvider;
     std::shared_ptr<OsmAnd::MapObjectsSymbolsProvider> _mapSymbolsProvider;
-    std::shared_ptr<OsmAnd::MapRasterLayerProvider_Software> _mapRasterLayerProvider;
+    std::shared_ptr<DetailZoomMapRasterLayerProvider> _mapRasterLayerProvider;
     std::shared_ptr<OsmAnd::IMapRenderer> _mapRenderer;
 };
