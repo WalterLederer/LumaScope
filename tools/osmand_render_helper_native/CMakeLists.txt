@@ -276,7 +276,7 @@ if(_osmand_obf_object_counts_index EQUAL -1)
     endif()
     string(REPLACE "${_osmand_obf_object_counts_anchor}" "${_osmand_obf_object_counts_replacement}"
         _osmand_obf_map_objects_source "${_osmand_obf_map_objects_source}")
-    file(WRITE "\${OSMAND_OBF_MAP_OBJECTS_PROVIDER_SOURCE}" "\${_osmand_obf_map_objects_source}")
+    file(WRITE "${OSMAND_OBF_MAP_OBJECTS_PROVIDER_SOURCE}" "${_osmand_obf_map_objects_source}")
 endif()
 
 # The SDK must provide AddressIndex attribute support; do not patch the
