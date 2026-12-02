@@ -29,6 +29,7 @@
 #include <QStringList>
 #include <QSurfaceFormat>
 #include <QThread>
+#include <QElapsedTimer>
 #include <QtGlobal>
 #include <QWheelEvent>
 
@@ -567,11 +568,38 @@ void OsmAndNativeMapWidget::paintGL()
     syncRendererViewport(false);
     syncRendererCamera(false);
 
+    // Optional phase timing for diagnosing long Atlas requests. Keep the
+    // normal rendering path unchanged and rate-limit slow-frame diagnostics.
+    static QElapsedTimer phaseDiagnosticThrottle;
+    static bool phaseDiagnosticThrottleStarted = false;
+    QElapsedTimer phaseTimer;
+    phaseTimer.start();
     _mapRenderer->update();
+    const auto updateMs = phaseTimer.restart();
     const auto framePrepared = _mapRenderer->prepareFrame();
+    const auto prepareFrameMs = phaseTimer.restart();
     if (framePrepared)
     {
         _mapRenderer->renderFrame();
+    }
+    const auto renderFrameMs = phaseTimer.elapsed();
+    if (std::getenv("OSMAND_ATLAS_DEBUG_RENDER_PHASES") != nullptr
+        && (updateMs >= 50 || prepareFrameMs >= 50 || renderFrameMs >= 50))
+    {
+        if (!phaseDiagnosticThrottleStarted || phaseDiagnosticThrottle.elapsed() >= 1000)
+        {
+            phaseDiagnosticThrottle.start();
+            phaseDiagnosticThrottleStarted = true;
+            std::cerr << "[Atlas][paint-phase]"
+                      << " update_ms=" << updateMs
+                      << " prepare_frame_ms=" << prepareFrameMs
+                      << " render_frame_ms=" << (framePrepared ? renderFrameMs : -1)
+                      << " frame_prepared=" << (framePrepared ? 1 : 0)
+                      << " renderer_idle=" << (_mapRenderer->isIdle() ? 1 : 0)
+                      << " frame_invalidated=" << (_mapRenderer->isFrameInvalidated() ? 1 : 0)
+                      << " widget=" << width() << "x" << height()
+                      << std::endl;
+        }
     }
     if (debugAlpha && !alphaStageDiagnosticsReported)
     {
