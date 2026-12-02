@@ -874,6 +874,16 @@ export class MapWindow implements OnInit, OnDestroy {
       ? this.displayDensityFactors()[source]
       : this.legacyDisplayDensityFactor;
   });
+  private readonly atlasDetailZooms = signal<Record<'osmand-atlas' | 'osmand-atlas-large', number>>({
+    'osmand-atlas': this.readNumber('detailZoom.osmand-atlas', 0, -2, 2),
+    'osmand-atlas-large': this.readNumber('detailZoom.osmand-atlas-large', 0, -2, 2)
+  });
+  protected readonly atlasDetailZoom = computed(() => {
+    const source = this.mapSource();
+    return source === 'osmand-atlas' || source === 'osmand-atlas-large'
+      ? this.atlasDetailZooms()[source]
+      : 0;
+  });
   protected readonly overlayOpacity = signal(this.readNumber('overlayOpacity', 100, 0, 100));
   protected readonly mapVisible = signal(this.readSetting('mapVisible', 'true') === 'true');
   protected readonly hillshadeVisible = signal(this.readSetting('hillshadeVisible', 'false') === 'true');
@@ -3639,9 +3649,9 @@ export class MapWindow implements OnInit, OnDestroy {
     }
 
     if (this.mapSource() === 'osmand-atlas-large') {
-      registerOsmAndAtlasLargeTileProtocol(this.desktop, () => this.displayDensityFactor());
+      registerOsmAndAtlasLargeTileProtocol(this.desktop, () => this.displayDensityFactor(), () => this.atlasDetailZoom());
     } else {
-      registerOsmAndAtlasTileProtocol(this.desktop, () => this.displayDensityFactor());
+      registerOsmAndAtlasTileProtocol(this.desktop, () => this.displayDensityFactor(), () => this.atlasDetailZoom());
     }
     registerOsmAndLabelsTileProtocol(this.desktop, () => this.displayDensityFactor());
     const renderer = new OfflineMapRenderer(
@@ -6108,6 +6118,29 @@ export class MapWindow implements OnInit, OnDestroy {
     const windowsScale = Math.round(Math.max(1, Math.min(3, window.devicePixelRatio || 1)) * 100) / 100;
     this.changeDisplayDensity(windowsScale);
   };
+  protected readonly previewAtlasDetailZoom = (value: string | number): void => {
+    const detailZoom = Number(value);
+    const source = this.mapSource();
+    if (!Number.isFinite(detailZoom) || (source !== 'osmand-atlas' && source !== 'osmand-atlas-large')) return;
+    const next = Math.round(Math.max(-2, Math.min(2, detailZoom)) * 4) / 4;
+    this.atlasDetailZooms.update(values => ({ ...values, [source]: next }));
+  };
+  protected readonly changeAtlasDetailZoom = (value: string | number): void => {
+    const detailZoom = Number(value);
+    const source = this.mapSource();
+    if (!Number.isFinite(detailZoom) || (source !== 'osmand-atlas' && source !== 'osmand-atlas-large')) return;
+    const next = Math.round(Math.max(-2, Math.min(2, detailZoom)) * 4) / 4;
+    this.atlasDetailZooms.update(values => ({ ...values, [source]: next }));
+    this.saveSetting('detailZoom.' + source, next);
+    if (this.currentLatitude !== null && this.currentLongitude !== null) {
+      this.mapSourceGeneration++;
+      this.mapInitialization = null;
+      this.offlineRenderer?.remove();
+      this.offlineRenderer = null;
+      void this.initialize(this.currentLatitude, this.currentLongitude);
+    }
+  };
+  protected readonly resetAtlasDetailZoom = (): void => this.changeAtlasDetailZoom(0);
   protected readonly changeZoom = (value: string | number): void => {
     const zoom = Number(value); if (!Number.isFinite(zoom)) return;
     const next = Math.max(this.mapSource() === 'osmand' || this.isOsmAndAtlasSource() ? 2 : 1, this.validZoom(zoom));
