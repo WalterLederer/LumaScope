@@ -891,16 +891,16 @@
         <ui-slider id="map-zoom-level" class="opacity-slider zoom-purpose-slider" [min]="1" [max]="20" [step]="1" [value]="zoomLevel()" (valueChange)="changeZoom($event)" aria-label="Map zoom" />
         <span class="range-value percentage-value">{{ zoomLevel() }}</span>
       </div>
-      <div class="range-setting slider-setting-box lumascope-surface-box atlas-density-setting" [class.setting-unavailable]="mapSource() !== 'osmand-atlas' && mapSource() !== 'osmand-atlas-large' && mapSource() !== 'mapsforge' && mapSource() !== 'mapsforge-large'">
+      <div class="range-setting slider-setting-box lumascope-surface-box atlas-density-setting" [class.setting-unavailable]="mapSource() !== 'osmand-atlas' && mapSource() !== 'osmand-atlas-large' && mapSource() !== 'mapsforge' && mapSource() !== 'mapsforge-large' && mapSource() !== 'garmin-img' && mapSource() !== 'garmin-img-large'">
         <div class="atlas-density-heading">
           <label for="map-display-density">Display density</label>
-          <button type="button" class="map-toolbar-button" (click)="resetDisplayDensity()" [disabled]="mapSource() !== 'osmand-atlas' && mapSource() !== 'osmand-atlas-large' && mapSource() !== 'mapsforge' && mapSource() !== 'mapsforge-large'" title="Reset to Windows display scaling">Windows</button>
+          <button type="button" class="map-toolbar-button" (click)="resetDisplayDensity()" [disabled]="mapSource() !== 'osmand-atlas' && mapSource() !== 'osmand-atlas-large' && mapSource() !== 'mapsforge' && mapSource() !== 'mapsforge-large' && mapSource() !== 'garmin-img' && mapSource() !== 'garmin-img-large'" title="Reset to Windows display scaling">Windows</button>
         </div>
         <ui-slider id="map-display-density" class="opacity-slider" [min]="1" [max]="3" [step]="0.05"
           [value]="displayDensityFactor()" [color]="themeService.sliderColor()"
           (valueChange)="previewDisplayDensity($event)"
           (valueCommit)="changeDisplayDensity($event)"
-          [isDisabled]="mapSource() !== 'osmand-atlas' && mapSource() !== 'osmand-atlas-large' && mapSource() !== 'mapsforge' && mapSource() !== 'mapsforge-large'"
+          [isDisabled]="mapSource() !== 'osmand-atlas' && mapSource() !== 'osmand-atlas-large' && mapSource() !== 'mapsforge' && mapSource() !== 'mapsforge-large' && mapSource() !== 'garmin-img' && mapSource() !== 'garmin-img-large'"
           aria-label="Map display density" />
         <span class="range-value percentage-value">{{ displayDensityFactor() }}×</span>
       </div>
