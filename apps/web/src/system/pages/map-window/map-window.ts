@@ -883,8 +883,8 @@ export class MapWindow implements OnInit, OnDestroy {
       : this.legacyDisplayDensityFactor;
   });
   private readonly atlasDetailZooms = signal<Record<'osmand-atlas' | 'osmand-atlas-large', number>>({
-    'osmand-atlas': this.readNumber('detailZoom.osmand-atlas', 0, -0.25, 1),
-    'osmand-atlas-large': this.readNumber('detailZoom.osmand-atlas-large', 0, -0.25, 1)
+    'osmand-atlas': this.readNumber('detailZoom.osmand-atlas', 0, -0.5, 1),
+    'osmand-atlas-large': this.readNumber('detailZoom.osmand-atlas-large', 0, -0.5, 1)
   });
   protected readonly atlasDetailZoom = computed(() => {
     const source = this.mapSource();
@@ -6163,14 +6163,14 @@ export class MapWindow implements OnInit, OnDestroy {
     const detailZoom = Number(value);
     const source = this.mapSource();
     if (!Number.isFinite(detailZoom) || (source !== 'osmand-atlas' && source !== 'osmand-atlas-large')) return;
-    const next = Math.round(Math.max(-0.25, Math.min(1, detailZoom)) * 20) / 20;
+    const next = Math.round(Math.max(-0.5, Math.min(1, detailZoom)) * 2) / 2;
     this.atlasDetailZooms.update(values => ({ ...values, [source]: next }));
   };
   protected readonly changeAtlasDetailZoom = (value: string | number): void => {
     const detailZoom = Number(value);
     const source = this.mapSource();
     if (!Number.isFinite(detailZoom) || (source !== 'osmand-atlas' && source !== 'osmand-atlas-large')) return;
-    const next = Math.round(Math.max(-0.25, Math.min(1, detailZoom)) * 20) / 20;
+    const next = Math.round(Math.max(-0.5, Math.min(1, detailZoom)) * 2) / 2;
     this.atlasDetailZooms.update(values => ({ ...values, [source]: next }));
     console.info('[AtlasDetailZoom][slider-change]', {
       source, inputValue: value, normalizedDetailZoom: next,
