@@ -1063,7 +1063,7 @@ export function setGarminImgTileProtocolActive(active: boolean): void {
   garminImgProtocolActive = active;
 }
 
-export function registerGarminImgTileProtocol(desktop: Desktop): void {
+export function registerGarminImgTileProtocol(desktop: Desktop, displayDensity: () => number = () => 1): void {
   garminImgDesktopProvider = desktop;
   if (garminImgProtocolRegistered) return;
   for (const [protocol, tileSize] of [['garmin-img', 256], ['garmin-img-large', 1024]] as const) addProtocol(protocol, async (request, abortController) => {
@@ -1094,7 +1094,7 @@ export function registerGarminImgTileProtocol(desktop: Desktop): void {
       const provider = garminImgDesktopProvider;
       if (!provider) throw new Error('Garmin IMG desktop renderer is unavailable.');
       const result = await runOfflineRenderTask(
-        () => provider.GarminImg.renderTile(zoom, column, row, tileSize),
+        () => provider.GarminImg.renderTile(zoom, column, row, tileSize, displayDensity()),
         'Garmin IMG', `Tile ${tileSize} z${zoom}/${column}/${row}`, abortController.signal
       );
       if (abortController.signal.aborted) throw new Error('Garmin IMG tile request was cancelled.');
@@ -3442,8 +3442,9 @@ export class OfflineMapRenderer {
   }
 
   refreshVisibleTiles(): void {
-    if (this.tileProtocol !== 'osmand' && this.tileProtocol !== 'osmand-atlas' && this.tileProtocol !== 'osmand-atlas-large') {
-      throw new Error('Visible tile refresh is only available for OsmAnd renderers.');
+    if (this.tileProtocol !== 'osmand' && this.tileProtocol !== 'osmand-atlas' && this.tileProtocol !== 'osmand-atlas-large'
+      && this.tileProtocol !== 'garmin-img' && this.tileProtocol !== 'garmin-img-large') {
+      throw new Error('Visible tile refresh is not available for this renderer.');
     }
     const sourceId = this.tileProtocol;
     const source = this.map.getSource(sourceId) as { setTiles?: (tiles: string[]) => unknown } | undefined;
