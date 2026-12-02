@@ -1,0 +1,98 @@
+diff --git a/src/map/IMG/vectortile_img.h b/src/map/IMG/vectortile_img.h
+--- a/src/map/IMG/vectortile_img.h
++++ b/src/map/IMG/vectortile_img.h
+@@ -5,6 +5,7 @@
+ #include "netfile.h"
+ #include "nodfile.h"
+ #include "demfile.h"
++#include <atomic>
+ 
+ namespace IMG {
+ 
+@@ -26,6 +27,14 @@ public:
+ 	QVector<Zoom> zooms() const {return _tre->zooms();}
+ 	bool hasDem() const {return _dem != 0;}
+ 
++	static void resetDiagnostics();
++	static quint64 diagnosticSubdivisions();
++	static quint64 diagnosticPolygons();
++	static quint64 diagnosticLines();
++	static quint64 diagnosticPoints();
++
++	static std::atomic<quint64> _diagnosticSubdivisions;
++	static std::atomic<quint64> _diagnosticPolygons;
++	static std::atomic<quint64> _diagnosticLines;
++	static std::atomic<quint64> _diagnosticPoints;
++
+ 	SubFile *file(SubFile::Type type);
+ 
+ 	void polys(QFile *file, const RectC &rect, const Zoom &zoom,
+diff --git a/src/map/IMG/vectortile_img.cpp b/src/map/IMG/vectortile_img.cpp
+--- a/src/map/IMG/vectortile_img.cpp
++++ b/src/map/IMG/vectortile_img.cpp
+@@ -1,6 +1,25 @@
+ #include "vectortile_img.h"
+ 
+ using namespace IMG;
+ 
++std::atomic<quint64> VectorTile::_diagnosticSubdivisions{0};
++std::atomic<quint64> VectorTile::_diagnosticPolygons{0};
++std::atomic<quint64> VectorTile::_diagnosticLines{0};
++std::atomic<quint64> VectorTile::_diagnosticPoints{0};
++
++void VectorTile::resetDiagnostics()
++{
++	_diagnosticSubdivisions = 0;
++	_diagnosticPolygons = 0;
++	_diagnosticLines = 0;
++	_diagnosticPoints = 0;
++}
++
++quint64 VectorTile::diagnosticSubdivisions() {return _diagnosticSubdivisions.load();}
++quint64 VectorTile::diagnosticPolygons() {return _diagnosticPolygons.load();}
++quint64 VectorTile::diagnosticLines() {return _diagnosticLines.load();}
++quint64 VectorTile::diagnosticPoints() {return _diagnosticPoints.load();}
++
+ static void copyPolys(const RectC &rect, const QList<MapData::Poly> *src,
+   QList<MapData::Poly> *dst)
+ {
+@@ -120,6 +139,8 @@ void VectorTile::polys(QFile *file, const RectC &rect, const Zoom &zoom,
+   QList<MapData::Poly> *polygons, QList<MapData::Poly> *lines,
+   MapData::PolyCache *cache, QMutex *cacheLock)
+ {
++	const int polygonStart = polygons->size();
++	const int lineStart = lines ? lines->size() : 0;
+ 	SubFile::Handle *rgnHdl = 0, *lblHdl = 0, *netHdl = 0, *nodHdl = 0,
+ 	  *nodHdl2 = 0;
+ 
+@@ -159,6 +180,7 @@ void VectorTile::polys(QFile *file, const RectC &rect, const Zoom &zoom,
+ 	}
+ 
+ 	QList<SubDiv*> subdivs = _tre->subdivs(file, rect, zoom);
++	_diagnosticSubdivisions.fetch_add(static_cast<quint64>(subdivs.size()));
+ 
+ 	cacheLock->lock();
+ 
+@@ -211,6 +233,9 @@ void VectorTile::polys(QFile *file, const RectC &rect, const Zoom &zoom,
+ 	delete rgnHdl; delete lblHdl; delete netHdl; delete nodHdl; delete nodHdl2;
++
++	_diagnosticPolygons.fetch_add(static_cast<quint64>(polygons->size() - polygonStart));
++	if (lines)
++		_diagnosticLines.fetch_add(static_cast<quint64>(lines->size() - lineStart));
+ }
+ 
+ void VectorTile::points(QFile *file, const RectC &rect, const Zoom &zoom,
+@@ -218,6 +243,7 @@ void VectorTile::points(QFile *file, const RectC &rect, const Zoom &zoom,
+   QList<MapData::Point> *points, MapData::PointCache *cache, QMutex *cacheLock)
+ {
++	const int pointStart = points->size();
+ 	SubFile::Handle *rgnHdl = 0, *lblHdl = 0;
+ 
+ 	_lock.lock();
+@@ -278,6 +304,8 @@ void VectorTile::points(QFile *file, const RectC &rect, const Zoom &zoom,
+ 	_lock.unlock();
+ 
+ 	delete rgnHdl; delete lblHdl;
++	_diagnosticSubdivisions.fetch_add(static_cast<quint64>(subdivs.size()));
++	_diagnosticPoints.fetch_add(static_cast<quint64>(points->size() - pointStart));
+ }
