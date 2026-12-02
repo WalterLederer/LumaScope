@@ -4,6 +4,7 @@
 #include "osmand_core_runtime.h"
 
 #include <algorithm>
+#include <atomic>
 #include <cstdlib>
 #include <cstdint>
 #include <cmath>
@@ -112,6 +113,18 @@ public:
                 static_cast<int>(OsmAnd::ZoomLevel::MinZoomLevel),
                 static_cast<int>(OsmAnd::ZoomLevel::MaxZoomLevel));
             detailedRequest.detailedZoom = static_cast<OsmAnd::ZoomLevel>(clampedDetailZoom);
+        }
+
+        static std::atomic<bool> firstAsyncRequestLogged{false};
+        if (!firstAsyncRequestLogged.exchange(true))
+        {
+            std::cerr << "[Atlas][detail-zoom-provider]"
+                      << " offset=" << _detailZoomOffset
+                      << " request_zoom=" << static_cast<int>(detailedRequest.zoom)
+                      << " incoming_detailed_zoom=" << static_cast<int>(
+                             static_cast<const OsmAnd::IMapTiledDataProvider::Request&>(request).detailedZoom)
+                      << " forwarded_detailed_zoom=" << static_cast<int>(detailedRequest.detailedZoom)
+                      << std::endl;
         }
 
         OsmAnd::MapRasterLayerProvider_Software::obtainDataAsync(
