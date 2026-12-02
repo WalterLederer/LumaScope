@@ -26,10 +26,8 @@ if ($LASTEXITCODE -ne 0) { throw "Could not initialize the pinned GPXSee source 
 Assert-Exists (Join-Path $gpxseeRoot "src\map\imgmap.cpp")
 $zoomMetadataPatch = Join-Path $projectRoot "patches\gpxsee-img-zoom-levels.patch"
 $fontScalePatch = Join-Path $projectRoot "patches\gpxsee-img-font-scale.patch"
-$renderDiagnosticsPatch = Join-Path $projectRoot "patches\gpxsee-img-render-diagnostics.patch"
 Assert-Exists $zoomMetadataPatch
 Assert-Exists $fontScalePatch
-Assert-Exists $renderDiagnosticsPatch
 $mapDataHeader = Join-Path $gpxseeRoot "src\map\IMG\mapdata_img.h"
 $imgMapHeader = Join-Path $gpxseeRoot "src\map\imgmap.h"
 $imgStyleSource = Join-Path $gpxseeRoot "src\map\IMG\style_img.cpp"
@@ -53,7 +51,10 @@ function Replace-SourceAnchor {
 }
 function Read-NormalizedSource {
     param([string]$Path)
-    return ([IO.File]::ReadAllText($Path) -replace "\r\n", [string][char]10 -replace "\r", [string][char]10)
+    $content = [IO.File]::ReadAllText($Path)
+    $lf = [string][char]10
+    $crlf = [string][char]13 + $lf
+    return $content.Replace($crlf, $lf).Replace([string][char]13, $lf)
 }
 function Write-NormalizedSource {
     param([string]$Path, [string]$Content)
