@@ -25,7 +25,7 @@ diff --git a/src/map/IMG/vectortile_img.h b/src/map/IMG/vectortile_img.h
 diff --git a/src/map/IMG/vectortile_img.cpp b/src/map/IMG/vectortile_img.cpp
 --- a/src/map/IMG/vectortile_img.cpp
 +++ b/src/map/IMG/vectortile_img.cpp
-@@ -1,3 +1,21 @@
+@@ -1,4 +1,21 @@
  #include "vectortile_img.h"
  
  using namespace IMG;
