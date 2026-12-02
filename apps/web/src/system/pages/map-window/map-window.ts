@@ -4490,6 +4490,7 @@ export class MapWindow implements OnInit, OnDestroy {
             this.applyOpacitySettings();
             renderer.map.once('idle', () => {
               if (this.offlineRenderer !== renderer || this.mapSource() !== nextSource) return;
+              this.applyMapOpacity();
               this.finishMapLoading('offline');
               window.dispatchEvent(new CustomEvent('lumascope-map-display-ready'));
             });
@@ -4522,6 +4523,7 @@ export class MapWindow implements OnInit, OnDestroy {
             void this.updateOnlineMbtilesLabelSource(renderer);
             renderer.map.once('idle', () => {
               if (this.offlineRenderer !== renderer || this.mapSource() !== nextSource) return;
+              this.applyMapOpacity();
               this.finishMapLoading('online');
               window.dispatchEvent(new CustomEvent('lumascope-map-display-ready'));
             });
@@ -4580,6 +4582,7 @@ export class MapWindow implements OnInit, OnDestroy {
             void this.updateOnlineMbtilesLabelSource(renderer);
             renderer.map.once('idle', () => {
               if (this.offlineRenderer !== renderer || this.mapSource() !== nextSource) return;
+              this.applyMapOpacity();
               this.renderInitStatus.set('');
               window.dispatchEvent(new CustomEvent('lumascope-map-display-ready'));
             });
