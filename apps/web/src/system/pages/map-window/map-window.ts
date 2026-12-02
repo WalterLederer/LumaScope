@@ -6323,9 +6323,8 @@ export class MapWindow implements OnInit, OnDestroy {
     const next = Math.round(Math.max(1, Math.min(3, density)) * 20) / 20;
     this.displayDensityFactors.update(values => ({ ...values, [source]: next }));
     this.saveSetting('displayDensityFactor.' + source, next);
-    // Keep the existing MapLibre instance and renderer alive. Force-render the
-    // currently visible tiles with the new detail zoom, then recreate only the
-    // raster source so MapLibre cannot reuse its in-memory tile textures.
+    // Keep the existing MapLibre instance and renderer alive. Refresh only
+    // the visible raster tiles so the native renderer applies the new density.
     if (this.offlineRenderer) {
       if (source === 'garmin-img' || source === 'garmin-img-large') this.offlineRenderer.refreshVisibleTiles();
       else void this.rerenderVisibleTiles();
