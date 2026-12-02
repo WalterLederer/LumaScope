@@ -6133,13 +6133,10 @@ export class MapWindow implements OnInit, OnDestroy {
     const next = Math.round(Math.max(-0.25, Math.min(1, detailZoom)) * 20) / 20;
     this.atlasDetailZooms.update(values => ({ ...values, [source]: next }));
     this.saveSetting('detailZoom.' + source, next);
-    if (this.currentLatitude !== null && this.currentLongitude !== null) {
-      this.mapSourceGeneration++;
-      this.mapInitialization = null;
-      this.offlineRenderer?.remove();
-      this.offlineRenderer = null;
-      void this.initialize(this.currentLatitude, this.currentLongitude);
-    }
+    // Refresh visible vector tiles in place. Reinitializing the map would
+    // discard the already initialized OsmAnd helper and add another expensive
+    // renderer startup to a simple detail-level change.
+    if (this.offlineRenderer) void this.rerenderVisibleTiles();
   };
   protected readonly resetAtlasDetailZoom = (): void => this.changeAtlasDetailZoom(0);
   protected readonly changeZoom = (value: string | number): void => {
