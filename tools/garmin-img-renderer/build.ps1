@@ -91,7 +91,8 @@ $cmakeArgs = @(
     "-DCMAKE_CXX_COMPILER=$MinGWRoot\bin\g++.exe",
     "-DQT_ROOT=$QtRoot", "-DMINGW_ROOT=$MinGWRoot",
     "-DGPXSEE_ROOT=$gpxseeRoot", "-DDIST_DIR=$distDir",
-    "-DZLIB_INCLUDE_DIR=$zlibInclude", "-DZLIB_LIBRARY=$zlibLibrary"
+    "-DZLIB_INCLUDE_DIR=$(([IO.Path]::GetFullPath($zlibInclude)) -replace '\\', '/')",
+    "-DZLIB_LIBRARY=$(([IO.Path]::GetFullPath($zlibLibrary)) -replace '\\', '/')"
 )
 & $CMakeExe @cmakeArgs
 if ($LASTEXITCODE -ne 0) { throw "Garmin IMG renderer CMake configuration failed with exit code $LASTEXITCODE." }
