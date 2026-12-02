@@ -342,6 +342,14 @@ const api: Desktop = {
     }
   },
 
+  GarminImg: {
+    getStatus: () => ipcRenderer.invoke('GarminImg.getStatus'),
+    open: (mapPaths: string[]) => ipcRenderer.invoke('GarminImg.open', mapPaths),
+    renderTile: (z: number, x: number, y: number) => ipcRenderer.invoke('GarminImg.renderTile', z, x, y),
+    close: () => ipcRenderer.invoke('GarminImg.close'),
+    shutdown: () => ipcRenderer.invoke('GarminImg.shutdown')
+  },
+
   CapturePreviewWindow: {
     open: () => ipcRenderer.invoke('CapturePreviewWindow.open'),
     close: () => ipcRenderer.invoke('CapturePreviewWindow.close'),
