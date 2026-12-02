@@ -45,11 +45,11 @@ diff --git a/src/map/IMG/vectortile_img.cpp b/src/map/IMG/vectortile_img.cpp
 +quint64 VectorTile::diagnosticPolygons() {return _diagnosticPolygons.load();}
 +quint64 VectorTile::diagnosticLines() {return _diagnosticLines.load();}
 +quint64 VectorTile::diagnosticPoints() {return _diagnosticPoints.load();}
-@@ -127,1 +144,3 @@
+@@ -127,1 +145,3 @@
  {
 +	const int polygonStart = polygons->size();
 +	const int lineStart = lines ? lines->size() : 0;
-@@ -151,1 +170,2 @@
+@@ -151,1 +171,2 @@
  	QList<SubDiv*> subdivs = _tre->subdivs(file, rect, zoom);
 +	_diagnosticSubdivisions.fetch_add(static_cast<quint64>(subdivs.size()));
 @@ -211,1 +231,5 @@
