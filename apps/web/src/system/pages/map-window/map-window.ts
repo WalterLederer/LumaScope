@@ -5315,6 +5315,10 @@ export class MapWindow implements OnInit, OnDestroy {
     const source = this.mapSource();
     const detailZoom = this.atlasDetailZoom();
     if (!this.desktop || !renderer || (!this.isOsmAndAtlasSource(source) && source !== 'osmand') || this.rerenderVisibleTilesBusy()) return;
+    console.info('[AtlasDetailZoom][rerender-start]', {
+      source, detailZoom, percent: Math.round((1 + detailZoom) * 100),
+      rendererId: renderer.diagnosticInstanceId
+    });
     this.currentTileRequestResults.clear();
     this.lastRenderTileCounts.set({ rendered: 0, cached: 0, failed: 0 });
     this.rerenderVisibleTilesBusy.set(true);
@@ -5322,8 +5326,19 @@ export class MapWindow implements OnInit, OnDestroy {
     try {
       const count = await renderer.rerenderVisibleTiles(
         (z, x, y, forceRender) => runOfflineRenderTask(() => this.desktop!.OsmAnd.renderTile(z, x, y, forceRender), 'OsmAnd', `Rerender z${z}/${x}/${y}`),
-        (z, x, y, displayScale, forceRender) =>
-          runOfflineRenderTask(() => (source === 'osmand-atlas-large' ? this.desktop!.OsmAndAtlas.renderLargeTile(z, x, y, displayScale, forceRender, detailZoom) : this.desktop!.OsmAndAtlas.renderTile(z, x, y, displayScale, forceRender, detailZoom)), 'OsmAnd Atlas', `Rerender z${z}/${x}/${y}`),
+        (z, x, y, displayScale, forceRender, requestedDetailZoom) => {
+          console.info('[AtlasDetailZoom][rerender-tile]', {
+            source, z, x, y, displayScale, forceRender,
+            detailZoom: requestedDetailZoom,
+            capturedDetailZoom: detailZoom
+          });
+          return runOfflineRenderTask(
+            () => (source === 'osmand-atlas-large'
+              ? this.desktop!.OsmAndAtlas.renderLargeTile(z, x, y, displayScale, forceRender, requestedDetailZoom)
+              : this.desktop!.OsmAndAtlas.renderTile(z, x, y, displayScale, forceRender, requestedDetailZoom)),
+            'OsmAnd Atlas', `Rerender z${z}/${x}/${y}`
+          );
+        },
         this.displayDensityFactor(),
         (completed, total) => this.rerenderVisibleTilesProgress.set({ completed, total }),
         this.atlasDetailZoom()
@@ -6132,6 +6147,10 @@ export class MapWindow implements OnInit, OnDestroy {
     if (!Number.isFinite(detailZoom) || (source !== 'osmand-atlas' && source !== 'osmand-atlas-large')) return;
     const next = Math.round(Math.max(-0.25, Math.min(1, detailZoom)) * 20) / 20;
     this.atlasDetailZooms.update(values => ({ ...values, [source]: next }));
+    console.info('[AtlasDetailZoom][slider-change]', {
+      source, inputValue: value, normalizedDetailZoom: next,
+      percent: Math.round((1 + next) * 100)
+    });
     this.saveSetting('detailZoom.' + source, next);
     // Refresh visible vector tiles in place. Reinitializing the map would
     // discard the already initialized OsmAnd helper and add another expensive
