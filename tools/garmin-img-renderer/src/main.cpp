@@ -140,14 +140,47 @@ public:
         QPainter painter(&tile); painter.setRenderHint(QPainter::Antialiasing); painter.setRenderHint(QPainter::TextAntialiasing);
         int coveringMapCount = 0;
         QJsonArray zoomSelections;
-        // Display density is passed to GPXSee's IMG style as its device-pixel ratio.
-        // This scales map labels/symbol styling while preserving the tile dimensions and map extent.
+        QJsonArray mapRenderDiagnostics;
+        // GPXSee's IMG zoom range starts at the first TRE bits for overview/base maps.
+        // Regular detailed maps get a two-bit lower margin, matching MapData::zooms().
+        // Skipping maps below that range prevents detailed maps from being forced into
+        // their coarsest TRE level at world-map scales.
         const int imgZoom = z + (tileSize == 1024 ? 10 : 8);
         for (auto& entry : maps_) {
-            if (!entry.bounds.intersects(tileBounds)) continue;
-            entry.map->setZoom(imgZoom);
             const QVector<IMG::Zoom>& availableZooms = entry.map->zoomLevels();
-            if (!availableZooms.isEmpty() && entry.map->name().contains(QStringLiteral("Worldwide"), Qt::CaseInsensitive)) {
+            const bool hasOverviewLevels = !availableZooms.isEmpty() &&
+                std::any_of(availableZooms.cbegin() + 1, availableZooms.cend(),
+                    [previous = availableZooms.cbegin()](const IMG::Zoom& zoom) mutable {
+                        const bool increased = zoom.level() > previous->level();
+                        ++previous;
+                        return increased;
+                    });
+            const int minZoomBits = availableZooms.isEmpty() ? 0 :
+                std::max(0, static_cast<int>(availableZooms.first().bits()) - (hasOverviewLevels ? 0 : 2));
+            const bool intersects = entry.bounds.intersects(tileBounds);
+            const bool inZoomRange = !availableZooms.isEmpty() && imgZoom >= minZoomBits && imgZoom <= 28;
+            QJsonObject diagnostic{
+                {QStringLiteral("name"), entry.map->name()},
+                {QStringLiteral("img_zoom"), imgZoom},
+                {QStringLiteral("min_zoom_bits"), minZoomBits},
+                {QStringLiteral("max_zoom_bits"), 28},
+                {QStringLiteral("has_overview_levels"), hasOverviewLevels},
+                {QStringLiteral("bounds_intersect"), intersects},
+                {QStringLiteral("in_zoom_range"), inZoomRange},
+                {QStringLiteral("drawn"), false}
+            };
+            if (!intersects) {
+                diagnostic.insert(QStringLiteral("skip_reason"), QStringLiteral("outside_map_bounds"));
+                mapRenderDiagnostics.append(diagnostic);
+                continue;
+            }
+            if (!inZoomRange) {
+                diagnostic.insert(QStringLiteral("skip_reason"), QStringLiteral("outside_map_zoom_range"));
+                mapRenderDiagnostics.append(diagnostic);
+                continue;
+            }
+            entry.map->setZoom(imgZoom);
+            if (hasOverviewLevels && entry.map->name().contains(QStringLiteral("Worldwide"), Qt::CaseInsensitive)) {
                 int selectedZoomIndex = 0;
                 for (int i = 1; i < availableZooms.size(); ++i) {
                     if (availableZooms.at(i).bits() > imgZoom) break;
@@ -164,9 +197,18 @@ public:
             const QPointF topLeft = entry.map->ll2xy(Coordinates(lonLeft, latTop));
             const QPointF bottomRight = entry.map->ll2xy(Coordinates(lonRight, latBottom));
             const QRectF mapRect(topLeft, bottomRight);
-            if (!std::isfinite(mapRect.left()) || !std::isfinite(mapRect.top()) || mapRect.width() <= 0.0 || mapRect.height() <= 0.0) continue;
+            if (!std::isfinite(mapRect.left()) || !std::isfinite(mapRect.top()) || mapRect.width() <= 0.0 || mapRect.height() <= 0.0) {
+                diagnostic.insert(QStringLiteral("skip_reason"), QStringLiteral("invalid_map_rect"));
+                mapRenderDiagnostics.append(diagnostic);
+                continue;
+            }
+            QElapsedTimer drawTimer;
+            drawTimer.start();
             painter.save(); painter.translate(-mapRect.left(), -mapRect.top());
             entry.map->draw(&painter, mapRect, Map::Block); painter.restore(); ++coveringMapCount;
+            diagnostic.insert(QStringLiteral("drawn"), true);
+            diagnostic.insert(QStringLiteral("draw_ms"), static_cast<qint64>(drawTimer.elapsed()));
+            mapRenderDiagnostics.append(diagnostic);
         }
         painter.end();
         QByteArray png; QBuffer buffer(&png);
@@ -175,6 +217,7 @@ public:
         response.insert(QStringLiteral("z"), z); response.insert(QStringLiteral("x"), x); response.insert(QStringLiteral("y"), y);
         response.insert(QStringLiteral("width"), tileSize); response.insert(QStringLiteral("height"), tileSize); response.insert(QStringLiteral("tile_size"), tileSize);
         response.insert(QStringLiteral("format"), QStringLiteral("png")); response.insert(QStringLiteral("covering_map_count"), coveringMapCount);
+        response.insert(QStringLiteral("map_render_diagnostics"), mapRenderDiagnostics);
         if (!zoomSelections.isEmpty()) response.insert(QStringLiteral("zoom_selections"), zoomSelections);
         response.insert(QStringLiteral("png_base64"), QString::fromLatin1(png.toBase64())); return response;
     }
