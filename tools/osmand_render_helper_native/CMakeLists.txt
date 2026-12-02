@@ -229,6 +229,27 @@ else()
     endif()
 endif()
 
+# Emit one native diagnostic for each distinct base/detail zoom pair reaching
+# ObfMapObjectsProvider. This confirms that the CMake-time SDK patch is active
+# in the actual OBF data-selection path, not merely in the raster style path.
+set(_osmand_obf_detail_zoom_diagnostic_marker
+    "// LumaScope: log the zoom pair used for OBF map-object selection.")
+string(FIND "${_osmand_obf_map_objects_source}" "${_osmand_obf_detail_zoom_diagnostic_marker}" _osmand_obf_detail_zoom_diagnostic_index)
+if(_osmand_obf_detail_zoom_diagnostic_index EQUAL -1)
+    set(_osmand_obf_detail_zoom_diagnostic_anchor
+        "    const auto detailedZoom = request.detailedZoom != InvalidZoomLevel ? request.detailedZoom : request.zoom;")
+    set(_osmand_obf_detail_zoom_diagnostic_replacement
+        "    const auto detailedZoom = request.detailedZoom != InvalidZoomLevel ? request.detailedZoom : request.zoom;\n    ${_osmand_obf_detail_zoom_diagnostic_marker}\n    static std::atomic<int> lastLoggedZoomPair{-1};\n    const auto diagnosticZoomPair = static_cast<int>(request.zoom) * 64 + static_cast<int>(detailedZoom);\n    const auto previousLoggedZoomPair = lastLoggedZoomPair.exchange(diagnosticZoomPair);\n    if (previousLoggedZoomPair != diagnosticZoomPair)\n        std::fprintf(stderr, \"[Atlas][obf-detail-zoom] request_zoom=%d detailed_zoom=%d\\n\", static_cast<int>(request.zoom), static_cast<int>(detailedZoom));")
+    string(FIND "${_osmand_obf_map_objects_source}" "${_osmand_obf_detail_zoom_diagnostic_anchor}" _osmand_obf_detail_zoom_diagnostic_anchor_index)
+    if(_osmand_obf_detail_zoom_diagnostic_anchor_index EQUAL -1)
+        message(FATAL_ERROR "Could not locate the detailedZoom declaration for native OBF diagnostics.")
+    endif()
+    string(REPLACE "${_osmand_obf_detail_zoom_diagnostic_anchor}" "${_osmand_obf_detail_zoom_diagnostic_replacement}"
+        _osmand_obf_map_objects_source "${_osmand_obf_map_objects_source}")
+    string(PREPEND _osmand_obf_map_objects_source "#include <atomic>\n#include <cstdio>\n")
+    file(WRITE "${OSMAND_OBF_MAP_OBJECTS_PROVIDER_SOURCE}" "${_osmand_obf_map_objects_source}")
+endif()
+
 # The SDK must provide AddressIndex attribute support; do not patch the
 # AddressIndex reader or StreetGroup header during a LumaScope configure/build.
 set(OSMAND_STREET_GROUP_HEADER "${OSMAND_VENDOR_ROOT}/core/include/OsmAndCore/Data/StreetGroup.h")
