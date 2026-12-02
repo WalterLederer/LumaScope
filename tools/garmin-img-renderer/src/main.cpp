@@ -90,6 +90,13 @@ public:
             return makeError(QStringLiteral("render"), requestId, QStringLiteral("Tile size must be an integer."));
         if (tileSize != 256 && tileSize != 1024)
             return makeError(QStringLiteral("render"), requestId, QStringLiteral("Tile size must be 256 or 1024 pixels."));
+        double displayDensity = 1.0;
+        if (request.contains(QStringLiteral("display_density"))) {
+            const QJsonValue densityValue = request.value(QStringLiteral("display_density"));
+            if (!densityValue.isDouble() || !std::isfinite(densityValue.toDouble()))
+                return makeError(QStringLiteral("render"), requestId, QStringLiteral("Display density must be a finite number."));
+            displayDensity = std::clamp(densityValue.toDouble(), 1.0, 3.0);
+        }
         if (z < 0 || z > 22) return makeError(QStringLiteral("render"), requestId, QStringLiteral("Tile zoom is outside the supported range 0–22."));
         const double tileCount = std::ldexp(1.0, z);
         if (x < 0 || y < 0 || x >= tileCount || y >= tileCount) return makeError(QStringLiteral("render"), requestId, QStringLiteral("Tile x/y coordinates are outside the selected zoom."));
@@ -101,8 +108,9 @@ public:
         QImage tile(tileSize, tileSize, QImage::Format_ARGB32_Premultiplied); tile.fill(Qt::transparent);
         QPainter painter(&tile); painter.setRenderHint(QPainter::Antialiasing); painter.setRenderHint(QPainter::TextAntialiasing);
         int coveringMapCount = 0;
-        // Keep XYZ geographic bounds unchanged; 1024px tiles render at four times the linear resolution.
-        const int imgZoom = z + (tileSize == 1024 ? 10 : 8);
+        // Keep XYZ geographic bounds unchanged. Density raises the GPXSee render
+        // resolution while the painter scales the result back to the fixed tile size.
+        const qreal imgZoom = static_cast<qreal>(z + (tileSize == 1024 ? 10 : 8)) + std::log2(displayDensity);
         for (auto& entry : maps_) {
             if (!entry.bounds.intersects(tileBounds)) continue;
             entry.map->setZoom(imgZoom);
@@ -110,8 +118,12 @@ public:
             const QPointF bottomRight = entry.map->ll2xy(Coordinates(lonRight, latBottom));
             const QRectF mapRect(topLeft, bottomRight);
             if (!std::isfinite(mapRect.left()) || !std::isfinite(mapRect.top()) || mapRect.width() <= 0.0 || mapRect.height() <= 0.0) continue;
-            painter.save(); painter.translate(-mapRect.left(), -mapRect.top());
-            entry.map->draw(&painter, mapRect, Map::Block); painter.restore(); ++coveringMapCount;
+            painter.save();
+            painter.scale(1.0 / displayDensity, 1.0 / displayDensity);
+            painter.translate(-mapRect.left(), -mapRect.top());
+            entry.map->draw(&painter, mapRect, Map::Block);
+            painter.restore();
+            ++coveringMapCount;
         }
         painter.end();
         QByteArray png; QBuffer buffer(&png);
