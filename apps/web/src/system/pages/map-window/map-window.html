@@ -903,11 +903,11 @@
         <div class="range-setting atlas-density-setting">
           <label for="map-detail-zoom">Detail zoom</label>
           <input id="map-detail-zoom" type="range" min="-0.25" max="1" step="0.05"
-            [value]="atlasDetailZoom()"
+            [value]="atlasDetailZoom()" title="Changes vector-map detail without changing map scale or symbol size"
             (input)="previewAtlasDetailZoom($any($event.target).value)"
             (change)="changeAtlasDetailZoom($any($event.target).value)"
             aria-label="OsmAnd Atlas detail zoom">
-          <span class="range-value">{{ atlasDetailZoom() > 0 ? '+' : '' }}{{ atlasDetailZoom().toFixed(2) }}</span>
+          <span class="range-value">{{ atlasDetailZoomPercent() }}%</span>
           <button type="button" class="map-toolbar-button" (click)="resetAtlasDetailZoom()" [disabled]="atlasDetailZoom() === 0" title="Reset detail zoom">Reset</button>
         </div>
       }
