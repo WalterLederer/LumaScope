@@ -814,6 +814,7 @@
                 <tr role="option" tabindex="0" [attr.aria-selected]="mapSource() === 'osmand-atlas-large'" (click)="selectMapSource('osmand-atlas-large')" (keydown.enter)="selectMapSource('osmand-atlas-large')" (keydown.space)="$event.preventDefault(); selectMapSource('osmand-atlas-large')"><td>OsmAnd Atlas (tile 1024)</td><td>.obf</td><td>Offline</td></tr>
                 <tr class="map-source-debug-only" role="option" tabindex="0" [attr.aria-selected]="mapSource() === 'mapsforge'" (click)="selectMapSource('mapsforge')" (keydown.enter)="selectMapSource('mapsforge')" (keydown.space)="$event.preventDefault(); selectMapSource('mapsforge')"><td>MapsForge (tile 256) <span class="map-source-debug-hint">(Debug only)</span></td><td>.map</td><td>Offline</td></tr>
                 <tr role="option" tabindex="0" [attr.aria-selected]="mapSource() === 'mapsforge-large'" (click)="selectMapSource('mapsforge-large')" (keydown.enter)="selectMapSource('mapsforge-large')" (keydown.space)="$event.preventDefault(); selectMapSource('mapsforge-large')"><td>MapsForge (tile 1024)</td><td>.map</td><td>Offline</td></tr>
+                <tr role="option" tabindex="0" [attr.aria-selected]="mapSource() === 'garmin-img'" (click)="selectMapSource('garmin-img')" (keydown.enter)="selectMapSource('garmin-img')" (keydown.space)="$event.preventDefault(); selectMapSource('garmin-img')"><td>Garmin IMG</td><td>.img</td><td>Offline</td></tr>
               </tbody>
             </table>
           </div>

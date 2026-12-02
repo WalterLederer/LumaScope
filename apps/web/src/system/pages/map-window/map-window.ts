@@ -17,7 +17,7 @@ import { Configuration } from '../../services/configuration/configuration';
 import { take } from 'rxjs';
 import { formatNumber } from '../../../ui/utils/format-number';
 import { buildGpxSymbolTransform, GPX_SYMBOLS, GPX_VEHICLE_SYMBOLS, gpxAnimationDuration, normalizeGpxSymbolSettings } from './gpx-animation';
-import { OfflineMapRenderer, createOnlineMapStyle, createOsmAndMapStyle, createOsmAndAtlasMapStyle, createOsmAndAtlasLargeMapStyle, cacheHillshadeTile, createHillshadeTileCacheKey, getCachedHillshadeTile, registerOsmAndAtlasTileProtocol, registerOsmAndAtlasLargeTileProtocol, registerOsmAndLabelsTileProtocol, emitOsmAndLabelsTileStatus, registerOsmAndHillshadeTileProtocol, registerOsmAndTileProtocol, registerMapsforgeTileProtocol, setMapsforgeTileProtocolActive, createMapsforgeMapStyle, setOfflineRenderConcurrency, runOfflineRenderTask, subscribeOfflineRenderStatus, type OfflineRenderTaskStatus, type OfflinePhotoMarker, type OfflineMapStyle } from './offline-map-renderer';
+import { OfflineMapRenderer, createOnlineMapStyle, createOsmAndMapStyle, createOsmAndAtlasMapStyle, createOsmAndAtlasLargeMapStyle, cacheHillshadeTile, createHillshadeTileCacheKey, getCachedHillshadeTile, registerOsmAndAtlasTileProtocol, registerOsmAndAtlasLargeTileProtocol, registerOsmAndLabelsTileProtocol, emitOsmAndLabelsTileStatus, registerOsmAndHillshadeTileProtocol, registerOsmAndTileProtocol, registerMapsforgeTileProtocol, setMapsforgeTileProtocolActive, createMapsforgeMapStyle, registerGarminImgTileProtocol, setGarminImgTileProtocolActive, createGarminImgMapStyle, setOfflineRenderConcurrency, runOfflineRenderTask, subscribeOfflineRenderStatus, type OfflineRenderTaskStatus, type OfflinePhotoMarker, type OfflineMapStyle } from './offline-map-renderer';
 
 interface MapPresetOption { id: string; name: string; osmAndRegex: string; mapsForgeRegex?: string; hillshadeRegex?: string; }
 type MapStyle = 'standard' | 'satellite' | 'cycling' | 'topographic' | 'humanitarian' | 'basemap-standard' | 'basemap-gray' | 'basemap-orthofoto';
@@ -25,7 +25,7 @@ type MapColor = 'original' | 'light' | 'extra-light' | 'ultra-light' | 'dark' | 
 type MarkerShape = 'double-circle' | 'hexagon' | 'circle' | 'square';
 type CurrentMarkerShape = 'pin' | 'circle' | 'square' | 'diamond';
 type BoundsMapKind = 'world' | 'europe';
-type MapSourceId = 'online' | 'offline' | 'osmand' | 'osmand-atlas' | 'osmand-atlas-large' | 'mapsforge' | 'mapsforge-large';
+type MapSourceId = 'online' | 'offline' | 'osmand' | 'osmand-atlas' | 'osmand-atlas-large' | 'mapsforge' | 'mapsforge-large' | 'garmin-img';
 interface BoundsMapView { x: number; y: number; width: number; height: number; }
 interface ObfBoundsPreview {
   name: string;
@@ -124,6 +124,7 @@ export class MapWindow implements OnInit, OnDestroy {
   private readonly mapElement = viewChild.required<ElementRef<HTMLElement>>('map');
   private offlineRenderer: OfflineMapRenderer | null = null;
   private mapsforgeWorkerOpened = false;
+  private garminImgWorkerOpened = false;
   private onlineMbtilesLabelMapId: string | null = null;
   private onlineMbtilesLabelRequest = 0;
   private mapLoadingTimer: ReturnType<typeof setTimeout> | null = null;
@@ -426,14 +427,18 @@ export class MapWindow implements OnInit, OnDestroy {
     return source === 'mapsforge' || source === 'mapsforge-large';
   }
 
+  private isGarminImgSource(source: string = this.mapSource()): source is 'garmin-img' {
+    return source === 'garmin-img';
+  }
+
   private readonly onOsmAndTileStatus = (event: Event): void => {
     const detail = (event as CustomEvent<{ protocol?: string; status?: string; error?: string; zoom?: number; column?: number; row?: number; totalDurationMs?: number; queueWaitMs?: number }>).detail;
-    const expectedProtocol = this.mapSource() === 'osmand-atlas-large' ? 'osmand-atlas-large' : this.isOsmAndAtlasSource() ? 'osmand-atlas' : this.mapSource() === 'osmand' ? 'osmand' : this.isMapsforgeSource() ? (this.mapSource() === 'mapsforge-large' ? 'mapsforge-large' : 'mapsforge') : null;
+    const expectedProtocol = this.mapSource() === 'osmand-atlas-large' ? 'osmand-atlas-large' : this.isOsmAndAtlasSource() ? 'osmand-atlas' : this.mapSource() === 'osmand' ? 'osmand' : this.isMapsforgeSource() ? (this.mapSource() === 'mapsforge-large' ? 'mapsforge-large' : 'mapsforge') : this.isGarminImgSource() ? 'garmin-img' : null;
     if (detail?.status === 'diagnostic' && (detail.protocol === 'osmand-atlas' || detail.protocol === 'osmand-atlas-large') && detail.error) {
       this.recordMapError('OsmAnd Atlas helper', detail.error);
       return;
     }
-    if (!detail || (detail.protocol !== 'osmand' && detail.protocol !== 'osmand-atlas' && detail.protocol !== 'osmand-atlas-large' && detail.protocol !== 'osmand-labels' && detail.protocol !== 'mapsforge' && detail.protocol !== 'mapsforge-large')) return;
+    if (!detail || (detail.protocol !== 'osmand' && detail.protocol !== 'osmand-atlas' && detail.protocol !== 'osmand-atlas-large' && detail.protocol !== 'osmand-labels' && detail.protocol !== 'mapsforge' && detail.protocol !== 'mapsforge-large' && detail.protocol !== 'garmin-img')) return;
     const key = `${detail.protocol}/${detail.zoom}/${detail.column}/${detail.row}`;
     if (detail.status === 'loading' || detail.status === 'rerendering') {
       this.clearRenderDisplayFallback();
@@ -470,7 +475,7 @@ export class MapWindow implements OnInit, OnDestroy {
     } else if (detail.status === 'error') {
       if (detail.protocol !== 'mapsforge' && detail.protocol !== 'mapsforge-large') {
         this.recordMapError(
-          (detail.protocol === 'osmand-atlas' || detail.protocol === 'osmand-atlas-large') ? 'OsmAnd Atlas tile' : 'OsmAnd tile',
+          detail.protocol === 'garmin-img' ? 'Garmin IMG tile' : (detail.protocol === 'osmand-atlas' || detail.protocol === 'osmand-atlas-large') ? 'OsmAnd Atlas tile' : 'OsmAnd tile',
           (detail.error || 'Tile rendering failed') + ' [z=' + detail.zoom + ', x=' + detail.column + ', y=' + detail.row + ']'
         );
       }
@@ -592,7 +597,8 @@ export class MapWindow implements OnInit, OnDestroy {
     'osmand-atlas': 'OsmAnd Atlas (tile 256)',
     'osmand-atlas-large': 'OsmAnd Atlas (tile 1024)',
     mapsforge: 'MapsForge (tile 256)',
-    'mapsforge-large': 'MapsForge (tile 1024)'
+    'mapsforge-large': 'MapsForge (tile 1024)',
+    'garmin-img': 'Garmin IMG (.img)'
   })[this.mapSource()]);
   protected readonly selectMapSource = (source: MapSourceId): void => {
     this.mapSourceMenuOpen.set(false);
@@ -601,7 +607,7 @@ export class MapWindow implements OnInit, OnDestroy {
   protected readonly alwaysOnTop = signal(this.readSetting('alwaysOnTop', 'false') === 'true');
   protected readonly mapStyle = signal<MapStyle>(this.readSetting('style', 'standard') as MapStyle);
   protected readonly onlineCenterTileUrl = signal('');
-  protected readonly mapSource = signal<MapSourceId>((['online', 'offline', 'osmand', 'osmand-atlas', 'osmand-atlas-large', 'mapsforge', 'mapsforge-large'] as string[]).includes(this.readSetting('source', 'online')) ? this.readSetting('source', 'online') as MapSourceId : 'online');
+  protected readonly mapSource = signal<MapSourceId>((['online', 'offline', 'osmand', 'osmand-atlas', 'osmand-atlas-large', 'mapsforge', 'mapsforge-large', 'garmin-img'] as string[]).includes(this.readSetting('source', 'online')) ? this.readSetting('source', 'online') as MapSourceId : 'online');
   protected readonly offlineMapStyle = signal<OfflineMapStyle>(this.readSetting('offlineStyle', 'lumascope') as OfflineMapStyle);
   protected readonly osmAndStyle = signal('default.render.xml');
   protected readonly osmAndStyles = signal<import('internal-api').OsmAndRenderingStyle[]>([]);
@@ -2157,7 +2163,7 @@ export class MapWindow implements OnInit, OnDestroy {
       this.offlineMapsLoaded.set(true);
       this.applyMapBoundsVisibility();
 
-      if (this.isMapsforgeSource() && this.currentLatitude !== null && this.currentLongitude !== null) {
+      if ((this.isMapsforgeSource() || this.isGarminImgSource()) && this.currentLatitude !== null && this.currentLongitude !== null) {
         this.mapSourceGeneration++;
         this.mapInitialization = null;
         this.offlineRenderer?.remove();
@@ -2269,7 +2275,7 @@ export class MapWindow implements OnInit, OnDestroy {
       this.photoAddressComments.set([]);
       this.locationAddress.set('');
       this.bearing.set(typeof location.bearing === 'number' && Number.isFinite(location.bearing) ? location.bearing : null);
-      if (this.mapSource() === 'offline' || this.mapSource() === 'osmand' || this.isOsmAndAtlasSource() || this.isMapsforgeSource()) {
+      if (this.mapSource() === 'offline' || this.mapSource() === 'osmand' || this.isOsmAndAtlasSource() || this.isMapsforgeSource() || this.isGarminImgSource()) {
         // Re-evaluate geographic coverage when the active renderer requires it.
         void this.initialize(nextLatitude!, nextLongitude!);
       } else if (this.offlineRenderer) {
@@ -2325,6 +2331,11 @@ export class MapWindow implements OnInit, OnDestroy {
     this.mapSourceGeneration++;
     this.mapInitialization = null;
     setMapsforgeTileProtocolActive(false);
+    setGarminImgTileProtocolActive(false);
+    if (this.garminImgWorkerOpened) {
+      this.garminImgWorkerOpened = false;
+      void this.desktop?.GarminImg.close().catch(error => console.warn('Could not close Garmin IMG renderer:', error));
+    }
     if (this.mapsforgeWorkerOpened) {
       this.mapsforgeWorkerOpened = false;
       void this.desktop?.Mapsforge.close().catch(error => console.warn('Could not close Mapsforge renderer:', error));
@@ -2930,7 +2941,8 @@ export class MapWindow implements OnInit, OnDestroy {
       'osmand-atlas': 'OsmAnd Atlas renderer',
       'osmand-atlas-large': 'OsmAnd Atlas large-tile renderer',
       mapsforge: 'Mapsforge renderer',
-      'mapsforge-large': 'Mapsforge 1024px renderer'
+      'mapsforge-large': 'Mapsforge 1024px renderer',
+      'garmin-img': 'Garmin IMG renderer'
     } as const)[mapSource] ?? 'Unknown';
     const style = mapSource === 'osmand' || this.isOsmAndAtlasSource(mapSource)
       ? this.osmAndStyle()
@@ -3452,6 +3464,19 @@ export class MapWindow implements OnInit, OnDestroy {
       try { await initialization; } finally { if (this.mapInitialization === initialization) this.mapInitialization = null; }
       return;
     }
+    if (this.isGarminImgSource()) {
+      if (this.offlineRenderer) {
+        this.updateCurrentMapLocation(latitude, longitude);
+        this.centerMapAt(latitude, longitude);
+        return;
+      }
+      if (this.mapInitialization) await this.mapInitialization;
+      if (generation !== this.mapSourceGeneration || !this.isGarminImgSource() || this.offlineRenderer) return;
+      const initialization = this.createGarminImgMap(latitude, longitude, generation);
+      this.mapInitialization = initialization;
+      try { await initialization; } finally { if (this.mapInitialization === initialization) this.mapInitialization = null; }
+      return;
+    }
     if (this.isOsmAndAtlasSource()) {
       if (this.offlineRenderer) {
         this.updateCurrentMapLocation(latitude, longitude);
@@ -3915,6 +3940,99 @@ export class MapWindow implements OnInit, OnDestroy {
     }
   }
 
+  private async createGarminImgMap(latitude: number, longitude: number, generation: number): Promise<void> {
+    if (generation !== this.mapSourceGeneration || !this.isGarminImgSource()) return;
+    this.renderInitStatus.set('Render init …');
+    if (!this.desktop) {
+      this.renderInitStatus.set('');
+      this.recordMapError('Garmin IMG', 'Desktop API is not connected.');
+      return;
+    }
+    const maps = this.offlineMaps().filter(map => map.type === 'garmin-img' && map.enabled && map.available);
+    if (!maps.length) {
+      this.renderInitStatus.set('');
+      if (!this.offlineMapsLoaded()) return;
+      this.mapDisplayNotice.set('No active Garmin IMG (.img) files. Activate a Garmin map in Offline.');
+      this.recordMapError('Garmin IMG', 'No active Garmin IMG maps are loaded.');
+      return;
+    }
+    try {
+      await this.desktop.GarminImg.open(maps.map(map => map.filePath));
+      this.garminImgWorkerOpened = true;
+      if (generation !== this.mapSourceGeneration || !this.isGarminImgSource()) return;
+      registerGarminImgTileProtocol(this.desktop);
+      setGarminImgTileProtocolActive(true);
+      this.mapDisplayNotice.set('');
+      const renderer = new OfflineMapRenderer(
+        this.mapElement().nativeElement,
+        [longitude, latitude],
+        this.validZoom(this.zoomLevel()),
+        message => {
+          if (generation !== this.mapSourceGeneration || /\b(cancelled|canceled)\b/i.test(message)) return;
+          this.recordMapError('Garmin IMG rendering', message);
+          console.error('[Garmin IMG] Tile rendering error:', message);
+        },
+        'lumascope', '', 0, 22, undefined, 'shortbread', [], createGarminImgMapStyle()
+      );
+      this.offlineRenderer = renderer;
+      window.dispatchEvent(new CustomEvent('lumascope-osmand-tile-visuals', { detail: { enabled: this.renderVisualsEnabled() } }));
+      try {
+        await renderer.ready;
+      } catch (error) {
+        renderer.remove();
+        if (this.offlineRenderer === renderer) this.offlineRenderer = null;
+        throw error;
+      }
+      if (generation !== this.mapSourceGeneration || !this.isGarminImgSource()) {
+        renderer.remove();
+        if (this.offlineRenderer === renderer) this.offlineRenderer = null;
+        return;
+      }
+      renderer.map.on('style.load', () => {
+        if (generation === this.mapSourceGeneration && this.offlineRenderer === renderer) this.applyMapOpacity();
+      });
+      renderer.map.once('idle', () => {
+        if (generation === this.mapSourceGeneration && this.offlineRenderer === renderer) {
+          this.renderInitStatus.set('');
+          this.applyOpacitySettings();
+          window.dispatchEvent(new CustomEvent('lumascope-map-display-ready'));
+        }
+      });
+      this.applyMapBoundsVisibility();
+      renderer.setCurrentLocation(
+        this.currentLatitude ?? latitude, this.currentLongitude ?? longitude,
+        this.currentMarkerColor(), this.locationVisible() ? this.locationOpacity() / 100 : 0,
+        this.currentMarkerShape()
+      );
+      renderer.setCurrentPhotoPreview(this.currentImagePath, this.currentImagePath?.split(/[\\/]/).pop() ?? '');
+      this.applyMapColor();
+      this.applyMapOpacity();
+      this.applyHillshadeSettings(renderer);
+      renderer.map.on('zoomend', () => this.persistZoom(renderer.map.getZoom()));
+      renderer.map.on('moveend', () => { this.updateCrosshairCoordinates(); this.scheduleGpxDatabaseViewportRefresh(); });
+      renderer.map.on('movestart', () => this.resetLastRenderCountsForViewport());
+      renderer.map.on('contextmenu', event => {
+        if (!this.settingsOpen() || this.activeSettingsTab() !== 'routing') return;
+        event.originalEvent.preventDefault();
+        this.addRouteWaypoint(event.lngLat.lat, event.lngLat.lng);
+      });
+      this.updateRouteWaypointMarkers();
+      this.updateCrosshairCoordinates();
+      this.persistZoom(renderer.map.getZoom());
+      if (this.directoryMarkersEnabled()) void this.scanDirectoryMarkers();
+      await this.restoreGpxTrack();
+      this.applyOpacitySettings();
+      window.addEventListener('resize', this.onResize);
+    } catch (error) {
+      if (generation !== this.mapSourceGeneration) return;
+      const message = error instanceof Error ? error.message : String(error);
+      this.mapDisplayNotice.set('Garmin IMG renderer could not be initialized: ' + message);
+      this.recordMapError('Garmin IMG initialization', message);
+      console.error('[Garmin IMG] Initialization failed:', error);
+    } finally {
+      if (generation === this.mapSourceGeneration) this.renderInitStatus.set('');
+    }
+  }
   private async createOsmAndMap(latitude: number, longitude: number, generation: number): Promise<void> {
     if (generation !== this.mapSourceGeneration || this.mapSource() !== 'osmand') return;
     this.renderInitStatus.set('Render init …');
@@ -4228,7 +4346,7 @@ export class MapWindow implements OnInit, OnDestroy {
   }
 
   protected readonly changeMapSource = (value: string): void => {
-    if (value !== 'online' && value !== 'offline' && value !== 'osmand' && value !== 'osmand-atlas' && value !== 'osmand-atlas-large' && value !== 'mapsforge' && value !== 'mapsforge-large') return;
+    if (value !== 'online' && value !== 'offline' && value !== 'osmand' && value !== 'osmand-atlas' && value !== 'osmand-atlas-large' && value !== 'mapsforge' && value !== 'mapsforge-large' && value !== 'garmin-img') return;
     // MBTiles selection is validated against enabled maps and geographic bounds during initialization.
     const nextSource = value;
     const previousSource = this.mapSource();
@@ -4299,11 +4417,15 @@ export class MapWindow implements OnInit, OnDestroy {
       // All supported basemaps share one MapLibre instance. Only the basemap
       // source/layers and the corresponding native tile provider are switched.
       const retainedBasemapSources = (source: string): boolean =>
-        source === 'online' || source === 'offline' || this.isOsmAndAtlasSource(source) || this.isMapsforgeSource(source);
+        source === 'online' || source === 'offline' || this.isOsmAndAtlasSource(source) || this.isMapsforgeSource(source) || this.isGarminImgSource(source);
       const retainRenderer = !!this.offlineRenderer
         && retainedBasemapSources(previousSource) && retainedBasemapSources(nextSource);
       rendererRetainedForTransition = retainRenderer;
       this.rendererTransition = this.rendererTransition.then(async () => {
+        if (previousSource === 'garmin-img' && nextSource !== 'garmin-img' && this.garminImgWorkerOpened) {
+          this.garminImgWorkerOpened = false;
+          await this.desktop?.GarminImg.close();
+        }
         if (retainRenderer) {
           const renderer = this.offlineRenderer;
           const desktop = this.desktop;
@@ -4391,7 +4513,14 @@ export class MapWindow implements OnInit, OnDestroy {
               this.onlineMbtilesLabelRequest++;
               renderer.setOnlineMbtilesLabelSource(null);
             }
-            if (this.isMapsforgeSource(nextSource)) {
+            if (this.isGarminImgSource(nextSource)) {
+              const maps = this.offlineMaps().filter(map => map.type === 'garmin-img' && map.enabled && map.available);
+              if (!maps.length) throw new Error('No active Garmin IMG (.img) files are available.');
+              await desktop.GarminImg.open(maps.map(map => map.filePath));
+              this.garminImgWorkerOpened = true;
+              registerGarminImgTileProtocol(desktop);
+              setGarminImgTileProtocolActive(true);
+            } else if (this.isMapsforgeSource(nextSource)) {
               const maps = this.offlineMaps().filter(map => map.type === 'mapsforge' && map.enabled && map.available);
               if (!maps.length) throw new Error('No active Mapsforge .map files are available.');
               await desktop.Mapsforge.open(maps.map(map => map.filePath), this.mapsforgeThemePath() || null, this.displayDensityFactor());
@@ -4414,7 +4543,7 @@ export class MapWindow implements OnInit, OnDestroy {
             }
 
             if (this.offlineRenderer !== renderer || this.mapSource() !== nextSource) return;
-            const protocol: 'mapsforge' | 'mapsforge-large' | 'osmand-atlas' | 'osmand-atlas-large' = nextSource as 'mapsforge' | 'mapsforge-large' | 'osmand-atlas' | 'osmand-atlas-large';
+            const protocol: 'mapsforge' | 'mapsforge-large' | 'osmand-atlas' | 'osmand-atlas-large' | 'garmin-img' = nextSource as 'mapsforge' | 'mapsforge-large' | 'osmand-atlas' | 'osmand-atlas-large' | 'garmin-img';
             if (!renderer.switchOfflineRasterBasemap(protocol)) {
               throw new Error('Could not replace the active raster basemap in the existing MapLibre style.');
             }
@@ -4455,10 +4584,14 @@ export class MapWindow implements OnInit, OnDestroy {
         if (previousSource === 'osmand' && nextSource !== 'osmand') {
           await this.desktop?.OsmAnd.shutdown();
         }
-        const nextUsesRetainedOfflineRenderer = this.isMapsforgeSource(nextSource) || this.isOsmAndAtlasSource(nextSource);
+        const nextUsesRetainedOfflineRenderer = this.isMapsforgeSource(nextSource) || this.isOsmAndAtlasSource(nextSource) || this.isGarminImgSource(nextSource);
         if (!nextUsesRetainedOfflineRenderer && this.mapsforgeWorkerOpened) {
           this.mapsforgeWorkerOpened = false;
           await this.desktop?.Mapsforge.close();
+        }
+        if (!nextUsesRetainedOfflineRenderer && this.garminImgWorkerOpened) {
+          this.garminImgWorkerOpened = false;
+          await this.desktop?.GarminImg.close();
         }
       }).finally(() => {
         // Retained basemap transitions keep the existing MapLibre instance alive.
@@ -5077,7 +5210,7 @@ export class MapWindow implements OnInit, OnDestroy {
     this.offlineMapImportErrors.set(result.errors);
     if (this.mapSource() === 'offline' && !result.maps.some(map => map.enabled && (map.type === 'mbtiles' || !map.type))) this.changeMapSource('online');
     else if (result.maps.length === 0 && this.mapSource() === 'offline') this.changeMapSource('online');
-    else if (this.currentLatitude !== null && this.currentLongitude !== null && (this.mapSource() === 'offline' || this.mapSource() === 'osmand' || this.isOsmAndAtlasSource() || this.isMapsforgeSource())) {
+    else if (this.currentLatitude !== null && this.currentLongitude !== null && (this.mapSource() === 'offline' || this.mapSource() === 'osmand' || this.isOsmAndAtlasSource() || this.isMapsforgeSource() || this.isGarminImgSource())) {
       this.mapSourceGeneration++; this.mapInitialization = null;
       this.offlineRenderer?.remove(); this.offlineRenderer = null;
       this.currentOfflineMapId = null;
@@ -5545,6 +5678,7 @@ export class MapWindow implements OnInit, OnDestroy {
         && this.obfMapMatchesPreset(map);
     }
     if (map.type === 'mapsforge') return this.isMapsforgeSource();
+    if (map.type === 'garmin-img') return this.isGarminImgSource();
     return this.mapSource() === 'offline' && map.id === this.activeOfflineMapId();
   }
 
