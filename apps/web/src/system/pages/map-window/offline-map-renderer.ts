@@ -16,6 +16,7 @@ let osmAndAtlasProtocolRegistered = false;
 let osmAndAtlasLargeProtocolRegistered = false;
 let osmAndAtlasLargeProtocolDiagnosticRequestId = 0;
 let osmAndAtlasDisplayScaleProvider: (() => number) | null = null;
+let osmAndAtlasDetailZoomProvider: (() => number) | null = null;
 let osmAndHillshadeDatabasesProvider: (() => OsmAndHillshadeDatabase[]) | null = null;
 let osmAndHillshadeProtocolRegistered = false;
 let osmAndHillshadeDiagnosticCount = 0;
@@ -284,11 +285,12 @@ export function registerOsmAndTileProtocol(desktop: Desktop): void {
 /**
  * Atlas returns one native 256×256 RGBA tile for the requested XYZ coordinate.
  */
-export function registerOsmAndAtlasTileProtocol(desktop: Desktop, getDisplayScale: () => number): void {
+export function registerOsmAndAtlasTileProtocol(desktop: Desktop, getDisplayScale: () => number, getDetailZoom: () => number = () => 0): void {
   // The protocol is global, but the map window component can be recreated.
   // Always refresh the provider before the one-time protocol registration so
   // requests never keep reading a destroyed component's stale density value.
   osmAndAtlasDisplayScaleProvider = getDisplayScale;
+  osmAndAtlasDetailZoomProvider = getDetailZoom;
   if (osmAndAtlasProtocolRegistered) return;
   addProtocol('osmand-atlas', async (request, abortController) => {
     const match = /^osmand-atlas:\/\/(\d+)\/(\d+)\/(\d+)(?:\?refresh=\d+)?$/.exec(request.url);
@@ -313,6 +315,7 @@ export function registerOsmAndAtlasTileProtocol(desktop: Desktop, getDisplayScal
     emitOsmAndTileStatus({ ...tileCoordinates, status: 'loading' });
     try {
       const displayScale = osmAndAtlasDisplayScaleProvider?.() ?? window.devicePixelRatio ?? 1;
+      const detailZoom = osmAndAtlasDetailZoomProvider?.() ?? 0;
       // The Atlas source uses native 256px tiles.
       // Render the exact 256px XYZ cell at its requested zoom.
       let tile: Awaited<ReturnType<Desktop['OsmAndAtlas']['renderTile']>>;
@@ -322,7 +325,7 @@ export function registerOsmAndAtlasTileProtocol(desktop: Desktop, getDisplayScal
       emitOsmAndTileStatus({ ...tileCoordinates, status: 'rendering' });
       const renderStartedAt = performance.now();
       tile = await runOfflineRenderTask(
-        () => desktop.OsmAndAtlas.renderTile(zoom, column, row, displayScale),
+        () => desktop.OsmAndAtlas.renderTile(zoom, column, row, displayScale, false, detailZoom),
         'OsmAnd Atlas',
         `Tile z${zoom}/${column}/${row}`,
         abortController.signal
@@ -376,11 +379,12 @@ export function registerOsmAndAtlasTileProtocol(desktop: Desktop, getDisplayScal
 
 /** Transparent OBF symbol tiles, independent of the active base-map source. */
 
-export function registerOsmAndAtlasLargeTileProtocol(desktop: Desktop, getDisplayScale: () => number): void {
+export function registerOsmAndAtlasLargeTileProtocol(desktop: Desktop, getDisplayScale: () => number, getDetailZoom: () => number = () => 0): void {
   // The protocol is global, but the map window component can be recreated.
   // Always refresh the provider before the one-time protocol registration so
   // requests never keep reading a destroyed component's stale density value.
   osmAndAtlasDisplayScaleProvider = getDisplayScale;
+  osmAndAtlasDetailZoomProvider = getDetailZoom;
   // The protocol remains registered across map-window source switches.
   // Restart the bounded trace for each activation so the first viewport
   // after returning from Mapsforge is captured as well.
@@ -417,6 +421,7 @@ export function registerOsmAndAtlasLargeTileProtocol(desktop: Desktop, getDispla
     }
     try {
       const displayScale = osmAndAtlasDisplayScaleProvider?.() ?? window.devicePixelRatio ?? 1;
+      const detailZoom = osmAndAtlasDetailZoomProvider?.() ?? 0;
       // The Atlas source uses native 1024px tiles.
       // The 1024px image covers the geographic extent of 16 standard 256px cells.
       let tile: Awaited<ReturnType<Desktop['OsmAndAtlas']['renderLargeTile']>>;
@@ -438,7 +443,7 @@ export function registerOsmAndAtlasLargeTileProtocol(desktop: Desktop, getDispla
               requestId: diagnosticRequestId
             });
           }
-          const result = await desktop.OsmAndAtlas.renderLargeTile(zoom, column, row, displayScale);
+          const result = await desktop.OsmAndAtlas.renderLargeTile(zoom, column, row, displayScale, false, detailZoom);
           if (traceRequest) {
             console.info('[AtlasLarge][protocol] native IPC completed', {
               requestId: diagnosticRequestId,
