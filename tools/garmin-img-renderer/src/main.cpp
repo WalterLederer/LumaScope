@@ -75,11 +75,15 @@ public:
             const RectC bounds = map->llBounds();
             if (!bounds.isValid()) return makeError(QStringLiteral("open"), requestId, QStringLiteral("GPXSee returned invalid geographic bounds for: %1").arg(path));
             QJsonArray zoomLevels;
-            for (const IMG::Zoom& zoom : map->zoomLevels()) {
+            bool hasOverviewLevels = false;
+            const QVector<IMG::Zoom>& mapZoomLevels = map->zoomLevels();
+            for (int i = 0; i < mapZoomLevels.size(); ++i) {
+                const IMG::Zoom& zoom = mapZoomLevels.at(i);
                 zoomLevels.append(QJsonObject{
                     {QStringLiteral("level"), static_cast<int>(zoom.level())},
                     {QStringLiteral("bits"), static_cast<int>(zoom.bits())}
                 });
+                if (i > 0 && zoom.level() > mapZoomLevels.at(i - 1).level()) hasOverviewLevels = true;
             }
             mapMetadata.append(QJsonObject{
                 {QStringLiteral("path"), path},
@@ -90,6 +94,7 @@ public:
                     {QStringLiteral("east"), bounds.right()},
                     {QStringLiteral("north"), bounds.top()}
                 }},
+                {QStringLiteral("has_overview_levels"), hasOverviewLevels},
                 {QStringLiteral("zoom_levels"), zoomLevels}
             });
             normalizedPaths.append(path); nextMaps.push_back(OpenMap{path, std::move(map), bounds});
