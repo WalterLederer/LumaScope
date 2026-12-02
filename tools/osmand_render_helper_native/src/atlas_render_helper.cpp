@@ -80,7 +80,7 @@ LONG WINAPI atlasUnhandledExceptionFilter(EXCEPTION_POINTERS* exceptionInfo)
 }
 #endif
 
-constexpr char kHelperVersion[] = "0.32";
+constexpr char kHelperVersion[] = "0.33";
 constexpr int kFramePollIntervalMs = 100;
 constexpr int kFrameTimeoutMs = 30000;
 // isIdle()==false with no invalidated frame is not sufficient evidence of a deadlock:
@@ -1115,7 +1115,7 @@ int main(int argc, char* argv[])
 #ifdef _WIN32
                 InterlockedExchange(&g_diagnosticStage, 4);
 #endif
-                widget->setVisualZoomShift(detailZoom);
+                widget->setDetailZoom(detailZoom);
                 widget->setZoomLevel(compensatedZoom);
                 widget->setCenterLonLat(longitude, latitude);
                 widget->update();
