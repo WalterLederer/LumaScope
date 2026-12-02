@@ -918,22 +918,22 @@
       <span>Visibility</span>
     </summary>
     <div class="opacity-content slider-settings-grid">
-      <div class="range-setting slider-setting-box">
+      <div class="range-setting slider-setting-box lumascope-surface-box">
         <label class="visibility-toggle">Map <input type="checkbox" [checked]="mapVisible()" (change)="changeMapVisibility($any($event.target).checked)" aria-label="Show map"></label>
         <ui-slider class="opacity-slider" [min]="0" [max]="100" [step]="1" [value]="mapOpacity()" [color]="themeService.sliderColor()" (valueChange)="changeMapOpacity($event)" />
         <span class="range-value percentage-value" [class.range-value-hidden]="mapOpacity() === 100">{{ mapOpacity() }}%</span>
       </div>
-      <div class="range-setting slider-setting-box">
+      <div class="range-setting slider-setting-box lumascope-surface-box">
         <div class="opacity-row-label"><label class="visibility-toggle">Tracks <input type="checkbox" [checked]="gpxVisible()" (change)="changeTrackVisibility($any($event.target).checked)" aria-label="Show tracks"></label><button type="button" class="routing-help-button opacity-fit-button" (click)="fitSelectedTracksToMap()" [disabled]="!hasActiveTrackPoints()" title="Fit selected tracks to map" aria-label="Fit selected tracks to map"><span aria-hidden="true">⤢</span></button></div>
         <ui-slider class="opacity-slider" [min]="0" [max]="100" [step]="1" [value]="gpxOpacity()" [color]="themeService.sliderColor()" (valueChange)="changeGpxOpacity($event)" />
         <span class="range-value percentage-value" [class.range-value-hidden]="gpxOpacity() === 100">{{ gpxOpacity() }}%</span>
       </div>
-      <div class="range-setting slider-setting-box">
+      <div class="range-setting slider-setting-box lumascope-surface-box">
         <div class="opacity-row-label"><label class="visibility-toggle">Images <input type="checkbox" [checked]="markersVisible()" (change)="changeMarkersVisibility($any($event.target).checked)" aria-label="Show images"></label><button type="button" class="routing-help-button opacity-fit-button" (click)="fitSelectedImagesToMap()" [disabled]="!hasDirectoryPhotoMarkers()" title="Fit selected images to map" aria-label="Fit selected images to map"><span aria-hidden="true">⤢</span></button></div>
         <ui-slider class="opacity-slider" [min]="0" [max]="100" [step]="1" [value]="markerOpacity()" [color]="themeService.sliderColor()" (valueChange)="changeMarkerOpacity($event)" />
         <span class="range-value percentage-value" [class.range-value-hidden]="markerOpacity() === 100">{{ markerOpacity() }}%</span>
       </div>
-      <div class="range-setting slider-setting-box overlay-opacity-setting" [class.setting-unavailable]="!overlayMode">
+      <div class="range-setting slider-setting-box lumascope-surface-box overlay-opacity-setting" [class.setting-unavailable]="!overlayMode">
         <label for="overlay-opacity">Window</label>
         <input id="overlay-opacity" class="opacity-slider" type="range" min="0" max="100" step="1" [value]="overlayOpacity()" (input)="changeOverlayOpacity($any($event.target).value)" [disabled]="!overlayMode" aria-label="Window opacity">
         <span class="range-value percentage-value" [class.range-value-hidden]="overlayOpacity() === 100">{{ overlayOpacity() }}%</span>
