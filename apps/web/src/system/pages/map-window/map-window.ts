@@ -2952,7 +2952,7 @@ export class MapWindow implements OnInit, OnDestroy {
           ? this.mapStyle()
           : mapSource === 'mapsforge' || mapSource === 'mapsforge-large'
             ? (mapSource === 'mapsforge-large' ? 'MapsForge (tile 1024)' : 'MapsForge (tile 256)')
-            : 'Unknown';
+            : this.isGarminImgSource(mapSource) ? 'Garmin IMG' : 'Unknown';
     const now = Date.now();
     const timestamp = new Date(now).toLocaleString(this.locale);
     this.mapErrors.update(errors => {
@@ -5741,7 +5741,7 @@ export class MapWindow implements OnInit, OnDestroy {
 
   private refreshOfflineMapRendering(): void {
     if (this.currentLatitude !== null && this.currentLongitude !== null
-      && (this.mapSource() === 'offline' || this.mapSource() === 'osmand' || this.isOsmAndAtlasSource() || this.isMapsforgeSource())) {
+      && (this.mapSource() === 'offline' || this.mapSource() === 'osmand' || this.isOsmAndAtlasSource() || this.isMapsforgeSource() || this.isGarminImgSource())) {
       this.mapSourceGeneration++; this.mapInitialization = null;
       this.offlineRenderer?.remove(); this.offlineRenderer = null;
       this.currentOfflineMapId = null;
@@ -5857,7 +5857,7 @@ export class MapWindow implements OnInit, OnDestroy {
       if (activatedMap) this.obfBoundsPreview.set(this.createObfBoundsPreview(activatedMap));
     }
     this.offlineMapPreset.set(this.getOfflineMapPresetForMaps(updated) ?? 'custom');
-    if (this.currentLatitude !== null && this.currentLongitude !== null && (this.mapSource() === 'offline' || this.mapSource() === 'osmand' || this.isOsmAndAtlasSource() || this.isMapsforgeSource())) {
+    if (this.currentLatitude !== null && this.currentLongitude !== null && (this.mapSource() === 'offline' || this.mapSource() === 'osmand' || this.isOsmAndAtlasSource() || this.isMapsforgeSource() || this.isGarminImgSource())) {
       this.mapSourceGeneration++; this.mapInitialization = null;
       this.offlineRenderer?.remove(); this.offlineRenderer = null;
       this.currentOfflineMapId = null;
@@ -5940,7 +5940,7 @@ export class MapWindow implements OnInit, OnDestroy {
         return;
       }
       if (this.currentLatitude !== null && this.currentLongitude !== null
-        && (this.mapSource() === 'offline' || this.mapSource() === 'osmand' || this.isOsmAndAtlasSource() || this.isMapsforgeSource())) {
+        && (this.mapSource() === 'offline' || this.mapSource() === 'osmand' || this.isOsmAndAtlasSource() || this.isMapsforgeSource() || this.isGarminImgSource())) {
         this.mapSourceGeneration++; this.mapInitialization = null;
         this.offlineRenderer?.remove(); this.offlineRenderer = null;
         this.currentOfflineMapId = null;
@@ -5961,7 +5961,7 @@ export class MapWindow implements OnInit, OnDestroy {
       this.changeMapSource('online');
       return;
     }
-    if (this.currentLatitude !== null && this.currentLongitude !== null && (this.mapSource() === 'offline' || this.mapSource() === 'osmand' || this.isOsmAndAtlasSource() || this.isMapsforgeSource())) {
+    if (this.currentLatitude !== null && this.currentLongitude !== null && (this.mapSource() === 'offline' || this.mapSource() === 'osmand' || this.isOsmAndAtlasSource() || this.isMapsforgeSource() || this.isGarminImgSource())) {
       this.mapSourceGeneration++; this.mapInitialization = null;
       this.offlineRenderer?.remove(); this.offlineRenderer = null;
       this.currentOfflineMapId = null;

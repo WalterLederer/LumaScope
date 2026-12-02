@@ -3376,7 +3376,7 @@ export class OfflineMapRenderer {
       tileSize,
       minzoom,
       maxzoom,
-      attribution: '© OpenStreetMap contributors'
+      attribution: protocol === 'garmin-img' ? 'Garmin map data' : '© OpenStreetMap contributors'
     });
     const firstOverlayLayer = this.map.getStyle().layers.find(layer => layer.id !== 'background')?.id;
     this.map.addLayer({

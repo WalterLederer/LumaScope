@@ -81,6 +81,13 @@ if ($searchExitCode -ne 2 -or $searchUsage -notmatch '--search') {
     throw "The OsmAnd search helper in '$source' is outdated. Rebuild osmand_search_helper from the current LumaScope tools source."
 }
 
+$repoRoot = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\..'))
+$gpxseeLicense = Join-Path $repoRoot 'vendor\gpxsee\licence.txt'
+if (-not (Test-Path -LiteralPath $gpxseeLicense -PathType Leaf)) {
+    throw "The pinned GPXSee licence and third-party notices are missing: $gpxseeLicense"
+}
+Copy-Item -LiteralPath $gpxseeLicense -Destination (Join-Path $source 'GPXSee-LICENSE.txt') -Force
+
 $destinationPath = [IO.Path]::GetFullPath($Destination)
 New-Item -ItemType Directory -Path $destinationPath -Force | Out-Null
 
