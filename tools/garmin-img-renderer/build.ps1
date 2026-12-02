@@ -43,10 +43,91 @@ if (-not $hasMapDataZoomMetadataApi -or -not $hasImgMapZoomMetadataApi) {
     & $git.Source -C $gpxseeRoot apply --whitespace=nowarn $zoomMetadataPatch
     if ($LASTEXITCODE -ne 0) { throw "Could not apply the GPXSee IMG zoom metadata patch." }
 }
-$hasRenderDiagnosticsPatch = Select-String -LiteralPath $vectorTileHeader -Pattern 'diagnosticSubdivisions\(\)' -Quiet
-if (-not $hasRenderDiagnosticsPatch) {
-    & $git.Source -C $gpxseeRoot apply --ignore-whitespace --whitespace=nowarn $renderDiagnosticsPatch
-    if ($LASTEXITCODE -ne 0) { throw "Could not apply the GPXSee IMG render diagnostics patch." }
+function Replace-SourceAnchor {
+    param([string]$Content, [string]$Anchor, [string]$Replacement, [int]$ExpectedCount = 1)
+    $count = ([regex]::Matches($Content, [regex]::Escape($Anchor))).Count
+    if ($count -ne $ExpectedCount) {
+        throw "GPXSee diagnostics source anchor mismatch: expected $ExpectedCount occurrence(s), found $count. Anchor: $Anchor"
+    }
+    return $Content.Replace($Anchor, $Replacement)
+}
+function Read-NormalizedSource {
+    param([string]$Path)
+    return ([IO.File]::ReadAllText($Path) -replace "\r\n", [string][char]10 -replace "\r", [string][char]10)
+}
+function Write-NormalizedSource {
+    param([string]$Path, [string]$Content)
+    [IO.File]::WriteAllText($Path, $Content, [Text.UTF8Encoding]::new($false))
+}
+
+$lf = [string][char]10
+$tab = [string][char]9
+$vectorSource = Join-Path $gpxseeRoot "src\map\IMG\vectortile_img.cpp"
+$vectorHeaderContent = Read-NormalizedSource $vectorTileHeader
+$vectorSourceContent = Read-NormalizedSource $vectorSource
+$headerApplied = $vectorHeaderContent.Contains("diagnosticSubdivisions()")
+$sourceApplied = $vectorSourceContent.Contains("VectorTile::_diagnosticSubdivisions")
+if ($headerApplied -and $sourceApplied) {
+    Write-Host "GPXSee IMG render diagnostics already applied."
+} elseif ($headerApplied -or $sourceApplied) {
+    throw "GPXSee IMG render diagnostics are only partially applied. Reset vendor/gpxsee and rerun the build."
+} else {
+    $vectorHeaderContent = Replace-SourceAnchor $vectorHeaderContent '#include "demfile.h"' ('#include "demfile.h"' + $lf + '#include <atomic>')
+    $vectorHeaderContent = Replace-SourceAnchor $vectorHeaderContent ($tab + "bool hasDem() const {return _dem != 0;}") @'
+	bool hasDem() const {return _dem != 0;}
+	static void resetDiagnostics();
+	static quint64 diagnosticSubdivisions();
+	static quint64 diagnosticPolygons();
+	static quint64 diagnosticLines();
+	static quint64 diagnosticPoints();
+
+	static std::atomic<quint64> _diagnosticSubdivisions;
+	static std::atomic<quint64> _diagnosticPolygons;
+	static std::atomic<quint64> _diagnosticLines;
+	static std::atomic<quint64> _diagnosticPoints;
+'@
+    $vectorSourceContent = Replace-SourceAnchor $vectorSourceContent ("using namespace IMG;" + $lf) @'
+using namespace IMG;
+
+std::atomic<quint64> VectorTile::_diagnosticSubdivisions{0};
+std::atomic<quint64> VectorTile::_diagnosticPolygons{0};
+std::atomic<quint64> VectorTile::_diagnosticLines{0};
+std::atomic<quint64> VectorTile::_diagnosticPoints{0};
+
+void VectorTile::resetDiagnostics()
+{
+	_diagnosticSubdivisions = 0;
+	_diagnosticPolygons = 0;
+	_diagnosticLines = 0;
+	_diagnosticPoints = 0;
+}
+
+quint64 VectorTile::diagnosticSubdivisions() {return _diagnosticSubdivisions.load();}
+quint64 VectorTile::diagnosticPolygons() {return _diagnosticPolygons.load();}
+quint64 VectorTile::diagnosticLines() {return _diagnosticLines.load();}
+quint64 VectorTile::diagnosticPoints() {return _diagnosticPoints.load();}
+'@
+    $polysHandleAnchor = $tab + "SubFile::Handle *rgnHdl = 0, *lblHdl = 0, *netHdl = 0, *nodHdl = 0,"
+    $polysHandleInsert = $tab + "const int polygonStart = polygons->size();" + $lf + $tab + "const int lineStart = lines ? lines->size() : 0;" + $lf + $polysHandleAnchor
+    $vectorSourceContent = Replace-SourceAnchor $vectorSourceContent $polysHandleAnchor $polysHandleInsert
+    $subdivAnchor = $tab + "QList<SubDiv*> subdivs = _tre->subdivs(file, rect, zoom);"
+    $subdivInsert = $subdivAnchor + $lf + $tab + "_diagnosticSubdivisions.fetch_add(static_cast<quint64>(subdivs.size()));"
+    $vectorSourceContent = Replace-SourceAnchor $vectorSourceContent $subdivAnchor $subdivInsert 2
+    $vectorSourceContent = Replace-SourceAnchor $vectorSourceContent ($tab + "delete rgnHdl; delete lblHdl; delete netHdl; delete nodHdl; delete nodHdl2;") @'
+	_diagnosticPolygons.fetch_add(static_cast<quint64>(polygons->size() - polygonStart));
+	if (lines)
+		_diagnosticLines.fetch_add(static_cast<quint64>(lines->size() - lineStart));
+	delete rgnHdl; delete lblHdl; delete netHdl; delete nodHdl; delete nodHdl2;
+'@
+    $pointHandleAnchor = $tab + "SubFile::Handle *rgnHdl = 0, *lblHdl = 0;" + $lf
+    $pointHandleInsert = $tab + "const int pointStart = points->size();" + $lf + $pointHandleAnchor
+    $vectorSourceContent = Replace-SourceAnchor $vectorSourceContent $pointHandleAnchor $pointHandleInsert
+    $pointEndAnchor = $tab + "delete rgnHdl; delete lblHdl;" + $lf + "}" + $lf + $lf + "void VectorTile::elevations"
+    $pointEndInsert = $tab + "_diagnosticPoints.fetch_add(static_cast<quint64>(points->size() - pointStart));" + $lf + $pointEndAnchor
+    $vectorSourceContent = Replace-SourceAnchor $vectorSourceContent $pointEndAnchor $pointEndInsert
+    Write-NormalizedSource $vectorTileHeader $vectorHeaderContent
+    Write-NormalizedSource $vectorSource $vectorSourceContent
+    Write-Host "Applied GPXSee IMG render diagnostics using verified source anchors."
 }
 $hasFontScalePatch = Select-String -LiteralPath $imgStyleSource -Pattern 'pixelSizeFont\(static_cast<int>\(16 \* ratio \+ 0\.5\)\)' -Quiet
 if (-not $hasFontScalePatch) {
