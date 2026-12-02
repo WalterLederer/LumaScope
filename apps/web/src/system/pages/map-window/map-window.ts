@@ -3659,9 +3659,9 @@ export class MapWindow implements OnInit, OnDestroy {
     }
 
     if (this.mapSource() === 'osmand-atlas-large') {
-      registerOsmAndAtlasLargeTileProtocol(this.desktop, () => this.displayDensityFactor(), () => this.atlasDetailZoom());
+      registerOsmAndAtlasLargeTileProtocol(this.desktop, () => this.displayDensityFactor(), () => this.atlasDetailZoom(), () => this.offlineRenderer?.map.getCenter().toArray() ?? null);
     } else {
-      registerOsmAndAtlasTileProtocol(this.desktop, () => this.displayDensityFactor(), () => this.atlasDetailZoom());
+      registerOsmAndAtlasTileProtocol(this.desktop, () => this.displayDensityFactor(), () => this.atlasDetailZoom(), () => this.offlineRenderer?.map.getCenter().toArray() ?? null);
     }
     registerOsmAndLabelsTileProtocol(this.desktop, () => this.displayDensityFactor());
     const renderer = new OfflineMapRenderer(
@@ -4246,8 +4246,8 @@ export class MapWindow implements OnInit, OnDestroy {
       this.saveSetting('source', nextSource);
       this.onlineCenterTileUrl.set('');
       this.renderInitStatus.set('Loading first tile …');
-      registerOsmAndAtlasTileProtocol(desktop, () => this.displayDensityFactor(), () => this.atlasDetailZoom());
-      registerOsmAndAtlasLargeTileProtocol(desktop, () => this.displayDensityFactor(), () => this.atlasDetailZoom());
+      registerOsmAndAtlasTileProtocol(desktop, () => this.displayDensityFactor(), () => this.atlasDetailZoom(), () => this.offlineRenderer?.map.getCenter().toArray() ?? null);
+      registerOsmAndAtlasLargeTileProtocol(desktop, () => this.displayDensityFactor(), () => this.atlasDetailZoom(), () => this.offlineRenderer?.map.getCenter().toArray() ?? null);
       registerOsmAndLabelsTileProtocol(desktop, () => this.displayDensityFactor());
 
       this.rendererTransition = this.rendererTransition.then(async () => {
@@ -4386,8 +4386,8 @@ export class MapWindow implements OnInit, OnDestroy {
                 !runtime.styleAvailable ? 'rendering style' : ''
               ].filter(Boolean);
               if (missing.length) throw new Error('OsmAnd Atlas is not ready. Missing ' + missing.join('; ') + '.');
-              registerOsmAndAtlasTileProtocol(desktop, () => this.displayDensityFactor(), () => this.atlasDetailZoom());
-              registerOsmAndAtlasLargeTileProtocol(desktop, () => this.displayDensityFactor(), () => this.atlasDetailZoom());
+              registerOsmAndAtlasTileProtocol(desktop, () => this.displayDensityFactor(), () => this.atlasDetailZoom(), () => this.offlineRenderer?.map.getCenter().toArray() ?? null);
+              registerOsmAndAtlasLargeTileProtocol(desktop, () => this.displayDensityFactor(), () => this.atlasDetailZoom(), () => this.offlineRenderer?.map.getCenter().toArray() ?? null);
               registerOsmAndLabelsTileProtocol(desktop, () => this.displayDensityFactor());
               await this.updateActiveObfMapsForViewport(renderer, nextSource as 'osmand-atlas' | 'osmand-atlas-large');
             }
