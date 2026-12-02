@@ -17,6 +17,7 @@ let osmAndAtlasLargeProtocolRegistered = false;
 let osmAndAtlasLargeProtocolDiagnosticRequestId = 0;
 let osmAndAtlasDisplayScaleProvider: (() => number) | null = null;
 let osmAndAtlasDetailZoomProvider: (() => number) | null = null;
+let osmAndAtlasMapCenterProvider: (() => readonly [number, number] | null) | null = null;
 let osmAndHillshadeDatabasesProvider: (() => OsmAndHillshadeDatabase[]) | null = null;
 let osmAndHillshadeProtocolRegistered = false;
 let osmAndHillshadeDiagnosticCount = 0;
@@ -35,7 +36,7 @@ export interface OfflineRenderTaskStatus {
 let offlineRenderConcurrency = 2;
 let offlineRenderActive = 0;
 let offlineRenderTaskId = 0;
-const offlineRenderQueue: Array<{ id: number; helper: OfflineRenderHelper; description: string; queuedAt: number; start: () => void }> = [];
+const offlineRenderQueue: Array<{ id: number; helper: OfflineRenderHelper; description: string; queuedAt: number; priority: number; start: () => void }> = [];
 const offlineRenderTasks = new Map<number, OfflineRenderTaskStatus>();
 const offlineRenderStatusListeners = new Set<(tasks: OfflineRenderTaskStatus[]) => void>();
 
@@ -70,7 +71,8 @@ export async function runOfflineRenderTask<T>(
   task: () => Promise<T>,
   helper: OfflineRenderHelper,
   description: string,
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  priority = 0
 ): Promise<T> {
   const id = ++offlineRenderTaskId;
   const queuedAt = Date.now();
@@ -86,6 +88,7 @@ export async function runOfflineRenderTask<T>(
       await new Promise<void>((resolve, reject) => {
         const queuedTask = {
           id, helper, description, queuedAt,
+          priority: Number.isFinite(priority) ? priority : 0,
           start: () => {
             signal?.removeEventListener('abort', onAbort);
             if (signal?.aborted) {
@@ -112,6 +115,7 @@ export async function runOfflineRenderTask<T>(
         };
         signal?.addEventListener('abort', onAbort, { once: true });
         offlineRenderQueue.push(queuedTask);
+        offlineRenderQueue.sort((a, b) => a.priority - b.priority || a.queuedAt - b.queuedAt);
         publishOfflineRenderStatus();
         // Cover an abort that happened immediately before the listener was attached.
         if (signal?.aborted) onAbort();
@@ -285,12 +289,26 @@ export function registerOsmAndTileProtocol(desktop: Desktop): void {
 /**
  * Atlas returns one native 256×256 RGBA tile for the requested XYZ coordinate.
  */
-export function registerOsmAndAtlasTileProtocol(desktop: Desktop, getDisplayScale: () => number, getDetailZoom: () => number = () => 0): void {
+function getAtlasTileRenderPriority(zoom: number, x: number, y: number): number {
+  const center = osmAndAtlasMapCenterProvider?.();
+  if (!center || !Number.isFinite(center[0]) || !Number.isFinite(center[1])) return 0;
+  const tileCount = 2 ** zoom;
+  const centerX = (((center[0] + 180) / 360) * tileCount % tileCount + tileCount) % tileCount;
+  const latitude = Math.max(-85.05112878, Math.min(85.05112878, center[1])) * Math.PI / 180;
+  const centerY = (1 - Math.asinh(Math.tan(latitude)) / Math.PI) * 0.5 * tileCount;
+  let deltaX = Math.abs(x + 0.5 - centerX);
+  deltaX = Math.min(deltaX, tileCount - deltaX);
+  const deltaY = y + 0.5 - centerY;
+  return deltaX * deltaX + deltaY * deltaY;
+}
+
+export function registerOsmAndAtlasTileProtocol(desktop: Desktop, getDisplayScale: () => number, getDetailZoom: () => number = () => 0, getMapCenter: () => readonly [number, number] | null = () => null): void {
   // The protocol is global, but the map window component can be recreated.
   // Always refresh the provider before the one-time protocol registration so
   // requests never keep reading a destroyed component's stale density value.
   osmAndAtlasDisplayScaleProvider = getDisplayScale;
   osmAndAtlasDetailZoomProvider = getDetailZoom;
+  osmAndAtlasMapCenterProvider = getMapCenter;
   if (osmAndAtlasProtocolRegistered) return;
   addProtocol('osmand-atlas', async (request, abortController) => {
     const match = /^osmand-atlas:\/\/(\d+)\/(\d+)\/(\d+)(?:\?refresh=\d+)?$/.exec(request.url);
@@ -331,7 +349,8 @@ export function registerOsmAndAtlasTileProtocol(desktop: Desktop, getDisplayScal
         () => desktop.OsmAndAtlas.renderTile(zoom, column, row, displayScale, false, detailZoom),
         'OsmAnd Atlas',
         `Tile z${zoom}/${column}/${row}`,
-        abortController.signal
+        abortController.signal,
+        getAtlasTileRenderPriority(zoom, column, row)
       );
       if (abortController.signal.aborted) throw new Error('Atlas tile request was cancelled.');
       // Only explicit helper warnings/errors belong in the Error tab.
@@ -382,12 +401,13 @@ export function registerOsmAndAtlasTileProtocol(desktop: Desktop, getDisplayScal
 
 /** Transparent OBF symbol tiles, independent of the active base-map source. */
 
-export function registerOsmAndAtlasLargeTileProtocol(desktop: Desktop, getDisplayScale: () => number, getDetailZoom: () => number = () => 0): void {
+export function registerOsmAndAtlasLargeTileProtocol(desktop: Desktop, getDisplayScale: () => number, getDetailZoom: () => number = () => 0, getMapCenter: () => readonly [number, number] | null = () => null): void {
   // The protocol is global, but the map window component can be recreated.
   // Always refresh the provider before the one-time protocol registration so
   // requests never keep reading a destroyed component's stale density value.
   osmAndAtlasDisplayScaleProvider = getDisplayScale;
   osmAndAtlasDetailZoomProvider = getDetailZoom;
+  osmAndAtlasMapCenterProvider = getMapCenter;
   // The protocol remains registered across map-window source switches.
   // Restart the bounded trace for each activation so the first viewport
   // after returning from Mapsforge is captured as well.
@@ -461,7 +481,8 @@ export function registerOsmAndAtlasLargeTileProtocol(desktop: Desktop, getDispla
         },
         'OsmAnd Atlas',
         `Tile z${zoom}/${column}/${row}`,
-        abortController.signal
+        abortController.signal,
+        getAtlasTileRenderPriority(zoom, column, row)
       );
       if (traceRequest) {
         console.info('[AtlasLarge][protocol] render task completed', {
