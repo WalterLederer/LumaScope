@@ -80,7 +80,7 @@ LONG WINAPI atlasUnhandledExceptionFilter(EXCEPTION_POINTERS* exceptionInfo)
 }
 #endif
 
-constexpr char kHelperVersion[] = "0.34";
+constexpr char kHelperVersion[] = "0.35";
 constexpr int kFramePollIntervalMs = 100;
 constexpr int kFrameTimeoutMs = 30000;
 // isIdle()==false with no invalidated frame is not sufficient evidence of a deadlock:
