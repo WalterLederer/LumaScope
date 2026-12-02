@@ -2220,6 +2220,18 @@ export class OfflineMapRenderer {
 
   private refreshTextLabels(): void {
     const visible = new Set<string>();
+    // Do not reconcile (and therefore delete) the current DOM labels while
+    // MapLibre is still replacing/loading the MBTiles vector tiles. During a
+    // basemap switch or viewport change, queryRenderedFeatures can temporarily
+    // return an empty/partial result even though the source is still loading.
+    // That used to make labels flash briefly and then disappear until another
+    // explicit refresh (often a checkbox toggle).
+    if (!this.map.getSource('shortbread')) {
+      for (const marker of this.textLabels.values()) marker.element.remove();
+      this.textLabels.clear();
+      return;
+    }
+    if (!this.map.isSourceLoaded('shortbread')) return;
     const labelSources = this.schema === 'openmaptiles'
       ? [
         { layerId: 'omt-label-places-anchor', sourceLayer: 'place', kind: 'place' },
