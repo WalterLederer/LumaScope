@@ -12,11 +12,12 @@ diff --git a/src/map/IMG/mapdata_img.h b/src/map/IMG/mapdata_img.h
 diff --git a/src/map/imgmap.h b/src/map/imgmap.h
 --- a/src/map/imgmap.h
 +++ b/src/map/imgmap.h
-@@ -20,6 +20,7 @@ public:
+@@ -19,6 +19,7 @@ public:
  	QString name() const {return _data.first()->name();}
+ 
  	QRectF bounds() {return _bounds;}
  	RectC llBounds() {return _data.first()->bounds();}
 +	const QVector<IMG::Zoom> &zoomLevels() const {return _data.first()->zoomLevels();}
- 	QList<Map::Style> styles() const;
+ 
  	int zoom() const {return _zoom;}
  	void setZoom(int zoom);
