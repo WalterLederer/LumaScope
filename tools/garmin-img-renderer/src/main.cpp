@@ -147,12 +147,12 @@ public:
             if (!entry.bounds.intersects(tileBounds)) continue;
             entry.map->setZoom(imgZoom);
             const QVector<IMG::Zoom>& availableZooms = entry.map->zoomLevels();
-            int selectedZoomIndex = 0;
-            for (int i = 1; i < availableZooms.size(); ++i) {
-                if (availableZooms.at(i).bits() > imgZoom) break;
-                selectedZoomIndex = i;
-            }
-            if (entry.map->name().contains(QStringLiteral("Worldwide"), Qt::CaseInsensitive)) {
+            if (!availableZooms.isEmpty() && entry.map->name().contains(QStringLiteral("Worldwide"), Qt::CaseInsensitive)) {
+                int selectedZoomIndex = 0;
+                for (int i = 1; i < availableZooms.size(); ++i) {
+                    if (availableZooms.at(i).bits() > imgZoom) break;
+                    selectedZoomIndex = i;
+                }
                 const IMG::Zoom& selectedZoom = availableZooms.at(selectedZoomIndex);
                 zoomSelections.append(QJsonObject{
                     {QStringLiteral("name"), entry.map->name()},
