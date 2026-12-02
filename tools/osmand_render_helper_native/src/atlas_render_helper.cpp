@@ -83,7 +83,11 @@ LONG WINAPI atlasUnhandledExceptionFilter(EXCEPTION_POINTERS* exceptionInfo)
 constexpr char kHelperVersion[] = "0.32";
 constexpr int kFramePollIntervalMs = 100;
 constexpr int kFrameTimeoutMs = 30000;
-constexpr int kStalledRendererTimeoutMs = 5000;
+// isIdle()==false with no invalidated frame is not sufficient evidence of a deadlock:
+// OsmAnd may still be resolving resources across several OBF files. Use the same
+// bounded render deadline as other in-progress frames instead of killing the helper
+// after five seconds and restarting it in a loop.
+constexpr int kStalledRendererTimeoutMs = kFrameTimeoutMs;
 constexpr int kMaximumDimension = 8192;
 // Render beyond the requested output image and crop its centre. Keep a 192px
 // base margin (scaled for display DPI) so labels have placement context around
