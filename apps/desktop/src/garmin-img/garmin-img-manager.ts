@@ -27,6 +27,10 @@ interface GarminImgResponse {
     in_zoom_range: boolean;
     drawn: boolean;
     draw_ms?: number;
+    subdivisions_found?: number;
+    polygons_found?: number;
+    lines_found?: number;
+    points_found?: number;
     skip_reason?: string;
   }>;
   png_base64?: string;
