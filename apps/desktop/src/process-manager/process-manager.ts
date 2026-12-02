@@ -232,60 +232,61 @@ export class ProcessManager {
   }
   @IpcHandler({ name: 'ProcessManager.getProcessMemoryUsage' })
   readonly getProcessMemoryUsage = async (): Promise<ProcessMemorySnapshot> => {
-    const mainMemory = process.memoryUsage();
-    const processes: ProcessMemorySnapshot['processes'] = [{
-      name: 'LumaScope (Main)',
-      pid: process.pid,
-      kind: 'main',
-      workingSetBytes: mainMemory.rss,
-      privateBytes: null
-    }];
+    const processes: ProcessMemorySnapshot['processes'] = [];
     const knownHelpers = new Map([
-      ['osmand_render_helper', { name: 'OsmAnd Helper', kind: 'helper' as const }],
-      ['osmand_render_helper.exe', { name: 'OsmAnd Helper', kind: 'helper' as const }],
-      ['osmand_atlas_render_helper', { name: 'OsmAnd Atlas Helper', kind: 'helper' as const }],
-      ['osmand_atlas_render_helper.exe', { name: 'OsmAnd Atlas Helper', kind: 'helper' as const }],
-      ['lumascope_windows_preview_handler.exe', { name: 'Windows Preview Host', kind: 'helper' as const }]
+      ['osmand_render_helper', 'OsmAnd Helper'],
+      ['osmand_render_helper.exe', 'OsmAnd Helper'],
+      ['osmand_atlas_render_helper', 'OsmAnd Atlas Helper'],
+      ['osmand_atlas_render_helper.exe', 'OsmAnd Atlas Helper'],
+      ['lumascope_windows_preview_handler.exe', 'Windows Preview Host']
     ]);
-    const appExecutable = process.platform === 'win32' ? `${app.getName()}.exe` : app.getName();
-    const isAppProcess = (name: string): boolean =>
-      name.toLowerCase() === appExecutable.toLowerCase()
-      || name.toLowerCase() === app.getName().toLowerCase();
-
     try {
       if (process.platform === 'win32') {
-        const mainMetric = app.getAppMetrics().find(metric => metric.pid === process.pid);
-        if (mainMetric) {
-          processes[0].workingSetBytes = mainMetric.memory.workingSetSize * 1024;
-          processes[0].privateBytes = mainMetric.memory.privateBytes * 1024;
+        const windowLabels = new Map<number, string[]>();
+        for (const window of BrowserWindow.getAllWindows()) {
+          if (window.isDestroyed() || window.webContents.isDestroyed()) continue;
+          const pid = window.webContents.getOSProcessId();
+          const labels = windowLabels.get(pid) ?? [];
+          labels.push(window.getTitle().trim() || 'Untitled window');
+          windowLabels.set(pid, labels);
         }
-        // tasklist is part of Windows; unlike the former implementation this
-        // does not require PowerShell. It reports working-set memory only.
+        const typeLabels: Record<string, string> = {
+          Browser: 'Main', Tab: 'Renderer', Utility: 'Utility', GPU: 'GPU',
+          Plugin: 'Plugin', Worker: 'Worker', SandboxHelper: 'Sandbox helper', Unknown: 'Unknown'
+        };
+        for (const metric of app.getAppMetrics()) {
+          const type = String(metric.type ?? 'Unknown');
+          const processType = typeLabels[type] ?? type;
+          const labels = windowLabels.get(metric.pid) ?? [];
+          const isMain = metric.pid === process.pid;
+          processes.push({
+            name: isMain ? 'LumaScope (Main)' : 'LumaScope (' + processType + ')',
+            pid: metric.pid,
+            kind: isMain ? 'main' : 'app',
+            processType,
+            serviceName: 'serviceName' in metric && typeof metric.serviceName === 'string' ? metric.serviceName : null,
+            webContentsId: null,
+            windowLabel: labels.length ? [...new Set(labels)].join(', ') : (type === 'Tab' ? 'Unassigned renderer' : null),
+            workingSetBytes: metric.memory.workingSetSize * 1024,
+            privateBytes: metric.memory.privateBytes * 1024
+          });
+        }
+        // Native helper processes are not included in Electron app metrics.
         const { stdout } = await execFileAsync('tasklist.exe', ['/FO', 'CSV', '/NH'], {
-          windowsHide: true,
-          timeout: 5000,
-          maxBuffer: 4 * 1024 * 1024
+          windowsHide: true, timeout: 5000, maxBuffer: 4 * 1024 * 1024
         });
-      for (const line of stdout.split(/\r?\n/)) {
+        for (const line of stdout.split(/\r?\n/)) {
           const fields = [...line.matchAll(/"((?:[^"]|"")*)"/g)].map(match => match[1].replace(/""/g, '"'));
           if (fields.length < 5) continue;
-          const imageName = fields[0];
+          const helperName = knownHelpers.get(fields[0].toLowerCase());
+          if (!helperName) continue;
           const pid = Number(fields[1].replace(/,/g, ''));
-          const memoryText = fields[4];
-          const memoryKb = Number(memoryText.replace(/[^0-9]/g, ''));
+          const memoryKb = Number(fields[4].replace(/[^0-9]/g, ''));
           if (!Number.isSafeInteger(pid) || pid <= 0 || !Number.isFinite(memoryKb)) continue;
-          const helper = knownHelpers.get(imageName.toLowerCase());
-          if (!helper && !isAppProcess(imageName)) continue;
-          if (pid === process.pid) {
-            processes[0].workingSetBytes = memoryKb * 1024;
-            continue;
-          }
           processes.push({
-            name: helper?.name ?? 'LumaScope (Process)',
-            pid,
-            kind: helper?.kind ?? 'app',
-            workingSetBytes: memoryKb * 1024,
-            privateBytes: null
+            name: helperName, pid, kind: 'helper', processType: 'Native helper',
+            serviceName: null, webContentsId: null, windowLabel: null,
+            workingSetBytes: memoryKb * 1024, privateBytes: null
           });
         }
       } else if (process.platform === 'linux') {
@@ -294,76 +295,60 @@ export class ProcessManager {
           if (!entry.isDirectory() || !/^\d+$/.test(entry.name)) continue;
           const pid = Number(entry.name);
           try {
-            const name = (await fs.readFile(`/proc/${entry.name}/comm`, 'utf8')).trim();
-            const helper = knownHelpers.get(name.toLowerCase());
-            if (!helper && !isAppProcess(name)) continue;
+            const name = (await fs.readFile('/proc/' + entry.name + '/comm', 'utf8')).trim();
+            const helperName = knownHelpers.get(name.toLowerCase());
+            if (!helperName && name.toLowerCase() !== app.getName().toLowerCase()) continue;
             let workingSetBytes: number | null = null;
             let privateBytes: number | null = null;
             try {
-              const rollup = await fs.readFile(`/proc/${entry.name}/smaps_rollup`, 'utf8');
+              const rollup = await fs.readFile('/proc/' + entry.name + '/smaps_rollup', 'utf8');
               const rssMatch = /^Rss:\s+(\d+)\s+kB$/m.exec(rollup);
               if (rssMatch) workingSetBytes = Number(rssMatch[1]) * 1024;
               const privateKb = [...rollup.matchAll(/^Private_(?:Clean|Dirty|Hugetlb):\s+(\d+)\s+kB$/gm)]
                 .reduce((total, match) => total + Number(match[1]), 0);
               privateBytes = privateKb * 1024;
-            } catch {
-              // smaps_rollup may be restricted; fall back to statm for resident memory.
-            }
+            } catch { /* smaps_rollup may be restricted; use statm below. */ }
             if (workingSetBytes === null) {
-              const statm = (await fs.readFile(`/proc/${entry.name}/statm`, 'utf8')).trim().split(/\s+/);
+              const statm = (await fs.readFile('/proc/' + entry.name + '/statm', 'utf8')).trim().split(/\s+/);
               const residentPages = Number(statm[1]);
               if (!Number.isFinite(residentPages)) continue;
-              // Linux systems commonly use 4 KiB pages; smaps_rollup is preferred above.
               workingSetBytes = residentPages * 4096;
             }
-            if (pid === process.pid) {
-              processes[0].workingSetBytes = workingSetBytes;
-              processes[0].privateBytes = privateBytes;
-              continue;
-            }
             processes.push({
-              name: helper?.name ?? 'LumaScope (Process)',
-              pid,
-              kind: helper?.kind ?? 'app',
-              workingSetBytes,
-              privateBytes
+              name: helperName ?? (pid === process.pid ? 'LumaScope (Main)' : 'LumaScope (Process)'),
+              pid, kind: helperName ? 'helper' : (pid === process.pid ? 'main' : 'app'),
+              processType: helperName ? 'Native helper' : null, serviceName: null,
+              webContentsId: null, windowLabel: null, workingSetBytes, privateBytes
             });
-          } catch {
-            // Processes may exit or become inaccessible while the snapshot is collected.
-          }
+          } catch { /* Process may exit while the snapshot is collected. */ }
         }
       } else if (process.platform === 'darwin') {
         const { stdout } = await execFileAsync('ps', ['-axo', 'pid=,rss=,comm='], {
-          timeout: 5000,
-          maxBuffer: 4 * 1024 * 1024
+          timeout: 5000, maxBuffer: 4 * 1024 * 1024
         });
-      for (const line of stdout.split(/\r?\n/)) {
+        for (const line of stdout.split(/\r?\n/)) {
           const match = /^\s*(\d+)\s+(\d+)\s+(.+?)\s*$/.exec(line);
           if (!match) continue;
           const pid = Number(match[1]);
-          const workingSetBytes = Number(match[2]) * 1024;
           const executable = match[3].split('/').pop() ?? match[3];
-          const helper = knownHelpers.get(executable.toLowerCase());
-          if (!helper && !isAppProcess(executable)) continue;
-          if (pid === process.pid) {
-            processes[0].workingSetBytes = workingSetBytes;
-            continue;
-          }
+          const helperName = knownHelpers.get(executable.toLowerCase());
+          if (!helperName && executable.toLowerCase() !== app.getName().toLowerCase()) continue;
           processes.push({
-            name: helper?.name ?? 'LumaScope (Process)',
-            pid,
-            kind: helper?.kind ?? 'app',
-            workingSetBytes,
+            name: helperName ?? (pid === process.pid ? 'LumaScope (Main)' : 'LumaScope (Process)'),
+            pid, kind: helperName ? 'helper' : (pid === process.pid ? 'main' : 'app'),
+            processType: helperName ? 'Native helper' : null, serviceName: null,
+            webContentsId: null, windowLabel: null, workingSetBytes: Number(match[2]) * 1024,
             privateBytes: null
           });
         }
       }
+      processes.sort((a, b) => {
+        const order = { main: 0, app: 1, helper: 2 };
+        return order[a.kind] - order[b.kind] || b.workingSetBytes - a.workingSetBytes;
+      });
       return { processes, error: null };
     } catch (error) {
-      return {
-        processes,
-        error: error instanceof Error ? error.message : String(error)
-      };
+      return { processes, error: error instanceof Error ? error.message : String(error) };
     }
   };
 
