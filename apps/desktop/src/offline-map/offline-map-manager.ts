@@ -168,7 +168,17 @@ export class OfflineMapManager {
   return this.getMaps();
  };
  @IpcHandler({name:'OfflineMap.getMaps'})
- readonly getMaps=async(_event?:IpcMainInvokeEvent):Promise<OfflineMapStatus[]>=>[...this.opened.values()].map(item=>({...item.status})).concat([...this.obfFiles.values()].map(item=>({...item})),[...this.mapsforgeFiles.values()].map(item=>({...item})),[...this.garminImgFiles.values()].map(item=>({...item})));
+ readonly getMaps=async(_event?:IpcMainInvokeEvent):Promise<OfflineMapStatus[]>=>{
+  const all=[...this.opened.values()].map(item=>({...item.status})).concat([...this.obfFiles.values()].map(item=>({...item})),[...this.mapsforgeFiles.values()].map(item=>({...item})),[...this.garminImgFiles.values()].map(item=>({...item})));
+  // Resource-package discovery and restored settings can refer to the same Windows path
+  // with different casing or separator forms. Return one row per physical file.
+  const unique=new Map<string,OfflineMapStatus>();
+  for(const map of all){
+   const pathKey=resolve(map.filePath||map.id).replace(/[\\/]+$/,'').toLocaleLowerCase();
+   if(!unique.has(pathKey))unique.set(pathKey,map);
+  }
+  return [...unique.values()];
+ };
  @IpcHandler({name:'OfflineMap.checkForUpdates'})
  readonly checkForUpdates=async(_event?:IpcMainInvokeEvent):Promise<OfflineMapUpdateCheckResult>=>{
   const offlineSettings=(readAppSettings().offline??{}) as Record<string,unknown>;
