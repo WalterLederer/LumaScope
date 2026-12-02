@@ -587,6 +587,16 @@ if (-not (Test-Path -LiteralPath $helperPackagePath -PathType Leaf)) {
     throw "OsmAnd Atlas helper is missing from the packaged application: $helperPackagePath"
 }
 
+# Verify the GPXSee-based Garmin IMG renderer and its required licence notice.
+$garminHelperPackagePath = Join-Path $packageResources "helpers\garmin_img_render_helper.exe"
+if (-not (Test-Path -LiteralPath $garminHelperPackagePath -PathType Leaf)) {
+    throw "Garmin IMG renderer is missing from the packaged application: $garminHelperPackagePath"
+}
+$gpxseeLicensePackagePath = Join-Path $packageResources "helpers\GPXSee-LICENSE.txt"
+if (-not (Test-Path -LiteralPath $gpxseeLicensePackagePath -PathType Leaf)) {
+    throw "GPXSee licence and third-party notices are missing from the packaged application: $gpxseeLicensePackagePath"
+}
+
 # Compare staged helper files with the packaged copy. OsmAnd resources are user-selected external data.
 $stagedRuntimeRoots = @(
     @{ Name = "helpers"; Source = (Join-Path $projectDir "tools\osmand-runtime\stage\helpers"); Target = (Join-Path $packageResources "helpers") }
