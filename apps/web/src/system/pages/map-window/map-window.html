@@ -902,7 +902,7 @@
       @if (mapSource() === 'osmand-atlas' || mapSource() === 'osmand-atlas-large') {
         <div class="range-setting atlas-density-setting">
           <label for="map-detail-zoom">Detail zoom</label>
-          <input id="map-detail-zoom" type="range" min="-2" max="2" step="0.25"
+          <input id="map-detail-zoom" type="range" min="-0.25" max="1" step="0.05"
             [value]="atlasDetailZoom()"
             (input)="previewAtlasDetailZoom($any($event.target).value)"
             (change)="changeAtlasDetailZoom($any($event.target).value)"
