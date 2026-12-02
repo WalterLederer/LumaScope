@@ -28,6 +28,60 @@ Assert-Exists $QtRoot
 Assert-Exists (Join-Path $MinGWRoot "bin\g++.exe")
 Assert-Exists $CMakeExe
 $env:PATH = "$QtRoot\bin;$MinGWRoot\bin;$env:PATH"
+
+# Find the zlib development files shipped with the MinGW toolchain.
+# ZLIB_ROOT must point at the target sysroot (not the MinGW installation root):
+# recent Qt MinGW kits keep headers and import libraries under
+# <mingw>\x86_64-w64-mingw32\include and \lib.
+$zlibRoots = @(
+    (Join-Path $MinGWRoot "x86_64-w64-mingw32"),
+    $MinGWRoot,
+    $QtRoot
+) | Select-Object -Unique
+
+$zlibInclude = $null
+$zlibLibrary = $null
+$zlibLibraryNames = @("libz.dll.a", "libz.a", "zlib1.dll.a", "zlib.lib", "zlibstatic.lib")
+foreach ($root in $zlibRoots) {
+    $includeCandidates = @(
+        (Join-Path $root "include"),
+        (Join-Path $root "include\zlib")
+    )
+    foreach ($include in $includeCandidates) {
+        if (Test-Path -LiteralPath (Join-Path $include "zlib.h") -PathType Leaf) {
+            $zlibInclude = $include
+            break
+        }
+    }
+    $libraryDirectories = @(
+        (Join-Path $root "lib"),
+        (Join-Path $root "lib64"),
+        (Join-Path $root "lib\gcc")
+    )
+    foreach ($directory in $libraryDirectories) {
+        foreach ($name in $zlibLibraryNames) {
+            $candidate = Join-Path $directory $name
+            if (Test-Path -LiteralPath $candidate -PathType Leaf) {
+                $zlibLibrary = $candidate
+                break
+            }
+        }
+        if ($zlibLibrary) { break }
+    }
+    if ($zlibInclude -and $zlibLibrary) { break }
+}
+
+if (-not $zlibInclude -or -not $zlibLibrary) {
+    throw @"
+Could not locate the zlib development files required by GPXSee.
+Expected zlib.h and a MinGW-compatible zlib import/static library under:
+  $MinGWRoot
+  $MinGWRoot\x86_64-w64-mingw32
+Install the zlib development package for the Qt MinGW 64-bit toolchain, then rerun this build.
+"@
+}
+Write-Host "Using zlib headers: $zlibInclude"
+Write-Host "Using zlib library: $zlibLibrary"
 New-Item -ItemType Directory -Force -Path $buildRoot | Out-Null
 New-Item -ItemType Directory -Force -Path $distDir | Out-Null
 
@@ -36,7 +90,8 @@ $cmakeArgs = @(
     "-DCMAKE_BUILD_TYPE=$BuildType", "-DCMAKE_PREFIX_PATH=$QtRoot",
     "-DCMAKE_CXX_COMPILER=$MinGWRoot\bin\g++.exe",
     "-DQT_ROOT=$QtRoot", "-DMINGW_ROOT=$MinGWRoot",
-    "-DGPXSEE_ROOT=$gpxseeRoot", "-DDIST_DIR=$distDir", "-DZLIB_ROOT=$MinGWRoot"
+    "-DGPXSEE_ROOT=$gpxseeRoot", "-DDIST_DIR=$distDir",
+    "-DZLIB_INCLUDE_DIR=$zlibInclude", "-DZLIB_LIBRARY=$zlibLibrary"
 )
 & $CMakeExe @cmakeArgs
 if ($LASTEXITCODE -ne 0) { throw "Garmin IMG renderer CMake configuration failed with exit code $LASTEXITCODE." }
