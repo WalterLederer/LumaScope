@@ -1693,7 +1693,7 @@ export class OsmAndAtlasManager {
     } else if (!tilePixels) {
       let pending = this.pendingTiles.get(cacheFile);
       if (!pending) {
-        pending = this.renderAndCacheTile(z, tileX, tileY, cacheFile, labelsOnly, tileSize);
+        pending = this.renderAndCacheTile(z, tileX, tileY, cacheFile, labelsOnly, tileSize, detailZoom);
         this.pendingTiles.set(cacheFile, pending);
         void pending.finally(() => {
           if (this.pendingTiles.get(cacheFile) === pending) this.pendingTiles.delete(cacheFile);
