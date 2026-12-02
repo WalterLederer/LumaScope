@@ -45,7 +45,7 @@ if (-not $hasMapDataZoomMetadataApi -or -not $hasImgMapZoomMetadataApi) {
 }
 $hasRenderDiagnosticsPatch = Select-String -LiteralPath $vectorTileHeader -Pattern 'diagnosticSubdivisions\(\)' -Quiet
 if (-not $hasRenderDiagnosticsPatch) {
-    & $git.Source -C $gpxseeRoot apply --whitespace=nowarn $renderDiagnosticsPatch
+    & $git.Source -C $gpxseeRoot apply --ignore-whitespace --whitespace=nowarn $renderDiagnosticsPatch
     if ($LASTEXITCODE -ne 0) { throw "Could not apply the GPXSee IMG render diagnostics patch." }
 }
 $hasFontScalePatch = Select-String -LiteralPath $imgStyleSource -Pattern 'pixelSizeFont\(static_cast<int>\(16 \* ratio \+ 0\.5\)\)' -Quiet
