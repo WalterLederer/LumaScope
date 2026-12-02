@@ -3101,7 +3101,7 @@ export class OfflineMapRenderer {
       id: 'online-basemap-layer',
       type: 'raster',
       source: 'online-basemap',
-      paint: { 'raster-fade-duration': 0, 'raster-opacity': 1 }
+      paint: { 'raster-fade-duration': 0, 'raster-opacity': this.basemapOpacity }
     }, firstOverlayLayer);
     this.map.triggerRepaint();
   }
@@ -3351,7 +3351,7 @@ export class OfflineMapRenderer {
       id: 'online-basemap-layer',
       type: 'raster',
       source: 'online-basemap',
-      paint: { 'raster-fade-duration': 0, 'raster-opacity': 1 }
+      paint: { 'raster-fade-duration': 0, 'raster-opacity': this.basemapOpacity }
     }, firstOverlayLayer);
     if (this.map.getLayer('background')) {
       this.map.setPaintProperty('background', 'background-color', '#e8e6df');
@@ -3399,7 +3399,7 @@ export class OfflineMapRenderer {
       id: layerId,
       type: 'raster',
       source: sourceId,
-      paint: { 'raster-fade-duration': 0, 'raster-opacity': 1 }
+      paint: { 'raster-fade-duration': 0, 'raster-opacity': this.basemapOpacity }
     }, firstOverlayLayer);
 
     if (this.map.getLayer('background')) {
