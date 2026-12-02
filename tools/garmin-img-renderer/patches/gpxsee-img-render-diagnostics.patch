@@ -8,7 +8,7 @@ diff --git a/src/map/IMG/vectortile_img.h b/src/map/IMG/vectortile_img.h
 +#include <atomic>
  
  namespace IMG {
-@@ -29,1 +30,11 @@
+@@ -29,3 +29,13 @@
  	bool hasDem() const {return _dem != 0;}
 +	static void resetDiagnostics();
 +	static quint64 diagnosticSubdivisions();
@@ -25,7 +25,7 @@ diff --git a/src/map/IMG/vectortile_img.h b/src/map/IMG/vectortile_img.h
 diff --git a/src/map/IMG/vectortile_img.cpp b/src/map/IMG/vectortile_img.cpp
 --- a/src/map/IMG/vectortile_img.cpp
 +++ b/src/map/IMG/vectortile_img.cpp
-@@ -3,1 +3,20 @@
+@@ -3,1 +3,19 @@
  using namespace IMG;
 +
 +std::atomic<quint64> VectorTile::_diagnosticSubdivisions{0};
@@ -45,23 +45,23 @@ diff --git a/src/map/IMG/vectortile_img.cpp b/src/map/IMG/vectortile_img.cpp
 +quint64 VectorTile::diagnosticPolygons() {return _diagnosticPolygons.load();}
 +quint64 VectorTile::diagnosticLines() {return _diagnosticLines.load();}
 +quint64 VectorTile::diagnosticPoints() {return _diagnosticPoints.load();}
-@@ -127,1 +146,3 @@
+@@ -127,1 +144,3 @@
  {
 +	const int polygonStart = polygons->size();
 +	const int lineStart = lines ? lines->size() : 0;
-@@ -151,1 +172,2 @@
+@@ -151,1 +170,2 @@
  	QList<SubDiv*> subdivs = _tre->subdivs(file, rect, zoom);
 +	_diagnosticSubdivisions.fetch_add(static_cast<quint64>(subdivs.size()));
-@@ -211,1 +233,4 @@
+@@ -211,1 +231,5 @@
  	delete rgnHdl; delete lblHdl; delete netHdl; delete nodHdl; delete nodHdl2;
 +
 +	_diagnosticPolygons.fetch_add(static_cast<quint64>(polygons->size() - polygonStart));
 +	if (lines)
 +		_diagnosticLines.fetch_add(static_cast<quint64>(lines->size() - lineStart));
-@@ -216,1 +241,2 @@
+@@ -216,1 +239,2 @@
  {
 +	const int pointStart = points->size();
-@@ -279,1 +305,3 @@
+@@ -279,1 +303,3 @@
  	delete rgnHdl; delete lblHdl;
 +	_diagnosticSubdivisions.fetch_add(static_cast<quint64>(subdivs.size()));
 +	_diagnosticPoints.fetch_add(static_cast<quint64>(points->size() - pointStart));
