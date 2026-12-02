@@ -4005,7 +4005,12 @@ export class MapWindow implements OnInit, OnDestroy {
       renderer.map.once('idle', () => {
         if (generation === this.mapSourceGeneration && this.offlineRenderer === renderer) {
           this.renderInitStatus.set('');
+          this.applyMapOpacity();
           this.applyOpacitySettings();
+          // Garmin uses the same independent MBTiles label overlay as the
+          // other raster basemaps. Attach it after the first viewport renders
+          // so its vector anchor features are queryable.
+          void this.updateOnlineMbtilesLabelSource(renderer);
           window.dispatchEvent(new CustomEvent('lumascope-map-display-ready'));
         }
       });
@@ -4021,6 +4026,7 @@ export class MapWindow implements OnInit, OnDestroy {
       this.applyHillshadeSettings(renderer);
       renderer.map.on('zoomend', () => this.persistZoom(renderer.map.getZoom()));
       renderer.map.on('moveend', () => { this.updateCrosshairCoordinates(); this.scheduleGpxDatabaseViewportRefresh(); });
+      renderer.map.on('moveend', () => { void this.updateOnlineMbtilesLabelSource(renderer); });
       renderer.map.on('movestart', () => this.resetLastRenderCountsForViewport());
       renderer.map.on('contextmenu', event => {
         if (!this.settingsOpen() || this.activeSettingsTab() !== 'routing') return;
@@ -4195,7 +4201,7 @@ export class MapWindow implements OnInit, OnDestroy {
 
   private async updateOnlineMbtilesLabelSource(renderer: OfflineMapRenderer): Promise<void> {
     const request = ++this.onlineMbtilesLabelRequest;
-    if (!['online', 'mapsforge', 'mapsforge-large', 'osmand', 'osmand-atlas', 'osmand-atlas-large'].includes(this.mapSource()) || this.offlineRenderer !== renderer) return;
+    if (!['online', 'mapsforge', 'mapsforge-large', 'osmand', 'osmand-atlas', 'osmand-atlas-large', 'garmin-img', 'garmin-img-large'].includes(this.mapSource()) || this.offlineRenderer !== renderer) return;
     if (!this.labelsVisible()) {
       this.onlineMbtilesLabelMapId = null;
       renderer.setOnlineMbtilesLabelSource(null);
@@ -4215,7 +4221,7 @@ export class MapWindow implements OnInit, OnDestroy {
       console.warn('[OnlineMap] Could not select MBTiles label source:', error);
       return;
     }
-    if (request !== this.onlineMbtilesLabelRequest || !['online', 'mapsforge', 'mapsforge-large', 'osmand', 'osmand-atlas', 'osmand-atlas-large'].includes(this.mapSource()) || this.offlineRenderer !== renderer) return;
+    if (request !== this.onlineMbtilesLabelRequest || !['online', 'mapsforge', 'mapsforge-large', 'osmand', 'osmand-atlas', 'osmand-atlas-large', 'garmin-img', 'garmin-img-large'].includes(this.mapSource()) || this.offlineRenderer !== renderer) return;
     const nextId = selected?.id ?? null;
     console.info('[MBTiles Labels] Map source selection:', {
       mapSource: this.mapSource(),
@@ -6293,7 +6299,7 @@ export class MapWindow implements OnInit, OnDestroy {
       opacity: this.labelOpacity()
     });
     const renderer = this.offlineRenderer;
-    if (renderer && ['online', 'mapsforge', 'mapsforge-large', 'osmand', 'osmand-atlas', 'osmand-atlas-large'].includes(this.mapSource())) {
+    if (renderer && ['online', 'mapsforge', 'mapsforge-large', 'osmand', 'osmand-atlas', 'osmand-atlas-large', 'garmin-img', 'garmin-img-large'].includes(this.mapSource())) {
       // Enabling attaches the selected MBTiles source; disabling removes it
       // entirely so MapLibre cannot continue requesting hidden vector tiles.
       void this.updateOnlineMbtilesLabelSource(renderer);
