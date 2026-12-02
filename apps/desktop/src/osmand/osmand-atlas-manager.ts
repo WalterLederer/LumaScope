@@ -1658,7 +1658,7 @@ export class OsmAndAtlasManager {
       : windowsDisplayScale;
     await this.ensureDisplayScale(displayScale);
     const detailZoom = labelsOnly || !Number.isFinite(requestedDetailZoom)
-      ? 0 : Math.round(Math.max(-0.25, Math.min(1, requestedDetailZoom)) * 20) / 20;
+      ? 0 : Math.round(Math.max(-0.5, Math.min(1, requestedDetailZoom)) * 2) / 2;
     console.info('[AtlasDetailZoom][ipc-received]', {
       tileSize, z, x, y, labelsOnly, forceRender,
       requestedDetailZoom, normalizedDetailZoom: detailZoom,
