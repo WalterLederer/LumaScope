@@ -931,9 +931,11 @@ int main(int argc, char* argv[])
                 const auto longitudeValue = command.value(QStringLiteral("longitude"));
                 const auto latitudeValue = command.value(QStringLiteral("latitude"));
                 const auto zoomValue = command.value(QStringLiteral("zoom"));
+                const auto detailZoomValue = command.value(QStringLiteral("detailZoom"));
 
                 if (!requestValue.isDouble() || !widthValue.isDouble() || !heightValue.isDouble()
-                    || !longitudeValue.isDouble() || !latitudeValue.isDouble() || !zoomValue.isDouble())
+                    || !longitudeValue.isDouble() || !latitudeValue.isDouble() || !zoomValue.isDouble()
+                    || (!detailZoomValue.isUndefined() && !detailZoomValue.isDouble()))
                 {
                     writeError(0, QStringLiteral("render requires numeric requestId, width, height, longitude, latitude and zoom"));
                     return;
@@ -945,6 +947,7 @@ int main(int argc, char* argv[])
                 const auto longitude = longitudeValue.toDouble();
                 const auto latitude = latitudeValue.toDouble();
                 const auto zoom = zoomValue.toDouble();
+                const auto detailZoom = detailZoomValue.isUndefined() ? 0.0 : detailZoomValue.toDouble();
 
                 // Text and symbol dimensions grow with presentation density.
                 // Scale the overscan by the same factor so labels retain a
@@ -957,7 +960,8 @@ int main(int argc, char* argv[])
                     || requestedHeight < 1 || requestedHeight > kMaximumDimension - 2 * requestedOverscan
                     || longitude < -180.0 || longitude > 180.0
                     || latitude < -90.0 || latitude > 90.0
-                    || zoom < 1.0 || zoom > 22.0)
+                    || zoom < 1.0 || zoom > 22.0
+                    || !std::isfinite(detailZoom) || detailZoom < -2.0 || detailZoom > 2.0)
                 {
                     writeError(
                         requestNumber >= 0.0 && requestNumber <= std::numeric_limits<std::uint32_t>::max()
@@ -1052,6 +1056,7 @@ int main(int argc, char* argv[])
                         << " pixelScaleXY=" << pixelScaleX << "x" << pixelScaleY
                         << " effectiveScaleXY=" << effectivePixelScaleX << "x" << effectivePixelScaleY
                         << " zoom=" << zoom
+                        << " detailZoom=" << detailZoom
                         << " compensationXY=" << zoomCompensationX << "x" << zoomCompensationY
                         << " compensatedZoom=" << compensatedZoom
                         << " centerLonLat=" << longitude << "," << latitude
@@ -1061,6 +1066,7 @@ int main(int argc, char* argv[])
 #ifdef _WIN32
                 InterlockedExchange(&g_diagnosticStage, 4);
 #endif
+                widget->setVisualZoomShift(detailZoom);
                 widget->setZoomLevel(compensatedZoom);
                 widget->setCenterLonLat(longitude, latitude);
                 widget->update();
