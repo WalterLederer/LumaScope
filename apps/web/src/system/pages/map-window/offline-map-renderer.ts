@@ -72,7 +72,7 @@ export async function runOfflineRenderTask<T>(
   helper: OfflineRenderHelper,
   description: string,
   signal?: AbortSignal,
-  priority = 0
+  priority = 10_000
 ): Promise<T> {
   const id = ++offlineRenderTaskId;
   const queuedAt = Date.now();
