@@ -17,6 +17,18 @@ interface GarminImgResponse {
   tile_size?: number;
   format?: 'png';
   covering_map_count?: number;
+  map_render_diagnostics?: Array<{
+    name: string;
+    img_zoom: number;
+    min_zoom_bits: number;
+    max_zoom_bits: number;
+    has_overview_levels: boolean;
+    bounds_intersect: boolean;
+    in_zoom_range: boolean;
+    drawn: boolean;
+    draw_ms?: number;
+    skip_reason?: string;
+  }>;
   png_base64?: string;
   opened?: boolean;
   map_paths?: string[];
@@ -63,6 +75,9 @@ class GarminImgWorkerClient {
           console.info('[Garmin IMG] Loaded map metadata:\\n' + JSON.stringify(response.maps.map(map => ({
             name: map.name, path: map.path, bounds: map.bounds, hasOverviewLevels: map.has_overview_levels, zoomLevels: map.zoom_levels
           })), null, 2));
+        }
+        if (command === 'render' && Array.isArray(response.map_render_diagnostics) && response.map_render_diagnostics.length) {
+          console.info('[Garmin IMG] Per-map render diagnostics:', response.map_render_diagnostics);
         }
         if (command === 'render' && Array.isArray(response.zoom_selections) && response.zoom_selections.length) {
           console.info('[Garmin IMG] World Map TRE selection:', response.zoom_selections);
