@@ -257,6 +257,17 @@ double OsmAndNativeMapWidget::maxZoomLevel() const
     return _maxZoomLevel;
 }
 
+void OsmAndNativeMapWidget::setVisualZoomShift(double visualZoomShift)
+{
+    const auto clampedShift = std::clamp(visualZoomShift, -2.0, 2.0);
+    if (std::abs(clampedShift - _visualZoomShift) <= 1e-6)
+        return;
+
+    _visualZoomShift = clampedShift;
+    syncRendererCamera(false);
+    requestFullUpdate();
+}
+
 void OsmAndNativeMapWidget::setZoomLevel(double zoomLevel)
 {
     const auto clampedZoom = std::clamp(zoomLevel, _minZoomLevel, _maxZoomLevel);
@@ -1273,6 +1284,7 @@ void OsmAndNativeMapWidget::syncRendererCamera(bool forcedUpdate)
     const auto target31 = OsmAnd::Utilities::convertLatLonTo31(OsmAnd::LatLon(center.y(), center.x()));
     _mapRenderer->setTarget(target31, forcedUpdate);
     _mapRenderer->setZoom(static_cast<float>(_zoomLevel), forcedUpdate);
+    _mapRenderer->setVisualZoomShift(static_cast<float>(_visualZoomShift));
     _mapRenderer->setAzimuth(0.0f, forcedUpdate);
     _mapRenderer->setElevationAngle(kDefaultElevationAngle, forcedUpdate);
     if (forcedUpdate)
