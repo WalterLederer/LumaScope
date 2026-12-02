@@ -3718,7 +3718,9 @@ export class MapWindow implements OnInit, OnDestroy {
       latestLatitude, latestLongitude, this.currentMarkerColor(),
       (this.locationVisible() ? this.locationOpacity() / 100 : 0), this.currentMarkerShape()
     );
-    renderer.map.jumpTo({ center: [latestLongitude, latestLatitude] });
+    // The renderer was constructed at the preserved viewport coordinates.
+    // latestLatitude/latestLongitude above are only the selected-photo marker;
+    // moving the camera here would override the source-switch center.
     const obfUpdateStartedAt = performance.now();
     console.info('[OsmAnd Atlas][timing] updating active OBF maps', { generation });
     await this.updateActiveObfMapsForViewport(renderer, this.mapSource() as 'osmand-atlas' | 'osmand-atlas-large');
@@ -3996,7 +3998,9 @@ export class MapWindow implements OnInit, OnDestroy {
       latestLatitude, latestLongitude, this.currentMarkerColor(),
       (this.locationVisible() ? this.locationOpacity() / 100 : 0), this.currentMarkerShape()
     );
-    renderer.map.jumpTo({ center: [latestLongitude, latestLatitude] });
+    // The renderer was constructed at the preserved viewport coordinates.
+    // latestLatitude/latestLongitude above are only the selected-photo marker;
+    // do not recenter the map on the selected photo after a source switch.
     await this.updateActiveObfMapsForViewport(renderer, 'osmand');
     try { renderer.refreshVisibleTiles(); } catch (error) { console.warn('[OsmAnd] Initial visible-tile refresh failed:', error); }
     this.applyMapColor();
