@@ -229,6 +229,15 @@ else()
     endif()
 endif()
 
+# Do not silently accept a partially patched SDK source. Both the data-interface
+# query and the object loader must receive detailedZoom, while tileBBox31 keeps
+# the original request.zoom extent.
+string(FIND "${_osmand_obf_map_objects_source}" "&tileBBox31,\n        detailedZoom,\n        detailedZoom,\n        requiredDataTypes);" _osmand_data_interface_detail_zoom_check)
+string(FIND "${_osmand_obf_map_objects_source}" "owner->environment,\n            detailedZoom,\n            &tileBBox31," _osmand_object_loader_detail_zoom_check)
+if(_osmand_data_interface_detail_zoom_check EQUAL -1 OR _osmand_object_loader_detail_zoom_check EQUAL -1)
+    message(FATAL_ERROR "The OsmAnd OBF detailedZoom patch is incomplete; refusing to build with mixed zoom selection.")
+endif()
+
 # Emit one native diagnostic for each distinct base/detail zoom pair reaching
 # ObfMapObjectsProvider. This confirms that the CMake-time SDK patch is active
 # in the actual OBF data-selection path, not merely in the raster style path.
