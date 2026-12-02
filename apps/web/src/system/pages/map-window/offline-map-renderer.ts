@@ -2020,9 +2020,6 @@ export class OfflineMapRenderer {
       const clusterStartedAt = performance.now();
       this.refreshClusterLabels();
       const clusterDurationMs = performance.now() - clusterStartedAt;
-      const textStartedAt = performance.now();
-      this.refreshTextLabels();
-      const textDurationMs = performance.now() - textStartedAt;
       const diagnosticsStartedAt = performance.now();
       this.logVectorSourceDiagnostics();
       const diagnosticsDurationMs = performance.now() - diagnosticsStartedAt;
@@ -2032,7 +2029,6 @@ export class OfflineMapRenderer {
           trigger: 'idle/moveend/zoomend/sourcedata',
           totalDurationMs: Math.round(totalDurationMs * 10) / 10,
           clusterDurationMs: Math.round(clusterDurationMs * 10) / 10,
-          textDurationMs: Math.round(textDurationMs * 10) / 10,
           diagnosticsDurationMs: Math.round(diagnosticsDurationMs * 10) / 10,
           photoMarkers: this.photoMarkers.length,
           clusterLabels: this.clusterLabels.size,
@@ -2045,6 +2041,10 @@ export class OfflineMapRenderer {
     // This is important when switching online/offline: the first idle can occur
     // before the final Shortbread label tiles are queryable, while no drag follows.
     this.map.on('idle', refreshOverlays);
+    // DOM labels must be reconciled only after MapLibre has completed the
+    // current render cycle. moveend/zoomend/sourcedata can expose partial
+    // rendered-feature sets and would otherwise delete labels from other tiles.
+    this.map.on('idle', () => this.refreshTextLabels());
     this.map.on('idle', () => window.dispatchEvent(new CustomEvent('lumascope-map-display-ready')));
     this.map.on('moveend', refreshOverlays);
     this.map.on('zoomend', refreshOverlays);
@@ -2796,14 +2796,12 @@ export class OfflineMapRenderer {
     for (const label of this.textLabels.values()) {
       label.element.style.opacity = String(this.textLabelOpacity);
     }
-    // Enabling labels must also create them when the initial source query ran
-    // while no vector features were available (or before the first idle event).
+    // Do not query rendered features synchronously here: the checkbox can
+    // change while MapLibre is between tile/render updates. Reconcile only at
+    // the next idle event, when the complete viewport is available.
     if (this.textLabelOpacity > 0) {
-      if (this.map.isStyleLoaded()) {
-        this.refreshTextLabels();
-      } else {
-        this.map.once('idle', () => this.refreshTextLabels());
-      }
+      this.map.once('idle', () => this.refreshTextLabels());
+      this.map.triggerRepaint();
     }
   }
 
@@ -3065,7 +3063,7 @@ export class OfflineMapRenderer {
     // The source is registered before its vector tiles are fetched. Refresh again
     // once MapLibre has rendered the newly added label-anchor features.
     this.map.once('idle', () => this.refreshTextLabels());
-    this.refreshTextLabels();
+    this.map.triggerRepaint();
   }
 
   private forgetBasemapOpacityDefaults(layerId: string): void {
