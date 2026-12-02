@@ -2316,8 +2316,12 @@ export class OfflineMapRenderer {
 
     for (const candidate of candidates) {
       const zoom = this.map.getZoom();
-      const maxLabels = zoom < 8 ? 18 : zoom < 10 ? 28 : zoom < 12 ? 42 : zoom < 14 ? 60 : zoom < 16 ? 90 : 130;
-      if (visible.size >= maxLabels) break;
+      // MBTiles labels are an independent overlay for every raster basemap
+      // (online, OsmAnd, Mapsforge and Garmin). The previous zoom-based cap
+      // (only 18–28 labels at common overview zooms) made the overlay look as
+      // if most vector tiles had failed to load. Collision filtering below
+      // already controls density, so do not impose a second small global cap.
+      if (visible.size >= 500) break;
       const { key, x, y, longitude, latitude, text, kind } = candidate;
       if (x < 0 || y < 0 || x > width || y > height) continue;
       const dedupeKey = `${kind}:${text}:${Math.round(x / 24)}:${Math.round(y / 24)}`;
