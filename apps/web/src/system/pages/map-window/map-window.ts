@@ -3953,7 +3953,7 @@ export class MapWindow implements OnInit, OnDestroy {
     if (!maps.length) {
       if (this.garminImgWorkerOpened) {
         this.garminImgWorkerOpened = false;
-        await this.desktop.GarminImg.close();
+        await this.desktop.GarminImg.close().catch(error => console.warn('Could not close Garmin IMG renderer after the last map was disabled:', error));
       }
       this.renderInitStatus.set('');
       if (!this.offlineMapsLoaded()) return;
