@@ -25,13 +25,25 @@ if ($LASTEXITCODE -ne 0) { throw "Could not initialize the pinned GPXSee source 
 
 Assert-Exists (Join-Path $gpxseeRoot "src\map\imgmap.cpp")
 $zoomMetadataPatch = Join-Path $projectRoot "patches\gpxsee-img-zoom-levels.patch"
+$fontScalePatch = Join-Path $projectRoot "patches\gpxsee-img-font-scale.patch"
 Assert-Exists $zoomMetadataPatch
+Assert-Exists $fontScalePatch
 $mapDataHeader = Join-Path $gpxseeRoot "src\map\IMG\mapdata_img.h"
 $imgMapHeader = Join-Path $gpxseeRoot "src\map\imgmap.h"
-$hasZoomMetadataApi = (Select-String -LiteralPath $mapDataHeader -Pattern 'zoomLevels\(\) const' -Quiet) -and (Select-String -LiteralPath $imgMapHeader -Pattern 'zoomLevels\(\) const' -Quiet)
-if (-not $hasZoomMetadataApi) {
+$imgStyleSource = Join-Path $gpxseeRoot "src\map\IMG\style_img.cpp"
+$hasMapDataZoomMetadataApi = Select-String -LiteralPath $mapDataHeader -Pattern 'zoomLevels\(\) const' -Quiet
+$hasImgMapZoomMetadataApi = Select-String -LiteralPath $imgMapHeader -Pattern 'zoomLevels\(\) const' -Quiet
+if (-not $hasMapDataZoomMetadataApi -or -not $hasImgMapZoomMetadataApi) {
+    if ($hasMapDataZoomMetadataApi -or $hasImgMapZoomMetadataApi) {
+        throw "The GPXSee IMG zoom metadata patch is only partially applied. Reset vendor/gpxsee and rerun the build."
+    }
     & $git.Source -C $gpxseeRoot apply --whitespace=nowarn $zoomMetadataPatch
     if ($LASTEXITCODE -ne 0) { throw "Could not apply the GPXSee IMG zoom metadata patch." }
+}
+$hasFontScalePatch = Select-String -LiteralPath $imgStyleSource -Pattern 'pixelSizeFont\(static_cast<int>\(16 \* ratio \+ 0\.5\)\)' -Quiet
+if (-not $hasFontScalePatch) {
+    & $git.Source -C $gpxseeRoot apply --whitespace=nowarn $fontScalePatch
+    if ($LASTEXITCODE -ne 0) { throw "Could not apply the GPXSee IMG font scaling patch." }
 }
 Assert-Exists $QtRoot
 Assert-Exists (Join-Path $MinGWRoot "bin\g++.exe")
