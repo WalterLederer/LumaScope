@@ -638,8 +638,17 @@ void OsmAndNativeMapWidget::paintGL()
         _mapRenderer->renderFrame();
     }
     const auto renderFrameMs = phaseTimer.elapsed();
-    if (std::getenv("OSMAND_ATLAS_DEBUG_RENDER_PHASES") != nullptr
-        && (updateMs >= 50 || prepareFrameMs >= 50 || renderFrameMs >= 50))
+    const auto rendererIdleAfterFrame = _mapRenderer->isIdle();
+    const auto frameInvalidatedAfterFrame = _mapRenderer->isFrameInvalidated();
+    const auto rendererPending = !rendererIdleAfterFrame || frameInvalidatedAfterFrame;
+    const auto slowPaintPhase = updateMs >= 50 || prepareFrameMs >= 50
+        || (framePrepared && renderFrameMs >= 50);
+    // Keep a one-second heartbeat while a request is waiting for OsmAnd resources.
+    // This distinguishes a slow/blocking renderer phase from fast paint calls whose
+    // renderer remains non-idle while asynchronous map resources are unresolved.
+    const auto pendingDiagnosticDue = rendererPending
+        && (!phaseDiagnosticThrottleStarted || phaseDiagnosticThrottle.elapsed() >= 2000);
+    if (slowPaintPhase || pendingDiagnosticDue)
     {
         if (!phaseDiagnosticThrottleStarted || phaseDiagnosticThrottle.elapsed() >= 1000)
         {
@@ -650,8 +659,9 @@ void OsmAndNativeMapWidget::paintGL()
                       << " prepare_frame_ms=" << prepareFrameMs
                       << " render_frame_ms=" << (framePrepared ? renderFrameMs : -1)
                       << " frame_prepared=" << (framePrepared ? 1 : 0)
-                      << " renderer_idle=" << (_mapRenderer->isIdle() ? 1 : 0)
-                      << " frame_invalidated=" << (_mapRenderer->isFrameInvalidated() ? 1 : 0)
+                      << " renderer_idle=" << (rendererIdleAfterFrame ? 1 : 0)
+                      << " frame_invalidated=" << (frameInvalidatedAfterFrame ? 1 : 0)
+                      << " pending=" << (rendererPending ? 1 : 0)
                       << " widget=" << width() << "x" << height()
                       << std::endl;
         }
