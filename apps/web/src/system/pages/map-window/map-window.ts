@@ -4234,8 +4234,8 @@ export class MapWindow implements OnInit, OnDestroy {
       this.saveSetting('source', nextSource);
       this.onlineCenterTileUrl.set('');
       this.renderInitStatus.set('Loading first tile …');
-      registerOsmAndAtlasTileProtocol(desktop, () => this.displayDensityFactor());
-      registerOsmAndAtlasLargeTileProtocol(desktop, () => this.displayDensityFactor());
+      registerOsmAndAtlasTileProtocol(desktop, () => this.displayDensityFactor(), () => this.atlasDetailZoom());
+      registerOsmAndAtlasLargeTileProtocol(desktop, () => this.displayDensityFactor(), () => this.atlasDetailZoom());
       registerOsmAndLabelsTileProtocol(desktop, () => this.displayDensityFactor());
 
       this.rendererTransition = this.rendererTransition.then(async () => {
@@ -4374,8 +4374,8 @@ export class MapWindow implements OnInit, OnDestroy {
                 !runtime.styleAvailable ? 'rendering style' : ''
               ].filter(Boolean);
               if (missing.length) throw new Error('OsmAnd Atlas is not ready. Missing ' + missing.join('; ') + '.');
-              registerOsmAndAtlasTileProtocol(desktop, () => this.displayDensityFactor());
-              registerOsmAndAtlasLargeTileProtocol(desktop, () => this.displayDensityFactor());
+              registerOsmAndAtlasTileProtocol(desktop, () => this.displayDensityFactor(), () => this.atlasDetailZoom());
+              registerOsmAndAtlasLargeTileProtocol(desktop, () => this.displayDensityFactor(), () => this.atlasDetailZoom());
               registerOsmAndLabelsTileProtocol(desktop, () => this.displayDensityFactor());
               await this.updateActiveObfMapsForViewport(renderer, nextSource as 'osmand-atlas' | 'osmand-atlas-large');
             }
