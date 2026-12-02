@@ -301,7 +301,7 @@ double OsmAndNativeMapWidget::maxZoomLevel() const
 
 void OsmAndNativeMapWidget::setDetailZoom(double detailZoom)
 {
-    const auto clampedDetailZoom = std::clamp(detailZoom, -0.25, 1.0);
+    const auto clampedDetailZoom = std::clamp(detailZoom, -0.5, 1.0);
     const auto detailZoomOffset = static_cast<int>(std::lround(clampedDetailZoom * 2.0));
     if (_mapRasterLayerProvider
         && _mapRasterLayerProvider->detailZoomOffset() == detailZoomOffset)
