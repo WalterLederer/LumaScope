@@ -880,15 +880,17 @@ export class MapWindow implements OnInit, OnDestroy {
   private readonly mbtilesLabelsVisibleBySource = signal<Partial<Record<MapSourceId, boolean>>>({});
   protected readonly labelsVisible = signal(this.readSetting('labelsVisible', 'true') === 'true');
   private readonly legacyDisplayDensityFactor = this.readNumber('displayDensityFactor', this.readNumber('atlasDisplayDensityFactor', window.devicePixelRatio || 1, 1, 3), 1, 3);
-  private readonly displayDensityFactors = signal<Record<'osmand-atlas' | 'osmand-atlas-large' | 'mapsforge' | 'mapsforge-large', number>>({
+  private readonly displayDensityFactors = signal<Record<'osmand-atlas' | 'osmand-atlas-large' | 'mapsforge' | 'mapsforge-large' | 'garmin-img' | 'garmin-img-large', number>>({
     'osmand-atlas': this.readNumber('displayDensityFactor.osmand-atlas', this.legacyDisplayDensityFactor, 1, 3),
     'osmand-atlas-large': this.readNumber('displayDensityFactor.osmand-atlas-large', this.legacyDisplayDensityFactor, 1, 3),
     'mapsforge': this.readNumber('displayDensityFactor.mapsforge', this.legacyDisplayDensityFactor, 1, 3),
-    'mapsforge-large': this.readNumber('displayDensityFactor.mapsforge-large', this.legacyDisplayDensityFactor, 1, 3)
+    'mapsforge-large': this.readNumber('displayDensityFactor.mapsforge-large', this.legacyDisplayDensityFactor, 1, 3),
+    'garmin-img': this.readNumber('displayDensityFactor.garmin-img', this.legacyDisplayDensityFactor, 1, 3),
+    'garmin-img-large': this.readNumber('displayDensityFactor.garmin-img-large', this.legacyDisplayDensityFactor, 1, 3)
   });
   protected readonly displayDensityFactor = computed(() => {
     const source = this.mapSource();
-    return source === 'osmand-atlas' || source === 'osmand-atlas-large' || source === 'mapsforge' || source === 'mapsforge-large'
+    return source === 'osmand-atlas' || source === 'osmand-atlas-large' || source === 'mapsforge' || source === 'mapsforge-large' || source === 'garmin-img' || source === 'garmin-img-large'
       ? this.displayDensityFactors()[source]
       : this.legacyDisplayDensityFactor;
   });
@@ -3967,7 +3969,7 @@ export class MapWindow implements OnInit, OnDestroy {
       await this.desktop.GarminImg.open(maps.map(map => map.filePath));
       this.garminImgWorkerOpened = true;
       if (generation !== this.mapSourceGeneration || !this.isGarminImgSource()) return;
-      registerGarminImgTileProtocol(this.desktop);
+      registerGarminImgTileProtocol(this.desktop, () => this.displayDensityFactor());
       // The independent OsmAnd labels overlay must also be registered for Garmin basemaps.
       registerOsmAndLabelsTileProtocol(this.desktop, () => this.displayDensityFactor());
       setGarminImgTileProtocolActive(true);
@@ -4528,7 +4530,7 @@ export class MapWindow implements OnInit, OnDestroy {
               if (!maps.length) throw new Error('No active Garmin IMG (.img) files are available.');
               await desktop.GarminImg.open(maps.map(map => map.filePath));
               this.garminImgWorkerOpened = true;
-              registerGarminImgTileProtocol(desktop);
+              registerGarminImgTileProtocol(desktop, () => this.displayDensityFactor());
               setGarminImgTileProtocolActive(true);
             } else if (this.isMapsforgeSource(nextSource)) {
               const maps = this.offlineMaps().filter(map => map.type === 'mapsforge' && map.enabled && map.available);
@@ -6309,7 +6311,7 @@ export class MapWindow implements OnInit, OnDestroy {
     const density = Number(value);
     if (!Number.isFinite(density)) return;
     const source = this.mapSource();
-    if (source !== 'osmand-atlas' && source !== 'osmand-atlas-large' && source !== 'mapsforge' && source !== 'mapsforge-large') return;
+    if (source !== 'osmand-atlas' && source !== 'osmand-atlas-large' && source !== 'mapsforge' && source !== 'mapsforge-large' && source !== 'garmin-img' && source !== 'garmin-img-large') return;
     const next = Math.round(Math.max(1, Math.min(3, density)) * 20) / 20;
     this.displayDensityFactors.update(values => ({ ...values, [source]: next }));
   };
@@ -6317,14 +6319,17 @@ export class MapWindow implements OnInit, OnDestroy {
     const density = Number(value);
     if (!Number.isFinite(density)) return;
     const source = this.mapSource();
-    if (source !== 'osmand-atlas' && source !== 'osmand-atlas-large' && source !== 'mapsforge' && source !== 'mapsforge-large') return;
+    if (source !== 'osmand-atlas' && source !== 'osmand-atlas-large' && source !== 'mapsforge' && source !== 'mapsforge-large' && source !== 'garmin-img' && source !== 'garmin-img-large') return;
     const next = Math.round(Math.max(1, Math.min(3, density)) * 20) / 20;
     this.displayDensityFactors.update(values => ({ ...values, [source]: next }));
     this.saveSetting('displayDensityFactor.' + source, next);
     // Keep the existing MapLibre instance and renderer alive. Force-render the
     // currently visible tiles with the new detail zoom, then recreate only the
     // raster source so MapLibre cannot reuse its in-memory tile textures.
-    if (this.offlineRenderer) void this.rerenderVisibleTiles();
+    if (this.offlineRenderer) {
+      if (source === 'garmin-img' || source === 'garmin-img-large') this.offlineRenderer.refreshVisibleTiles();
+      else void this.rerenderVisibleTiles();
+    }
   };
   protected readonly resetDisplayDensity = (): void => {
     const windowsScale = Math.round(Math.max(1, Math.min(3, window.devicePixelRatio || 1)) * 100) / 100;
