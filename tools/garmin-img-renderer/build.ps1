@@ -26,11 +26,14 @@ if ($LASTEXITCODE -ne 0) { throw "Could not initialize the pinned GPXSee source 
 Assert-Exists (Join-Path $gpxseeRoot "src\map\imgmap.cpp")
 $zoomMetadataPatch = Join-Path $projectRoot "patches\gpxsee-img-zoom-levels.patch"
 $fontScalePatch = Join-Path $projectRoot "patches\gpxsee-img-font-scale.patch"
+$renderDiagnosticsPatch = Join-Path $projectRoot "patches\gpxsee-img-render-diagnostics.patch"
 Assert-Exists $zoomMetadataPatch
 Assert-Exists $fontScalePatch
+Assert-Exists $renderDiagnosticsPatch
 $mapDataHeader = Join-Path $gpxseeRoot "src\map\IMG\mapdata_img.h"
 $imgMapHeader = Join-Path $gpxseeRoot "src\map\imgmap.h"
 $imgStyleSource = Join-Path $gpxseeRoot "src\map\IMG\style_img.cpp"
+$vectorTileHeader = Join-Path $gpxseeRoot "src\map\IMG\vectortile_img.h"
 $hasMapDataZoomMetadataApi = Select-String -LiteralPath $mapDataHeader -Pattern 'zoomLevels\(\) const' -Quiet
 $hasImgMapZoomMetadataApi = Select-String -LiteralPath $imgMapHeader -Pattern 'zoomLevels\(\) const' -Quiet
 if (-not $hasMapDataZoomMetadataApi -or -not $hasImgMapZoomMetadataApi) {
@@ -39,6 +42,11 @@ if (-not $hasMapDataZoomMetadataApi -or -not $hasImgMapZoomMetadataApi) {
     }
     & $git.Source -C $gpxseeRoot apply --whitespace=nowarn $zoomMetadataPatch
     if ($LASTEXITCODE -ne 0) { throw "Could not apply the GPXSee IMG zoom metadata patch." }
+}
+$hasRenderDiagnosticsPatch = Select-String -LiteralPath $vectorTileHeader -Pattern 'diagnosticSubdivisions\(\)' -Quiet
+if (-not $hasRenderDiagnosticsPatch) {
+    & $git.Source -C $gpxseeRoot apply --whitespace=nowarn $renderDiagnosticsPatch
+    if ($LASTEXITCODE -ne 0) { throw "Could not apply the GPXSee IMG render diagnostics patch." }
 }
 $hasFontScalePatch = Select-String -LiteralPath $imgStyleSource -Pattern 'pixelSizeFont\(static_cast<int>\(16 \* ratio \+ 0\.5\)\)' -Quiet
 if (-not $hasFontScalePatch) {
