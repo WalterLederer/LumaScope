@@ -9,7 +9,7 @@ set(CMAKE_AUTOMOC ON)
 set(CMAKE_AUTORCC ON)
 
 set(GPXSEE_ROOT "" CACHE PATH "Pinned GPXSee source checkout")
-set(DIST_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../../osmand_render_helper_native/dist" CACHE PATH "Helper distribution directory")
+set(DIST_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../osmand_render_helper_native/dist" CACHE PATH "Helper distribution directory")
 set(MINGW_ROOT "" CACHE PATH "MinGW runtime directory")
 
 if(NOT EXISTS "${GPXSEE_ROOT}/src/map/imgmap.cpp")
@@ -43,6 +43,8 @@ target_compile_definitions(garmin_img_render_helper PRIVATE
     APP_NAME="GPXSee"
     APP_VERSION="16.21"
     PLATFORM_STR="LumaScope"
+    _USE_MATH_DEFINES
+    NOGDI
 )
 target_link_libraries(garmin_img_render_helper PRIVATE
     Qt6::Core Qt6::Gui Qt6::Widgets Qt6::Network Qt6::Sql Qt6::Concurrent ZLIB::ZLIB

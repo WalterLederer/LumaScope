@@ -16,6 +16,7 @@
 #include <QPainter>
 #include <QResource>
 
+#include <algorithm>
 #include <cmath>
 #include <iostream>
 #include <limits>

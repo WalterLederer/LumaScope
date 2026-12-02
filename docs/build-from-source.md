@@ -149,7 +149,7 @@ This synchronises the required helper executables and runtime DLLs to:
 tools/osmand-runtime/stage/helpers/
 ```
 
-The staging script verifies all three production helper executables. It checks that the Atlas helper accepts the current display-scale argument and its `--obf-metadata` mode, and that the search helper exposes its `--search` mode. An older executable is rejected rather than silently packaged. The stage directory is synchronized incrementally; the proof-of-concept EXE and native widget DLL are excluded.
+The staging script verifies the production helper executables, including the GPXSee-based Garmin IMG renderer. It checks that the Atlas helper accepts the current display-scale argument and its `--obf-metadata` mode, and that the search helper exposes its `--search` mode. An older executable is rejected rather than silently packaged. The Garmin IMG renderer uses the pinned `vendor/gpxsee` GPL-3.0-only submodule. The build initializes that submodule and compiles the helper with the configured Qt 6 / MinGW toolchain. The stage script also copies the upstream GPXSee licence and third-party notices. The stage directory is synchronized incrementally; the proof-of-concept EXE and native widget DLL are excluded.
 
 ### 3.5 OsmAnd resources are data, not SDK binaries
 
