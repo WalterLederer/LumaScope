@@ -26,7 +26,7 @@ This README describes the current LumaScope application, its present feature set
 | **Image View** | Display SDR and HDR images, compare HDR and SDR renderings, inspect pixel values, view histograms and adjust image presentation. |
 | **Screen Capture** | Capture a monitor, selected rectangle or application window; preview captures and copy or save the result. |
 | **Location** | Read image GPS metadata, show image positions on a map, inspect location information, import GPX tracks and display them with photos. |
-| **Maps and routing** | Combine online maps and offline MBTiles, OsmAnd, Mapsforge and hillshade sources; calculate routes with Valhalla. |
+| **Maps and routing** | Combine online maps and offline MBTiles, OsmAnd, Mapsforge and Garmin IMG maps; calculate routes with Valhalla and display hillshade. |
 | **Cache and database** | Build local thumbnails and full-size conversions in sidecar cache folders, track image metadata in SQLite and inspect cache status. |
 | **Windows integration** | Open supported image files from Explorer, display native Windows Shell context menus for files and favorite folders, use global capture shortcuts, enumerate capture windows and detect display/HDR capabilities. |
 

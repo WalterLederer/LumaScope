@@ -28,7 +28,7 @@
     "nxe:serve:backend": "npm run build:windows-shell-context-menu && npm run build:windows-preview-handler && npm run build:jxr-wic-encoder && npm run build:mapsforge-renderer && nx serve desktop",
     "nxe:test:frontend": "nx test web",
     "nxe:test:backend": "nx test desktop",
-    "nxe:package:app": "npm run build:windows-shell-context-menu && npm run build:windows-preview-handler && npm run build:jxr-wic-encoder && npm run build:mapsforge-renderer && npm run stage:mapsforge-runtime && pwsh.exe -NoProfile -ExecutionPolicy Bypass -File tools/valhalla-runtime/stage-helpers.ps1 && nx run desktop:make --prepackageOnly",
+    "nxe:package:app": "npm run build:windows-shell-context-menu && npm run build:windows-preview-handler && npm run build:jxr-wic-encoder && npm run build:mapsforge-renderer && npm run stage:mapsforge-runtime && npm run build:garmin-img-renderer && pwsh.exe -NoProfile -ExecutionPolicy Bypass -File tools/osmand-runtime/stage-helpers.ps1 && pwsh.exe -NoProfile -ExecutionPolicy Bypass -File tools/valhalla-runtime/stage-helpers.ps1 && nx run desktop:make --prepackageOnly",
     "prototype:jxr-hdr": "node tools/jxr-prototype/prototype.cjs",
     "nxe:make:app": "npm run build:windows-shell-context-menu && npm run build:windows-preview-handler && npm run build:jxr-wic-encoder && npm run build:mapsforge-renderer && npm run stage:mapsforge-runtime && npm run build:garmin-img-renderer && pwsh.exe -NoProfile -ExecutionPolicy Bypass -File tools/osmand-runtime/stage-helpers.ps1 && pwsh.exe -NoProfile -ExecutionPolicy Bypass -File tools/valhalla-runtime/stage-helpers.ps1 && nx run desktop:make",
     "build:windows-shell-context-menu": "pwsh.exe -NoProfile -ExecutionPolicy Bypass -File tools/windows-shell-context-menu/build.ps1",
