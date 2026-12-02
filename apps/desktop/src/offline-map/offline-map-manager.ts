@@ -393,7 +393,19 @@ export class OfflineMapManager {
   if(errors.length)console.error('[OfflineMap] Some offline maps could not be added:',errors);
   return {maps:await this.getMaps(),errors};
  }
- private persistMaps():Promise<void>{const entries=new Map<string,{path:string;enabled:boolean;type:'mbtiles'|'obf'|'mapsforge-map'|'garmin-img';size:number}>();for(const [path,item] of this.opened)entries.set(path,{path,enabled:item.status.enabled,type:'mbtiles',size:item.status.fileSize});for(const [path,item] of this.obfFiles)entries.set(path,{path,enabled:item.enabled,type:'obf',size:item.fileSize});for(const [path,item] of this.mapsforgeFiles)entries.set(path,{path,enabled:item.enabled,type:'mapsforge-map',size:item.fileSize});for(const [path,item] of this.garminImgFiles)entries.set(path,{path,enabled:item.enabled,type:'garmin-img',size:item.fileSize});const paths=[...entries.values()];return updateAppSettingsSection('offline',{paths,lastDirectory:this.lastDirectory}).catch(error=>{console.error('[OfflineMap] Could not save map settings:',error);throw error;});}
+ private persistMaps():Promise<void>{
+  const entries=new Map<string,{path:string;enabled:boolean;type:'mbtiles'|'obf'|'mapsforge-map'|'garmin-img';size:number}>();
+  const add=(path:string,enabled:boolean,type:'mbtiles'|'obf'|'mapsforge-map'|'garmin-img',size:number):void=>{
+   const key=resolve(path).toLocaleLowerCase();
+   if(!entries.has(key))entries.set(key,{path,enabled,type,size});
+  };
+  for(const [path,item] of this.opened)add(path,item.status.enabled,'mbtiles',item.status.fileSize);
+  for(const [path,item] of this.obfFiles)add(path,item.enabled,'obf',item.fileSize);
+  for(const [path,item] of this.mapsforgeFiles)add(path,item.enabled,'mapsforge-map',item.fileSize);
+  for(const [path,item] of this.garminImgFiles)add(path,item.enabled,'garmin-img',item.fileSize);
+  const paths=[...entries.values()];
+  return updateAppSettingsSection('offline',{paths,lastDirectory:this.lastDirectory}).catch(error=>{console.error('[OfflineMap] Could not save map settings:',error);throw error;});
+ }
  private openMapsforgeFile(filePath:string):void{
   const absolutePath=resolve(filePath);
   if(extname(absolutePath).toLowerCase()!=='.map')throw new Error('The selected file must have the .map extension.');
@@ -408,7 +420,8 @@ export class OfflineMapManager {
   const absolutePath=resolve(filePath);
   if(extname(absolutePath).toLowerCase()!=='.img')throw new Error('The selected Garmin map file must have the .img extension.');
   if(!existsSync(absolutePath))throw new Error('The selected Garmin IMG file does not exist.');
-  if(this.garminImgFiles.has(absolutePath))return;
+  const normalizedPath=absolutePath.toLocaleLowerCase();
+  if([...this.garminImgFiles.keys()].some(path=>path.toLocaleLowerCase()===normalizedPath))return;
   const fileStats=statSync(absolutePath);
   if(!fileStats.isFile()||fileStats.size<=0)throw new Error('The selected Garmin IMG file is empty or invalid.');
   const fileName=basename(absolutePath);
