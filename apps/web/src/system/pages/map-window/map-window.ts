@@ -3942,6 +3942,7 @@ export class MapWindow implements OnInit, OnDestroy {
 
   private async createGarminImgMap(latitude: number, longitude: number, generation: number): Promise<void> {
     if (generation !== this.mapSourceGeneration || !this.isGarminImgSource()) return;
+    setGarminImgTileProtocolActive(false);
     this.renderInitStatus.set('Render init …');
     if (!this.desktop) {
       this.renderInitStatus.set('');
@@ -3950,6 +3951,10 @@ export class MapWindow implements OnInit, OnDestroy {
     }
     const maps = this.offlineMaps().filter(map => map.type === 'garmin-img' && map.enabled && map.available);
     if (!maps.length) {
+      if (this.garminImgWorkerOpened) {
+        this.garminImgWorkerOpened = false;
+        await this.desktop.GarminImg.close();
+      }
       this.renderInitStatus.set('');
       if (!this.offlineMapsLoaded()) return;
       this.mapDisplayNotice.set('No active Garmin IMG (.img) files. Activate a Garmin map in Offline.');
@@ -4365,6 +4370,7 @@ export class MapWindow implements OnInit, OnDestroy {
     }
     // Stop late requests from a map instance that is being replaced.
     setMapsforgeTileProtocolActive(false);
+    setGarminImgTileProtocolActive(false);
     if (nextSource !== 'offline') this.mapDisplayNotice.set('');
     this.renderInitStatus.set('');
     if (this.mapLoadingTimer !== null) {
