@@ -888,27 +888,31 @@
       </span>
     </summary>
     <div class="atlas-density-zoom-row">
-      <div class="range-setting atlas-density-setting" [class.setting-unavailable]="mapSource() !== 'osmand-atlas' && mapSource() !== 'osmand-atlas-large' && mapSource() !== 'mapsforge' && mapSource() !== 'mapsforge-large'">
-        <label for="map-display-density">Display density factor</label>
-        <input id="map-display-density" type="range" min="1" max="3" step="0.05"
+      <div class="range-setting slider-setting-box lumascope-surface-box atlas-density-setting" [class.setting-unavailable]="mapSource() !== 'osmand-atlas' && mapSource() !== 'osmand-atlas-large' && mapSource() !== 'mapsforge' && mapSource() !== 'mapsforge-large'">
+        <div class="atlas-density-heading">
+          <label for="map-display-density">Display density factor</label>
+          <button type="button" class="map-toolbar-button" (click)="resetDisplayDensity()" [disabled]="mapSource() !== 'osmand-atlas' && mapSource() !== 'osmand-atlas-large' && mapSource() !== 'mapsforge' && mapSource() !== 'mapsforge-large'" title="Reset to Windows display scaling">Windows</button>
+        </div>
+        <input id="map-display-density" class="opacity-slider" type="range" min="1" max="3" step="0.05"
           [value]="displayDensityFactor()"
           (input)="previewDisplayDensity($any($event.target).value)"
           (change)="changeDisplayDensity($any($event.target).value)"
           [disabled]="mapSource() !== 'osmand-atlas' && mapSource() !== 'osmand-atlas-large' && mapSource() !== 'mapsforge' && mapSource() !== 'mapsforge-large'"
           aria-label="Map display density">
-        <span class="range-value">{{ displayDensityFactor() }}×</span>
-        <button type="button" class="map-toolbar-button" (click)="resetDisplayDensity()" [disabled]="mapSource() !== 'osmand-atlas' && mapSource() !== 'osmand-atlas-large' && mapSource() !== 'mapsforge' && mapSource() !== 'mapsforge-large'" title="Reset to Windows display scaling">Windows</button>
+        <span class="range-value percentage-value">{{ displayDensityFactor() }}×</span>
       </div>
       @if (mapSource() === 'osmand-atlas' || mapSource() === 'osmand-atlas-large') {
-        <div class="range-setting atlas-density-setting">
-          <label for="map-detail-zoom">Detail zoom</label>
-          <input id="map-detail-zoom" type="range" min="-0.25" max="1" step="0.05"
+        <div class="range-setting slider-setting-box lumascope-surface-box atlas-density-setting">
+          <div class="atlas-density-heading">
+            <label for="map-detail-zoom">Detail zoom</label>
+            <button type="button" class="map-toolbar-button" (click)="resetAtlasDetailZoom()" [disabled]="atlasDetailZoom() === 0" title="Reset detail zoom">Reset</button>
+          </div>
+          <input id="map-detail-zoom" class="opacity-slider" type="range" min="-0.25" max="1" step="0.05"
             [value]="atlasDetailZoom()" title="Changes vector-map detail without changing map scale or symbol size"
             (input)="previewAtlasDetailZoom($any($event.target).value)"
             (change)="changeAtlasDetailZoom($any($event.target).value)"
             aria-label="OsmAnd Atlas detail zoom">
-          <span class="range-value">{{ atlasDetailZoomPercent() }}%</span>
-          <button type="button" class="map-toolbar-button" (click)="resetAtlasDetailZoom()" [disabled]="atlasDetailZoom() === 0" title="Reset detail zoom">Reset</button>
+          <span class="range-value percentage-value">{{ atlasDetailZoomPercent() }}%</span>
         </div>
       }
     </div>
