@@ -567,14 +567,14 @@ export function registerOsmAndLabelsTileProtocol(desktop: Desktop, getDisplaySca
     const zoom = Number(match[1]);
     const requestedColumn = Number(match[2]);
     const row = Number(match[3]);
-    if (!Number.isInteger(zoom) || zoom < 2 || zoom > 21
+    if (!Number.isInteger(zoom) || zoom < 1 || zoom > 20
       || !Number.isInteger(requestedColumn) || !Number.isInteger(row)) {
       throw new Error('Invalid OsmAnd Labels tile coordinates.');
     }
     const tileCount = 2 ** zoom;
     const column = ((requestedColumn % tileCount) + tileCount) % tileCount;
     if (row < 0 || row >= tileCount) {
-      return { data: await createImageBitmap(new ImageData(new Uint8ClampedArray(256 * 256 * 4), 256, 256)) };
+      return { data: await createImageBitmap(new ImageData(new Uint8ClampedArray(1024 * 1024 * 4), 1024, 1024)) };
     }
     const tileCoordinates = { protocol: 'osmand-labels' as const, zoom, column, row };
     emitOsmAndTileStatus({ ...tileCoordinates, status: 'loading' });
@@ -587,14 +587,14 @@ export function registerOsmAndLabelsTileProtocol(desktop: Desktop, getDisplaySca
         'OsmAnd Labels', `Tile z${zoom}/${column}/${row}`
       );
       if (abortController.signal.aborted) throw new Error('OsmAnd Labels tile request was cancelled.');
-      if (tile.width !== 256 || tile.height !== 256 || tile.stride !== 1024
-        || tile.pixels.byteLength !== 256 * 256 * 4) {
-        throw new Error('OsmAnd Labels returned an invalid RGBA8 frame.');
+      if (tile.width !== 1024 || tile.height !== 1024 || tile.stride !== 4096
+        || tile.pixels.byteLength !== 1024 * 1024 * 4) {
+        throw new Error('OsmAnd Labels returned an invalid 1024px RGBA8 frame.');
       }
       if (tile.cacheHit) emitOsmAndTileStatus({ ...tileCoordinates, status: 'cache-loading' });
       const pixels = new Uint8ClampedArray(tile.pixels.byteLength);
       pixels.set(tile.pixels);
-      const bitmap = await createImageBitmap(new ImageData(pixels, 256, 256));
+      const bitmap = await createImageBitmap(new ImageData(pixels, 1024, 1024));
       if (abortController.signal.aborted) {
         bitmap.close();
         throw new Error('OsmAnd Labels tile request was cancelled.');
@@ -3469,7 +3469,8 @@ export class OfflineMapRenderer {
     const source = this.map.getSource('osmand-labels-source') as { setTiles?: (tiles: string[]) => unknown } | undefined;
     if (!source?.setTiles) throw new Error('The OsmAnd Labels raster source is unavailable.');
 
-    const zoom = Math.max(2, Math.min(21, Math.floor(this.map.getZoom())));
+    // A 1024px source uses the same geographic extent with source zoom two levels below map zoom.
+    const zoom = Math.max(1, Math.min(20, Math.floor(this.map.getZoom()) - 2));
     const tileCount = 2 ** zoom;
     const bounds = this.map.getBounds();
     const clampLatitude = (latitude: number): number => Math.max(-85.05112878, Math.min(85.05112878, latitude));
@@ -3719,9 +3720,9 @@ export class OfflineMapRenderer {
       this.map.addSource('osmand-labels-source', {
         type: 'raster',
         tiles: ['osmand-labels://{z}/{x}/{y}'],
-        tileSize: 256,
-        minzoom: 2,
-        maxzoom: 21
+        tileSize: 1024,
+        minzoom: 1,
+        maxzoom: 20
       });
     }
     if (!this.map.getLayer('osmand-labels-layer')) {
