@@ -47,6 +47,7 @@ app-map-window {
     .settings-toggle{display:inline-flex;align-items:center;justify-content:center;gap:6px;width:auto;min-width:104px;height:28px;padding:4px 10px;white-space:nowrap;flex:0 0 auto;box-sizing:border-box}.settings-toggle span{margin:0}
     .map-titlebar>.settings-toggle.app-disclosure-heading{width:auto!important;max-width:max-content;min-width:max-content;flex:0 0 auto!important}
     .map-settings{position:relative;z-index:2147483000;display:block;padding:0 10px 8px;background:var(--color-surface-default-low,#252629);border-bottom:0;box-sizing:border-box;height:max-content;min-height:max-content;max-height:none;overflow:visible;resize:none;flex:0 0 auto}
+    .map-settings[hidden]{display:none!important}
     .settings-tabs{flex:0 0 auto;overflow-x:auto;white-space:nowrap;margin:0 -10px 8px;padding:0 10px}
     .settings-tabs .settings-tab{margin:0!important}
     .settings-tabs.image-sidebar-tabs{display:flex!important;flex-wrap:wrap!important;align-items:stretch;gap:0!important;white-space:normal!important;overflow:visible!important;padding:8px 12px 0!important;background:#f2f2f2!important;border-bottom:1px solid #b8b8b8}
@@ -291,7 +292,7 @@ app-map-window {
      .gpx-database-column-options input{margin:0;accent-color:var(--theme-button-color,#287fc4)}
      .gpx-database-empty{padding:10px 4px;font-size:12px;color:var(--color-content-default-medium,#aaa)}
      .gpx-database-query-status{max-width:min(100%,520px);white-space:normal;overflow-wrap:anywhere}
-     .gpx-advanced-section{display:flex;flex-direction:column;align-items:flex-start;gap:8px;width:100%;margin-top:8px!important}
+     .gpx-advanced-section{display:flex;flex-direction:column;align-items:flex-start;gap:8px;width:100%;margin-top:0!important}
     .gpx-database-import-row{display:flex;align-items:center;gap:14px;flex-wrap:wrap;width:100%}.gpx-database-statistics{font-size:12px;color:var(--color-content-default-medium,#aaa);font-variant-numeric:tabular-nums}.gpx-database-statistics-list{display:flex;flex:1 1 100%;flex-direction:column;gap:3px;min-width:0}.gpx-database-statistics{overflow-wrap:anywhere}
     .gpx-file-list{--list-divider-width:var(--lumascope-table-line-width,1px);--list-divider-color:var(--lumascope-table-line-color,var(--color-content-default-low,#454545));display:flex;flex-direction:column;gap:0;width:100%;border-top:var(--list-divider-width) solid var(--list-divider-color);border-bottom:var(--list-divider-width) solid var(--list-divider-color);border-left:0;border-right:0;border-radius:0;padding:0;box-sizing:border-box}
     .gpx-file-row{display:grid;grid-template-columns:58px 42px minmax(180px,1fr) 72px minmax(135px,175px) minmax(245px,290px) minmax(75px,95px) 132px 150px 68px minmax(150px,190px) 32px 28px;align-items:stretch;gap:0;padding:0;border-bottom:var(--lumascope-table-line-width,1px) solid var(--list-divider-color,var(--color-content-default-low,#454545));min-width:0}.gpx-file-row>*{display:flex;align-items:center;align-self:stretch;min-width:0;box-sizing:border-box;padding:8px 8px;border-left:0!important;border-right:0!important}.gpx-file-row>*:not(:last-child){border-right:var(--lumascope-table-line-width,1px) solid var(--lumascope-table-line-color,var(--color-content-default-low,#454545))!important}
@@ -850,7 +851,7 @@ app-map-window .track-tab .gpx-file-list {
 
 
 /* GPX elevation profile chart in the Track tab. */
-.gpx-elevation-profile-section{display:flex;flex-direction:column;gap:8px;width:100%;min-width:0;padding:6px 10px;margin:8px 0;border:1px solid var(--color-content-default-low,#555);border-radius:6px;background:var(--color-background-secondary,#292a2d);color:var(--color-content-default,#e8eaed);box-sizing:border-box}
+.gpx-elevation-profile-section{display:flex;flex-direction:column;gap:8px;width:100%;min-width:0;padding:6px 10px;margin:0 0 6px;border:1px solid var(--color-content-default-low,#555);border-radius:6px;background:var(--color-background-secondary,#292a2d);color:var(--color-content-default,#e8eaed);box-sizing:border-box}
 .gpx-elevation-profile-section>summary{font-weight:700;font-size:13px;cursor:pointer}
 .gpx-elevation-profile-info{display:flex;align-items:baseline;flex-wrap:wrap;gap:6px 14px;min-width:0;font-size:12px}
 .gpx-elevation-profile-info>span{color:var(--color-content-default-medium,#aaa);overflow-wrap:anywhere}
