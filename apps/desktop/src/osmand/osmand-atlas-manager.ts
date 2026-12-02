@@ -381,13 +381,12 @@ class OsmAndAtlasWorker {
   }
 
   async cancelPending(): Promise<void> {
-    // Invalidate queued requests and stop an obsolete native frame. The helper
-    // protocol is request/response only, so an active render cannot be cancelled
-    // in place; leaving it alive can block the single worker until its 30s timeout.
+    // Invalidate queued requests, but keep the native helper process alive.
+    // OsmAnd initialization loads all selected OBF files and is expensive.
+    // An active request cannot be interrupted by the current request/response
+    // protocol; let it finish (or reach its bounded native timeout), discard its
+    // result, and continue using the same process for the next current request.
     this.renderGeneration++;
-    if (this.activeRequestId !== null) {
-      await this.shutdown('cancel-pending');
-    }
   }
 
   async abort(): Promise<void> {
@@ -443,7 +442,12 @@ class OsmAndAtlasWorker {
       } catch (error) {
         const message = error instanceof Error ? error.message : String(error);
         if (generation !== this.renderGeneration) {
-          await this.shutdown('render-cancelled');
+          // A viewport change made this result obsolete. Do not terminate the
+          // helper: its OBF database state remains valuable for subsequent tiles.
+          console.info('[Atlas] discarded obsolete render after cancellation', {
+            outputSize, generation, currentGeneration: this.renderGeneration,
+            helperPid: this.child?.pid ?? null
+          });
           return { pixels: Buffer.alloc(tileByteLength(outputSize)), geometryMessages: [] };
         }
         const isTimeout = /timed?\s*out|timeout|did not settle/i.test(message);
