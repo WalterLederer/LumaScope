@@ -24,6 +24,15 @@ if (-not $git -or -not $git.Source) { throw "git.exe is required to initialize t
 if ($LASTEXITCODE -ne 0) { throw "Could not initialize the pinned GPXSee source submodule." }
 
 Assert-Exists (Join-Path $gpxseeRoot "src\map\imgmap.cpp")
+$zoomMetadataPatch = Join-Path $projectRoot "patches\gpxsee-img-zoom-levels.patch"
+Assert-Exists $zoomMetadataPatch
+$mapDataHeader = Join-Path $gpxseeRoot "src\map\IMG\mapdata_img.h"
+$imgMapHeader = Join-Path $gpxseeRoot "src\map\imgmap.h"
+$hasZoomMetadataApi = (Select-String -LiteralPath $mapDataHeader -Pattern 'zoomLevels\(\) const' -Quiet) -and (Select-String -LiteralPath $imgMapHeader -Pattern 'zoomLevels\(\) const' -Quiet)
+if (-not $hasZoomMetadataApi) {
+    & $git.Source -C $gpxseeRoot apply --whitespace=nowarn $zoomMetadataPatch
+    if ($LASTEXITCODE -ne 0) { throw "Could not apply the GPXSee IMG zoom metadata patch." }
+}
 Assert-Exists $QtRoot
 Assert-Exists (Join-Path $MinGWRoot "bin\g++.exe")
 Assert-Exists $CMakeExe
