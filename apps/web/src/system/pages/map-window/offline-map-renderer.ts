@@ -3398,9 +3398,10 @@ export class OfflineMapRenderer {
 
   async rerenderVisibleTiles(
     renderOsmAndTile: (z: number, x: number, y: number, forceRender: boolean) => Promise<unknown>,
-    renderAtlasTile: (z: number, x: number, y: number, displayScale: number, forceRender: boolean) => Promise<unknown>,
+    renderAtlasTile: (z: number, x: number, y: number, displayScale: number, forceRender: boolean, detailZoom: number) => Promise<unknown>,
     displayScale: number,
-    onProgress?: (completed: number, total: number) => void
+    onProgress?: (completed: number, total: number) => void,
+    detailZoom = 0
   ): Promise<number> {
     if (this.tileProtocol !== 'osmand' && this.tileProtocol !== 'osmand-atlas' && this.tileProtocol !== 'osmand-atlas-large') {
       throw new Error('Visible tile rerendering is only available for OsmAnd renderers.');
@@ -3444,7 +3445,7 @@ export class OfflineMapRenderer {
         const tileCoordinates = { protocol: this.tileProtocol as 'osmand-atlas' | 'osmand-atlas-large', zoom, column: x, row: y };
         emitOsmAndTileStatus({ ...tileCoordinates, status: 'rerendering' });
         try {
-          const result = await renderAtlasTile(zoom, x, y, displayScale, true);
+          const result = await renderAtlasTile(zoom, x, y, displayScale, true, detailZoom);
           emitOsmAndTileStatus({ ...tileCoordinates, status: 'loaded' });
           onProgress?.(++completed, visibleTiles.length);
           return result;
