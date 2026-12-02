@@ -60,9 +60,9 @@ class GarminImgWorkerClient {
       try {
         const response = await this.sendRequest(command, values);
         if (command === 'open' && Array.isArray(response.maps)) {
-          console.info('[Garmin IMG] Loaded map metadata:', response.maps.map(map => ({
+          console.info('[Garmin IMG] Loaded map metadata:\\n' + JSON.stringify(response.maps.map(map => ({
             name: map.name, path: map.path, bounds: map.bounds, hasOverviewLevels: map.has_overview_levels, zoomLevels: map.zoom_levels
-          })));
+          })), null, 2));
         }
         console.info(label, { queueWaitMs: Math.round(queueWaitMs), startupMs: Math.round(startupMs),
           workerResponseMs: Math.round(performance.now() - workerStartedAt),
