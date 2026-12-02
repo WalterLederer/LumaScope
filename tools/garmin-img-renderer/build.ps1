@@ -68,8 +68,80 @@ $vectorHeaderContent = Read-NormalizedSource $vectorTileHeader
 $vectorSourceContent = Read-NormalizedSource $vectorSource
 $headerApplied = $vectorHeaderContent.Contains("diagnosticSubdivisions()")
 $sourceApplied = $vectorSourceContent.Contains("VectorTile::_diagnosticSubdivisions")
-if ($headerApplied -and $sourceApplied) {
-    Write-Host "GPXSee IMG render diagnostics already applied."
+if ($headerApplied -and $sourceApplied -and $vectorHeaderContent.Contains("diagnosticFallbackBits()")) {
+    Write-Host "GPXSee IMG render diagnostics and overview fallback already applied."
+} elseif ($headerApplied -and $sourceApplied) {
+    $vectorHeaderContent = Replace-SourceAnchor $vectorHeaderContent @'
+	static std::atomic<quint64> _diagnosticPoints;
+'@ @'
+	static std::atomic<quint64> _diagnosticPoints;
+	static std::atomic<int> _diagnosticFallbackBits;
+	static std::atomic<int> _diagnosticFallbackLevel;
+	static int diagnosticFallbackBits();
+	static int diagnosticFallbackLevel();
+'@
+    $vectorSourceContent = Replace-SourceAnchor $vectorSourceContent '#include "vectortile_img.h"' ('#include "vectortile_img.h"' + $lf + '#include <algorithm>')
+    $vectorSourceContent = Replace-SourceAnchor $vectorSourceContent 'std::atomic<quint64> VectorTile::_diagnosticPoints{0};' @'
+std::atomic<quint64> VectorTile::_diagnosticPoints{0};
+std::atomic<int> VectorTile::_diagnosticFallbackBits{-1};
+std::atomic<int> VectorTile::_diagnosticFallbackLevel{-1};
+'@
+    $vectorSourceContent = Replace-SourceAnchor $vectorSourceContent ($tab + "_diagnosticPoints = 0;") ($tab + "_diagnosticPoints = 0;" + $lf + $tab + "_diagnosticFallbackBits = -1;" + $lf + $tab + "_diagnosticFallbackLevel = -1;")
+    $vectorSourceContent = Replace-SourceAnchor $vectorSourceContent 'quint64 VectorTile::diagnosticPoints() {return _diagnosticPoints.load();}' @'
+quint64 VectorTile::diagnosticPoints() {return _diagnosticPoints.load();}
+int VectorTile::diagnosticFallbackBits() {return _diagnosticFallbackBits.load();}
+int VectorTile::diagnosticFallbackLevel() {return _diagnosticFallbackLevel.load();}
+
+static QList<SubDiv*> findSubdivisions(TREFile *tre, QFile *file,
+  const RectC &rect, const Zoom &zoom)
+{
+	QList<SubDiv*> result = tre->subdivs(file, rect, zoom);
+	if (!result.isEmpty())
+		return result;
+
+	QVector<Zoom> levels = tre->zooms();
+	bool hasOverviewLevels = false;
+	for (int i = 1; i < levels.size(); i++) {
+		if (levels.at(i).level() > levels.at(i - 1).level()) {
+			hasOverviewLevels = true;
+			break;
+		}
+	}
+	if (!hasOverviewLevels)
+		return result;
+
+	std::stable_sort(levels.begin(), levels.end(), [&zoom](const Zoom &left,
+	  const Zoom &right) {
+		const int leftDistance = qAbs(static_cast<int>(left.bits())
+		  - static_cast<int>(zoom.bits()));
+		const int rightDistance = qAbs(static_cast<int>(right.bits())
+		  - static_cast<int>(zoom.bits()));
+		if (leftDistance != rightDistance)
+			return leftDistance < rightDistance;
+		return left.bits() > right.bits();
+	});
+
+	for (int i = 0; i < levels.size(); i++) {
+		const Zoom &candidate = levels.at(i);
+		if (candidate.bits() == zoom.bits()
+		  && candidate.level() == zoom.level())
+			continue;
+		QList<SubDiv*> candidateResult = tre->subdivs(file, rect, candidate);
+		if (!candidateResult.isEmpty()) {
+			VectorTile::_diagnosticFallbackBits = candidate.bits();
+			VectorTile::_diagnosticFallbackLevel = candidate.level();
+			return candidateResult;
+		}
+	}
+	return result;
+}
+'@
+    $subdivAnchor = $tab + "QList<SubDiv*> subdivs = _tre->subdivs(file, rect, zoom);"
+    $subdivReplacement = $tab + "QList<SubDiv*> subdivs = findSubdivisions(_tre, file, rect, zoom);"
+    $vectorSourceContent = Replace-SourceAnchor $vectorSourceContent $subdivAnchor $subdivReplacement 2
+    Write-NormalizedSource $vectorTileHeader $vectorHeaderContent
+    Write-NormalizedSource $vectorSource $vectorSourceContent
+    Write-Host "Upgraded existing GPXSee diagnostics with populated overview-level fallback."
 } elseif ($headerApplied -or $sourceApplied) {
     throw "GPXSee IMG render diagnostics are only partially applied. Reset vendor/gpxsee and rerun the build."
 } else {
