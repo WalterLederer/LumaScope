@@ -912,12 +912,20 @@ int main(int argc, char* argv[])
 #else
                 const auto helperPid = QCoreApplication::applicationPid();
 #endif
+                const auto notIdleReason = stateChecked
+                    ? widget->rendererNotIdleReason()
+                    : QStringLiteral("renderer_state_unavailable");
+                const auto activeResourceRequests = stateChecked
+                    ? widget->activeResourceRequestsCount()
+                    : 0;
                 std::cerr << "[Atlas] pid=" << helperPid
                           << " req=" << activeRequestId
                           << " result=timeout elapsed=" << requestTimer.elapsed() << "ms"
                           << " timeout_ms=" << requestTimeoutMs
                           << " idle=" << (rendererIdle ? 1 : 0)
                           << " invalidated=" << (frameInvalidated ? 1 : 0)
+                          << " active_resource_requests=" << activeResourceRequests
+                          << " not_idle_reason=" << notIdleReason.toStdString()
                           << " frame=" << widget->width() << "x" << widget->height()
                           << std::endl;
                 writeError(
