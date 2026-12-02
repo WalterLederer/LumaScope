@@ -5322,9 +5322,10 @@ export class MapWindow implements OnInit, OnDestroy {
       const count = await renderer.rerenderVisibleTiles(
         (z, x, y, forceRender) => runOfflineRenderTask(() => this.desktop!.OsmAnd.renderTile(z, x, y, forceRender), 'OsmAnd', `Rerender z${z}/${x}/${y}`),
         (z, x, y, displayScale, forceRender) =>
-          runOfflineRenderTask(() => (this.isOsmAndAtlasSource(source) && source === 'osmand-atlas-large' ? this.desktop!.OsmAndAtlas.renderLargeTile(z, x, y, displayScale, forceRender) : this.desktop!.OsmAndAtlas.renderTile(z, x, y, displayScale, forceRender)), 'OsmAnd Atlas', `Rerender z${z}/${x}/${y}`),
+          runOfflineRenderTask(() => (source === 'osmand-atlas-large' ? this.desktop!.OsmAndAtlas.renderLargeTile(z, x, y, displayScale, forceRender, detailZoom) : this.desktop!.OsmAndAtlas.renderTile(z, x, y, displayScale, forceRender, detailZoom)), 'OsmAnd Atlas', `Rerender z${z}/${x}/${y}`),
         this.displayDensityFactor(),
-        (completed, total) => this.rerenderVisibleTilesProgress.set({ completed, total })
+        (completed, total) => this.rerenderVisibleTilesProgress.set({ completed, total }),
+        this.atlasDetailZoom()
       );
       this.rerenderVisibleTilesStatus.set('');
       // The Hillshade overlay has its own MapLibre raster source and is not
@@ -6108,13 +6109,10 @@ export class MapWindow implements OnInit, OnDestroy {
     const next = Math.round(Math.max(1, Math.min(3, density)) * 20) / 20;
     this.displayDensityFactors.update(values => ({ ...values, [source]: next }));
     this.saveSetting('displayDensityFactor.' + source, next);
-    if (this.currentLatitude !== null && this.currentLongitude !== null) {
-      this.mapSourceGeneration++;
-      this.mapInitialization = null;
-      this.offlineRenderer?.remove();
-      this.offlineRenderer = null;
-      void this.initialize(this.currentLatitude, this.currentLongitude);
-    }
+    // Keep the existing MapLibre instance and renderer alive. Force-render the
+    // currently visible tiles with the new detail zoom, then recreate only the
+    // raster source so MapLibre cannot reuse its in-memory tile textures.
+    if (this.offlineRenderer) void this.rerenderVisibleTiles();
   };
   protected readonly resetDisplayDensity = (): void => {
     const windowsScale = Math.round(Math.max(1, Math.min(3, window.devicePixelRatio || 1)) * 100) / 100;
