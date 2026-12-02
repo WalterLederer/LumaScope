@@ -340,17 +340,19 @@ void OsmAndNativeMapWidget::setDetailZoom(double detailZoom)
 {
     const auto clampedDetailZoom = std::clamp(detailZoom, -0.5, 1.0);
     const auto detailZoomOffset = static_cast<int>(std::lround(clampedDetailZoom * 2.0));
-    if (_detailZoomOffset == detailZoomOffset && _mapRasterLayerProvider)
+    const bool detailZoomUnchanged =
+        _detailZoomOffset == detailZoomOffset && static_cast<bool>(_mapRasterLayerProvider);
+    std::cerr << "[OsmAnd Atlas][detail-zoom] requested="
+              << (1.0 + clampedDetailZoom) * 100.0
+              << "% dataZoomOffset=" << detailZoomOffset
+              << " provider_ready=" << (_mapPrimitivesProvider ? 1 : 0)
+              << " unchanged=" << (detailZoomUnchanged ? 1 : 0) << std::endl;
+    if (detailZoomUnchanged)
         return;
 
     // Keep the requested offset even when setDetailZoom() is called before
     // initializeResources() has created the primitives/raster providers.
     _detailZoomOffset = detailZoomOffset;
-
-    std::cerr << "[OsmAnd Atlas][detail-zoom] requested="
-              << (1.0 + clampedDetailZoom) * 100.0
-              << "% dataZoomOffset=" << _detailZoomOffset
-              << " provider_ready=" << (_mapPrimitivesProvider ? 1 : 0) << std::endl;
 
     // Replace only the raster provider. The renderer then drops its old tile
     // resource collection and requests tiles with the new detailedZoom value;
