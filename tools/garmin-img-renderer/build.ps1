@@ -36,7 +36,7 @@ $cmakeArgs = @(
     "-DCMAKE_BUILD_TYPE=$BuildType", "-DCMAKE_PREFIX_PATH=$QtRoot",
     "-DCMAKE_CXX_COMPILER=$MinGWRoot\bin\g++.exe",
     "-DQT_ROOT=$QtRoot", "-DMINGW_ROOT=$MinGWRoot",
-    "-DGPXSEE_ROOT=$gpxseeRoot", "-DDIST_DIR=$distDir", "-DZLIB_ROOT=$MinGWRoot"
+    "-DGPXSEE_ROOT=$gpxseeRoot", "-DDIST_DIR=$distDir"
 )
 & $CMakeExe @cmakeArgs
 if ($LASTEXITCODE -ne 0) { throw "Garmin IMG renderer CMake configuration failed with exit code $LASTEXITCODE." }
