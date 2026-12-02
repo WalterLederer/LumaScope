@@ -1,7 +1,7 @@
 diff --git a/src/map/IMG/style_img.cpp b/src/map/IMG/style_img.cpp
 --- a/src/map/IMG/style_img.cpp
 +++ b/src/map/IMG/style_img.cpp
-@@ -1470,10 +1470,10 @@ Style::Style(qreal ratio, const SubFile *typ)
+@@ -1470,9 +1470,9 @@ Style::Style(qreal ratio, const SubFile *typ)
  {
 -	_large = pixelSizeFont(16);
 -	_normal = pixelSizeFont(14);
