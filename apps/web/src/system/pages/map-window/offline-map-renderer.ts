@@ -3451,12 +3451,12 @@ export class OfflineMapRenderer {
     if (!source?.setTiles) {
       throw new Error(`The ${sourceId} raster source is unavailable for refresh.`);
     }
-    // A unique URL identity makes MapLibre request the viewport again while
-    // the native OsmAnd protocol continues to serve tiles from its disk cache.
+    // A unique URL identity makes MapLibre request the viewport again.
+    // OsmAnd can then reuse its disk cache; Garmin rerenders with the latest density.
     const refresh = Date.now();
     source.setTiles([`${sourceId}://{z}/{x}/{y}?refresh=${refresh}`]);
     this.map.triggerRepaint();
-    console.info(`[${sourceId}] Refreshed visible tiles from the existing disk cache`, {
+    console.info(`[${sourceId}] Refreshed visible tiles`, {
       zoom: this.map.getZoom(),
       refresh
     });
