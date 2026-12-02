@@ -883,8 +883,8 @@ export class MapWindow implements OnInit, OnDestroy {
       : this.legacyDisplayDensityFactor;
   });
   private readonly atlasDetailZooms = signal<Record<'osmand-atlas' | 'osmand-atlas-large', number>>({
-    'osmand-atlas': this.readNumber('detailZoom.osmand-atlas', 0, -0.5, 1),
-    'osmand-atlas-large': this.readNumber('detailZoom.osmand-atlas-large', 0, -0.5, 1)
+    'osmand-atlas': Math.round(this.readNumber('detailZoom.osmand-atlas', 0, -0.5, 1) * 2) / 2,
+    'osmand-atlas-large': Math.round(this.readNumber('detailZoom.osmand-atlas-large', 0, -0.5, 1) * 2) / 2
   });
   protected readonly atlasDetailZoom = computed(() => {
     const source = this.mapSource();
