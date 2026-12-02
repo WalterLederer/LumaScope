@@ -8,21 +8,22 @@ This document describes the upstream licenses relevant to LumaScope and its sepa
 
 LumaScope originated as a fork of [Auxx/light-matter](https://github.com/Auxx/light-matter).
 
-The repository's root [`LICENSE.md`](../LICENSE.md) is the MIT License notice from the original Light Matter project:
+The LumaScope application and LumaScope-specific contributions in this repository are distributed under **GNU GPL-3.0-only**. The complete license text is in the repository-root [`LICENSE.md`](../LICENSE.md).
+
+LumaScope originated as a fork of [Auxx/light-matter](https://github.com/Auxx/light-matter). Code inherited from that project remains covered by its original MIT grant. The original notice is preserved in [`LICENSE-Light-Matter.md`](../LICENSE-Light-Matter.md):
 
 - Copyright 2025 Aleksandr 'Aux' Ivanov.
-- The copyright notice and permission notice must remain in copies or substantial portions of the software.
-- The license permits use, modification, distribution and sublicensing, subject to retaining those notices.
+- The MIT copyright and permission notice must remain with copies or substantial portions of that inherited code.
+- The MIT license permits redistribution and sublicensing, including as part of this GPL-licensed combined work, provided its notice is retained.
 
-**Do not replace or remove the inherited MIT license notice.** The fork acknowledgement in the README should also remain. LumaScope-specific contributions can be acknowledged separately, but that does not remove the original copyright or the license obligations for inherited code.
-
-The root `package.json` also declares `MIT`; this is not a replacement for notices belonging to bundled third-party components.
+This licensing change applies to the LumaScope project and its combined distribution; it does not erase independent licenses or copyright notices for upstream code and third-party components. The fork acknowledgement in the README remains in place.
 
 ## 2. Important third-party components
 
 | Component | Upstream license information | Release consideration |
 | --- | --- | --- |
-| LumaScope code inherited from Light Matter | MIT | Preserve the root `LICENSE.md` notice. |
+| LumaScope-specific code and combined LumaScope distribution | GPL-3.0-only | The project license is in the root `LICENSE.md`. Preserve all component-level notices. |
+| Code inherited from Light Matter | MIT | Preserve `LICENSE-Light-Matter.md` for inherited code. |
 | Valhalla routing engine | MIT | Include the applicable MIT notice when redistributing Valhalla binaries or code. |
 | Mapsforge library used by the Java renderer | LGPL-3.0; upstream states that LGPLv3 sections 4(d) and 4(e) are waived | Include the LGPL license and preserve upstream notices. The shaded JAR contains Mapsforge and other Maven dependencies, each of which needs its own license review. |
 | Bundled OpenJDK runtime | Depends on the JDK distribution used on the build machine; the recommended Eclipse Temurin OpenJDK distribution is GPLv2 with the Classpath Exception | The minimized runtime is generated from the local JDK using `jlink` and shipped with Windows packages. Preserve the runtime's `legal/` notices in the staged/package contents and verify the exact vendor/version license before release. |
@@ -86,8 +87,9 @@ See [OsmAnd resource notice](../tools/osmand-runtime/OSMAND-RESOURCES-NOTICE.md)
 
 Before publishing each release:
 
-1. Keep the original Light Matter MIT copyright and permission notice in `LICENSE.md`.
-2. Generate or update a complete third-party dependency inventory for the exact npm, Maven, Qt, native and Electron binaries shipped.
+1. Distribute the combined LumaScope application under GPL-3.0-only and include the root `LICENSE.md`.
+2. Keep the original Light Matter MIT copyright and permission notice in `LICENSE-Light-Matter.md`.
+3. Generate or update a complete third-party dependency inventory for the exact npm, Maven, Qt, native and Electron binaries shipped.
 3. Include the required license texts, copyright notices and attribution files for every redistributed component.
 4. For the OsmAnd Core helper, review GPLv3 obligations for the exact source revision and provide the corresponding source and build modifications where required.
 5. Include Qt's LGPL notices and satisfy the applicable dynamic-linking and redistribution conditions.

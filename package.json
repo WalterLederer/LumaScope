@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "private": true,
   "description": "A simple image viewer with HDR photo support for Windows and Linux",
-  "license": "MIT",
+  "license": "GPL-3.0-only",
   "author": "hexmode.org",
   "scripts": {
     "inspect:wasm-memory": "node tools/inspect-wasm-memory.cjs",
