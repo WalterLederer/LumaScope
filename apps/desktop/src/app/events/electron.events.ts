@@ -923,7 +923,6 @@ export default class ElectronEvents {
           injector.inject('OsmAndManager'),
           injector.inject('OsmAndAtlasManager'),
           injector.inject('MapsforgeManager'),
-          injector.inject('GarminImgManager'),
           injector.inject('ValhallaManager')
         ]
       );

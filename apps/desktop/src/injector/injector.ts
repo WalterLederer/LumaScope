@@ -8,7 +8,6 @@ import { OfflineMapManager } from '../offline-map/offline-map-manager';
 import { OsmAndManager } from '../osmand/osmand-manager';
 import { OsmAndAtlasManager } from '../osmand/osmand-atlas-manager';
 import { MapsforgeManager } from '../mapsforge/mapsforge-manager';
-import { GarminImgManager } from '../garmin-img/garmin-img-manager';
 import { ValhallaManager } from '../valhalla/valhalla-manager';
 import { ThumbManager } from '../thumb-manager/thumb-manager';
 
@@ -30,7 +29,6 @@ export class Injector {
     OsmAndManager: new OsmAndManager(),
     OsmAndAtlasManager: new OsmAndAtlasManager(),
     MapsforgeManager: new MapsforgeManager(),
-    GarminImgManager: new GarminImgManager(),
     ValhallaManager: new ValhallaManager()
   } as const;
 

@@ -818,35 +818,6 @@ export interface DesktopMapsforge {
   readonly shutdown: () => Promise<void>;
 }
 
-
-export interface GarminImgTileResult {
-  status: 'ok';
-  command?: string;
-  request_id?: number;
-  z?: number;
-  x?: number;
-  y?: number;
-  width?: number;
-  height?: number;
-  tile_size?: number;
-  format?: 'png';
-  covering_map_count?: number;
-  png_base64?: string;
-  opened?: boolean;
-  map_paths?: string[];
-  map_count?: number;
-  message?: string;
-  [key: string]: unknown;
-}
-
-export interface DesktopGarminImg {
-  readonly getStatus: () => Promise<GarminImgTileResult>;
-  readonly open: (mapPaths: string[]) => Promise<GarminImgTileResult>;
-  readonly renderTile: (z: number, x: number, y: number) => Promise<GarminImgTileResult>;
-  readonly close: () => Promise<GarminImgTileResult>;
-  readonly shutdown: () => Promise<void>;
-}
-
 export interface DesktopTheme {
   readonly broadcast: (theme: 'dark' | 'light') => void;
   readonly onChanged: (callback: (theme: 'dark' | 'light') => void) => () => void;
@@ -877,7 +848,6 @@ export interface Desktop {
   readonly Valhalla: DesktopValhalla;
   readonly OsmAndAtlas: DesktopOsmAndAtlas;
   readonly Mapsforge: DesktopMapsforge;
-  readonly GarminImg: DesktopGarminImg;
   readonly CapturePreviewWindow: DesktopCapturePreviewWindow;
 
   openFolder: () => Promise<FileListing>;
