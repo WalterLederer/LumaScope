@@ -26,10 +26,10 @@
       </tbody>
     </table>
     <table class="memory-panel-process-table">
-      <thead><tr><th>Process</th><th>PID</th><th>Working Set</th><th>Private</th></tr></thead>
+      <thead><tr><th>Process</th><th>Type / Service</th><th>Window</th><th>PID</th><th>Working Set</th><th>Private</th></tr></thead>
       <tbody>
         @for (entry of processMemory().processes; track entry.pid) {
-          <tr><td>{{ entry.name }}</td><td>{{ entry.pid }}</td><td>{{ formatBytes(entry.workingSetBytes) }}</td><td>{{ formatBytes(entry.privateBytes) }}</td></tr>
+          <tr><td>{{ entry.name }}</td><td>{{ entry.serviceName || entry.processType || entry.kind }}</td><td>{{ entry.windowLabel || '—' }}</td><td>{{ entry.pid }}</td><td>{{ formatBytes(entry.workingSetBytes) }}</td><td>{{ formatBytes(entry.privateBytes) }}</td></tr>
         }
       </tbody>
     </table>
