@@ -868,7 +868,7 @@ export class MapWindow implements OnInit, OnDestroy {
   protected readonly mapColor = signal<MapColor>(this.readSetting('color', 'original') as MapColor);
   protected readonly mapOpacity = signal(this.readNumber('opacity', 100, 0, 100));
   protected readonly labelOpacity = signal(this.readNumber('labelOpacity', 100, 0, 100));
-  protected readonly labelsVisible = signal(this.readSetting('labelsVisible', 'true') === 'true');
+  protected readonly labelsVisible = signal(this.readSetting('labelsVisible.' + this.mapSource(), this.readSetting('labelsVisible', 'true')) === 'true');
   private readonly legacyDisplayDensityFactor = this.readNumber('displayDensityFactor', this.readNumber('atlasDisplayDensityFactor', window.devicePixelRatio || 1, 1, 3), 1, 3);
   private readonly displayDensityFactors = signal<Record<'osmand-atlas' | 'osmand-atlas-large' | 'mapsforge' | 'mapsforge-large', number>>({
     'osmand-atlas': this.readNumber('displayDensityFactor.osmand-atlas', this.legacyDisplayDensityFactor, 1, 3),
@@ -897,7 +897,7 @@ export class MapWindow implements OnInit, OnDestroy {
   protected readonly overlayOpacity = signal(this.readNumber('overlayOpacity', 100, 0, 100));
   protected readonly mapVisible = signal(this.readSetting('mapVisible', 'true') === 'true');
   protected readonly hillshadeVisible = signal(this.readSetting('hillshadeVisible', 'false') === 'true');
-  protected readonly osmAndLabelsVisible = signal(this.readSetting('osmAndLabelsVisible', 'false') === 'true');
+  protected readonly osmAndLabelsVisible = signal(this.readSetting('osmAndLabelsVisible.' + this.mapSource(), this.readSetting('osmAndLabelsVisible', 'false')) === 'true');
   protected readonly osmAndLabelsOpacity = signal(this.readNumber('osmAndLabelsOpacity', 100, 0, 100));
   protected readonly hillshadeOpacity = signal(this.readNumber('hillshadeOpacity', 65, 0, 100));
   protected readonly hillshadeDatabases = signal<OsmAndHillshadeDatabase[]>([]);
@@ -4207,6 +4207,11 @@ export class MapWindow implements OnInit, OnDestroy {
     contrast: 'saturate(1.35) contrast(1.22)', night: 'brightness(.48) contrast(1.35) saturate(.72) hue-rotate(12deg)'
   };
 
+  private restoreLabelVisibilityForMapSource(source: MapSourceId): void {
+    this.labelsVisible.set(this.readSetting('labelsVisible.' + source, this.readSetting('labelsVisible', 'true')) === 'true');
+    this.osmAndLabelsVisible.set(this.readSetting('osmAndLabelsVisible.' + source, this.readSetting('osmAndLabelsVisible', 'false')) === 'true');
+  }
+
   protected readonly changeMapSource = (value: string): void => {
     if (value !== 'online' && value !== 'offline' && value !== 'osmand' && value !== 'osmand-atlas' && value !== 'osmand-atlas-large' && value !== 'mapsforge' && value !== 'mapsforge-large') return;
     // MBTiles selection is validated against enabled maps and geographic bounds during initialization.
@@ -4244,6 +4249,7 @@ export class MapWindow implements OnInit, OnDestroy {
       const desktop = this.desktop;
       this.mapSource.set(nextSource);
       this.saveSetting('source', nextSource);
+      this.restoreLabelVisibilityForMapSource(nextSource);
       this.onlineCenterTileUrl.set('');
       this.renderInitStatus.set('Loading first tile …');
       registerOsmAndAtlasTileProtocol(desktop, () => this.displayDensityFactor(), () => this.atlasDetailZoom(), () => this.offlineRenderer?.map.getCenter().toArray() ?? null);
@@ -4484,6 +4490,7 @@ export class MapWindow implements OnInit, OnDestroy {
     this.mapSourceGeneration++;
     this.mapInitialization = null;
     this.mapSource.set(nextSource); this.saveSetting('source', nextSource);
+    this.restoreLabelVisibilityForMapSource(nextSource);
     if (nextSource !== 'online') this.onlineCenterTileUrl.set('');
     if (this.isOsmAndAtlasSource(nextSource) || nextSource === 'osmand') {
       // When the app started in Mapsforge/online mode, defer the OsmAnd style
@@ -5987,7 +5994,7 @@ export class MapWindow implements OnInit, OnDestroy {
   };
   protected readonly changeOsmAndLabelsVisibility = (visible: boolean): void => {
     this.osmAndLabelsVisible.set(visible);
-    this.saveSetting('osmAndLabelsVisible', visible);
+    this.saveSetting('osmAndLabelsVisible.' + this.mapSource(), visible);
     this.applyOsmAndLabelsSettingsIfReady();
   };
   protected readonly changeOsmAndLabelsOpacity = (value: string | number): void => {
@@ -6112,7 +6119,7 @@ export class MapWindow implements OnInit, OnDestroy {
   };
   protected readonly changeLabelsVisibility = (visible: boolean): void => {
     this.labelsVisible.set(visible);
-    this.saveSetting('labelsVisible', visible);
+    this.saveSetting('labelsVisible.' + this.mapSource(), visible);
     console.info('[MBTiles Labels] Visibility changed:', {
       visible,
       mapSource: this.mapSource(),
