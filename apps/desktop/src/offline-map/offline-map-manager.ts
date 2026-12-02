@@ -402,7 +402,7 @@ export class OfflineMapManager {
   const fileStats=statSync(absolutePath);
   if(!fileStats.isFile()||fileStats.size<=0)throw new Error('The selected Garmin IMG file is empty or invalid.');
   const fileName=basename(absolutePath);
-  this.garminImgFiles.set(absolutePath,{type:'garmin-img',id:absolutePath,available:true,enabled:this.enabledByPath.get(absolutePath)??true,filePath:absolutePath,fileName,fileSize:fileStats.size,lastModified:fileStats.mtimeMs,name:fileName.replace(/\\.img$/i,''),format:'Garmin IMG',minZoom:0,maxZoom:0,bounds:null,error:null});
+  this.garminImgFiles.set(absolutePath,{type:'garmin-img',id:absolutePath,available:true,enabled:this.enabledByPath.get(absolutePath)??true,filePath:absolutePath,fileName,fileSize:fileStats.size,lastModified:fileStats.mtimeMs,name:fileName.slice(0,-4),format:'Garmin IMG',minZoom:0,maxZoom:0,bounds:null,error:null});
  }
  private openObfFile(filePath:string):void{
   const absolutePath=resolve(filePath);if(extname(absolutePath).toLowerCase()!=='.obf')throw new Error('The selected file must have the .obf extension.');
