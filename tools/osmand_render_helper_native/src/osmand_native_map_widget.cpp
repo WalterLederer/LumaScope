@@ -259,7 +259,7 @@ double OsmAndNativeMapWidget::maxZoomLevel() const
 
 void OsmAndNativeMapWidget::setVisualZoomShift(double visualZoomShift)
 {
-    const auto clampedShift = std::clamp(visualZoomShift, -2.0, 2.0);
+    const auto clampedShift = std::clamp(visualZoomShift, -0.25, 1.0);
     if (std::abs(clampedShift - _visualZoomShift) <= 1e-6)
         return;
 
