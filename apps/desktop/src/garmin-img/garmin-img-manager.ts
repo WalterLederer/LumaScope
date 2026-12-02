@@ -218,11 +218,12 @@ export class GarminImgManager {
   };
 
   @IpcHandler({ name: 'GarminImg.renderTile' })
-  readonly renderTile = async (_event: IpcMainInvokeEvent, z: number, x: number, y: number): Promise<GarminImgResponse> => {
+  readonly renderTile = async (_event: IpcMainInvokeEvent, z: number, x: number, y: number, tileSize: 256 | 1024 = 256): Promise<GarminImgResponse> => {
     if (![z, x, y].every(Number.isInteger) || z < 0 || z > 22) throw new Error('Invalid Garmin IMG XYZ tile coordinates.');
+    if (tileSize !== 256 && tileSize !== 1024) throw new Error('Garmin IMG tile size must be 256 or 1024 pixels.');
     const dimension = 2 ** z;
     if (x < 0 || x >= dimension || y < 0 || y >= dimension) throw new Error('Garmin IMG XYZ tile coordinates are outside the selected zoom level.');
-    return this.worker.request('render', { z, x, y });
+    return this.worker.request('render', { z, x, y, tile_size: tileSize });
   };
 
   @IpcHandler({ name: 'GarminImg.close' })

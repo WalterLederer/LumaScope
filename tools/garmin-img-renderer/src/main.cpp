@@ -24,7 +24,6 @@
 #include <vector>
 
 namespace {
-constexpr int kTileSize = 256;
 constexpr double kMaxMercatorLatitude = 85.0511287798066;
 constexpr const char* kVersion = "Garmin IMG Helper 0.1 (GPXSee 16.21)";
 struct OpenMap { QString path; std::unique_ptr<IMGMap> map; RectC bounds; };
@@ -85,8 +84,12 @@ public:
     }
     QJsonObject render(const QJsonObject& request, const QJsonValue& requestId) {
         if (maps_.empty()) return makeError(QStringLiteral("render"), requestId, QStringLiteral("No Garmin IMG maps are open."));
-        int z = 0, x = 0, y = 0;
+        int z = 0, x = 0, y = 0, tileSize = 256;
         if (!parseInteger(request, "z", z) || !parseInteger(request, "x", x) || !parseInteger(request, "y", y)) return makeError(QStringLiteral("render"), requestId, QStringLiteral("Tile coordinates must be integers."));
+        if (request.contains(QStringLiteral("tile_size")) && !parseInteger(request, "tile_size", tileSize))
+            return makeError(QStringLiteral("render"), requestId, QStringLiteral("Tile size must be an integer."));
+        if (tileSize != 256 && tileSize != 1024)
+            return makeError(QStringLiteral("render"), requestId, QStringLiteral("Tile size must be 256 or 1024 pixels."));
         if (z < 0 || z > 22) return makeError(QStringLiteral("render"), requestId, QStringLiteral("Tile zoom is outside the supported range 0–22."));
         const double tileCount = std::ldexp(1.0, z);
         if (x < 0 || y < 0 || x >= tileCount || y >= tileCount) return makeError(QStringLiteral("render"), requestId, QStringLiteral("Tile x/y coordinates are outside the selected zoom."));
@@ -95,11 +98,11 @@ public:
         const double latTop = std::min(kMaxMercatorLatitude, tileLatitude(y, tileCount));
         const double latBottom = std::max(-kMaxMercatorLatitude, tileLatitude(y + 1, tileCount));
         const RectC tileBounds(Coordinates(lonLeft, latTop), Coordinates(lonRight, latBottom));
-        QImage tile(kTileSize, kTileSize, QImage::Format_ARGB32_Premultiplied); tile.fill(Qt::transparent);
+        QImage tile(tileSize, tileSize, QImage::Format_ARGB32_Premultiplied); tile.fill(Qt::transparent);
         QPainter painter(&tile); painter.setRenderHint(QPainter::Antialiasing); painter.setRenderHint(QPainter::TextAntialiasing);
         int coveringMapCount = 0;
-        // GPXSee IMGMap zoom is pixels-per-world exponents: XYZ z maps to IMGMap z + 8 for 256px tiles.
-        const int imgZoom = z + 8;
+        // Keep XYZ geographic bounds unchanged; 1024px tiles render at four times the linear resolution.
+        const int imgZoom = z + (tileSize == 1024 ? 10 : 8);
         for (auto& entry : maps_) {
             if (!entry.bounds.intersects(tileBounds)) continue;
             entry.map->setZoom(imgZoom);
@@ -115,7 +118,7 @@ public:
         if (!buffer.open(QIODevice::WriteOnly) || !tile.save(&buffer, "PNG")) return makeError(QStringLiteral("render"), requestId, QStringLiteral("Could not encode the Garmin IMG tile as PNG."));
         auto response = makeResponse(QStringLiteral("ok"), QStringLiteral("render"), requestId);
         response.insert(QStringLiteral("z"), z); response.insert(QStringLiteral("x"), x); response.insert(QStringLiteral("y"), y);
-        response.insert(QStringLiteral("width"), kTileSize); response.insert(QStringLiteral("height"), kTileSize); response.insert(QStringLiteral("tile_size"), kTileSize);
+        response.insert(QStringLiteral("width"), tileSize); response.insert(QStringLiteral("height"), tileSize); response.insert(QStringLiteral("tile_size"), tileSize);
         response.insert(QStringLiteral("format"), QStringLiteral("png")); response.insert(QStringLiteral("covering_map_count"), coveringMapCount);
         response.insert(QStringLiteral("png_base64"), QString::fromLatin1(png.toBase64())); return response;
     }

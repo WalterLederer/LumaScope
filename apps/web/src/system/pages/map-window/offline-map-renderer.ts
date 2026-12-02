@@ -181,7 +181,7 @@ export function cacheHillshadeTile(key: string, png: Uint8Array): void {
   hillshadePngCacheBytes += stored.byteLength;
 }
 
-type OsmAndTileProtocol = 'osmand' | 'osmand-atlas' | 'osmand-atlas-large' | 'osmand-labels' | 'maplibre' | 'mapsforge' | 'mapsforge-large' | 'garmin-img';
+type OsmAndTileProtocol = 'osmand' | 'osmand-atlas' | 'osmand-atlas-large' | 'osmand-labels' | 'maplibre' | 'mapsforge' | 'mapsforge-large' | 'garmin-img' | 'garmin-img-large';
 type OsmAndTileStatus = 'loading' | 'cache-loading' | 'rendering' | 'rerendering' | 'loaded' | 'warning' | 'error' | 'cancelled' | 'diagnostic';
 interface OsmAndTileStatusEventDetail {
   protocol: OsmAndTileProtocol;
@@ -960,15 +960,16 @@ export function createMapsforgeMapStyle(tileSize: 256 | 1024 = 256, refresh = Da
   };
 }
 
-export function createGarminImgMapStyle(refresh = Date.now()): StyleSpecification {
+export function createGarminImgMapStyle(tileSize: 256 | 1024 = 256, refresh = Date.now()): StyleSpecification {
+  const protocol = tileSize === 1024 ? 'garmin-img-large' : 'garmin-img';
   return {
     version: 8,
-    name: 'LumaScope Garmin IMG',
+    name: tileSize === 1024 ? 'LumaScope Garmin IMG Large' : 'LumaScope Garmin IMG',
     sources: {
-      'garmin-img': {
+      [protocol]: {
         type: 'raster',
-        tiles: [`garmin-img://{z}/{x}/{y}?refresh=${refresh}`],
-        tileSize: 256,
+        tiles: [`${protocol}://{z}/{x}/{y}?refresh=${refresh}`],
+        tileSize,
         minzoom: 0,
         maxzoom: 22,
         attribution: 'Garmin map data'
@@ -976,7 +977,7 @@ export function createGarminImgMapStyle(refresh = Date.now()): StyleSpecificatio
     },
     layers: [
       { id: 'background', type: 'background', paint: { 'background-color': '#e8e6df' } },
-      { id: 'garmin-img-raster', type: 'raster', source: 'garmin-img', paint: { 'raster-fade-duration': 0 } }
+      { id: protocol + '-raster', type: 'raster', source: protocol, paint: { 'raster-fade-duration': 0 } }
     ]
   };
 }
@@ -1065,8 +1066,8 @@ export function setGarminImgTileProtocolActive(active: boolean): void {
 export function registerGarminImgTileProtocol(desktop: Desktop): void {
   garminImgDesktopProvider = desktop;
   if (garminImgProtocolRegistered) return;
-  addProtocol('garmin-img', async (request, abortController) => {
-    const prefix = 'garmin-img://';
+  for (const [protocol, tileSize] of [['garmin-img', 256], ['garmin-img-large', 1024]] as const) addProtocol(protocol, async (request, abortController) => {
+    const prefix = protocol + '://';
     if (!request.url.startsWith(prefix)) throw new Error('Invalid Garmin IMG XYZ tile URL: ' + request.url);
     const coordinatePath = request.url.slice(prefix.length).split('?')[0] ?? '';
     const coordinates = coordinatePath.split('/');
@@ -1082,7 +1083,7 @@ export function registerGarminImgTileProtocol(desktop: Desktop): void {
     }
     const tileStatus = (status: OsmAndTileStatus, error?: string): void => {
       window.dispatchEvent(new CustomEvent<OsmAndTileStatusEventDetail>('lumascope-osmand-tile-status', {
-        detail: { protocol: 'garmin-img', zoom, column, row, status, ...(error ? { error } : {}) }
+        detail: { protocol, zoom, column, row, status, ...(error ? { error } : {}) }
       }));
     };
     if (!garminImgProtocolActive || abortController.signal.aborted) {
@@ -1093,13 +1094,13 @@ export function registerGarminImgTileProtocol(desktop: Desktop): void {
       const provider = garminImgDesktopProvider;
       if (!provider) throw new Error('Garmin IMG desktop renderer is unavailable.');
       const result = await runOfflineRenderTask(
-        () => provider.GarminImg.renderTile(zoom, column, row),
-        'Garmin IMG', `Tile z${zoom}/${column}/${row}`, abortController.signal
+        () => provider.GarminImg.renderTile(zoom, column, row, tileSize),
+        'Garmin IMG', `Tile ${tileSize} z${zoom}/${column}/${row}`, abortController.signal
       );
       if (abortController.signal.aborted) throw new Error('Garmin IMG tile request was cancelled.');
-      if (result.width !== 256 || result.height !== 256 || result.tile_size !== 256
+      if (result.width !== tileSize || result.height !== tileSize || result.tile_size !== tileSize
         || result.format !== 'png' || typeof result.png_base64 !== 'string') {
-        throw new Error('Garmin IMG renderer returned an invalid 256px PNG tile '
+        throw new Error('Garmin IMG renderer returned an invalid ' + tileSize + 'px PNG tile '
           + '(width=' + String(result.width) + ', height=' + String(result.height)
           + ', format=' + String(result.format) + ', pngBase64Type=' + typeof result.png_base64 + ').');
       }
@@ -1366,13 +1367,13 @@ export class OfflineMapRenderer {
   private readonly onMapLibreTileLoading = (event: unknown): void => {
     const data = event as { sourceId?: string; sourceDataType?: string; coord?: { canonical?: { z: number; x: number; y: number } } };
     const canonical = data.coord?.canonical;
-    if (!canonical || data.sourceDataType !== 'content' || data.sourceId === 'osmand' || data.sourceId === 'osmand-atlas' || data.sourceId === 'osmand-atlas-large' || data.sourceId === 'mapsforge' || data.sourceId === 'mapsforge-large' || data.sourceId === 'garmin-img' || data.sourceId === 'osmand-hillshade' || String(data.sourceId ?? '').startsWith('osmand-hillshade-')) return;
+    if (!canonical || data.sourceDataType !== 'content' || data.sourceId === 'osmand' || data.sourceId === 'osmand-atlas' || data.sourceId === 'osmand-atlas-large' || data.sourceId === 'mapsforge' || data.sourceId === 'mapsforge-large' || (data.sourceId === 'garmin-img' || data.sourceId === 'garmin-img-large') || data.sourceId === 'osmand-hillshade' || String(data.sourceId ?? '').startsWith('osmand-hillshade-')) return;
     this.setMapLibreTileStatus(data.sourceId ?? 'map', canonical.z, canonical.x, canonical.y, 'loading');
   };
   private readonly onMapLibreTileLoaded = (event: unknown): void => {
     const data = event as { sourceId?: string; sourceDataType?: string; coord?: { canonical?: { z: number; x: number; y: number } } };
     const canonical = data.coord?.canonical;
-    if (!canonical || data.sourceDataType !== 'content' || data.sourceId === 'mapsforge' || data.sourceId === 'mapsforge-large' || data.sourceId === 'garmin-img' || data.sourceId === 'osmand-hillshade' || String(data.sourceId ?? '').startsWith('osmand-hillshade-')) return;
+    if (!canonical || data.sourceDataType !== 'content' || data.sourceId === 'mapsforge' || data.sourceId === 'mapsforge-large' || (data.sourceId === 'garmin-img' || data.sourceId === 'garmin-img-large') || data.sourceId === 'osmand-hillshade' || String(data.sourceId ?? '').startsWith('osmand-hillshade-')) return;
     const sourceId = data.sourceId ?? 'map';
     this.setMapLibreTileStatus(sourceId, canonical.z, canonical.x, canonical.y, 'loaded');
 
@@ -1389,7 +1390,7 @@ export class OfflineMapRenderer {
   };
   private readonly onMapLibreTileError = (event: unknown): void => {
     const data = event as { sourceId?: string; coord?: { canonical?: { z: number; x: number; y: number } }; error?: unknown };
-    if (data.sourceId === 'osmand' || data.sourceId === 'osmand-atlas' || data.sourceId === 'osmand-atlas-large' || data.sourceId === 'mapsforge' || data.sourceId === 'mapsforge-large' || data.sourceId === 'garmin-img' || data.sourceId === 'osmand-hillshade' || String(data.sourceId ?? '').startsWith('osmand-hillshade-')) return;
+    if (data.sourceId === 'osmand' || data.sourceId === 'osmand-atlas' || data.sourceId === 'osmand-atlas-large' || data.sourceId === 'mapsforge' || data.sourceId === 'mapsforge-large' || (data.sourceId === 'garmin-img' || data.sourceId === 'garmin-img-large') || data.sourceId === 'osmand-hillshade' || String(data.sourceId ?? '').startsWith('osmand-hillshade-')) return;
     const message = data.error instanceof Error ? data.error.message : String(data.error ?? 'Unknown tile loading error');
     const canonical = data.coord?.canonical;
     if (canonical) {
@@ -1696,7 +1697,7 @@ export class OfflineMapRenderer {
         : styleOverride?.name === 'LumaScope OsmAnd OBF' ? 'osmand'
         : styleOverride?.name === 'LumaScope Mapsforge' ? 'mapsforge'
           : styleOverride?.name === 'LumaScope Mapsforge Large' ? 'mapsforge-large'
-            : styleOverride?.name === 'LumaScope Garmin IMG' ? 'garmin-img' : null;
+            : styleOverride?.name === 'LumaScope Garmin IMG' ? 'garmin-img' : styleOverride?.name === 'LumaScope Garmin IMG Large' ? 'garmin-img-large' : null;
     this.tileStatusLayer = document.createElement('div');
     this.tileStatusLayer.className = 'osmand-tile-status-layer';
     this.tileStatusLayer.style.cssText = 'position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:15;';
@@ -3270,7 +3271,7 @@ export class OfflineMapRenderer {
 
     const basemapSources = new Set([
       'online-basemap', 'shortbread', 'mapsforge', 'mapsforge-large',
-      'osmand-atlas', 'osmand-atlas-large', 'garmin-img'
+      'osmand-atlas', 'osmand-atlas-large', 'garmin-img', 'garmin-img-large'
     ]);
     for (const layer of [...this.map.getStyle().layers]) {
       if ('source' in layer && basemapSources.has(String(layer.source))) {
@@ -3312,7 +3313,7 @@ export class OfflineMapRenderer {
     if (!this.map.isStyleLoaded()) return false;
     const basemapSources = new Set([
       'online-basemap', 'shortbread', 'mapsforge', 'mapsforge-large',
-      'osmand-atlas', 'osmand-atlas-large', 'garmin-img'
+      'osmand-atlas', 'osmand-atlas-large', 'garmin-img', 'garmin-img-large'
     ]);
     for (const layer of [...this.map.getStyle().layers]) {
       if ('source' in layer && basemapSources.has(String(layer.source))) {
@@ -3349,13 +3350,13 @@ export class OfflineMapRenderer {
     return true;
   }
 
-  switchOfflineRasterBasemap(protocol: 'mapsforge' | 'mapsforge-large' | 'osmand-atlas' | 'osmand-atlas-large' | 'garmin-img'): boolean {
+  switchOfflineRasterBasemap(protocol: 'mapsforge' | 'mapsforge-large' | 'osmand-atlas' | 'osmand-atlas-large' | 'garmin-img' | 'garmin-img-large'): boolean {
     if (!this.map.isStyleLoaded()) return false;
     const sourceId = protocol;
     const layerId = protocol + '-raster';
     const previousBasemaps = new Set([
       'online-basemap', 'shortbread', 'mapsforge', 'mapsforge-large',
-      'osmand-atlas', 'osmand-atlas-large', 'garmin-img'
+      'osmand-atlas', 'osmand-atlas-large', 'garmin-img', 'garmin-img-large'
     ]);
     for (const layer of [...this.map.getStyle().layers]) {
       if ('source' in layer && previousBasemaps.has(String(layer.source))) {
@@ -3367,17 +3368,17 @@ export class OfflineMapRenderer {
       if (this.map.getSource(previous)) this.map.removeSource(previous);
     }
 
-    const tileSize = protocol === 'osmand-atlas-large' || protocol === 'mapsforge-large' ? 1024 : 256;
-    const minzoom = protocol === 'osmand-atlas-large' ? 1 : protocol === 'mapsforge' || protocol === 'mapsforge-large' || protocol === 'garmin-img' ? 0 : 2;
-    const maxzoom = protocol === 'mapsforge' || protocol === 'mapsforge-large' || protocol === 'garmin-img' ? 22 : protocol === 'osmand-atlas-large' ? 20 : 21;
+    const tileSize = protocol === 'osmand-atlas-large' || protocol === 'mapsforge-large' || protocol === 'garmin-img-large' ? 1024 : 256;
+    const minzoom = protocol === 'osmand-atlas-large' ? 1 : protocol === 'mapsforge' || protocol === 'mapsforge-large' || protocol === 'garmin-img' || protocol === 'garmin-img-large' ? 0 : 2;
+    const maxzoom = protocol === 'mapsforge' || protocol === 'mapsforge-large' || protocol === 'garmin-img' || protocol === 'garmin-img-large' ? 22 : protocol === 'osmand-atlas-large' ? 20 : 21;
     const refresh = Date.now();
     this.map.addSource(sourceId, {
       type: 'raster',
-      tiles: [`${protocol}://{z}/{x}/{y}${protocol === 'mapsforge' || protocol === 'mapsforge-large' || protocol === 'garmin-img' ? `?refresh=${refresh}` : ''}`],
+      tiles: [`${protocol}://{z}/{x}/{y}${protocol === 'mapsforge' || protocol === 'mapsforge-large' || protocol === 'garmin-img' || protocol === 'garmin-img-large' ? `?refresh=${refresh}` : ''}`],
       tileSize,
       minzoom,
       maxzoom,
-      attribution: protocol === 'garmin-img' ? 'Garmin map data' : '© OpenStreetMap contributors'
+      attribution: protocol === 'garmin-img' || protocol === 'garmin-img-large' ? 'Garmin map data' : '© OpenStreetMap contributors'
     });
     const firstOverlayLayer = this.map.getStyle().layers.find(layer => layer.id !== 'background')?.id;
     this.map.addLayer({

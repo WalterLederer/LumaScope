@@ -841,7 +841,7 @@ export interface GarminImgTileResult {
 export interface DesktopGarminImg {
   readonly getStatus: () => Promise<GarminImgTileResult>;
   readonly open: (mapPaths: string[]) => Promise<GarminImgTileResult>;
-  readonly renderTile: (z: number, x: number, y: number) => Promise<GarminImgTileResult>;
+  readonly renderTile: (z: number, x: number, y: number, tileSize?: 256 | 1024) => Promise<GarminImgTileResult>;
   readonly close: () => Promise<GarminImgTileResult>;
   readonly shutdown: () => Promise<void>;
 }
