@@ -58,10 +58,10 @@ diff --git a/src/map/IMG/vectortile_img.cpp b/src/map/IMG/vectortile_img.cpp
 +	_diagnosticPolygons.fetch_add(static_cast<quint64>(polygons->size() - polygonStart));
 +	if (lines)
 +		_diagnosticLines.fetch_add(static_cast<quint64>(lines->size() - lineStart));
-@@ -216,1 +239,2 @@
+@@ -216,1 +240,2 @@
  {
 +	const int pointStart = points->size();
-@@ -279,1 +303,3 @@
+@@ -279,1 +304,3 @@
  	delete rgnHdl; delete lblHdl;
 +	_diagnosticSubdivisions.fetch_add(static_cast<quint64>(subdivs.size()));
 +	_diagnosticPoints.fetch_add(static_cast<quint64>(points->size() - pointStart));
