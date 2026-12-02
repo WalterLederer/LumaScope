@@ -886,7 +886,7 @@
             <button type="button" class="zoom-step" (click)="adjustZoom(1)" aria-label="Zoom in">+</button>
           </span>
         </div>
-        <ui-slider id="map-zoom-level" class="opacity-slider" [min]="1" [max]="20" [step]="1" [value]="zoomLevel()" (valueChange)="changeZoom($event)" aria-label="Map zoom" />
+        <ui-slider id="map-zoom-level" class="opacity-slider zoom-purpose-slider" [min]="1" [max]="20" [step]="1" [value]="zoomLevel()" (valueChange)="changeZoom($event)" aria-label="Map zoom" />
         <span class="range-value percentage-value">{{ zoomLevel() }}</span>
       </div>
       <div class="range-setting slider-setting-box lumascope-surface-box atlas-density-setting" [class.setting-unavailable]="mapSource() !== 'osmand-atlas' && mapSource() !== 'osmand-atlas-large' && mapSource() !== 'mapsforge' && mapSource() !== 'mapsforge-large'">
