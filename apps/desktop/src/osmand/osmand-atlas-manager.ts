@@ -346,7 +346,7 @@ class OsmAndAtlasWorker {
     private readonly labelsOnly = false
   ) {}
 
-  render(longitude: number, latitude: number, zoom: number, outputSize = ATLAS_TILE_SIZE): Promise<{ pixels: Buffer; geometryMessages: string[]; queueWaitMs: number }> {
+  render(longitude: number, latitude: number, zoom: number, outputSize = ATLAS_TILE_SIZE, detailZoom = 0): Promise<{ pixels: Buffer; geometryMessages: string[]; queueWaitMs: number }> {
     if (this.retired) return Promise.reject(new Error('OsmAnd Atlas helper worker has been replaced.'));
     const generation = this.renderGeneration;
     const queuedAt = Date.now();
@@ -359,7 +359,7 @@ class OsmAndAtlasWorker {
         // rejecting the IPC call (Electron logs rejected handlers as errors).
         return { pixels: Buffer.alloc(tileByteLength(outputSize)), geometryMessages: [], queueWaitMs };
       }
-      return this.renderQueued(longitude, latitude, zoom, generation, outputSize).then(rendered => ({ ...rendered, queueWaitMs }));
+      return this.renderQueued(longitude, latitude, zoom, generation, outputSize, detailZoom).then(rendered => ({ ...rendered, queueWaitMs }));
     });
     this.queue = result.then(() => undefined, () => undefined);
     return result;
@@ -412,7 +412,7 @@ class OsmAndAtlasWorker {
     catch (error) { console.warn('[OsmAnd Atlas] Could not remove helper configuration:', error); }
   }
 
-  private async renderQueued(longitude: number, latitude: number, zoom: number, generation: number, outputSize: number): Promise<{ pixels: Buffer; geometryMessages: string[] }> {
+  private async renderQueued(longitude: number, latitude: number, zoom: number, generation: number, outputSize: number, detailZoom: number): Promise<{ pixels: Buffer; geometryMessages: string[] }> {
     if (this.retired) throw new Error('OsmAnd Atlas helper worker has been replaced.');
     if (generation !== this.renderGeneration) return { pixels: Buffer.alloc(tileByteLength(outputSize)), geometryMessages: [] };
     const maxRetries = 2;
@@ -424,7 +424,7 @@ class OsmAndAtlasWorker {
         if (generation !== this.renderGeneration) {
           return { pixels: Buffer.alloc(tileByteLength(outputSize)), geometryMessages: [] };
         }
-        const rendered = await this.renderOnce(longitude, latitude, zoom, outputSize);
+        const rendered = await this.renderOnce(longitude, latitude, zoom, outputSize, detailZoom);
         // cancelPending() cannot interrupt a native frame already in progress.
         // Discard its result as soon as it returns so obsolete 256px requests
         // neither reach MapLibre nor get written to the tile cache.
@@ -548,7 +548,7 @@ class OsmAndAtlasWorker {
     });
   }
 
-  private async renderOnce(longitude: number, latitude: number, zoom: number, outputSize: number): Promise<{ pixels: Buffer; geometryMessages: string[] }> {
+  private async renderOnce(longitude: number, latitude: number, zoom: number, outputSize: number, detailZoom: number): Promise<{ pixels: Buffer; geometryMessages: string[] }> {
     const requestId = this.nextRequestId;
     this.nextRequestId = (this.nextRequestId + 1) >>> 0;
     if (this.nextRequestId === 0) this.nextRequestId = 1;
@@ -565,7 +565,8 @@ class OsmAndAtlasWorker {
       height: outputSize,
       longitude,
       latitude,
-      zoom
+      zoom,
+      detailZoom
     };
     const requestStartedAt = Date.now();
     this.activeRequestId = requestId;
@@ -1601,12 +1602,12 @@ export class OsmAndAtlasManager {
   };
 
   @IpcHandler({ name: 'OsmAndAtlas.renderTile' })
-  readonly renderTile = async (event: Electron.IpcMainInvokeEvent, z: number, x: number, y: number, requestedDisplayScale?: number, forceRender = false): Promise<OsmAndAtlasTileResult> =>
-    this.renderTileInternal(event, z, x, y, requestedDisplayScale, forceRender, false, ATLAS_TILE_SIZE);
+  readonly renderTile = async (event: Electron.IpcMainInvokeEvent, z: number, x: number, y: number, requestedDisplayScale?: number, forceRender = false, requestedDetailZoom = 0): Promise<OsmAndAtlasTileResult> =>
+    this.renderTileInternal(event, z, x, y, requestedDisplayScale, forceRender, false, ATLAS_TILE_SIZE, requestedDetailZoom);
 
   @IpcHandler({ name: 'OsmAndAtlas.renderLargeTile' })
-  readonly renderLargeTile = async (event: Electron.IpcMainInvokeEvent, z: number, x: number, y: number, requestedDisplayScale?: number, forceRender = false): Promise<OsmAndAtlasTileResult> =>
-    this.renderTileInternal(event, z, x, y, requestedDisplayScale, forceRender, false, LARGE_ATLAS_TILE_SIZE);
+  readonly renderLargeTile = async (event: Electron.IpcMainInvokeEvent, z: number, x: number, y: number, requestedDisplayScale?: number, forceRender = false, requestedDetailZoom = 0): Promise<OsmAndAtlasTileResult> =>
+    this.renderTileInternal(event, z, x, y, requestedDisplayScale, forceRender, false, LARGE_ATLAS_TILE_SIZE, requestedDetailZoom);
 
   @IpcHandler({ name: 'OsmAndAtlas.renderLabelsTile' })
   readonly renderLabelsTile = async (event: Electron.IpcMainInvokeEvent, z: number, x: number, y: number, requestedDisplayScale?: number, forceRender = false): Promise<OsmAndAtlasTileResult> =>
@@ -1614,7 +1615,7 @@ export class OsmAndAtlasManager {
 
   private renderTileInternal = async (
     event: Electron.IpcMainInvokeEvent, z: number, x: number, y: number,
-    requestedDisplayScale?: number, forceRender = false, labelsOnly = false, tileSize = ATLAS_TILE_SIZE
+    requestedDisplayScale?: number, forceRender = false, labelsOnly = false, tileSize = ATLAS_TILE_SIZE, requestedDetailZoom = 0
   ): Promise<OsmAndAtlasTileResult> => {
     if (labelsOnly) await this.refreshSelectedObf();
     await this.ensureRenderWorkerPools();
@@ -1647,6 +1648,8 @@ export class OsmAndAtlasManager {
       ? Math.min(4, Math.max(1, requestedDisplayScale!))
       : windowsDisplayScale;
     await this.ensureDisplayScale(displayScale);
+    const detailZoom = labelsOnly || !Number.isFinite(requestedDetailZoom)
+      ? 0 : Math.round(Math.max(-2, Math.min(2, requestedDetailZoom)) * 4) / 4;
 
     const tileX = x;
     const tileY = y;
@@ -1657,12 +1660,14 @@ export class OsmAndAtlasManager {
       ? createHash('sha256').update(this.obfPaths.join('\0')).digest('hex').slice(0, 20)
       : 'default';
     const densityCacheKey = displayScale.toFixed(3).replace('.', '_');
+    const detailZoomCacheKey = detailZoom.toFixed(2).replace('.', '_');
     const styleCacheKey = this.styleFileName
       .replace(/\.render\.xml$/i, '')
       .replace(/[^a-zA-Z0-9_-]/g, '_')
       .toLowerCase();
     const cacheFile = join(
-      this.cachePath, labelsOnly ? 'labels-xyz-256-v3' : tileSize === LARGE_ATLAS_TILE_SIZE ? 'xyz-1024-v1' : 'xyz-256', mapCacheKey, densityCacheKey, styleCacheKey,
+      this.cachePath, labelsOnly ? 'labels-xyz-256-v3' : tileSize === LARGE_ATLAS_TILE_SIZE ? 'xyz-1024-v1' : 'xyz-256', mapCacheKey, densityCacheKey,
+      ...(labelsOnly ? [] : ['detail-' + detailZoomCacheKey]), styleCacheKey,
       String(z), String(tileX), tileY + '.png'
     );
 
@@ -1675,7 +1680,7 @@ export class OsmAndAtlasManager {
       // entry, otherwise an in-flight render could overwrite the forced result.
       const previousRender = this.pendingTiles.get(cacheFile);
       if (previousRender) await previousRender.catch(() => undefined);
-      const forcedRender = this.renderAndCacheTile(z, tileX, tileY, cacheFile, labelsOnly, tileSize);
+      const forcedRender = this.renderAndCacheTile(z, tileX, tileY, cacheFile, labelsOnly, tileSize, detailZoom);
       this.pendingTiles.set(cacheFile, forcedRender);
       try {
         const rendered = await forcedRender;
@@ -1781,7 +1786,7 @@ export class OsmAndAtlasManager {
     await Promise.all(this.hillshadeWorkers.map(worker => worker.shutdown()));
   };
 
-  private async renderAndCacheTile(z: number, tileX: number, tileY: number, cacheFile: string, labelsOnly = false, tileSize = ATLAS_TILE_SIZE): Promise<{ pixels: Buffer; geometryMessages: string[]; queueWaitMs: number }> {
+  private async renderAndCacheTile(z: number, tileX: number, tileY: number, cacheFile: string, labelsOnly = false, tileSize = ATLAS_TILE_SIZE, detailZoom = 0): Promise<{ pixels: Buffer; geometryMessages: string[]; queueWaitMs: number }> {
     // Render the centre of this exact XYZ tile; no 2x2 grouping or zoom shift.
     const longitude = (tileX + 0.5) / (2 ** z) * 360 - 180;
     const mercatorY = Math.PI * (1 - 2 * (tileY + 0.5) / (2 ** z));
@@ -1791,7 +1796,7 @@ export class OsmAndAtlasManager {
     if (!renderWorkers.length) throw new Error(labelsOnly ? 'OsmAnd Labels worker pool is not initialized.' : 'OsmAnd Atlas worker pool is not initialized.');
     const worker = renderWorkers[workerIndex % renderWorkers.length];
     // The native helper uses outputSize to derive the pixel zoom compensation.
-    const rendered = await worker.render(longitude, latitude, z, tileSize);
+    const rendered = await worker.render(longitude, latitude, z, tileSize, detailZoom);
     const pixels = rendered.pixels;
     if (!labelsOnly && isUniformAtlasTile(pixels)) {
       if (ATLAS_PIXEL_DIAGNOSTICS_ENABLED) {
