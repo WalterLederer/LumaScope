@@ -272,11 +272,12 @@ if(_osmand_obf_object_counts_index EQUAL -1)
         "// LumaScope: report the actual objects surviving OBF loading and filtering.\n    static std::atomic<int> lastLoggedObjectZoomPair{-1};\n    const auto objectDiagnosticZoomPair = static_cast<int>(request.zoom) * 64 + static_cast<int>(request.detailedZoom != InvalidZoomLevel ? request.detailedZoom : request.zoom);\n    const auto previousObjectDiagnosticZoomPair = lastLoggedObjectZoomPair.exchange(objectDiagnosticZoomPair);\n    if (previousObjectDiagnosticZoomPair != objectDiagnosticZoomPair)\n    {\n        std::fprintf(stderr, \"[Atlas][obf-object-counts] request_zoom=%d detailed_zoom=%d tile=%d/%d loaded_binary=%d referenced_binary=%d loaded_roads=%d referenced_roads=%d final_objects=%d\\n\", static_cast<int>(request.zoom), static_cast<int>(request.detailedZoom != InvalidZoomLevel ? request.detailedZoom : request.zoom), request.tileId.x, request.tileId.y, static_cast<int>(loadedBinaryMapObjects.size()), static_cast<int>(referencedBinaryMapObjects.size()), static_cast<int>(loadedRoads.size()), static_cast<int>(referencedRoads.size()), static_cast<int>(allMapObjects.size()));\n    }\n\n    // Create tile\n    const std::shared_ptr<IMapObjectsProvider::Data> newTile(new IMapObjectsProvider::Data(")
     string(FIND "${_osmand_obf_map_objects_source}" "${_osmand_obf_object_counts_anchor}" _osmand_obf_object_counts_anchor_index)
     if(_osmand_obf_object_counts_anchor_index EQUAL -1)
-        message(FATAL_ERROR "Could not locate the OBF tile creation point for object-count diagnostics.")
+        message(STATUS "Skipping optional OBF object-count diagnostic: the selected OsmAndCore source has a different tile-creation layout.")
+    else()
+        string(REPLACE "${_osmand_obf_object_counts_anchor}" "${_osmand_obf_object_counts_replacement}"
+            _osmand_obf_map_objects_source "${_osmand_obf_map_objects_source}")
+        file(WRITE "${OSMAND_OBF_MAP_OBJECTS_PROVIDER_SOURCE}" "${_osmand_obf_map_objects_source}")
     endif()
-    string(REPLACE "${_osmand_obf_object_counts_anchor}" "${_osmand_obf_object_counts_replacement}"
-        _osmand_obf_map_objects_source "${_osmand_obf_map_objects_source}")
-    file(WRITE "${OSMAND_OBF_MAP_OBJECTS_PROVIDER_SOURCE}" "${_osmand_obf_map_objects_source}")
 endif()
 
 # The SDK must provide AddressIndex attribute support; do not patch the
