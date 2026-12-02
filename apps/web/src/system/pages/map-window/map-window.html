@@ -897,8 +897,7 @@
         <ui-slider id="map-display-density" class="opacity-slider" [min]="1" [max]="3" [step]="0.05"
           [value]="displayDensityFactor()"
           (valueChange)="previewDisplayDensity($event)"
-          (pointerup)="changeDisplayDensity(displayDensityFactor())"
-          (keyup)="changeDisplayDensity(displayDensityFactor())"
+          (valueCommit)="changeDisplayDensity($event)"
           [isDisabled]="mapSource() !== 'osmand-atlas' && mapSource() !== 'osmand-atlas-large' && mapSource() !== 'mapsforge' && mapSource() !== 'mapsforge-large'"
           aria-label="Map display density" />
         <span class="range-value percentage-value">{{ displayDensityFactor() }}×</span>
@@ -912,8 +911,7 @@
           <ui-slider id="map-detail-zoom" class="opacity-slider" [min]="-0.5" [max]="1" [step]="0.5"
             [value]="atlasDetailZoom()" title="Changes vector-map detail without changing map scale or symbol size"
             (valueChange)="previewAtlasDetailZoom($event)"
-            (pointerup)="changeAtlasDetailZoom(atlasDetailZoom())"
-            (keyup)="changeAtlasDetailZoom(atlasDetailZoom())"
+            (valueCommit)="changeAtlasDetailZoom($event)"
             aria-label="OsmAnd Atlas detail zoom" />
           <span class="range-value percentage-value">{{ atlasDetailZoomPercent() }}%</span>
         </div>
