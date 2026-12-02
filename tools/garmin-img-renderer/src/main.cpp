@@ -1,4 +1,5 @@
 #include "map/imgmap.h"
+#include "map/IMG/vectortile_img.h"
 #include "map/pcs.h"
 #include "map/projection.h"
 #include "common/coordinates.h"
@@ -205,10 +206,15 @@ public:
             }
             QElapsedTimer drawTimer;
             drawTimer.start();
+            IMG::VectorTile::resetDiagnostics();
             painter.save(); painter.translate(-mapRect.left(), -mapRect.top());
             entry.map->draw(&painter, mapRect, Map::Block); painter.restore(); ++coveringMapCount;
             diagnostic.insert(QStringLiteral("drawn"), true);
             diagnostic.insert(QStringLiteral("draw_ms"), static_cast<qint64>(drawTimer.elapsed()));
+            diagnostic.insert(QStringLiteral("subdivisions_found"), static_cast<qint64>(IMG::VectorTile::diagnosticSubdivisions()));
+            diagnostic.insert(QStringLiteral("polygons_found"), static_cast<qint64>(IMG::VectorTile::diagnosticPolygons()));
+            diagnostic.insert(QStringLiteral("lines_found"), static_cast<qint64>(IMG::VectorTile::diagnosticLines()));
+            diagnostic.insert(QStringLiteral("points_found"), static_cast<qint64>(IMG::VectorTile::diagnosticPoints()));
             mapRenderDiagnostics.append(diagnostic);
         }
         painter.end();
