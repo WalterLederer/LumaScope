@@ -471,6 +471,20 @@ bool OsmAndNativeMapWidget::isFrameReady(
     return true;
 }
 
+QString OsmAndNativeMapWidget::rendererNotIdleReason() const
+{
+    if (!_mapRenderer || !_mapRenderer->isRenderingInitialized())
+        return QStringLiteral("renderer_not_initialized");
+    return _mapRenderer->getNotIdleReason();
+}
+
+unsigned int OsmAndNativeMapWidget::activeResourceRequestsCount() const
+{
+    if (!_mapRenderer || !_mapRenderer->isRenderingInitialized())
+        return 0;
+    return _mapRenderer->getActiveResourceRequestsCount();
+}
+
 bool OsmAndNativeMapWidget::grabFrameRgba(
     QByteArray& pixelData, int& frameWidth, int& frameHeight, int& frameStride,
     bool& rendererIdle, bool& frameInvalidated, QString& errorMessage)
