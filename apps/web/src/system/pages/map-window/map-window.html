@@ -1833,10 +1833,10 @@
             @if (poiIconPickerCurrent(); as currentIcon) {
               <div class="geonames-poi-icon-current">
                 <img [src]="currentIcon.dataUrl" [alt]="currentIcon.fileName">
-                <span>Currently assigned: <strong>{{ currentIcon.fileName }}</strong></span>
+                <span>{{ poiIconPickerCurrentIsCustom() ? 'Custom icon:' : 'Default icon:' }} <strong>{{ currentIcon.fileName }}</strong></span>
               </div>
             } @else if (poiIconPickerSelected()) {
-              <div class="geonames-poi-icon-current">Currently assigned: <strong>{{ poiIconPickerSelected() }}</strong></div>
+              <div class="geonames-poi-icon-current">Custom icon: <strong>{{ poiIconPickerSelected() }}</strong></div>
             } @else {
               <div class="geonames-poi-icon-current">Currently using the default icon for this feature code.</div>
             }
