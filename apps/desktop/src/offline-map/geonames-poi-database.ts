@@ -24,6 +24,19 @@ const readStatus = (databasePath: string, sourcePath: string | null, sourceModif
   let db: DatabaseSync | null = null;
   try {
     db = new DatabaseSync(databasePath, { readOnly: true });
+    // Do not trust import_metadata alone: an interrupted/older build may leave
+    // metadata behind while the POI tables are absent or incomplete.
+    const tables = new Set(db.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all()
+      .map(table => String(table['name'] ?? '')));
+    if (!tables.has('pois') || !tables.has('poi_sources') || !tables.has('poi_rtree') || !tables.has('import_metadata')) {
+      throw new Error('GeoNames database schema is incomplete.');
+    }
+    const poiColumns = new Set(db.prepare('PRAGMA table_info(pois)').all()
+      .map(column => String(column['name'] ?? '')));
+    if (!poiColumns.has('poi_id') || !poiColumns.has('geonameid') || !poiColumns.has('source_id')
+      || !poiColumns.has('latitude') || !poiColumns.has('longitude')) {
+      throw new Error('GeoNames POI table schema is incomplete.');
+    }
     const row = db.prepare("SELECT source_path, source_modified, source_size, poi_count, schema_version FROM import_metadata WHERE id = 1").get() as {
       source_path: string; source_modified: number; source_size: number; poi_count: number; schema_version: number;
     } | undefined;
