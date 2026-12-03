@@ -280,6 +280,69 @@ if(_osmand_obf_object_counts_index EQUAL -1)
     endif()
 endif()
 
+
+# LumaScope: expose the exact non-uploaded tile resources blocking renderer idle.
+# MapRenderer::getNotIdleReason() already calls dumpResourcesInfo() when this
+# predicate is the reason for an idle failure. Make that dump concise and visible
+# in the helper log instead of emitting the complete resource inventory at Debug.
+set(OSMAND_RESOURCE_MANAGER_SOURCE
+    "${OSMAND_VENDOR_ROOT}/core/src/Map/MapRendererResourcesManager.cpp")
+if(NOT EXISTS "${OSMAND_RESOURCE_MANAGER_SOURCE}")
+    message(FATAL_ERROR "Missing OsmAnd resource manager source: ${OSMAND_RESOURCE_MANAGER_SOURCE}")
+endif()
+file(READ "${OSMAND_RESOURCE_MANAGER_SOURCE}" _osmand_resource_manager_source)
+set(_osmand_resource_blocker_marker
+    "// LumaScope: report only resources blocking renderer idle.")
+string(FIND "${_osmand_resource_manager_source}" "${_osmand_resource_blocker_marker}" _osmand_resource_blocker_index)
+if(_osmand_resource_blocker_index EQUAL -1)
+    set(_osmand_resource_dump_anchor
+        "    QString dump;\n    dump += QLatin1String(\"Resources:\\n\");")
+    set(_osmand_resource_dump_replacement
+        "    ${_osmand_resource_blocker_marker}\n    int blockingResourceCount = 0;\n    QString dump;\n    dump += QLatin1String(\"Resources blocking renderer idle:\\n\");")
+    string(FIND "${_osmand_resource_manager_source}" "${_osmand_resource_dump_anchor}" _osmand_resource_dump_anchor_index)
+    if(_osmand_resource_dump_anchor_index EQUAL -1)
+        message(FATAL_ERROR "Could not locate OsmAnd resource dump initialization for idle-blocker diagnostics.")
+    endif()
+    string(REPLACE "${_osmand_resource_dump_anchor}" "${_osmand_resource_dump_replacement}"
+        _osmand_resource_manager_source "${_osmand_resource_manager_source}")
+
+    set(_osmand_resource_lambda_capture "[&dump, resourceStateMap]")
+    set(_osmand_resource_lambda_capture_replacement "[&dump, &blockingResourceCount, resourceStateMap]")
+    string(FIND "${_osmand_resource_manager_source}" "${_osmand_resource_lambda_capture}" _osmand_resource_lambda_capture_index)
+    if(_osmand_resource_lambda_capture_index EQUAL -1)
+        message(FATAL_ERROR "Could not locate OsmAnd resource dump callbacks for idle-blocker diagnostics.")
+    endif()
+    string(REPLACE "${_osmand_resource_lambda_capture}" "${_osmand_resource_lambda_capture_replacement}"
+        _osmand_resource_manager_source "${_osmand_resource_manager_source}")
+
+    set(_osmand_resource_entry_anchor
+        "                dump += QString(QLatin1String(\"\\t %1x%2@%3 state '%4'\\n\")).\n                    arg(entry->tileId.x).\n                    arg(entry->tileId.y).\n                    arg(static_cast<int>(entry->zoom)).\n                    arg(resourceStateMap[entry->getState()]);")
+    set(_osmand_resource_entry_replacement
+        "                const auto resourceState = entry->getState();\n                if (resourceState != MapRendererResourceState::Uploaded\n                    && resourceState != MapRendererResourceState::Unavailable)\n                {\n                    ++blockingResourceCount;\n                    if (blockingResourceCount <= 64)\n                    {\n                        dump += QString(QLatin1String(\"\\t BLOCKER tile=%1x%2@%3 state '%4'\\n\")).\n                            arg(entry->tileId.x).\n                            arg(entry->tileId.y).\n                            arg(static_cast<int>(entry->zoom)).\n                            arg(resourceStateMap[resourceState]);\n                    }\n                }")
+    string(FIND "${_osmand_resource_manager_source}" "${_osmand_resource_entry_anchor}" _osmand_resource_entry_anchor_index)
+    if(_osmand_resource_entry_anchor_index EQUAL -1)
+        message(FATAL_ERROR "Could not locate OsmAnd tiled resource dump entries for idle-blocker diagnostics.")
+    endif()
+    string(REPLACE "${_osmand_resource_entry_anchor}" "${_osmand_resource_entry_replacement}"
+        _osmand_resource_manager_source "${_osmand_resource_manager_source}")
+
+    set(_osmand_resource_log_anchor "    LogPrintf(LogSeverityLevel::Debug, qPrintable(dump));")
+    set(_osmand_resource_log_replacement
+        "    if (blockingResourceCount > 0)\n        LogPrintf(LogSeverityLevel::Warning, \"LumaScope renderer-idle blockers: %d (showing at most 64)\\n%s\", blockingResourceCount, qPrintable(dump));\n    else\n        LogPrintf(LogSeverityLevel::Warning, \"LumaScope renderer-idle check found no blocking tiled resource in the diagnostic snapshot\");")
+    string(FIND "${_osmand_resource_manager_source}" "${_osmand_resource_log_anchor}" _osmand_resource_log_anchor_index)
+    if(_osmand_resource_log_anchor_index EQUAL -1)
+        message(FATAL_ERROR "Could not locate OsmAnd resource dump logging for idle-blocker diagnostics.")
+    endif()
+    string(REPLACE "${_osmand_resource_log_anchor}" "${_osmand_resource_log_replacement}"
+        _osmand_resource_manager_source "${_osmand_resource_manager_source}")
+    file(WRITE "${OSMAND_RESOURCE_MANAGER_SOURCE}" "${_osmand_resource_manager_source}")
+else()
+    string(FIND "${_osmand_resource_manager_source}" "LumaScope renderer-idle blockers:" _osmand_resource_blocker_log_index)
+    if(_osmand_resource_blocker_log_index EQUAL -1)
+        message(FATAL_ERROR "OsmAnd idle-blocker diagnostic marker exists without its logging implementation.")
+    endif()
+endif()
+
 # The SDK must provide AddressIndex attribute support; do not patch the
 # AddressIndex reader or StreetGroup header during a LumaScope configure/build.
 set(OSMAND_STREET_GROUP_HEADER "${OSMAND_VENDOR_ROOT}/core/include/OsmAndCore/Data/StreetGroup.h")
