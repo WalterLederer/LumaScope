@@ -129,6 +129,7 @@ export class MapWindow implements OnInit, OnDestroy {
   protected readonly poiIconPickerSearch = signal('');
   protected readonly poiIconPickerItems = signal<Array<{ fileName: string; dataUrl: string }>>([]);
   protected readonly poiIconPickerSelected = signal('');
+  protected readonly poiIconPickerCurrent = signal<{ fileName: string; dataUrl: string } | null>(null);
   protected readonly poiIconPickerTotal = signal(0);
   protected readonly poiIconPickerLoading = signal(false);
   private readonly onGeoNamesPoiIconPicker = (event: Event): void => {
@@ -139,12 +140,19 @@ export class MapWindow implements OnInit, OnDestroy {
       name: detail.name ?? '',
       featureCode: detail.featureCode ?? ''
     });
-    this.poiIconPickerSelected.set(this.geoNamesPoiCustomIcons[detail.poiKey] ?? '');
+    const currentFileName = this.geoNamesPoiCustomIcons[detail.poiKey] ?? '';
+    this.poiIconPickerSelected.set(currentFileName);
+    this.poiIconPickerCurrent.set(null);
     this.poiIconPickerSearch.set('');
     this.poiIconPickerItems.set([]);
     this.poiIconPickerTotal.set(0);
     this.poiIconPickerOpen.set(true);
     void this.loadGeoNamesPoiIconCatalog(true);
+    if (currentFileName && this.desktop) {
+      void this.desktop.OsmAndAtlas.getGeoNamesPoiIconCatalog(currentFileName, 0, 1)
+        .then(result => this.poiIconPickerCurrent.set(result.items[0] ?? null))
+        .catch(error => console.warn('[GeoNames] Could not load current custom icon preview:', error));
+    }
   };
   private mapsforgeWorkerOpened = false;
   private garminImgWorkerOpened = false;
