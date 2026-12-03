@@ -390,81 +390,110 @@
     },
     "geonamesPoiIcons": {
       "REST": [
-        "amenity_restaurant"
+        "c_mx_amenity_restaurant.svg",
+        "mx_amenity_restaurant.svg"
       ],
       "GHSE": [
-        "accommodation_bed_and_breakfast",
-        "tourism_guest_house"
+        "c_mx_accommodation_bed_and_breakfast.svg",
+        "mx_accommodation_bed_and_breakfast.svg",
+        "c_mx_tourism_guest_house.svg",
+        "mx_tourism_guest_house.svg"
       ],
       "PS": [
-        "power_tower"
+        "c_mx_power_tower.svg",
+        "mx_power_tower.svg"
       ],
       "PSH": [
-        "power_tower"
+        "c_mx_power_tower.svg",
+        "mx_power_tower.svg"
       ],
       "FRM": [
-        "farm",
-        "landuse_farm"
+        "c_mx_farm.svg",
+        "mx_farm.svg",
+        "c_mx_landuse_farm.svg",
+        "mx_landuse_farm.svg"
       ],
       "PRK": [
-        "park"
+        "c_mx_park.svg",
+        "mx_park.svg"
       ],
       "HSP": [
-        "amenity_hospital"
+        "c_mx_amenity_hospital.svg",
+        "mx_amenity_hospital.svg"
       ],
       "HSPC": [
-        "amenity_clinic",
-        "clinic"
+        "c_mx_amenity_clinic.svg",
+        "mx_amenity_clinic.svg",
+        "c_mx_clinic.svg",
+        "mx_clinic.svg"
       ],
       "SCH": [
-        "amenity_school"
+        "c_mx_amenity_school.svg",
+        "mx_amenity_school.svg"
       ],
       "UNIV": [
-        "amenity_university"
+        "c_mx_amenity_university.svg",
+        "mx_amenity_university.svg"
       ],
       "LIBR": [
-        "amenity_library"
+        "c_mx_amenity_library.svg",
+        "mx_amenity_library.svg"
       ],
       "AIRP": [
-        "aeroway_airport"
+        "c_mx_aeroway_airport.svg",
+        "mx_aeroway_airport.svg"
       ],
       "RSTN": [
-        "railway_station"
+        "c_mx_railway_station.svg",
+        "mx_railway_station.svg"
       ],
       "RSTP": [
-        "railway_platform",
-        "railway_station_small"
+        "c_mx_railway_platform.svg",
+        "mx_railway_platform.svg",
+        "c_mx_railway_station_small.svg",
+        "mx_railway_station_small.svg"
       ],
       "MTRO": [
-        "railway_station_subway_map",
-        "railway_station_subway_small"
+        "c_mx_railway_station_subway_map.svg",
+        "mx_railway_station_subway_map.svg",
+        "c_mx_railway_station_subway_small.svg",
+        "mx_railway_station_subway_small.svg"
       ],
       "BUSTN": [
-        "amenity_bus_station"
+        "c_mx_amenity_bus_station.svg",
+        "mx_amenity_bus_station.svg"
       ],
       "HTL": [
-        "tourism_hotel"
+        "c_mx_tourism_hotel.svg",
+        "mx_tourism_hotel.svg"
       ],
       "MUS": [
-        "tourism_museum"
+        "c_mx_tourism_museum.svg",
+        "mx_tourism_museum.svg"
       ],
       "MNMT": [
-        "historic_monument"
+        "c_mx_historic_monument.svg",
+        "mx_historic_monument.svg"
       ],
       "CH": [
-        "amenity_place_of_worship"
+        "c_mx_amenity_place_of_worship.svg",
+        "mx_amenity_place_of_worship.svg"
       ],
       "ZOO": [
-        "tourism_zoo"
+        "c_mx_tourism_zoo.svg",
+        "mx_tourism_zoo.svg"
       ],
       "GDN": [
-        "leisure_garden"
+        "c_mx_leisure_garden.svg",
+        "mx_leisure_garden.svg"
       ],
       "MLWND": [
-        "man_made_windmill"
+        "c_mx_man_made_windmill.svg",
+        "mx_man_made_windmill.svg"
       ],
       "MLSW": [
-        "craft_sawmill"
+        "c_mx_craft_sawmill.svg",
+        "mx_craft_sawmill.svg"
       ]
     }
   }
