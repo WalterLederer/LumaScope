@@ -1842,7 +1842,7 @@
             }
             <div class="geonames-poi-icon-color-row">
               <label for="geonames-poi-feature-color">Circle color for all {{ poiIconPickerPoi()?.featureCode }} POIs</label>
-              <input id="geonames-poi-feature-color" type="color" [value]="poiIconPickerColor()" (input)="poiIconPickerColor.set($any($event.target).value)">
+              <input id="geonames-poi-feature-color" type="color" [value]="poiIconPickerColor()" (input)="changeGeoNamesPoiColor($any($event.target).value)">
               @if (poiIconPickerCurrentColor()) {
                 <span>Custom: {{ poiIconPickerCurrentColor() }}</span>
               } @else {
@@ -1871,7 +1871,7 @@
               <button type="button" class="geonames-poi-icon-reset" (click)="applyGeoNamesPoiStyle(null, undefined)">Default icon</button>
               <button type="button" class="geonames-poi-icon-reset" (click)="applyGeoNamesPoiStyle(undefined, null)">Default color</button>
               <button type="button" (click)="closeGeoNamesPoiIconPicker()">Cancel</button>
-              <button type="button" class="primary" (click)="applyGeoNamesPoiStyle(poiIconPickerSelected() || null, poiIconPickerColor())" [disabled]="!poiIconPickerSelected()">Apply</button>
+              <button type="button" class="primary" (click)="applyGeoNamesPoiStyle(poiIconPickerIconChanged() ? (poiIconPickerSelected() || null) : undefined, poiIconPickerColorChanged() ? poiIconPickerColor() : undefined)" [disabled]="!poiIconPickerIconChanged() && !poiIconPickerColorChanged()">Apply</button>
             </div>
           </section>
         </div>
