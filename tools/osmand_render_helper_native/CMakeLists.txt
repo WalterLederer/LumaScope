@@ -336,7 +336,7 @@ if(_osmand_resource_blocker_index EQUAL -1)
     string(REPLACE \"\${_osmand_resource_scan_anchor}\" \"\${_osmand_resource_scan_replacement}\"
         _osmand_resource_manager_source \"\${_osmand_resource_manager_source}\")
 
-    set(_osmand_resource_log_anchor \"    LogPrintf(LogSeverityLevel::Debug, qPrintable(dump));\")
+    set(_osmand_resource_log_anchor "    LogPrintf(LogSeverityLevel::Debug, qPrintable(dump));")
     set(_osmand_resource_log_replacement
         "    if (blockingResourceCount > 0)\n        LogPrintf(LogSeverityLevel::Warning, \"LumaScope renderer-idle blockers: %d (showing at most 64)\\n%s\", blockingResourceCount, qPrintable(dump));\n    else\n        LogPrintf(LogSeverityLevel::Warning, \"LumaScope renderer-idle check found no blocking resource in the diagnostic snapshot\");")
     string(FIND "${_osmand_resource_manager_source}" "${_osmand_resource_log_anchor}" _osmand_resource_log_anchor_index)
