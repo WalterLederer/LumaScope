@@ -2158,7 +2158,7 @@ export class OfflineMapRenderer {
         const poiName = poiProperties['name'];
         if (typeof poiId === 'number' && typeof poiName === 'string') {
           const poiCoordinates = poiFeature.geometry.coordinates as [number, number];
-          const poiKey = String(poiId);
+          const poiKey = String(poiProperties['sourceId'] ?? '') + ':' + String(poiId);
           if (this.activeGeoNamesPoiPreviewKey !== poiKey || !this.geoNamesPoiPreviewElement) {
             this.showGeoNamesPoiPreview(poiProperties, poiCoordinates);
           } else {
@@ -2541,7 +2541,7 @@ export class OfflineMapRenderer {
       preview.appendChild(line);
     }
     this.geoNamesPoiPreviewElement = preview;
-    this.activeGeoNamesPoiPreviewKey = String(properties['id'] ?? '');
+    this.activeGeoNamesPoiPreviewKey = String(properties['sourceId'] ?? '') + ':' + String(properties['id'] ?? '');
     this.activeGeoNamesPoiPreviewCoordinates = coordinates;
     this.overlayElement.appendChild(preview);
     this.updateGeoNamesPoiPreviewPosition();
