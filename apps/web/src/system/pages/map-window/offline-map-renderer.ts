@@ -1453,6 +1453,9 @@ export class OfflineMapRenderer {
   private geoNamesPoiLoader: ((bounds: [number, number, number, number], limit: number) => Promise<Array<{ id: number; name: string; latitude: number; longitude: number; featureCode: string; countryCode: string; population: number }>>) | null = null;
   private geoNamesPoiOpacity = 1;
   private geoNamesPoiRequestId = 0;
+  private geoNamesPoiPreviewElement: HTMLDivElement | null = null;
+  private activeGeoNamesPoiPreviewKey: string | null = null;
+  private activeGeoNamesPoiPreviewCoordinates: [number, number] | null = null;
   private photoOpacity = 1;
   private photoClustersVisible = true;
   private photoClusterColor = 'dynamic';
@@ -2144,6 +2147,28 @@ export class OfflineMapRenderer {
     // A DOM preview inside that overlay has a deterministic stacking order.
     this.map.on('mousemove', event => {
       const point = event.point;
+      const poiFeatures = this.map.queryRenderedFeatures(
+        [[point.x - 10, point.y - 10], [point.x + 10, point.y + 10]],
+        { layers: ['geonames-poi-points', 'geonames-poi-labels'] }
+      );
+      const poiFeature = poiFeatures[0];
+      const poiProperties = poiFeature?.properties;
+      if (poiFeature?.geometry.type === 'Point' && poiProperties) {
+        const poiId = poiProperties['id'];
+        const poiName = poiProperties['name'];
+        if (typeof poiId === 'number' && typeof poiName === 'string') {
+          const poiCoordinates = poiFeature.geometry.coordinates as [number, number];
+          const poiKey = String(poiId);
+          if (this.activeGeoNamesPoiPreviewKey !== poiKey || !this.geoNamesPoiPreviewElement) {
+            this.showGeoNamesPoiPreview(poiProperties, poiCoordinates);
+          } else {
+            this.activeGeoNamesPoiPreviewCoordinates = poiCoordinates;
+            this.updateGeoNamesPoiPreviewPosition();
+          }
+        }
+      } else if (this.activeGeoNamesPoiPreviewKey !== null) {
+        this.clearGeoNamesPoiPreview();
+      }
       // Cluster previews are loaded asynchronously by the cluster-layer
       // mouseenter handler. Do not clear them while the pointer remains on a cluster.
       if (this.map.queryRenderedFeatures(point, { layers: ['photo-clusters'] }).length > 0) return;
@@ -2463,6 +2488,69 @@ export class OfflineMapRenderer {
     if (this.activePhotoPreviewKey && this.activePhotoPreviewFileName && this.activePhotoPreviewCoordinates) {
       this.showPhotoPreview(this.activePhotoPreviewKey, this.activePhotoPreviewFileName, this.activePhotoPreviewCoordinates);
     }
+  }
+
+  private showGeoNamesPoiPreview(properties: Record<string, unknown>, coordinates: [number, number]): void {
+    this.clearGeoNamesPoiPreview();
+    const preview = document.createElement('div');
+    preview.className = 'folder-marker-tooltip offline-photo-marker-preview';
+    preview.style.cssText = [
+      'position:absolute',
+      'z-index:10002',
+      'pointer-events:none',
+      'padding:7px 9px',
+      'background:var(--color-surface-default-high,#303238)',
+      'border:1px solid #b9853d',
+      'border-radius:6px',
+      'color:var(--color-content-default-high,#fff)',
+      'box-shadow:0 3px 12px #0008',
+      'transform:translate(-50%,calc(-100% - 14px))',
+      'width:max-content',
+      'max-width:320px',
+      'font-size:12px',
+      'line-height:1.45'
+    ].join(';');
+    const heading = document.createElement('strong');
+    heading.textContent = String(properties['name'] ?? 'GeoNames place');
+    heading.style.cssText = 'display:block;font-size:13px;margin-bottom:4px';
+    preview.appendChild(heading);
+    const details: Array<[string, string]> = [
+      ['Source', 'GeoNames'],
+      ['Feature', String(properties['featureCode'] || '—')],
+      ['Country', String(properties['countryCode'] || '—')],
+      ['Population', Number(properties['population'] ?? 0).toLocaleString()],
+      ['GeoNames ID', String(properties['id'] ?? '—')],
+      ['Coordinates', coordinates[1].toFixed(5) + ', ' + coordinates[0].toFixed(5)]
+    ];
+    for (const [label, value] of details) {
+      const line = document.createElement('div');
+      const key = document.createElement('span');
+      key.textContent = label + ': ';
+      key.style.cssText = 'opacity:.72';
+      const content = document.createElement('span');
+      content.textContent = value;
+      line.append(key, content);
+      preview.appendChild(line);
+    }
+    this.geoNamesPoiPreviewElement = preview;
+    this.activeGeoNamesPoiPreviewKey = String(properties['id'] ?? '');
+    this.activeGeoNamesPoiPreviewCoordinates = coordinates;
+    this.overlayElement.appendChild(preview);
+    this.updateGeoNamesPoiPreviewPosition();
+  }
+
+  private updateGeoNamesPoiPreviewPosition(): void {
+    if (!this.geoNamesPoiPreviewElement || !this.activeGeoNamesPoiPreviewCoordinates) return;
+    const point = this.map.project(this.activeGeoNamesPoiPreviewCoordinates);
+    this.geoNamesPoiPreviewElement.style.left = `${point.x}px`;
+    this.geoNamesPoiPreviewElement.style.top = `${point.y}px`;
+  }
+
+  private clearGeoNamesPoiPreview(): void {
+    this.geoNamesPoiPreviewElement?.remove();
+    this.geoNamesPoiPreviewElement = null;
+    this.activeGeoNamesPoiPreviewKey = null;
+    this.activeGeoNamesPoiPreviewCoordinates = null;
   }
 
   private showPhotoPreview(path: string, fileName: string, coordinates: [number, number]): void {
