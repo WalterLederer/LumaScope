@@ -2871,63 +2871,28 @@ export class OfflineMapRenderer {
   }
 
   async setGeoNamesPoiIcons(icons: Record<string, string>): Promise<void> {
-    console.info('[GeoNames][POI icons] Renderer received icon categories.', {
-      categories: Object.keys(icons),
-      iconCount: Object.keys(icons).length
-    });
-    const categories: Record<string, string[]> = {
-      food: ['REST', 'FODP'],
-      health: ['HSP', 'HSPC', 'CLIN', 'PHRM', 'HTHS'],
-      education: ['SCH', 'UNIV', 'COLG', 'LIBR'],
-      transport: ['AIRP', 'RSTN', 'RSTP', 'BUSTN', 'MTRO', 'PORT', 'RDCR'],
-      culture: ['MUSE', 'MNMT', 'THEA', 'OPRA', 'ARTG', 'CH'],
-      nature: ['PARK', 'GDN', 'ZOO', 'GOLF', 'STDM', 'PLYG', 'BRCH'],
-      // GeoNames ML (mill): use the generic local-services/POI symbol.
-      services: ['BANK', 'ATM', 'POST', 'COMM', 'SHOP', 'MALL', 'HTL', 'ML']
-    };
+    const featureCodes = Object.keys(icons);
     const installed: string[] = [];
-    await Promise.all(Object.entries(categories).map(async ([category, codes]) => {
-      const source = icons[category];
-      if (!source) return;
+    await Promise.all(featureCodes.map(async featureCode => {
       const image = new Image();
-      image.src = source;
+      image.src = icons[featureCode];
       try {
         await image.decode();
-        const id = 'geonames-poi-icon-' + category;
+        const id = 'geonames-poi-icon-' + featureCode.toLowerCase();
         if (this.map.hasImage(id)) this.map.removeImage(id);
-        // OsmAnd's mx_*.svg icons use their native CSS-pixel dimensions.
-        // A pixelRatio of 2 halves their rendered size in MapLibre, making
-        // the symbols appear as tiny white specks inside the POI circles.
         this.map.addImage(id, image, { pixelRatio: 4 });
-        console.info('[GeoNames][POI icons] Registered high-resolution icon dimensions.', {
-          category, width: image.naturalWidth, height: image.naturalHeight, pixelRatio: 4,
-          logicalWidth: image.naturalWidth / 4, logicalHeight: image.naturalHeight / 4
-        });
-        installed.push(...codes.flatMap(code => [code, id]));
-      } catch (error) {
-        console.warn('[GeoNames] Could not load OsmAnd POI icon:', category, error);
+        installed.push(featureCode, id);
+      } catch {
+        // Keep the colored POI dot for codes whose SVG cannot be decoded.
       }
     }));
     if (!this.map.getSource('geonames-pois')) {
       this.map.once('idle', () => { void this.setGeoNamesPoiIcons(icons); });
       return;
     }
-    // Never leave the temporary letter markers in place when no SVG resource
-    // could be loaded. A missing icon should fall back to the colored POI dot.
     if (this.map.getLayer('geonames-poi-category-icons')) this.map.removeLayer('geonames-poi-category-icons');
-    if (!installed.length) {
-      if (this.map.getLayer('geonames-poi-osmand-icons')) this.map.removeLayer('geonames-poi-osmand-icons');
-      console.warn('[GeoNames][POI icons] No usable SVG images reached MapLibre; using colored category dots.', {
-        receivedCategories: Object.keys(icons),
-        sourceAvailable: !!this.map.getSource('geonames-pois')
-      });
-      return;
-    }
-    console.info('[GeoNames][POI icons] SVG images registered with MapLibre.', {
-      installedImageCount: installed.length / 2,
-      featureCodes: installed.filter((_, index) => index % 2 === 0)
-    });
     if (this.map.getLayer('geonames-poi-osmand-icons')) this.map.removeLayer('geonames-poi-osmand-icons');
+    if (!installed.length) return;
     this.map.addLayer({
       id: 'geonames-poi-osmand-icons', type: 'symbol', source: 'geonames-pois', minzoom: 8,
       layout: {
@@ -2937,6 +2902,9 @@ export class OfflineMapRenderer {
         'icon-ignore-placement': true
       },
       paint: { 'icon-opacity': this.geoNamesPoiOpacity }
+    });
+    console.info('[GeoNames][POI icons] Registered feature-specific icons.', {
+      featureCodeCount: installed.length / 2
     });
   }
 
