@@ -1665,7 +1665,7 @@ export class OsmAndAtlasManager {
       .filter(file => !normalizedQuery || file.toLowerCase().includes(normalizedQuery)))]
       .sort((a, b) => a.localeCompare(b));
     const safeOffset = Math.max(0, Math.min(files.length, Math.floor(Number(offset) || 0)));
-    const safeLimit = Math.max(1, Math.min(200, Math.floor(Number(limit) || 120)));
+    const safeLimit = Math.max(1, Math.min(10000, Math.floor(Number(limit) || 10000)));
     const items: Array<{ fileName: string; dataUrl: string }> = [];
     for (const fileName of files.slice(safeOffset, safeOffset + safeLimit)) {
       for (const directory of directories) {
