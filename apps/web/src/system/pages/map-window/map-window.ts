@@ -6552,7 +6552,7 @@ export class MapWindow implements OnInit, OnDestroy {
     const offset = reset ? 0 : this.poiIconPickerItems().length;
     try {
       const result = await this.desktop.OsmAndAtlas.getGeoNamesPoiIconCatalog(
-        this.poiIconPickerSearch(), offset, 120
+        this.poiIconPickerSearch(), offset, 10000
       );
       this.poiIconPickerItems.set(reset ? result.items : [...this.poiIconPickerItems(), ...result.items]);
       this.poiIconPickerTotal.set(result.total);
