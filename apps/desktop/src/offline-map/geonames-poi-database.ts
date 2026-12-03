@@ -198,11 +198,18 @@ export interface GeoNamesPoi {
   sourceId: string;
   id: number;
   name: string;
+  asciiName: string;
   latitude: number;
   longitude: number;
+  featureClass: string;
   featureCode: string;
   countryCode: string;
+  admin1Code: string;
+  admin2Code: string;
   population: number;
+  elevation: number;
+  timezone: string;
+  modificationDate: string;
 }
 
 export const queryGeoNamesPois = (
