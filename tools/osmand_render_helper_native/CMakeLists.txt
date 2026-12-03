@@ -329,12 +329,12 @@ if(_osmand_resource_blocker_index EQUAL -1)
     set(_osmand_resource_scan_anchor "    LogPrintf(LogSeverityLevel::Debug, qPrintable(dump));")
     set(_osmand_resource_scan_replacement
         "    // Also report keyed and other non-tiled resources; the original dump only enumerates tiled collections.\n    for (const auto& resourcesCollections : constOf(_storageByType))\n    {\n        for (const auto& resourcesCollection : constOf(resourcesCollections))\n        {\n            if (!resourcesCollection)\n                continue;\n            resourcesCollection->obtainResources(nullptr,\n                [&dump, &blockingResourceCount, resourceStateMap](const std::shared_ptr<MapRendererBaseResource>& entry, bool& cancel) -> bool\n                {\n                    if (std::dynamic_pointer_cast<MapRendererBaseTiledResource>(entry))\n                        return false;\n                    const auto resourceState = entry->getState();\n                    if (resourceState != MapRendererResourceState::Uploaded\n                        && resourceState != MapRendererResourceState::Unavailable)\n                    {\n                        ++blockingResourceCount;\n                        if (blockingResourceCount <= 64)\n                            dump += QString(QLatin1String(\"\\t BLOCKER non-tiled type=%1 resource=0x%2 state '%3'\\n\")).arg(static_cast<int>(entry->type)).arg(static_cast<qulonglong>(reinterpret_cast<quintptr>(entry.get())), 0, 16).arg(resourceStateMap[resourceState]);\n                    }\n                    return false;\n                });\n        }\n    }\n    LogPrintf(LogSeverityLevel::Debug, qPrintable(dump));")
-    string(FIND "\${_osmand_resource_manager_source}" "\${_osmand_resource_scan_anchor}" _osmand_resource_scan_anchor_index)
+    string(FIND "${_osmand_resource_manager_source}" "${_osmand_resource_scan_anchor}" _osmand_resource_scan_anchor_index)
     if(_osmand_resource_scan_anchor_index EQUAL -1)
         message(FATAL_ERROR "Could not locate OsmAnd resource dump insertion point for non-tiled idle blockers.")
     endif()
-    string(REPLACE "\${_osmand_resource_scan_anchor}" "\${_osmand_resource_scan_replacement}"
-        _osmand_resource_manager_source "\${_osmand_resource_manager_source}")
+    string(REPLACE "${_osmand_resource_scan_anchor}" "${_osmand_resource_scan_replacement}"
+        _osmand_resource_manager_source "${_osmand_resource_manager_source}")
 
     set(_osmand_resource_log_anchor "    LogPrintf(LogSeverityLevel::Debug, qPrintable(dump));")
     set(_osmand_resource_log_replacement
