@@ -1963,10 +1963,10 @@ export class OfflineMapRenderer {
       const clusterId = feature?.properties?.['cluster_id'];
       if (typeof clusterId !== 'number' || feature?.geometry.type !== 'Point') return;
       const source = this.map.getSource('geonames-pois') as import('maplibre-gl').GeoJSONSource | undefined;
-      source?.getClusterExpansionZoom(clusterId, (error, zoom) => {
-        if (error || zoom === null || zoom === undefined) return;
-        this.map.easeTo({ center: feature.geometry.coordinates as [number, number], zoom });
-      });
+      const coordinates = [...feature.geometry.coordinates] as [number, number];
+      void source?.getClusterExpansionZoom(clusterId).then(zoom => {
+        this.map.easeTo({ center: coordinates, zoom });
+      }).catch(() => undefined);
     });
     this.map.on('mouseenter', 'geonames-poi-clusters', () => { this.map.getCanvas().style.cursor = 'pointer'; });
     this.map.on('mouseleave', 'geonames-poi-clusters', () => { this.map.getCanvas().style.cursor = ''; });
