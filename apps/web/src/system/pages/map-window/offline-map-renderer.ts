@@ -2365,6 +2365,10 @@ export class OfflineMapRenderer {
       marker.element.remove();
       this.textLabels.delete(key);
     }
+    // Labels created during the idle callback start at (0, 0). The final
+    // MapLibre render may already have happened, so do not wait for another
+    // render event to position the new DOM overlay elements.
+    this.updateOverlayPositions();
     if (!this.labelSourceDiagnosticLogged) {
       this.labelSourceDiagnosticLogged = true;
       console.info('[OfflineMap] Rendered label features:', activeLabelSources.map(source => ({
