@@ -2879,10 +2879,11 @@ export class OfflineMapRenderer {
       food: ['REST', 'FODP'],
       health: ['HSP', 'HSPC', 'CLIN', 'PHRM', 'HTHS'],
       education: ['SCH', 'UNIV', 'COLG', 'LIBR'],
-      transport: ['AIRP', 'RSTN', 'BUSTN', 'MTRO', 'PORT', 'RDCR'],
+      transport: ['AIRP', 'RSTN', 'RSTP', 'BUSTN', 'MTRO', 'PORT', 'RDCR'],
       culture: ['MUSE', 'MNMT', 'THEA', 'OPRA', 'ARTG', 'CH'],
       nature: ['PARK', 'GDN', 'ZOO', 'GOLF', 'STDM', 'PLYG', 'BRCH'],
-      services: ['BANK', 'ATM', 'POST', 'COMM', 'SHOP', 'MALL', 'HTL']
+      // GeoNames ML (mill): use the generic local-services/POI symbol.
+      services: ['BANK', 'ATM', 'POST', 'COMM', 'SHOP', 'MALL', 'HTL', 'ML']
     };
     const installed: string[] = [];
     await Promise.all(Object.entries(categories).map(async ([category, codes]) => {
@@ -2897,9 +2898,10 @@ export class OfflineMapRenderer {
         // OsmAnd's mx_*.svg icons use their native CSS-pixel dimensions.
         // A pixelRatio of 2 halves their rendered size in MapLibre, making
         // the symbols appear as tiny white specks inside the POI circles.
-        this.map.addImage(id, image, { pixelRatio: 1 });
-        console.info('[GeoNames][POI icons] Registered icon dimensions.', {
-          category, width: image.naturalWidth, height: image.naturalHeight, pixelRatio: 1
+        this.map.addImage(id, image, { pixelRatio: 4 });
+        console.info('[GeoNames][POI icons] Registered high-resolution icon dimensions.', {
+          category, width: image.naturalWidth, height: image.naturalHeight, pixelRatio: 4,
+          logicalWidth: image.naturalWidth / 4, logicalHeight: image.naturalHeight / 4
         });
         installed.push(...codes.flatMap(code => [code, id]));
       } catch (error) {
