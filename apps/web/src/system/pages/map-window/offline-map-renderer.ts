@@ -2906,7 +2906,7 @@ export class OfflineMapRenderer {
     this.map.addLayer({
       id: 'geonames-poi-osmand-icons', type: 'symbol', source: 'geonames-pois', minzoom: 8,
       layout: {
-        'icon-image': ['match', ['get', 'featureCode'], ...installed, ''] as ExpressionSpecification,
+        'icon-image': ['match', ['get', 'featureCode'], ...installed, ''] as unknown as ExpressionSpecification,
         'icon-size': ['interpolate', ['linear'], ['zoom'], 8, 0.58, 12, 0.78, 16, 0.92],
         'icon-allow-overlap': true,
         'icon-ignore-placement': true
