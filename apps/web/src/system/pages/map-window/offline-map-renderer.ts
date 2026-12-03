@@ -1455,6 +1455,7 @@ export class OfflineMapRenderer {
   private geoNamesPoiRequestId = 0;
   private geoNamesPoiPreviewElement: HTMLDivElement | null = null;
   private geoNamesPoiCustomIcons = new Map<string, { imageId: string; fileName: string }>();
+  private geoNamesPoiDefaultIconFiles: Record<string, string> = {};
   private activeGeoNamesPoiPreviewKey: string | null = null;
   private activeGeoNamesPoiPreviewCoordinates: [number, number] | null = null;
   private photoOpacity = 1;
@@ -2598,17 +2599,21 @@ export class OfflineMapRenderer {
     heading.style.cssText = 'display:block;font-size:13px;margin-bottom:4px';
     preview.appendChild(heading);
     const poiKey = String(properties['sourceId'] ?? '') + ':' + String(properties['id'] ?? '');
-    const currentIconFileName = String(properties['customIconFileName'] ?? '');
+    const customIconFileName = String(properties['customIconFileName'] ?? '');
+    const defaultIconFileName = this.geoNamesPoiDefaultIconFiles[String(properties['featureCode'] ?? '')] ?? '';
+    const currentIconFileName = customIconFileName || defaultIconFileName;
     const iconButton = document.createElement('button');
     iconButton.type = 'button';
     iconButton.textContent = currentIconFileName ? 'Change SVG icon · ' + currentIconFileName : 'Choose SVG icon…';
-    iconButton.title = currentIconFileName ? 'Current custom icon: ' + currentIconFileName : 'Choose an SVG icon for this POI';
+    iconButton.title = currentIconFileName
+      ? (customIconFileName ? 'Current custom icon: ' : 'Current default icon: ') + currentIconFileName
+      : 'Choose an SVG icon for this POI';
     iconButton.style.cssText = 'display:block;margin:0 0 7px;padding:4px 8px;border:1px solid #8b8b8b;border-radius:4px;background:#42464d;color:#fff;font:inherit;cursor:pointer;pointer-events:auto;max-width:300px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap';
     iconButton.addEventListener('click', event => {
       event.preventDefault();
       event.stopPropagation();
       window.dispatchEvent(new CustomEvent('lumascope-geonames-poi-icon-picker', {
-        detail: { poiKey, name: String(properties['name'] ?? ''), featureCode: String(properties['featureCode'] ?? ''), currentIconFileName }
+        detail: { poiKey, name: String(properties['name'] ?? ''), featureCode: String(properties['featureCode'] ?? ''), currentIconFileName, customIconFileName, defaultIconFileName }
       }));
     });
     preview.appendChild(iconButton);
@@ -2976,6 +2981,10 @@ export class OfflineMapRenderer {
     console.info('[GeoNames][POI icons] Registered feature-specific icons.', {
       featureCodeCount: installed.length / 2
     });
+  }
+
+  setGeoNamesPoiDefaultIconFiles(fileNames: Record<string, string>): void {
+    this.geoNamesPoiDefaultIconFiles = { ...fileNames };
   }
 
   async setGeoNamesPoiCustomIcons(icons: Record<string, { fileName: string; dataUrl: string }>): Promise<void> {
