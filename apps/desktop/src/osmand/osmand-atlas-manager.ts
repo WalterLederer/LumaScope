@@ -1565,7 +1565,7 @@ export class OsmAndAtlasManager {
       // These are OsmAnd's generated mx_*.svg aliases (not OSM tag names).
       // Generic point_of_interest is used where the icon set has no dedicated
       // category alias, so every group can still receive a real SVG symbol.
-      food: ['point_of_interest'],
+      food: ['amenity_restaurant', 'amenity_cafe', 'amenity_fast_food', 'point_of_interest'],
       health: ['amenity_hospital', 'clinic', 'amenity_pharmacy', 'amenity_veterinary'],
       education: ['point_of_interest'],
       transport: ['aeroway_airport', 'aeroway_aerodrome', 'aeroway_terminal', 'railway_station'],
@@ -1580,7 +1580,7 @@ export class OsmAndAtlasManager {
         .filter((entry): entry is { directory: string; fileName: string } => !!entry.fileName))[0];
       if (!match) continue;
       const svg = readFileSync(join(match.directory, match.fileName), 'utf8');
-      if (svg.length > 128 * 1024 || !/^\\s*<svg[\\s>]/i.test(svg)) continue;
+      if (svg.length > 128 * 1024 || !/^\s*<svg[\s>]/i.test(svg)) continue;
       result[category] = 'data:image/svg+xml;base64,' + Buffer.from(svg, 'utf8').toString('base64');
     }
     return result;
