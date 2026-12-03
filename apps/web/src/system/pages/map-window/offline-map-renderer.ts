@@ -2860,17 +2860,34 @@ export class OfflineMapRenderer {
     this.geoNamesPoiLoader = loader;
     this.clearGeoNamesPoiPreview();
     this.setGeoNamesPoiOpacity(opacity);
+    // The renderer is created before MapLibre has completed its first style
+    // load. The first opacity application can therefore precede both the
+    // GeoNames source and its layers. Retry after the first fully idle frame.
+    this.map.once('idle', () => {
+      if (this.geoNamesPoiLoader !== loader) return;
+      this.setGeoNamesPoiOpacity(this.geoNamesPoiOpacity);
+      if (this.geoNamesPoiOpacity > 0) void this.refreshGeoNamesPoisInViewport();
+    });
   }
 
   setGeoNamesPoiOpacity(opacity: number): void {
     this.geoNamesPoiOpacity = Math.max(0, Math.min(1, opacity));
-    if (!this.map.getLayer('geonames-poi-points')) return;
+    if (!this.map.getLayer('geonames-poi-points')) {
+      this.map.once('idle', () => {
+        if (this.map.getLayer('geonames-poi-points')) {
+          this.setGeoNamesPoiOpacity(this.geoNamesPoiOpacity);
+        }
+      });
+      return;
+    }
     this.map.setPaintProperty('geonames-poi-points', 'circle-opacity', this.geoNamesPoiOpacity);
     this.map.setPaintProperty('geonames-poi-points', 'circle-stroke-opacity', this.geoNamesPoiOpacity);
     if (this.map.getLayer('geonames-poi-category-icons')) {
       this.map.setPaintProperty('geonames-poi-category-icons', 'text-opacity', this.geoNamesPoiOpacity);
     }
-    this.map.setPaintProperty('geonames-poi-labels', 'text-opacity', this.geoNamesPoiOpacity);
+    if (this.map.getLayer('geonames-poi-labels')) {
+      this.map.setPaintProperty('geonames-poi-labels', 'text-opacity', this.geoNamesPoiOpacity);
+    }
     if (this.geoNamesPoiOpacity === 0) {
       this.clearGeoNamesPoiPreview();
       this.geoNamesPoiRequestId++;
