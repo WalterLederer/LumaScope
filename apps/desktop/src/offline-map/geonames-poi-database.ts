@@ -97,7 +97,7 @@ export const prepareGeoNamesPoiDatabase = async (
     const input = createInterface({ input: createReadStream(sourcePath), crlfDelay: Infinity });
     for await (const line of input) {
       const fields = line.replace(/^\uFEFF/, '').split('\t');
-      if (fields.length < 19 || fields[3] !== 'S') continue;
+      if (fields.length < 19 || fields[6] !== 'S') continue;
       const id = Number(fields[0]);
       const name = fields[1];
       const latitude = Number(fields[4]);
