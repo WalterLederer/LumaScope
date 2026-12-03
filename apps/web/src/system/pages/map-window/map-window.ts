@@ -11,7 +11,7 @@ import { GpxDatabaseImportComponent } from './gpx-database-import.component';
 import { GpxTrackPreviewComponent } from './gpx-track-preview.component';
 import { RendererMemoryPanelComponent } from '../../components/renderer-memory-panel/renderer-memory-panel.component';
 import { GalleryLocations } from '../../../gallery/services/gallery-locations/gallery-locations';
-import { Desktop, formatGpsCoordinates as formatSystemGpsCoordinates, formatOsDateTime, lookupReverseGeocoding, type FixPhotoLocationsProgress, type GpxElevationProfile, type OsmAndHillshadeDatabase } from 'internal-api';
+import { Desktop, formatGpsCoordinates as formatSystemGpsCoordinates, formatOsDateTime, lookupReverseGeocoding, type FixPhotoLocationsProgress, type GeoNamesPoiImportProgress, type GpxElevationProfile, type OsmAndHillshadeDatabase } from 'internal-api';
 import { ThemeService } from '../../services/theme/theme.service';
 import { Configuration } from '../../services/configuration/configuration';
 import { take } from 'rxjs';
@@ -860,6 +860,7 @@ export class MapWindow implements OnInit, OnDestroy {
   protected readonly mapsforgeThemes = signal<import('internal-api').MapsforgeTheme[]>([]);
   protected readonly mapsforgeThemeError = signal('');
   protected readonly resourcePackageScanBusy = signal(false);
+  protected readonly geoNamesImportProgress = signal<GeoNamesPoiImportProgress | null>(null);
   protected readonly offlineFilesCheckBusy = signal(false);
   protected readonly offlineFilesChecked = signal(false);
   protected readonly offlineFilesCheckStatus = signal('');
@@ -5054,6 +5055,8 @@ export class MapWindow implements OnInit, OnDestroy {
       resourcePackageLastFolder: folder.data
     });
     this.resourcePackageScanBusy.set(true);
+    this.geoNamesImportProgress.set(null);
+    let stopGeoNamesProgress: (() => void) | null = null;
     this.offlineFilesChecked.set(false);
     this.offlineFilesCheckStatus.set('');
     this.resourcePackageScanError.set('');
@@ -5062,6 +5065,19 @@ export class MapWindow implements OnInit, OnDestroy {
     this.resourcePackageEntries.set([]);
     this.resourcePackageScanStatus.set('Scanning extracted resource package…');
     try {
+      stopGeoNamesProgress = this.desktop.OfflineMap.onGeoNamesImportProgress(progress => {
+        this.geoNamesImportProgress.set(progress);
+        const phaseText = progress.phase === 'reading'
+          ? 'Importing GeoNames POIs'
+          : progress.phase === 'finalizing'
+            ? 'Finalizing GeoNames database'
+            : progress.phase === 'complete'
+              ? 'GeoNames POI import complete'
+              : 'GeoNames POI import failed';
+        this.resourcePackageScanStatus.set(
+          phaseText + ' · ' + progress.percent + '% · ' + progress.importedPois.toLocaleString() + ' POIs'
+        );
+      });
       const scan = await this.desktop.OfflineMap.scanResourcePackage(folder.data);
       this.resourcePackageEntries.set(scan.resourceEntries ?? []);
       const settings = await this.desktop.ProcessManager.getAppSettings();
@@ -5246,6 +5262,7 @@ export class MapWindow implements OnInit, OnDestroy {
       this.resourcePackageScanStatus.set('Resource package scan failed.');
       this.recordMapError('Resource package scan', message);
     } finally {
+      stopGeoNamesProgress?.();
       this.resourcePackageScanBusy.set(false);
     }
   };
