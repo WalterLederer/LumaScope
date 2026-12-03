@@ -3030,7 +3030,7 @@ export class OfflineMapRenderer {
         await image.decode();
         const imageId = 'geonames-poi-custom-' + encodeURIComponent(poiKey);
         if (this.map.hasImage(imageId)) this.map.removeImage(imageId);
-        this.map.addImage(imageId, image, { pixelRatio: 4 });
+        this.map.addImage(imageId, image, { pixelRatio: 1 });
         next.set(poiKey, { imageId, fileName: icon.fileName });
       } catch {
         // Keep the feature-code default icon if a custom SVG cannot be decoded.
