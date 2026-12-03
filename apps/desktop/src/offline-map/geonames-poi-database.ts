@@ -97,21 +97,6 @@ export const prepareGeoNamesPoiDatabase = async (
   const db = new DatabaseSync(temporaryPath);
   let poiCount = 0;
   let batchCount = 0;
-  const insertPoi = db.prepare('INSERT INTO pois (source_id, geonameid, name, ascii_name, latitude, longitude, feature_code, country_code, admin1_code, admin2_code, population, elevation, timezone, modification_date) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)');
-  const insertSpatial = db.prepare('INSERT INTO poi_rtree (id, min_longitude, max_longitude, min_latitude, max_latitude) VALUES (?, ?, ?, ?, ?)');
-  const insertBatch = (rows: Array<[string, number, string, string, number, number, string, string, string, string, number, number, string, string]>): void => {
-    db.exec('BEGIN IMMEDIATE;');
-    try {
-      for (const row of rows) {
-        const inserted = insertPoi.run(...row);
-        insertSpatial.run(Number(inserted.lastInsertRowid), row[5], row[5], row[4], row[4]);
-      }
-      db.exec('COMMIT;');
-    } catch (error) {
-      try { db.exec('ROLLBACK;'); } catch { /* Preserve the original batch error. */ }
-      throw error;
-    }
-  };
 
   try {
     db.exec('PRAGMA journal_mode = OFF; PRAGMA synchronous = OFF; PRAGMA temp_store = MEMORY;');
@@ -142,6 +127,25 @@ export const prepareGeoNamesPoiDatabase = async (
       CREATE INDEX pois_source_idx ON pois(source_id);
       CREATE VIRTUAL TABLE poi_rtree USING rtree(id, min_longitude, max_longitude, min_latitude, max_latitude);
     `);
+
+    // Prepare statements only after their target tables exist. Preparing these
+    // earlier makes SQLite fail immediately with "no such table: pois".
+    const insertPoi = db.prepare('INSERT INTO pois (source_id, geonameid, name, ascii_name, latitude, longitude, feature_code, country_code, admin1_code, admin2_code, population, elevation, timezone, modification_date) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)');
+    const insertSpatial = db.prepare('INSERT INTO poi_rtree (id, min_longitude, max_longitude, min_latitude, max_latitude) VALUES (?, ?, ?, ?, ?)');
+    const insertBatch = (rows: Array<[string, number, string, string, number, number, string, string, string, string, number, number, string, string]>): void => {
+      db.exec('BEGIN IMMEDIATE;');
+      try {
+        for (const row of rows) {
+          const inserted = insertPoi.run(...row);
+          insertSpatial.run(Number(inserted.lastInsertRowid), row[5], row[5], row[4], row[4]);
+        }
+        db.exec('COMMIT;');
+      } catch (error) {
+        try { db.exec('ROLLBACK;'); } catch { /* Preserve the original batch error. */ }
+        throw error;
+      }
+    };
+
     const insertSource = db.prepare('INSERT INTO poi_sources (source_id, source_name, enabled) VALUES (?, ?, ?)');
     for (const source of previousSources) insertSource.run(...source);
     let batch: Array<[string, number, string, string, number, number, string, string, string, string, number, number, string, string]> = [];
