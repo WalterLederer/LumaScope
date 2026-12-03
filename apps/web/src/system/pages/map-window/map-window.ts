@@ -6510,7 +6510,7 @@ export class MapWindow implements OnInit, OnDestroy {
           const configured = mapWindow['geonamesPoiCustomIcons'];
           this.geoNamesPoiCustomIcons = configured && typeof configured === 'object' && !Array.isArray(configured)
             ? Object.fromEntries(Object.entries(configured).filter(([key, value]) =>
-              typeof key === 'string' && typeof value === 'string' && /^[a-z0-9_-]+\\.svg$/i.test(value)
+              typeof key === 'string' && typeof value === 'string' && /^[a-z0-9_-]+\.svg$/i.test(value)
             )) : {};
           if (this.offlineRenderer !== renderer) return;
           const fileNames = [...new Set(Object.values(this.geoNamesPoiCustomIcons))];
