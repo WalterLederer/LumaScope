@@ -313,6 +313,7 @@ export class ThumbnailComponent implements OnDestroy {
   });
 
   readonly fullSizeConversionLabel = computed(() => {
+    if (this.isSvg()) return '-';
     if (this.cacheStatusLoading()) return 'Checking…';
     const status = this.cacheStatus();
     if (!status) return 'Unknown';
