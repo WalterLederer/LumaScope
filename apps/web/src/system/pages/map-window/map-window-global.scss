@@ -1503,3 +1503,21 @@ app-map-window .location-reverse-geocoding .fix-location-position-table tr.fix-l
   height: 10px;
   accent-color: var(--theme-button-color, #287fc4);
 }
+
+.resource-package-scan-table {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+}
+
+.resource-package-scan-table th {
+  width: 68px;
+}
+
+.resource-package-scan-table th,
+.resource-package-scan-table td {
+  vertical-align: top;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  word-break: normal;
+}
