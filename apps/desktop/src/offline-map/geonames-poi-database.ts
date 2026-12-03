@@ -186,8 +186,16 @@ export const queryGeoNamesPois = (
         AND r.max_latitude >= ? AND r.min_latitude <= ?
       ORDER BY p.population DESC
       LIMIT ?
-    `).all(west, east, south, north, Math.max(1, Math.min(10000, Math.round(limit)))) as GeoNamesPoi[];
-    return rows;
+    `).all(west, east, south, north, Math.max(1, Math.min(10000, Math.round(limit))));
+    return rows.map(row => ({
+      id: Number(row['id']),
+      name: String(row['name'] ?? ''),
+      latitude: Number(row['latitude']),
+      longitude: Number(row['longitude']),
+      featureCode: String(row['featureCode'] ?? ''),
+      countryCode: String(row['countryCode'] ?? ''),
+      population: Number(row['population'] ?? 0)
+    }));
   } finally {
     try { db?.close(); } catch { /* Ignore a read-only close failure. */ }
   }
