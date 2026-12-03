@@ -3,6 +3,14 @@ import { join, resolve } from 'node:path';
 import { createInterface } from 'node:readline';
 import { DatabaseSync } from 'node:sqlite';
 
+export interface GeoNamesPoiImportProgress {
+  phase: 'reading' | 'finalizing' | 'complete';
+  processedBytes: number;
+  totalBytes: number;
+  importedPois: number;
+  percent: number;
+}
+
 export interface GeoNamesPoiDatabaseStatus {
   databasePath: string;
   sourcePath: string | null;
@@ -77,7 +85,8 @@ const readPoiSourceSettings = (databasePath: string): Array<[string, string, num
 
 export const prepareGeoNamesPoiDatabase = async (
   sourcePath: string | null,
-  databaseDirectory: string
+  databaseDirectory: string,
+  onProgress?: (progress: GeoNamesPoiImportProgress) => void
 ): Promise<GeoNamesPoiDatabaseStatus> => {
   const databasePath = join(databaseDirectory, 'geonames-poi.sqlite');
   if (!sourcePath || !existsSync(sourcePath)) return readStatus(databasePath, null, null, null);
@@ -149,7 +158,9 @@ export const prepareGeoNamesPoiDatabase = async (
     const insertSource = db.prepare('INSERT INTO poi_sources (source_id, source_name, enabled) VALUES (?, ?, ?)');
     for (const source of previousSources) insertSource.run(...source);
     let batch: Array<[string, number, string, string, number, number, string, string, string, string, number, number, string, string]> = [];
-    const input = createInterface({ input: createReadStream(sourcePath), crlfDelay: Infinity });
+    const sourceStream = createReadStream(sourcePath);
+    const input = createInterface({ input: sourceStream, crlfDelay: Infinity });
+    onProgress?.({ phase: 'reading', processedBytes: 0, totalBytes: sourceSize, importedPois: 0, percent: 0 });
     for await (const line of input) {
       const fields = line.replace(/^\uFEFF/, '').split('\t');
       if (fields.length < 19 || fields[6] !== 'S') continue;
@@ -166,6 +177,14 @@ export const prepareGeoNamesPoiDatabase = async (
         poiCount += batch.length;
         batchCount++;
         batch = [];
+        const processedBytes = Math.min(sourceSize, sourceStream.bytesRead);
+        onProgress?.({
+          phase: 'reading',
+          processedBytes,
+          totalBytes: sourceSize,
+          importedPois: poiCount,
+          percent: Math.min(99, Math.floor(processedBytes / sourceSize * 100))
+        });
         await new Promise<void>(resolveYield => setImmediate(resolveYield));
       }
     }
@@ -173,6 +192,7 @@ export const prepareGeoNamesPoiDatabase = async (
       insertBatch(batch);
       poiCount += batch.length;
     }
+    onProgress?.({ phase: 'finalizing', processedBytes: sourceSize, totalBytes: sourceSize, importedPois: poiCount, percent: 99 });
     const sourceAfterImport = statSync(sourcePath);
     if (sourceAfterImport.mtimeMs !== sourceModified || sourceAfterImport.size !== sourceSize) {
       throw new Error('GeoNames source changed while the database was being prepared. Scan the resource package again.');
@@ -201,6 +221,7 @@ export const prepareGeoNamesPoiDatabase = async (
       if (existsSync(backupPath) && !existsSync(databasePath)) renameSync(backupPath, databasePath);
       throw error;
     }
+    onProgress?.({ phase: 'complete', processedBytes: sourceSize, totalBytes: sourceSize, importedPois: poiCount, percent: 100 });
     return { ...readStatus(databasePath, sourcePath, sourceModified, sourceSize), state: 'updated' };
   } catch (error) {
     try { db.close(); } catch { /* Preserve the import error. */ }
