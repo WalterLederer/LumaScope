@@ -932,6 +932,7 @@ export class MapWindow implements OnInit, OnDestroy {
   protected readonly gpxColor = signal('#ff0000');
   protected readonly gpxOpacity = signal(100);
   protected readonly markerOpacity = signal(this.readNumber('markerOpacity', 100, 0, 100));
+  protected readonly geoNamesPoiOpacity = signal(this.readNumber('geoNamesPoiOpacity', 100, 0, 100));
   protected readonly markersVisible = signal(this.readSetting('markersVisible', 'true') === 'true');
   protected readonly locationOpacity = signal(this.readNumber('locationOpacity', 100, 0, 100));
   protected readonly locationVisible = signal(this.readSetting('locationVisible', 'true') === 'true');
@@ -1956,6 +1957,8 @@ export class MapWindow implements OnInit, OnDestroy {
         }
       }
       const saved = settings['mapWindow'] as Record<string, unknown> | undefined;
+      const savedGeoNamesPoiOpacity = Number(saved?.['geoNamesPoiOpacity']);
+      if (Number.isFinite(savedGeoNamesPoiOpacity) && savedGeoNamesPoiOpacity >= 0 && savedGeoNamesPoiOpacity <= 100) this.geoNamesPoiOpacity.set(Math.round(savedGeoNamesPoiOpacity));
       const savedMbtilesLabels = saved?.['mbtilesLabelsVisibleBySource'];
       if (savedMbtilesLabels && typeof savedMbtilesLabels === 'object' && !Array.isArray(savedMbtilesLabels)) {
         this.mbtilesLabelsVisibleBySource.set(Object.fromEntries(Object.entries(savedMbtilesLabels).filter((entry): entry is [MapSourceId, boolean] =>
@@ -3605,6 +3608,7 @@ export class MapWindow implements OnInit, OnDestroy {
       status.vectorLayers ?? []
     );
     this.offlineRenderer = renderer;
+    this.applyGeoNamesPoiSettings(renderer);
     console.info('[OsmAnd Atlas][timing] MapLibre renderer created; waiting for ready', { generation });
     window.dispatchEvent(new CustomEvent('lumascope-osmand-tile-visuals', { detail: { enabled: this.renderVisualsEnabled() } }));
     try {
@@ -3721,6 +3725,7 @@ export class MapWindow implements OnInit, OnDestroy {
       'lumascope', '', 2, 22, undefined, 'shortbread', [], this.mapSource() === 'osmand-atlas-large' ? createOsmAndAtlasLargeMapStyle() : createOsmAndAtlasMapStyle()
     );
     this.offlineRenderer = renderer;
+    this.applyGeoNamesPoiSettings(renderer);
     window.dispatchEvent(new CustomEvent('lumascope-osmand-tile-visuals', { detail: { enabled: this.renderVisualsEnabled() } }));
     try {
       await renderer.ready;
@@ -3865,6 +3870,7 @@ export class MapWindow implements OnInit, OnDestroy {
         'lumascope', '', 0, 22, undefined, 'shortbread', [], createMapsforgeMapStyle(this.mapSource() === 'mapsforge-large' ? 1024 : 256)
       );
       this.offlineRenderer = renderer;
+    this.applyGeoNamesPoiSettings(renderer);
       window.dispatchEvent(new CustomEvent('lumascope-osmand-tile-visuals', { detail: { enabled: this.renderVisualsEnabled() } }));
       try {
         await renderer.ready;
@@ -3986,6 +3992,7 @@ export class MapWindow implements OnInit, OnDestroy {
         'lumascope', '', 0, 22, undefined, 'shortbread', [], createGarminImgMapStyle(this.mapSource() === 'garmin-img-large' ? 1024 : 256)
       );
       this.offlineRenderer = renderer;
+    this.applyGeoNamesPoiSettings(renderer);
       window.dispatchEvent(new CustomEvent('lumascope-osmand-tile-visuals', { detail: { enabled: this.renderVisualsEnabled() } }));
       try {
         await renderer.ready;
@@ -4108,6 +4115,7 @@ export class MapWindow implements OnInit, OnDestroy {
       'lumascope', '', 2, 19, undefined, 'shortbread', [], createOsmAndMapStyle()
     );
     this.offlineRenderer = renderer;
+    this.applyGeoNamesPoiSettings(renderer);
     window.dispatchEvent(new CustomEvent('lumascope-osmand-tile-visuals', { detail: { enabled: this.renderVisualsEnabled() } }));
     try {
       const rendererReadyStartedAt = Date.now();
@@ -4270,6 +4278,7 @@ export class MapWindow implements OnInit, OnDestroy {
       createOnlineMapStyle(style.url, style.attribution, style.maxNativeZoom ?? style.maxZoom)
     );
     this.offlineRenderer = renderer;
+    this.applyGeoNamesPoiSettings(renderer);
     try {
       await renderer.ready;
     } catch (error) {
@@ -6393,6 +6402,23 @@ export class MapWindow implements OnInit, OnDestroy {
   protected readonly adjustZoom = (direction: -1 | 1): void => {
     this.changeZoom((this.offlineRenderer?.map.getZoom() ?? this.zoomLevel()) + direction);
   };
+  protected readonly changeGeoNamesPoiOpacity = (value: string | number): void => {
+    const opacity = Number(value);
+    if (!Number.isFinite(opacity)) return;
+    const next = Math.max(0, Math.min(100, Math.round(opacity)));
+    this.geoNamesPoiOpacity.set(next);
+    this.persistLocationUiState({ geoNamesPoiOpacity: next });
+    this.offlineRenderer?.setGeoNamesPoiOpacity(next / 100);
+  };
+
+  private applyGeoNamesPoiSettings(renderer = this.offlineRenderer): void {
+    if (!renderer) return;
+    renderer.setGeoNamesPoiLoader(
+      this.desktop ? (bounds, limit) => this.desktop!.OfflineMap.getGeoNamesPois(bounds, limit) : null,
+      this.geoNamesPoiOpacity() / 100
+    );
+  }
+
   protected readonly changeMarkerOpacity = (value: string | number): void => {
     const opacity = Number(value); if (!Number.isFinite(opacity)) return;
     const next = Math.max(0, Math.min(100, Math.round(opacity)));
