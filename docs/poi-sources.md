@@ -22,7 +22,7 @@ ResourcePackage/POI/geonames/allCountries.txt
 
 The optional `allCountries.zip` archive may remain beside the text file. LumaScope currently imports the extracted tab-separated `allCountries.txt`; it does not extract the ZIP automatically.
 
-The first importer includes GeoNames feature class `S` (populated places). The GeoNames source is stored with source ID `geonames`. The source file path, modification time and size are recorded. When the source file changes, the database is rebuilt in a temporary file before it replaces the previous database.
+The first importer includes GeoNames feature class `S` (spots, buildings and farms). The GeoNames source is stored with source ID `geonames`. The source file path, modification time and size are recorded. When the source file changes, the database is rebuilt in a temporary file before it replaces the previous database.
 
 The GeoNames source appears as its own row in **Location → Offline**. Use that row Active checkbox to enable or disable GeoNames independently. The **GeoNames POIs** slider in **View** controls the overlay opacity; setting it to zero hides the rendered overlay. The slider and the source activation checkbox have separate purposes.
 
