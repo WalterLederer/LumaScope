@@ -1930,15 +1930,52 @@ export class OfflineMapRenderer {
       paint: { 'circle-radius': 6, 'circle-color': '#2688e8', 'circle-stroke-color': '#ffffff', 'circle-stroke-width': 2, 'circle-opacity': 1 }
     });
     this.map.addSource('geonames-pois', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
+    const poiCategoryColor = [
+      'match', ['get', 'featureCode'],
+      ['REST', 'FODP', 'CAFÉ'], '#c46b32',
+      ['HSP', 'HSPC', 'CLIN', 'PHRM', 'HTHS'], '#d34b55',
+      ['SCH', 'UNIV', 'COLG', 'LIBR'], '#3979b9',
+      ['AIRP', 'RSTN', 'BUSTN', 'MTRO', 'PORT', 'RDCR'], '#64748b',
+      ['MUSE', 'MNMT', 'THEA', 'OPRA', 'ARTG', 'CH'], '#8b5bb5',
+      ['PARK', 'GDN', 'ZOO', 'GOLF', 'STDM', 'PLYG', 'BRCH'], '#3d9563',
+      ['BANK', 'ATM', 'POST', 'COMM', 'SHOP', 'MALL', 'HTL'], '#b18a32',
+      '#8a8175'
+    ] as unknown as string;
+    const poiCategorySymbol = [
+      'match', ['get', 'featureCode'],
+      ['REST', 'FODP', 'CAFÉ'], 'F',
+      ['HSP', 'HSPC', 'CLIN', 'PHRM', 'HTHS'], '+',
+      ['SCH', 'UNIV', 'COLG', 'LIBR'], 'E',
+      ['AIRP', 'RSTN', 'BUSTN', 'MTRO', 'PORT', 'RDCR'], 'T',
+      ['MUSE', 'MNMT', 'THEA', 'OPRA', 'ARTG', 'CH'], 'C',
+      ['PARK', 'GDN', 'ZOO', 'GOLF', 'STDM', 'PLYG', 'BRCH'], 'N',
+      ['BANK', 'ATM', 'POST', 'COMM', 'SHOP', 'MALL', 'HTL'], 'B',
+      '•'
+    ] as unknown as string;
     this.map.addLayer({
       id: 'geonames-poi-points', type: 'circle', source: 'geonames-pois',
       paint: {
-        'circle-radius': ['interpolate', ['linear'], ['zoom'], 4, 2.5, 10, 4, 15, 5],
-        'circle-color': '#d58a24',
+        'circle-radius': ['interpolate', ['linear'], ['zoom'], 4, 2.5, 10, 4.5, 15, 6],
+        'circle-color': poiCategoryColor,
         'circle-stroke-color': '#ffffff',
         'circle-stroke-width': 1,
         'circle-opacity': this.geoNamesPoiOpacity,
         'circle-stroke-opacity': this.geoNamesPoiOpacity
+      }
+    });
+    this.map.addLayer({
+      id: 'geonames-poi-category-icons', type: 'symbol', source: 'geonames-pois',
+      minzoom: 8,
+      layout: {
+        'text-field': poiCategorySymbol,
+        'text-font': ['Open Sans Regular'],
+        'text-size': ['interpolate', ['linear'], ['zoom'], 8, 7, 12, 9, 16, 11],
+        'text-allow-overlap': true,
+        'text-ignore-placement': true
+      },
+      paint: {
+        'text-color': '#ffffff',
+        'text-opacity': this.geoNamesPoiOpacity
       }
     });
     this.map.addLayer({
@@ -2830,6 +2867,9 @@ export class OfflineMapRenderer {
     if (!this.map.getLayer('geonames-poi-points')) return;
     this.map.setPaintProperty('geonames-poi-points', 'circle-opacity', this.geoNamesPoiOpacity);
     this.map.setPaintProperty('geonames-poi-points', 'circle-stroke-opacity', this.geoNamesPoiOpacity);
+    if (this.map.getLayer('geonames-poi-category-icons')) {
+      this.map.setPaintProperty('geonames-poi-category-icons', 'text-opacity', this.geoNamesPoiOpacity);
+    }
     this.map.setPaintProperty('geonames-poi-labels', 'text-opacity', this.geoNamesPoiOpacity);
     if (this.geoNamesPoiOpacity === 0) {
       this.clearGeoNamesPoiPreview();
