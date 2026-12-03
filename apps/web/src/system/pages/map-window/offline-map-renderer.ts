@@ -2228,9 +2228,11 @@ export class OfflineMapRenderer {
     // A DOM preview inside that overlay has a deterministic stacking order.
     this.map.on('mousemove', event => {
       const point = event.point;
+      const poiHitLayers = ['geonames-poi-points', 'geonames-poi-labels'];
+      if (this.map.getLayer('geonames-poi-osmand-icons')) poiHitLayers.push('geonames-poi-osmand-icons');
       const poiFeatures = this.map.queryRenderedFeatures(
         [[point.x - 10, point.y - 10], [point.x + 10, point.y + 10]],
-        { layers: ['geonames-poi-points', 'geonames-poi-labels', 'geonames-poi-osmand-icons'] }
+        { layers: poiHitLayers }
       );
       const poiFeature = poiFeatures[0];
       const poiProperties = poiFeature?.properties;
