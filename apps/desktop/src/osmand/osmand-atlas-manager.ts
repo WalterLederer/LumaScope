@@ -1599,15 +1599,31 @@ export class OsmAndAtlasManager {
         console.warn('[GeoNames][POI icons] No matching OsmAnd SVG found.', { category, candidates });
         continue;
       }
-      const svg = readFileSync(join(match.directory, match.fileName), 'utf8');
-      if (svg.length > 128 * 1024 || !/<svg[\s>]/i.test(svg)) {
+      let svg = readFileSync(join(match.directory, match.fileName), 'utf8');
+      if (svg.length > 128 * 1024 || !/<svg[\\s>]/i.test(svg)) {
         console.warn('[GeoNames][POI icons] Matching file is not a supported SVG.', {
           category, path: join(match.directory, match.fileName), bytes: svg.length
         });
         continue;
       }
+      // MapLibre rasterizes an SVG at the dimensions declared on its root
+      // element. OsmAnd symbols commonly declare only 8–16 px, which becomes
+      // blurry when enlarged. Rasterize the same viewBox at 4x and declare
+      // pixelRatio=4 in MapLibre to preserve its logical dimensions.
+      const viewBox = svg.match(/\\bviewBox\\s*=\\s*["']\\s*[-+]?\\d*\\.?\\d+[\\s,]+[-+]?\\d*\\.?\\d+[\\s,]+(\\d*\\.?\\d+)[\\s,]+(\\d*\\.?\\d+)\\s*["']/i);
+      if (viewBox) {
+        const width = Number(viewBox[1]);
+        const height = Number(viewBox[2]);
+        if (width > 0 && height > 0 && width <= 512 && height <= 512) {
+          svg = svg.replace(/<svg\\b[^>]*>/i, root => '<svg width="' + (width * 4) + '" height="' + (height * 4) + '"'
+            + root.slice(4).replace(/\\s+(?:width|height)\\s*=\\s*(?:"[^"]*"|'[^']*')/gi, ''));
+        }
+      }
       result[category] = 'data:image/svg+xml;base64,' + Buffer.from(svg, 'utf8').toString('base64');
-      console.info('[GeoNames][POI icons] Loaded icon.', { category, fileName: match.fileName });
+      console.info('[GeoNames][POI icons] Loaded high-resolution SVG.', {
+        category, fileName: match.fileName,
+        viewBox: viewBox ? [Number(viewBox[1]), Number(viewBox[2])] : null, rasterScale: 4
+      });
     }
     console.info('[GeoNames][POI icons] Icon loading completed.', { categories: Object.keys(result) });
     return result;
