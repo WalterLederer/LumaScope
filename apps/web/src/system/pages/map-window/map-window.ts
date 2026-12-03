@@ -133,14 +133,14 @@ export class MapWindow implements OnInit, OnDestroy {
   protected readonly poiIconPickerTotal = signal(0);
   protected readonly poiIconPickerLoading = signal(false);
   private readonly onGeoNamesPoiIconPicker = (event: Event): void => {
-    const detail = (event as CustomEvent<{ poiKey?: string; name?: string; featureCode?: string }>).detail;
+    const detail = (event as CustomEvent<{ poiKey?: string; name?: string; featureCode?: string; currentIconFileName?: string }>).detail;
     if (!detail?.poiKey) return;
     this.poiIconPickerPoi.set({
       key: detail.poiKey,
       name: detail.name ?? '',
       featureCode: detail.featureCode ?? ''
     });
-    const currentFileName = this.geoNamesPoiCustomIcons[detail.poiKey] ?? '';
+    const currentFileName = this.geoNamesPoiCustomIcons[detail.poiKey] ?? detail.currentIconFileName ?? '';
     this.poiIconPickerSelected.set(currentFileName);
     this.poiIconPickerCurrent.set(null);
     this.poiIconPickerSearch.set('');
