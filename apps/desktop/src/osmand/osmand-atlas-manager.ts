@@ -451,6 +451,14 @@ class OsmAndAtlasWorker {
           return { pixels: Buffer.alloc(tileByteLength(outputSize)), geometryMessages: [] };
         }
         const isTimeout = /timed?\s*out|timeout|did not settle/i.test(message);
+        if (error instanceof Error && error.name === 'AtlasRenderNotSettledError') {
+          console.warn('[Atlas] native renderer did not settle; keeping helper process alive for the next request', {
+            helperPid: this.child?.pid ?? null,
+            attempt: attempt + 1,
+            message
+          });
+          throw error;
+        }
         if (!isTimeout || attempt >= maxRetries || this.retired) {
           await this.shutdown(isTimeout ? 'timeout-retries-exhausted' : 'render-failure');
           throw error;
@@ -624,8 +632,13 @@ class OsmAndAtlasWorker {
       const requestDetails = 'OsmAnd Atlas ' + statusDescription + ' (status ' + status
         + ', request ' + requestId + ', frame ' + width + 'x' + height
         + ', payload ' + payloadSize + ' bytes, elapsed ' + elapsedMs + ' ms).';
-      throw new Error(details ? requestDetails + ' ' + details
+      const error = new Error(details ? requestDetails + ' ' + details
         : requestDetails + ' The native helper did not provide an error message; check the helper diagnostics.');
+      // The helper has already completed this request and sent a valid error
+      // response. A not-settled renderer is not a dead process: keep its OBF
+      // readers and OpenGL context alive instead of restarting it in a loop.
+      if (/did not settle within/i.test(responseMessage)) error.name = 'AtlasRenderNotSettledError';
+      throw error;
     }
     if (width !== outputSize || height !== outputSize || stride !== outputSize * 4
       || pixelFormat !== 1 || payloadSize !== tileByteLength(outputSize)) {
