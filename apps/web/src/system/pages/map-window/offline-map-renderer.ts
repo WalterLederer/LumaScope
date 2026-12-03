@@ -2823,7 +2823,6 @@ export class OfflineMapRenderer {
     this.geoNamesPoiLoader = loader;
     this.clearGeoNamesPoiPreview();
     this.setGeoNamesPoiOpacity(opacity);
-    void this.refreshGeoNamesPoisInViewport();
   }
 
   setGeoNamesPoiOpacity(opacity: number): void {
