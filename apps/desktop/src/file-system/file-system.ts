@@ -441,8 +441,8 @@ export class FileSystem {
 
       const enumerationDurationMs = performance.now() - enumerationStartedAt;
       const metadataStartedAt = performance.now();
-      // Native directory entries already contain file size and timestamps.
-      // Only entries from the Node.js fallback need an individual stat call.
+      // Read file metadata asynchronously in bounded batches so large folders
+      // do not monopolize the Electron main process.
       const files: FileInfo[] = [];
       for (let offset = 0; offset < fileEntries.length; offset += 256) {
         const batch = await Promise.all(fileEntries.slice(offset, offset + 256).map(async (file): Promise<FileInfo | null> => {
