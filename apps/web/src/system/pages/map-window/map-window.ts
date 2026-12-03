@@ -6514,18 +6514,29 @@ export class MapWindow implements OnInit, OnDestroy {
         .then(async settings => {
           const mapWindow = settings['mapWindow'] && typeof settings['mapWindow'] === 'object'
             ? settings['mapWindow'] as Record<string, unknown> : {};
-          const configured = mapWindow['geonamesPoiCustomIcons'];
-          this.geoNamesPoiCustomIcons = configured && typeof configured === 'object' && !Array.isArray(configured)
-            ? Object.fromEntries(Object.entries(configured).filter(([key, value]) =>
-              typeof key === 'string' && typeof value === 'string' && /^[a-z0-9_.-]+\.svg$/i.test(value)
-            )) : {};
+          const configured = mapWindow['geonamesPoiFeatureStyles'];
+          const styles = configured && typeof configured === 'object' && !Array.isArray(configured)
+            ? configured as Record<string, unknown> : {};
+          this.geoNamesPoiCustomIcons = Object.fromEntries(Object.entries(styles).flatMap(([code, value]) => {
+            const style = value && typeof value === 'object' ? value as Record<string, unknown> : {};
+            return /^[A-Z0-9]{2,8}$/.test(code) && typeof style['icon'] === 'string' && /^[a-z0-9_.-]+\.svg$/i.test(style['icon'])
+              ? [[code, style['icon'] as string]] : [];
+          }));
+          this.geoNamesPoiFeatureColors = Object.fromEntries(Object.entries(styles).flatMap(([code, value]) => {
+            const style = value && typeof value === 'object' ? value as Record<string, unknown> : {};
+            return /^[A-Z0-9]{2,8}$/.test(code) && typeof style['color'] === 'string' && /^#[0-9a-f]{6}$/i.test(style['color'])
+              ? [[code, style['color'] as string]] : [];
+          }));
           if (this.offlineRenderer !== renderer) return;
           const fileNames = [...new Set(Object.values(this.geoNamesPoiCustomIcons))];
           const data = fileNames.length ? await this.desktop!.OsmAndAtlas.getGeoNamesPoiIconData(fileNames) : {};
-          const icons = Object.fromEntries(Object.entries(this.geoNamesPoiCustomIcons).flatMap(([key, fileName]) =>
-            data[fileName] ? [[key, { fileName, dataUrl: data[fileName] }]] : []
+          const icons = Object.fromEntries(Object.entries(this.geoNamesPoiCustomIcons).flatMap(([code, fileName]) =>
+            data[fileName] ? [[code, { fileName, dataUrl: data[fileName] }]] : []
           ));
-          if (this.offlineRenderer === renderer) await renderer.setGeoNamesPoiCustomIcons(icons);
+          if (this.offlineRenderer === renderer) {
+            await renderer.setGeoNamesPoiCustomIcons(icons);
+            renderer.setGeoNamesPoiFeatureColors(this.geoNamesPoiFeatureColors);
+          }
         })
         .catch(error => console.warn('[GeoNames] Could not restore custom POI icons:', error));
     }
