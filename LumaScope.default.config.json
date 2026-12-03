@@ -85,7 +85,7 @@
         "color": "#c46b32"
       },
       "GHSE": {
-        "icon": "mx_accommodation_bed_and_breakfast.svg",
+        "icon": "mx_tourism_guest_house.svg",
         "color": "#b18a32"
       },
       "PS": {
@@ -97,7 +97,7 @@
         "color": "#64748b"
       },
       "FRM": {
-        "icon": "mx_farm.svg",
+        "icon": "mx_place_farm.svg",
         "color": "#3d9563"
       },
       "PRK": {
@@ -109,7 +109,7 @@
         "color": "#d34b55"
       },
       "HSPC": {
-        "icon": "mx_amenity_clinic.svg",
+        "icon": "mx_clinic.svg",
         "color": "#d34b55"
       },
       "SCH": {
@@ -153,7 +153,7 @@
         "color": "#8b5bb5"
       },
       "MNMT": {
-        "icon": "mx_historic_monument.svg",
+        "icon": "mx_monument.svg",
         "color": "#8b5bb5"
       },
       "CH": {
@@ -165,7 +165,7 @@
         "color": "#3d9563"
       },
       "GDN": {
-        "icon": "mx_leisure_garden.svg",
+        "icon": "mx_garden.svg",
         "color": "#3d9563"
       },
       "MLWND": {
