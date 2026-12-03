@@ -785,6 +785,7 @@ export interface DesktopOsmAndAtlas {
   readonly setHillshadeDatabaseEnabled: (id: string, enabled: boolean) => Promise<OsmAndHillshadeDatabase[]>;
   readonly removeHillshadeDatabase: (id: string) => Promise<OsmAndHillshadeDatabase[]>;
   readonly renderHillshadeTile: (databasePath: string, z: number, x: number, y: number, scale?: number) => Promise<Uint8Array>;
+  readonly getGeoNamesPoiIcons: () => Promise<Record<string, string>>;
   readonly getRuntimeStatus: () => Promise<OsmAndAtlasRuntimeStatus>;
   readonly getRenderingStyles: () => Promise<OsmAndRenderingStyle[]>;
   readonly setRenderingStyle: (fileName: string) => Promise<OsmAndAtlasRuntimeStatus>;
