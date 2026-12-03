@@ -509,7 +509,8 @@ export interface OfflineMapCatalogueFile { fileName:string; fileType:'obf'|'mbti
 export interface OfflineMapUpdateCheckResult { maps:OfflineMapStatus[]; checkedAt:string; filesFound:number; matchedMaps:number; unmatchedMaps:number; catalogueFiles:OfflineMapCatalogueFile[]; sourceErrors:string[]; }
 export interface ResourcePackageEntry { type:'valhalla'|'osmand-resources'|'mapsforge-theme'|'poi-source'; fileName:string; path:string; sourcePath:string; fileSize:number; sourceId?:string; enabled?:boolean; poiCount?:number; }
 export interface GeoNamesPoiImportProgress {
-  phase: 'reading' | 'finalizing' | 'complete';
+  phase: 'reading' | 'finalizing' | 'complete' | 'error';
+  error?: string;
   processedBytes: number;
   totalBytes: number;
   importedPois: number;
