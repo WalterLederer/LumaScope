@@ -1485,3 +1485,25 @@ app-map-window .location-reverse-geocoding .fix-location-position-table tr.fix-l
   grid-column: 1 / -1;
   grid-row: 3;
 }
+
+.geonames-import-progress {
+  display: grid;
+  gap: 5px;
+  margin: 6px 0;
+  padding: 8px 10px;
+}
+.geonames-import-progress-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.geonames-import-progress progress {
+  display: block;
+  width: 100%;
+  height: 10px;
+  accent-color: var(--theme-button-color, #287fc4);
+}
