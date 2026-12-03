@@ -387,6 +387,85 @@
         "OsmAndRegex": ".*\\.obf$",
         "mapsForgeRegex": ".*\\.map$"
       }
+    },
+    "geonamesPoiIcons": {
+      "REST": [
+        "amenity_restaurant"
+      ],
+      "GHSE": [
+        "accommodation_bed_and_breakfast",
+        "tourism_guest_house"
+      ],
+      "PS": [
+        "power_tower"
+      ],
+      "PSH": [
+        "power_tower"
+      ],
+      "FRM": [
+        "farm",
+        "landuse_farm"
+      ],
+      "PRK": [
+        "park"
+      ],
+      "HSP": [
+        "amenity_hospital"
+      ],
+      "HSPC": [
+        "amenity_clinic",
+        "clinic"
+      ],
+      "SCH": [
+        "amenity_school"
+      ],
+      "UNIV": [
+        "amenity_university"
+      ],
+      "LIBR": [
+        "amenity_library"
+      ],
+      "AIRP": [
+        "aeroway_airport"
+      ],
+      "RSTN": [
+        "railway_station"
+      ],
+      "RSTP": [
+        "railway_platform",
+        "railway_station_small"
+      ],
+      "MTRO": [
+        "railway_station_subway_map",
+        "railway_station_subway_small"
+      ],
+      "BUSTN": [
+        "amenity_bus_station"
+      ],
+      "HTL": [
+        "tourism_hotel"
+      ],
+      "MUS": [
+        "tourism_museum"
+      ],
+      "MNMT": [
+        "historic_monument"
+      ],
+      "CH": [
+        "amenity_place_of_worship"
+      ],
+      "ZOO": [
+        "tourism_zoo"
+      ],
+      "GDN": [
+        "leisure_garden"
+      ],
+      "MLWND": [
+        "man_made_windmill"
+      ],
+      "MLSW": [
+        "craft_sawmill"
+      ]
     }
   }
 }
