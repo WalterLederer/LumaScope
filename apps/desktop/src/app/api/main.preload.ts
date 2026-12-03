@@ -252,6 +252,7 @@ const api: Desktop = {
     setHillshadeDatabaseEnabled: (id: string, enabled: boolean) => ipcRenderer.invoke('OsmAndAtlas.setHillshadeDatabaseEnabled', id, enabled),
     removeHillshadeDatabase: (id: string) => ipcRenderer.invoke('OsmAndAtlas.removeHillshadeDatabase', id),
     renderHillshadeTile: (databasePath: string, z: number, x: number, y: number, scale = 0) => ipcRenderer.invoke('OsmAndAtlas.renderHillshadeTile', databasePath, z, x, y, scale),
+    getGeoNamesPoiIcons: () => ipcRenderer.invoke('OsmAndAtlas.getGeoNamesPoiIcons') as Promise<Record<string, string>>,
     getRuntimeStatus: () => ipcRenderer.invoke('OsmAndAtlas.getRuntimeStatus'),
     getRenderingStyles: () => ipcRenderer.invoke('OsmAndAtlas.getRenderingStyles'),
     setRenderingStyle: (fileName: string) => ipcRenderer.invoke('OsmAndAtlas.setRenderingStyle', fileName),
