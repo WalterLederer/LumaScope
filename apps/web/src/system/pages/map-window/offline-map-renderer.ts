@@ -2988,6 +2988,10 @@ export class OfflineMapRenderer {
   }
 
   async setGeoNamesPoiCustomIcons(icons: Record<string, { fileName: string; dataUrl: string }>): Promise<void> {
+    if (!this.map.isStyleLoaded() || !this.map.getSource('geonames-pois')) {
+      this.map.once('idle', () => { void this.setGeoNamesPoiCustomIcons(icons); });
+      return;
+    }
     for (const { imageId } of this.geoNamesPoiCustomIcons.values()) {
       if (this.map.hasImage(imageId)) this.map.removeImage(imageId);
     }
