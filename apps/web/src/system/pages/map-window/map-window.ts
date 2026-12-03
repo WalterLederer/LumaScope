@@ -932,7 +932,7 @@ export class MapWindow implements OnInit, OnDestroy {
   protected readonly gpxColor = signal('#ff0000');
   protected readonly gpxOpacity = signal(100);
   protected readonly markerOpacity = signal(this.readNumber('markerOpacity', 100, 0, 100));
-  protected readonly geoNamesPoiOpacity = signal(this.readNumber('geoNamesPoiOpacity', 100, 0, 100));
+  protected readonly geoNamesPoiOpacity = signal(100);
   protected readonly markersVisible = signal(this.readSetting('markersVisible', 'true') === 'true');
   protected readonly locationOpacity = signal(this.readNumber('locationOpacity', 100, 0, 100));
   protected readonly locationVisible = signal(this.readSetting('locationVisible', 'true') === 'true');
