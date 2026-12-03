@@ -271,19 +271,39 @@ export const queryGeoNamesPois = (
   let db: DatabaseSync | null = null;
   try {
     db = new DatabaseSync(databasePath, { readOnly: true });
+    const boundedLimit = Math.max(1, Math.min(10000, Math.round(limit)));
+    // A single global LIMIT biases dense viewports toward the first RTree
+    // region returned by SQLite. Divide the viewport into a regular grid and
+    // take the same maximum number of high-value POIs from every cell.
+    const gridColumns = 12;
+    const gridRows = 8;
+    const perCellLimit = Math.max(1, Math.ceil(boundedLimit / (gridColumns * gridRows)));
     const rows = db.prepare(`
-      SELECT p.source_id AS sourceId, p.geonameid AS id, p.name, p.ascii_name AS asciiName, p.latitude, p.longitude,
-             'S' AS featureClass, p.feature_code AS featureCode, p.country_code AS countryCode,
-             p.admin1_code AS admin1Code, p.admin2_code AS admin2Code, p.population AS population,
-             p.elevation AS elevation, p.timezone AS timezone, p.modification_date AS modificationDate
-      FROM poi_rtree r
-      JOIN pois p ON p.poi_id = r.id
-      JOIN poi_sources s ON s.source_id = p.source_id AND s.enabled = 1
-      WHERE r.max_longitude >= ? AND r.min_longitude <= ?
-        AND r.max_latitude >= ? AND r.min_latitude <= ?
-      ORDER BY p.population DESC
+      WITH candidates AS (
+        SELECT p.source_id AS sourceId, p.geonameid AS id, p.name, p.ascii_name AS asciiName,
+               p.latitude, p.longitude, 'S' AS featureClass, p.feature_code AS featureCode,
+               p.country_code AS countryCode, p.admin1_code AS admin1Code, p.admin2_code AS admin2Code,
+               p.population AS population, p.elevation AS elevation, p.timezone AS timezone,
+               p.modification_date AS modificationDate,
+               MIN(${gridColumns - 1}, MAX(0, CAST((p.longitude - ?) / MAX(?, 0.000001) * ${gridColumns} AS INTEGER))) AS cellX,
+               MIN(${gridRows - 1}, MAX(0, CAST((p.latitude - ?) / MAX(?, 0.000001) * ${gridRows} AS INTEGER))) AS cellY
+        FROM poi_rtree r
+        JOIN pois p ON p.poi_id = r.id
+        JOIN poi_sources s ON s.source_id = p.source_id AND s.enabled = 1
+        WHERE r.max_longitude >= ? AND r.min_longitude <= ?
+          AND r.max_latitude >= ? AND r.min_latitude <= ?
+      ),
+      ranked AS (
+        SELECT *, ROW_NUMBER() OVER (PARTITION BY cellX, cellY ORDER BY population DESC, id) AS cellRank
+        FROM candidates
+      )
+      SELECT sourceId, id, name, asciiName, latitude, longitude, featureClass, featureCode,
+             countryCode, admin1Code, admin2Code, population, elevation, timezone, modificationDate
+      FROM ranked
+      WHERE cellRank <= ?
+      ORDER BY cellY, cellX, cellRank
       LIMIT ?
-    `).all(west, east, south, north, Math.max(1, Math.min(10000, Math.round(limit))));
+    `).all(west, east - west, south, north - south, west, east, south, north, perCellLimit, boundedLimit);
     return rows.map(row => ({
       sourceId: String(row['sourceId'] ?? ''),
       id: Number(row['id']),
