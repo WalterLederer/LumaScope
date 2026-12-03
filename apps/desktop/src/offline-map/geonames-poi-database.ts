@@ -110,7 +110,7 @@ export const prepareGeoNamesPoiDatabase = async (
         poiCount += batch.length;
         batchCount++;
         batch = [];
-        if (batchCount % 10 === 0) await new Promise<void>(resolveYield => setImmediate(resolveYield));
+        await new Promise<void>(resolveYield => setImmediate(resolveYield));
       }
     }
     if (batch.length) {
