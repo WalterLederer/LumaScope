@@ -2680,6 +2680,7 @@ export class MapWindow implements OnInit, OnDestroy {
       this.photoCoordinateLabel.set('Photo: GPS coordinates unavailable');
       this.photoGpsCoordinates.set('Photo GPS position unavailable');
       this.locationAddress.set('');
+      this.offlineRenderer?.setCurrentPhotoPreview(null);
       this.offlineRenderer?.setCurrentOpacity(0);
       return;
     }
@@ -2691,7 +2692,7 @@ export class MapWindow implements OnInit, OnDestroy {
       // updateCurrentLocation only moves an existing overlay; setCurrentLocation
       // also creates the marker when the previous image had no GPS position.
       this.offlineRenderer.setCurrentLocation(latitude!, longitude!, this.currentMarkerColor(), markerOpacity, this.currentMarkerShape());
-      this.offlineRenderer.setCurrentPhotoPreview(this.currentImagePath, this.currentImagePath?.split(/[\\/]/).pop() ?? '');
+      this.offlineRenderer.setCurrentPhotoPreview(this.coordinatesAvailable() ? this.currentImagePath : null, this.currentImagePath?.split(/[\\/]/).pop() ?? '');
     }
     this.applyCurrentPhotoVisibility();
     this.locationAddress.set('');
@@ -3275,7 +3276,7 @@ export class MapWindow implements OnInit, OnDestroy {
   }
   private updateCurrentMarkerPhotoPreview(): void {
     const path = this.currentImagePath;
-    this.offlineRenderer?.setCurrentPhotoPreview(path, path?.split(/[\\/]/).pop() ?? '');
+    this.offlineRenderer?.setCurrentPhotoPreview(this.coordinatesAvailable() ? path : null, path?.split(/[\\/]/).pop() ?? '');
   }
 
   protected readonly recheckPhotoDatabase = async (): Promise<void> => {
@@ -3648,7 +3649,7 @@ export class MapWindow implements OnInit, OnDestroy {
     const latestLatitude = this.currentLatitude ?? latitude;
     const latestLongitude = this.currentLongitude ?? longitude;
     renderer.setCurrentLocation(latestLatitude, latestLongitude, this.currentMarkerColor(), (this.locationVisible() ? this.locationOpacity() / 100 : 0), this.currentMarkerShape());
-    renderer.setCurrentPhotoPreview(this.currentImagePath, this.currentImagePath?.split(/[\\/]/).pop() ?? '');
+    renderer.setCurrentPhotoPreview(this.coordinatesAvailable() ? this.currentImagePath : null, this.currentImagePath?.split(/[\\/]/).pop() ?? '');
     renderer.setTextLabelOpacity(this.labelsVisible() ? this.labelOpacity() / 100 : 0);
     // The renderer was constructed with the preserved map viewport. Keep that
     // camera position; latestLatitude/latestLongitude above are only the photo marker.
@@ -4033,7 +4034,7 @@ export class MapWindow implements OnInit, OnDestroy {
         this.currentMarkerColor(), this.locationVisible() ? this.locationOpacity() / 100 : 0,
         this.currentMarkerShape()
       );
-      renderer.setCurrentPhotoPreview(this.currentImagePath, this.currentImagePath?.split(/[\\/]/).pop() ?? '');
+      renderer.setCurrentPhotoPreview(this.coordinatesAvailable() ? this.currentImagePath : null, this.currentImagePath?.split(/[\\/]/).pop() ?? '');
       this.applyMapColor();
       this.applyMapOpacity();
       this.applyHillshadeSettings(renderer);
@@ -4340,7 +4341,7 @@ export class MapWindow implements OnInit, OnDestroy {
       (this.coordinatesAvailable() && this.locationVisible() ? this.locationOpacity() / 100 : 0),
       this.currentMarkerShape()
     );
-    renderer.setCurrentPhotoPreview(this.currentImagePath, this.currentImagePath?.split(/[\\/]/).pop() ?? '');
+    renderer.setCurrentPhotoPreview(this.coordinatesAvailable() ? this.currentImagePath : null, this.currentImagePath?.split(/[\\/]/).pop() ?? '');
     this.applyMapBoundsVisibility();
     this.updateRouteWaypointMarkers();
     this.updateOnlineCenterTileUrl();
@@ -4512,7 +4513,7 @@ export class MapWindow implements OnInit, OnDestroy {
               this.currentMarkerColor(), this.locationVisible() ? this.locationOpacity() / 100 : 0,
               this.currentMarkerShape()
             );
-            renderer.setCurrentPhotoPreview(this.currentImagePath, this.currentImagePath?.split(/[\\/]/).pop() ?? '');
+            renderer.setCurrentPhotoPreview(this.coordinatesAvailable() ? this.currentImagePath : null, this.currentImagePath?.split(/[\\/]/).pop() ?? '');
             this.applyMapBoundsVisibility();
             this.applyMapColor();
             this.applyMapOpacity();
@@ -4545,7 +4546,7 @@ export class MapWindow implements OnInit, OnDestroy {
               this.currentMarkerColor(), this.coordinatesAvailable() && this.locationVisible() ? this.locationOpacity() / 100 : 0,
               this.currentMarkerShape()
             );
-            renderer.setCurrentPhotoPreview(this.currentImagePath, this.currentImagePath?.split(/[\\/]/).pop() ?? '');
+            renderer.setCurrentPhotoPreview(this.coordinatesAvailable() ? this.currentImagePath : null, this.currentImagePath?.split(/[\\/]/).pop() ?? '');
             this.applyMapColor();
             this.applyMapOpacity();
             this.applyHillshadeSettings(renderer);
@@ -5249,8 +5250,12 @@ export class MapWindow implements OnInit, OnDestroy {
       ];
       const importErrors = importResult.errors.length ? ' · Import errors: ' + importResult.errors.length : '';
       const scanErrors = scan.errors.length ? ' · Scan warnings: ' + scan.errors.length : '';
-      this.resourcePackageScanFound.set(foundParts.join(' · '));
-      this.resourcePackageScanChanged.set(changedParts.join(' · ') + importErrors + scanErrors);
+      // Keep one explicit cell per resource category. The visible separator
+      // inside descriptions (for example GeoNames source date + DB state) is
+      // presentation text and must not be interpreted as a column boundary.
+      const scanColumnSeparator = '\u001f';
+      this.resourcePackageScanFound.set(foundParts.join(scanColumnSeparator));
+      this.resourcePackageScanChanged.set(changedParts.join(scanColumnSeparator) + importErrors + scanErrors);
       this.resourcePackageScanStatus.set('Resource package scan completed.');
       this.offlineFilesCheckStatus.set('Package loaded · click Check to refresh file status, missing files, duplicates and active selections.');
       if (scan.errors.length || importResult.errors.length) {
