@@ -414,7 +414,7 @@ export class FileSystem {
     console.log('[FileSystem.readImages] START', JSON.stringify({ path, sortBy, sortDir, includeUnsupported, recursive }));
     try {
       const pendingDirectories = [path];
-      const fileEntries: Array<{ name: string; parent: string; metadata?: FastDirectoryEntry }> = [];
+      const fileEntries: Array<{ name: string; parent: string }> = [];
       const enumerationStartedAt = performance.now();
       let directoriesRead = 0;
       while (pendingDirectories.length > 0) {
