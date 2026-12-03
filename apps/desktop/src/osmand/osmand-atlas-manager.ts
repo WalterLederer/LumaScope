@@ -1551,16 +1551,33 @@ export class OsmAndAtlasManager {
 
   @IpcHandler({ name: 'OsmAndAtlas.getGeoNamesPoiIcons' })
   readonly getGeoNamesPoiIcons = async (): Promise<Record<string, string>> => {
-    if (!this.resourcesPath) return {};
-    const iconDirectories = [
+    if (!this.resourcesPath) {
+      console.warn('[GeoNames][POI icons] No OsmAnd resources path is configured.');
+      return {};
+    }
+    const candidateDirectories = [
       join(this.resourcesPath, 'rendering_styles', 'style-icons', 'map-icons-svg'),
       join(this.resourcesPath, 'rendering_styles', 'style-icons', 'poi-icons-svg')
-    ].filter(directory => existsSync(directory));
-    if (!iconDirectories.length) return {};
+    ];
+    const iconDirectories = candidateDirectories.filter(directory => existsSync(directory));
+    if (!iconDirectories.length) {
+      console.warn('[GeoNames][POI icons] No icon directories found.', {
+        resourcesPath: this.resourcesPath,
+        expectedDirectories: candidateDirectories
+      });
+      return {};
+    }
     const filesByDirectory = await Promise.all(iconDirectories.map(async directory => ({
       directory,
       files: await readdir(directory)
     })));
+    console.info('[GeoNames][POI icons] Scanning OsmAnd icon resources.', {
+      resourcesPath: this.resourcesPath,
+      directories: filesByDirectory.map(item => ({
+        path: item.directory,
+        svgCount: item.files.filter(file => file.toLowerCase().endsWith('.svg')).length
+      }))
+    });
     const groups: Record<string, string[]> = {
       // These are OsmAnd's generated mx_*.svg aliases (not OSM tag names).
       // Generic point_of_interest is used where the icon set has no dedicated
@@ -1578,11 +1595,21 @@ export class OsmAndAtlasManager {
       const match = filesByDirectory.flatMap(({ directory, files }) => candidates
         .map(candidate => ({ directory, fileName: files.find(file => file.toLowerCase() === 'mx_' + candidate + '.svg') }))
         .filter((entry): entry is { directory: string; fileName: string } => !!entry.fileName))[0];
-      if (!match) continue;
+      if (!match) {
+        console.warn('[GeoNames][POI icons] No matching OsmAnd SVG found.', { category, candidates });
+        continue;
+      }
       const svg = readFileSync(join(match.directory, match.fileName), 'utf8');
-      if (svg.length > 128 * 1024 || !/^\s*<svg[\s>]/i.test(svg)) continue;
+      if (svg.length > 128 * 1024 || !/<svg[\s>]/i.test(svg)) {
+        console.warn('[GeoNames][POI icons] Matching file is not a supported SVG.', {
+          category, path: join(match.directory, match.fileName), bytes: svg.length
+        });
+        continue;
+      }
       result[category] = 'data:image/svg+xml;base64,' + Buffer.from(svg, 'utf8').toString('base64');
+      console.info('[GeoNames][POI icons] Loaded icon.', { category, fileName: match.fileName });
     }
+    console.info('[GeoNames][POI icons] Icon loading completed.', { categories: Object.keys(result) });
     return result;
   };
 
