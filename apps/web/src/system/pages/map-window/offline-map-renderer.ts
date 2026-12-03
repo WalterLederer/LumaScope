@@ -2896,12 +2896,18 @@ export class OfflineMapRenderer {
         console.warn('[GeoNames] Could not load OsmAnd POI icon:', category, error);
       }
     }));
-    if (!installed.length) return;
     if (!this.map.getSource('geonames-pois')) {
       this.map.once('idle', () => { void this.setGeoNamesPoiIcons(icons); });
       return;
     }
+    // Never leave the temporary letter markers in place when no SVG resource
+    // could be loaded. A missing icon should fall back to the colored POI dot.
     if (this.map.getLayer('geonames-poi-category-icons')) this.map.removeLayer('geonames-poi-category-icons');
+    if (!installed.length) {
+      if (this.map.getLayer('geonames-poi-osmand-icons')) this.map.removeLayer('geonames-poi-osmand-icons');
+      console.warn('[GeoNames] No OsmAnd POI SVG icons were available; using colored category dots.');
+      return;
+    }
     if (this.map.getLayer('geonames-poi-osmand-icons')) this.map.removeLayer('geonames-poi-osmand-icons');
     this.map.addLayer({
       id: 'geonames-poi-osmand-icons', type: 'symbol', source: 'geonames-pois', minzoom: 8,
@@ -3415,7 +3421,9 @@ export class OfflineMapRenderer {
       if (layer.id === 'osmand-hillshade-raster' || layer.id.startsWith('osmand-hillshade-raster-')
         || layer.id.startsWith('label-') || layer.id.startsWith('omt-label-')
         || layer.id === 'osmand-labels-layer'
-        || (('source' in layer) && (layer.source === 'photo-markers' || layer.source === 'gpx-track'
+        // GeoNames POIs have their own visibility and opacity control; they
+        // must not be faded with the base map visibility slider.
+        || (('source' in layer) && (layer.source === 'geonames-pois' || layer.source === 'photo-markers' || layer.source === 'gpx-track'
           || layer.source === 'osmand-hillshade' || String(layer.source).startsWith('osmand-hillshade-')))) continue;
 
       const paint = 'paint' in layer && layer.paint ? layer.paint as Record<string, unknown> : {};
