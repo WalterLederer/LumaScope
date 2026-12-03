@@ -1,6 +1,7 @@
 import { closeSync, existsSync, openSync, readSync } from 'node:fs';
 import { readFile, stat } from 'node:fs/promises';
-import { extname, join } from 'node:path';
+import { dirname, extname, join } from 'node:path';
+import { createRequire } from 'node:module';
 import { parentPort } from 'node:worker_threads';
 import { ImageHistogram } from 'internal-api';
 import Vips from 'wasm-vips';
@@ -56,6 +57,7 @@ function encodeScRgbAsUhdr(image: UhdrSaveImage, target: string, quality = 90): 
 const cancelledRequests = new Set<string>();
 
 let vipsInstance: typeof Vips | null = null;
+let resvgInstance: Promise<typeof import('@resvg/resvg-wasm')> | null = null;
 interface JpegXrDecoder {
   decode: (data: Uint8Array) => {
     width: number;
@@ -315,6 +317,23 @@ async function decodeCameraRawToVips(
   return linearImage.copy({ interpretation: vips.Interpretation.scrgb });
 }
 
+
+async function getResvg(): Promise<typeof import('@resvg/resvg-wasm')> {
+  if (!resvgInstance) {
+    resvgInstance = (async () => {
+      const resvg = await import('@resvg/resvg-wasm');
+      // Resolve the WASM payload at runtime; webpack's require.resolve() transform
+      // would otherwise replace the filesystem path with a module identifier.
+      const packageRequire = createRequire(__filename);
+      const packageEntry = packageRequire.resolve('@resvg/resvg-wasm');
+      const wasmPath = join(dirname(packageEntry), 'index_bg.wasm');
+      await resvg.initWasm(await readFile(wasmPath));
+      return resvg;
+    })();
+  }
+
+  return resvgInstance;
+}
 
 async function getVips(): Promise<typeof Vips> {
   if (!vipsInstance) {
@@ -1124,16 +1143,30 @@ if (parentPort) {
 
       if (sourceExtension === '.svg') {
         processingStage = 'rasterizing SVG thumbnail';
-        // Rasterize SVG explicitly at a sufficiently high resolution before
-        // resizing. Flatten transparency onto charcoal so white SVG artwork
-        // remains visible in the JPEG-based gallery cache.
-        using svg = vips.Image.svgload(source, {
-          dpi: width > 0 ? Math.max(96, Math.min(1200, width * 2)) : 96,
-          unlimited: true
+        // wasm-vips is built without librsvg/svgload. Use resvg's bundled WASM
+        // renderer, then let libvips perform the same sizing/cropping as other images.
+        const { Resvg } = await getResvg();
+        const svgData = await readFile(source);
+        const renderer = new Resvg(svgData, {
+          background: '#202020',
+          fitTo: width > 0
+            ? { mode: 'width', value: Math.max(1, width * 2) }
+            : { mode: 'original' },
+          font: { loadSystemFonts: false }
         });
-        using visible = svg.bands >= 4
-          ? svg.flatten({ background: [32, 32, 32] })
-          : svg.copy();
+        let pngData: Buffer;
+        try {
+          const rendered = renderer.render();
+          try {
+            pngData = Buffer.from(rendered.asPng());
+          } finally {
+            rendered.free();
+          }
+        } finally {
+          renderer.free();
+        }
+
+        using visible = vips.Image.newFromBuffer(pngData, { access: 'sequential' });
         if (width > 0 && height > 0) {
           const scale = preserveAspectRatio
             ? Math.min(width / visible.width, height / visible.height)
