@@ -82,7 +82,7 @@ The optional `allCountries.zip` archive may be kept beside it. LumaScope imports
 
 The database is independent of the resource-package drive and is shared when different resource packages are scanned. The initial import includes GeoNames feature class `S` (populated places) and builds an SQLite R*Tree spatial index. Source modification time and file size are recorded with the import; a package scan skips the import when both still match the prepared database. A changed source causes a new temporary database to be built before the previous database is replaced.
 
-The ZIP archive is not extracted automatically. Keep `allCountries.txt` extracted in the folder above. Other GeoNames files such as alternate names and administrative-code tables are not required for this initial place database.
+The ZIP archive is not extracted automatically. Keep `allCountries.txt` extracted in the folder above. Other GeoNames files such as alternate names and administrative-code tables are not required for this initial place database. The prepared places are drawn as an independent map overlay on online and offline MapLibre map sources. Adjust or hide the overlay with the **GeoNames POIs** visibility slider in the View tab; its value is stored in the LumaScope application configuration.
 
 GeoNames data is published under CC BY 4.0. Provide attribution to GeoNames when displaying or redistributing derived data; see [GeoNames licensing](https://www.geonames.org/).
 
