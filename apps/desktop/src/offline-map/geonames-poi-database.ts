@@ -1,5 +1,5 @@
 import { createReadStream, existsSync, mkdirSync, renameSync, rmSync, statSync } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
+import { join, resolve } from 'node:path';
 import { createInterface } from 'node:readline';
 import { DatabaseSync } from 'node:sqlite';
 
@@ -65,12 +65,19 @@ export const prepareGeoNamesPoiDatabase = async (
   let batchCount = 0;
   const insertPoi = db.prepare('INSERT INTO pois (geonameid, name, latitude, longitude, feature_code, country_code, population) VALUES (?, ?, ?, ?, ?, ?, ?)');
   const insertSpatial = db.prepare('INSERT INTO poi_rtree (id, min_longitude, max_longitude, min_latitude, max_latitude) VALUES (?, ?, ?, ?, ?)');
-  const insertBatch = db.transaction((rows: Array<[number, string, number, number, string, string, number]>) => {
-    for (const row of rows) {
-      insertPoi.run(...row);
-      insertSpatial.run(row[0], row[3], row[3], row[2], row[2]);
+  const insertBatch = (rows: Array<[number, string, number, number, string, string, number]>): void => {
+    db.exec('BEGIN IMMEDIATE;');
+    try {
+      for (const row of rows) {
+        insertPoi.run(...row);
+        insertSpatial.run(row[0], row[3], row[3], row[2], row[2]);
+      }
+      db.exec('COMMIT;');
+    } catch (error) {
+      try { db.exec('ROLLBACK;'); } catch { /* Preserve the original batch error. */ }
+      throw error;
     }
-  });
+  };
 
   try {
     db.exec('PRAGMA journal_mode = OFF; PRAGMA synchronous = OFF; PRAGMA temp_store = MEMORY;');
@@ -142,4 +149,4 @@ export const prepareGeoNamesPoiDatabase = async (
   }
 };
 
-export const getGeoNamesPoiDatabasePath = (userDataPath: string): string => resolve(dirname(userDataPath), 'LumaScope', 'data', 'geonames-poi.sqlite');
+export const getGeoNamesPoiDatabasePath = (userDataPath: string): string => join(userDataPath, 'data', 'geonames-poi.sqlite');
