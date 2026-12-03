@@ -4333,6 +4333,9 @@ export class MapWindow implements OnInit, OnDestroy {
     });
     renderer.map.once('idle', () => {
       if (generation !== this.mapSourceGeneration || this.offlineRenderer !== renderer) return;
+      // Apply the persisted basemap opacity after the first complete online
+      // viewport is rendered; the initial style can otherwise remain opaque.
+      this.applyMapOpacity();
       this.finishMapLoading('online');
       window.dispatchEvent(new CustomEvent('lumascope-map-display-ready'));
     });
