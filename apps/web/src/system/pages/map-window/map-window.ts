@@ -4384,7 +4384,9 @@ export class MapWindow implements OnInit, OnDestroy {
     setMapsforgeTileProtocolActive(false);
     setGarminImgTileProtocolActive(false);
     if (nextSource !== 'offline') this.mapDisplayNotice.set('');
-    this.renderInitStatus.set('');
+    this.renderInitStatus.set(this.isMapsforgeSource(nextSource)
+      ? (nextSource === 'mapsforge-large' ? 'Switching to MapsForge (1024px)…' : 'Switching to MapsForge…')
+      : '');
     if (this.mapLoadingTimer !== null) {
       clearTimeout(this.mapLoadingTimer);
       this.mapLoadingTimer = null;
