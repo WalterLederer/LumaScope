@@ -1254,13 +1254,16 @@
           <tbody>
             <tr>
               <th scope="row">Found</th>
-              @for (item of resourcePackageScanFound().split(' · '); track $index) {
+              @for (item of resourcePackageScanFound().split('\u001f'); track $index) {
                 <td>{{ item }}</td>
               }
             </tr>
             <tr>
               <th scope="row">Changed</th>
-              @for (item of resourcePackageScanChanged().split(' · '); track $index) {
+              @let changedScanColumns = resourcePackageScanChanged().split('\u001f');
+              <td colspan="4">{{ changedScanColumns[0] }}</td>
+              <td></td>
+              @for (item of changedScanColumns.slice(1); track $index) {
                 <td>{{ item }}</td>
               }
             </tr>
