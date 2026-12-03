@@ -30,6 +30,15 @@ The **Filter** field above the file list searches filenames. Enable its checkbox
 
 Images are not imported into a central library by copying the originals. Source files remain in their original folders.
 
+### Browse Preview panel
+
+The optional **Preview** panel displays a preview of the currently selected file alongside the Browse list. Enable or disable it with the **Preview** checkbox in the Browse toolbar; the panel can be resized using its divider.
+
+- **PDF (.pdf)** — uses LumaScope's dedicated PDF preview component to display the selected document inside the panel.
+- **MP4 (.mp4)** — uses the embedded video player with playback controls. Video metadata is loaded on demand, and byte-range streaming supports seeking without downloading the entire file first.
+- Supported text files are shown in a read-only text preview. Other supported preview types use their corresponding internal or Windows preview handler when available.
+- The Preview panel is separate from the main image viewer: selecting a PDF or MP4 for preview does not convert it into an image or add it to the photo database.
+
 ## Image View
 
 The Image View displays the selected image and provides image-specific control tabs.
