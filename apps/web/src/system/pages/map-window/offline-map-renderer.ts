@@ -1955,7 +1955,7 @@ export class OfflineMapRenderer {
     this.map.addLayer({
       id: 'geonames-poi-points', type: 'circle', source: 'geonames-pois',
       paint: {
-        'circle-radius': ['interpolate', ['linear'], ['zoom'], 4, 2.5, 10, 4.5, 15, 6],
+        'circle-radius': ['interpolate', ['linear'], ['zoom'], 4, 3.5, 8, 9, 12, 11, 16, 13],
         'circle-color': poiCategoryColor,
         'circle-stroke-color': '#ffffff',
         'circle-stroke-width': 1,
@@ -2896,7 +2896,11 @@ export class OfflineMapRenderer {
         console.warn('[GeoNames] Could not load OsmAnd POI icon:', category, error);
       }
     }));
-    if (!installed.length || !this.map.getSource('geonames-pois')) return;
+    if (!installed.length) return;
+    if (!this.map.getSource('geonames-pois')) {
+      this.map.once('idle', () => { void this.setGeoNamesPoiIcons(icons); });
+      return;
+    }
     if (this.map.getLayer('geonames-poi-category-icons')) this.map.removeLayer('geonames-poi-category-icons');
     if (this.map.getLayer('geonames-poi-osmand-icons')) this.map.removeLayer('geonames-poi-osmand-icons');
     this.map.addLayer({
