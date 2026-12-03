@@ -1122,7 +1122,40 @@ if (parentPort) {
         return;
       }
 
-      if (sourceExtension === '.ohsp') {
+      if (sourceExtension === '.svg') {
+        processingStage = 'rasterizing SVG thumbnail';
+        // Rasterize SVG explicitly at a sufficiently high resolution before
+        // resizing. Flatten transparency onto charcoal so white SVG artwork
+        // remains visible in the JPEG-based gallery cache.
+        using svg = vips.Image.svgload(source, {
+          dpi: width > 0 ? Math.max(96, Math.min(1200, width * 2)) : 96,
+          unlimited: true
+        });
+        using visible = svg.bands >= 4
+          ? svg.flatten({ background: [32, 32, 32] })
+          : svg.copy();
+        if (width > 0 && height > 0) {
+          const scale = preserveAspectRatio
+            ? Math.min(width / visible.width, height / visible.height)
+            : Math.max(width / visible.width, height / visible.height) + 0.0001;
+          using resized = visible.resize(scale, { kernel: vips.Kernel.lanczos3 });
+          using output = preserveAspectRatio
+            ? resized.copy()
+            : resized.extractArea(
+              Math.max(0, Math.floor((resized.width - width) / 2)),
+              Math.max(0, Math.floor((resized.height - height) / 2)),
+              width,
+              height
+            );
+          using jpeg = output.cast(vips.BandFormat.uchar)
+            .copy({ interpretation: vips.Interpretation.srgb });
+          jpeg.jpegsave(target, { Q: 85 });
+        } else {
+          using jpeg = visible.cast(vips.BandFormat.uchar)
+            .copy({ interpretation: vips.Interpretation.srgb });
+          jpeg.jpegsave(target, { Q: 90 });
+        }
+      } else if (sourceExtension === '.ohsp') {
         processingStage = 'reading OHSP spectral measurements';
         const data = await readFile(source);
         const instrument = data.toString('ascii', 0, 10);
