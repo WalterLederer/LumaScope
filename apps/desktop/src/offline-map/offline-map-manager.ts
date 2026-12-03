@@ -127,7 +127,7 @@ export class OfflineMapManager {
     result.geonamesTextPath,
     join(app.getPath('userData'),'data'),
     (progress:GeoNamesPoiImportProgress):void=>{
-     if(!event.sender.isDestroyed())event.sender.send('OfflineMap.geoNamesImportProgress',progress);
+     try{if(!event.sender.isDestroyed())event.sender.send('OfflineMap.geoNamesImportProgress',progress);}catch{/* The renderer may close while an import is running. */}
     }
    );
    result.geonamesDatabasePath=databaseStatus.databasePath;
