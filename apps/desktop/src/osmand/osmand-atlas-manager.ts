@@ -1578,31 +1578,40 @@ export class OsmAndAtlasManager {
         svgCount: item.files.filter(file => file.toLowerCase().endsWith('.svg')).length
       }))
     });
-    const groups: Record<string, string[]> = {
-      // These are OsmAnd's generated mx_*.svg aliases (not OSM tag names).
-      // Generic point_of_interest is used where the icon set has no dedicated
-      // category alias, so every group can still receive a real SVG symbol.
-      food: ['amenity_restaurant', 'amenity_cafe', 'amenity_fast_food', 'point_of_interest'],
-      health: ['amenity_hospital', 'clinic', 'amenity_pharmacy', 'amenity_veterinary'],
-      education: ['point_of_interest'],
-      transport: ['aeroway_airport', 'aeroway_aerodrome', 'aeroway_terminal', 'railway_station'],
-      culture: ['tourism_museum', 'tourism_attraction', 'tourism_viewpoint', 'tourism_artwork'],
-      nature: ['tourism_zoo', 'tourism_picnic_site'],
-      services: ['tourism_hotel', 'point_of_interest']
+    // Resolve icons by the exact GeoNames feature code. Never use a broad
+    // category fallback: e.g. transport must not turn every railway feature
+    // into an airport, and a generic mill must not become a hotel.
+    const featureIcons: Record<string, string[]> = {
+      REST: ['amenity_restaurant'],
+      HSP: ['amenity_hospital'],
+      HSPC: ['amenity_clinic', 'clinic'],
+      SCH: ['amenity_school'],
+      UNIV: ['amenity_university'],
+      LIBR: ['amenity_library'],
+      AIRP: ['aeroway_airport'],
+      RSTN: ['railway_station'],
+      RSTP: ['railway_platform', 'railway_station_small'],
+      MTRO: ['railway_station_subway_map', 'railway_station_subway_small'],
+      BUSTN: ['amenity_bus_station'],
+      HTL: ['tourism_hotel'],
+      MUS: ['tourism_museum'],
+      MNMT: ['historic_monument'],
+      CH: ['amenity_place_of_worship'],
+      ZOO: ['tourism_zoo'],
+      GDN: ['leisure_garden'],
+      MLWND: ['man_made_windmill'],
+      MLSW: ['craft_sawmill']
     };
     const result: Record<string, string> = {};
-    for (const [category, candidates] of Object.entries(groups)) {
+    for (const [featureCode, candidates] of Object.entries(featureIcons)) {
       const match = filesByDirectory.flatMap(({ directory, files }) => candidates
         .map(candidate => ({ directory, fileName: files.find(file => file.toLowerCase() === 'mx_' + candidate + '.svg') }))
         .filter((entry): entry is { directory: string; fileName: string } => !!entry.fileName))[0];
-      if (!match) {
-        console.warn('[GeoNames][POI icons] No matching OsmAnd SVG found.', { category, candidates });
-        continue;
-      }
+      if (!match) continue;
       let svg = readFileSync(join(match.directory, match.fileName), 'utf8');
       if (svg.length > 128 * 1024 || !/<svg(?:\s|>)/i.test(svg)) {
         console.warn('[GeoNames][POI icons] Unsupported SVG resource.', {
-          category, fileName: match.fileName, bytes: svg.length
+          featureCode, fileName: match.fileName, bytes: svg.length
         });
         continue;
       }
@@ -1616,13 +1625,13 @@ export class OsmAndAtlasManager {
             + root.slice(4).replace(/\s+(?:width|height)\s*=\s*(?:"[^"]*"|'[^']*')/gi, ''));
         }
       }
-      result[category] = 'data:image/svg+xml;base64,' + Buffer.from(svg, 'utf8').toString('base64');
+      result[featureCode] = 'data:image/svg+xml;base64,' + Buffer.from(svg, 'utf8').toString('base64');
       console.info('[GeoNames][POI icons] Loaded high-resolution SVG.', {
-        category, fileName: match.fileName,
+        featureCode, fileName: match.fileName,
         viewBox: viewBox ? [Number(viewBox[1]), Number(viewBox[2])] : null, rasterScale: 4
       });
     }
-    console.info('[GeoNames][POI icons] Icon loading completed.', { categories: Object.keys(result) });
+    console.info('[GeoNames][POI icons] Icon loading completed.', { featureCodeCount: Object.keys(result).length });
     return result;
   };
 
