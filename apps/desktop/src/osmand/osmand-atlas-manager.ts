@@ -1555,13 +1555,16 @@ export class OsmAndAtlasManager {
     if (!this.resourcesPath || !existsSync(iconDirectory)) return {};
     const files = await readdir(iconDirectory);
     const groups: Record<string, string[]> = {
-      food: ['amenity_restaurant', 'restaurants', 'amenity_cafe', 'amenity_fast_food'],
-      health: ['amenity_hospital', 'amenity_pharmacy', 'clinic', 'amenity_veterinary'],
-      education: ['amenity_school', 'amenity_university', 'amenity_library'],
+      // These are OsmAnd's generated mx_*.svg aliases (not OSM tag names).
+      // Generic point_of_interest is used where the icon set has no dedicated
+      // category alias, so every group can still receive a real SVG symbol.
+      food: ['point_of_interest'],
+      health: ['amenity_hospital', 'clinic', 'amenity_pharmacy', 'amenity_veterinary'],
+      education: ['point_of_interest'],
       transport: ['aeroway_airport', 'aeroway_aerodrome', 'aeroway_terminal', 'railway_station'],
       culture: ['tourism_museum', 'tourism_attraction', 'tourism_viewpoint', 'tourism_artwork'],
-      nature: ['tourism_zoo', 'leisure_nature_reserve', 'tourism_picnic_site', 'leisure_golf_course'],
-      services: ['amenity_bank', 'shop_supermarket', 'amenity_post_office', 'tourism_hotel']
+      nature: ['tourism_zoo', 'tourism_picnic_site'],
+      services: ['tourism_hotel', 'point_of_interest']
     };
     const result: Record<string, string> = {};
     for (const [category, candidates] of Object.entries(groups)) {
