@@ -106,7 +106,6 @@ export const prepareGeoNamesPoiDatabase = async (
   rmSync(temporaryPath, { force: true });
   const db = new DatabaseSync(temporaryPath);
   let poiCount = 0;
-  let batchCount = 0;
   let lastProcessedBytes = 0;
 
   try {
@@ -177,7 +176,6 @@ export const prepareGeoNamesPoiDatabase = async (
       if (batch.length >= BATCH_SIZE) {
         insertBatch(batch);
         poiCount += batch.length;
-        batchCount++;
         batch = [];
         const processedBytes = Math.min(sourceSize, sourceStream.bytesRead);
         lastProcessedBytes = processedBytes;
