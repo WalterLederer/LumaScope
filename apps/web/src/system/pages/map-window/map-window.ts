@@ -36,7 +36,7 @@ interface ObfBoundsPreview {
 }
 
 type RouteProfile = 'driving-car' | 'cycling-regular' | 'foot-walking';
-type OfflineMapListFilter = 'all' | 'mbtiles' | 'obf' | 'map' | 'garminImg' | 'hillshade' | 'valhalla' | 'osmandResources' | 'mapsforgeTheme' | 'inUse' | 'active' | 'inactive' | 'missing' | 'updates' | 'current' | 'noMatch';
+type OfflineMapListFilter = 'all' | 'mbtiles' | 'obf' | 'map' | 'garminImg' | 'hillshade' | 'valhalla' | 'osmandResources' | 'mapsforgeTheme' | 'poi' | 'inUse' | 'active' | 'inactive' | 'missing' | 'updates' | 'current' | 'noMatch';
 type RouteProviderId = 'openrouteservice' | 'offline-valhalla';
 interface RouteCalculationRequest {
   points: Array<Pick<RouteWaypoint, 'latitude' | 'longitude'>>;
@@ -630,7 +630,7 @@ export class MapWindow implements OnInit, OnDestroy {
     kind: BoundsMapKind; pointerId: number; startX: number; startY: number;
     startView: BoundsMapView; rect: DOMRect;
   } | null = null;
-  protected readonly offlineMapListFilter = signal<OfflineMapListFilter>(this.readEnumSetting<OfflineMapListFilter>('offlineMapListFilter', 'all', ['all', 'mbtiles', 'obf', 'map', 'garminImg', 'hillshade', 'valhalla', 'osmandResources', 'mapsforgeTheme', 'inUse', 'active', 'inactive', 'missing', 'updates', 'current', 'noMatch']));
+  protected readonly offlineMapListFilter = signal<OfflineMapListFilter>(this.readEnumSetting<OfflineMapListFilter>('offlineMapListFilter', 'all', ['all', 'mbtiles', 'obf', 'map', 'garminImg', 'hillshade', 'valhalla', 'osmandResources', 'mapsforgeTheme', 'poi', 'inUse', 'active', 'inactive', 'missing', 'updates', 'current', 'noMatch']));
   protected readonly changeOfflineMapListFilter = (value: string): void => {
     const allowed: readonly OfflineMapListFilter[] = ['all', 'mbtiles', 'obf', 'map', 'garminImg', 'hillshade', 'valhalla', 'osmandResources', 'mapsforgeTheme', 'inUse', 'active', 'inactive', 'missing', 'updates', 'current', 'noMatch'];
     if (!allowed.includes(value as OfflineMapListFilter)) return;
@@ -644,6 +644,7 @@ export class MapWindow implements OnInit, OnDestroy {
       : filter === 'valhalla' ? entries.filter(entry => entry.type === 'valhalla')
       : filter === 'osmandResources' ? entries.filter(entry => entry.type === 'osmand-resources')
       : filter === 'mapsforgeTheme' ? entries.filter(entry => entry.type === 'mapsforge-theme')
+      : filter === 'poi' ? entries.filter(entry => entry.type === 'poi-source')
       : [];
     const sort = this.offlineMapSort();
     return [...filtered].sort((a, b) => {
@@ -658,9 +659,11 @@ export class MapWindow implements OnInit, OnDestroy {
   protected readonly resourcePackageEntryTypeLabel = (type: import('internal-api').ResourcePackageEntry['type']): string =>
     type === 'valhalla' ? 'Valhalla (offline routing)'
       : type === 'osmand-resources' ? 'OsmAnd resources'
-      : 'Mapsforge XML theme';
+      : type === 'mapsforge-theme' ? 'Mapsforge XML theme'
+      : 'POI source';
   protected readonly resourcePackageEntryActive = (entry: import('internal-api').ResourcePackageEntry): boolean =>
-    entry.type === 'valhalla' && entry.sourcePath.replace(/\\/g, '/').toLocaleLowerCase() === this.routeValhallaConfigPath().replace(/\\/g, '/').toLocaleLowerCase();
+    entry.type === 'poi-source' ? entry.enabled === true
+      : entry.type === 'valhalla' && entry.sourcePath.replace(/\\/g, '/').toLocaleLowerCase() === this.routeValhallaConfigPath().replace(/\\/g, '/').toLocaleLowerCase();
   protected readonly resourcePackageEntryAvailable = (entry: import('internal-api').ResourcePackageEntry): boolean =>
     entry.type !== 'valhalla' || this.valhallaConfigurations().some(configuration =>
       configuration.available && configuration.path.replace(/\\/g, '/').toLocaleLowerCase() === entry.sourcePath.replace(/\\/g, '/').toLocaleLowerCase());
@@ -7758,6 +7761,20 @@ export class MapWindow implements OnInit, OnDestroy {
     } catch (error) {
       this.routeStatus.set(error instanceof Error ? error.message : String(error));
     } finally { this.routeConfigBusy.set(false); }
+  };
+
+  protected readonly setPoiSourceEnabled = async (sourceId: string, enabled: boolean): Promise<void> => {
+    if (!sourceId) return;
+    try {
+      await this.desktop.OfflineMap.setGeoNamesPoiSourceEnabled(sourceId, enabled);
+      this.resourcePackageEntries.update(entries => entries.map(entry =>
+        entry.type === 'poi-source' && entry.sourceId === sourceId ? { ...entry, enabled } : entry
+      ));
+      const renderer = this.offlineRenderer;
+      if (renderer) void this.applyGeoNamesPoiSettings(renderer);
+    } catch (error) {
+      this.resourcePackageScanError.set(error instanceof Error ? error.message : String(error));
+    }
   };
 
   protected readonly setActiveValhallaConfig = async (path: string): Promise<void> => {
