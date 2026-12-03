@@ -134,6 +134,8 @@ export class MapWindow implements OnInit, OnDestroy {
   protected readonly poiIconPickerCurrentIsCustom = signal(false);
   protected readonly poiIconPickerColor = signal('#8a8175');
   protected readonly poiIconPickerCurrentColor = signal('');
+  protected readonly poiIconPickerIconChanged = signal(false);
+  protected readonly poiIconPickerColorChanged = signal(false);
   protected readonly poiIconPickerTotal = signal(0);
   protected readonly poiIconPickerLoading = signal(false);
   private readonly onGeoNamesPoiIconPicker = (event: Event): void => {
@@ -143,6 +145,8 @@ export class MapWindow implements OnInit, OnDestroy {
     const customFileName = this.geoNamesPoiCustomIcons[detail.featureCode] ?? detail.customIconFileName ?? '';
     const currentFileName = customFileName || detail.defaultIconFileName || detail.currentIconFileName || '';
     this.poiIconPickerSelected.set(customFileName);
+    this.poiIconPickerIconChanged.set(false);
+    this.poiIconPickerColorChanged.set(false);
     this.poiIconPickerCurrentIsCustom.set(!!customFileName);
     const currentColor = this.geoNamesPoiFeatureColors[detail.featureCode] ?? detail.customCircleColor ?? '';
     this.poiIconPickerCurrentColor.set(currentColor);
@@ -6566,6 +6570,12 @@ export class MapWindow implements OnInit, OnDestroy {
 
   protected readonly selectGeoNamesPoiIcon = (fileName: string): void => {
     this.poiIconPickerSelected.set(fileName);
+    this.poiIconPickerIconChanged.set(true);
+  };
+
+  protected readonly changeGeoNamesPoiColor = (color: string): void => {
+    this.poiIconPickerColor.set(color);
+    this.poiIconPickerColorChanged.set(true);
   };
 
   protected readonly applyGeoNamesPoiStyle = async (fileName: string | null | undefined, color: string | null | undefined): Promise<void> => {
