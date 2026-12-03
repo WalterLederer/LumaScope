@@ -2630,8 +2630,13 @@ export class OfflineMapRenderer {
   private updateGeoNamesPoiPreviewPosition(): void {
     if (!this.geoNamesPoiPreviewElement || !this.activeGeoNamesPoiPreviewCoordinates) return;
     const point = this.map.project(this.activeGeoNamesPoiPreviewCoordinates);
+    const previewHeight = this.geoNamesPoiPreviewElement.offsetHeight;
+    const showBelow = point.y < previewHeight + 18;
     this.geoNamesPoiPreviewElement.style.left = `${point.x}px`;
     this.geoNamesPoiPreviewElement.style.top = `${point.y}px`;
+    this.geoNamesPoiPreviewElement.style.transform = showBelow
+      ? 'translate(-50%,14px)'
+      : 'translate(-50%,calc(-100% - 14px))';
   }
 
   private clearGeoNamesPoiPreview(): void {
