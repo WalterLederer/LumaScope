@@ -1688,3 +1688,32 @@ app-map-window .location-reverse-geocoding .fix-location-position-table tr.fix-l
   .map-window .geonames-poi-icon-dialog { width: 100%; max-height: 94vh; padding: 10px; }
   .map-window .geonames-poi-icon-results { grid-template-columns: repeat(auto-fill, minmax(90px, 1fr)); }
 }
+
+
+.map-window .geonames-poi-icon-color-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 8px 10px;
+  border: 1px solid var(--color-border-subtle, #555);
+  border-radius: 5px;
+  font-size: 12px;
+}
+.map-window .geonames-poi-icon-color-row label {
+  flex: 1 1 230px;
+  font-weight: 600;
+}
+.map-window .geonames-poi-icon-color-row input[type="color"] {
+  width: 48px;
+  height: 32px;
+  padding: 2px;
+  border: 1px solid var(--color-border-default, #666);
+  border-radius: 5px;
+  background: transparent;
+  cursor: pointer;
+}
+.map-window .geonames-poi-icon-color-row span {
+  color: var(--color-content-default-low, #aaa);
+  font-size: 11px;
+}
