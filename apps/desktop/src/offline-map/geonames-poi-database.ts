@@ -166,6 +166,7 @@ export const prepareGeoNamesPoiDatabase = async (
 export const getGeoNamesPoiDatabasePath = (userDataPath: string): string => join(userDataPath, 'data', 'geonames-poi.sqlite');
 
 export interface GeoNamesPoi {
+  sourceId: string;
   id: number;
   name: string;
   latitude: number;
