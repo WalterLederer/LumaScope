@@ -1581,26 +1581,22 @@ export class OsmAndAtlasManager {
     // Load the complete GeoNames feature-code mapping from the packaged
     // default config. User config can override individual codes or set [] to
     // deliberately disable an icon for a feature code.
-    const appSettings = readAppSettings();
-    const offlineSettings = appSettings.offline && typeof appSettings.offline === 'object'
-      ? appSettings.offline as Record<string, unknown>
-      : {};
-    const configuredIcons = offlineSettings.geonamesPoiIcons;
-    const featureIcons: Record<string, string[]> = {};
-    if (configuredIcons && typeof configuredIcons === 'object' && !Array.isArray(configuredIcons)) {
-      for (const [featureCode, candidates] of Object.entries(configuredIcons)) {
-        if (!/^[A-Z0-9]{2,8}$/.test(featureCode) || !Array.isArray(candidates)) continue;
-        const validCandidates = candidates.filter((candidate): candidate is string =>
-          typeof candidate === 'string' && /^[a-z0-9_.-]+\.svg$/i.test(candidate)
-        );
-        if (validCandidates.length) featureIcons[featureCode] = validCandidates;
+    const mapWindow = readAppSettings().mapWindow;
+    const configuredStyles = mapWindow && typeof mapWindow === 'object'
+      ? (mapWindow as Record<string, unknown>).geonamesPoiFeatureStyles : undefined;
+    const featureIcons: Record<string, string> = {};
+    if (configuredStyles && typeof configuredStyles === 'object' && !Array.isArray(configuredStyles)) {
+      for (const [featureCode, value] of Object.entries(configuredStyles)) {
+        if (!/^[A-Z0-9]{2,8}$/.test(featureCode) || !value || typeof value !== 'object' || Array.isArray(value)) continue;
+        const icon = (value as Record<string, unknown>).icon;
+        if (typeof icon === 'string' && /^[a-z0-9_.-]+\\.svg$/i.test(icon)) featureIcons[featureCode] = icon;
       }
     }
     const result: Record<string, string> = {};
-    for (const [featureCode, candidates] of Object.entries(featureIcons)) {
-      const match = filesByDirectory.flatMap(({ directory, files }) => candidates
-        .map(candidate => ({ directory, fileName: files.find(file => file.toLowerCase() === candidate.toLowerCase()) }))
-        .filter((entry): entry is { directory: string; fileName: string } => !!entry.fileName))[0];
+    for (const [featureCode, candidate] of Object.entries(featureIcons)) {
+      const match = filesByDirectory
+        .map(({ directory, files }) => ({ directory, fileName: files.find(file => file.toLowerCase() === candidate.toLowerCase()) }))
+        .find((entry): entry is { directory: string; fileName: string } => !!entry.fileName);
       if (!match) continue;
       let svg = readFileSync(join(match.directory, match.fileName), 'utf8');
       if (svg.length > 128 * 1024 || !/<svg(?:\s|>)/i.test(svg)) {
