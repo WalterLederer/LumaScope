@@ -10,7 +10,7 @@ export interface OfflineMapUpdateCheckResult { maps:OfflineMapStatus[]; checkedA
 interface RemoteMapFile { fileName:string; dateMs:number|null; source:string; fileType:'obf'|'mbtiles'|'mapsforge'; url:string; }
 export interface OfflineMapImportResult { maps:OfflineMapStatus[]; errors:string[]; }
 export interface ResourcePackageEntry { type:'valhalla'|'osmand-resources'|'mapsforge-theme'; fileName:string; path:string; sourcePath:string; fileSize:number; }
-export interface ResourcePackageScanResult { rootPath:string; obfFiles:string[]; mbtilesFiles:string[]; mapsforgeFiles:string[]; garminImgFiles:string[]; hillshadeFiles:string[]; valhallaConfigs:string[]; osmAndResourcesPath:string|null; mapsforgeThemeFolder:string|null; resourceEntries:ResourcePackageEntry[]; errors:string[]; }
+export interface ResourcePackageScanResult { rootPath:string; geonamesTextPath:string|null; geonamesArchivePath:string|null; geonamesTextModified:number|null; geonamesArchiveModified:number|null; obfFiles:string[]; mbtilesFiles:string[]; mapsforgeFiles:string[]; garminImgFiles:string[]; hillshadeFiles:string[]; valhallaConfigs:string[]; osmAndResourcesPath:string|null; mapsforgeThemeFolder:string|null; resourceEntries:ResourcePackageEntry[]; errors:string[]; }
 interface OpenOfflineMap { database:DatabaseSync; tileStatement:ReturnType<DatabaseSync['prepare']>; status:OfflineMapStatus; bounds:[number,number,number,number]; area:number; }
 const EMPTY_STATUS:OfflineMapStatus={id:'',available:false,enabled:false,filePath:'',fileName:'',fileSize:0,lastModified:0,name:'',format:'',minZoom:0,maxZoom:0,bounds:null,error:null};
 export class OfflineMapManager {
@@ -60,7 +60,7 @@ export class OfflineMapManager {
   if(typeof rootPath!=='string'||!rootPath.trim())throw new Error('Select the extracted resource-package folder.');
   const root=resolve(rootPath.trim());
   if(!existsSync(root)||!statSync(root).isDirectory())throw new Error('Resource-package folder not found: '+root);
-  const result:ResourcePackageScanResult={rootPath:root,obfFiles:[],mbtilesFiles:[],mapsforgeFiles:[],garminImgFiles:[],hillshadeFiles:[],valhallaConfigs:[],osmAndResourcesPath:null,mapsforgeThemeFolder:null,resourceEntries:[],errors:[]};
+  const result:ResourcePackageScanResult={rootPath:root,geonamesTextPath:null,geonamesArchivePath:null,geonamesTextModified:null,geonamesArchiveModified:null,obfFiles:[],mbtilesFiles:[],mapsforgeFiles:[],garminImgFiles:[],hillshadeFiles:[],valhallaConfigs:[],osmAndResourcesPath:null,mapsforgeThemeFolder:null,resourceEntries:[],errors:[]};
   const seen=new Set<string>();
   const directorySizes=new Map<string,number>();
   const mapsforgeThemeFolders=new Map<string,string>();
@@ -103,6 +103,11 @@ export class OfflineMapManager {
     }catch{/* Skip files whose size cannot be read. */}
     const ext=extname(entry.name).toLowerCase();
     const segments=path.toLowerCase().split(/[\\/]/);
+    const lowerName=entry.name.toLowerCase();
+    if(segments.includes('poi')&&segments.includes('geonames')){
+     if(lowerName==='allcountries.txt')result.geonamesTextPath=resolve(path);
+     if(lowerName==='allcountries.zip')result.geonamesArchivePath=resolve(path);
+    }
     if(ext==='.mbtiles')add(result.mbtilesFiles,path);
     if(ext==='.obf'&&segments.includes('osmand')&&segments.includes('files'))add(result.obfFiles,path);
     if(ext==='.map'&&segments.includes('mapsforge'))add(result.mapsforgeFiles,path);
@@ -114,6 +119,8 @@ export class OfflineMapManager {
    }
   };
   walk(root);
+  try{if(result.geonamesTextPath)result.geonamesTextModified=statSync(result.geonamesTextPath).mtimeMs;}catch{}
+  try{if(result.geonamesArchivePath)result.geonamesArchiveModified=statSync(result.geonamesArchivePath).mtimeMs;}catch{}
   for(const key of ['obfFiles','mbtilesFiles','mapsforgeFiles','garminImgFiles','hillshadeFiles','valhallaConfigs'] as const)result[key].sort((a,b)=>a.localeCompare(b,undefined,{numeric:true,sensitivity:'base'}));
 
   const directorySize=(folder:string):number=>directorySizes.get(resolve(folder).toLocaleLowerCase())??(resolve(folder).toLocaleLowerCase()===resolve(dirname(root)).toLocaleLowerCase()?directorySizes.get(resolve(root).toLocaleLowerCase())??0:0);
