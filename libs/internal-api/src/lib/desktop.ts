@@ -509,11 +509,13 @@ export interface OfflineMapCatalogueFile { fileName:string; fileType:'obf'|'mbti
 export interface OfflineMapUpdateCheckResult { maps:OfflineMapStatus[]; checkedAt:string; filesFound:number; matchedMaps:number; unmatchedMaps:number; catalogueFiles:OfflineMapCatalogueFile[]; sourceErrors:string[]; }
 export interface ResourcePackageEntry { type:'valhalla'|'osmand-resources'|'mapsforge-theme'; fileName:string; path:string; sourcePath:string; fileSize:number; }
 export interface ResourcePackageScanResult { rootPath:string; geonamesTextPath:string|null; geonamesArchivePath:string|null; geonamesTextModified:number|null; geonamesArchiveModified:number|null; geonamesTextSize:number|null; geonamesArchiveSize:number|null; geonamesDatabasePath:string; geonamesDatabaseState:'ready'|'updated'|'missing-source'|'update-required'|'error'; geonamesPoiCount:number; obfFiles:string[]; mbtilesFiles:string[]; mapsforgeFiles:string[]; garminImgFiles:string[]; hillshadeFiles:string[]; valhallaConfigs:string[]; osmAndResourcesPath:string|null; mapsforgeThemeFolder:string|null; resourceEntries:ResourcePackageEntry[]; errors:string[]; }
+export interface GeoNamesPoi { id:number; name:string; latitude:number; longitude:number; featureCode:string; countryCode:string; population:number; }
 export interface DesktopOfflineMap {
  readonly chooseFile:()=>Promise<OfflineMapImportResult>;
  readonly importFiles:(paths:string[])=>Promise<OfflineMapImportResult>;
  readonly reconcileFiles:(paths:string[])=>Promise<OfflineMapImportResult>;
  readonly scanResourcePackage:(rootPath:string)=>Promise<ResourcePackageScanResult>;
+ readonly getGeoNamesPois:(bounds:[number,number,number,number],limit?:number)=>Promise<GeoNamesPoi[]>;
  readonly getMaps:()=>Promise<OfflineMapStatus[]>;
  readonly checkFiles:()=>Promise<OfflineMapStatus[]>;
  readonly checkForUpdates:()=>Promise<OfflineMapUpdateCheckResult>;
