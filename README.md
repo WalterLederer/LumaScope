@@ -117,6 +117,8 @@ The Help tab in the application displays this README. The detailed reference tab
 - [OHSP spectral measurement format](docs/ohsp-format.md) — confirmed OHSP-350SF binary layout, wavelength metadata and spectrum rendering.
 - [Dynamic image detail table](docs/image-detail-table.md) — database-backed metadata, virtualized rows and large-collection rendering.
 - [Supported map formats](docs/map-formats.md) — map source, online/offline availability and renderer.
+- [Garmin IMG maps](docs/garmin-img.md) — Garmin IMG discovery, activation and rendering.
+- [POI sources](docs/poi-sources.md) — source-independent POI database, GeoNames import and map hover details.
 - [Offline resource package format](docs/resource-package-format.md) — exact folder layout, file discovery rules, downloads and data creation for OfflineFiles.
 - [Key shortcuts](docs/shortcuts.md) — local and global keyboard shortcuts.
 - [External programs](docs/external-programs.md) — helper processes and their responsibilities.
