@@ -103,7 +103,7 @@ export const prepareGeoNamesPoiDatabase = async (
       CREATE INDEX pois_source_idx ON pois(source_id);
       CREATE VIRTUAL TABLE poi_rtree USING rtree(id, min_longitude, max_longitude, min_latitude, max_latitude);
     `);
-    let batch: Array<[number, string, number, number, string, string, number]> = [];
+    let batch: Array<[string, number, string, number, number, string, string, number]> = [];
     const input = createInterface({ input: createReadStream(sourcePath), crlfDelay: Infinity });
     for await (const line of input) {
       const fields = line.replace(/^\uFEFF/, '').split('\t');
