@@ -2171,6 +2171,7 @@ export class OfflineMapRenderer {
     this.map.on('mouseleave', 'photo-clusters', () => { this.map.getCanvas().style.cursor = ''; });
     this.map.on('mouseenter', 'photo-unclustered', () => { this.map.getCanvas().style.cursor = 'pointer'; });
     this.map.on('mouseleave', 'photo-unclustered', () => { this.map.getCanvas().style.cursor = ''; });
+    void this.refreshGeoNamesPoisInViewport();
   }
 
   private logVectorSourceDiagnostics(): void {
