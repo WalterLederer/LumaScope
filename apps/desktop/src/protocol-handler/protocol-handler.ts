@@ -463,6 +463,21 @@ const thumb = async (params: URLSearchParams, signal?: AbortSignal): Promise<Glo
     return streamFile(fileName);
   }
 
+  // SVG thumbnails are streamed unchanged and rendered by Chromium. They do
+  // not use the raster thumbnail cache or its decoder-failure records.
+  if (extname(fileName).toLowerCase() === '.svg') {
+    if (params.get('status') === '1') {
+      return new Response(JSON.stringify({ cached: true, direct: true }), {
+        headers: {
+          'Content-Type': 'application/json',
+          'Access-Control-Allow-Origin': '*',
+          'Cache-Control': 'no-store'
+        }
+      });
+    }
+    return streamFile(fileName);
+  }
+
   try {
     const isOhsp = extname(fileName).toLowerCase() === '.ohsp';
     const injector = Injector.getInstance();
