@@ -1629,6 +1629,60 @@ export class OsmAndAtlasManager {
     return result;
   };
 
+  @IpcHandler({ name: 'OsmAndAtlas.getGeoNamesPoiIconCatalog' })
+  readonly getGeoNamesPoiIconCatalog = async (
+    _event: unknown, query = '', offset = 0, limit = 120
+  ): Promise<{ items: Array<{ fileName: string; dataUrl: string }>; total: number }> => {
+    if (!this.resourcesPath) return { items: [], total: 0 };
+    const directories = [
+      join(this.resourcesPath, 'rendering_styles', 'style-icons', 'map-icons-svg'),
+      join(this.resourcesPath, 'rendering_styles', 'style-icons', 'poi-icons-svg')
+    ].filter(directory => existsSync(directory));
+    const normalizedQuery = String(query ?? '').trim().toLowerCase();
+    const files = [...new Set((await Promise.all(directories.map(directory => readdir(directory))))
+      .flat().filter(file => file.toLowerCase().endsWith('.svg'))
+      .filter(file => !normalizedQuery || file.toLowerCase().includes(normalizedQuery)))]
+      .sort((a, b) => a.localeCompare(b));
+    const safeOffset = Math.max(0, Math.min(files.length, Math.floor(Number(offset) || 0)));
+    const safeLimit = Math.max(1, Math.min(200, Math.floor(Number(limit) || 120)));
+    const items: Array<{ fileName: string; dataUrl: string }> = [];
+    for (const fileName of files.slice(safeOffset, safeOffset + safeLimit)) {
+      for (const directory of directories) {
+        const filePath = join(directory, fileName);
+        if (!existsSync(filePath)) continue;
+        const svg = readFileSync(filePath, 'utf8');
+        if (svg.length <= 128 * 1024 && /<svg(?:\\s|>)/i.test(svg)) {
+          items.push({ fileName, dataUrl: 'data:image/svg+xml;base64,' + Buffer.from(svg, 'utf8').toString('base64') });
+        }
+        break;
+      }
+    }
+    return { items, total: files.length };
+  };
+
+  @IpcHandler({ name: 'OsmAndAtlas.getGeoNamesPoiIconData' })
+  readonly getGeoNamesPoiIconData = async (_event: unknown, fileNames: string[]): Promise<Record<string, string>> => {
+    if (!this.resourcesPath || !Array.isArray(fileNames)) return {};
+    const directories = [
+      join(this.resourcesPath, 'rendering_styles', 'style-icons', 'map-icons-svg'),
+      join(this.resourcesPath, 'rendering_styles', 'style-icons', 'poi-icons-svg')
+    ].filter(directory => existsSync(directory));
+    const result: Record<string, string> = {};
+    for (const requestedName of fileNames) {
+      if (typeof requestedName !== 'string' || !/^[a-z0-9_-]+\\.svg$/i.test(requestedName)) continue;
+      for (const directory of directories) {
+        const match = (await readdir(directory)).find(file => file.toLowerCase() === requestedName.toLowerCase());
+        if (!match) continue;
+        const svg = readFileSync(join(directory, match), 'utf8');
+        if (svg.length <= 128 * 1024 && /<svg(?:\\s|>)/i.test(svg)) {
+          result[requestedName] = 'data:image/svg+xml;base64,' + Buffer.from(svg, 'utf8').toString('base64');
+        }
+        break;
+      }
+    }
+    return result;
+  };
+
   @IpcHandler({ name: 'OsmAndAtlas.getRuntimeStatus' })
   readonly getRuntimeStatus = async () => {
     await this.refreshSelectedObf();
