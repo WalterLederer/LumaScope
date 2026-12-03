@@ -1600,23 +1600,20 @@ export class OsmAndAtlasManager {
         continue;
       }
       let svg = readFileSync(join(match.directory, match.fileName), 'utf8');
-      if (svg.length > 128 * 1024 || !/<svg[\\s>]/i.test(svg)) {
-        console.warn('[GeoNames][POI icons] Matching file is not a supported SVG.', {
-          category, path: join(match.directory, match.fileName), bytes: svg.length
+      if (svg.length > 128 * 1024 || !/<svg(?:\s|>)/i.test(svg)) {
+        console.warn('[GeoNames][POI icons] Unsupported SVG resource.', {
+          category, fileName: match.fileName, bytes: svg.length
         });
         continue;
       }
-      // MapLibre rasterizes an SVG at the dimensions declared on its root
-      // element. OsmAnd symbols commonly declare only 8–16 px, which becomes
-      // blurry when enlarged. Rasterize the same viewBox at 4x and declare
-      // pixelRatio=4 in MapLibre to preserve its logical dimensions.
-      const viewBox = svg.match(/\\bviewBox\\s*=\\s*["']\\s*[-+]?\\d*\\.?\\d+[\\s,]+[-+]?\\d*\\.?\\d+[\\s,]+(\\d*\\.?\\d+)[\\s,]+(\\d*\\.?\\d+)\\s*["']/i);
+      // Preserve the SVG viewBox while rasterizing at 4x resolution.
+      const viewBox = svg.match(/\bviewBox\s*=\s*["']\s*[-+]?\d*\.?\d+[\s,]+[-+]?\d*\.?\d+[\s,]+(\d*\.?\d+)[\s,]+(\d*\.?\d+)\s*["']/i);
       if (viewBox) {
         const width = Number(viewBox[1]);
         const height = Number(viewBox[2]);
         if (width > 0 && height > 0 && width <= 512 && height <= 512) {
-          svg = svg.replace(/<svg\\b[^>]*>/i, root => '<svg width="' + (width * 4) + '" height="' + (height * 4) + '"'
-            + root.slice(4).replace(/\\s+(?:width|height)\\s*=\\s*(?:"[^"]*"|'[^']*')/gi, ''));
+          svg = svg.replace(/<svg\b[^>]*>/i, root => '<svg width="' + (width * 4) + '" height="' + (height * 4) + '"'
+            + root.slice(4).replace(/\s+(?:width|height)\s*=\s*(?:"[^"]*"|'[^']*')/gi, ''));
         }
       }
       result[category] = 'data:image/svg+xml;base64,' + Buffer.from(svg, 'utf8').toString('base64');
