@@ -1237,6 +1237,18 @@
       <span class="offline-map-status" role="status">{{ resourcePackageScanStatus() || 'Open the extracted resource package to discover offline maps and resources.' }}</span>
       
     </div>
+    @if (geoNamesImportProgress(); as progress) {
+      <div class="geonames-import-progress lumascope-surface-box" role="status" aria-live="polite">
+        <div class="geonames-import-progress-heading">
+          <span>{{ progress.phase === 'reading' ? 'Importing GeoNames POIs' : progress.phase === 'finalizing' ? 'Finalizing GeoNames database' : progress.phase === 'complete' ? 'GeoNames POI import complete' : 'GeoNames POI import failed' }}</span>
+          <span>{{ progress.percent }}% · {{ progress.importedPois.toLocaleString() }} POIs</span>
+        </div>
+        <progress [value]="progress.percent" max="100" aria-label="GeoNames POI import progress"></progress>
+        @if (progress.phase === 'reading') {
+          <span class="offline-map-status">{{ (progress.processedBytes / 1048576).toFixed(1) }} / {{ (progress.totalBytes / 1048576).toFixed(1) }} MB read</span>
+        }
+      </div>
+    }
     @if (resourcePackageScanFound()) {
       <div class="resource-package-scan-results" aria-live="polite">
         <table class="resource-package-scan-table">
