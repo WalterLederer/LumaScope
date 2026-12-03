@@ -91,7 +91,7 @@ export const prepareGeoNamesPoiDatabase = async (
     try {
       for (const row of rows) {
         const inserted = insertPoi.run(...row);
-        insertSpatial.run(Number(inserted.lastInsertRowid), row[4], row[4], row[3], row[3]);
+        insertSpatial.run(Number(inserted.lastInsertRowid), row[5], row[5], row[4], row[4]);
       }
       db.exec('COMMIT;');
     } catch (error) {
