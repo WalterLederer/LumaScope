@@ -1826,22 +1826,22 @@
             <header class="geonames-poi-icon-dialog-header">
               <div>
                 <h2 id="geonames-poi-icon-dialog-title">Choose SVG icon</h2>
-                <div class="geonames-poi-icon-dialog-subtitle">{{ poiIconPickerPoi()?.name }} · {{ poiIconPickerPoi()?.featureCode }}</div>
+                <div class="geonames-poi-icon-dialog-subtitle">{{ poiIconPickerPoi()?.featureName || poiIconPickerPoi()?.name }} · {{ poiIconPickerPoi()?.featureCode }}</div>
               </div>
               <button type="button" class="geonames-poi-icon-dialog-close" (click)="closeGeoNamesPoiIconPicker()" aria-label="Close">×</button>
             </header>
             @if (poiIconPickerCurrent(); as currentIcon) {
               <div class="geonames-poi-icon-current">
                 <img [src]="currentIcon.dataUrl" [alt]="currentIcon.fileName">
-                <span>{{ poiIconPickerCurrentIsCustom() ? 'Custom icon for all ' : 'Default icon for all ' }}<strong>{{ poiIconPickerPoi()?.featureCode }} · {{ currentIcon.fileName }}</strong></span>
+                <span>{{ poiIconPickerCurrentIsCustom() ? 'Custom icon for all ' : 'Default icon for all ' }}<strong>{{ poiIconPickerPoi()?.featureName || poiIconPickerPoi()?.featureCode }} ({{ poiIconPickerPoi()?.featureCode }}) · {{ currentIcon.fileName }}</strong></span>
               </div>
             } @else if (poiIconPickerSelected()) {
-              <div class="geonames-poi-icon-current">Custom icon for all <strong>{{ poiIconPickerPoi()?.featureCode }} · {{ poiIconPickerSelected() }}</strong></div>
+              <div class="geonames-poi-icon-current">Custom icon for all <strong>{{ poiIconPickerPoi()?.featureName || poiIconPickerPoi()?.featureCode }} ({{ poiIconPickerPoi()?.featureCode }}) · {{ poiIconPickerSelected() }}</strong></div>
             } @else {
-              <div class="geonames-poi-icon-current">Default icon for all POIs with feature code <strong>{{ poiIconPickerPoi()?.featureCode }}</strong>.</div>
+              <div class="geonames-poi-icon-current">Default icon for all POIs with feature code <strong>{{ poiIconPickerPoi()?.featureName || poiIconPickerPoi()?.featureCode }} ({{ poiIconPickerPoi()?.featureCode }})</strong>.</div>
             }
             <div class="geonames-poi-icon-color-row">
-              <label for="geonames-poi-feature-color">Circle color for all {{ poiIconPickerPoi()?.featureCode }} POIs</label>
+              <label for="geonames-poi-feature-color">Circle color for all {{ poiIconPickerPoi()?.featureName || poiIconPickerPoi()?.featureCode }} ({{ poiIconPickerPoi()?.featureCode }}) POIs</label>
               <input id="geonames-poi-feature-color" type="color" [value]="poiIconPickerColor()" (input)="changeGeoNamesPoiColor($any($event.target).value)">
               @if (poiIconPickerCurrentColor()) {
                 <span>Custom: {{ poiIconPickerCurrentColor() }}</span>
