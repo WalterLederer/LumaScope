@@ -4,13 +4,13 @@ import { basename, dirname, extname, join, resolve } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { IpcHandler } from '../app/decorators/ipc-handler';
 import { getOfflineFileEntries, readAppSettings, updateAppSettingsSection } from '../settings/app-settings';
-import { getGeoNamesPoiDatabasePath, prepareGeoNamesPoiDatabase, queryGeoNamesPois, type GeoNamesPoi } from './geonames-poi-database';
+import { getGeoNamesPoiDatabasePath, getGeoNamesPoiSources, prepareGeoNamesPoiDatabase, queryGeoNamesPois, setGeoNamesPoiSourceEnabled, type GeoNamesPoi } from './geonames-poi-database';
 export interface OfflineMapStatus { obfMetadataAvailable?:boolean; obfSectionCount?:number; obfSections?:Array<{name:string;minZoom:number;maxZoom:number}>; obfIsBasemap?:boolean; obfMetadataError?:string; type?:'mbtiles'|'obf'|'mapsforge'|'garmin-img'; updateMatched?:boolean; id:string; available:boolean; enabled:boolean; filePath:string; fileName:string; fileSize:number; lastModified:number; name:string; format:string; minZoom:number; maxZoom:number; bounds:string|null; error:string|null; schema?:'shortbread'|'openmaptiles'; vectorLayers?:string[]; updateAvailable?:boolean|null; updateChecked?:boolean; updateDate?:string|null; updateSource?:string|null; }
 export interface OfflineMapCatalogueFile { fileName:string; fileType:'obf'|'mbtiles'|'mapsforge'; dateMs:number|null; source:string; url:string; matched:boolean; }
 export interface OfflineMapUpdateCheckResult { maps:OfflineMapStatus[]; checkedAt:string; filesFound:number; matchedMaps:number; unmatchedMaps:number; catalogueFiles:OfflineMapCatalogueFile[]; sourceErrors:string[]; }
 interface RemoteMapFile { fileName:string; dateMs:number|null; source:string; fileType:'obf'|'mbtiles'|'mapsforge'; url:string; }
 export interface OfflineMapImportResult { maps:OfflineMapStatus[]; errors:string[]; }
-export interface ResourcePackageEntry { type:'valhalla'|'osmand-resources'|'mapsforge-theme'; fileName:string; path:string; sourcePath:string; fileSize:number; }
+export interface ResourcePackageEntry { type:'valhalla'|'osmand-resources'|'mapsforge-theme'|'poi-source'; fileName:string; path:string; sourcePath:string; fileSize:number; sourceId?:string; enabled?:boolean; poiCount?:number; }
 export interface ResourcePackageScanResult { rootPath:string; geonamesTextPath:string|null; geonamesArchivePath:string|null; geonamesTextModified:number|null; geonamesArchiveModified:number|null; geonamesTextSize:number|null; geonamesArchiveSize:number|null; geonamesDatabasePath:string; geonamesDatabaseState:'ready'|'updated'|'missing-source'|'update-required'|'error'; geonamesPoiCount:number; obfFiles:string[]; mbtilesFiles:string[]; mapsforgeFiles:string[]; garminImgFiles:string[]; hillshadeFiles:string[]; valhallaConfigs:string[]; osmAndResourcesPath:string|null; mapsforgeThemeFolder:string|null; resourceEntries:ResourcePackageEntry[]; errors:string[]; }
 interface OpenOfflineMap { database:DatabaseSync; tileStatement:ReturnType<DatabaseSync['prepare']>; status:OfflineMapStatus; bounds:[number,number,number,number]; area:number; }
 const EMPTY_STATUS:OfflineMapStatus={id:'',available:false,enabled:false,filePath:'',fileName:'',fileSize:0,lastModified:0,name:'',format:'',minZoom:0,maxZoom:0,bounds:null,error:null};
@@ -171,6 +171,11 @@ export class OfflineMapManager {
  readonly getGeoNamesPois=async(_event:IpcMainInvokeEvent,bounds:[number,number,number,number],limit=3000):Promise<GeoNamesPoi[]>=>{
   if(!Array.isArray(bounds)||bounds.length!==4)throw new Error('GeoNames viewport bounds must contain west, south, east and north.');
   return queryGeoNamesPois(getGeoNamesPoiDatabasePath(app.getPath('userData')),bounds,limit);
+ };
+ @IpcHandler({name:'OfflineMap.setGeoNamesPoiSourceEnabled'})
+ readonly setGeoNamesPoiSourceEnabled=async(_event:IpcMainInvokeEvent,sourceId:string,enabled:boolean):Promise<void>=>{
+  if(typeof sourceId!=='string'||!sourceId.trim()||typeof enabled!=='boolean')throw new Error('A POI source ID and boolean Active state are required.');
+  setGeoNamesPoiSourceEnabled(getGeoNamesPoiDatabasePath(app.getPath('userData')),sourceId,enabled);
  };
  @IpcHandler({name:'OfflineMap.checkFiles'})
  readonly checkFiles=async(_event?:IpcMainInvokeEvent):Promise<OfflineMapStatus[]>=>{
