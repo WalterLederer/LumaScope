@@ -4,7 +4,7 @@ import { basename, dirname, extname, join, resolve } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { IpcHandler } from '../app/decorators/ipc-handler';
 import { getOfflineFileEntries, readAppSettings, updateAppSettingsSection } from '../settings/app-settings';
-import { getGeoNamesPoiDatabasePath, prepareGeoNamesPoiDatabase } from './geonames-poi-database';
+import { getGeoNamesPoiDatabasePath, prepareGeoNamesPoiDatabase, queryGeoNamesPois, type GeoNamesPoi } from './geonames-poi-database';
 export interface OfflineMapStatus { obfMetadataAvailable?:boolean; obfSectionCount?:number; obfSections?:Array<{name:string;minZoom:number;maxZoom:number}>; obfIsBasemap?:boolean; obfMetadataError?:string; type?:'mbtiles'|'obf'|'mapsforge'|'garmin-img'; updateMatched?:boolean; id:string; available:boolean; enabled:boolean; filePath:string; fileName:string; fileSize:number; lastModified:number; name:string; format:string; minZoom:number; maxZoom:number; bounds:string|null; error:string|null; schema?:'shortbread'|'openmaptiles'; vectorLayers?:string[]; updateAvailable?:boolean|null; updateChecked?:boolean; updateDate?:string|null; updateSource?:string|null; }
 export interface OfflineMapCatalogueFile { fileName:string; fileType:'obf'|'mbtiles'|'mapsforge'; dateMs:number|null; source:string; url:string; matched:boolean; }
 export interface OfflineMapUpdateCheckResult { maps:OfflineMapStatus[]; checkedAt:string; filesFound:number; matchedMaps:number; unmatchedMaps:number; catalogueFiles:OfflineMapCatalogueFile[]; sourceErrors:string[]; }
@@ -166,6 +166,11 @@ export class OfflineMapManager {
   }
   result.resourceEntries.sort((a,b)=>a.type.localeCompare(b.type)||a.fileName.localeCompare(b.fileName,undefined,{numeric:true,sensitivity:'base'}));
   return result;
+ };
+ @IpcHandler({name:'OfflineMap.getGeoNamesPois'})
+ readonly getGeoNamesPois=async(_event:IpcMainInvokeEvent,bounds:[number,number,number,number],limit=3000):Promise<GeoNamesPoi[]>=>{
+  if(!Array.isArray(bounds)||bounds.length!==4)throw new Error('GeoNames viewport bounds must contain west, south, east and north.');
+  return queryGeoNamesPois(getGeoNamesPoiDatabasePath(app.getPath('userData')),bounds,limit);
  };
  @IpcHandler({name:'OfflineMap.checkFiles'})
  readonly checkFiles=async(_event?:IpcMainInvokeEvent):Promise<OfflineMapStatus[]>=>{
