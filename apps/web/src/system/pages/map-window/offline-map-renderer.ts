@@ -3011,7 +3011,11 @@ export class OfflineMapRenderer {
       }
     }));
     this.geoNamesPoiCustomIcons = next;
-    if (this.map.getSource('geonames-pois')) void this.refreshGeoNamesPoisInViewport();
+    if (!this.map.getLayer('geonames-poi-osmand-icons') && next.size) {
+      await this.setGeoNamesPoiIcons({});
+    } else if (this.map.getSource('geonames-pois')) {
+      void this.refreshGeoNamesPoisInViewport();
+    }
   }
 
   setGeoNamesPoiOpacity(opacity: number): void {
