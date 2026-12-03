@@ -1969,6 +1969,10 @@ export class MapWindow implements OnInit, OnDestroy {
       const savedGeoNamesPoiOpacity = Number(saved?.['geoNamesPoiOpacity']);
       if (Number.isFinite(savedGeoNamesPoiOpacity) && savedGeoNamesPoiOpacity >= 0 && savedGeoNamesPoiOpacity <= 100) this.geoNamesPoiOpacity.set(Math.round(savedGeoNamesPoiOpacity));
       this.geoNamesPoisEnabled.set(saved?.['geoNamesPoisEnabled'] === true);
+      // The map renderer can be created before asynchronous UI settings are
+      // restored. Reapply the persisted POI state now so its loader is attached
+      // even when the initial renderer already exists.
+      this.applyGeoNamesPoiSettings();
       const savedMbtilesLabels = saved?.['mbtilesLabelsVisibleBySource'];
       if (savedMbtilesLabels && typeof savedMbtilesLabels === 'object' && !Array.isArray(savedMbtilesLabels)) {
         this.mbtilesLabelsVisibleBySource.set(Object.fromEntries(Object.entries(savedMbtilesLabels).filter((entry): entry is [MapSourceId, boolean] =>
