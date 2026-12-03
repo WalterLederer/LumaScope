@@ -1683,18 +1683,18 @@ app-map-window .location-reverse-geocoding .fix-location-position-table tr.fix-l
 }
 .map-window .geonames-poi-icon-item input[type="radio"] {
   position: absolute;
-  top: 5px;
-  right: 5px;
-  width: 15px;
-  height: 15px;
-  margin: 0;
-  accent-color: var(--poi-icon-selection-color, #b9853d);
-  cursor: pointer;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  clip-path: inset(50%);
 }
 .map-window .geonames-poi-icon-item.selected {
-  border: 2px solid var(--poi-icon-selection-color, #b9853d);
-  background: color-mix(in srgb, var(--poi-icon-selection-color, #b9853d) 20%, var(--color-surface-default-low, #22252a));
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--poi-icon-selection-color, #b9853d) 35%, transparent);
+  border: 3px solid var(--poi-icon-selection-color, #b9853d);
+  background: color-mix(in srgb, var(--poi-icon-selection-color, #b9853d) 34%, var(--color-surface-default-low, #22252a));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--poi-icon-selection-color, #b9853d) 55%, transparent);
 }
 .map-window .geonames-poi-icon-thumb {
   display: flex;
