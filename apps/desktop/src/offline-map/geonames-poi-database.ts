@@ -96,7 +96,7 @@ export const prepareGeoNamesPoiDatabase = async (
     let batch: Array<[number, string, number, number, string, string, number]> = [];
     const input = createInterface({ input: createReadStream(sourcePath), crlfDelay: Infinity });
     for await (const line of input) {
-      const fields = line.split('\t');
+      const fields = line.replace(/^\uFEFF/, '').split('\t');
       if (fields.length < 19 || fields[3] !== 'S') continue;
       const id = Number(fields[0]);
       const name = fields[1];
@@ -116,6 +116,10 @@ export const prepareGeoNamesPoiDatabase = async (
     if (batch.length) {
       insertBatch(batch);
       poiCount += batch.length;
+    }
+    const sourceAfterImport = statSync(sourcePath);
+    if (sourceAfterImport.mtimeMs !== sourceModified || sourceAfterImport.size !== sourceSize) {
+      throw new Error('GeoNames source changed while the database was being prepared. Scan the resource package again.');
     }
     db.exec('CREATE INDEX pois_country_code_idx ON pois(country_code);');
     db.exec(`
