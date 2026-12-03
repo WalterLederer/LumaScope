@@ -7765,8 +7765,13 @@ export class MapWindow implements OnInit, OnDestroy {
 
   protected readonly setPoiSourceEnabled = async (sourceId: string, enabled: boolean): Promise<void> => {
     if (!sourceId) return;
+    const desktop = this.desktop;
+    if (!desktop?.OfflineMap) {
+      this.resourcePackageScanError.set('POI source activation is unavailable in this window.');
+      return;
+    }
     try {
-      await this.desktop.OfflineMap.setGeoNamesPoiSourceEnabled(sourceId, enabled);
+      await desktop.OfflineMap.setGeoNamesPoiSourceEnabled(sourceId, enabled);
       this.resourcePackageEntries.update(entries => entries.map(entry =>
         entry.type === 'poi-source' && entry.sourceId === sourceId ? { ...entry, enabled } : entry
       ));
