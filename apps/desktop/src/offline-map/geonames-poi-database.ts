@@ -154,3 +154,41 @@ export const prepareGeoNamesPoiDatabase = async (
 };
 
 export const getGeoNamesPoiDatabasePath = (userDataPath: string): string => join(userDataPath, 'data', 'geonames-poi.sqlite');
+
+export interface GeoNamesPoi {
+  id: number;
+  name: string;
+  latitude: number;
+  longitude: number;
+  featureCode: string;
+  countryCode: string;
+  population: number;
+}
+
+export const queryGeoNamesPois = (
+  databasePath: string,
+  bounds: [number, number, number, number],
+  limit = 3000
+): GeoNamesPoi[] => {
+  if (!existsSync(databasePath)) return [];
+  const [west, south, east, north] = bounds;
+  if (![west, south, east, north].every(Number.isFinite) || south > north || west > east) return [];
+  let db: DatabaseSync | null = null;
+  try {
+    db = new DatabaseSync(databasePath, { readOnly: true });
+    const rows = db.prepare(`
+      SELECT p.geonameid AS id, p.name, p.latitude, p.longitude,
+             p.feature_code AS featureCode, p.country_code AS countryCode,
+             p.population AS population
+      FROM poi_rtree r
+      JOIN pois p ON p.geonameid = r.id
+      WHERE r.max_longitude >= ? AND r.min_longitude <= ?
+        AND r.max_latitude >= ? AND r.min_latitude <= ?
+      ORDER BY p.population DESC
+      LIMIT ?
+    `).all(west, east, south, north, Math.max(1, Math.min(10000, Math.round(limit)))) as GeoNamesPoi[];
+    return rows;
+  } finally {
+    try { db?.close(); } catch { /* Ignore a read-only close failure. */ }
+  }
+};
