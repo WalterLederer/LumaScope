@@ -141,7 +141,7 @@ export const prepareGeoNamesPoiDatabase = async (
       if (existsSync(backupPath) && !existsSync(databasePath)) renameSync(backupPath, databasePath);
       throw error;
     }
-    return readStatus(databasePath, sourcePath, sourceModified, sourceSize);
+    return { ...readStatus(databasePath, sourcePath, sourceModified, sourceSize), state: 'updated' };
   } catch (error) {
     try { db.close(); } catch { /* Preserve the import error. */ }
     rmSync(temporaryPath, { force: true });
