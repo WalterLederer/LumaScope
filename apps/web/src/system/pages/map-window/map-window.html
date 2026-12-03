@@ -940,7 +940,7 @@
         <ui-slider class="opacity-slider" [min]="0" [max]="100" [step]="1" [value]="markerOpacity()" [color]="themeService.sliderColor()" (valueChange)="changeMarkerOpacity($event)" />
         <span class="range-value percentage-value" [class.range-value-hidden]="markerOpacity() === 100">{{ markerOpacity() }}%</span>
       </div>
-      <div class="range-setting slider-setting-box lumascope-surface-box">
+      <div class="range-setting slider-setting-box lumascope-surface-box geonames-poi-opacity-surface-box">
         <label class="visibility-toggle">GeoNames POIs</label>
         <ui-slider class="opacity-slider" [min]="0" [max]="100" [step]="1" [value]="geoNamesPoiOpacity()" [color]="themeService.sliderColor()" (valueChange)="changeGeoNamesPoiOpacity($event)" aria-label="POI visibility" />
         <span class="range-value percentage-value" [class.range-value-hidden]="geoNamesPoiOpacity() === 100">{{ geoNamesPoiOpacity() }}%</span>
