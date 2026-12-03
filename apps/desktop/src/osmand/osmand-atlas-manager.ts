@@ -1591,7 +1591,7 @@ export class OsmAndAtlasManager {
       for (const [featureCode, candidates] of Object.entries(configuredIcons)) {
         if (!/^[A-Z0-9]{2,8}$/.test(featureCode) || !Array.isArray(candidates)) continue;
         const validCandidates = candidates.filter((candidate): candidate is string =>
-          typeof candidate === 'string' && /^[a-z0-9_-]+\.svg$/i.test(candidate)
+          typeof candidate === 'string' && /^[a-z0-9_.-]+\.svg$/i.test(candidate)
         );
         if (validCandidates.length) featureIcons[featureCode] = validCandidates;
       }
@@ -1645,7 +1645,7 @@ export class OsmAndAtlasManager {
     for (const [featureCode, candidates] of Object.entries(configured)) {
       if (!/^[A-Z0-9]{2,8}$/.test(featureCode) || !Array.isArray(candidates)) continue;
       for (const candidate of candidates) {
-        if (typeof candidate !== 'string' || !/^[a-z0-9_-]+\.svg$/i.test(candidate)) continue;
+        if (typeof candidate !== 'string' || !/^[a-z0-9_.-]+\.svg$/i.test(candidate)) continue;
         const index = filesByDirectory.findIndex(files => files.some(file => file.toLowerCase() === candidate.toLowerCase()));
         if (index >= 0) {
           result[featureCode] = filesByDirectory[index].find(file => file.toLowerCase() === candidate.toLowerCase())!;
@@ -1696,7 +1696,7 @@ export class OsmAndAtlasManager {
     ].filter(directory => existsSync(directory));
     const result: Record<string, string> = {};
     for (const requestedName of fileNames) {
-      if (typeof requestedName !== 'string' || !/^[a-z0-9_-]+\.svg$/i.test(requestedName)) continue;
+      if (typeof requestedName !== 'string' || !/^[a-z0-9_.-]+\.svg$/i.test(requestedName)) continue;
       for (const directory of directories) {
         const match = (await readdir(directory)).find(file => file.toLowerCase() === requestedName.toLowerCase());
         if (!match) continue;
