@@ -127,6 +127,8 @@ export class OfflineMapManager {
    result.geonamesDatabasePath=databaseStatus.databasePath;
    result.geonamesDatabaseState=databaseStatus.state;
    result.geonamesPoiCount=databaseStatus.poiCount;
+   const poiSource=getGeoNamesPoiSources(databaseStatus.databasePath).find(source=>source.sourceId==='geonames');
+   if(poiSource)result.resourceEntries.push({type:'poi-source',fileName:poiSource.sourceName,path:databaseStatus.databasePath,sourcePath:result.geonamesTextPath??databaseStatus.databasePath,fileSize:statSync(databaseStatus.databasePath).size,sourceId:poiSource.sourceId,enabled:poiSource.enabled,poiCount:poiSource.poiCount});
   }catch(error){
    result.geonamesDatabaseState='error';
    result.errors.push('GeoNames database: '+(error instanceof Error?error.message:String(error)));
