@@ -379,7 +379,8 @@ export class ThumbnailComponent implements OnDestroy {
         let cacheCheckFailed = false;
         const preflightStartedAt = performance.now();
         let statusUrl: URL | null = null;
-        if (!this.isSvg()) try {
+        if (!this.isSvg()) {
+          try {
           statusUrl = new URL(imageUrl);
           statusUrl.searchParams.set('status', '1');
           preflightTimer = setTimeout(() => controller.abort(), 8000);
@@ -413,8 +414,9 @@ export class ThumbnailComponent implements OnDestroy {
               error: details
             }));
           }
-        } finally {
-          if (preflightTimer) clearTimeout(preflightTimer);
+          } finally {
+            if (preflightTimer) clearTimeout(preflightTimer);
+          }
         }
         if (cancelled) return;
 
