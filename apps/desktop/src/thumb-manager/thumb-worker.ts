@@ -1,7 +1,6 @@
 import { closeSync, existsSync, openSync, readSync } from 'node:fs';
 import { readFile, stat } from 'node:fs/promises';
-import { dirname, extname, join } from 'node:path';
-import { createRequire } from 'node:module';
+import { extname, join } from 'node:path';
 import { parentPort } from 'node:worker_threads';
 import { ImageHistogram } from 'internal-api';
 import Vips from 'wasm-vips';
@@ -57,7 +56,6 @@ function encodeScRgbAsUhdr(image: UhdrSaveImage, target: string, quality = 90): 
 const cancelledRequests = new Set<string>();
 
 let vipsInstance: typeof Vips | null = null;
-let resvgInstance: Promise<typeof import('@resvg/resvg-wasm')> | null = null;
 interface JpegXrDecoder {
   decode: (data: Uint8Array) => {
     width: number;
@@ -177,7 +175,7 @@ const cameraRawExtensions = new Set([ '.dng', '.rw2', '.raw' ]);
 const supportedThumbnailExtensions = new Set([
   '.avif', '.bmp', '.gif', '.heic', '.heif', '.jpe', '.jpeg', '.jpg',
   '.jxl', '.jxr', '.exr', '.ohsp', '.png', '.raw', '.dng', '.rw2',
-  '.hdr', '.svg', '.tif', '.tiff', '.webp'
+  '.hdr', '.tif', '.tiff', '.webp'
 ]);
 
 async function getLibRawConstructor(): Promise<LibRawConstructor> {
@@ -317,23 +315,6 @@ async function decodeCameraRawToVips(
   return linearImage.copy({ interpretation: vips.Interpretation.scrgb });
 }
 
-
-async function getResvg(): Promise<typeof import('@resvg/resvg-wasm')> {
-  if (!resvgInstance) {
-    resvgInstance = (async () => {
-      const resvg = await import('@resvg/resvg-wasm');
-      // Resolve the WASM payload at runtime; webpack's require.resolve() transform
-      // would otherwise replace the filesystem path with a module identifier.
-      const packageRequire = createRequire(__filename);
-      const packageEntry = packageRequire.resolve('@resvg/resvg-wasm');
-      const wasmPath = join(dirname(packageEntry), 'index_bg.wasm');
-      await resvg.initWasm(await readFile(wasmPath));
-      return resvg;
-    })();
-  }
-
-  return resvgInstance;
-}
 
 async function getVips(): Promise<typeof Vips> {
   if (!vipsInstance) {
@@ -1141,54 +1122,7 @@ if (parentPort) {
         return;
       }
 
-      if (sourceExtension === '.svg') {
-        processingStage = 'rasterizing SVG thumbnail';
-        // wasm-vips is built without librsvg/svgload. Use resvg's bundled WASM
-        // renderer, then let libvips perform the same sizing/cropping as other images.
-        const { Resvg } = await getResvg();
-        const svgData = await readFile(source);
-        const renderer = new Resvg(svgData, {
-          background: '#202020',
-          fitTo: width > 0
-            ? { mode: 'width', value: Math.max(1, width * 2) }
-            : { mode: 'original' },
-          font: { loadSystemFonts: false }
-        });
-        let pngData: Buffer;
-        try {
-          const rendered = renderer.render();
-          try {
-            pngData = Buffer.from(rendered.asPng());
-          } finally {
-            rendered.free();
-          }
-        } finally {
-          renderer.free();
-        }
-
-        using visible = vips.Image.newFromBuffer(pngData, { access: 'sequential' });
-        if (width > 0 && height > 0) {
-          const scale = preserveAspectRatio
-            ? Math.min(width / visible.width, height / visible.height)
-            : Math.max(width / visible.width, height / visible.height) + 0.0001;
-          using resized = visible.resize(scale, { kernel: vips.Kernel.lanczos3 });
-          using output = preserveAspectRatio
-            ? resized.copy()
-            : resized.extractArea(
-              Math.max(0, Math.floor((resized.width - width) / 2)),
-              Math.max(0, Math.floor((resized.height - height) / 2)),
-              width,
-              height
-            );
-          using jpeg = output.cast(vips.BandFormat.uchar)
-            .copy({ interpretation: vips.Interpretation.srgb });
-          jpeg.jpegsave(target, { Q: 85 });
-        } else {
-          using jpeg = visible.cast(vips.BandFormat.uchar)
-            .copy({ interpretation: vips.Interpretation.srgb });
-          jpeg.jpegsave(target, { Q: 90 });
-        }
-      } else if (sourceExtension === '.ohsp') {
+      if (sourceExtension === '.ohsp') {
         processingStage = 'reading OHSP spectral measurements';
         const data = await readFile(source);
         const instrument = data.toString('ascii', 0, 10);
