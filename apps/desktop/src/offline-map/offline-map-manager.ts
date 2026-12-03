@@ -4,13 +4,14 @@ import { basename, dirname, extname, join, resolve } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { IpcHandler } from '../app/decorators/ipc-handler';
 import { getOfflineFileEntries, readAppSettings, updateAppSettingsSection } from '../settings/app-settings';
+import { getGeoNamesPoiDatabasePath, prepareGeoNamesPoiDatabase } from './geonames-poi-database';
 export interface OfflineMapStatus { obfMetadataAvailable?:boolean; obfSectionCount?:number; obfSections?:Array<{name:string;minZoom:number;maxZoom:number}>; obfIsBasemap?:boolean; obfMetadataError?:string; type?:'mbtiles'|'obf'|'mapsforge'|'garmin-img'; updateMatched?:boolean; id:string; available:boolean; enabled:boolean; filePath:string; fileName:string; fileSize:number; lastModified:number; name:string; format:string; minZoom:number; maxZoom:number; bounds:string|null; error:string|null; schema?:'shortbread'|'openmaptiles'; vectorLayers?:string[]; updateAvailable?:boolean|null; updateChecked?:boolean; updateDate?:string|null; updateSource?:string|null; }
 export interface OfflineMapCatalogueFile { fileName:string; fileType:'obf'|'mbtiles'|'mapsforge'; dateMs:number|null; source:string; url:string; matched:boolean; }
 export interface OfflineMapUpdateCheckResult { maps:OfflineMapStatus[]; checkedAt:string; filesFound:number; matchedMaps:number; unmatchedMaps:number; catalogueFiles:OfflineMapCatalogueFile[]; sourceErrors:string[]; }
 interface RemoteMapFile { fileName:string; dateMs:number|null; source:string; fileType:'obf'|'mbtiles'|'mapsforge'; url:string; }
 export interface OfflineMapImportResult { maps:OfflineMapStatus[]; errors:string[]; }
 export interface ResourcePackageEntry { type:'valhalla'|'osmand-resources'|'mapsforge-theme'; fileName:string; path:string; sourcePath:string; fileSize:number; }
-export interface ResourcePackageScanResult { rootPath:string; geonamesTextPath:string|null; geonamesArchivePath:string|null; geonamesTextModified:number|null; geonamesArchiveModified:number|null; obfFiles:string[]; mbtilesFiles:string[]; mapsforgeFiles:string[]; garminImgFiles:string[]; hillshadeFiles:string[]; valhallaConfigs:string[]; osmAndResourcesPath:string|null; mapsforgeThemeFolder:string|null; resourceEntries:ResourcePackageEntry[]; errors:string[]; }
+export interface ResourcePackageScanResult { rootPath:string; geonamesTextPath:string|null; geonamesArchivePath:string|null; geonamesTextModified:number|null; geonamesArchiveModified:number|null; geonamesTextSize:number|null; geonamesArchiveSize:number|null; geonamesDatabasePath:string; geonamesDatabaseState:'ready'|'updated'|'missing-source'|'update-required'|'error'; geonamesPoiCount:number; obfFiles:string[]; mbtilesFiles:string[]; mapsforgeFiles:string[]; garminImgFiles:string[]; hillshadeFiles:string[]; valhallaConfigs:string[]; osmAndResourcesPath:string|null; mapsforgeThemeFolder:string|null; resourceEntries:ResourcePackageEntry[]; errors:string[]; }
 interface OpenOfflineMap { database:DatabaseSync; tileStatement:ReturnType<DatabaseSync['prepare']>; status:OfflineMapStatus; bounds:[number,number,number,number]; area:number; }
 const EMPTY_STATUS:OfflineMapStatus={id:'',available:false,enabled:false,filePath:'',fileName:'',fileSize:0,lastModified:0,name:'',format:'',minZoom:0,maxZoom:0,bounds:null,error:null};
 export class OfflineMapManager {
@@ -60,7 +61,7 @@ export class OfflineMapManager {
   if(typeof rootPath!=='string'||!rootPath.trim())throw new Error('Select the extracted resource-package folder.');
   const root=resolve(rootPath.trim());
   if(!existsSync(root)||!statSync(root).isDirectory())throw new Error('Resource-package folder not found: '+root);
-  const result:ResourcePackageScanResult={rootPath:root,geonamesTextPath:null,geonamesArchivePath:null,geonamesTextModified:null,geonamesArchiveModified:null,obfFiles:[],mbtilesFiles:[],mapsforgeFiles:[],garminImgFiles:[],hillshadeFiles:[],valhallaConfigs:[],osmAndResourcesPath:null,mapsforgeThemeFolder:null,resourceEntries:[],errors:[]};
+  const result:ResourcePackageScanResult={rootPath:root,geonamesTextPath:null,geonamesArchivePath:null,geonamesTextModified:null,geonamesArchiveModified:null,geonamesTextSize:null,geonamesArchiveSize:null,geonamesDatabasePath:getGeoNamesPoiDatabasePath(app.getPath('userData')),geonamesDatabaseState:'missing-source',geonamesPoiCount:0,obfFiles:[],mbtilesFiles:[],mapsforgeFiles:[],garminImgFiles:[],hillshadeFiles:[],valhallaConfigs:[],osmAndResourcesPath:null,mapsforgeThemeFolder:null,resourceEntries:[],errors:[]};
   const seen=new Set<string>();
   const directorySizes=new Map<string,number>();
   const mapsforgeThemeFolders=new Map<string,string>();
@@ -119,8 +120,17 @@ export class OfflineMapManager {
    }
   };
   walk(root);
-  try{if(result.geonamesTextPath)result.geonamesTextModified=statSync(result.geonamesTextPath).mtimeMs;}catch{}
-  try{if(result.geonamesArchivePath)result.geonamesArchiveModified=statSync(result.geonamesArchivePath).mtimeMs;}catch{}
+  try{if(result.geonamesTextPath){const source=statSync(result.geonamesTextPath);result.geonamesTextModified=source.mtimeMs;result.geonamesTextSize=source.size;}}catch{}
+  try{if(result.geonamesArchivePath){const source=statSync(result.geonamesArchivePath);result.geonamesArchiveModified=source.mtimeMs;result.geonamesArchiveSize=source.size;}}catch{}
+  try{
+   const databaseStatus=await prepareGeoNamesPoiDatabase(result.geonamesTextPath,join(app.getPath('userData'),'data'));
+   result.geonamesDatabasePath=databaseStatus.databasePath;
+   result.geonamesDatabaseState=databaseStatus.state;
+   result.geonamesPoiCount=databaseStatus.poiCount;
+  }catch(error){
+   result.geonamesDatabaseState='error';
+   result.errors.push('GeoNames database: '+(error instanceof Error?error.message:String(error)));
+  }
   for(const key of ['obfFiles','mbtilesFiles','mapsforgeFiles','garminImgFiles','hillshadeFiles','valhallaConfigs'] as const)result[key].sort((a,b)=>a.localeCompare(b,undefined,{numeric:true,sensitivity:'base'}));
 
   const directorySize=(folder:string):number=>directorySizes.get(resolve(folder).toLocaleLowerCase())??(resolve(folder).toLocaleLowerCase()===resolve(dirname(root)).toLocaleLowerCase()?directorySizes.get(resolve(root).toLocaleLowerCase())??0:0);
