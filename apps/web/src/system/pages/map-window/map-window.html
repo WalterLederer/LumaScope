@@ -1855,18 +1855,16 @@
             </div>
             <div class="geonames-poi-icon-results" aria-label="SVG icon files">
               @for (item of poiIconPickerItems(); track item.fileName) {
-                <button type="button" class="geonames-poi-icon-item" [class.selected]="poiIconPickerSelected() === item.fileName" (click)="selectGeoNamesPoiIcon(item.fileName)" [attr.aria-pressed]="poiIconPickerSelected() === item.fileName">
-                  <span class="geonames-poi-icon-thumb"><img [src]="item.dataUrl" [alt]="item.fileName" loading="lazy"></span>
+                <label class="geonames-poi-icon-item" [class.selected]="poiIconPickerSelected() === item.fileName" [style.--poi-icon-selection-color]="poiIconPickerColor()">
+                  <input type="radio" name="geonames-poi-svg-icon" [checked]="poiIconPickerSelected() === item.fileName" (change)="selectGeoNamesPoiIcon(item.fileName)" [attr.aria-label]="item.fileName">
+                  <span class="geonames-poi-icon-thumb"><img [src]="item.dataUrl" [alt]="item.fileName" loading="lazy" decoding="async"></span>
                   <span class="geonames-poi-icon-filename" [title]="item.fileName">{{ item.fileName }}</span>
                   @if (poiIconPickerSelected() === item.fileName) { <span class="geonames-poi-icon-check">Selected</span> }
-                </button>
+                </label>
               }
             </div>
             <div class="geonames-poi-icon-dialog-footer">
-              <span>{{ poiIconPickerItems().length }} / {{ poiIconPickerTotal() }} SVG files @if (poiIconPickerLoading()) { · Loading… }</span>
-              @if (poiIconPickerItems().length < poiIconPickerTotal()) {
-                <button type="button" (click)="loadGeoNamesPoiIconCatalog(false)" [disabled]="poiIconPickerLoading()">Load more</button>
-              }
+              <span>{{ poiIconPickerItems().length }} SVG files @if (poiIconPickerLoading()) { · Loading… }</span>
               <span class="geonames-poi-icon-dialog-spacer"></span>
               <button type="button" class="geonames-poi-icon-reset" (click)="applyGeoNamesPoiStyle(null, undefined)">Default icon</button>
               <button type="button" class="geonames-poi-icon-reset" (click)="applyGeoNamesPoiStyle(undefined, null)">Default color</button>
