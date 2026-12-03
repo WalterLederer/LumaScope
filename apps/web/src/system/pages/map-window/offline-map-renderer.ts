@@ -2615,10 +2615,10 @@ export class OfflineMapRenderer {
     const currentIconFileName = customIconFileName || defaultIconFileName;
     const iconButton = document.createElement('button');
     iconButton.type = 'button';
-    iconButton.textContent = currentIconFileName ? 'Change SVG icon · ' + currentIconFileName : 'Choose SVG icon…';
+    iconButton.textContent = 'Style all ' + poiKey + ' POIs' + (currentIconFileName ? ' · ' + currentIconFileName : '');
     iconButton.title = currentIconFileName
-      ? (customIconFileName ? 'Current custom icon: ' : 'Current default icon: ') + currentIconFileName
-      : 'Choose an SVG icon for this POI';
+      ? (customIconFileName ? 'Custom SVG for all ' : 'Default SVG for all ') + poiKey + ' POIs: ' + currentIconFileName
+      : 'Choose an SVG icon and circle color for all POIs with feature code ' + poiKey;
     iconButton.style.cssText = 'display:block;margin:0 0 7px;padding:4px 8px;border:1px solid #8b8b8b;border-radius:4px;background:#42464d;color:#fff;font:inherit;cursor:pointer;pointer-events:auto;max-width:300px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap';
     iconButton.addEventListener('click', event => {
       event.preventDefault();
