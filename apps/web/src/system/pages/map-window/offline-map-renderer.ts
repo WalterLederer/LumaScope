@@ -1454,6 +1454,7 @@ export class OfflineMapRenderer {
   private geoNamesPoiOpacity = 1;
   private geoNamesPoiRequestId = 0;
   private geoNamesPoiPreviewElement: HTMLDivElement | null = null;
+  private geoNamesPoiCustomIcons = new Map<string, { imageId: string; fileName: string }>();
   private activeGeoNamesPoiPreviewKey: string | null = null;
   private activeGeoNamesPoiPreviewCoordinates: [number, number] | null = null;
   private photoOpacity = 1;
@@ -2229,7 +2230,7 @@ export class OfflineMapRenderer {
       const point = event.point;
       const poiFeatures = this.map.queryRenderedFeatures(
         [[point.x - 10, point.y - 10], [point.x + 10, point.y + 10]],
-        { layers: ['geonames-poi-points', 'geonames-poi-labels'] }
+        { layers: ['geonames-poi-points', 'geonames-poi-labels', 'geonames-poi-osmand-icons'] }
       );
       const poiFeature = poiFeatures[0];
       const poiProperties = poiFeature?.properties;
@@ -2594,6 +2595,21 @@ export class OfflineMapRenderer {
     heading.textContent = String(properties['name'] ?? 'GeoNames place');
     heading.style.cssText = 'display:block;font-size:13px;margin-bottom:4px';
     preview.appendChild(heading);
+    const poiKey = String(properties['sourceId'] ?? '') + ':' + String(properties['id'] ?? '');
+    const currentIconFileName = String(properties['customIconFileName'] ?? '');
+    const iconButton = document.createElement('button');
+    iconButton.type = 'button';
+    iconButton.textContent = currentIconFileName ? 'Change SVG icon · ' + currentIconFileName : 'Choose SVG icon…';
+    iconButton.title = currentIconFileName ? 'Current custom icon: ' + currentIconFileName : 'Choose an SVG icon for this POI';
+    iconButton.style.cssText = 'display:block;margin:0 0 7px;padding:4px 8px;border:1px solid #8b8b8b;border-radius:4px;background:#42464d;color:#fff;font:inherit;cursor:pointer;pointer-events:auto;max-width:300px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap';
+    iconButton.addEventListener('click', event => {
+      event.preventDefault();
+      event.stopPropagation();
+      window.dispatchEvent(new CustomEvent('lumascope-geonames-poi-icon-picker', {
+        detail: { poiKey, name: String(properties['name'] ?? ''), featureCode: String(properties['featureCode'] ?? ''), currentIconFileName }
+      }));
+    });
+    preview.appendChild(iconButton);
     const details: Array<[string, string]> = [
       ['Source', String(properties['sourceId'] ?? 'Unknown') === 'geonames' ? 'GeoNames' : String(properties['sourceId'] ?? 'Unknown')],
       ['Feature class', String(properties['featureClass'] || '—')],
@@ -2945,7 +2961,7 @@ export class OfflineMapRenderer {
       id: 'geonames-poi-osmand-icons', type: 'symbol', source: 'geonames-pois', minzoom: 8,
       filter: ['!', ['has', 'point_count']],
       layout: {
-        'icon-image': ['match', ['get', 'featureCode'], ...installed, ''] as unknown as ExpressionSpecification,
+        'icon-image': ['case', ['has', 'customIconImageId'], ['get', 'customIconImageId'], ['match', ['get', 'featureCode'], ...installed, '']] as unknown as ExpressionSpecification,
         'icon-size': ['interpolate', ['linear'], ['zoom'], 8, 1.16, 12, 1.56, 16, 1.84],
         'icon-allow-overlap': true,
         'icon-ignore-placement': true
@@ -2955,6 +2971,29 @@ export class OfflineMapRenderer {
     console.info('[GeoNames][POI icons] Registered feature-specific icons.', {
       featureCodeCount: installed.length / 2
     });
+  }
+
+  async setGeoNamesPoiCustomIcons(icons: Record<string, { fileName: string; dataUrl: string }>): Promise<void> {
+    for (const { imageId } of this.geoNamesPoiCustomIcons.values()) {
+      if (this.map.hasImage(imageId)) this.map.removeImage(imageId);
+    }
+    const next = new Map<string, { imageId: string; fileName: string }>();
+    await Promise.all(Object.entries(icons).map(async ([poiKey, icon]) => {
+      if (!icon || typeof icon.fileName !== 'string' || typeof icon.dataUrl !== 'string') return;
+      const image = new Image();
+      image.src = icon.dataUrl;
+      try {
+        await image.decode();
+        const imageId = 'geonames-poi-custom-' + encodeURIComponent(poiKey);
+        if (this.map.hasImage(imageId)) this.map.removeImage(imageId);
+        this.map.addImage(imageId, image, { pixelRatio: 4 });
+        next.set(poiKey, { imageId, fileName: icon.fileName });
+      } catch {
+        // Keep the feature-code default icon if a custom SVG cannot be decoded.
+      }
+    }));
+    this.geoNamesPoiCustomIcons = next;
+    if (this.map.getSource('geonames-pois')) void this.refreshGeoNamesPoisInViewport();
   }
 
   setGeoNamesPoiOpacity(opacity: number): void {
@@ -3042,7 +3081,15 @@ export class OfflineMapRenderer {
             coordinates: displayCoordinates.get(String(poi.sourceId) + ':' + String(poi.id))
               ?? [poi.longitude, poi.latitude]
           },
-          properties: { sourceId: poi.sourceId, id: poi.id, name: poi.name, asciiName: poi.asciiName, featureClass: poi.featureClass, featureCode: poi.featureCode, countryCode: poi.countryCode, admin1Code: poi.admin1Code, admin2Code: poi.admin2Code, population: poi.population, elevation: poi.elevation, timezone: poi.timezone, modificationDate: poi.modificationDate, originalLongitude: poi.longitude, originalLatitude: poi.latitude }
+          properties: {
+            sourceId: poi.sourceId, id: poi.id, name: poi.name, asciiName: poi.asciiName,
+            featureClass: poi.featureClass, featureCode: poi.featureCode, countryCode: poi.countryCode,
+            admin1Code: poi.admin1Code, admin2Code: poi.admin2Code, population: poi.population,
+            elevation: poi.elevation, timezone: poi.timezone, modificationDate: poi.modificationDate,
+            originalLongitude: poi.longitude, originalLatitude: poi.latitude,
+            customIconImageId: this.geoNamesPoiCustomIcons.get(String(poi.sourceId) + ':' + String(poi.id))?.imageId,
+            customIconFileName: this.geoNamesPoiCustomIcons.get(String(poi.sourceId) + ':' + String(poi.id))?.fileName
+          }
         }))
       });
     } catch (error) {
