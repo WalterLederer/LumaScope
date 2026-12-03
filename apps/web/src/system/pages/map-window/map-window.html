@@ -1820,5 +1820,51 @@
         <div class="overlay-resize-handle resize-sw" (pointerdown)="startOverlayResize($event, 'sw')"></div>
         <div class="overlay-resize-handle resize-nw" (pointerdown)="startOverlayResize($event, 'nw')"></div>
       }
+      @if (poiIconPickerOpen()) {
+        <div class="geonames-poi-icon-dialog-backdrop" (click)="closeGeoNamesPoiIconPicker()">
+          <section class="geonames-poi-icon-dialog" role="dialog" aria-modal="true" aria-labelledby="geonames-poi-icon-dialog-title" (click)="$event.stopPropagation()">
+            <header class="geonames-poi-icon-dialog-header">
+              <div>
+                <h2 id="geonames-poi-icon-dialog-title">Choose SVG icon</h2>
+                <div class="geonames-poi-icon-dialog-subtitle">{{ poiIconPickerPoi()?.name }} · {{ poiIconPickerPoi()?.featureCode }}</div>
+              </div>
+              <button type="button" class="geonames-poi-icon-dialog-close" (click)="closeGeoNamesPoiIconPicker()" aria-label="Close">×</button>
+            </header>
+            @if (poiIconPickerCurrent(); as currentIcon) {
+              <div class="geonames-poi-icon-current">
+                <img [src]="currentIcon.dataUrl" [alt]="currentIcon.fileName">
+                <span>Currently assigned: <strong>{{ currentIcon.fileName }}</strong></span>
+              </div>
+            } @else if (poiIconPickerSelected()) {
+              <div class="geonames-poi-icon-current">Currently assigned: <strong>{{ poiIconPickerSelected() }}</strong></div>
+            } @else {
+              <div class="geonames-poi-icon-current">Currently using the default icon for this feature code.</div>
+            }
+            <div class="geonames-poi-icon-search">
+              <input type="search" [value]="poiIconPickerSearch()" (input)="poiIconPickerSearch.set($any($event.target).value)" (keydown.enter)="loadGeoNamesPoiIconCatalog(true)" placeholder="Search SVG filename…">
+              <button type="button" (click)="loadGeoNamesPoiIconCatalog(true)" [disabled]="poiIconPickerLoading()">Search</button>
+            </div>
+            <div class="geonames-poi-icon-results" aria-label="SVG icon files">
+              @for (item of poiIconPickerItems(); track item.fileName) {
+                <button type="button" class="geonames-poi-icon-item" [class.selected]="poiIconPickerSelected() === item.fileName" (click)="selectGeoNamesPoiIcon(item.fileName)" [attr.aria-pressed]="poiIconPickerSelected() === item.fileName">
+                  <span class="geonames-poi-icon-thumb"><img [src]="item.dataUrl" [alt]="item.fileName" loading="lazy"></span>
+                  <span class="geonames-poi-icon-filename" [title]="item.fileName">{{ item.fileName }}</span>
+                  @if (poiIconPickerSelected() === item.fileName) { <span class="geonames-poi-icon-check">Selected</span> }
+                </button>
+              }
+            </div>
+            <div class="geonames-poi-icon-dialog-footer">
+              <span>{{ poiIconPickerItems().length }} / {{ poiIconPickerTotal() }} SVG files @if (poiIconPickerLoading()) { · Loading… }</span>
+              @if (poiIconPickerItems().length < poiIconPickerTotal()) {
+                <button type="button" (click)="loadGeoNamesPoiIconCatalog(false)" [disabled]="poiIconPickerLoading()">Load more</button>
+              }
+              <span class="geonames-poi-icon-dialog-spacer"></span>
+              <button type="button" class="geonames-poi-icon-reset" (click)="applyGeoNamesPoiIcon(null)">Use default</button>
+              <button type="button" (click)="closeGeoNamesPoiIconPicker()">Cancel</button>
+              <button type="button" class="primary" (click)="applyGeoNamesPoiIcon(poiIconPickerSelected())" [disabled]="!poiIconPickerSelected()">Apply</button>
+            </div>
+          </section>
+        </div>
+      }
     </main>
   
