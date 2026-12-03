@@ -2813,6 +2813,7 @@ export class OfflineMapRenderer {
     opacity: number
   ): void {
     this.geoNamesPoiLoader = loader;
+    this.clearGeoNamesPoiPreview();
     this.setGeoNamesPoiOpacity(opacity);
     void this.refreshGeoNamesPoisInViewport();
   }
@@ -2824,6 +2825,7 @@ export class OfflineMapRenderer {
     this.map.setPaintProperty('geonames-poi-points', 'circle-stroke-opacity', this.geoNamesPoiOpacity);
     this.map.setPaintProperty('geonames-poi-labels', 'text-opacity', this.geoNamesPoiOpacity);
     if (this.geoNamesPoiOpacity === 0) {
+      this.clearGeoNamesPoiPreview();
       this.geoNamesPoiRequestId++;
       const source = this.map.getSource('geonames-pois') as import('maplibre-gl').GeoJSONSource | undefined;
       source?.setData({ type: 'FeatureCollection', features: [] });
