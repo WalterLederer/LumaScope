@@ -1594,9 +1594,8 @@ export class OsmAndAtlasManager {
     }
     const result: Record<string, string> = {};
     for (const [featureCode, candidate] of Object.entries(featureIcons)) {
-      const candidates = [candidate, candidate.replace(/^c_mx_/i, 'mx_')];
       const match = filesByDirectory
-        .map(({ directory, files }) => ({ directory, fileName: files.find(file => candidates.some(name => file.toLowerCase() === name.toLowerCase())) }))
+        .map(({ directory, files }) => ({ directory, fileName: files.find(file => file === candidate) }))
         .find((entry): entry is { directory: string; fileName: string } => !!entry.fileName);
       if (!match) continue;
       let svg = readFileSync(join(match.directory, match.fileName), 'utf8');
@@ -1643,10 +1642,9 @@ export class OsmAndAtlasManager {
       if (!/^[A-Z0-9]{2,8}$/.test(featureCode) || !value || typeof value !== 'object' || Array.isArray(value)) continue;
       const icon = (value as Record<string, unknown>).icon;
       if (typeof icon !== 'string' || !/^[a-z0-9_.-]+\.svg$/i.test(icon)) continue;
-      const candidates = [icon, icon.replace(/^c_mx_/i, 'mx_')];
-      const index = filesByDirectory.findIndex(files => files.some(file => candidates.some(name => file.toLowerCase() === name.toLowerCase())));
+      const index = filesByDirectory.findIndex(files => files.includes(icon));
       if (index >= 0) {
-        result[featureCode] = filesByDirectory[index].find(file => candidates.some(name => file.toLowerCase() === name.toLowerCase()))!;
+        result[featureCode] = icon;
       }
     }
     return result;
@@ -1693,9 +1691,8 @@ export class OsmAndAtlasManager {
     const result: Record<string, string> = {};
     for (const requestedName of fileNames) {
       if (typeof requestedName !== 'string' || !/^[a-z0-9_.-]+\.svg$/i.test(requestedName)) continue;
-      const candidates = [requestedName, requestedName.replace(/^c_mx_/i, 'mx_')];
       for (const directory of directories) {
-        const match = (await readdir(directory)).find(file => candidates.some(name => file.toLowerCase() === name.toLowerCase()));
+        const match = (await readdir(directory)).find(file => file === requestedName);
         if (!match) continue;
         const svg = readFileSync(join(directory, match), 'utf8');
         if (svg.length <= 128 * 1024 && /<svg(?:\s|>)/i.test(svg)) {
