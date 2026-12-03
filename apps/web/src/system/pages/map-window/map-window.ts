@@ -123,6 +123,29 @@ export class MapWindow implements OnInit, OnDestroy {
   protected readonly themeService = inject(ThemeService);
   private readonly mapElement = viewChild.required<ElementRef<HTMLElement>>('map');
   private offlineRenderer: OfflineMapRenderer | null = null;
+  private geoNamesPoiCustomIcons: Record<string, string> = {};
+  protected readonly poiIconPickerOpen = signal(false);
+  protected readonly poiIconPickerPoi = signal<{ key: string; name: string; featureCode: string } | null>(null);
+  protected readonly poiIconPickerSearch = signal('');
+  protected readonly poiIconPickerItems = signal<Array<{ fileName: string; dataUrl: string }>>([]);
+  protected readonly poiIconPickerSelected = signal('');
+  protected readonly poiIconPickerTotal = signal(0);
+  protected readonly poiIconPickerLoading = signal(false);
+  private readonly onGeoNamesPoiIconPicker = (event: Event): void => {
+    const detail = (event as CustomEvent<{ poiKey?: string; name?: string; featureCode?: string }>).detail;
+    if (!detail?.poiKey) return;
+    this.poiIconPickerPoi.set({
+      key: detail.poiKey,
+      name: detail.name ?? '',
+      featureCode: detail.featureCode ?? ''
+    });
+    this.poiIconPickerSelected.set(this.geoNamesPoiCustomIcons[detail.poiKey] ?? '');
+    this.poiIconPickerSearch.set('');
+    this.poiIconPickerItems.set([]);
+    this.poiIconPickerTotal.set(0);
+    this.poiIconPickerOpen.set(true);
+    void this.loadGeoNamesPoiIconCatalog(true);
+  };
   private mapsforgeWorkerOpened = false;
   private garminImgWorkerOpened = false;
   private onlineMbtilesLabelMapId: string | null = null;
@@ -1885,6 +1908,7 @@ export class MapWindow implements OnInit, OnDestroy {
   }
 
   ngOnInit(): void {
+    window.addEventListener('lumascope-geonames-poi-icon-picker', this.onGeoNamesPoiIconPicker);
     // Native <details> toggle events do not bubble. Capture them at document level
     // so every disclosure section inside the settings panels is persisted uniformly.
     document.addEventListener('toggle', this.onDisclosureStateToggle, true);
@@ -2319,6 +2343,7 @@ export class MapWindow implements OnInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
+    window.removeEventListener('lumascope-geonames-poi-icon-picker', this.onGeoNamesPoiIconPicker);
     document.removeEventListener('toggle', this.onDisclosureStateToggle, true);
     this.offlineRenderStatusUnsubscribe?.();
     this.offlineRenderStatusUnsubscribe = null;
@@ -6465,10 +6490,78 @@ export class MapWindow implements OnInit, OnDestroy {
     );
     if (this.desktop) {
       void this.desktop.OsmAndAtlas.getGeoNamesPoiIcons()
-        .then(icons => renderer.setGeoNamesPoiIcons(icons))
+        .then(icons => {
+          if (this.offlineRenderer === renderer) return renderer.setGeoNamesPoiIcons(icons);
+          return undefined;
+        })
         .catch(error => console.warn('[GeoNames] Could not load OsmAnd POI icons:', error));
+      void this.desktop.ProcessManager.getAppSettings()
+        .then(async settings => {
+          const mapWindow = settings['mapWindow'] && typeof settings['mapWindow'] === 'object'
+            ? settings['mapWindow'] as Record<string, unknown> : {};
+          const configured = mapWindow['geonamesPoiCustomIcons'];
+          this.geoNamesPoiCustomIcons = configured && typeof configured === 'object' && !Array.isArray(configured)
+            ? Object.fromEntries(Object.entries(configured).filter(([key, value]) =>
+              typeof key === 'string' && typeof value === 'string' && /^[a-z0-9_-]+\\.svg$/i.test(value)
+            )) : {};
+          if (this.offlineRenderer !== renderer) return;
+          const fileNames = [...new Set(Object.values(this.geoNamesPoiCustomIcons))];
+          const data = fileNames.length ? await this.desktop!.OsmAndAtlas.getGeoNamesPoiIconData(fileNames) : {};
+          const icons = Object.fromEntries(Object.entries(this.geoNamesPoiCustomIcons).flatMap(([key, fileName]) =>
+            data[fileName] ? [[key, { fileName, dataUrl: data[fileName] }]] : []
+          ));
+          if (this.offlineRenderer === renderer) await renderer.setGeoNamesPoiCustomIcons(icons);
+        })
+        .catch(error => console.warn('[GeoNames] Could not restore custom POI icons:', error));
     }
   }
+
+  protected readonly loadGeoNamesPoiIconCatalog = async (reset = false): Promise<void> => {
+    if (!this.desktop || this.poiIconPickerLoading()) return;
+    this.poiIconPickerLoading.set(true);
+    const offset = reset ? 0 : this.poiIconPickerItems().length;
+    try {
+      const result = await this.desktop.OsmAndAtlas.getGeoNamesPoiIconCatalog(
+        this.poiIconPickerSearch(), offset, 120
+      );
+      this.poiIconPickerItems.set(reset ? result.items : [...this.poiIconPickerItems(), ...result.items]);
+      this.poiIconPickerTotal.set(result.total);
+    } catch (error) {
+      console.warn('[GeoNames] Could not load SVG icon catalog:', error);
+    } finally {
+      this.poiIconPickerLoading.set(false);
+    }
+  };
+
+  protected readonly closeGeoNamesPoiIconPicker = (): void => {
+    this.poiIconPickerOpen.set(false);
+    this.poiIconPickerPoi.set(null);
+  };
+
+  protected readonly selectGeoNamesPoiIcon = (fileName: string): void => {
+    this.poiIconPickerSelected.set(fileName);
+  };
+
+  protected readonly applyGeoNamesPoiIcon = async (fileName: string | null): Promise<void> => {
+    const poi = this.poiIconPickerPoi();
+    if (!poi || !this.desktop) return;
+    const next = { ...this.geoNamesPoiCustomIcons };
+    if (fileName) next[poi.key] = fileName;
+    else delete next[poi.key];
+    try {
+      await this.desktop.ProcessManager.setAppSettingsSection('mapWindow', { geonamesPoiCustomIcons: next });
+      this.geoNamesPoiCustomIcons = next;
+      const fileNames = [...new Set(Object.values(next))];
+      const data = fileNames.length ? await this.desktop.OsmAndAtlas.getGeoNamesPoiIconData(fileNames) : {};
+      const icons = Object.fromEntries(Object.entries(next).flatMap(([key, name]) =>
+        data[name] ? [[key, { fileName: name, dataUrl: data[name] }]] : []
+      ));
+      await this.offlineRenderer?.setGeoNamesPoiCustomIcons(icons);
+      this.closeGeoNamesPoiIconPicker();
+    } catch (error) {
+      console.error('[GeoNames] Could not save custom POI icon:', error);
+    }
+  };
 
   protected readonly changeMarkerOpacity = (value: string | number): void => {
     const opacity = Number(value); if (!Number.isFinite(opacity)) return;
