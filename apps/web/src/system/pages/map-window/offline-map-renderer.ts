@@ -2528,6 +2528,8 @@ export class OfflineMapRenderer {
       ['GeoNames ID', String(properties['id'] ?? '—')],
       ['Coordinates', coordinates[1].toFixed(5) + ', ' + coordinates[0].toFixed(5)]
     ];
+    const asciiName = String(properties['asciiName'] ?? '');
+    if (asciiName && asciiName !== String(properties['name'] ?? '')) details.splice(1, 0, ['ASCII name', asciiName]);
     for (const [label, value] of details) {
       const line = document.createElement('div');
       const key = document.createElement('span');
