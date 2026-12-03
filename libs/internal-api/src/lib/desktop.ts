@@ -508,6 +508,13 @@ export interface OfflineMapImportResult { maps:OfflineMapStatus[]; errors:string
 export interface OfflineMapCatalogueFile { fileName:string; fileType:'obf'|'mbtiles'|'mapsforge'; dateMs:number|null; source:string; url:string; matched:boolean; }
 export interface OfflineMapUpdateCheckResult { maps:OfflineMapStatus[]; checkedAt:string; filesFound:number; matchedMaps:number; unmatchedMaps:number; catalogueFiles:OfflineMapCatalogueFile[]; sourceErrors:string[]; }
 export interface ResourcePackageEntry { type:'valhalla'|'osmand-resources'|'mapsforge-theme'|'poi-source'; fileName:string; path:string; sourcePath:string; fileSize:number; sourceId?:string; enabled?:boolean; poiCount?:number; }
+export interface GeoNamesPoiImportProgress {
+  phase: 'reading' | 'finalizing' | 'complete';
+  processedBytes: number;
+  totalBytes: number;
+  importedPois: number;
+  percent: number;
+}
 export interface ResourcePackageScanResult { rootPath:string; geonamesTextPath:string|null; geonamesArchivePath:string|null; geonamesTextModified:number|null; geonamesArchiveModified:number|null; geonamesTextSize:number|null; geonamesArchiveSize:number|null; geonamesDatabasePath:string; geonamesDatabaseState:'ready'|'updated'|'missing-source'|'update-required'|'error'; geonamesPoiCount:number; obfFiles:string[]; mbtilesFiles:string[]; mapsforgeFiles:string[]; garminImgFiles:string[]; hillshadeFiles:string[]; valhallaConfigs:string[]; osmAndResourcesPath:string|null; mapsforgeThemeFolder:string|null; resourceEntries:ResourcePackageEntry[]; errors:string[]; }
 export interface GeoNamesPoi { sourceId:string; id:number; name:string; asciiName:string; latitude:number; longitude:number; featureClass:string; featureCode:string; countryCode:string; admin1Code:string; admin2Code:string; population:number; elevation:number; timezone:string; modificationDate:string; }
 export interface DesktopOfflineMap {
@@ -515,6 +522,7 @@ export interface DesktopOfflineMap {
  readonly importFiles:(paths:string[])=>Promise<OfflineMapImportResult>;
  readonly reconcileFiles:(paths:string[])=>Promise<OfflineMapImportResult>;
  readonly scanResourcePackage:(rootPath:string)=>Promise<ResourcePackageScanResult>;
+ readonly onGeoNamesImportProgress:(callback:(progress:GeoNamesPoiImportProgress)=>void)=>()=>void;
  readonly getGeoNamesPois:(bounds:[number,number,number,number],limit?:number)=>Promise<GeoNamesPoi[]>;
  readonly setGeoNamesPoiSourceEnabled:(sourceId:string,enabled:boolean)=>Promise<void>;
  readonly getMaps:()=>Promise<OfflineMapStatus[]>;
