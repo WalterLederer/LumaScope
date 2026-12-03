@@ -1583,6 +1583,11 @@ export class OsmAndAtlasManager {
     // into an airport, and a generic mill must not become a hotel.
     const featureIcons: Record<string, string[]> = {
       REST: ['amenity_restaurant'],
+      GHSE: ['accommodation_bed_and_breakfast', 'tourism_guest_house'],
+      PS: ['power_tower'],
+      PSH: ['power_tower'],
+      FRM: ['farm', 'landuse_farm'],
+      PRK: ['park'],
       HSP: ['amenity_hospital'],
       HSPC: ['amenity_clinic', 'clinic'],
       SCH: ['amenity_school'],
