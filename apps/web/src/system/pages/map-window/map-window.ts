@@ -4384,8 +4384,19 @@ export class MapWindow implements OnInit, OnDestroy {
     setMapsforgeTileProtocolActive(false);
     setGarminImgTileProtocolActive(false);
     if (nextSource !== 'offline') this.mapDisplayNotice.set('');
-    this.renderInitStatus.set(this.isMapsforgeSource(nextSource)
-      ? (nextSource === 'mapsforge-large' ? 'Switching to MapsForge (1024px)…' : 'Switching to MapsForge…')
+    const nextSourceName: Record<MapSourceId, string> = {
+      online: 'Online map',
+      offline: 'MBTiles',
+      osmand: 'OsmAnd (no labels)',
+      'osmand-atlas': 'OsmAnd Atlas (256px)',
+      'osmand-atlas-large': 'OsmAnd Atlas (1024px)',
+      mapsforge: 'MapsForge (256px)',
+      'mapsforge-large': 'MapsForge (1024px)',
+      'garmin-img': 'Garmin IMG (256px)',
+      'garmin-img-large': 'Garmin IMG (1024px)'
+    };
+    this.renderInitStatus.set(previousSource !== nextSource
+      ? 'Switching to ' + nextSourceName[nextSource] + '…'
       : '');
     if (this.mapLoadingTimer !== null) {
       clearTimeout(this.mapLoadingTimer);
@@ -4404,7 +4415,7 @@ export class MapWindow implements OnInit, OnDestroy {
       this.saveSetting('source', nextSource);
       this.restoreLabelVisibilityForMapSource(nextSource);
       this.onlineCenterTileUrl.set('');
-      this.renderInitStatus.set('Loading first tile …');
+      this.renderInitStatus.set('Switching to ' + nextSourceName[nextSource] + '…');
       registerOsmAndAtlasTileProtocol(desktop, () => this.displayDensityFactor(), () => this.atlasDetailZoom(), () => this.offlineRenderer?.map.getCenter().toArray() ?? null);
       registerOsmAndAtlasLargeTileProtocol(desktop, () => this.displayDensityFactor(), () => this.atlasDetailZoom(), () => this.offlineRenderer?.map.getCenter().toArray() ?? null);
       registerOsmAndLabelsTileProtocol(desktop, () => this.displayDensityFactor());
