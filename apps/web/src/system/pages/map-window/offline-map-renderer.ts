@@ -2591,14 +2591,14 @@ export class OfflineMapRenderer {
     preview.style.cssText = [
       'position:absolute',
       'z-index:10002',
-      'pointer-events:none',
+      'pointer-events:auto',
       'padding:7px 9px',
       'background:var(--color-surface-default-high,#303238)',
       'border:1px solid #b9853d',
       'border-radius:6px',
       'color:var(--color-content-default-high,#fff)',
       'box-shadow:0 3px 12px #0008',
-      'transform:translate(-50%,calc(-100% - 14px))',
+      'transform:translate(-50%,calc(-100%))',
       'width:max-content',
       'max-width:320px',
       'font-size:12px',
@@ -2669,8 +2669,8 @@ export class OfflineMapRenderer {
     this.geoNamesPoiPreviewElement.style.left = `${point.x}px`;
     this.geoNamesPoiPreviewElement.style.top = `${point.y}px`;
     this.geoNamesPoiPreviewElement.style.transform = showBelow
-      ? 'translate(-50%,14px)'
-      : 'translate(-50%,calc(-100% - 14px))';
+      ? 'translate(-50%,0px)'
+      : 'translate(-50%,calc(-100%))';
   }
 
   private clearGeoNamesPoiPreview(): void {
