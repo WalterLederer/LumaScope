@@ -5076,6 +5076,7 @@ export class MapWindow implements OnInit, OnDestroy {
               : 'GeoNames POI import failed';
         this.resourcePackageScanStatus.set(
           phaseText + ' · ' + progress.percent + '% · ' + progress.importedPois.toLocaleString() + ' POIs'
+          + (progress.error ? ' · ' + progress.error : '')
         );
       });
       const scan = await this.desktop.OfflineMap.scanResourcePackage(folder.data);
