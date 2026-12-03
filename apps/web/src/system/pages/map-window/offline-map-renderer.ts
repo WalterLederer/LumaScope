@@ -1,5 +1,5 @@
 import { createGpxTrackRenderStyle } from './gpx-track-render-style';
-import { addProtocol, Map as MapLibreMap, ScaleControl, setWorkerUrl, type MapOptions, type StyleSpecification, type MapLayerMouseEvent } from 'maplibre-gl';
+import { addProtocol, Map as MapLibreMap, ScaleControl, setWorkerUrl, type ExpressionSpecification, type MapOptions, type StyleSpecification, type MapLayerMouseEvent } from 'maplibre-gl';
 import type { Desktop, OsmAndHillshadeDatabase } from 'internal-api';
 import 'maplibre-gl/dist/maplibre-gl.css';
 
@@ -2906,7 +2906,7 @@ export class OfflineMapRenderer {
     this.map.addLayer({
       id: 'geonames-poi-osmand-icons', type: 'symbol', source: 'geonames-pois', minzoom: 8,
       layout: {
-        'icon-image': ['match', ['get', 'featureCode'], ...installed, ''],
+        'icon-image': ['match', ['get', 'featureCode'], ...installed, ''] as ExpressionSpecification,
         'icon-size': ['interpolate', ['linear'], ['zoom'], 8, 0.58, 12, 0.78, 16, 0.92],
         'icon-allow-overlap': true,
         'icon-ignore-placement': true
