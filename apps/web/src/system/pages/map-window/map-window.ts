@@ -6500,12 +6500,14 @@ export class MapWindow implements OnInit, OnDestroy {
       enabled ? this.geoNamesPoiOpacity() / 100 : 0
     );
     if (this.desktop) {
-      void this.desktop.OsmAndAtlas.getGeoNamesPoiIcons()
-        .then(icons => {
-          if (this.offlineRenderer === renderer) return renderer.setGeoNamesPoiIcons(icons);
-          return undefined;
-        })
-        .catch(error => console.warn('[GeoNames] Could not load OsmAnd POI icons:', error));
+      void Promise.all([
+        this.desktop.OsmAndAtlas.getGeoNamesPoiIcons(),
+        this.desktop.OsmAndAtlas.getGeoNamesPoiIconFileNames()
+      ]).then(([icons, fileNames]) => {
+        if (this.offlineRenderer !== renderer) return;
+        renderer.setGeoNamesPoiDefaultIconFiles(fileNames);
+        return renderer.setGeoNamesPoiIcons(icons);
+      }).catch(error => console.warn('[GeoNames] Could not load OsmAnd POI icons:', error));
       void this.desktop.ProcessManager.getAppSettings()
         .then(async settings => {
           const mapWindow = settings['mapWindow'] && typeof settings['mapWindow'] === 'object'
