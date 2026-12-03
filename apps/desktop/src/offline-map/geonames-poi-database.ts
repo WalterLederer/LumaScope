@@ -4,7 +4,8 @@ import { createInterface } from 'node:readline';
 import { DatabaseSync } from 'node:sqlite';
 
 export interface GeoNamesPoiImportProgress {
-  phase: 'reading' | 'finalizing' | 'complete';
+  phase: 'reading' | 'finalizing' | 'complete' | 'error';
+  error?: string;
   processedBytes: number;
   totalBytes: number;
   importedPois: number;
@@ -106,6 +107,7 @@ export const prepareGeoNamesPoiDatabase = async (
   const db = new DatabaseSync(temporaryPath);
   let poiCount = 0;
   let batchCount = 0;
+  let lastProcessedBytes = 0;
 
   try {
     db.exec('PRAGMA journal_mode = OFF; PRAGMA synchronous = OFF; PRAGMA temp_store = MEMORY;');
@@ -178,6 +180,7 @@ export const prepareGeoNamesPoiDatabase = async (
         batchCount++;
         batch = [];
         const processedBytes = Math.min(sourceSize, sourceStream.bytesRead);
+        lastProcessedBytes = processedBytes;
         onProgress?.({
           phase: 'reading',
           processedBytes,
@@ -224,6 +227,15 @@ export const prepareGeoNamesPoiDatabase = async (
     onProgress?.({ phase: 'complete', processedBytes: sourceSize, totalBytes: sourceSize, importedPois: poiCount, percent: 100 });
     return { ...readStatus(databasePath, sourcePath, sourceModified, sourceSize), state: 'updated' };
   } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    onProgress?.({
+      phase: 'error',
+      processedBytes: lastProcessedBytes,
+      totalBytes: sourceSize,
+      importedPois: poiCount,
+      percent: Math.min(99, Math.floor(lastProcessedBytes / sourceSize * 100)),
+      error: message
+    });
     try { db.close(); } catch { /* Preserve the import error. */ }
     rmSync(temporaryPath, { force: true });
     throw error;
