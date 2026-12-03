@@ -42,6 +42,26 @@ const readStatus = (databasePath: string, sourcePath: string | null, sourceModif
   }
 };
 
+const readPoiSourceSettings = (databasePath: string): Array<[string, string, number]> => {
+  if (!existsSync(databasePath)) return [['geonames', 'GeoNames', 1]];
+  let db: DatabaseSync | null = null;
+  try {
+    db = new DatabaseSync(databasePath, { readOnly: true });
+    const rows = db.prepare('SELECT source_id AS sourceId, source_name AS sourceName, enabled FROM poi_sources').all();
+    const sources = rows.map(row => [
+      String(row['sourceId'] ?? ''),
+      String(row['sourceName'] ?? ''),
+      Number(row['enabled']) === 1 ? 1 : 0
+    ] as [string, string, number]).filter(row => row[0] && row[1]);
+    if (!sources.some(source => source[0] === 'geonames')) sources.push(['geonames', 'GeoNames', 1]);
+    return sources;
+  } catch {
+    return [['geonames', 'GeoNames', 1]];
+  } finally {
+    try { db?.close(); } catch { /* Ignore a read-only close failure. */ }
+  }
+};
+
 export const prepareGeoNamesPoiDatabase = async (
   sourcePath: string | null,
   databaseDirectory: string
@@ -59,6 +79,7 @@ export const prepareGeoNamesPoiDatabase = async (
   mkdirSync(databaseDirectory, { recursive: true });
   const temporaryPath = databasePath + '.building';
   const backupPath = databasePath + '.previous';
+  const previousSources = readPoiSourceSettings(databasePath);
   rmSync(temporaryPath, { force: true });
   const db = new DatabaseSync(temporaryPath);
   let poiCount = 0;
@@ -87,7 +108,6 @@ export const prepareGeoNamesPoiDatabase = async (
         source_name TEXT NOT NULL,
         enabled INTEGER NOT NULL DEFAULT 1
       );
-      INSERT INTO poi_sources (source_id, source_name, enabled) VALUES ('geonames', 'GeoNames', 1);
       CREATE TABLE pois (
         source_id TEXT NOT NULL,
         poi_id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -103,6 +123,8 @@ export const prepareGeoNamesPoiDatabase = async (
       CREATE INDEX pois_source_idx ON pois(source_id);
       CREATE VIRTUAL TABLE poi_rtree USING rtree(id, min_longitude, max_longitude, min_latitude, max_latitude);
     `);
+    const insertSource = db.prepare('INSERT INTO poi_sources (source_id, source_name, enabled) VALUES (?, ?, ?)');
+    for (const source of previousSources) insertSource.run(...source);
     let batch: Array<[string, number, string, number, number, string, string, number]> = [];
     const input = createInterface({ input: createReadStream(sourcePath), crlfDelay: Infinity });
     for await (const line of input) {
