@@ -253,6 +253,7 @@ const api: Desktop = {
     removeHillshadeDatabase: (id: string) => ipcRenderer.invoke('OsmAndAtlas.removeHillshadeDatabase', id),
     renderHillshadeTile: (databasePath: string, z: number, x: number, y: number, scale = 0) => ipcRenderer.invoke('OsmAndAtlas.renderHillshadeTile', databasePath, z, x, y, scale),
     getGeoNamesPoiIcons: () => ipcRenderer.invoke('OsmAndAtlas.getGeoNamesPoiIcons') as Promise<Record<string, string>>,
+    getGeoNamesPoiIconFileNames: () => ipcRenderer.invoke('OsmAndAtlas.getGeoNamesPoiIconFileNames') as Promise<Record<string, string>>, 
     getGeoNamesPoiIconCatalog: (query = '', offset = 0, limit = 120) => ipcRenderer.invoke('OsmAndAtlas.getGeoNamesPoiIconCatalog', query, offset, limit) as Promise<{ items: Array<{ fileName: string; dataUrl: string }>; total: number }>,
     getGeoNamesPoiIconData: (fileNames: string[]) => ipcRenderer.invoke('OsmAndAtlas.getGeoNamesPoiIconData', fileNames) as Promise<Record<string, string>>, 
     getRuntimeStatus: () => ipcRenderer.invoke('OsmAndAtlas.getRuntimeStatus'),
