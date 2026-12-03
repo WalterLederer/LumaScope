@@ -1549,6 +1549,33 @@ export class OsmAndAtlasManager {
       }));
   };
 
+  @IpcHandler({ name: 'OsmAndAtlas.getGeoNamesPoiIcons' })
+  readonly getGeoNamesPoiIcons = async (): Promise<Record<string, string>> => {
+    const iconDirectory = join(this.resourcesPath, 'rendering_styles', 'style-icons', 'map-icons-svg');
+    if (!this.resourcesPath || !existsSync(iconDirectory)) return {};
+    const files = await readdir(iconDirectory);
+    const groups: Record<string, string[]> = {
+      food: ['restaurant', 'fast_food', 'cafe', 'food'],
+      health: ['hospital', 'pharmacy', 'doctor', 'clinic'],
+      education: ['school', 'college', 'university', 'library'],
+      transport: ['airport', 'bus_station', 'railway', 'train_station', 'bus'],
+      culture: ['museum', 'monument', 'theatre', 'art_gallery'],
+      nature: ['park', 'zoo', 'garden', 'golf'],
+      services: ['shop', 'bank', 'post_office', 'hotel']
+    };
+    const result: Record<string, string> = {};
+    for (const [category, candidates] of Object.entries(groups)) {
+      const fileName = candidates
+        .map(candidate => files.find(file => file.toLowerCase() === 'mx_' + candidate + '.svg'))
+        .find((file): file is string => !!file);
+      if (!fileName) continue;
+      const svg = readFileSync(join(iconDirectory, fileName), 'utf8');
+      if (svg.length > 128 * 1024 || !/^\\s*<svg[\\s>]/i.test(svg)) continue;
+      result[category] = 'data:image/svg+xml;base64,' + Buffer.from(svg, 'utf8').toString('base64');
+    }
+    return result;
+  };
+
   @IpcHandler({ name: 'OsmAndAtlas.getRuntimeStatus' })
   readonly getRuntimeStatus = async () => {
     await this.refreshSelectedObf();
