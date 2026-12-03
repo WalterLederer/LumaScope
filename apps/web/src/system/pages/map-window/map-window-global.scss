@@ -1480,3 +1480,8 @@ app-map-window .location-reverse-geocoding .fix-location-position-table tr.fix-l
     .location-reverse-geocoding .reverse-geocode-values-table{width:100%;table-layout:auto}
     .location-reverse-geocoding .reverse-geocode-values-table .reverse-geocode-location-column{width:1%;white-space:nowrap}
     .location-reverse-geocoding .reverse-geocode-values-table .reverse-geocode-fill{width:100%;min-width:0;padding:0;border:0;background:transparent}
+
+.map-window .geonames-poi-opacity-surface-box > .offline-map-status {
+  grid-column: 1 / -1;
+  grid-row: 3;
+}
