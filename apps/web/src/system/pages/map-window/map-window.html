@@ -940,11 +940,10 @@
         <ui-slider class="opacity-slider" [min]="0" [max]="100" [step]="1" [value]="markerOpacity()" [color]="themeService.sliderColor()" (valueChange)="changeMarkerOpacity($event)" />
         <span class="range-value percentage-value" [class.range-value-hidden]="markerOpacity() === 100">{{ markerOpacity() }}%</span>
       </div>
-      <div class="range-setting slider-setting-box lumascope-surface-box geonames-poi-opacity-surface-box">
-        <label class="visibility-toggle">GeoNames POIs</label>
-        <ui-slider class="opacity-slider" [min]="0" [max]="100" [step]="1" [value]="geoNamesPoiOpacity()" [color]="themeService.sliderColor()" (valueChange)="changeGeoNamesPoiOpacity($event)" aria-label="POI visibility" />
-        <span class="range-value percentage-value" [class.range-value-hidden]="geoNamesPoiOpacity() === 100">{{ geoNamesPoiOpacity() }}%</span>
-        <span class="offline-map-status">GeoNames · CC BY 4.0</span>
+      <div class="range-setting slider-setting-box lumascope-surface-box geonames-poi-opacity-surface-box" [class.setting-unavailable]="!geoNamesPoisEnabled()">
+        <label class="visibility-toggle">POIs <input type="checkbox" [checked]="geoNamesPoisEnabled()" (change)="changeGeoNamesPoisEnabled($any($event.target).checked)" aria-label="Enable POI overlays"></label>
+        <ui-slider class="opacity-slider" [min]="0" [max]="100" [step]="1" [value]="geoNamesPoiOpacity()" [color]="themeService.sliderColor()" (valueChange)="changeGeoNamesPoiOpacity($event)" [isDisabled]="!geoNamesPoisEnabled()" aria-label="POI visibility" />
+        <span class="range-value percentage-value" [class.range-value-hidden]="geoNamesPoiOpacity() === 100 || !geoNamesPoisEnabled()">{{ geoNamesPoiOpacity() }}%</span>
       </div>
       <div class="range-setting slider-setting-box lumascope-surface-box overlay-opacity-setting" [class.setting-unavailable]="!overlayMode">
         <label for="overlay-opacity">Window</label>
@@ -1591,7 +1590,7 @@
                         <td class="mbtiles-inuse-column"><span class="mbtiles-inuse-symbol">—</span></td>
                         <td class="mbtiles-enabled-column"><input type="checkbox" [checked]="resourcePackageEntryActive(entry)" [attr.aria-label]="'Active POI source ' + entry.fileName" (change)="setPoiSourceEnabled(entry.sourceId || '', $any($event.target).checked)"></td>
                         <td class="mbtiles-type-column"><i class="offline-map-format-tag resource-package-format-tag">POI source</i></td>
-                        <td class="mbtiles-map-file" [title]="entry.fileName"><strong>{{ entry.fileName }}</strong><span>{{ entry.poiCount?.toLocaleString() }} places</span></td>
+                        <td class="mbtiles-map-file" [title]="entry.fileName"><strong>{{ entry.fileName }}</strong><span>{{ entry.poiCount?.toLocaleString() }} places</span>@if (entry.sourceId === 'geonames') { <span>GeoNames · CC BY 4.0</span> }</td>
                         <td class="offline-map-path-cell" [title]="entry.sourcePath">{{ entry.sourcePath }}</td>
                         <td class="mbtiles-map-number">{{ formatOfflineMapSize(entry.fileSize) }}</td>
                         <td class="mbtiles-map-number">—</td>
