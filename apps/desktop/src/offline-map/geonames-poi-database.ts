@@ -14,7 +14,7 @@ export interface GeoNamesPoiDatabaseStatus {
   state: 'ready' | 'updated' | 'missing-source' | 'update-required';
 }
 
-const SCHEMA_VERSION = 2;
+const SCHEMA_VERSION = 3;
 const BATCH_SIZE = 10000;
 
 const readStatus = (databasePath: string, sourcePath: string | null, sourceModified: number | null, sourceSize: number | null): GeoNamesPoiDatabaseStatus => {
@@ -84,9 +84,9 @@ export const prepareGeoNamesPoiDatabase = async (
   const db = new DatabaseSync(temporaryPath);
   let poiCount = 0;
   let batchCount = 0;
-  const insertPoi = db.prepare('INSERT INTO pois (source_id, geonameid, name, latitude, longitude, feature_code, country_code, population) VALUES (?, ?, ?, ?, ?, ?, ?, ?)');
+  const insertPoi = db.prepare('INSERT INTO pois (source_id, geonameid, name, ascii_name, latitude, longitude, feature_code, country_code, admin1_code, admin2_code, population, elevation, timezone, modification_date) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)');
   const insertSpatial = db.prepare('INSERT INTO poi_rtree (id, min_longitude, max_longitude, min_latitude, max_latitude) VALUES (?, ?, ?, ?, ?)');
-  const insertBatch = (rows: Array<[string, number, string, number, number, string, string, number]>): void => {
+  const insertBatch = (rows: Array<[string, number, string, string, number, number, string, string, string, string, number, number, string, string]>): void => {
     db.exec('BEGIN IMMEDIATE;');
     try {
       for (const row of rows) {
@@ -113,11 +113,17 @@ export const prepareGeoNamesPoiDatabase = async (
         poi_id INTEGER PRIMARY KEY AUTOINCREMENT,
         geonameid INTEGER NOT NULL,
         name TEXT NOT NULL,
+        ascii_name TEXT NOT NULL,
         latitude REAL NOT NULL,
         longitude REAL NOT NULL,
         feature_code TEXT NOT NULL,
         country_code TEXT NOT NULL,
+        admin1_code TEXT NOT NULL,
+        admin2_code TEXT NOT NULL,
         population INTEGER NOT NULL DEFAULT 0,
+        elevation INTEGER NOT NULL DEFAULT 0,
+        timezone TEXT NOT NULL,
+        modification_date TEXT NOT NULL,
         UNIQUE (source_id, geonameid)
       );
       CREATE INDEX pois_source_idx ON pois(source_id);
@@ -136,7 +142,8 @@ export const prepareGeoNamesPoiDatabase = async (
       const longitude = Number(fields[5]);
       if (!Number.isSafeInteger(id) || !name || !Number.isFinite(latitude) || !Number.isFinite(longitude)) continue;
       const population = Number(fields[14]);
-      batch.push(['geonames', id, name, latitude, longitude, fields[7] || '', fields[8] || '', Number.isFinite(population) ? population : 0]);
+      const elevation = Number(fields[15]);
+      batch.push(['geonames', id, name, fields[2] || name, latitude, longitude, fields[7] || '', fields[8] || '', fields[10] || '', fields[11] || '', Number.isFinite(population) ? population : 0, Number.isFinite(elevation) ? elevation : 0, fields[17] || '', fields[18] || '']);
       if (batch.length >= BATCH_SIZE) {
         insertBatch(batch);
         poiCount += batch.length;
@@ -210,9 +217,10 @@ export const queryGeoNamesPois = (
   try {
     db = new DatabaseSync(databasePath, { readOnly: true });
     const rows = db.prepare(`
-      SELECT p.source_id AS sourceId, p.geonameid AS id, p.name, p.latitude, p.longitude,
-             p.feature_code AS featureCode, p.country_code AS countryCode,
-             p.population AS population
+      SELECT p.source_id AS sourceId, p.geonameid AS id, p.name, p.ascii_name AS asciiName, p.latitude, p.longitude,
+             'S' AS featureClass, p.feature_code AS featureCode, p.country_code AS countryCode,
+             p.admin1_code AS admin1Code, p.admin2_code AS admin2Code, p.population AS population,
+             p.elevation AS elevation, p.timezone AS timezone, p.modification_date AS modificationDate
       FROM poi_rtree r
       JOIN pois p ON p.poi_id = r.id
       JOIN poi_sources s ON s.source_id = p.source_id AND s.enabled = 1
@@ -225,11 +233,18 @@ export const queryGeoNamesPois = (
       sourceId: String(row['sourceId'] ?? ''),
       id: Number(row['id']),
       name: String(row['name'] ?? ''),
+      asciiName: String(row['asciiName'] ?? ''),
       latitude: Number(row['latitude']),
       longitude: Number(row['longitude']),
+      featureClass: String(row['featureClass'] ?? 'S'),
       featureCode: String(row['featureCode'] ?? ''),
       countryCode: String(row['countryCode'] ?? ''),
-      population: Number(row['population'] ?? 0)
+      admin1Code: String(row['admin1Code'] ?? ''),
+      admin2Code: String(row['admin2Code'] ?? ''),
+      population: Number(row['population'] ?? 0),
+      elevation: Number(row['elevation'] ?? 0),
+      timezone: String(row['timezone'] ?? ''),
+      modificationDate: String(row['modificationDate'] ?? '')
     }));
   } finally {
     try { db?.close(); } catch { /* Ignore a read-only close failure. */ }
