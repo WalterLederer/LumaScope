@@ -6459,6 +6459,11 @@ export class MapWindow implements OnInit, OnDestroy {
       enabled && this.desktop ? (bounds, limit) => this.desktop!.OfflineMap.getGeoNamesPois(bounds, limit) : null,
       enabled ? this.geoNamesPoiOpacity() / 100 : 0
     );
+    if (this.desktop) {
+      void this.desktop.OsmAndAtlas.getGeoNamesPoiIcons()
+        .then(icons => renderer.setGeoNamesPoiIcons(icons))
+        .catch(error => console.warn('[GeoNames] Could not load OsmAnd POI icons:', error));
+    }
   }
 
   protected readonly changeMarkerOpacity = (value: string | number): void => {
