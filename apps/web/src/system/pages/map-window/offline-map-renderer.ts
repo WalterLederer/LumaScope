@@ -2930,6 +2930,9 @@ export class OfflineMapRenderer {
     if (this.map.getLayer('geonames-poi-category-icons')) {
       this.map.setPaintProperty('geonames-poi-category-icons', 'text-opacity', this.geoNamesPoiOpacity);
     }
+    if (this.map.getLayer('geonames-poi-osmand-icons')) {
+      this.map.setPaintProperty('geonames-poi-osmand-icons', 'icon-opacity', this.geoNamesPoiOpacity);
+    }
     if (this.map.getLayer('geonames-poi-labels')) {
       this.map.setPaintProperty('geonames-poi-labels', 'text-opacity', this.geoNamesPoiOpacity);
     }
