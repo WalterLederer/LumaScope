@@ -1578,35 +1578,24 @@ export class OsmAndAtlasManager {
         svgCount: item.files.filter(file => file.toLowerCase().endsWith('.svg')).length
       }))
     });
-    // Resolve icons by the exact GeoNames feature code. Never use a broad
-    // category fallback: e.g. transport must not turn every railway feature
-    // into an airport, and a generic mill must not become a hotel.
-    const featureIcons: Record<string, string[]> = {
-      REST: ['amenity_restaurant'],
-      GHSE: ['accommodation_bed_and_breakfast', 'tourism_guest_house'],
-      PS: ['power_tower'],
-      PSH: ['power_tower'],
-      FRM: ['farm', 'landuse_farm'],
-      PRK: ['park'],
-      HSP: ['amenity_hospital'],
-      HSPC: ['amenity_clinic', 'clinic'],
-      SCH: ['amenity_school'],
-      UNIV: ['amenity_university'],
-      LIBR: ['amenity_library'],
-      AIRP: ['aeroway_airport'],
-      RSTN: ['railway_station'],
-      RSTP: ['railway_platform', 'railway_station_small'],
-      MTRO: ['railway_station_subway_map', 'railway_station_subway_small'],
-      BUSTN: ['amenity_bus_station'],
-      HTL: ['tourism_hotel'],
-      MUS: ['tourism_museum'],
-      MNMT: ['historic_monument'],
-      CH: ['amenity_place_of_worship'],
-      ZOO: ['tourism_zoo'],
-      GDN: ['leisure_garden'],
-      MLWND: ['man_made_windmill'],
-      MLSW: ['craft_sawmill']
-    };
+    // Load the complete GeoNames feature-code mapping from the packaged
+    // default config. User config can override individual codes or set [] to
+    // deliberately disable an icon for a feature code.
+    const appSettings = readAppSettings();
+    const offlineSettings = appSettings.offline && typeof appSettings.offline === 'object'
+      ? appSettings.offline as Record<string, unknown>
+      : {};
+    const configuredIcons = offlineSettings.geonamesPoiIcons;
+    const featureIcons: Record<string, string[]> = {};
+    if (configuredIcons && typeof configuredIcons === 'object' && !Array.isArray(configuredIcons)) {
+      for (const [featureCode, candidates] of Object.entries(configuredIcons)) {
+        if (!/^[A-Z0-9]{2,8}$/.test(featureCode) || !Array.isArray(candidates)) continue;
+        const validCandidates = candidates.filter((candidate): candidate is string =>
+          typeof candidate === 'string' && /^[a-z0-9_]+$/i.test(candidate)
+        );
+        if (validCandidates.length) featureIcons[featureCode] = validCandidates;
+      }
+    }
     const result: Record<string, string> = {};
     for (const [featureCode, candidates] of Object.entries(featureIcons)) {
       const match = filesByDirectory.flatMap(({ directory, files }) => candidates
