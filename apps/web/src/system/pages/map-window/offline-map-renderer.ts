@@ -1455,6 +1455,8 @@ export class OfflineMapRenderer {
   private geoNamesPoiRequestId = 0;
   private geoNamesPoiPreviewElement: HTMLDivElement | null = null;
   private geoNamesPoiCustomIcons = new Map<string, { imageId: string; fileName: string }>();
+  private geoNamesPoiFeatureColors: Record<string, string> = {};
+  private geoNamesPoiDefaultCircleColor: unknown = '#8a8175';
   private geoNamesPoiDefaultIconFiles: Record<string, string> = {};
   private activeGeoNamesPoiPreviewKey: string | null = null;
   private activeGeoNamesPoiPreviewCoordinates: [number, number] | null = null;
@@ -1994,6 +1996,7 @@ export class OfflineMapRenderer {
       ['BANK', 'ATM', 'POST', 'COMM', 'SHOP', 'MALL', 'HTL'], 'B',
       '•'
     ] as unknown as string;
+    this.geoNamesPoiDefaultCircleColor = poiCategoryColor;
     this.map.addLayer({
       id: 'geonames-poi-points', type: 'circle', source: 'geonames-pois',
       filter: ['!', ['has', 'point_count']],
@@ -2605,8 +2608,9 @@ export class OfflineMapRenderer {
     heading.textContent = String(properties['name'] ?? 'GeoNames place');
     heading.style.cssText = 'display:block;font-size:13px;margin-bottom:4px';
     preview.appendChild(heading);
-    const poiKey = String(properties['sourceId'] ?? '') + ':' + String(properties['id'] ?? '');
+    const poiKey = String(properties['featureCode'] ?? '');
     const customIconFileName = String(properties['customIconFileName'] ?? '');
+    const customCircleColor = String(properties['customCircleColor'] ?? this.geoNamesPoiFeatureColors[poiKey] ?? '');
     const defaultIconFileName = this.geoNamesPoiDefaultIconFiles[String(properties['featureCode'] ?? '')] ?? '';
     const currentIconFileName = customIconFileName || defaultIconFileName;
     const iconButton = document.createElement('button');
@@ -2620,7 +2624,7 @@ export class OfflineMapRenderer {
       event.preventDefault();
       event.stopPropagation();
       window.dispatchEvent(new CustomEvent('lumascope-geonames-poi-icon-picker', {
-        detail: { poiKey, name: String(properties['name'] ?? ''), featureCode: String(properties['featureCode'] ?? ''), currentIconFileName, customIconFileName, defaultIconFileName }
+        detail: { featureCode: poiKey, name: String(properties['name'] ?? ''), currentIconFileName, customIconFileName, defaultIconFileName, customCircleColor }
       }));
     });
     preview.appendChild(iconButton);
@@ -2994,6 +2998,19 @@ export class OfflineMapRenderer {
     this.geoNamesPoiDefaultIconFiles = { ...fileNames };
   }
 
+  setGeoNamesPoiFeatureColors(colors: Record<string, string>): void {
+    this.geoNamesPoiFeatureColors = Object.fromEntries(Object.entries(colors).filter(([code, color]) =>
+      /^[A-Z0-9]{2,8}$/.test(code) && /^#[0-9a-f]{6}$/i.test(color)
+    ));
+    if (this.map.getLayer('geonames-poi-points')) {
+      const overrides = Object.entries(this.geoNamesPoiFeatureColors).flatMap(([code, color]) => [[code], color]);
+      const expression = overrides.length
+        ? ['match', ['get', 'featureCode'], ...overrides, this.geoNamesPoiDefaultCircleColor]
+        : this.geoNamesPoiDefaultCircleColor;
+      this.map.setPaintProperty('geonames-poi-points', 'circle-color', expression as never);
+    }
+  }
+
   async setGeoNamesPoiCustomIcons(icons: Record<string, { fileName: string; dataUrl: string }>): Promise<void> {
     if (!this.map.isStyleLoaded() || !this.map.getSource('geonames-pois')) {
       this.map.once('idle', () => { void this.setGeoNamesPoiCustomIcons(icons); });
@@ -3116,8 +3133,9 @@ export class OfflineMapRenderer {
             admin1Code: poi.admin1Code, admin2Code: poi.admin2Code, population: poi.population,
             elevation: poi.elevation, timezone: poi.timezone, modificationDate: poi.modificationDate,
             originalLongitude: poi.longitude, originalLatitude: poi.latitude,
-            customIconImageId: this.geoNamesPoiCustomIcons.get(String(poi.sourceId) + ':' + String(poi.id))?.imageId,
-            customIconFileName: this.geoNamesPoiCustomIcons.get(String(poi.sourceId) + ':' + String(poi.id))?.fileName
+            customIconImageId: this.geoNamesPoiCustomIcons.get(String(poi.featureCode))?.imageId,
+            customIconFileName: this.geoNamesPoiCustomIcons.get(String(poi.featureCode))?.fileName,
+            customCircleColor: this.geoNamesPoiFeatureColors[String(poi.featureCode)]
           }
         }))
       });
