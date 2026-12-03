@@ -80,3 +80,12 @@ The administrative build configuration in `lua/admin.lua` is extended to retain 
 Level 3 is retained in the generated administrative data but is not currently mapped to one of these four result columns. When Valhalla supplies a level already present in the OsmAnd result, the Valhalla polygon result takes precedence; OsmAnd remains the fallback for missing levels.
 
 The administrative database must be generated from the matching regional OSM PBF and placed in the corresponding Valhalla data directory as `admin.sqlite`. It is not created by the LumaScope routing helper and is not interchangeable with the routing graph tiles. See [Valhalla administrative database build](build-from-source.md#44-build-the-administrative-boundary-database) for the build procedure and the verified Austria database counts.
+
+
+## Garmin IMG maps
+
+LumaScope also supports Garmin `.img` map files through the integrated GPXSee-based renderer. The resource package scanner recognises them below a `Garmin` directory. The two renderer variants are **Garmin IMG (tile 256)** and **Garmin IMG (tile 1024)**. See [Garmin IMG maps](garmin-img.md) for the folder layout and activation details.
+
+## Points of interest
+
+GeoNames place data is imported into a central SQLite database and rendered as an independent map overlay. POI providers have their own source identifiers and activation states in the Offline list. See [POI sources](poi-sources.md) for the GeoNames dataset, source activation and hover details.
