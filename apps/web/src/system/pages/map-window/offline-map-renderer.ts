@@ -2191,7 +2191,7 @@ export class OfflineMapRenderer {
         this.updatePhotoPreviewPosition();
       }
     });
-    this.map.on('mouseout', () => this.clearPhotoPreview());
+    this.map.on('mouseout', () => { this.clearPhotoPreview(); this.clearGeoNamesPoiPreview(); });
     this.map.on('mouseenter', 'photo-clusters', () => { this.map.getCanvas().style.cursor = 'pointer'; });
     this.map.on('mouseleave', 'photo-clusters', () => { this.map.getCanvas().style.cursor = ''; });
     this.map.on('mouseenter', 'photo-unclustered', () => { this.map.getCanvas().style.cursor = 'pointer'; });
@@ -2596,6 +2596,7 @@ export class OfflineMapRenderer {
 
   private readonly updateOverlayPositions = (): void => {
     const startedAt = performance.now();
+    this.updateGeoNamesPoiPreviewPosition();
     if (this.walkingFigureElement && this.walkingFigureCoordinates) {
       const point = this.map.project(this.walkingFigureCoordinates);
       this.walkingFigureElement.style.left = `${point.x}px`;
