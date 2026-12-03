@@ -1654,7 +1654,7 @@ export class OsmAndAtlasManager {
 
   @IpcHandler({ name: 'OsmAndAtlas.getGeoNamesPoiIconCatalog' })
   readonly getGeoNamesPoiIconCatalog = async (
-    _event: unknown, query = '', offset = 0, limit = 120
+    _event: unknown, query = '', offset = 0, limit = 10000
   ): Promise<{ items: Array<{ fileName: string; dataUrl: string }>; total: number }> => {
     if (!this.resourcesPath) return { items: [], total: 0 };
     const directories = [
