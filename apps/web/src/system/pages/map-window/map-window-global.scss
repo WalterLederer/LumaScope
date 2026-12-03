@@ -1525,15 +1525,66 @@ app-map-window .location-reverse-geocoding .fix-location-position-table tr.fix-l
 
 /* GeoNames POI SVG icon chooser */
 .map-window .geonames-poi-icon-dialog-backdrop {
-  position: fixed;
+  position: absolute;
   inset: 0;
-  z-index: 20000;
+  z-index: 2147483647;
   display: flex;
   align-items: center;
   justify-content: center;
   padding: 24px;
   background: rgba(0, 0, 0, .58);
 }
+/* Keep the chooser above the title bar and settings tabs in both themes. */
+.map-window .geonames-poi-icon-dialog-backdrop {
+  isolation: isolate;
+}
+
+.map-window.light-theme .geonames-poi-icon-dialog {
+  background: #fff;
+  color: #202124;
+  border-color: #c5c8ce;
+  box-shadow: 0 12px 40px #0003;
+}
+.map-window.light-theme .geonames-poi-icon-dialog-subtitle {
+  color: #60656d;
+}
+.map-window.light-theme .geonames-poi-icon-current {
+  border-color: #d3d6dc;
+  background: #f7f8fa;
+}
+.map-window.light-theme .geonames-poi-icon-search input {
+  background: #fff;
+  color: #202124;
+  border-color: #c5c8ce;
+}
+.map-window.light-theme .geonames-poi-icon-item {
+  background: #f5f6f8;
+  color: #202124;
+  border-color: #d3d6dc;
+}
+.map-window.light-theme .geonames-poi-icon-item:hover {
+  background: #e9edf2;
+  border-color: #aeb5bf;
+}
+.map-window.light-theme .geonames-poi-icon-item.selected {
+  background: #f6ead7;
+}
+.map-window.light-theme .geonames-poi-icon-thumb {
+  background: repeating-conic-gradient(#8883 0% 25%, transparent 0% 50%) 50% / 12px 12px;
+}
+.map-window.light-theme .geonames-poi-icon-dialog-close,
+.map-window.light-theme .geonames-poi-icon-dialog-footer button,
+.map-window.light-theme .geonames-poi-icon-search button {
+  color: #202124;
+  background: #eceff3;
+  border-color: #c5c8ce;
+}
+.map-window.light-theme .geonames-poi-icon-dialog-footer button.primary {
+  color: #fff;
+  background: #174f80;
+  border-color: #174f80;
+}
+
 .map-window .geonames-poi-icon-dialog {
   display: flex;
   flex-direction: column;
