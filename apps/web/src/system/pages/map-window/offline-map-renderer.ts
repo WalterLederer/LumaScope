@@ -2870,6 +2870,47 @@ export class OfflineMapRenderer {
     });
   }
 
+  async setGeoNamesPoiIcons(icons: Record<string, string>): Promise<void> {
+    const categories: Record<string, string[]> = {
+      food: ['REST', 'FODP'],
+      health: ['HSP', 'HSPC', 'CLIN', 'PHRM', 'HTHS'],
+      education: ['SCH', 'UNIV', 'COLG', 'LIBR'],
+      transport: ['AIRP', 'RSTN', 'BUSTN', 'MTRO', 'PORT', 'RDCR'],
+      culture: ['MUSE', 'MNMT', 'THEA', 'OPRA', 'ARTG', 'CH'],
+      nature: ['PARK', 'GDN', 'ZOO', 'GOLF', 'STDM', 'PLYG', 'BRCH'],
+      services: ['BANK', 'ATM', 'POST', 'COMM', 'SHOP', 'MALL', 'HTL']
+    };
+    const installed: string[] = [];
+    await Promise.all(Object.entries(categories).map(async ([category, codes]) => {
+      const source = icons[category];
+      if (!source) return;
+      const image = new Image();
+      image.src = source;
+      try {
+        await image.decode();
+        const id = 'geonames-poi-icon-' + category;
+        if (this.map.hasImage(id)) this.map.removeImage(id);
+        this.map.addImage(id, image, { pixelRatio: 2 });
+        installed.push(...codes.flatMap(code => [code, id]));
+      } catch (error) {
+        console.warn('[GeoNames] Could not load OsmAnd POI icon:', category, error);
+      }
+    }));
+    if (!installed.length || !this.map.getSource('geonames-pois')) return;
+    if (this.map.getLayer('geonames-poi-category-icons')) this.map.removeLayer('geonames-poi-category-icons');
+    if (this.map.getLayer('geonames-poi-osmand-icons')) this.map.removeLayer('geonames-poi-osmand-icons');
+    this.map.addLayer({
+      id: 'geonames-poi-osmand-icons', type: 'symbol', source: 'geonames-pois', minzoom: 8,
+      layout: {
+        'icon-image': ['match', ['get', 'featureCode'], ...installed, ''],
+        'icon-size': ['interpolate', ['linear'], ['zoom'], 8, 0.58, 12, 0.78, 16, 0.92],
+        'icon-allow-overlap': true,
+        'icon-ignore-placement': true
+      },
+      paint: { 'icon-opacity': this.geoNamesPoiOpacity }
+    });
+  }
+
   setGeoNamesPoiOpacity(opacity: number): void {
     this.geoNamesPoiOpacity = Math.max(0, Math.min(1, opacity));
     if (!this.map.getLayer('geonames-poi-points')) {
