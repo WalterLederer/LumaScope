@@ -2228,6 +2228,8 @@ export class OfflineMapRenderer {
     // to the map container and can end up underneath the custom geographic overlay.
     // A DOM preview inside that overlay has a deterministic stacking order.
     this.map.on('mousemove', event => {
+      const eventTarget = event.originalEvent.target;
+      if (eventTarget instanceof Node && this.geoNamesPoiPreviewElement?.contains(eventTarget)) return;
       const point = event.point;
       const poiHitLayers = ['geonames-poi-points', 'geonames-poi-labels'];
       if (this.map.getLayer('geonames-poi-osmand-icons')) poiHitLayers.push('geonames-poi-osmand-icons');
@@ -2275,7 +2277,12 @@ export class OfflineMapRenderer {
         this.updatePhotoPreviewPosition();
       }
     });
-    this.map.on('mouseout', () => { this.clearPhotoPreview(); this.clearGeoNamesPoiPreview(); });
+    this.map.on('mouseout', event => {
+      const relatedTarget = event.originalEvent.relatedTarget;
+      if (relatedTarget instanceof Node && this.geoNamesPoiPreviewElement?.contains(relatedTarget)) return;
+      this.clearPhotoPreview();
+      this.clearGeoNamesPoiPreview();
+    });
     this.map.on('mouseenter', 'photo-clusters', () => { this.map.getCanvas().style.cursor = 'pointer'; });
     this.map.on('mouseleave', 'photo-clusters', () => { this.map.getCanvas().style.cursor = ''; });
     this.map.on('mouseenter', 'photo-unclustered', () => { this.map.getCanvas().style.cursor = 'pointer'; });
