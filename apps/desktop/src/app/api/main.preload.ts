@@ -281,6 +281,7 @@ const api: Desktop = {
     reconcileFiles: (paths: string[]) => ipcRenderer.invoke('OfflineMap.reconcileFiles', paths),
     scanResourcePackage: (rootPath: string) => ipcRenderer.invoke('OfflineMap.scanResourcePackage', rootPath),
     getGeoNamesPois: (bounds: [number, number, number, number], limit?: number) => ipcRenderer.invoke('OfflineMap.getGeoNamesPois', bounds, limit),
+    setGeoNamesPoiSourceEnabled: (sourceId: string, enabled: boolean) => ipcRenderer.invoke('OfflineMap.setGeoNamesPoiSourceEnabled', sourceId, enabled),
     getMaps: () => ipcRenderer.invoke('OfflineMap.getMaps'),
     checkFiles: () => ipcRenderer.invoke('OfflineMap.checkFiles'),
     checkForUpdates: () => ipcRenderer.invoke('OfflineMap.checkForUpdates'),
