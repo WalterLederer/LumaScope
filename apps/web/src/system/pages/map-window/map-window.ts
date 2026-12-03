@@ -937,6 +937,7 @@ export class MapWindow implements OnInit, OnDestroy {
   protected readonly gpxOpacity = signal(100);
   protected readonly markerOpacity = signal(this.readNumber('markerOpacity', 100, 0, 100));
   protected readonly geoNamesPoiOpacity = signal(100);
+  protected readonly geoNamesPoisEnabled = signal(false);
   protected readonly markersVisible = signal(this.readSetting('markersVisible', 'true') === 'true');
   protected readonly locationOpacity = signal(this.readNumber('locationOpacity', 100, 0, 100));
   protected readonly locationVisible = signal(this.readSetting('locationVisible', 'true') === 'true');
@@ -1963,6 +1964,7 @@ export class MapWindow implements OnInit, OnDestroy {
       const saved = settings['mapWindow'] as Record<string, unknown> | undefined;
       const savedGeoNamesPoiOpacity = Number(saved?.['geoNamesPoiOpacity']);
       if (Number.isFinite(savedGeoNamesPoiOpacity) && savedGeoNamesPoiOpacity >= 0 && savedGeoNamesPoiOpacity <= 100) this.geoNamesPoiOpacity.set(Math.round(savedGeoNamesPoiOpacity));
+      this.geoNamesPoisEnabled.set(saved?.['geoNamesPoisEnabled'] === true);
       const savedMbtilesLabels = saved?.['mbtilesLabelsVisibleBySource'];
       if (savedMbtilesLabels && typeof savedMbtilesLabels === 'object' && !Array.isArray(savedMbtilesLabels)) {
         this.mbtilesLabelsVisibleBySource.set(Object.fromEntries(Object.entries(savedMbtilesLabels).filter((entry): entry is [MapSourceId, boolean] =>
@@ -6429,14 +6431,21 @@ export class MapWindow implements OnInit, OnDestroy {
     const next = Math.max(0, Math.min(100, Math.round(opacity)));
     this.geoNamesPoiOpacity.set(next);
     this.persistLocationUiState({ geoNamesPoiOpacity: next });
-    this.offlineRenderer?.setGeoNamesPoiOpacity(next / 100);
+    this.offlineRenderer?.setGeoNamesPoiOpacity(this.geoNamesPoisEnabled() ? next / 100 : 0);
+  };
+
+  protected readonly changeGeoNamesPoisEnabled = (enabled: boolean): void => {
+    this.geoNamesPoisEnabled.set(enabled);
+    this.persistLocationUiState({ geoNamesPoisEnabled: enabled });
+    this.applyGeoNamesPoiSettings();
   };
 
   private applyGeoNamesPoiSettings(renderer = this.offlineRenderer): void {
     if (!renderer) return;
+    const enabled = this.geoNamesPoisEnabled();
     renderer.setGeoNamesPoiLoader(
-      this.desktop ? (bounds, limit) => this.desktop!.OfflineMap.getGeoNamesPois(bounds, limit) : null,
-      this.geoNamesPoiOpacity() / 100
+      enabled && this.desktop ? (bounds, limit) => this.desktop!.OfflineMap.getGeoNamesPois(bounds, limit) : null,
+      enabled ? this.geoNamesPoiOpacity() / 100 : 0
     );
   }
 
