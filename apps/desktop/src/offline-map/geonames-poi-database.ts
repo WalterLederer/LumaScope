@@ -24,11 +24,11 @@ const readStatus = (databasePath: string, sourcePath: string | null, sourceModif
   let db: DatabaseSync | null = null;
   try {
     db = new DatabaseSync(databasePath, { readOnly: true });
-    const row = db.prepare("SELECT source_modified, source_size, poi_count, schema_version FROM import_metadata WHERE id = 1").get() as {
-      source_modified: number; source_size: number; poi_count: number; schema_version: number;
+    const row = db.prepare("SELECT source_path, source_modified, source_size, poi_count, schema_version FROM import_metadata WHERE id = 1").get() as {
+      source_path: string; source_modified: number; source_size: number; poi_count: number; schema_version: number;
     } | undefined;
     if (!row) throw new Error('GeoNames import metadata is missing.');
-    const matches = !!sourcePath && row.schema_version === SCHEMA_VERSION && row.source_modified === sourceModified && row.source_size === sourceSize;
+    const matches = !!sourcePath && row.schema_version === SCHEMA_VERSION && row.source_path === resolve(sourcePath) && row.source_modified === sourceModified && row.source_size === sourceSize;
     return {
       databasePath, sourcePath, sourceModified, sourceSize,
       importedModified: row.source_modified, importedSize: row.source_size,
