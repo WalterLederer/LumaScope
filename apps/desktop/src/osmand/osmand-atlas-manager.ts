@@ -1551,9 +1551,16 @@ export class OsmAndAtlasManager {
 
   @IpcHandler({ name: 'OsmAndAtlas.getGeoNamesPoiIcons' })
   readonly getGeoNamesPoiIcons = async (): Promise<Record<string, string>> => {
-    const iconDirectory = join(this.resourcesPath, 'rendering_styles', 'style-icons', 'map-icons-svg');
-    if (!this.resourcesPath || !existsSync(iconDirectory)) return {};
-    const files = await readdir(iconDirectory);
+    if (!this.resourcesPath) return {};
+    const iconDirectories = [
+      join(this.resourcesPath, 'rendering_styles', 'style-icons', 'map-icons-svg'),
+      join(this.resourcesPath, 'rendering_styles', 'style-icons', 'poi-icons-svg')
+    ].filter(directory => existsSync(directory));
+    if (!iconDirectories.length) return {};
+    const filesByDirectory = await Promise.all(iconDirectories.map(async directory => ({
+      directory,
+      files: await readdir(directory)
+    })));
     const groups: Record<string, string[]> = {
       // These are OsmAnd's generated mx_*.svg aliases (not OSM tag names).
       // Generic point_of_interest is used where the icon set has no dedicated
@@ -1568,11 +1575,11 @@ export class OsmAndAtlasManager {
     };
     const result: Record<string, string> = {};
     for (const [category, candidates] of Object.entries(groups)) {
-      const fileName = candidates
-        .map(candidate => files.find(file => file.toLowerCase() === 'mx_' + candidate + '.svg'))
-        .find((file): file is string => !!file);
-      if (!fileName) continue;
-      const svg = readFileSync(join(iconDirectory, fileName), 'utf8');
+      const match = filesByDirectory.flatMap(({ directory, files }) => candidates
+        .map(candidate => ({ directory, fileName: files.find(file => file.toLowerCase() === 'mx_' + candidate + '.svg') }))
+        .filter((entry): entry is { directory: string; fileName: string } => !!entry.fileName))[0];
+      if (!match) continue;
+      const svg = readFileSync(join(match.directory, match.fileName), 'utf8');
       if (svg.length > 128 * 1024 || !/^\\s*<svg[\\s>]/i.test(svg)) continue;
       result[category] = 'data:image/svg+xml;base64,' + Buffer.from(svg, 'utf8').toString('base64');
     }
