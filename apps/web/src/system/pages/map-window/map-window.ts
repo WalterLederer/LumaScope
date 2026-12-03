@@ -1918,7 +1918,7 @@ export class MapWindow implements OnInit, OnDestroy {
       }).catch(error => console.warn('[Valhalla] Could not load routing configurations:', error));
     }
     this.mapWindowConfigRestore = this.desktop
-      ? this.desktop.ProcessManager.getAppSettings().then(settings => {
+      ? this.desktop.ProcessManager.getAppSettings().then(async settings => {
       const offlineSettings = settings['offline'] as Record<string, unknown> | undefined;
       const savedOfflineFileEntries = Array.isArray(offlineSettings?.['paths'])
         ? offlineSettings['paths'] as Array<{ type?: string; path?: string; enabled?: boolean; size?: number; name?: string; sourcePath?: string }>
@@ -1939,7 +1939,11 @@ export class MapWindow implements OnInit, OnDestroy {
         }
         return [];
       });
-      this.resourcePackageEntries.set(savedResourceEntries);
+      const savedPoiSources = await this.desktop!.OfflineMap.getGeoNamesPoiSources().catch(error => {
+        console.warn('[GeoNames] Could not restore POI sources:', error);
+        return [];
+      });
+      this.resourcePackageEntries.set([...savedResourceEntries, ...savedPoiSources]);
       const configuredPresets = offlineSettings?.['presets'];
       if (configuredPresets && typeof configuredPresets === 'object' && !Array.isArray(configuredPresets)) {
         const options = Object.entries(configuredPresets as Record<string, unknown>).flatMap(([id, value]) => {
