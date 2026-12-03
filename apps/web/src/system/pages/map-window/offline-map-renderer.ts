@@ -2871,6 +2871,10 @@ export class OfflineMapRenderer {
   }
 
   async setGeoNamesPoiIcons(icons: Record<string, string>): Promise<void> {
+    console.info('[GeoNames][POI icons] Renderer received icon categories.', {
+      categories: Object.keys(icons),
+      iconCount: Object.keys(icons).length
+    });
     const categories: Record<string, string[]> = {
       food: ['REST', 'FODP'],
       health: ['HSP', 'HSPC', 'CLIN', 'PHRM', 'HTHS'],
@@ -2905,9 +2909,16 @@ export class OfflineMapRenderer {
     if (this.map.getLayer('geonames-poi-category-icons')) this.map.removeLayer('geonames-poi-category-icons');
     if (!installed.length) {
       if (this.map.getLayer('geonames-poi-osmand-icons')) this.map.removeLayer('geonames-poi-osmand-icons');
-      console.warn('[GeoNames] No OsmAnd POI SVG icons were available; using colored category dots.');
+      console.warn('[GeoNames][POI icons] No usable SVG images reached MapLibre; using colored category dots.', {
+        receivedCategories: Object.keys(icons),
+        sourceAvailable: !!this.map.getSource('geonames-pois')
+      });
       return;
     }
+    console.info('[GeoNames][POI icons] SVG images registered with MapLibre.', {
+      installedImageCount: installed.length / 2,
+      featureCodes: installed.filter((_, index) => index % 2 === 0)
+    });
     if (this.map.getLayer('geonames-poi-osmand-icons')) this.map.removeLayer('geonames-poi-osmand-icons');
     this.map.addLayer({
       id: 'geonames-poi-osmand-icons', type: 'symbol', source: 'geonames-pois', minzoom: 8,
