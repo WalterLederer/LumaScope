@@ -208,29 +208,41 @@ export class Exif {
           const directory = pendingDirectories.pop()!;
           let nativeEntries = false;
           let entries: Iterable<FastDirectoryEntry | NodeDirectoryEntry>;
+          let enumerationStartedAt = performance.now();
+          let enumerationMethod: 'native' | 'node-fallback' = 'node-fallback';
           if (nativeReadDirectory) {
             try {
-              const enumerationStartedAt = performance.now();
+              console.info('[PHOTO-DB-SCAN][DIR] Native enumeration START:', directory);
+              enumerationStartedAt = performance.now();
               entries = await nativeReadDirectory(directory, false);
               const enumerationDurationMs = performance.now() - enumerationStartedAt;
-              if (enumerationDurationMs >= 100) {
-                console.warn('[PHOTO-DB-SCAN] Slow native directory enumeration:', {
-                  durationMs: Number(enumerationDurationMs.toFixed(1)), directory
-                });
-              }
+              enumerationMethod = 'native';
               nativeEntries = true;
               nativeDirectories++;
+              console.info('[PHOTO-DB-SCAN][DIR] Native enumeration DONE:', {
+                durationMs: Number(enumerationDurationMs.toFixed(1)), directory
+              });
             } catch (error) {
               console.warn('[Exif] Native directory enumeration failed; retrying with Node.js readdir:', {
                 directory, error: error instanceof Error ? error.message : String(error)
               });
+              enumerationStartedAt = performance.now();
+              console.info('[PHOTO-DB-SCAN][DIR] Node readdir fallback START:', directory);
               entries = await readdir(directory, { withFileTypes: true });
               fallbackDirectories++;
+              console.info('[PHOTO-DB-SCAN][DIR] Node readdir fallback DONE:', {
+                durationMs: Number((performance.now() - enumerationStartedAt).toFixed(1)), directory
+              });
             }
           } else {
             try {
+              console.info('[PHOTO-DB-SCAN][DIR] Node readdir START:', directory);
+              enumerationStartedAt = performance.now();
               entries = await readdir(directory, { withFileTypes: true });
               fallbackDirectories++;
+              console.info('[PHOTO-DB-SCAN][DIR] Node readdir DONE:', {
+                durationMs: Number((performance.now() - enumerationStartedAt).toFixed(1)), directory
+              });
             } catch (error) {
               rootErrors++;
               result.errors++;
@@ -239,8 +251,11 @@ export class Exif {
             }
           }
 
+          const processingStartedAt = performance.now();
+          let directoryEntryCount = 0;
           const childDirectories: string[] = [];
           for (const entry of entries) {
+            directoryEntryCount++;
             if (this.missingPhotoRecordsScanCancelled) break;
             entriesProcessed++;
             if (entriesProcessed % 1000 === 0) {
@@ -310,6 +325,15 @@ export class Exif {
           if (recursive) {
             for (const childDirectory of childDirectories) pendingDirectories.push(childDirectory);
           }
+          const processingDurationMs = performance.now() - processingStartedAt;
+          const enumerationDurationMs = performance.now() - enumerationStartedAt;
+          console.info('[PHOTO-DB-SCAN][DIR] Processing DONE:', {
+            directory, method: enumerationMethod, entries: directoryEntryCount,
+            filesCollected: files.length, childDirectories: childDirectories.length,
+            processingMs: Number(processingDurationMs.toFixed(1)),
+            enumerationMs: Number(enumerationDurationMs.toFixed(1)),
+            totalDirectoryMs: Number((performance.now() - processingStartedAt + enumerationDurationMs).toFixed(1))
+          });
         }
 
         if (this.missingPhotoRecordsScanCancelled) {
