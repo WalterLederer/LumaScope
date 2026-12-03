@@ -6,44 +6,6 @@ import { dirname, extname, join } from 'node:path';
 import { IpcHandler } from '../app/decorators/ipc-handler';
 import { writeJsonAtomically } from './json-file';
 
-type FastDirectoryEntry = {
-  name: string;
-  parentPath: string;
-  isDirectory: boolean;
-  attributes: number;
-  length: number;
-  birthtimeMs: number;
-  mtimeMs: number;
-};
-
-type FastReaddir = (directory: string, recursive: boolean) => Promise<Iterable<FastDirectoryEntry>>;
-
-let fastReaddir: FastReaddir | null | undefined;
-let fastReaddirWarningLogged = false;
-
-const getFastReaddir = (): FastReaddir | null => {
-  if (process.platform !== 'win32') return null;
-  if (fastReaddir !== undefined) return fastReaddir;
-  try {
-    // Resolve the native addon through Node's builtin module API. Importing
-    // createRequire from node:module can be wrapped by the desktop bundle and
-    // produce a non-callable value in the packaged Electron main process.
-    const nodeModule = process.getBuiltinModule('node:module') as typeof import('node:module') | undefined;
-    if (!nodeModule) throw new Error('Node.js module API is unavailable.');
-    const requireFromDesktop = nodeModule.createRequire(join(__dirname, 'package.json'));
-    const nativeModule = requireFromDesktop('node-windows-readdir-fast') as { readdirFast?: FastReaddir };
-    fastReaddir = typeof nativeModule.readdirFast === 'function' ? nativeModule.readdirFast : null;
-    if (!fastReaddir) throw new Error('The native module does not export readdirFast.');
-  } catch (error) {
-    fastReaddir = null;
-    if (!fastReaddirWarningLogged) {
-      fastReaddirWarningLogged = true;
-      console.warn('[FileSystem] Native fast directory enumeration unavailable; using readdir/stat fallback:', error);
-    }
-  }
-  return fastReaddir;
-};
-
 export class FileSystem {
   @IpcHandler({ name: 'FileSystem.join' })
   readonly join = async (_: IpcMainInvokeEvent, ...paths: string[]): Promise<string> => join(...paths);
@@ -455,51 +417,24 @@ export class FileSystem {
       const fileEntries: Array<{ name: string; parent: string; metadata?: FastDirectoryEntry }> = [];
       const enumerationStartedAt = performance.now();
       let directoriesRead = 0;
-      const nativeReadDirectory = getFastReaddir();
       while (pendingDirectories.length > 0) {
         const currentDirectory = pendingDirectories.pop()!;
-        let entries: Iterable<Dirent | FastDirectoryEntry>;
-        let nativeEntries = false;
-        if (nativeReadDirectory) {
-          try {
-            entries = await nativeReadDirectory(currentDirectory, false);
-            nativeEntries = true;
-          } catch (error) {
-            console.warn('[FileSystem.readImages] Native directory enumeration failed; retrying with Node.js readdir:', {
-              directory: currentDirectory,
-              error: error instanceof Error ? error.message : String(error)
-            });
-            entries = await readdir(currentDirectory, { withFileTypes: true });
-          }
-        } else {
-          entries = await readdir(currentDirectory, { withFileTypes: true });
-        }
+        // Use Node's asynchronous filesystem API here. The native Windows
+        // enumerator can block Electron's main event loop for seconds even
+        // when it returns a Promise, delaying IPC and renderer heartbeats.
+        const entries = await readdir(currentDirectory, { withFileTypes: true });
         directoriesRead++;
         for (const entry of entries) {
-          const isDirectory = nativeEntries
-            ? (entry as FastDirectoryEntry).isDirectory
-            : (entry as Dirent).isDirectory();
-          if (isDirectory) {
+          if (entry.isDirectory()) {
             if (recursive && !['.cache', '.thumbnails'].includes(entry.name.toLowerCase())) {
               pendingDirectories.push(join(currentDirectory, entry.name));
             }
             continue;
           }
-          if (nativeEntries) {
-            const metadata = entry as FastDirectoryEntry;
-            // Match Dirent.isFile(): do not treat reparse points (including file symlinks) as regular files.
-            if ((metadata.attributes & 0x400) !== 0) continue;
-            const extension = extname(metadata.name).toLowerCase().replace('.', '');
-            if (includeUnsupported || supportedFileExtensions.includes(extension)) {
-              fileEntries.push({ name: metadata.name, parent: currentDirectory, metadata });
-            }
-            continue;
-          }
-          const dirent = entry as Dirent;
-          if (!dirent.isFile()) continue;
-          const extension = extname(dirent.name).toLowerCase().replace('.', '');
+          if (!entry.isFile()) continue;
+          const extension = extname(entry.name).toLowerCase().replace('.', '');
           if (includeUnsupported || supportedFileExtensions.includes(extension)) {
-            fileEntries.push({ name: dirent.name, parent: currentDirectory });
+            fileEntries.push({ name: entry.name, parent: currentDirectory });
           }
         }
       }
@@ -513,13 +448,6 @@ export class FileSystem {
         const batch = await Promise.all(fileEntries.slice(offset, offset + 256).map(async (file): Promise<FileInfo | null> => {
           try {
             const filePath = join(file.parent, file.name);
-            if (file.metadata) {
-              return {
-                path: filePath, name: file.name, parent: file.parent, isDirectory: false,
-                ext: extname(file.name), createdAt: file.metadata.birthtimeMs,
-                size: file.metadata.length, modifiedAt: file.metadata.mtimeMs
-              } satisfies FileInfo;
-            }
             const stats = await stat(filePath);
             return {
               path: filePath, name: file.name, parent: file.parent, isDirectory: false,
