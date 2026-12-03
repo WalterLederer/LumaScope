@@ -124,27 +124,29 @@ export class MapWindow implements OnInit, OnDestroy {
   private readonly mapElement = viewChild.required<ElementRef<HTMLElement>>('map');
   private offlineRenderer: OfflineMapRenderer | null = null;
   private geoNamesPoiCustomIcons: Record<string, string> = {};
+  private geoNamesPoiFeatureColors: Record<string, string> = {};
   protected readonly poiIconPickerOpen = signal(false);
-  protected readonly poiIconPickerPoi = signal<{ key: string; name: string; featureCode: string } | null>(null);
+  protected readonly poiIconPickerPoi = signal<{ featureCode: string; name: string } | null>(null);
   protected readonly poiIconPickerSearch = signal('');
   protected readonly poiIconPickerItems = signal<Array<{ fileName: string; dataUrl: string }>>([]);
   protected readonly poiIconPickerSelected = signal('');
   protected readonly poiIconPickerCurrent = signal<{ fileName: string; dataUrl: string } | null>(null);
   protected readonly poiIconPickerCurrentIsCustom = signal(false);
+  protected readonly poiIconPickerColor = signal('#8a8175');
+  protected readonly poiIconPickerCurrentColor = signal('');
   protected readonly poiIconPickerTotal = signal(0);
   protected readonly poiIconPickerLoading = signal(false);
   private readonly onGeoNamesPoiIconPicker = (event: Event): void => {
-    const detail = (event as CustomEvent<{ poiKey?: string; name?: string; featureCode?: string; currentIconFileName?: string; customIconFileName?: string; defaultIconFileName?: string }>).detail;
-    if (!detail?.poiKey) return;
-    this.poiIconPickerPoi.set({
-      key: detail.poiKey,
-      name: detail.name ?? '',
-      featureCode: detail.featureCode ?? ''
-    });
-    const customFileName = this.geoNamesPoiCustomIcons[detail.poiKey] ?? detail.customIconFileName ?? '';
+    const detail = (event as CustomEvent<{ featureCode?: string; name?: string; currentIconFileName?: string; customIconFileName?: string; defaultIconFileName?: string; customCircleColor?: string }>).detail;
+    if (!detail?.featureCode) return;
+    this.poiIconPickerPoi.set({ featureCode: detail.featureCode, name: detail.name ?? '' });
+    const customFileName = this.geoNamesPoiCustomIcons[detail.featureCode] ?? detail.customIconFileName ?? '';
     const currentFileName = customFileName || detail.defaultIconFileName || detail.currentIconFileName || '';
     this.poiIconPickerSelected.set(customFileName);
     this.poiIconPickerCurrentIsCustom.set(!!customFileName);
+    const currentColor = this.geoNamesPoiFeatureColors[detail.featureCode] ?? detail.customCircleColor ?? '';
+    this.poiIconPickerCurrentColor.set(currentColor);
+    this.poiIconPickerColor.set(currentColor || '#8a8175');
     this.poiIconPickerCurrent.set(null);
     this.poiIconPickerSearch.set('');
     this.poiIconPickerItems.set([]);
@@ -6555,24 +6557,33 @@ export class MapWindow implements OnInit, OnDestroy {
     this.poiIconPickerSelected.set(fileName);
   };
 
-  protected readonly applyGeoNamesPoiIcon = async (fileName: string | null): Promise<void> => {
+  protected readonly applyGeoNamesPoiStyle = async (fileName: string | null, color: string | null): Promise<void> => {
     const poi = this.poiIconPickerPoi();
     if (!poi || !this.desktop) return;
-    const next = { ...this.geoNamesPoiCustomIcons };
-    if (fileName) next[poi.key] = fileName;
-    else delete next[poi.key];
+    const nextIcons = { ...this.geoNamesPoiCustomIcons };
+    const nextColors = { ...this.geoNamesPoiFeatureColors };
+    if (fileName) nextIcons[poi.featureCode] = fileName;
+    else if (fileName === null) delete nextIcons[poi.featureCode];
+    if (color && /^#[0-9a-f]{6}$/i.test(color)) nextColors[poi.featureCode] = color;
+    else if (color === null) delete nextColors[poi.featureCode];
+    const featureStyles = Object.fromEntries([...new Set([...Object.keys(nextIcons), ...Object.keys(nextColors)])].map(code => [code, {
+      ...(nextIcons[code] ? { icon: nextIcons[code] } : {}),
+      ...(nextColors[code] ? { color: nextColors[code] } : {})
+    }]));
     try {
-      await this.desktop.ProcessManager.setAppSettingsSection('mapWindow', { geonamesPoiCustomIcons: next });
-      this.geoNamesPoiCustomIcons = next;
-      const fileNames = [...new Set(Object.values(next))];
+      await this.desktop.ProcessManager.setAppSettingsSection('mapWindow', { geonamesPoiFeatureStyles: featureStyles });
+      this.geoNamesPoiCustomIcons = nextIcons;
+      this.geoNamesPoiFeatureColors = nextColors;
+      const fileNames = [...new Set(Object.values(nextIcons))];
       const data = fileNames.length ? await this.desktop.OsmAndAtlas.getGeoNamesPoiIconData(fileNames) : {};
-      const icons = Object.fromEntries(Object.entries(next).flatMap(([key, name]) =>
-        data[name] ? [[key, { fileName: name, dataUrl: data[name] }]] : []
+      const icons = Object.fromEntries(Object.entries(nextIcons).flatMap(([code, name]) =>
+        data[name] ? [[code, { fileName: name, dataUrl: data[name] }]] : []
       ));
       await this.offlineRenderer?.setGeoNamesPoiCustomIcons(icons);
+      this.offlineRenderer?.setGeoNamesPoiFeatureColors(nextColors);
       this.closeGeoNamesPoiIconPicker();
     } catch (error) {
-      console.error('[GeoNames] Could not save custom POI icon:', error);
+      console.error('[GeoNames] Could not save GeoNames feature style:', error);
     }
   };
 
