@@ -1555,13 +1555,13 @@ export class OsmAndAtlasManager {
     if (!this.resourcesPath || !existsSync(iconDirectory)) return {};
     const files = await readdir(iconDirectory);
     const groups: Record<string, string[]> = {
-      food: ['restaurant', 'fast_food', 'cafe', 'food'],
-      health: ['hospital', 'pharmacy', 'doctor', 'clinic'],
-      education: ['school', 'college', 'university', 'library'],
-      transport: ['airport', 'bus_station', 'railway', 'train_station', 'bus'],
-      culture: ['museum', 'monument', 'theatre', 'art_gallery'],
-      nature: ['park', 'zoo', 'garden', 'golf'],
-      services: ['shop', 'bank', 'post_office', 'hotel']
+      food: ['amenity_restaurant', 'restaurants', 'amenity_cafe', 'amenity_fast_food'],
+      health: ['amenity_hospital', 'amenity_pharmacy', 'clinic', 'amenity_veterinary'],
+      education: ['amenity_school', 'amenity_university', 'amenity_library'],
+      transport: ['aeroway_airport', 'aeroway_aerodrome', 'aeroway_terminal', 'railway_station'],
+      culture: ['tourism_museum', 'tourism_attraction', 'tourism_viewpoint', 'tourism_artwork'],
+      nature: ['tourism_zoo', 'leisure_nature_reserve', 'tourism_picnic_site', 'leisure_golf_course'],
+      services: ['amenity_bank', 'shop_supermarket', 'amenity_post_office', 'tourism_hotel']
     };
     const result: Record<string, string> = {};
     for (const [category, candidates] of Object.entries(groups)) {
