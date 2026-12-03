@@ -1932,7 +1932,7 @@ export class OfflineMapRenderer {
     this.map.addSource('geonames-pois', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
     const poiCategoryColor = [
       'match', ['get', 'featureCode'],
-      ['REST', 'FODP', 'CAFÉ'], '#c46b32',
+      ['REST', 'FODP', ], '#c46b32',
       ['HSP', 'HSPC', 'CLIN', 'PHRM', 'HTHS'], '#d34b55',
       ['SCH', 'UNIV', 'COLG', 'LIBR'], '#3979b9',
       ['AIRP', 'RSTN', 'BUSTN', 'MTRO', 'PORT', 'RDCR'], '#64748b',
@@ -1943,7 +1943,7 @@ export class OfflineMapRenderer {
     ] as unknown as string;
     const poiCategorySymbol = [
       'match', ['get', 'featureCode'],
-      ['REST', 'FODP', 'CAFÉ'], 'F',
+      ['REST', 'FODP', ], 'F',
       ['HSP', 'HSPC', 'CLIN', 'PHRM', 'HTHS'], '+',
       ['SCH', 'UNIV', 'COLG', 'LIBR'], 'E',
       ['AIRP', 'RSTN', 'BUSTN', 'MTRO', 'PORT', 'RDCR'], 'T',
