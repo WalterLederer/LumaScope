@@ -89,11 +89,11 @@
         "color": "#b18a32"
       },
       "PS": {
-        "icon": "mx_power_tower.svg",
+        "icon": "c_mx_power_tower_small.svg",
         "color": "#64748b"
       },
       "PSH": {
-        "icon": "mx_power_tower.svg",
+        "icon": "c_mx_power_tower_small.svg",
         "color": "#64748b"
       },
       "FRM": {
@@ -129,7 +129,7 @@
         "color": "#64748b"
       },
       "RSTN": {
-        "icon": "mx_railway_station.svg",
+        "icon": "c_mx_railway_station_small.svg",
         "color": "#64748b"
       },
       "RSTP": {
@@ -141,7 +141,7 @@
         "color": "#64748b"
       },
       "BUSTN": {
-        "icon": "mx_amenity_bus_station.svg",
+        "icon": "c_mx_bus_station_small.svg",
         "color": "#64748b"
       },
       "HTL": {
