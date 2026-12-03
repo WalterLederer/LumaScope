@@ -1,0 +1,145 @@
+import { createReadStream, existsSync, mkdirSync, renameSync, rmSync, statSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
+import { createInterface } from 'node:readline';
+import { DatabaseSync } from 'node:sqlite';
+
+export interface GeoNamesPoiDatabaseStatus {
+  databasePath: string;
+  sourcePath: string | null;
+  sourceModified: number | null;
+  sourceSize: number | null;
+  importedModified: number | null;
+  importedSize: number | null;
+  poiCount: number;
+  state: 'ready' | 'updated' | 'missing-source' | 'update-required';
+}
+
+const SCHEMA_VERSION = 1;
+const BATCH_SIZE = 10000;
+
+const readStatus = (databasePath: string, sourcePath: string | null, sourceModified: number | null, sourceSize: number | null): GeoNamesPoiDatabaseStatus => {
+  if (!existsSync(databasePath)) {
+    return { databasePath, sourcePath, sourceModified, sourceSize, importedModified: null, importedSize: null, poiCount: 0, state: sourcePath ? 'update-required' : 'missing-source' };
+  }
+  let db: DatabaseSync | null = null;
+  try {
+    db = new DatabaseSync(databasePath, { readOnly: true });
+    const row = db.prepare("SELECT source_modified, source_size, poi_count, schema_version FROM import_metadata WHERE id = 1").get() as {
+      source_modified: number; source_size: number; poi_count: number; schema_version: number;
+    } | undefined;
+    if (!row) throw new Error('GeoNames import metadata is missing.');
+    const matches = !!sourcePath && row.schema_version === SCHEMA_VERSION && row.source_modified === sourceModified && row.source_size === sourceSize;
+    return {
+      databasePath, sourcePath, sourceModified, sourceSize,
+      importedModified: row.source_modified, importedSize: row.source_size,
+      poiCount: row.poi_count,
+      state: matches ? 'ready' : sourcePath ? 'update-required' : 'missing-source'
+    };
+  } catch {
+    return { databasePath, sourcePath, sourceModified, sourceSize, importedModified: null, importedSize: null, poiCount: 0, state: sourcePath ? 'update-required' : 'missing-source' };
+  } finally {
+    try { db?.close(); } catch { /* Ignore a read-only close failure. */ }
+  }
+};
+
+export const prepareGeoNamesPoiDatabase = async (
+  sourcePath: string | null,
+  databaseDirectory: string
+): Promise<GeoNamesPoiDatabaseStatus> => {
+  const databasePath = join(databaseDirectory, 'geonames-poi.sqlite');
+  if (!sourcePath || !existsSync(sourcePath)) return readStatus(databasePath, null, null, null);
+
+  const source = statSync(sourcePath);
+  if (!source.isFile() || source.size <= 0) return readStatus(databasePath, null, null, null);
+  const sourceModified = source.mtimeMs;
+  const sourceSize = source.size;
+  const current = readStatus(databasePath, sourcePath, sourceModified, sourceSize);
+  if (current.state === 'ready') return current;
+
+  mkdirSync(databaseDirectory, { recursive: true });
+  const temporaryPath = databasePath + '.building';
+  const backupPath = databasePath + '.previous';
+  rmSync(temporaryPath, { force: true });
+  const db = new DatabaseSync(temporaryPath);
+  let poiCount = 0;
+  let batchCount = 0;
+  const insertPoi = db.prepare('INSERT INTO pois (geonameid, name, latitude, longitude, feature_code, country_code, population) VALUES (?, ?, ?, ?, ?, ?, ?)');
+  const insertSpatial = db.prepare('INSERT INTO poi_rtree (id, min_longitude, max_longitude, min_latitude, max_latitude) VALUES (?, ?, ?, ?, ?)');
+  const insertBatch = db.transaction((rows: Array<[number, string, number, number, string, string, number]>) => {
+    for (const row of rows) {
+      insertPoi.run(...row);
+      insertSpatial.run(row[0], row[3], row[3], row[2], row[2]);
+    }
+  });
+
+  try {
+    db.exec('PRAGMA journal_mode = OFF; PRAGMA synchronous = OFF; PRAGMA temp_store = MEMORY;');
+    db.exec(`
+      CREATE TABLE pois (
+        geonameid INTEGER PRIMARY KEY,
+        name TEXT NOT NULL,
+        latitude REAL NOT NULL,
+        longitude REAL NOT NULL,
+        feature_code TEXT NOT NULL,
+        country_code TEXT NOT NULL,
+        population INTEGER NOT NULL DEFAULT 0
+      );
+      CREATE VIRTUAL TABLE poi_rtree USING rtree(id, min_longitude, max_longitude, min_latitude, max_latitude);
+    `);
+    let batch: Array<[number, string, number, number, string, string, number]> = [];
+    const input = createInterface({ input: createReadStream(sourcePath), crlfDelay: Infinity });
+    for await (const line of input) {
+      const fields = line.split('\t');
+      if (fields.length < 19 || fields[3] !== 'S') continue;
+      const id = Number(fields[0]);
+      const name = fields[1];
+      const latitude = Number(fields[4]);
+      const longitude = Number(fields[5]);
+      if (!Number.isSafeInteger(id) || !name || !Number.isFinite(latitude) || !Number.isFinite(longitude)) continue;
+      const population = Number(fields[14]);
+      batch.push([id, name, latitude, longitude, fields[7] || '', fields[8] || '', Number.isFinite(population) ? population : 0]);
+      if (batch.length >= BATCH_SIZE) {
+        insertBatch(batch);
+        poiCount += batch.length;
+        batchCount++;
+        batch = [];
+        if (batchCount % 10 === 0) await new Promise<void>(resolveYield => setImmediate(resolveYield));
+      }
+    }
+    if (batch.length) {
+      insertBatch(batch);
+      poiCount += batch.length;
+    }
+    db.exec('CREATE INDEX pois_country_code_idx ON pois(country_code);');
+    db.exec(`
+      CREATE TABLE import_metadata (
+        id INTEGER PRIMARY KEY CHECK (id = 1),
+        source_path TEXT NOT NULL,
+        source_modified REAL NOT NULL,
+        source_size INTEGER NOT NULL,
+        imported_at INTEGER NOT NULL,
+        poi_count INTEGER NOT NULL,
+        schema_version INTEGER NOT NULL
+      );
+    `);
+    db.prepare('INSERT INTO import_metadata VALUES (1, ?, ?, ?, ?, ?, ?)').run(resolve(sourcePath), sourceModified, sourceSize, Date.now(), poiCount, SCHEMA_VERSION);
+    db.close();
+
+    rmSync(backupPath, { force: true });
+    if (existsSync(databasePath)) renameSync(databasePath, backupPath);
+    try {
+      renameSync(temporaryPath, databasePath);
+      rmSync(backupPath, { force: true });
+    } catch (error) {
+      if (existsSync(backupPath) && !existsSync(databasePath)) renameSync(backupPath, databasePath);
+      throw error;
+    }
+    return readStatus(databasePath, sourcePath, sourceModified, sourceSize);
+  } catch (error) {
+    try { db.close(); } catch { /* Preserve the import error. */ }
+    rmSync(temporaryPath, { force: true });
+    throw error;
+  }
+};
+
+export const getGeoNamesPoiDatabasePath = (userDataPath: string): string => resolve(dirname(userDataPath), 'LumaScope', 'data', 'geonames-poi.sqlite');
