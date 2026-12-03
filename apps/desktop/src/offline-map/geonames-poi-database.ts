@@ -14,7 +14,7 @@ export interface GeoNamesPoiDatabaseStatus {
   state: 'ready' | 'updated' | 'missing-source' | 'update-required';
 }
 
-const SCHEMA_VERSION = 1;
+const SCHEMA_VERSION = 2;
 const BATCH_SIZE = 10000;
 
 const readStatus = (databasePath: string, sourcePath: string | null, sourceModified: number | null, sourceSize: number | null): GeoNamesPoiDatabaseStatus => {
@@ -63,14 +63,14 @@ export const prepareGeoNamesPoiDatabase = async (
   const db = new DatabaseSync(temporaryPath);
   let poiCount = 0;
   let batchCount = 0;
-  const insertPoi = db.prepare('INSERT INTO pois (geonameid, name, latitude, longitude, feature_code, country_code, population) VALUES (?, ?, ?, ?, ?, ?, ?)');
+  const insertPoi = db.prepare('INSERT INTO pois (source_id, geonameid, name, latitude, longitude, feature_code, country_code, population) VALUES (?, ?, ?, ?, ?, ?, ?, ?)');
   const insertSpatial = db.prepare('INSERT INTO poi_rtree (id, min_longitude, max_longitude, min_latitude, max_latitude) VALUES (?, ?, ?, ?, ?)');
-  const insertBatch = (rows: Array<[number, string, number, number, string, string, number]>): void => {
+  const insertBatch = (rows: Array<[string, number, string, number, number, string, string, number]>): void => {
     db.exec('BEGIN IMMEDIATE;');
     try {
       for (const row of rows) {
         insertPoi.run(...row);
-        insertSpatial.run(row[0], row[3], row[3], row[2], row[2]);
+        insertSpatial.run(row[1], row[4], row[4], row[3], row[3]);
       }
       db.exec('COMMIT;');
     } catch (error) {
@@ -82,15 +82,24 @@ export const prepareGeoNamesPoiDatabase = async (
   try {
     db.exec('PRAGMA journal_mode = OFF; PRAGMA synchronous = OFF; PRAGMA temp_store = MEMORY;');
     db.exec(`
+      CREATE TABLE poi_sources (
+        source_id TEXT PRIMARY KEY,
+        source_name TEXT NOT NULL,
+        enabled INTEGER NOT NULL DEFAULT 1
+      );
+      INSERT INTO poi_sources (source_id, source_name, enabled) VALUES ('geonames', 'GeoNames', 1);
       CREATE TABLE pois (
-        geonameid INTEGER PRIMARY KEY,
+        source_id TEXT NOT NULL,
+        geonameid INTEGER NOT NULL,
         name TEXT NOT NULL,
         latitude REAL NOT NULL,
         longitude REAL NOT NULL,
         feature_code TEXT NOT NULL,
         country_code TEXT NOT NULL,
-        population INTEGER NOT NULL DEFAULT 0
+        population INTEGER NOT NULL DEFAULT 0,
+        PRIMARY KEY (source_id, geonameid)
       );
+      CREATE INDEX pois_source_idx ON pois(source_id);
       CREATE VIRTUAL TABLE poi_rtree USING rtree(id, min_longitude, max_longitude, min_latitude, max_latitude);
     `);
     let batch: Array<[number, string, number, number, string, string, number]> = [];
@@ -104,7 +113,7 @@ export const prepareGeoNamesPoiDatabase = async (
       const longitude = Number(fields[5]);
       if (!Number.isSafeInteger(id) || !name || !Number.isFinite(latitude) || !Number.isFinite(longitude)) continue;
       const population = Number(fields[14]);
-      batch.push([id, name, latitude, longitude, fields[7] || '', fields[8] || '', Number.isFinite(population) ? population : 0]);
+      batch.push(['geonames', id, name, latitude, longitude, fields[7] || '', fields[8] || '', Number.isFinite(population) ? population : 0]);
       if (batch.length >= BATCH_SIZE) {
         insertBatch(batch);
         poiCount += batch.length;
@@ -177,17 +186,19 @@ export const queryGeoNamesPois = (
   try {
     db = new DatabaseSync(databasePath, { readOnly: true });
     const rows = db.prepare(`
-      SELECT p.geonameid AS id, p.name, p.latitude, p.longitude,
+      SELECT p.source_id AS sourceId, p.geonameid AS id, p.name, p.latitude, p.longitude,
              p.feature_code AS featureCode, p.country_code AS countryCode,
              p.population AS population
       FROM poi_rtree r
       JOIN pois p ON p.geonameid = r.id
+      JOIN poi_sources s ON s.source_id = p.source_id AND s.enabled = 1
       WHERE r.max_longitude >= ? AND r.min_longitude <= ?
         AND r.max_latitude >= ? AND r.min_latitude <= ?
       ORDER BY p.population DESC
       LIMIT ?
     `).all(west, east, south, north, Math.max(1, Math.min(10000, Math.round(limit))));
     return rows.map(row => ({
+      sourceId: String(row['sourceId'] ?? ''),
       id: Number(row['id']),
       name: String(row['name'] ?? ''),
       latitude: Number(row['latitude']),
@@ -198,5 +209,48 @@ export const queryGeoNamesPois = (
     }));
   } finally {
     try { db?.close(); } catch { /* Ignore a read-only close failure. */ }
+  }
+};
+
+
+export interface GeoNamesPoiSource {
+  sourceId: string;
+  sourceName: string;
+  enabled: boolean;
+  poiCount: number;
+}
+
+export const getGeoNamesPoiSources = (databasePath: string): GeoNamesPoiSource[] => {
+  if (!existsSync(databasePath)) return [];
+  let db: DatabaseSync | null = null;
+  try {
+    db = new DatabaseSync(databasePath, { readOnly: true });
+    return db.prepare(`
+      SELECT s.source_id AS sourceId, s.source_name AS sourceName,
+             s.enabled, COUNT(p.geonameid) AS poiCount
+      FROM poi_sources s
+      LEFT JOIN pois p ON p.source_id = s.source_id
+      GROUP BY s.source_id, s.source_name, s.enabled
+      ORDER BY s.source_name
+    `).all().map(row => ({
+      sourceId: String(row['sourceId'] ?? ''),
+      sourceName: String(row['sourceName'] ?? ''),
+      enabled: Number(row['enabled']) === 1,
+      poiCount: Number(row['poiCount'] ?? 0)
+    }));
+  } finally {
+    try { db?.close(); } catch { /* Ignore a read-only close failure. */ }
+  }
+};
+
+export const setGeoNamesPoiSourceEnabled = (databasePath: string, sourceId: string, enabled: boolean): void => {
+  if (!existsSync(databasePath)) throw new Error('The POI database has not been prepared.');
+  let db: DatabaseSync | null = null;
+  try {
+    db = new DatabaseSync(databasePath);
+    const result = db.prepare('UPDATE poi_sources SET enabled = ? WHERE source_id = ?').run(enabled ? 1 : 0, sourceId);
+    if (Number(result.changes) !== 1) throw new Error('Unknown POI source: ' + sourceId);
+  } finally {
+    try { db?.close(); } catch { /* Ignore close errors after the update. */ }
   }
 };
