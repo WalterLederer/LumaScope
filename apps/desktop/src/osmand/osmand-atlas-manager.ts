@@ -1629,6 +1629,33 @@ export class OsmAndAtlasManager {
     return result;
   };
 
+  @IpcHandler({ name: 'OsmAndAtlas.getGeoNamesPoiIconFileNames' })
+  readonly getGeoNamesPoiIconFileNames = async (): Promise<Record<string, string>> => {
+    if (!this.resourcesPath) return {};
+    const directories = [
+      join(this.resourcesPath, 'rendering_styles', 'style-icons', 'map-icons-svg'),
+      join(this.resourcesPath, 'rendering_styles', 'style-icons', 'poi-icons-svg')
+    ].filter(directory => existsSync(directory));
+    const filesByDirectory = await Promise.all(directories.map(directory => readdir(directory)));
+    const offline = readAppSettings().offline;
+    const configured = offline && typeof offline === 'object'
+      ? (offline as Record<string, unknown>).geonamesPoiIcons : undefined;
+    if (!configured || typeof configured !== 'object' || Array.isArray(configured)) return {};
+    const result: Record<string, string> = {};
+    for (const [featureCode, candidates] of Object.entries(configured)) {
+      if (!/^[A-Z0-9]{2,8}$/.test(featureCode) || !Array.isArray(candidates)) continue;
+      for (const candidate of candidates) {
+        if (typeof candidate !== 'string' || !/^[a-z0-9_-]+\.svg$/i.test(candidate)) continue;
+        const index = filesByDirectory.findIndex(files => files.some(file => file.toLowerCase() === candidate.toLowerCase()));
+        if (index >= 0) {
+          result[featureCode] = filesByDirectory[index].find(file => file.toLowerCase() === candidate.toLowerCase())!;
+          break;
+        }
+      }
+    }
+    return result;
+  };
+
   @IpcHandler({ name: 'OsmAndAtlas.getGeoNamesPoiIconCatalog' })
   readonly getGeoNamesPoiIconCatalog = async (
     _event: unknown, query = '', offset = 0, limit = 120
