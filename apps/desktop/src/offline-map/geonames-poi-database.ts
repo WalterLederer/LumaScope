@@ -69,8 +69,8 @@ export const prepareGeoNamesPoiDatabase = async (
     db.exec('BEGIN IMMEDIATE;');
     try {
       for (const row of rows) {
-        insertPoi.run(...row);
-        insertSpatial.run(row[1], row[4], row[4], row[3], row[3]);
+        const inserted = insertPoi.run(...row);
+        insertSpatial.run(Number(inserted.lastInsertRowid), row[4], row[4], row[3], row[3]);
       }
       db.exec('COMMIT;');
     } catch (error) {
@@ -90,6 +90,7 @@ export const prepareGeoNamesPoiDatabase = async (
       INSERT INTO poi_sources (source_id, source_name, enabled) VALUES ('geonames', 'GeoNames', 1);
       CREATE TABLE pois (
         source_id TEXT NOT NULL,
+        poi_id INTEGER PRIMARY KEY AUTOINCREMENT,
         geonameid INTEGER NOT NULL,
         name TEXT NOT NULL,
         latitude REAL NOT NULL,
@@ -97,7 +98,7 @@ export const prepareGeoNamesPoiDatabase = async (
         feature_code TEXT NOT NULL,
         country_code TEXT NOT NULL,
         population INTEGER NOT NULL DEFAULT 0,
-        PRIMARY KEY (source_id, geonameid)
+        UNIQUE (source_id, geonameid)
       );
       CREATE INDEX pois_source_idx ON pois(source_id);
       CREATE VIRTUAL TABLE poi_rtree USING rtree(id, min_longitude, max_longitude, min_latitude, max_latitude);
@@ -190,7 +191,7 @@ export const queryGeoNamesPois = (
              p.feature_code AS featureCode, p.country_code AS countryCode,
              p.population AS population
       FROM poi_rtree r
-      JOIN pois p ON p.geonameid = r.id
+      JOIN pois p ON p.poi_id = r.id
       JOIN poi_sources s ON s.source_id = p.source_id AND s.enabled = 1
       WHERE r.max_longitude >= ? AND r.min_longitude <= ?
         AND r.max_latitude >= ? AND r.min_latitude <= ?
