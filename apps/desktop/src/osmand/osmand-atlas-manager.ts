@@ -1651,7 +1651,7 @@ export class OsmAndAtlasManager {
         const filePath = join(directory, fileName);
         if (!existsSync(filePath)) continue;
         const svg = readFileSync(filePath, 'utf8');
-        if (svg.length <= 128 * 1024 && /<svg(?:\\s|>)/i.test(svg)) {
+        if (svg.length <= 128 * 1024 && /<svg(?:\s|>)/i.test(svg)) {
           items.push({ fileName, dataUrl: 'data:image/svg+xml;base64,' + Buffer.from(svg, 'utf8').toString('base64') });
         }
         break;
@@ -1669,12 +1669,12 @@ export class OsmAndAtlasManager {
     ].filter(directory => existsSync(directory));
     const result: Record<string, string> = {};
     for (const requestedName of fileNames) {
-      if (typeof requestedName !== 'string' || !/^[a-z0-9_-]+\\.svg$/i.test(requestedName)) continue;
+      if (typeof requestedName !== 'string' || !/^[a-z0-9_-]+\.svg$/i.test(requestedName)) continue;
       for (const directory of directories) {
         const match = (await readdir(directory)).find(file => file.toLowerCase() === requestedName.toLowerCase());
         if (!match) continue;
         const svg = readFileSync(join(directory, match), 'utf8');
-        if (svg.length <= 128 * 1024 && /<svg(?:\\s|>)/i.test(svg)) {
+        if (svg.length <= 128 * 1024 && /<svg(?:\s|>)/i.test(svg)) {
           result[requestedName] = 'data:image/svg+xml;base64,' + Buffer.from(svg, 'utf8').toString('base64');
         }
         break;
