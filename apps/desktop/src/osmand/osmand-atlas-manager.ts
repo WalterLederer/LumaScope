@@ -1637,20 +1637,18 @@ export class OsmAndAtlasManager {
       join(this.resourcesPath, 'rendering_styles', 'style-icons', 'poi-icons-svg')
     ].filter(directory => existsSync(directory));
     const filesByDirectory = await Promise.all(directories.map(directory => readdir(directory)));
-    const offline = readAppSettings().offline;
-    const configured = offline && typeof offline === 'object'
-      ? (offline as Record<string, unknown>).geonamesPoiIcons : undefined;
+    const mapWindow = readAppSettings().mapWindow;
+    const configured = mapWindow && typeof mapWindow === 'object'
+      ? (mapWindow as Record<string, unknown>).geonamesPoiFeatureStyles : undefined;
     if (!configured || typeof configured !== 'object' || Array.isArray(configured)) return {};
     const result: Record<string, string> = {};
-    for (const [featureCode, candidates] of Object.entries(configured)) {
-      if (!/^[A-Z0-9]{2,8}$/.test(featureCode) || !Array.isArray(candidates)) continue;
-      for (const candidate of candidates) {
-        if (typeof candidate !== 'string' || !/^[a-z0-9_.-]+\.svg$/i.test(candidate)) continue;
-        const index = filesByDirectory.findIndex(files => files.some(file => file.toLowerCase() === candidate.toLowerCase()));
-        if (index >= 0) {
-          result[featureCode] = filesByDirectory[index].find(file => file.toLowerCase() === candidate.toLowerCase())!;
-          break;
-        }
+    for (const [featureCode, value] of Object.entries(configured)) {
+      if (!/^[A-Z0-9]{2,8}$/.test(featureCode) || !value || typeof value !== 'object' || Array.isArray(value)) continue;
+      const icon = (value as Record<string, unknown>).icon;
+      if (typeof icon !== 'string' || !/^[a-z0-9_.-]+\.svg$/i.test(icon)) continue;
+      const index = filesByDirectory.findIndex(files => files.some(file => file.toLowerCase() === icon.toLowerCase()));
+      if (index >= 0) {
+        result[featureCode] = filesByDirectory[index].find(file => file.toLowerCase() === icon.toLowerCase())!;
       }
     }
     return result;
