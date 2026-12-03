@@ -44,7 +44,6 @@
     "@screen-capture/node": "1.1.0",
     "@tesseract.js-data/deu": "1.0.0",
     "@tesseract.js-data/eng": "1.0.0",
-    "@resvg/resvg-wasm": "2.6.2",
     "electron-updater": "6.8.9",
     "exiftool-vendored": "35.21.0",
     "exrs": "^1.0.3",
