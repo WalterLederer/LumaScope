@@ -5203,6 +5203,7 @@ export class MapWindow implements OnInit, OnDestroy {
         scan.mbtilesFiles.length + ' MBTiles',
         scan.mapsforgeFiles.length + ' Mapsforge MAP',
         scan.garminImgFiles.length + ' Garmin IMG',
+        (scan.geonamesTextPath ? 'GeoNames allCountries.txt found' : 'no GeoNames allCountries.txt') + (scan.geonamesArchivePath ? ' · archive date ' + new Date(scan.geonamesArchiveModified ?? 0).toLocaleDateString() : ''),
         scan.hillshadeFiles.length + ' hillshade',
         scan.valhallaConfigs.length + ' Valhalla configuration(s)',
         (scan.osmAndResourcesPath ? 'OsmAnd resources folder found' : 'no OsmAnd resources folder'),
