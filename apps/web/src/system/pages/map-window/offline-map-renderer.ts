@@ -2515,7 +2515,7 @@ export class OfflineMapRenderer {
     heading.style.cssText = 'display:block;font-size:13px;margin-bottom:4px';
     preview.appendChild(heading);
     const details: Array<[string, string]> = [
-      ['Source', 'GeoNames'],
+      ['Source', String(properties['sourceId'] ?? 'Unknown') === 'geonames' ? 'GeoNames' : String(properties['sourceId'] ?? 'Unknown')],
       ['Feature', String(properties['featureCode'] || '—')],
       ['Country', String(properties['countryCode'] || '—')],
       ['Population', Number(properties['population'] ?? 0).toLocaleString()],
@@ -2851,7 +2851,7 @@ export class OfflineMapRenderer {
         features: pois.map(poi => ({
           type: 'Feature' as const,
           geometry: { type: 'Point' as const, coordinates: [poi.longitude, poi.latitude] },
-          properties: { id: poi.id, name: poi.name, featureCode: poi.featureCode, countryCode: poi.countryCode, population: poi.population }
+          properties: { sourceId: poi.sourceId, id: poi.id, name: poi.name, featureCode: poi.featureCode, countryCode: poi.countryCode, population: poi.population }
         }))
       });
     } catch (error) {
