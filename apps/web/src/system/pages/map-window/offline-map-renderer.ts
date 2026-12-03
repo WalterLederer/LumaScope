@@ -3002,13 +3002,15 @@ export class OfflineMapRenderer {
     this.geoNamesPoiFeatureColors = Object.fromEntries(Object.entries(colors).filter(([code, color]) =>
       /^[A-Z0-9]{2,8}$/.test(code) && /^#[0-9a-f]{6}$/i.test(color)
     ));
-    if (this.map.getLayer('geonames-poi-points')) {
-      const overrides = Object.entries(this.geoNamesPoiFeatureColors).flatMap(([code, color]) => [[code], color]);
-      const expression = overrides.length
-        ? ['match', ['get', 'featureCode'], ...overrides, this.geoNamesPoiDefaultCircleColor]
-        : this.geoNamesPoiDefaultCircleColor;
-      this.map.setPaintProperty('geonames-poi-points', 'circle-color', expression as never);
+    if (!this.map.getLayer('geonames-poi-points')) {
+      this.map.once('idle', () => this.setGeoNamesPoiFeatureColors(this.geoNamesPoiFeatureColors));
+      return;
     }
+    const overrides = Object.entries(this.geoNamesPoiFeatureColors).flatMap(([code, color]) => [[code], color]);
+    const expression = overrides.length
+      ? ['match', ['get', 'featureCode'], ...overrides, this.geoNamesPoiDefaultCircleColor]
+      : this.geoNamesPoiDefaultCircleColor;
+    this.map.setPaintProperty('geonames-poi-points', 'circle-color', expression as never);
   }
 
   async setGeoNamesPoiCustomIcons(icons: Record<string, { fileName: string; dataUrl: string }>): Promise<void> {
