@@ -81,99 +81,99 @@
   "mapWindow": {
     "geonamesPoiFeatureStyles": {
       "REST": {
-        "icon": "c_mx_amenity_restaurant.svg",
+        "icon": "mx_amenity_restaurant.svg",
         "color": "#c46b32"
       },
       "GHSE": {
-        "icon": "c_mx_accommodation_bed_and_breakfast.svg",
+        "icon": "mx_accommodation_bed_and_breakfast.svg",
         "color": "#b18a32"
       },
       "PS": {
-        "icon": "c_mx_power_tower.svg",
+        "icon": "mx_power_tower.svg",
         "color": "#64748b"
       },
       "PSH": {
-        "icon": "c_mx_power_tower.svg",
+        "icon": "mx_power_tower.svg",
         "color": "#64748b"
       },
       "FRM": {
-        "icon": "c_mx_farm.svg",
+        "icon": "mx_farm.svg",
         "color": "#3d9563"
       },
       "PRK": {
-        "icon": "c_mx_park.svg",
+        "icon": "mx_park.svg",
         "color": "#3d9563"
       },
       "HSP": {
-        "icon": "c_mx_amenity_hospital.svg",
+        "icon": "mx_amenity_hospital.svg",
         "color": "#d34b55"
       },
       "HSPC": {
-        "icon": "c_mx_amenity_clinic.svg",
+        "icon": "mx_amenity_clinic.svg",
         "color": "#d34b55"
       },
       "SCH": {
-        "icon": "c_mx_amenity_school.svg",
+        "icon": "mx_amenity_school.svg",
         "color": "#3979b9"
       },
       "UNIV": {
-        "icon": "c_mx_amenity_university.svg",
+        "icon": "mx_amenity_university.svg",
         "color": "#3979b9"
       },
       "LIBR": {
-        "icon": "c_mx_amenity_library.svg",
+        "icon": "mx_amenity_library.svg",
         "color": "#3979b9"
       },
       "AIRP": {
-        "icon": "c_mx_aeroway_airport.svg",
+        "icon": "mx_aeroway_airport.svg",
         "color": "#64748b"
       },
       "RSTN": {
-        "icon": "c_mx_railway_station.svg",
+        "icon": "mx_railway_station.svg",
         "color": "#64748b"
       },
       "RSTP": {
-        "icon": "c_mx_railway_platform.svg",
+        "icon": "mx_railway_platform.svg",
         "color": "#64748b"
       },
       "MTRO": {
-        "icon": "c_mx_railway_station_subway_map.svg",
+        "icon": "mx_railway_station_subway_map.svg",
         "color": "#64748b"
       },
       "BUSTN": {
-        "icon": "c_mx_amenity_bus_station.svg",
+        "icon": "mx_amenity_bus_station.svg",
         "color": "#64748b"
       },
       "HTL": {
-        "icon": "c_mx_tourism_hotel.svg",
+        "icon": "mx_tourism_hotel.svg",
         "color": "#b18a32"
       },
       "MUS": {
-        "icon": "c_mx_tourism_museum.svg",
+        "icon": "mx_tourism_museum.svg",
         "color": "#8b5bb5"
       },
       "MNMT": {
-        "icon": "c_mx_historic_monument.svg",
+        "icon": "mx_historic_monument.svg",
         "color": "#8b5bb5"
       },
       "CH": {
-        "icon": "c_mx_amenity_place_of_worship.svg",
+        "icon": "mx_amenity_place_of_worship.svg",
         "color": "#8b5bb5"
       },
       "ZOO": {
-        "icon": "c_mx_tourism_zoo.svg",
+        "icon": "mx_tourism_zoo.svg",
         "color": "#3d9563"
       },
       "GDN": {
-        "icon": "c_mx_leisure_garden.svg",
+        "icon": "mx_leisure_garden.svg",
         "color": "#3d9563"
       },
       "MLWND": {
-        "icon": "c_mx_man_made_windmill.svg",
+        "icon": "mx_man_made_windmill.svg",
         "color": "#3d9563"
       },
       "MLSW": {
-        "icon": "c_mx_craft_sawmill.svg",
+        "icon": "mx_craft_sawmill.svg",
         "color": "#b18a32"
       }
     },
