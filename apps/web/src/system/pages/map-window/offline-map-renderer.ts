@@ -2956,12 +2956,15 @@ export class OfflineMapRenderer {
     }
     if (this.map.getLayer('geonames-poi-category-icons')) this.map.removeLayer('geonames-poi-category-icons');
     if (this.map.getLayer('geonames-poi-osmand-icons')) this.map.removeLayer('geonames-poi-osmand-icons');
-    if (!installed.length) return;
+    const defaultIconExpression = installed.length
+      ? ['match', ['get', 'featureCode'], ...installed, '']
+      : '';
+    if (!installed.length && !this.geoNamesPoiCustomIcons.size) return;
     this.map.addLayer({
       id: 'geonames-poi-osmand-icons', type: 'symbol', source: 'geonames-pois', minzoom: 8,
       filter: ['!', ['has', 'point_count']],
       layout: {
-        'icon-image': ['case', ['has', 'customIconImageId'], ['get', 'customIconImageId'], ['match', ['get', 'featureCode'], ...installed, '']] as unknown as ExpressionSpecification,
+        'icon-image': ['case', ['has', 'customIconImageId'], ['get', 'customIconImageId'], defaultIconExpression] as unknown as ExpressionSpecification,
         'icon-size': ['interpolate', ['linear'], ['zoom'], 8, 1.16, 12, 1.56, 16, 1.84],
         'icon-allow-overlap': true,
         'icon-ignore-placement': true
