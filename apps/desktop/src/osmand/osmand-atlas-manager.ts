@@ -1591,7 +1591,7 @@ export class OsmAndAtlasManager {
       for (const [featureCode, candidates] of Object.entries(configuredIcons)) {
         if (!/^[A-Z0-9]{2,8}$/.test(featureCode) || !Array.isArray(candidates)) continue;
         const validCandidates = candidates.filter((candidate): candidate is string =>
-          typeof candidate === 'string' && /^[a-z0-9_]+$/i.test(candidate)
+          typeof candidate === 'string' && /^[a-z0-9_-]+\.svg$/i.test(candidate)
         );
         if (validCandidates.length) featureIcons[featureCode] = validCandidates;
       }
@@ -1599,7 +1599,7 @@ export class OsmAndAtlasManager {
     const result: Record<string, string> = {};
     for (const [featureCode, candidates] of Object.entries(featureIcons)) {
       const match = filesByDirectory.flatMap(({ directory, files }) => candidates
-        .map(candidate => ({ directory, fileName: files.find(file => file.toLowerCase() === 'mx_' + candidate + '.svg') }))
+        .map(candidate => ({ directory, fileName: files.find(file => file.toLowerCase() === candidate.toLowerCase()) }))
         .filter((entry): entry is { directory: string; fileName: string } => !!entry.fileName))[0];
       if (!match) continue;
       let svg = readFileSync(join(match.directory, match.fileName), 'utf8');
