@@ -21,7 +21,7 @@ import { GalleryViewMode } from '../../../gallery/components/images/images.compo
 import { distinctUntilChanged, Subscription } from 'rxjs';
 import { DevicePixelRatioService } from '../../../system/services/device-pixel-ratio/device-pixel-ratio.service';
 import { ThumbnailLoaderService } from '../../../system/services/thumbnail-loader/thumbnail-loader.service';
-import { thumbUrl } from '../../../viewer/utils/image-url';
+import { imageUrl, thumbUrl } from '../../../viewer/utils/image-url';
 import { getCachedFileTypeIcon } from '../../utils/file-type-icon-cache';
 import { formatDecimalNumber, formatNumber } from '../../utils/format-number';
 
@@ -198,8 +198,11 @@ export class ThumbnailComponent implements OnDestroy {
       .pipe(distinctUntilChanged())
   );
 
+  readonly isSvg = computed(() => this.imageSuffix() === 'svg');
+
   readonly url = computed(() => {
     const image = this.image();
+    if (this.isSvg()) return imageUrl(image.path, this.refreshToken());
     const pixelRatio = this.pixelRatio() || 1;
     const maxPreview = thumbnailDimensions.large;
     return thumbUrl(image.path, maxPreview.width / pixelRatio, maxPreview.height / pixelRatio, this.refreshToken());
@@ -290,6 +293,7 @@ export class ThumbnailComponent implements OnDestroy {
   }
 
   readonly thumbCacheLabel = computed(() => {
+    if (this.isSvg()) return 'Direct';
     if (this.cacheStatusLoading()) return 'Checking…';
     const status = this.cacheStatus();
     if (!status) return 'Unknown';
@@ -301,7 +305,7 @@ export class ThumbnailComponent implements OnDestroy {
   readonly cacheLocationTitle = computed(() => {
     const status = this.cacheStatus();
     return [
-      this.image().path.toLowerCase().endsWith('.ohsp')
+      this.isSvg() ? 'Thumbnail: original SVG rendered directly by Chromium' : this.image().path.toLowerCase().endsWith('.ohsp')
         ? 'Thumbnail: uses the full-size OHSP image'
         : status?.thumbnail ? `Thumbnail: ${status.thumbnail.path}` : 'Thumbnail: no DB entry',
       status?.fullSize ? `Full-size: ${status.fullSize.path}` : status?.fullSizeRequired ? 'Full-size: no DB entry' : 'Full-size: not required'
@@ -374,7 +378,7 @@ export class ThumbnailComponent implements OnDestroy {
         let cacheCheckFailed = false;
         const preflightStartedAt = performance.now();
         let statusUrl: URL | null = null;
-        try {
+        if (!this.isSvg()) try {
           statusUrl = new URL(imageUrl);
           statusUrl.searchParams.set('status', '1');
           preflightTimer = setTimeout(() => controller.abort(), 8000);
@@ -413,7 +417,7 @@ export class ThumbnailComponent implements OnDestroy {
         }
         if (cancelled) return;
 
-        this.isCaching.set(!cached && !cacheCheckFailed);
+        this.isCaching.set(!this.isSvg() && !cached && !cacheCheckFailed);
         this.isCacheStatusReady.set(true);
         this.loaderSubscription = this.thumbnailLoader.add(imageUrl, () => {
           // Queue wait time is not image-loading time; start the timeout only
