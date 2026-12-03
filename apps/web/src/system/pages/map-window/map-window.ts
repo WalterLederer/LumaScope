@@ -4384,16 +4384,18 @@ export class MapWindow implements OnInit, OnDestroy {
     setMapsforgeTileProtocolActive(false);
     setGarminImgTileProtocolActive(false);
     if (nextSource !== 'offline') this.mapDisplayNotice.set('');
+    // Keep the switch feedback identical to the map-source names in the
+    // source picker (including its "tile" wording).
     const nextSourceName: Record<MapSourceId, string> = {
       online: 'Online map',
       offline: 'MBTiles',
       osmand: 'OsmAnd (no labels)',
-      'osmand-atlas': 'OsmAnd Atlas (256px)',
-      'osmand-atlas-large': 'OsmAnd Atlas (1024px)',
-      mapsforge: 'MapsForge (256px)',
-      'mapsforge-large': 'MapsForge (1024px)',
-      'garmin-img': 'Garmin IMG (256px)',
-      'garmin-img-large': 'Garmin IMG (1024px)'
+      'osmand-atlas': 'OsmAnd Atlas (tile 256)',
+      'osmand-atlas-large': 'OsmAnd Atlas (tile 1024)',
+      mapsforge: 'MapsForge (tile 256)',
+      'mapsforge-large': 'MapsForge (tile 1024)',
+      'garmin-img': 'Garmin IMG (tile 256)',
+      'garmin-img-large': 'Garmin IMG (tile 1024)'
     };
     this.renderInitStatus.set(previousSource !== nextSource
       ? 'Switching to ' + nextSourceName[nextSource] + '…'
