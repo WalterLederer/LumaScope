@@ -130,18 +130,21 @@ export class MapWindow implements OnInit, OnDestroy {
   protected readonly poiIconPickerItems = signal<Array<{ fileName: string; dataUrl: string }>>([]);
   protected readonly poiIconPickerSelected = signal('');
   protected readonly poiIconPickerCurrent = signal<{ fileName: string; dataUrl: string } | null>(null);
+  protected readonly poiIconPickerCurrentIsCustom = signal(false);
   protected readonly poiIconPickerTotal = signal(0);
   protected readonly poiIconPickerLoading = signal(false);
   private readonly onGeoNamesPoiIconPicker = (event: Event): void => {
-    const detail = (event as CustomEvent<{ poiKey?: string; name?: string; featureCode?: string; currentIconFileName?: string }>).detail;
+    const detail = (event as CustomEvent<{ poiKey?: string; name?: string; featureCode?: string; currentIconFileName?: string; customIconFileName?: string; defaultIconFileName?: string }>).detail;
     if (!detail?.poiKey) return;
     this.poiIconPickerPoi.set({
       key: detail.poiKey,
       name: detail.name ?? '',
       featureCode: detail.featureCode ?? ''
     });
-    const currentFileName = this.geoNamesPoiCustomIcons[detail.poiKey] ?? detail.currentIconFileName ?? '';
-    this.poiIconPickerSelected.set(currentFileName);
+    const customFileName = this.geoNamesPoiCustomIcons[detail.poiKey] ?? detail.customIconFileName ?? '';
+    const currentFileName = customFileName || detail.defaultIconFileName || detail.currentIconFileName || '';
+    this.poiIconPickerSelected.set(customFileName);
+    this.poiIconPickerCurrentIsCustom.set(!!customFileName);
     this.poiIconPickerCurrent.set(null);
     this.poiIconPickerSearch.set('');
     this.poiIconPickerItems.set([]);
