@@ -66,6 +66,26 @@ This is an example, not a requirement to include every format. You can use diffe
 
 The scan is a discovery pass. Finding a file does not guarantee that its contents are valid, that its geographic coverage is useful, or that all runtime dependencies are present. The **Check** action and the renderer-specific validation report missing or unsupported resources.
 
+### GeoNames place-name data
+
+Place the extracted GeoNames worldwide data file at:
+
+```
+ResourcePackage/POI/geonames/allCountries.txt
+```
+
+The optional `allCountries.zip` archive may be kept beside it. LumaScope imports the extracted tab-separated text file into one central database in the application user-data directory:
+
+```
+%APPDATA%/LumaScope/data/geonames-poi.sqlite
+```
+
+The database is independent of the resource-package drive and is shared when different resource packages are scanned. The initial import includes GeoNames feature class `S` (populated places) and builds an SQLite R*Tree spatial index. Source modification time and file size are recorded with the import; a package scan skips the import when both still match the prepared database. A changed source causes a new temporary database to be built before the previous database is replaced.
+
+The ZIP archive is not extracted automatically. Keep `allCountries.txt` extracted in the folder above. Other GeoNames files such as alternate names and administrative-code tables are not required for this initial place database.
+
+GeoNames data is published under CC BY 4.0. Provide attribution to GeoNames when displaying or redistributing derived data; see [GeoNames licensing](https://www.geonames.org/).
+
 Folder-based resources are also listed directly in the Offline file table. Their **Path** is the containing resource folder, and **File size** is the recursive total of all files below that folder. Valhalla rows use the configuration's parent folder name (for example, **Austria** or **Europe**); the OsmAnd resources row has an empty **File** value; Mapsforge theme rows use each XML theme's filename without the extension (for example, **Elements** or **Elevate**). These rows do not have map coverage controls. Valhalla rows retain an **Active** checkbox for the routing configuration; the OsmAnd resources folder is selected for the renderer, and the Mapsforge theme is selected in the map **View** tab.
 
 ## 3. OsmAnd vector maps — OBF
