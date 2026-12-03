@@ -524,6 +524,7 @@ export interface DesktopOfflineMap {
  readonly reconcileFiles:(paths:string[])=>Promise<OfflineMapImportResult>;
  readonly scanResourcePackage:(rootPath:string)=>Promise<ResourcePackageScanResult>;
  readonly onGeoNamesImportProgress:(callback:(progress:GeoNamesPoiImportProgress)=>void)=>()=>void;
+ readonly getGeoNamesPoiSources:()=>Promise<ResourcePackageEntry[]>;
  readonly getGeoNamesPois:(bounds:[number,number,number,number],limit?:number)=>Promise<GeoNamesPoi[]>;
  readonly setGeoNamesPoiSourceEnabled:(sourceId:string,enabled:boolean)=>Promise<void>;
  readonly getMaps:()=>Promise<OfflineMapStatus[]>;
