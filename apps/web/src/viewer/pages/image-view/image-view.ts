@@ -4526,7 +4526,7 @@ export class ImageView {
 
   /* Misc */
   private readonly makeWindowTitle = (imagePath?: string): string => {
-    return imagePath?.split(/[\\/]/).filter(Boolean).pop() ?? '';
+    return imagePath ?? '';
   };
 
   private readonly calculateWheelZoom = (deltaY: number, currentZoom: number, zoomStep: number): number => {
