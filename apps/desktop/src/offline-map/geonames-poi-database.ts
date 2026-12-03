@@ -131,7 +131,7 @@ export const prepareGeoNamesPoiDatabase = async (
     `);
     const insertSource = db.prepare('INSERT INTO poi_sources (source_id, source_name, enabled) VALUES (?, ?, ?)');
     for (const source of previousSources) insertSource.run(...source);
-    let batch: Array<[string, number, string, number, number, string, string, number]> = [];
+    let batch: Array<[string, number, string, string, number, number, string, string, string, string, number, number, string, string]> = [];
     const input = createInterface({ input: createReadStream(sourcePath), crlfDelay: Infinity });
     for await (const line of input) {
       const fields = line.replace(/^\uFEFF/, '').split('\t');
