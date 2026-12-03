@@ -1450,6 +1450,9 @@ export class OfflineMapRenderer {
   private readonly textLabels = new Map<string, { element: HTMLSpanElement; coordinates: [number, number] }>();
   private textLabelOpacity = 1;
   private photoMarkers: OfflinePhotoMarker[] = [];
+  private geoNamesPoiLoader: ((bounds: [number, number, number, number], limit: number) => Promise<Array<{ id: number; name: string; latitude: number; longitude: number; featureCode: string; countryCode: string; population: number }>>) | null = null;
+  private geoNamesPoiOpacity = 1;
+  private geoNamesPoiRequestId = 0;
   private photoOpacity = 1;
   private photoClustersVisible = true;
   private photoClusterColor = 'dynamic';
@@ -1659,8 +1662,10 @@ export class OfflineMapRenderer {
       cooperativeGestures: false, renderWorldCopies: false
     };
     this.map = new MapLibreMap(options);
-    this.map.on('moveend', () => this.refreshPhotoMarkersInViewport());
-    this.map.on('zoomend', () => this.refreshPhotoMarkersInViewport());
+    this.map.on('moveend', () => {
+      this.refreshPhotoMarkersInViewport();
+      void this.refreshGeoNamesPoisInViewport();
+    });
     this.map.addControl(new ScaleControl({ maxWidth: 140, unit: 'metric' }), 'bottom-left');
     // MapLibre puts all controls in a low-z-index stacking context (2).
     // Raise that parent above our geographic marker overlay (z-index 20),
@@ -1920,6 +1925,38 @@ export class OfflineMapRenderer {
     this.map.addLayer({
       id: 'photo-unclustered', type: 'circle', source: 'photo-markers', filter: ['!', ['has', 'point_count']],
       paint: { 'circle-radius': 6, 'circle-color': '#2688e8', 'circle-stroke-color': '#ffffff', 'circle-stroke-width': 2, 'circle-opacity': 1 }
+    });
+    this.map.addSource('geonames-pois', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
+    this.map.addLayer({
+      id: 'geonames-poi-points', type: 'circle', source: 'geonames-pois',
+      paint: {
+        'circle-radius': ['interpolate', ['linear'], ['zoom'], 4, 2.5, 10, 4, 15, 5],
+        'circle-color': '#d58a24',
+        'circle-stroke-color': '#ffffff',
+        'circle-stroke-width': 1,
+        'circle-opacity': this.geoNamesPoiOpacity,
+        'circle-stroke-opacity': this.geoNamesPoiOpacity
+      }
+    });
+    this.map.addLayer({
+      id: 'geonames-poi-labels', type: 'symbol', source: 'geonames-pois',
+      minzoom: 7,
+      layout: {
+        'text-field': ['get', 'name'],
+        'text-font': ['Open Sans Regular'],
+        'text-size': ['interpolate', ['linear'], ['zoom'], 7, 10, 13, 12, 17, 14],
+        'text-offset': [0, 0.9],
+        'text-anchor': 'top',
+        'text-max-width': 10,
+        'text-allow-overlap': false,
+        'symbol-sort-key': ['-', ['get', 'population']]
+      },
+      paint: {
+        'text-color': '#4d3518',
+        'text-halo-color': '#fff9ed',
+        'text-halo-width': 1.2,
+        'text-opacity': this.geoNamesPoiOpacity
+      }
     });
     this.map.addSource('gpx-track', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
     this.map.addSource('route-waypoints', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
@@ -2679,6 +2716,57 @@ export class OfflineMapRenderer {
       }))
     });
     this.refreshClusterLabels();
+  }
+
+  setGeoNamesPoiLoader(
+    loader: ((bounds: [number, number, number, number], limit: number) => Promise<Array<{ id: number; name: string; latitude: number; longitude: number; featureCode: string; countryCode: string; population: number }>>) | null,
+    opacity: number
+  ): void {
+    this.geoNamesPoiLoader = loader;
+    this.setGeoNamesPoiOpacity(opacity);
+    void this.refreshGeoNamesPoisInViewport();
+  }
+
+  setGeoNamesPoiOpacity(opacity: number): void {
+    this.geoNamesPoiOpacity = Math.max(0, Math.min(1, opacity));
+    if (!this.map.getLayer('geonames-poi-points')) return;
+    this.map.setPaintProperty('geonames-poi-points', 'circle-opacity', this.geoNamesPoiOpacity);
+    this.map.setPaintProperty('geonames-poi-points', 'circle-stroke-opacity', this.geoNamesPoiOpacity);
+    this.map.setPaintProperty('geonames-poi-labels', 'text-opacity', this.geoNamesPoiOpacity);
+    if (this.geoNamesPoiOpacity === 0) {
+      this.geoNamesPoiRequestId++;
+      const source = this.map.getSource('geonames-pois') as import('maplibre-gl').GeoJSONSource | undefined;
+      source?.setData({ type: 'FeatureCollection', features: [] });
+    } else {
+      void this.refreshGeoNamesPoisInViewport();
+    }
+  }
+
+  private async refreshGeoNamesPoisInViewport(): Promise<void> {
+    const loader = this.geoNamesPoiLoader;
+    const source = this.map.getSource('geonames-pois') as import('maplibre-gl').GeoJSONSource | undefined;
+    if (!source || !loader || this.geoNamesPoiOpacity <= 0) return;
+    const bounds = this.map.getBounds();
+    const requestId = ++this.geoNamesPoiRequestId;
+    const viewport: [number, number, number, number] = [
+      bounds.getWest(), bounds.getSouth(), bounds.getEast(), bounds.getNorth()
+    ];
+    try {
+      const zoom = this.map.getZoom();
+      const limit = zoom < 5 ? 500 : zoom < 8 ? 1200 : 3000;
+      const pois = await loader(viewport, limit);
+      if (requestId !== this.geoNamesPoiRequestId || this.geoNamesPoiOpacity <= 0) return;
+      source.setData({
+        type: 'FeatureCollection',
+        features: pois.map(poi => ({
+          type: 'Feature' as const,
+          geometry: { type: 'Point' as const, coordinates: [poi.longitude, poi.latitude] },
+          properties: { id: poi.id, name: poi.name, featureCode: poi.featureCode, countryCode: poi.countryCode, population: poi.population }
+        }))
+      });
+    } catch (error) {
+      if (requestId === this.geoNamesPoiRequestId) console.warn('[GeoNames] Could not load POIs for map viewport:', error);
+    }
   }
 
   setPhotoMarkers(markers: OfflinePhotoMarker[], onSelected: (path: string) => void, opacity: number): void {
