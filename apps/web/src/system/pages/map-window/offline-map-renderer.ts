@@ -3004,12 +3004,45 @@ export class OfflineMapRenderer {
       const limit = zoom < 5 ? 500 : zoom < 8 ? 1200 : 3000;
       const pois = await loader(viewport, limit);
       if (requestId !== this.geoNamesPoiRequestId || this.geoNamesPoiOpacity <= 0) return;
+      // GeoNames can contain distinct records at exactly the same coordinates.
+      // Keep those records individually selectable by spreading only their
+      // display positions in screen space; the original coordinates remain
+      // available in feature properties for details and navigation.
+      const coincidentGroups = new Map<string, typeof pois>();
+      for (const poi of pois) {
+        const key = poi.longitude + ':' + poi.latitude;
+        const group = coincidentGroups.get(key);
+        if (group) group.push(poi);
+        else coincidentGroups.set(key, [poi]);
+      }
+      const displayCoordinates = new Map<string, [number, number]>();
+      for (const group of coincidentGroups.values()) {
+        if (group.length < 2) continue;
+        const ordered = [...group].sort((a, b) =>
+          String(a.sourceId).localeCompare(String(b.sourceId)) || String(a.id).localeCompare(String(b.id))
+        );
+        const center = this.map.project([ordered[0].longitude, ordered[0].latitude]);
+        const radius = Math.max(12, Math.min(20, 8 + ordered.length * 2));
+        ordered.forEach((poi, index) => {
+          const angle = -Math.PI / 2 + (2 * Math.PI * index) / ordered.length;
+          const point: [number, number] = [
+            center.x + Math.cos(angle) * radius,
+            center.y + Math.sin(angle) * radius
+          ];
+          const coordinate = this.map.unproject(point).toArray() as [number, number];
+          displayCoordinates.set(String(poi.sourceId) + ':' + String(poi.id), coordinate);
+        });
+      }
       source.setData({
         type: 'FeatureCollection',
         features: pois.map(poi => ({
           type: 'Feature' as const,
-          geometry: { type: 'Point' as const, coordinates: [poi.longitude, poi.latitude] },
-          properties: { sourceId: poi.sourceId, id: poi.id, name: poi.name, asciiName: poi.asciiName, featureClass: poi.featureClass, featureCode: poi.featureCode, countryCode: poi.countryCode, admin1Code: poi.admin1Code, admin2Code: poi.admin2Code, population: poi.population, elevation: poi.elevation, timezone: poi.timezone, modificationDate: poi.modificationDate }
+          geometry: {
+            type: 'Point' as const,
+            coordinates: displayCoordinates.get(String(poi.sourceId) + ':' + String(poi.id))
+              ?? [poi.longitude, poi.latitude]
+          },
+          properties: { sourceId: poi.sourceId, id: poi.id, name: poi.name, asciiName: poi.asciiName, featureClass: poi.featureClass, featureCode: poi.featureCode, countryCode: poi.countryCode, admin1Code: poi.admin1Code, admin2Code: poi.admin2Code, population: poi.population, elevation: poi.elevation, timezone: poi.timezone, modificationDate: poi.modificationDate, originalLongitude: poi.longitude, originalLatitude: poi.latitude }
         }))
       });
     } catch (error) {
