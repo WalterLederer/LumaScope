@@ -6568,15 +6568,19 @@ export class MapWindow implements OnInit, OnDestroy {
     this.poiIconPickerSelected.set(fileName);
   };
 
-  protected readonly applyGeoNamesPoiStyle = async (fileName: string | null, color: string | null): Promise<void> => {
+  protected readonly applyGeoNamesPoiStyle = async (fileName: string | null | undefined, color: string | null | undefined): Promise<void> => {
     const poi = this.poiIconPickerPoi();
     if (!poi || !this.desktop) return;
     const nextIcons = { ...this.geoNamesPoiCustomIcons };
     const nextColors = { ...this.geoNamesPoiFeatureColors };
-    if (fileName) nextIcons[poi.featureCode] = fileName;
-    else if (fileName === null) delete nextIcons[poi.featureCode];
-    if (color && /^#[0-9a-f]{6}$/i.test(color)) nextColors[poi.featureCode] = color;
-    else if (color === null) delete nextColors[poi.featureCode];
+    if (fileName !== undefined) {
+      if (fileName) nextIcons[poi.featureCode] = fileName;
+      else delete nextIcons[poi.featureCode];
+    }
+    if (color !== undefined) {
+      if (color && /^#[0-9a-f]{6}$/i.test(color)) nextColors[poi.featureCode] = color;
+      else delete nextColors[poi.featureCode];
+    }
     const featureStyles = Object.fromEntries([...new Set([...Object.keys(nextIcons), ...Object.keys(nextColors)])].map(code => [code, {
       ...(nextIcons[code] ? { icon: nextIcons[code] } : {}),
       ...(nextColors[code] ? { color: nextColors[code] } : {})
