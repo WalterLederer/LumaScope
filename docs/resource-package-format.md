@@ -59,6 +59,8 @@ This is an example, not a requirement to include every format. You can use diffe
 | OsmAnd vector map | `.obf` | A path containing both `OsmAnd` and `files` |
 | Hillshade / SQLite tile database | `.sqlitedb`, `.sqlite`, `.db` | A path containing both `OsmAnd` and `tiles` |
 | Mapsforge vector map | `.map` | A path containing `Mapsforge` |
+| Garmin map | `.img` | A path containing `Garmin` |
+| GeoNames place data | `.txt` | `POI/geonames/allCountries.txt` (extracted tab-separated source) |
 | Vector MBTiles | `.mbtiles` | Any folder below the selected package |
 | OsmAnd render resources | Folder | A directory containing a child directory named `rendering_styles` |
 | Mapsforge XML themes | `.xml` | XML files under a directory named `theme` somewhere below `Mapsforge` |
@@ -74,19 +76,19 @@ Place the extracted GeoNames worldwide data file at:
 ResourcePackage/POI/geonames/allCountries.txt
 ```
 
-The optional `allCountries.zip` archive may be kept beside it. LumaScope imports the extracted tab-separated text file into one central database in the application user-data directory:
+The optional `allCountries.zip` archive may be kept beside it. LumaScope imports the extracted tab-separated text file into one central database in the application user-data directory. See [POI sources](poi-sources.md) for details.
 
 ```
 %APPDATA%/LumaScope/data/geonames-poi.sqlite
 ```
 
-The database is independent of the resource-package drive and is shared when different resource packages are scanned. The initial import includes GeoNames feature class `S` (populated places) and builds an SQLite R*Tree spatial index. Source modification time and file size are recorded with the import; a package scan skips the import when both still match the prepared database. A changed source causes a new temporary database to be built before the previous database is replaced.
+The database is independent of the resource-package drive and is shared when different resource packages are scanned. The schema stores a `source_id` on every POI and a separate `poi_sources` table with a per-provider `enabled` flag. The GeoNames source ID is `geonames`; its records can be disabled independently in the Offline list without deleting the data. The initial import includes GeoNames feature class `S` (populated places) and builds an SQLite R*Tree spatial index. Source modification time and file size are recorded with the import; a package scan skips the import when both still match the prepared database. A changed source causes a new temporary database to be built before the previous database is replaced.
 
-The ZIP archive is not extracted automatically. Keep `allCountries.txt` extracted in the folder above. Other GeoNames files such as alternate names and administrative-code tables are not required for this initial place database. The prepared places are drawn as an independent map overlay on online and offline MapLibre map sources. Adjust or hide the overlay with the **GeoNames POIs** visibility slider in the View tab; its value is stored in the LumaScope application configuration.
+The ZIP archive is not extracted automatically. Keep `allCountries.txt` extracted in the folder above. Other GeoNames files such as alternate names and administrative-code tables are not required for this initial place database. The prepared places are drawn as an independent map overlay on online and offline MapLibre map sources. The GeoNames provider appears as a separate POI source row in **Location → Offline**, with its own **Active** checkbox. Adjust or hide the overlay with the **GeoNames POIs** visibility slider in the View tab; its value is stored in the LumaScope application configuration. Hovering a POI shows its source, feature code, country, population, record ID and coordinates. See [POI sources](poi-sources.md) for the database and provider model.
 
 GeoNames data is published under CC BY 4.0. Provide attribution to GeoNames when displaying or redistributing derived data; see [GeoNames licensing](https://www.geonames.org/).
 
-Folder-based resources are also listed directly in the Offline file table. Their **Path** is the containing resource folder, and **File size** is the recursive total of all files below that folder. Valhalla rows use the configuration's parent folder name (for example, **Austria** or **Europe**); the OsmAnd resources row has an empty **File** value; Mapsforge theme rows use each XML theme's filename without the extension (for example, **Elements** or **Elevate**). These rows do not have map coverage controls. Valhalla rows retain an **Active** checkbox for the routing configuration; the OsmAnd resources folder is selected for the renderer, and the Mapsforge theme is selected in the map **View** tab.
+Garmin IMG maps and POI providers are listed as independent Offline entries; their Active state is independent of other maps and sources. Folder-based resources are also listed directly in the Offline file table. Their **Path** is the containing resource folder, and **File size** is the recursive total of all files below that folder. Valhalla rows use the configuration's parent folder name (for example, **Austria** or **Europe**); the OsmAnd resources row has an empty **File** value; Mapsforge theme rows use each XML theme's filename without the extension (for example, **Elements** or **Elevate**). These rows do not have map coverage controls. Valhalla rows retain an **Active** checkbox for the routing configuration; the OsmAnd resources folder is selected for the renderer, and the Mapsforge theme is selected in the map **View** tab.
 
 ## 3. OsmAnd vector maps — OBF
 
