@@ -2894,7 +2894,13 @@ export class OfflineMapRenderer {
         await image.decode();
         const id = 'geonames-poi-icon-' + category;
         if (this.map.hasImage(id)) this.map.removeImage(id);
-        this.map.addImage(id, image, { pixelRatio: 2 });
+        // OsmAnd's mx_*.svg icons use their native CSS-pixel dimensions.
+        // A pixelRatio of 2 halves their rendered size in MapLibre, making
+        // the symbols appear as tiny white specks inside the POI circles.
+        this.map.addImage(id, image, { pixelRatio: 1 });
+        console.info('[GeoNames][POI icons] Registered icon dimensions.', {
+          category, width: image.naturalWidth, height: image.naturalHeight, pixelRatio: 1
+        });
         installed.push(...codes.flatMap(code => [code, id]));
       } catch (error) {
         console.warn('[GeoNames] Could not load OsmAnd POI icon:', category, error);
