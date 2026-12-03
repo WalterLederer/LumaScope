@@ -2930,7 +2930,7 @@ export class OfflineMapRenderer {
       id: 'geonames-poi-osmand-icons', type: 'symbol', source: 'geonames-pois', minzoom: 8,
       layout: {
         'icon-image': ['match', ['get', 'featureCode'], ...installed, ''] as unknown as ExpressionSpecification,
-        'icon-size': ['interpolate', ['linear'], ['zoom'], 8, 0.58, 12, 0.78, 16, 0.92],
+        'icon-size': ['interpolate', ['linear'], ['zoom'], 8, 1.16, 12, 1.56, 16, 1.84],
         'icon-allow-overlap': true,
         'icon-ignore-placement': true
       },
