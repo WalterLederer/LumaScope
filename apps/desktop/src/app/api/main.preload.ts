@@ -292,6 +292,7 @@ const api: Desktop = {
     getGeoNamesFeatureCodes: () => ipcRenderer.invoke('OfflineMap.getGeoNamesFeatureCodes') as Promise<import('internal-api').GeoNamesFeatureCode[]>,
     getGeoNamesFeatureCode: (featureClass: string, featureCode: string) => ipcRenderer.invoke('OfflineMap.getGeoNamesFeatureCode', featureClass, featureCode) as Promise<import('internal-api').GeoNamesFeatureCode | null>,
     getGeoNamesPoiSources: () => ipcRenderer.invoke('OfflineMap.getGeoNamesPoiSources'),
+    getPocketNavigationPoiIcons: () => ipcRenderer.invoke('OfflineMap.getPocketNavigationPoiIcons') as Promise<Record<string, { fileName: string; dataUrl: string }>>,
     getCustomGeoNamesPois: () => ipcRenderer.invoke('OfflineMap.getCustomGeoNamesPois') as Promise<import('internal-api').GeoNamesPoi[]>,
     addCustomGeoNamesPoi: (input: { name: string; latitude: number; longitude: number; featureClass: string; featureCode: string }) => ipcRenderer.invoke('OfflineMap.addCustomGeoNamesPoi', input) as Promise<import('internal-api').GeoNamesPoi>,
     removeCustomGeoNamesPoi: (id: number) => ipcRenderer.invoke('OfflineMap.removeCustomGeoNamesPoi', id) as Promise<void>,
