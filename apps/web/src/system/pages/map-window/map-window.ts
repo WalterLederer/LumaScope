@@ -1091,6 +1091,33 @@ export class MapWindow implements OnInit, OnDestroy {
   };
   protected readonly offlineHeaderActionMenuOpen = signal(false);
   protected readonly offlineHeaderActionMenuPosition = signal({ top: 8, left: 8 });
+  protected readonly downloadSourcesHeaderActionMenuOpen = signal(false);
+  protected readonly downloadSourcesHeaderActionMenuPosition = signal({ top: 8, left: 8 });
+  protected readonly toggleDownloadSourcesHeaderActionMenu = (event: MouseEvent): void => {
+    event.preventDefault();
+    event.stopPropagation();
+    if (this.downloadSourcesHeaderActionMenuOpen()) {
+      this.downloadSourcesHeaderActionMenuOpen.set(false);
+      return;
+    }
+    const pointer = { x: event.clientX, y: event.clientY };
+    this.downloadSourcesHeaderActionMenuPosition.set(this.getRowActionMenuPosition(event, 220, 52, true));
+    this.downloadSourcesHeaderActionMenuOpen.set(true);
+    requestAnimationFrame(() => {
+      if (!this.downloadSourcesHeaderActionMenuOpen()) return;
+      const menu = document.querySelector<HTMLElement>('.download-sources-header-action-menu');
+      if (!menu) return;
+      const width = menu.getBoundingClientRect().width, height = menu.getBoundingClientRect().height;
+      const viewportWidth = window.innerWidth, viewportHeight = window.innerHeight;
+      let left = pointer.x + 4;
+      if (left + width > viewportWidth - 8) left = pointer.x - width - 4;
+      left = Math.max(8, Math.min(left, Math.max(8, viewportWidth - width - 8)));
+      let top = pointer.y + 4;
+      if (top + height > viewportHeight - 8) top = pointer.y - height - 4;
+      top = Math.max(8, Math.min(top, Math.max(8, viewportHeight - height - 8)));
+      this.downloadSourcesHeaderActionMenuPosition.set({ top, left });
+    });
+  };
   protected readonly toggleOfflineHeaderActionMenu = (event: MouseEvent): void => {
     event.preventDefault();
     event.stopPropagation();
@@ -2012,6 +2039,9 @@ export class MapWindow implements OnInit, OnDestroy {
       this.customPoiActionMenuOpen.set(null);
     }
     if (target instanceof Element && target.closest('.color-picker')) return;
+    if (!(target instanceof Element) || !target.closest('.download-sources-header-action-menu, .download-sources-header-trigger')) {
+      this.downloadSourcesHeaderActionMenuOpen.set(false);
+    }
     if (target instanceof Element && target.closest('.map-source-picker')) return;
     if (target instanceof Element && target.closest('.gpx-row-actions')) return;
     if (target instanceof Element && target.closest('.offline-row-actions')) return;
@@ -2025,6 +2055,7 @@ export class MapWindow implements OnInit, OnDestroy {
     this.gpxRowActionTrack.set(null);
     this.gpxHeaderActionMenuOpen.set(false);
     this.offlineHeaderActionMenuOpen.set(false);
+    this.downloadSourcesHeaderActionMenuOpen.set(false);
     this.offlineRowActionMenuOpen.set(null);
     this.colorMenuOpen.set(false);
     this.markerColorMenuOpen.set(false);
