@@ -1677,7 +1677,7 @@ export class MapWindow implements OnInit, OnDestroy {
     this.selectedCustomPoiId.set(id);
     if (this.customPoiActionMenuOpen() === id) { this.customPoiActionMenuOpen.set(null); return; }
     this.customPoiActionMenuOpen.set(id);
-    this.customPoiActionMenuPosition.set(this.getRowActionMenuPosition(event, 190, 76));
+    this.customPoiActionMenuPosition.set(this.getRowActionMenuPosition(event, 190, 108));
   };
   protected readonly runCustomPoiAction = async (id: number, action: 'center' | 'settings' | 'remove'): Promise<void> => {
     this.customPoiActionMenuOpen.set(null);
@@ -1685,7 +1685,6 @@ export class MapWindow implements OnInit, OnDestroy {
     if (!poi) return;
     if (action === 'center') {
       this.centerMapAt(poi.latitude, poi.longitude);
-      this.updateCrosshairCoordinates();
       return;
     }
     if (action === 'settings') {
