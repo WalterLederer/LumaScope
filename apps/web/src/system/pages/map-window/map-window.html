@@ -673,16 +673,20 @@
       <span class="offline-map-status">User-defined POIs · right-click the map to add a POI</span>
       <span class="table-header-row-count lumascope-table-row-number" [attr.aria-label]="customMapPois().length + ' custom POIs'">{{ customMapPois().length }}</span>
     </div>
-    @if (customMapPois().length > 0) {
-      <div class="custom-poi-list" role="table" aria-label="User-defined POIs">
-        <div class="custom-poi-column-header lumascope-table-column-header" role="row">
-          <span class="lumascope-table-column-header-cell">No.</span>
+    <div class="custom-poi-list" role="table" aria-label="User-defined POIs">
+      <div class="custom-poi-column-header lumascope-table-column-header" role="row">
+        <span class="lumascope-table-column-header-cell custom-poi-header-actions">
+          <button type="button" class="file-row-menu-trigger custom-poi-header-trigger" (click)="toggleCustomPoiHeaderActionMenu($event)"
+                  [attr.aria-expanded]="customPoiHeaderActionMenuOpen()" aria-haspopup="menu"
+                  aria-label="POI table options" title="POI table options">☰</button>
+        </span>
           <span class="lumascope-table-column-header-cell">Preview</span>
           <span class="lumascope-table-column-header-cell">Name</span>
           <span class="lumascope-table-column-header-cell">GeoNames feature code</span>
           <span class="lumascope-table-column-header-cell">Coordinates</span>
           <span class="lumascope-table-column-header-cell"></span>
         </div>
+        @if (customMapPois().length > 0) {
         @for (poi of customMapPois(); track poi.id; let i = $index) {
           <div class="custom-poi-row" role="row" [class.selected]="selectedCustomPoiId() === poi.id" (click)="selectCustomPoi(poi.id)">
             <span class="custom-poi-index lumascope-table-row-number">{{ i + 1 }}</span>
@@ -703,7 +707,25 @@
             </span>
           </div>
         }
+        }
+        @if (customMapPois().length === 0) {
+          <div class="routing-empty-message">No user-defined POIs. Right-click the map to add one or use Import… to load a KML file.</div>
+        }
       </div>
+      @if (customPoiHeaderActionMenuOpen()) {
+        <div class="gpx-row-action-menu gpx-row-action-menu-floating custom-poi-header-action-menu" role="menu"
+             [style.top.px]="customPoiHeaderActionMenuPosition().top" [style.left.px]="customPoiHeaderActionMenuPosition().left"
+             (click)="$event.stopPropagation()">
+          <button type="button" role="menuitem" [disabled]="customPoiImportBusy()" (click)="customPoiHeaderActionMenuOpen.set(false); customPoiImportInput.click()">
+            <span aria-hidden="true">⇧</span> Import…
+          </button>
+        </div>
+      }
+      <input #customPoiImportInput class="custom-poi-import-input" type="file" accept=".kml,application/vnd.google-earth.kml+xml,application/xml,text/xml"
+             (change)="importCustomPoiKml($event)">
+      @if (customPoiImportStatus()) {
+        <div class="offline-map-status custom-poi-import-status" role="status" aria-live="polite">{{ customPoiImportStatus() }}</div>
+      }
       @if (customPoiActionMenuOpen() !== null) {
         @let poiId = customPoiActionMenuOpen()!;
         <div class="gpx-row-action-menu gpx-row-action-menu-floating custom-poi-action-menu" role="menu"
@@ -714,9 +736,6 @@
           <button type="button" role="menuitem" (click)="runCustomPoiAction(poiId, 'remove')"><span aria-hidden="true">×</span> Remove POI</button>
         </div>
       }
-    } @else {
-      <div class="routing-empty-message">No user-defined POIs. Right-click the map while the POI tab is active to add one.</div>
-    }
   </div>
 </div>
 <div class="settings-tab-panel" data-settings-tab="timeSlider" role="tabpanel" [hidden]="activeSettingsTab() !== 'timeSlider'">
