@@ -1,6 +1,6 @@
 import { app, dialog, type IpcMainInvokeEvent } from 'electron';
 import { Worker } from 'node:worker_threads';
-import { existsSync, readFileSync, readdirSync, realpathSync, statSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, realpathSync, statSync, writeFileSync } from 'node:fs';
 import { basename, dirname, extname, join, resolve } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { IpcHandler } from '../app/decorators/ipc-handler';
@@ -15,6 +15,17 @@ export interface OfflineMapImportResult { maps:OfflineMapStatus[]; errors:string
 export interface ResourcePackageEntry { type:'valhalla'|'osmand-resources'|'mapsforge-theme'|'poi-source'; fileName:string; path:string; sourcePath:string; fileSize:number; sourceId?:string; enabled?:boolean; poiCount?:number; }
 export interface ResourcePackageScanResult { rootPath:string; geonamesTextPath:string|null; geonamesArchivePath:string|null; geonamesTextModified:number|null; geonamesArchiveModified:number|null; geonamesTextSize:number|null; geonamesArchiveSize:number|null; geonamesDatabasePath:string; geonamesDatabaseState:'ready'|'updated'|'missing-source'|'update-required'|'error'; geonamesPoiCount:number; obfFiles:string[]; mbtilesFiles:string[]; mapsforgeFiles:string[]; garminImgFiles:string[]; hillshadeFiles:string[]; valhallaConfigs:string[]; osmAndResourcesPath:string|null; mapsforgeThemeFolder:string|null; resourceEntries:ResourcePackageEntry[]; errors:string[]; }
 interface OpenOfflineMap { database:DatabaseSync; tileStatement:ReturnType<DatabaseSync['prepare']>; status:OfflineMapStatus; bounds:[number,number,number,number]; area:number; }
+type PoiExclusionInput = { sourceId: string; id: number; categoryId?: string; name: string; latitude: number; longitude: number };
+const getPoiExclusionKey = (poi: PoiExclusionInput): string => poi.sourceId === 'pocketnavigation'
+ ? ['pocketnavigation', poi.categoryId ?? '', poi.name.trim().toLocaleLowerCase(), poi.latitude.toFixed(6), poi.longitude.toFixed(6)].join('|')
+ : poi.sourceId + '|' + String(poi.id);
+const readPoiExclusions = (userDataPath: string): Set<string> => {
+ const path = join(userDataPath, 'offline-poi-exclusions.json');
+ try {
+  const values = JSON.parse(readFileSync(path, 'utf8')) as unknown;
+  return new Set(Array.isArray(values) ? values.filter((value): value is string => typeof value === 'string') : []);
+ } catch { return new Set(); }
+};
 const EMPTY_STATUS:OfflineMapStatus={id:'',available:false,enabled:false,filePath:'',fileName:'',fileSize:0,lastModified:0,name:'',format:'',minZoom:0,maxZoom:0,bounds:null,error:null};
 export class OfflineMapManager {
  private readonly opened=new Map<string,OpenOfflineMap>();
@@ -260,11 +271,29 @@ export class OfflineMapManager {
  @IpcHandler({name:'OfflineMap.getGeoNamesPois'})
  readonly getGeoNamesPois=async(_event:IpcMainInvokeEvent,bounds:[number,number,number,number],limit=3000):Promise<GeoNamesPoi[]>=>{
   if(!Array.isArray(bounds)||bounds.length!==4)throw new Error('GeoNames viewport bounds must contain west, south, east and north.');
-  const databasePath=getGeoNamesPoiDatabasePath(app.getPath('userData'));
+  const userDataPath=app.getPath('userData');
+  const databasePath=getGeoNamesPoiDatabasePath(userDataPath);
+  const excluded=readPoiExclusions(userDataPath);
   return [
    ...queryGeoNamesPois(databasePath,bounds,limit),
    ...queryPocketNavigationPois(databasePath,bounds,Math.max(1,limit))
-  ];
+  ].filter(poi=>!excluded.has(getPoiExclusionKey({
+   sourceId:poi.sourceId,id:poi.id,categoryId:poi.categoryId,name:poi.name,
+   latitude:poi.latitude,longitude:poi.longitude
+  })));
+ };
+ @IpcHandler({name:'OfflineMap.excludePoi'})
+ readonly excludePoi=async(_event:IpcMainInvokeEvent,input:PoiExclusionInput):Promise<void>=>{
+  if(!input||!['geonames','pocketnavigation'].includes(input.sourceId)
+   ||!Number.isSafeInteger(input.id)||typeof input.name!=='string'||!input.name.trim()
+   ||!Number.isFinite(input.latitude)||!Number.isFinite(input.longitude)
+   ||(input.sourceId==='pocketnavigation'&&typeof input.categoryId!=='string')) {
+   throw new Error('A valid imported POI is required for exclusion.');
+  }
+  const userDataPath=app.getPath('userData');
+  const excluded=readPoiExclusions(userDataPath);
+  excluded.add(getPoiExclusionKey(input));
+  writeFileSync(join(userDataPath,'offline-poi-exclusions.json'),JSON.stringify([...excluded],null,2),'utf8');
  };
  @IpcHandler({name:'OfflineMap.removeImportablePoiData'})
  readonly removeImportablePoiData=async():Promise<void>=>{
