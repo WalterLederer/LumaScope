@@ -674,7 +674,7 @@
       <span class="table-header-row-count lumascope-table-row-number" [attr.aria-label]="customMapPois().length + ' custom POIs'">{{ customMapPois().length }}</span>
     </div>
     <div class="custom-poi-list" role="table" aria-label="User-defined POIs">
-      <div class="custom-poi-column-header lumascope-table-column-header" role="row">
+      <div class="custom-poi-column-header lumascope-table-column-header" role="row" [class.actions-left]="customPoiActionsColumnPosition() === 'left'">
         <span class="lumascope-table-column-header-cell custom-poi-header-actions">
           <button type="button" class="file-row-menu-trigger custom-poi-header-trigger" (click)="toggleCustomPoiHeaderActionMenu($event)"
                   [attr.aria-expanded]="customPoiHeaderActionMenuOpen()" aria-haspopup="menu"
@@ -688,8 +688,8 @@
         </div>
         @if (customMapPois().length > 0) {
         @for (poi of customMapPois(); track poi.id; let i = $index) {
-          <div class="custom-poi-row" role="row" [class.selected]="selectedCustomPoiId() === poi.id" (click)="selectCustomPoi(poi.id)">
-            <span class="custom-poi-index lumascope-table-row-number">{{ i + 1 }}</span>
+          <div class="custom-poi-row" role="row" [class.selected]="selectedCustomPoiId() === poi.id" [class.actions-left]="customPoiActionsColumnPosition() === 'left'" (click)="selectCustomPoi(poi.id)">
+            <span class="custom-poi-index lumascope-table-row-number" [hidden]="customPoiActionsColumnPosition() === 'left'">{{ i + 1 }}</span>
             <span class="custom-poi-preview" [attr.aria-label]="'Map symbol preview for ' + poi.name" title="Map symbol preview">
               <span class="custom-poi-preview-circle" [style.background-color]="customPoiPreviewColor(poi.featureCode)">
                 @if (customPoiPreviewIcon(poi.featureCode); as iconUrl) { <img [src]="iconUrl" alt="" /> }
@@ -699,6 +699,7 @@
             <span class="custom-poi-feature-code"><strong>{{ poi.featureName }}</strong><small>{{ poi.featureClass }}.{{ poi.featureCode }}</small></span>
             <span class="custom-poi-coordinates">{{ formatGpsCoordinates(poi.latitude, poi.longitude) }}</span>
             <span class="custom-poi-row-actions">
+              @if (customPoiActionsColumnPosition() === 'left') { <span class="custom-poi-index lumascope-table-row-number">{{ i + 1 }}</span> }
               @if (selectedCustomPoiId() === poi.id) {
                 <button type="button" class="file-row-menu-trigger" (click)="toggleCustomPoiActionMenu(poi.id, $event)"
                         [attr.aria-expanded]="customPoiActionMenuOpen() === poi.id" aria-haspopup="menu"
@@ -716,6 +717,9 @@
         <div class="gpx-row-action-menu gpx-row-action-menu-floating custom-poi-header-action-menu" role="menu"
              [style.top.px]="customPoiHeaderActionMenuPosition().top" [style.left.px]="customPoiHeaderActionMenuPosition().left"
              (click)="$event.stopPropagation()">
+          <button type="button" role="menuitem" (click)="toggleCustomPoiActionsColumnPosition()">
+            <span aria-hidden="true">⇄</span> {{ customPoiActionsColumnPosition() === 'left' ? 'Move actions column to right' : 'Move actions column to left' }}
+          </button>
           <button type="button" role="menuitem" [disabled]="customPoiImportBusy()" (click)="customPoiHeaderActionMenuOpen.set(false); customPoiImportInput.click()">
             <span aria-hidden="true">⇧</span> Import…
           </button>
