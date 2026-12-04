@@ -2130,7 +2130,7 @@ app-map-window .location-reverse-geocoding .fix-location-position-table tr.fix-l
 
 /* Location-window tables follow Browse's live Table Font Size preference.
    Keep the hamburger/action and row-number columns at their compact fixed size. */
-.map-window .settings-tab-panel table :is(th, td):not(.offline-row-actions):not(.routing-point-actions):not(.custom-poi-row-actions) {
+.map-window .settings-tab-panel table :is(th, td):not(.offline-row-actions):not(.gpx-row-actions):not(.routing-point-actions):not(.custom-poi-row-actions) {
   font-size: var(--gallery-detail-font-size, 12px) !important;
 }
 .map-window .routing-point-row > :not(.routing-point-actions):not(.routing-point-index),
