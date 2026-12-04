@@ -4,7 +4,7 @@ import { basename, dirname, extname, join, resolve } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { IpcHandler } from '../app/decorators/ipc-handler';
 import { getOfflineFileEntries, readAppSettings, updateAppSettingsSection } from '../settings/app-settings';
-import { addCustomGeoNamesPoi, getCustomGeoNamesPois, getGeoNamesFeatureCode, getGeoNamesFeatureCodes, getGeoNamesPoiDatabasePath, getGeoNamesPoiSources as readGeoNamesPoiSources, prepareGeoNamesPoiDatabase, queryGeoNamesPois, removeCustomGeoNamesPoi, setGeoNamesPoiSourceEnabled, type CustomGeoNamesPoiInput, type GeoNamesFeatureCode, type GeoNamesPoi, type GeoNamesPoiImportProgress } from './geonames-poi-database';
+import { addCustomGeoNamesPoi as insertCustomGeoNamesPoi, getCustomGeoNamesPois as readCustomGeoNamesPois, getGeoNamesFeatureCode, getGeoNamesFeatureCodes, getGeoNamesPoiDatabasePath, getGeoNamesPoiSources as readGeoNamesPoiSources, prepareGeoNamesPoiDatabase, queryGeoNamesPois, removeCustomGeoNamesPoi as deleteCustomGeoNamesPoi, setGeoNamesPoiSourceEnabled, type CustomGeoNamesPoiInput, type GeoNamesFeatureCode, type GeoNamesPoi, type GeoNamesPoiImportProgress } from './geonames-poi-database';
 export interface OfflineMapStatus { obfMetadataAvailable?:boolean; obfSectionCount?:number; obfSections?:Array<{name:string;minZoom:number;maxZoom:number}>; obfIsBasemap?:boolean; obfMetadataError?:string; type?:'mbtiles'|'obf'|'mapsforge'|'garmin-img'; updateMatched?:boolean; id:string; available:boolean; enabled:boolean; filePath:string; fileName:string; fileSize:number; lastModified:number; name:string; format:string; minZoom:number; maxZoom:number; bounds:string|null; error:string|null; schema?:'shortbread'|'openmaptiles'; vectorLayers?:string[]; updateAvailable?:boolean|null; updateChecked?:boolean; updateDate?:string|null; updateSource?:string|null; }
 export interface OfflineMapCatalogueFile { fileName:string; fileType:'obf'|'mbtiles'|'mapsforge'; dateMs:number|null; source:string; url:string; matched:boolean; }
 export interface OfflineMapUpdateCheckResult { maps:OfflineMapStatus[]; checkedAt:string; filesFound:number; matchedMaps:number; unmatchedMaps:number; catalogueFiles:OfflineMapCatalogueFile[]; sourceErrors:string[]; }
@@ -196,16 +196,16 @@ export class OfflineMapManager {
  };
  @IpcHandler({name:'OfflineMap.getCustomGeoNamesPois'})
  readonly getCustomGeoNamesPois=async():Promise<GeoNamesPoi[]>=>{
-  return getCustomGeoNamesPois(getGeoNamesPoiDatabasePath(app.getPath('userData')));
+  return readCustomGeoNamesPois(getGeoNamesPoiDatabasePath(app.getPath('userData')));
  };
  @IpcHandler({name:'OfflineMap.addCustomGeoNamesPoi'})
  readonly addCustomGeoNamesPoi=async(_event:IpcMainInvokeEvent,input:CustomGeoNamesPoiInput):Promise<GeoNamesPoi>=>{
   if(!input||typeof input!=='object')throw new Error('Custom POI details are required.');
-  return addCustomGeoNamesPoi(getGeoNamesPoiDatabasePath(app.getPath('userData')),input);
+  return insertCustomGeoNamesPoi(getGeoNamesPoiDatabasePath(app.getPath('userData')),input);
  };
  @IpcHandler({name:'OfflineMap.removeCustomGeoNamesPoi'})
  readonly removeCustomGeoNamesPoi=async(_event:IpcMainInvokeEvent,id:number):Promise<void>=>{
-  removeCustomGeoNamesPoi(getGeoNamesPoiDatabasePath(app.getPath('userData')),id);
+  deleteCustomGeoNamesPoi(getGeoNamesPoiDatabasePath(app.getPath('userData')),id);
  };
  @IpcHandler({name:'OfflineMap.getGeoNamesPois'})
  readonly getGeoNamesPois=async(_event:IpcMainInvokeEvent,bounds:[number,number,number,number],limit=3000):Promise<GeoNamesPoi[]>=>{
