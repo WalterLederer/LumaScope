@@ -442,6 +442,21 @@ const ensureGeoNamesFeatureCodeTable = async (databasePath: string): Promise<voi
   await featureCodeImportPromise;
 };
 
+export const getGeoNamesFeatureCodes = async (databasePath: string): Promise<GeoNamesFeatureCode[]> => {
+  await ensureGeoNamesFeatureCodeTable(databasePath);
+  const db = new DatabaseSync(databasePath, { readOnly: true });
+  try {
+    return db.prepare(`
+      SELECT full_code AS fullCode, feature_class AS featureClass, feature_code AS featureCode,
+             feature_name AS featureName, feature_description AS featureDescription
+      FROM geonames_feature_codes
+      ORDER BY feature_class, feature_code
+    `).all() as GeoNamesFeatureCode[];
+  } finally {
+    db.close();
+  }
+};
+
 export const getGeoNamesFeatureCode = async (
   databasePath: string,
   featureClass: string,
