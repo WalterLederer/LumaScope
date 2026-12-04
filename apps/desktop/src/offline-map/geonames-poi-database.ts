@@ -127,6 +127,7 @@ export const prepareGeoNamesPoiDatabase = async (
         latitude REAL NOT NULL,
         longitude REAL NOT NULL,
         feature_code TEXT NOT NULL,
+        feature_class TEXT NOT NULL DEFAULT 'S',
         country_code TEXT NOT NULL,
         admin1_code TEXT NOT NULL,
         admin2_code TEXT NOT NULL,
@@ -284,12 +285,12 @@ const readCustomPoisForImport = (databasePath: string): GeoNamesPoi[] => {
     if (!hasCustomSource) return [];
     return db.prepare(`
       SELECT geonameid AS id, name, ascii_name AS asciiName, latitude, longitude,
-             feature_code AS featureCode
+             feature_code AS featureCode, feature_class AS featureClass
       FROM pois WHERE source_id = 'custom' ORDER BY poi_id
     `).all().map(row => ({
       sourceId: 'custom', id: Number(row['id']), name: String(row['name'] ?? ''),
       asciiName: String(row['asciiName'] ?? ''), latitude: Number(row['latitude']),
-      longitude: Number(row['longitude']), featureClass: 'S', featureCode: String(row['featureCode'] ?? ''),
+      longitude: Number(row['longitude']), featureClass: String(row['featureClass'] ?? 'S'), featureCode: String(row['featureCode'] ?? ''),
       countryCode: '', admin1Code: '', admin2Code: '', population: 0, elevation: 0,
       timezone: '', modificationDate: ''
     }));
@@ -306,11 +307,9 @@ export const getCustomGeoNamesPois = (databasePath: string): GeoNamesPoi[] => {
   try {
     db = new DatabaseSync(databasePath, { readOnly: true });
     return db.prepare(`
-      SELECT p.geonameid AS id, p.name, p.ascii_name AS asciiName, p.latitude, p.longitude,
-             p.feature_code AS featureCode, c.feature_class AS featureClass
-      FROM pois p
-      LEFT JOIN geonames_feature_codes c ON c.feature_code = p.feature_code
-      WHERE p.source_id = 'custom' ORDER BY p.poi_id
+      SELECT geonameid AS id, name, ascii_name AS asciiName, latitude, longitude,
+             feature_code AS featureCode, feature_class AS featureClass
+      FROM pois WHERE source_id = 'custom' ORDER BY poi_id
     `).all().map(row => ({
       sourceId: 'custom', id: Number(row['id']), name: String(row['name'] ?? ''),
       asciiName: String(row['asciiName'] ?? ''), latitude: Number(row['latitude']),
@@ -343,10 +342,10 @@ export const addCustomGeoNamesPoi = (databasePath: string, input: CustomGeoNames
     db.exec('BEGIN IMMEDIATE;');
     try {
       const result = db.prepare(`
-        INSERT INTO pois (source_id, geonameid, name, ascii_name, latitude, longitude, feature_code,
+        INSERT INTO pois (source_id, geonameid, name, ascii_name, latitude, longitude, feature_code, feature_class,
                           country_code, admin1_code, admin2_code, population, elevation, timezone, modification_date)
-        VALUES ('custom', ?, ?, ?, ?, ?, ?, '', '', '', 0, 0, '', '')
-      `).run(id, name, name, input.latitude, input.longitude, input.featureCode);
+        VALUES ('custom', ?, ?, ?, ?, ?, ?, ?, '', '', '', 0, 0, '', '')
+      `).run(id, name, name, input.latitude, input.longitude, input.featureCode, input.featureClass);
       db.prepare('INSERT INTO poi_rtree (id, min_longitude, max_longitude, min_latitude, max_latitude) VALUES (?, ?, ?, ?, ?)')
         .run(Number(result.lastInsertRowid), input.longitude, input.longitude, input.latitude, input.latitude);
       db.exec('COMMIT;');
@@ -407,7 +406,7 @@ export const queryGeoNamesPois = (
     const rows = db.prepare(`
       WITH candidates AS (
         SELECT p.source_id AS sourceId, p.geonameid AS id, p.name, p.ascii_name AS asciiName,
-               p.latitude, p.longitude, 'S' AS featureClass, p.feature_code AS featureCode,
+               p.latitude, p.longitude, p.feature_class AS featureClass, p.feature_code AS featureCode,
                p.country_code AS countryCode, p.admin1_code AS admin1Code, p.admin2_code AS admin2Code,
                p.population AS population, p.elevation AS elevation, p.timezone AS timezone,
                p.modification_date AS modificationDate,
