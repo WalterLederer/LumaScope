@@ -9,6 +9,21 @@ setWorkerUrl(new URL('maplibre-gl-worker.mjs', document.baseURI).toString());
 
 const AUSTRIA_BOUNDS: [number, number, number, number] = [9.52678, 46.36979, 17.16408, 49.02403];
 
+type PoiSourceOpacities = { geonames: number; pocketnavigation: number; custom: number };
+const poiFeatureOpacityExpression = (o: PoiSourceOpacities): ExpressionSpecification =>
+  ['match', ['get', 'sourceId'], 'geonames', o.geonames, 'pocketnavigation', o.pocketnavigation, 'custom', o.custom, 0] as unknown as ExpressionSpecification;
+const poiClusterOpacityExpression = (o: PoiSourceOpacities): ExpressionSpecification => [
+  'max', ['case', ['>', ['get', 'geonames_count'], 0], o.geonames, 0],
+  ['max', ['case', ['>', ['get', 'pocketnavigation_count'], 0], o.pocketnavigation, 0],
+    ['case', ['>', ['get', 'custom_count'], 0], o.custom, 0]]
+] as unknown as ExpressionSpecification;
+const poiClusterCountExpression = (o: PoiSourceOpacities): ExpressionSpecification => [
+  '+',
+  ['case', ['>', ['get', 'geonames_count'], 0], o.geonames > 0 ? ['get', 'geonames_count'] : 0, 0],
+  ['case', ['>', ['get', 'pocketnavigation_count'], 0], o.pocketnavigation > 0 ? ['get', 'pocketnavigation_count'] : 0, 0],
+  ['case', ['>', ['get', 'custom_count'], 0], o.custom > 0 ? ['get', 'custom_count'] : 0, 0]
+] as unknown as ExpressionSpecification;
+
 export type OfflineMapStyle = 'lumascope' | 'versatiles-colorful' | 'versatiles-neutrino';
 
 let osmAndProtocolRegistered = false;
@@ -1452,7 +1467,7 @@ export class OfflineMapRenderer {
   private photoMarkers: OfflinePhotoMarker[] = [];
   private geoNamesPoiLoader: ((bounds: [number, number, number, number], limit: number) => Promise<Array<{ sourceId: string; id: number; name: string; asciiName: string; latitude: number; longitude: number; featureClass: string; featureCode: string; countryCode: string; admin1Code: string; admin2Code: string; population: number; elevation: number; timezone: string; modificationDate: string; categoryId?: string; categoryName?: string }>>) | null = null;
   private customGeoNamesPois: Array<{ sourceId: string; id: number; name: string; asciiName: string; latitude: number; longitude: number; featureClass: string; featureCode: string; countryCode: string; admin1Code: string; admin2Code: string; population: number; elevation: number; timezone: string; modificationDate: string; categoryId?: string; categoryName?: string }> = [];
-  private geoNamesPoiOpacity = 1;
+  private poiSourceOpacities: PoiSourceOpacities = { geonames: 0, pocketnavigation: 0, custom: 1 };
   private geoNamesPoiRequestId = 0;
   private geoNamesPoiPreviewElement: HTMLDivElement | null = null;
   private geoNamesPoiCustomIcons = new Map<string, { imageId: string; fileName: string }>();
@@ -1940,7 +1955,12 @@ export class OfflineMapRenderer {
       data: { type: 'FeatureCollection', features: [] },
       cluster: true,
       clusterMaxZoom: 14,
-      clusterRadius: 52
+      clusterRadius: 52,
+      clusterProperties: {
+        geonames_count: ['+', ['case', ['==', ['get', 'sourceId'], 'geonames'], 1, 0]] as never,
+        pocketnavigation_count: ['+', ['case', ['==', ['get', 'sourceId'], 'pocketnavigation'], 1, 0]] as never,
+        custom_count: ['+', ['case', ['==', ['get', 'sourceId'], 'custom'], 1, 0]] as never
+      }
     });
     this.map.addLayer({
       id: 'geonames-poi-clusters', type: 'circle', source: 'geonames-pois',
@@ -1950,19 +1970,19 @@ export class OfflineMapRenderer {
         'circle-radius': ['step', ['get', 'point_count'], 17, 10, 21, 100, 26],
         'circle-stroke-color': '#ffffff',
         'circle-stroke-width': 2,
-        'circle-opacity': this.geoNamesPoiOpacity
+        'circle-opacity': poiClusterOpacityExpression(this.poiSourceOpacities)
       }
     });
     this.map.addLayer({
       id: 'geonames-poi-cluster-count', type: 'symbol', source: 'geonames-pois',
       filter: ['has', 'point_count'],
       layout: {
-        'text-field': ['to-string', ['get', 'point_count_abbreviated']],
+        'text-field': ['to-string', poiClusterCountExpression(this.poiSourceOpacities)],
         'text-font': ['Open Sans Bold'],
         'text-size': 12,
         'text-allow-overlap': true
       },
-      paint: { 'text-color': '#ffffff', 'text-opacity': this.geoNamesPoiOpacity }
+      paint: { 'text-color': '#ffffff', 'text-opacity': poiClusterOpacityExpression(this.poiSourceOpacities) }
     });
     this.map.on('click', 'geonames-poi-clusters', event => {
       const feature = event.features?.[0];
@@ -2007,8 +2027,8 @@ export class OfflineMapRenderer {
         'circle-color': poiCategoryColor,
         'circle-stroke-color': '#ffffff',
         'circle-stroke-width': 1,
-        'circle-opacity': this.geoNamesPoiOpacity,
-        'circle-stroke-opacity': this.geoNamesPoiOpacity
+        'circle-opacity': poiFeatureOpacityExpression(this.poiSourceOpacities),
+        'circle-stroke-opacity': poiFeatureOpacityExpression(this.poiSourceOpacities)
       }
     });
     this.map.addLayer({
@@ -2024,7 +2044,7 @@ export class OfflineMapRenderer {
       },
       paint: {
         'text-color': '#ffffff',
-        'text-opacity': this.geoNamesPoiOpacity
+        'text-opacity': poiFeatureOpacityExpression(this.poiSourceOpacities)
       }
     });
     this.map.addLayer({
@@ -2045,7 +2065,7 @@ export class OfflineMapRenderer {
         'text-color': '#4d3518',
         'text-halo-color': '#fff9ed',
         'text-halo-width': 1.2,
-        'text-opacity': this.geoNamesPoiOpacity
+        'text-opacity': poiFeatureOpacityExpression(this.poiSourceOpacities)
       }
     });
     this.map.addSource('gpx-track', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
@@ -2989,31 +3009,20 @@ export class OfflineMapRenderer {
       this.map.once('idle', () => { if (this.customGeoNamesPois.length) void this.refreshGeoNamesPoisInViewport(); });
       return;
     }
-    if (this.geoNamesPoiLoader && this.geoNamesPoiOpacity > 0) {
-      void this.refreshGeoNamesPoisInViewport();
-    } else if (this.customGeoNamesPois.length) {
-      void this.refreshGeoNamesPoisInViewport();
-    } else {
-      const source = this.map.getSource('geonames-pois') as import('maplibre-gl').GeoJSONSource | undefined;
-      source?.setData({ type: 'FeatureCollection', features: [] });
-      this.setGeoNamesPoiOpacity(0);
-    }
+    void this.refreshGeoNamesPoisInViewport();
   }
 
   setGeoNamesPoiLoader(
     loader: ((bounds: [number, number, number, number], limit: number) => Promise<Array<{ sourceId: string; id: number; name: string; asciiName: string; latitude: number; longitude: number; featureClass: string; featureCode: string; countryCode: string; admin1Code: string; admin2Code: string; population: number; elevation: number; timezone: string; modificationDate: string; categoryId?: string; categoryName?: string }>>) | null,
-    opacity: number
+    opacities: PoiSourceOpacities
   ): void {
     this.geoNamesPoiLoader = loader;
     this.clearGeoNamesPoiPreview();
-    this.setGeoNamesPoiOpacity(opacity);
-    // The renderer is created before MapLibre has completed its first style
-    // load. The first opacity application can therefore precede both the
-    // GeoNames source and its layers. Retry after the first fully idle frame.
+    this.setPoiSourceOpacities(opacities);
     this.map.once('idle', () => {
       if (this.geoNamesPoiLoader !== loader) return;
-      this.setGeoNamesPoiOpacity(this.geoNamesPoiOpacity);
-      if (this.geoNamesPoiOpacity > 0 || this.customGeoNamesPois.length > 0) void this.refreshGeoNamesPoisInViewport();
+      this.setPoiSourceOpacities(this.poiSourceOpacities);
+      void this.refreshGeoNamesPoisInViewport();
     });
   }
 
@@ -3063,7 +3072,7 @@ export class OfflineMapRenderer {
         'icon-allow-overlap': true,
         'icon-ignore-placement': true
       },
-      paint: { 'icon-opacity': this.geoNamesPoiOpacity }
+      paint: { 'icon-opacity': poiFeatureOpacityExpression(this.poiSourceOpacities) }
     });
     console.info('[GeoNames][POI icons] Registered feature-specific icons.', {
       featureCodeCount: installed.length / 2
@@ -3143,30 +3152,31 @@ export class OfflineMapRenderer {
     }
   }
 
-  setGeoNamesPoiOpacity(opacity: number): void {
-    this.geoNamesPoiOpacity = Math.max(0, Math.min(1, opacity));
+  setPoiSourceOpacities(opacities: PoiSourceOpacities): void {
+    this.poiSourceOpacities = {
+      geonames: Math.max(0, Math.min(1, opacities.geonames)),
+      pocketnavigation: Math.max(0, Math.min(1, opacities.pocketnavigation)),
+      custom: Math.max(0, Math.min(1, opacities.custom))
+    };
     if (!this.map.getLayer('geonames-poi-points')) {
       this.map.once('idle', () => {
-        if (this.map.getLayer('geonames-poi-points')) {
-          this.setGeoNamesPoiOpacity(this.geoNamesPoiOpacity);
-        }
+        if (this.map.getLayer('geonames-poi-points')) this.setPoiSourceOpacities(this.poiSourceOpacities);
       });
       return;
     }
-    this.map.setPaintProperty('geonames-poi-points', 'circle-opacity', this.geoNamesPoiOpacity);
-    this.map.setPaintProperty('geonames-poi-points', 'circle-stroke-opacity', this.geoNamesPoiOpacity);
-    if (this.map.getLayer('geonames-poi-clusters')) this.map.setPaintProperty('geonames-poi-clusters', 'circle-opacity', this.geoNamesPoiOpacity);
-    if (this.map.getLayer('geonames-poi-cluster-count')) this.map.setPaintProperty('geonames-poi-cluster-count', 'text-opacity', this.geoNamesPoiOpacity);
-    if (this.map.getLayer('geonames-poi-category-icons')) {
-      this.map.setPaintProperty('geonames-poi-category-icons', 'text-opacity', this.geoNamesPoiOpacity);
+    const featureOpacity = poiFeatureOpacityExpression(this.poiSourceOpacities);
+    const clusterOpacity = poiClusterOpacityExpression(this.poiSourceOpacities);
+    this.map.setPaintProperty('geonames-poi-points', 'circle-opacity', featureOpacity);
+    this.map.setPaintProperty('geonames-poi-points', 'circle-stroke-opacity', featureOpacity);
+    if (this.map.getLayer('geonames-poi-clusters')) this.map.setPaintProperty('geonames-poi-clusters', 'circle-opacity', clusterOpacity);
+    if (this.map.getLayer('geonames-poi-cluster-count')) {
+      this.map.setPaintProperty('geonames-poi-cluster-count', 'text-opacity', clusterOpacity);
+      this.map.setLayoutProperty('geonames-poi-cluster-count', 'text-field', ['to-string', poiClusterCountExpression(this.poiSourceOpacities)]);
     }
-    if (this.map.getLayer('geonames-poi-osmand-icons')) {
-      this.map.setPaintProperty('geonames-poi-osmand-icons', 'icon-opacity', this.geoNamesPoiOpacity);
-    }
-    if (this.map.getLayer('geonames-poi-labels')) {
-      this.map.setPaintProperty('geonames-poi-labels', 'text-opacity', this.geoNamesPoiOpacity);
-    }
-    if (this.geoNamesPoiOpacity === 0) {
+    if (this.map.getLayer('geonames-poi-category-icons')) this.map.setPaintProperty('geonames-poi-category-icons', 'text-opacity', featureOpacity);
+    if (this.map.getLayer('geonames-poi-osmand-icons')) this.map.setPaintProperty('geonames-poi-osmand-icons', 'icon-opacity', featureOpacity);
+    if (this.map.getLayer('geonames-poi-labels')) this.map.setPaintProperty('geonames-poi-labels', 'text-opacity', featureOpacity);
+    if (this.poiSourceOpacities.geonames === 0 && this.poiSourceOpacities.pocketnavigation === 0 && this.poiSourceOpacities.custom === 0) {
       this.clearGeoNamesPoiPreview();
       this.geoNamesPoiRequestId++;
       const source = this.map.getSource('geonames-pois') as import('maplibre-gl').GeoJSONSource | undefined;
@@ -3179,7 +3189,11 @@ export class OfflineMapRenderer {
   private async refreshGeoNamesPoisInViewport(): Promise<void> {
     const loader = this.geoNamesPoiLoader;
     const source = this.map.getSource('geonames-pois') as import('maplibre-gl').GeoJSONSource | undefined;
-    if (!source || (!loader && this.customGeoNamesPois.length === 0)) return;
+    if (!source) return;
+    if (this.poiSourceOpacities.geonames === 0 && this.poiSourceOpacities.pocketnavigation === 0 && this.poiSourceOpacities.custom === 0) {
+      source.setData({ type: 'FeatureCollection', features: [] });
+      return;
+    }
     const bounds = this.map.getBounds();
     const requestId = ++this.geoNamesPoiRequestId;
     const viewport: [number, number, number, number] = [
@@ -3188,7 +3202,8 @@ export class OfflineMapRenderer {
     try {
       const zoom = this.map.getZoom();
       const limit = zoom < 5 ? 500 : zoom < 8 ? 1200 : 3000;
-      const pois = loader && this.geoNamesPoiOpacity > 0 ? await loader(viewport, limit) : [];
+      const shouldLoadImported = this.poiSourceOpacities.geonames > 0 || this.poiSourceOpacities.pocketnavigation > 0;
+      const pois = loader && shouldLoadImported ? await loader(viewport, limit) : [];
       if (requestId !== this.geoNamesPoiRequestId) return;
       const displayPois = [...pois, ...this.customGeoNamesPois];
       // GeoNames can contain distinct records at exactly the same coordinates.
