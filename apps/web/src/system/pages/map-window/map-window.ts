@@ -1883,6 +1883,12 @@ export class MapWindow implements OnInit, OnDestroy {
   @HostListener('document:click', ['$event'])
   onDocumentClick(event: MouseEvent): void {
     const target = event.target;
+    // Keep the routing header menu open only for clicks on its trigger or menu.
+    // Close it before other popup-specific early returns so opening another menu
+    // also dismisses the routing menu.
+    if (!(target instanceof Element) || !target.closest('.routing-header-actions, .routing-point-header-action-menu')) {
+      this.routePointHeaderActionMenuOpen.set(false);
+    }
     if (target instanceof Element && target.closest('.color-picker')) return;
     if (target instanceof Element && target.closest('.map-source-picker')) return;
     if (target instanceof Element && target.closest('.gpx-row-actions')) return;
@@ -1890,6 +1896,7 @@ export class MapWindow implements OnInit, OnDestroy {
     if (target instanceof Element && target.closest('.routing-point-actions')) return;
     if (target instanceof Element && target.closest('.fix-location-log-actions')) return;
     this.autoFixLogMenuOpen.set(false);
+    this.routePointHeaderActionMenuOpen.set(false);
     this.routePointActionMenuOpen.set(null);
     this.gpxRowActionMenuOpen.set(null);
     this.gpxRowActionTrack.set(null);
@@ -1945,6 +1952,7 @@ export class MapWindow implements OnInit, OnDestroy {
       }
     }
     if (event.key !== 'Escape') return;
+    this.routePointHeaderActionMenuOpen.set(false);
     this.routePointActionMenuOpen.set(null);
     if (this.mapSourceMenuOpen()) {
       event.preventDefault();
