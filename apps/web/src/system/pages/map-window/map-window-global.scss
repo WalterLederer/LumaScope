@@ -2227,3 +2227,28 @@ app-map-window .location-reverse-geocoding .fix-location-position-table tr.fix-l
 .map-window table thead tr > :last-child {
   border-right: 0;
 }
+
+
+/* POI-tab SVG preview: 2x display size, sourced from the same 4x SVG raster
+   data used by the map and the POI Settings dialog. */
+.map-window .custom-poi-column-header,
+.map-window .custom-poi-row {
+  grid-template-columns: 34px 54px minmax(130px, 1.1fr) minmax(150px, 1fr) minmax(150px, 1fr) 34px;
+}
+.map-window .custom-poi-row {
+  min-height: 48px;
+}
+.map-window .custom-poi-preview-circle {
+  width: 44px;
+  height: 44px;
+}
+.map-window .custom-poi-preview-circle img {
+  width: 38px;
+  height: 38px;
+}
+@media(max-width:620px) {
+  .map-window .custom-poi-column-header,
+  .map-window .custom-poi-row {
+    grid-template-columns: 30px 54px minmax(100px, 1fr) minmax(130px, 1fr) 34px;
+  }
+}
