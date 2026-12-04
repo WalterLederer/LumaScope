@@ -1488,6 +1488,12 @@ app-map-window .location-reverse-geocoding .fix-location-position-table tr.fix-l
 .map-window .slider-setting-box.crosshair-opacity-surface-box {
   background: rgb(220 75 75 / 5%);
 }
+.map-window .slider-setting-box.poi-source-opacity-setting {
+  background: rgb(105 185 115 / 7%);
+}
+.map-window .slider-setting-box.poi-source-opacity-setting .opacity-slider {
+  --slider-color: #9acb9a;
+}
 .map-window .slider-setting-box.hillshade-opacity-surface-box {
   background: rgb(128 128 128 / 20%);
 }
