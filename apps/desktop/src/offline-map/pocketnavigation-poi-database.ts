@@ -262,16 +262,16 @@ export const preservePocketNavigationData = (sourcePath: string, target: Databas
         USING rtree(id, min_longitude, max_longitude, min_latitude, max_latitude);
     `);
     target.exec(`
-      INSERT OR REPLACE INTO pocketnavigation_categories
+      INSERT INTO pocketnavigation_categories
         (category_id, category_name, source_directory, icon_path, csv_path,
          csv_modified, csv_size, icon_modified, icon_size, poi_count)
       SELECT category_id, category_name, source_directory, icon_path, csv_path,
              csv_modified, csv_size, ${iconModified}, ${iconSize}, poi_count
       FROM previous_poi_database.pocketnavigation_categories;
-      INSERT OR REPLACE INTO pocketnavigation_pois
+      INSERT INTO pocketnavigation_pois
         SELECT poi_id, category_id, name, latitude, longitude
         FROM previous_poi_database.pocketnavigation_pois;
-      INSERT OR REPLACE INTO pocketnavigation_poi_rtree
+      INSERT INTO pocketnavigation_poi_rtree
         SELECT id, min_longitude, max_longitude, min_latitude, max_latitude
         FROM previous_poi_database.pocketnavigation_poi_rtree;
       INSERT OR IGNORE INTO poi_sources (source_id, source_name, enabled)
