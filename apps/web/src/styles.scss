@@ -255,3 +255,31 @@ html body app-images .detail-native-table > tbody.images.details-list > tr.detai
 html body app-images .detail-native-table > tbody.images.details-list > tr.detail-filter-active.selected-image:not(.detail-virtual-spacer) > td:first-child {
   box-shadow: inset 4px 0 0 var(--detail-selected-row-color, #d18b24) !important;
 }
+
+
+/* One shared badge for every table row number and table header count. */
+.lumascope-table-row-number,
+.table-header-row-count,
+.detail-actions::before,
+.mbtiles-map-table td.offline-row-actions::before,
+.gpx-database-native-table tbody tr.gpx-database-file-row > .gpx-row-actions::before {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  min-width: 22px;
+  height: 20px;
+  padding: 0 4px;
+  border: 1px solid #fff;
+  border-radius: 4px;
+  background: #fff;
+  color: #111;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 35%);
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  text-align: center;
+  white-space: nowrap;
+}
