@@ -1119,7 +1119,6 @@ export class MapWindow implements OnInit, OnDestroy {
   };
   protected readonly offlineRowActionMenuPosition = signal({ top: 8, left: 8 });
   protected readonly toggleOfflineRowActionMenu = (path: string, event: MouseEvent): void => {
-    this.selectedOfflineRowKey.set(path);
     if (this.offlineRowActionMenuOpen() === path) { this.offlineRowActionMenuOpen.set(null); return; }
     const pointer = { x: event.clientX, y: event.clientY };
     this.offlineRowActionMenuOpen.set(path);
