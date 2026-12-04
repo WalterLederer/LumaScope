@@ -102,6 +102,51 @@ public:
             normalizedPaths.append(path); nextMaps.push_back(OpenMap{path, std::move(map), bounds});
         }
         if (nextMaps.empty()) return makeError(QStringLiteral("open"), requestId, QStringLiteral("No usable Garmin IMG maps were found."));
+
+        // Garmin world maps are overview alternatives, not an additional
+        // transparent overlay on top of detailed regional maps. If at least
+        // one non-world map is selected, omit all world maps from this session.
+        const bool hasDetailedMaps = std::any_of(nextMaps.cbegin(), nextMaps.cend(), [](const OpenMap& entry) {
+            return !entry.map->name().contains(QStringLiteral("world"), Qt::CaseInsensitive);
+        });
+        if (hasDetailedMaps) {
+            const auto previousCount = nextMaps.size();
+            nextMaps.erase(std::remove_if(nextMaps.begin(), nextMaps.end(), [](const OpenMap& entry) {
+                return entry.map->name().contains(QStringLiteral("world"), Qt::CaseInsensitive);
+            }), nextMaps.end());
+            if (nextMaps.size() != previousCount) {
+                normalizedPaths = QJsonArray{};
+                mapMetadata = QJsonArray{};
+                for (const auto& entry : nextMaps) {
+                    QJsonArray zoomLevels;
+                    bool hasOverviewLevels = false;
+                    const QVector<IMG::Zoom>& levels = entry.map->zoomLevels();
+                    for (int i = 0; i < levels.size(); ++i) {
+                        const IMG::Zoom& zoom = levels.at(i);
+                        zoomLevels.append(QJsonObject{
+                            {QStringLiteral("level"), static_cast<int>(zoom.level())},
+                            {QStringLiteral("bits"), static_cast<int>(zoom.bits())}
+                        });
+                        if (i > 0 && zoom.level() > levels.at(i - 1).level()) hasOverviewLevels = true;
+                    }
+                    normalizedPaths.append(entry.path);
+                    mapMetadata.append(QJsonObject{
+                        {QStringLiteral("path"), entry.path},
+                        {QStringLiteral("name"), entry.map->name()},
+                        {QStringLiteral("bounds"), QJsonObject{
+                            {QStringLiteral("west"), entry.bounds.left()},
+                            {QStringLiteral("south"), entry.bounds.bottom()},
+                            {QStringLiteral("east"), entry.bounds.right()},
+                            {QStringLiteral("north"), entry.bounds.top()}
+                        }},
+                        {QStringLiteral("has_overview_levels"), hasOverviewLevels},
+                        {QStringLiteral("zoom_levels"), zoomLevels}
+                    });
+                }
+                std::cerr << "[Garmin IMG] Ignored world map(s) because detailed map(s) are selected.\\n";
+            }
+        }
+        if (nextMaps.empty()) return makeError(QStringLiteral("open"), requestId, QStringLiteral("No detailed Garmin IMG maps were available."));
         maps_.swap(nextMaps);
         auto response = makeResponse(QStringLiteral("ok"), QStringLiteral("open"), requestId);
         response.insert(QStringLiteral("opened"), true); response.insert(QStringLiteral("map_count"), static_cast<int>(maps_.size())); response.insert(QStringLiteral("map_paths"), normalizedPaths); response.insert(QStringLiteral("maps"), mapMetadata);
