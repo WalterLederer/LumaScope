@@ -228,6 +228,58 @@ export const importPocketNavigationPois = async (
   return result;
 };
 
+export const preservePocketNavigationData = (sourcePath: string, target: DatabaseSync): void => {
+  if (!existsSync(sourcePath)) return;
+  target.prepare('ATTACH DATABASE ? AS previous_poi_database').run(sourcePath);
+  try {
+    const tables = new Set(target.prepare("SELECT name FROM previous_poi_database.sqlite_master WHERE type = 'table'").all()
+      .map(row => String(row['name'] ?? '')));
+    if (!tables.has('pocketnavigation_categories') || !tables.has('pocketnavigation_pois')
+      || !tables.has('pocketnavigation_poi_rtree')) return;
+    target.exec(`
+      CREATE TABLE IF NOT EXISTS pocketnavigation_categories (
+        category_id TEXT PRIMARY KEY,
+        category_name TEXT NOT NULL,
+        source_directory TEXT NOT NULL,
+        icon_path TEXT NOT NULL,
+        csv_path TEXT NOT NULL,
+        csv_modified REAL NOT NULL,
+        csv_size INTEGER NOT NULL,
+        icon_modified REAL NOT NULL DEFAULT 0,
+        icon_size INTEGER NOT NULL DEFAULT 0,
+        poi_count INTEGER NOT NULL DEFAULT 0
+      );
+      CREATE TABLE IF NOT EXISTS pocketnavigation_pois (
+        poi_id INTEGER PRIMARY KEY AUTOINCREMENT,
+        category_id TEXT NOT NULL REFERENCES pocketnavigation_categories(category_id),
+        name TEXT NOT NULL,
+        latitude REAL NOT NULL,
+        longitude REAL NOT NULL
+      );
+      CREATE INDEX IF NOT EXISTS pocketnavigation_pois_category_idx
+        ON pocketnavigation_pois(category_id);
+      CREATE VIRTUAL TABLE IF NOT EXISTS pocketnavigation_poi_rtree
+        USING rtree(id, min_longitude, max_longitude, min_latitude, max_latitude);
+    `);
+    target.exec(`
+      INSERT OR REPLACE INTO pocketnavigation_categories
+        SELECT category_id, category_name, source_directory, icon_path, csv_path,
+               csv_modified, csv_size, icon_modified, icon_size, poi_count
+        FROM previous_poi_database.pocketnavigation_categories;
+      INSERT OR REPLACE INTO pocketnavigation_pois
+        SELECT poi_id, category_id, name, latitude, longitude
+        FROM previous_poi_database.pocketnavigation_pois;
+      INSERT OR REPLACE INTO pocketnavigation_poi_rtree
+        SELECT id, min_longitude, max_longitude, min_latitude, max_latitude
+        FROM previous_poi_database.pocketnavigation_poi_rtree;
+      INSERT OR IGNORE INTO poi_sources (source_id, source_name, enabled)
+        VALUES ('pocketnavigation', 'Pocketnavigation', 1);
+    `);
+  } finally {
+    target.exec('DETACH DATABASE previous_poi_database;');
+  }
+};
+
 export const queryPocketNavigationPois = (
   databasePath: string,
   bounds: [number, number, number, number],
