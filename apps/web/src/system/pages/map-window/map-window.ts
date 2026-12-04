@@ -5504,6 +5504,9 @@ export class MapWindow implements OnInit, OnDestroy {
       });
       const scan = await this.desktop.OfflineMap.scanResourcePackage(folder.data);
       this.resourcePackageEntries.set(scan.resourceEntries ?? []);
+      void this.desktop.OfflineMap.getPocketNavigationPoiIcons()
+        .then(icons => this.offlineRenderer?.setPocketNavigationPoiIcons(icons))
+        .catch(error => console.warn('[Pocketnavigation] Could not refresh BMP category icons:', error));
       const settings = await this.desktop.ProcessManager.getAppSettings();
       const offlineFileEntries = Array.isArray((settings['offline'] as Record<string, unknown> | undefined)?.['paths'])
         ? (settings['offline'] as Record<string, unknown>)['paths'] as Array<{ type?: string; path?: string; enabled?: boolean; size?: number; name?: string; sourcePath?: string }>
