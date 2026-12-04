@@ -395,7 +395,7 @@ const ensureCustomPoiSchema = (databasePath: string): void => {
     db.exec('PRAGMA busy_timeout = 5000;');
     const columns = new Set(db.prepare('PRAGMA table_info(pois)').all().map(row => String(row['name'] ?? '')));
     if (!columns.has('feature_class')) db.exec("ALTER TABLE pois ADD COLUMN feature_class TEXT NOT NULL DEFAULT 'S'");
-    db.exec("INSERT OR IGNORE INTO poi_sources (source_id, source_name, enabled) VALUES ('custom', 'Custom POIs', 1)");
+    db.exec("INSERT OR IGNORE INTO poi_sources (source_id, source_name, enabled) VALUES ('custom', 'User defined custom POI', 1)");
     customPoiSchemaReady.add(databasePath);
   } finally {
     db.close();
@@ -597,6 +597,8 @@ export const getGeoNamesPoiSources = (databasePath: string): GeoNamesPoiSource[]
   let db: DatabaseSync | null = null;
   try {
     db = new DatabaseSync(databasePath, { readOnly: true });
+    db.exec("INSERT OR IGNORE INTO poi_sources (source_id, source_name, enabled) VALUES ('custom', 'User defined custom POI', 1)");
+    db.exec("UPDATE poi_sources SET source_name = 'User defined custom POI' WHERE source_id = 'custom'");
     return db.prepare(`
       SELECT s.source_id AS sourceId, s.source_name AS sourceName,
              s.enabled, COUNT(p.geonameid) AS poiCount
