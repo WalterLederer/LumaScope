@@ -323,10 +323,15 @@ export const removeImportableGeoNamesPoiData = (databasePath: string): void => {
       const tables = new Set(db.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all()
         .map(row => String(row['name'] ?? '')));
       if (tables.has('pois') && tables.has('poi_rtree')) {
+        // Clearing and bulk-rebuilding the RTree is substantially faster than
+        // deleting hundreds of thousands of virtual-table rows through a
+        // correlated subquery. Reinsert every remaining source, including all
+        // manually managed Custom POIs, with their original coordinates.
         db.exec(`
-          DELETE FROM poi_rtree
-          WHERE id IN (SELECT poi_id FROM pois WHERE source_id = 'geonames');
           DELETE FROM pois WHERE source_id = 'geonames';
+          DELETE FROM poi_rtree;
+          INSERT INTO poi_rtree (id, min_longitude, max_longitude, min_latitude, max_latitude)
+          SELECT poi_id, longitude, longitude, latitude, latitude FROM pois;
         `);
       }
       if (tables.has('import_metadata')) {
@@ -336,8 +341,7 @@ export const removeImportableGeoNamesPoiData = (databasePath: string): void => {
         && tables.has('pocketnavigation_pois')
         && tables.has('pocketnavigation_poi_rtree')) {
         db.exec(`
-          DELETE FROM pocketnavigation_poi_rtree
-          WHERE id IN (SELECT poi_id FROM pocketnavigation_pois);
+          DELETE FROM pocketnavigation_poi_rtree;
           DELETE FROM pocketnavigation_pois;
           DELETE FROM pocketnavigation_categories;
         `);
