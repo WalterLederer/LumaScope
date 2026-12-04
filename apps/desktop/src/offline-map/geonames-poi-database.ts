@@ -409,9 +409,9 @@ const ensureGeoNamesFeatureCodeTable = async (databasePath: string): Promise<voi
       if (!response.ok) throw new Error('GeoNames feature-code download failed: HTTP ' + response.status);
       const source = await response.text();
       const rows: Array<[string, string, string, string, string]> = [];
-      for (const line of source.replace(/^\\uFEFF/, '').split(/\\r?\\n/)) {
+      for (const line of source.replace(/^\uFEFF/, '').split(/\r?\n/)) {
         if (!line.trim()) continue;
-        const [fullCode = '', featureName = '', featureDescription = ''] = line.split('\\t');
+        const [fullCode = '', featureName = '', featureDescription = ''] = line.split('\t');
         const separator = fullCode.indexOf('.');
         if (separator !== 1 || !featureName.trim()) continue;
         const featureClass = fullCode.slice(0, separator);
