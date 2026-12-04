@@ -165,7 +165,10 @@ public:
             // zooms 1–7, detailed regional maps from zoom 8 onward.
             const bool mapMatchesAppZoom = z <= 7 ? isWorldMap : !isWorldMap;
             const bool intersects = entry.bounds.intersects(tileBounds);
-            const bool inZoomRange = !availableZooms.isEmpty() && imgZoom >= minZoomBits && imgZoom <= 28;
+            // World maps contain overview data below the first detailed TRE zoom.
+            // Their first available overview level must remain usable at app zooms 1–7.
+            const bool inZoomRange = !availableZooms.isEmpty() &&
+                (isWorldMap ? imgZoom <= 28 : imgZoom >= minZoomBits && imgZoom <= 28);
             QJsonObject diagnostic{
                 {QStringLiteral("name"), entry.map->name()},
                 {QStringLiteral("img_zoom"), imgZoom},
