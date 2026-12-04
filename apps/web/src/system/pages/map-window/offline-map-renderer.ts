@@ -2954,6 +2954,10 @@ export class OfflineMapRenderer {
       timezone: '',
       modificationDate: ''
     }));
+    if (!this.map.getSource('geonames-pois')) {
+      this.map.once('idle', () => { if (this.customGeoNamesPois.length) void this.refreshGeoNamesPoisInViewport(); });
+      return;
+    }
     if (this.geoNamesPoiLoader && this.geoNamesPoiOpacity > 0) {
       void this.refreshGeoNamesPoisInViewport();
     } else if (this.customGeoNamesPois.length) {
