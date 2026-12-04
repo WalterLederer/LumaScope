@@ -600,9 +600,9 @@
         <div class="routing-point-row" [class.selected]="selectedRoutePointIndex() === i" (click)="selectRoutePoint(i)" [class.inactive]="point.active === false" [class.actions-left]="routePointActionsColumnPosition() === 'left'">
           <button type="button" class="routing-point-remove-button lumascope-table-icon-button" (click)="removeRouteWaypoint(i)"
                   [disabled]="routeBusy()" [attr.aria-label]="'Remove route point ' + (i + 1)" title="Remove point">×</button>
-          <input class="routing-point-active" type="checkbox" [checked]="point.active !== false"
+          <span class="routing-point-active-cell"><input class="routing-point-active" type="checkbox" [checked]="point.active !== false"
                  (change)="changeRouteWaypointActive(i, $any($event.target).checked)"
-                 [attr.aria-label]="'Use route point ' + (i + 1)" title="Include this point in route calculation">
+                 [attr.aria-label]="'Use route point ' + (i + 1)" title="Include this point in route calculation"></span>
           <span class="routing-point-endpoint-column">@if (activeRouteWaypointCount() >= 2 && i === firstActiveRouteWaypointIndex()) { <span class="routing-point-endpoint start">▶</span> } @else if (activeRouteWaypointCount() >= 2 && i === lastActiveRouteWaypointIndex()) { <span class="routing-point-endpoint end">■</span> }</span>
           <span class="routing-point-location"><strong>{{ point.name || 'Location name not resolved' }}</strong><small>{{ point.latitude.toFixed(6) }}, {{ point.longitude.toFixed(6) }}</small></span>
           <div class="routing-point-actions">
@@ -1904,7 +1904,8 @@
             </header>
             <form class="custom-poi-create-form" (submit)="$event.preventDefault(); saveCustomPoi()">
               <label for="custom-poi-name">Name</label>
-              <input id="custom-poi-name" type="text" [value]="customPoiName()" (input)="customPoiName.set($any($event.target).value)" maxlength="160" required autofocus placeholder="POI name">
+              <input id="custom-poi-name" type="text" [value]="customPoiName()" (input)="customPoiName.set($any($event.target).value); customPoiNameEdited.set(true)" maxlength="160" required autofocus placeholder="Offline location name (editable)">
+              @if (customPoiNameLookupLoading()) { <span class="offline-map-status" role="status">Looking up an offline place name…</span> }
               <label for="custom-poi-feature-code">GeoNames feature code</label>
               <select id="custom-poi-feature-code" [value]="customPoiFeatureCode()" (change)="customPoiFeatureCode.set($any($event.target).value)" required [disabled]="customPoiFeatureCodesLoading() || customPoiFeatureCodes().length === 0">
                 <option value="">Select a feature code…</option>
