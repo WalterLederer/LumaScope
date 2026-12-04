@@ -1039,6 +1039,22 @@ export class MapWindow implements OnInit, OnDestroy {
   protected readonly gpxTrackSettingsDraft = signal<GpxTrackSettingsDraft>({ colorMode: 'fixed', color: '#3388ff', speedPalette: 'spectrum', customColor1: '#2878ff', customColor2: '#18c99a', customColor3: '#f04444', speedMinKmh: 0, speedMaxKmh: 120, elevationMinM: 0, elevationMaxM: 3000, lineStyle: 'solid', lineWidth: 3, showDirection: false, directionIntervalPx: 120, directionArrowSizePx: 16, directionArrowOutlineWidthPx: 2, trackShadowStrength: 0, arrowShadowStrength: 0, trackOutlineStrength: 0, directionStyle: 'classic' });
   protected readonly routePointActionMenuOpen = signal<number | null>(null);
   protected readonly routePointActionMenuPosition = signal({ top: 8, left: 8 });
+  protected readonly routePointActionsColumnPosition = signal<'left' | 'right'>('left');
+  protected readonly routePointHeaderActionMenuOpen = signal(false);
+  protected readonly routePointHeaderActionMenuPosition = signal({ top: 8, left: 8 });
+  protected readonly toggleRoutePointHeaderActionMenu = (event: MouseEvent): void => {
+    event.preventDefault();
+    event.stopPropagation();
+    if (this.routePointHeaderActionMenuOpen()) { this.routePointHeaderActionMenuOpen.set(false); return; }
+    this.routePointHeaderActionMenuPosition.set(this.getRowActionMenuPosition(event, 230, 52, true));
+    this.routePointHeaderActionMenuOpen.set(true);
+  };
+  protected readonly toggleRoutePointActionsColumnPosition = (): void => {
+    const next = this.routePointActionsColumnPosition() === 'left' ? 'right' : 'left';
+    this.routePointActionsColumnPosition.set(next);
+    this.configuration.updateSystemConfig({ routeWaypointActionsColumnPosition: next });
+    this.routePointHeaderActionMenuOpen.set(false);
+  };
   protected readonly offlineHeaderActionMenuOpen = signal(false);
   protected readonly offlineHeaderActionMenuPosition = signal({ top: 8, left: 8 });
   protected readonly toggleOfflineHeaderActionMenu = (event: MouseEvent): void => {
@@ -1932,6 +1948,7 @@ export class MapWindow implements OnInit, OnDestroy {
     document.addEventListener('toggle', this.onDisclosureStateToggle, true);
     this.configuration.config().pipe(take(1)).subscribe(config => {
       this.gpxActionsColumnPosition.set(config.system.gpxTrackActionsColumnPosition === 'right' ? 'right' : 'left');
+      this.routePointActionsColumnPosition.set(config.system.routeWaypointActionsColumnPosition === 'right' ? 'right' : 'left');
       this.offlineActionsColumnPosition.set(config.system.offlineFilesActionsColumnPosition === 'right' ? 'right' : 'left');
       this.offlineAddressSearchHistory.set((config.system.offlineAddressSearchHistory ?? []).filter(value => typeof value === 'string' && value.trim().length > 0).slice(0, 15));
     });
