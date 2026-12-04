@@ -2957,7 +2957,6 @@ export class OfflineMapRenderer {
     if (this.geoNamesPoiLoader && this.geoNamesPoiOpacity > 0) {
       void this.refreshGeoNamesPoisInViewport();
     } else if (this.customGeoNamesPois.length) {
-      this.setGeoNamesPoiOpacity(1);
       void this.refreshGeoNamesPoisInViewport();
     } else {
       const source = this.map.getSource('geonames-pois') as import('maplibre-gl').GeoJSONSource | undefined;
@@ -3122,7 +3121,6 @@ export class OfflineMapRenderer {
       const limit = zoom < 5 ? 500 : zoom < 8 ? 1200 : 3000;
       const pois = loader && this.geoNamesPoiOpacity > 0 ? await loader(viewport, limit) : [];
       if (requestId !== this.geoNamesPoiRequestId) return;
-      if (this.geoNamesPoiOpacity <= 0 && this.customGeoNamesPois.length > 0) this.setGeoNamesPoiOpacity(1);
       const displayPois = [...pois, ...this.customGeoNamesPois];
       // GeoNames can contain distinct records at exactly the same coordinates.
       // Keep those records individually selectable by spreading only their
