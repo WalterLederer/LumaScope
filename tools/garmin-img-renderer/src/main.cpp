@@ -160,7 +160,21 @@ public:
             }
             const int minZoomBits = availableZooms.isEmpty() ? 0 :
                 std::max(0, static_cast<int>(availableZooms.first().bits()) - (hasOverviewLevels ? 0 : 2));
-            const bool isWorldMap = entry.map->name().contains(QStringLiteral("world"), Qt::CaseInsensitive);
+            // The IMG's internal product name is not guaranteed to contain "World":
+            // some basemaps use a vendor/product name while the actual file is
+            // explicitly named Worldmap. Also recognize genuinely global coverage.
+            const QString internalMapName = entry.map->name();
+            const QString mapFileName = QFileInfo(entry.path).fileName();
+            const bool worldNameMatch =
+                internalMapName.contains(QStringLiteral("world"), Qt::CaseInsensitive) ||
+                mapFileName.contains(QStringLiteral("world"), Qt::CaseInsensitive);
+            const bool globalGeographicCoverage =
+                entry.bounds.left() <= -179.0 && entry.bounds.right() >= 179.0 &&
+                entry.bounds.top() - entry.bounds.bottom() >= 120.0;
+            const bool isWorldMap = worldNameMatch || globalGeographicCoverage;
+            const QString worldMapDetection = worldNameMatch
+                ? QStringLiteral("name_or_filename")
+                : globalGeographicCoverage ? QStringLiteral("global_bounds") : QStringLiteral("regional");
             // Use the application's XYZ tile zoom directly: world map for overview
             // zooms 1–7, detailed regional maps from zoom 8 onward.
             const bool mapMatchesAppZoom = z <= 7 ? isWorldMap : !isWorldMap;
@@ -178,6 +192,9 @@ public:
                 : imgZoom;
             QJsonObject diagnostic{
                 {QStringLiteral("name"), entry.map->name()},
+                {QStringLiteral("file_name"), mapFileName},
+                {QStringLiteral("is_world_map"), isWorldMap},
+                {QStringLiteral("world_map_detection"), worldMapDetection},
                 {QStringLiteral("img_zoom"), imgZoom},
                 {QStringLiteral("render_img_zoom"), renderImgZoom},
                 {QStringLiteral("min_zoom_bits"), minZoomBits},
