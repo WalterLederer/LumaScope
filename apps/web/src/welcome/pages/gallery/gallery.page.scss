@@ -492,3 +492,21 @@ ui-side-panel {
 :host-context(html[data-theme='dark']) ::ng-deep .gallery-folder-tree ui-tree-node.last-used-shortcut:hover {
   background-color: #574143 !important;
 }
+
+
+/* High-contrast warning/error banner at the top level of the Images tab. */
+:host .gallery-location-error {
+  box-sizing: border-box;
+  width: 100%;
+  margin: 8px 0;
+  padding: 10px 12px;
+  border: 1px solid #d18a32;
+  border-left: 4px solid #f0ad4e;
+  border-radius: 4px;
+  background: #493719;
+  color: #fff4dc;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
