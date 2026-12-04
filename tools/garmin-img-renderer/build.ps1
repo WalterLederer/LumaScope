@@ -116,16 +116,31 @@ if ($headerApplied -and $sourceApplied -and $vectorHeaderContent.Contains("diagn
 	if (levels.isEmpty())
 		return result;
 '@
-    $oldGuardCount = ([regex]::Matches($vectorSourceContent, [regex]::Escape($oldFallbackGuard))).Count
-    if ($oldGuardCount -gt 0) {
-        if ($oldGuardCount -ne 1) {
-            throw "Unexpected number of obsolete Garmin overview fallback guards: $oldGuardCount"
-        }
-        $vectorSourceContent = $vectorSourceContent.Replace($oldFallbackGuard, $newFallbackGuard)
+    # Match the obsolete guard by its C++ structure rather than exact indentation.
+    # Existing vendor checkouts may have different tabs/spaces or line wrapping.
+    $oldGuardPattern = '(?s)(QVector<Zoom>\s+levels\s*=\s*tre->zooms\(\);\s*)bool\s+hasOverviewLevels\s*=\s*false\s*;.*?if\s*\(\s*!hasOverviewLevels\s*\)\s*return\s+result\s*;'
+    $oldGuardMatches = [regex]::Matches($vectorSourceContent, $oldGuardPattern)
+    if ($oldGuardMatches.Count -gt 1) {
+        throw "Unexpected number of obsolete Garmin overview fallback guards: $($oldGuardMatches.Count)"
+    }
+    if ($oldGuardMatches.Count -eq 1) {
+        $vectorSourceContent = [regex]::Replace(
+            $vectorSourceContent,
+            $oldGuardPattern,
+            [System.Text.RegularExpressions.MatchEvaluator]{
+                param($match)
+                return $match.Groups[1].Value + [char]9 + "if (levels.isEmpty())" + [Environment]::NewLine + [char]9 + [char]9 + "return result;"
+            },
+            [System.Text.RegularExpressions.RegexOptions]::Singleline
+        )
         Write-NormalizedSource $vectorSource $vectorSourceContent
         Write-Host "Updated GPXSee overview fallback for single-level TRE files."
     } elseif ($vectorSourceContent.Contains("bool hasOverviewLevels = false;")) {
-        throw "The obsolete Garmin overview fallback guard is still present but could not be matched. Reset vendor/gpxsee and rerun the build."
+        $guardIndex = $vectorSourceContent.IndexOf("bool hasOverviewLevels = false;")
+        $contextStart = [Math]::Max(0, $guardIndex - 160)
+        $contextLength = [Math]::Min(700, $vectorSourceContent.Length - $contextStart)
+        $guardContext = $vectorSourceContent.Substring($contextStart, $contextLength)
+        throw "The obsolete Garmin overview fallback guard has an unrecognized structure. No vendor reset is required; inspect this source excerpt:`n$guardContext"
     } else {
         Write-Host "GPXSee IMG render diagnostics and overview fallback already up to date."
     }
