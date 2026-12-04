@@ -2070,3 +2070,8 @@ app-map-window .location-reverse-geocoding .fix-location-position-table tr.fix-l
   min-width: 22px;
   flex: 0 0 22px;
 }
+
+.map-window .routing-header-actions.actions-left,
+.map-window .routing-point-row.actions-left > .routing-point-actions {
+  border-right: 1px solid var(--lumascope-table-line-color, var(--color-content-default-low, #454545));
+}
