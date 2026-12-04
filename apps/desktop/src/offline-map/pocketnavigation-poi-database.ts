@@ -20,7 +20,6 @@ export interface PocketNavigationPoi {
   timezone: string;
   modificationDate: string;
   categoryId: string;
-  iconPath: string;
 }
 
 export interface PocketNavigationCategory {
@@ -228,8 +227,7 @@ export const queryPocketNavigationPois = (
       || !tables.has('pocketnavigation_poi_rtree')) return [];
     const rows = db.prepare(`
       SELECT p.poi_id AS id, p.name, p.latitude, p.longitude,
-             c.category_id AS categoryId, c.icon_path AS iconPath,
-             c.source_directory AS iconDirectory
+             c.category_id AS categoryId
       FROM pocketnavigation_poi_rtree r
       JOIN pocketnavigation_pois p ON p.poi_id = r.id
       JOIN pocketnavigation_categories c ON c.category_id = p.category_id
@@ -255,8 +253,7 @@ export const queryPocketNavigationPois = (
       elevation: 0,
       timezone: '',
       modificationDate: '',
-      categoryId: String(row['categoryId'] ?? ''),
-      iconPath: join(String(row['iconDirectory'] ?? ''), String(row['iconPath'] ?? ''))
+      categoryId: String(row['categoryId'] ?? '')
     }));
   } finally {
     db.close();
