@@ -6757,6 +6757,9 @@ export class MapWindow implements OnInit, OnDestroy {
             return /^[A-Z0-9]{2,8}$/.test(code) && typeof style['name'] === 'string' && style['name'].trim()
               ? [[code, style['name'].trim()]] : [];
           }));
+          this.customMapPois.update(pois => pois.map(poi => ({
+            ...poi, featureName: this.geoNamesPoiFeatureNames[poi.featureCode] ?? poi.featureCode
+          })));
           const openPoi = this.poiIconPickerPoi();
           if (openPoi) {
             this.poiIconPickerPoi.set({
