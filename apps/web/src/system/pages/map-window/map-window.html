@@ -1404,12 +1404,11 @@
       <summary class="map-cache-heading">Download sources</summary>
       <div class="map-cache-actions">
         <span class="offline-map-status">Configure the catalogue URLs used to discover offline maps.</span>
-        <button type="button" (click)="addDownloadSource()">Add URL</button>
       </div>
       <div class="mbtiles-map-table-wrap download-source-table-wrap">
         <table class="mbtiles-map-table download-source-table offline-column-resizable">
           <colgroup><col style="width:var(--offline-col-0,80px)" [hidden]="offlineActionsColumnPosition() !== 'left'"><col style="width:var(--offline-col-1,480px)"><col style="width:var(--offline-col-2,130px)"><col style="width:var(--offline-col-3,120px)"><col style="width:80px" [hidden]="offlineActionsColumnPosition() !== 'right'"></colgroup>
-          <thead><tr><th class="offline-row-actions offline-actions-header" [hidden]="offlineActionsColumnPosition() !== 'left'"><span class="table-header-row-count lumascope-table-row-number" [attr.aria-label]="downloadSources().length + ' rows'">{{ downloadSources().length }}</span><button type="button" class="file-row-menu-trigger offline-row-menu-trigger" (click)="toggleOfflineHeaderActionMenu($event); $event.stopPropagation()" [attr.aria-expanded]="offlineHeaderActionMenuOpen()" aria-label="Offline files list options" title="Offline files list options">☰</button></th><th>URL<span class="offline-column-resizer" role="separator" aria-orientation="vertical" aria-label="Resize URL column" (pointerdown)="startOfflineColumnResize($event, 1)"></span></th><th>Filetype<span class="offline-column-resizer" role="separator" aria-orientation="vertical" aria-label="Resize filetype column" (pointerdown)="startOfflineColumnResize($event, 2)"></span></th><th>Use for updates<span class="offline-column-resizer" role="separator" aria-orientation="vertical" aria-label="Resize updates column" (pointerdown)="startOfflineColumnResize($event, 3)"></span></th><th class="offline-row-actions offline-actions-header" [hidden]="offlineActionsColumnPosition() !== 'right'"><span class="table-header-row-count lumascope-table-row-number" [attr.aria-label]="downloadSources().length + ' rows'">{{ downloadSources().length }}</span><button type="button" class="file-row-menu-trigger offline-row-menu-trigger" (click)="toggleOfflineHeaderActionMenu($event); $event.stopPropagation()" [attr.aria-expanded]="offlineHeaderActionMenuOpen()" aria-label="Offline files list options" title="Offline files list options">☰</button></th></tr></thead>
+          <thead><tr><th class="offline-row-actions offline-actions-header" [hidden]="offlineActionsColumnPosition() !== 'left'"><span class="table-header-row-count lumascope-table-row-number" [attr.aria-label]="downloadSources().length + ' rows'">{{ downloadSources().length }}</span><button type="button" class="file-row-menu-trigger offline-row-menu-trigger download-sources-header-trigger" (click)="toggleDownloadSourcesHeaderActionMenu($event)" [attr.aria-expanded]="downloadSourcesHeaderActionMenuOpen()" aria-label="Download sources options" title="Download sources options">☰</button></th><th>URL<span class="offline-column-resizer" role="separator" aria-orientation="vertical" aria-label="Resize URL column" (pointerdown)="startOfflineColumnResize($event, 1)"></span></th><th>Filetype<span class="offline-column-resizer" role="separator" aria-orientation="vertical" aria-label="Resize filetype column" (pointerdown)="startOfflineColumnResize($event, 2)"></span></th><th>Use for updates<span class="offline-column-resizer" role="separator" aria-orientation="vertical" aria-label="Resize updates column" (pointerdown)="startOfflineColumnResize($event, 3)"></span></th><th class="offline-row-actions offline-actions-header" [hidden]="offlineActionsColumnPosition() !== 'right'"><span class="table-header-row-count lumascope-table-row-number" [attr.aria-label]="downloadSources().length + ' rows'">{{ downloadSources().length }}</span><button type="button" class="file-row-menu-trigger offline-row-menu-trigger download-sources-header-trigger" (click)="toggleDownloadSourcesHeaderActionMenu($event)" [attr.aria-expanded]="downloadSourcesHeaderActionMenuOpen()" aria-label="Download sources options" title="Download sources options">☰</button></th></tr></thead>
           <tbody>
             @for (source of downloadSources(); track $index; let i = $index) {
               <tr [class.selected]="selectedOfflineRowKey() === 'download-source:' + i" (click)="selectOfflineRow('download-source:' + i)"><td class="offline-row-actions download-source-row-actions" [hidden]="offlineActionsColumnPosition() !== 'left'">
@@ -1484,6 +1483,15 @@
 
   </div>
 </div>
+    @if (downloadSourcesHeaderActionMenuOpen()) {
+      <div class="gpx-row-action-menu offline-row-action-menu download-sources-header-action-menu" role="menu" aria-label="Download sources options"
+           [style.top.px]="downloadSourcesHeaderActionMenuPosition().top" [style.left.px]="downloadSourcesHeaderActionMenuPosition().left"
+           (click)="$event.stopPropagation()">
+        <button type="button" role="menuitem" (click)="addDownloadSource(); downloadSourcesHeaderActionMenuOpen.set(false)">
+          <span aria-hidden="true">＋</span> Add URL
+        </button>
+      </div>
+    }
     @if (offlineHeaderActionMenuOpen()) {
       <div class="gpx-row-action-menu offline-row-action-menu offline-header-action-menu" role="menu" aria-label="Offline files list options"
            [style.top.px]="offlineHeaderActionMenuPosition().top" [style.left.px]="offlineHeaderActionMenuPosition().left"
