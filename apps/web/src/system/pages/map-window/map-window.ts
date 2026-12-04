@@ -6986,9 +6986,10 @@ export class MapWindow implements OnInit, OnDestroy {
           if (this.offlineRenderer !== renderer) return;
           this.customPoiPreviewColors.set({ ...this.geoNamesPoiFeatureColors });
           const rendererDefaultIconFiles = await this.desktop!.OsmAndAtlas.getGeoNamesPoiIconFileNames();
-          const previewFileByCode = Object.fromEntries(this.customMapPois().map(poi => [
-            poi.featureCode, this.geoNamesPoiCustomIcons[poi.featureCode] || rendererDefaultIconFiles[poi.featureCode] || ''
-          ]).filter((entry): entry is [string, string] => typeof entry[1] === 'string' && !!entry[1]));
+          const previewFileByCode: Record<string, string> = Object.fromEntries(this.customMapPois().flatMap(poi => {
+            const fileName = this.geoNamesPoiCustomIcons[poi.featureCode] || rendererDefaultIconFiles[poi.featureCode] || '';
+            return fileName ? [[poi.featureCode, fileName] as [string, string]] : [];
+          }));
           const previewFileNames = [...new Set(Object.values(previewFileByCode))];
           const data = previewFileNames.length ? await this.desktop!.OsmAndAtlas.getGeoNamesPoiIconData(previewFileNames) : {};
           this.customPoiPreviewIcons.set(Object.fromEntries(Object.entries(previewFileByCode).flatMap(([code, fileName]) =>
