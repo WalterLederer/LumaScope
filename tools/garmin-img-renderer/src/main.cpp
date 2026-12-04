@@ -232,6 +232,7 @@ public:
             }
             int effectiveImgZoom = renderImgZoom;
             int effectiveZoomLevel = -1;
+            QRectF effectiveMapRect = mapRect;
             QJsonArray worldZoomAttempts;
             if (isWorldMap && !availableZooms.isEmpty()) {
                 struct ZoomCandidate { int bits; int level; };
@@ -248,16 +249,38 @@ public:
                     });
                 int bestSubdivisionCount = -1;
                 for (const ZoomCandidate& candidate : candidates) {
+                    // setZoom changes IMG's coordinate transform. Recalculate the
+                    // geographic tile rectangle for every candidate; reusing the
+                    // rectangle from the originally requested zoom shifts tiles
+                    // to unrelated locations (and creates seams/stripes).
+                    entry.map->setZoom(candidate.bits);
+                    const QPointF candidateTopLeft = entry.map->ll2xy(Coordinates(lonLeft, latTop));
+                    const QPointF candidateBottomRight = entry.map->ll2xy(Coordinates(lonRight, latBottom));
+                    const QRectF candidateMapRect(candidateTopLeft, candidateBottomRight);
+                    const bool candidateRectValid =
+                        std::isfinite(candidateMapRect.left()) &&
+                        std::isfinite(candidateMapRect.top()) &&
+                        std::isfinite(candidateMapRect.width()) &&
+                        std::isfinite(candidateMapRect.height()) &&
+                        candidateMapRect.width() > 0.0 &&
+                        candidateMapRect.height() > 0.0;
+                    if (!candidateRectValid) {
+                        worldZoomAttempts.append(QJsonObject{
+                            {QStringLiteral("level"), candidate.level},
+                            {QStringLiteral("bits"), candidate.bits},
+                            {QStringLiteral("invalid_map_rect"), true}
+                        });
+                        continue;
+                    }
                     QImage probe(tileSize, tileSize, QImage::Format_ARGB32_Premultiplied);
                     probe.fill(Qt::transparent);
                     QPainter probePainter(&probe);
                     probePainter.setRenderHint(QPainter::Antialiasing);
                     probePainter.setRenderHint(QPainter::TextAntialiasing);
-                    entry.map->setZoom(candidate.bits);
                     IMG::VectorTile::resetDiagnostics();
                     probePainter.save();
-                    probePainter.translate(-mapRect.left(), -mapRect.top());
-                    entry.map->draw(&probePainter, mapRect, Map::Block);
+                    probePainter.translate(-candidateMapRect.left(), -candidateMapRect.top());
+                    entry.map->draw(&probePainter, candidateMapRect, Map::Block);
                     probePainter.restore();
                     probePainter.end();
                     const qint64 subdivisions = IMG::VectorTile::diagnosticSubdivisions();
@@ -273,10 +296,15 @@ public:
                         bestSubdivisionCount = static_cast<int>(subdivisions);
                         effectiveImgZoom = candidate.bits;
                         effectiveZoomLevel = candidate.level;
+                        effectiveMapRect = candidateMapRect;
                     }
                     if (subdivisions > 0) break;
                 }
                 entry.map->setZoom(effectiveImgZoom);
+                // Keep the transform and rectangle in sync for the real draw.
+                const QPointF effectiveTopLeft = entry.map->ll2xy(Coordinates(lonLeft, latTop));
+                const QPointF effectiveBottomRight = entry.map->ll2xy(Coordinates(lonRight, latBottom));
+                effectiveMapRect = QRectF(effectiveTopLeft, effectiveBottomRight);
                 zoomSelections.append(QJsonObject{
                     {QStringLiteral("name"), entry.map->name()},
                     {QStringLiteral("img_zoom"), imgZoom},
@@ -292,8 +320,8 @@ public:
             QElapsedTimer drawTimer;
             drawTimer.start();
             IMG::VectorTile::resetDiagnostics();
-            painter.save(); painter.translate(-mapRect.left(), -mapRect.top());
-            entry.map->draw(&painter, mapRect, Map::Block); painter.restore(); ++coveringMapCount;
+            painter.save(); painter.translate(-effectiveMapRect.left(), -effectiveMapRect.top());
+            entry.map->draw(&painter, effectiveMapRect, Map::Block); painter.restore(); ++coveringMapCount;
             diagnostic.insert(QStringLiteral("drawn"), true);
             diagnostic.insert(QStringLiteral("draw_ms"), static_cast<qint64>(drawTimer.elapsed()));
             diagnostic.insert(QStringLiteral("subdivisions_found"), static_cast<qint64>(IMG::VectorTile::diagnosticSubdivisions()));
