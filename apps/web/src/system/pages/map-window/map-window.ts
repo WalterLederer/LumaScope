@@ -160,7 +160,7 @@ export class MapWindow implements OnInit, OnDestroy {
       sourceId: detail.sourceId!, id: detail.id!, categoryId: detail.categoryId,
       name: detail.name, latitude: detail.latitude!, longitude: detail.longitude!
     }).then(() => {
-      if (this.showExcludedPois()) void this.loadExcludedPois();
+      void this.loadExcludedPois();
       if (this.offlineRenderer) this.applyGeoNamesPoiSettings(this.offlineRenderer);
     }).catch(error => {
       console.error('[POI] Could not exclude imported POI:', error);
