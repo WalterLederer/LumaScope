@@ -1,10 +1,11 @@
 import { app, dialog, type IpcMainInvokeEvent } from 'electron';
+import { Worker } from 'node:worker_threads';
 import { existsSync, readFileSync, readdirSync, realpathSync, statSync } from 'node:fs';
 import { basename, dirname, extname, join, resolve } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { IpcHandler } from '../app/decorators/ipc-handler';
 import { getOfflineFileEntries, readAppSettings, updateAppSettingsSection } from '../settings/app-settings';
-import { addCustomGeoNamesPoi as insertCustomGeoNamesPoi, getCustomGeoNamesPois as readCustomGeoNamesPois, getGeoNamesFeatureCode, getGeoNamesFeatureCodes, getGeoNamesPoiDatabasePath, getGeoNamesPoiSources as readGeoNamesPoiSources, prepareGeoNamesPoiDatabase, queryGeoNamesPois, removeCustomGeoNamesPoi as deleteCustomGeoNamesPoi, removeImportableGeoNamesPoiData, setGeoNamesPoiSourceEnabled, type CustomGeoNamesPoiInput, type GeoNamesFeatureCode, type GeoNamesPoi, type GeoNamesPoiImportProgress } from './geonames-poi-database';
+import { addCustomGeoNamesPoi as insertCustomGeoNamesPoi, getCustomGeoNamesPois as readCustomGeoNamesPois, getGeoNamesFeatureCode, getGeoNamesFeatureCodes, getGeoNamesPoiDatabasePath, getGeoNamesPoiSources as readGeoNamesPoiSources, prepareGeoNamesPoiDatabase, queryGeoNamesPois, removeCustomGeoNamesPoi as deleteCustomGeoNamesPoi, setGeoNamesPoiSourceEnabled, type CustomGeoNamesPoiInput, type GeoNamesFeatureCode, type GeoNamesPoi, type GeoNamesPoiImportProgress } from './geonames-poi-database';
 import { getPocketNavigationCategories, importPocketNavigationPois, queryPocketNavigationPois, type PocketNavigationImportProgress } from './pocketnavigation-poi-database';
 export interface OfflineMapStatus { obfMetadataAvailable?:boolean; obfSectionCount?:number; obfSections?:Array<{name:string;minZoom:number;maxZoom:number}>; obfIsBasemap?:boolean; obfMetadataError?:string; type?:'mbtiles'|'obf'|'mapsforge'|'garmin-img'; updateMatched?:boolean; id:string; available:boolean; enabled:boolean; filePath:string; fileName:string; fileSize:number; lastModified:number; name:string; format:string; minZoom:number; maxZoom:number; bounds:string|null; error:string|null; schema?:'shortbread'|'openmaptiles'; vectorLayers?:string[]; updateAvailable?:boolean|null; updateChecked?:boolean; updateDate?:string|null; updateSource?:string|null; }
 export interface OfflineMapCatalogueFile { fileName:string; fileType:'obf'|'mbtiles'|'mapsforge'; dateMs:number|null; source:string; url:string; matched:boolean; }
@@ -267,7 +268,29 @@ export class OfflineMapManager {
  };
  @IpcHandler({name:'OfflineMap.removeImportablePoiData'})
  readonly removeImportablePoiData=async():Promise<void>=>{
-  removeImportableGeoNamesPoiData(getGeoNamesPoiDatabasePath(app.getPath('userData')));
+  const workerPath=join(__dirname,'poi-database-removal-worker.js');
+  const databasePath=getGeoNamesPoiDatabasePath(app.getPath('userData'));
+  await new Promise<void>((resolveWorker,rejectWorker)=>{
+   const worker=new Worker(workerPath,{
+    workerData:{databasePath},
+    execArgv:workerPath.endsWith('.ts')?['--require','ts-node/register']:undefined
+   });
+   let settled=false;
+   const finish=(error?:Error):void=>{
+    if(settled)return;
+    settled=true;
+    if(error)rejectWorker(error);else resolveWorker();
+   };
+   worker.once('message',(response:{success:boolean;error?:string})=>{
+    if(response?.success)finish();
+    else finish(new Error(response?.error||'POI removal worker failed.'));
+   });
+   worker.once('error',error=>finish(error));
+   worker.once('exit',code=>{
+    if(code!==0)finish(new Error('POI removal worker exited unexpectedly (code '+code+').'));
+    else if(!settled)finish(new Error('POI removal worker exited without a result.'));
+   });
+  });
  };
  @IpcHandler({name:'OfflineMap.setGeoNamesPoiSourceEnabled'})
  readonly setGeoNamesPoiSourceEnabled=async(_event:IpcMainInvokeEvent,sourceId:string,enabled:boolean):Promise<void>=>{
