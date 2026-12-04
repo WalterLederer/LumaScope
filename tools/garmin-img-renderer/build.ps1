@@ -61,6 +61,33 @@ function Write-NormalizedSource {
     [IO.File]::WriteAllText($Path, $Content, [Text.UTF8Encoding]::new($false))
 }
 
+# GPXSee's TRE subdivision cache must use the TRE level's array index.
+# Garmin Worldmap files can contain two distinct levels with the same
+# numeric level id (for example L0/B11 and L0/B17). Caching by level id
+# aliases those subdivision trees and can return geographically wrong
+# or empty results at overview zooms.
+$treSource = Join-Path $gpxseeRoot "src\map\IMG\trefile.cpp"
+$treSourceContent = Read-NormalizedSource $treSource
+$treCacheIndexApplied =
+    $treSourceContent.Contains("_subdivs.insert(idx, tree);") -and
+    $treSourceContent.Contains("_subdivs.contains(idx)") -and
+    $treSourceContent.Contains("_subdivs.value(idx)")
+if ($treCacheIndexApplied) {
+    Write-Host "GPXSee TRE subdivision cache already uses unique level indexes."
+} elseif (
+    $treSourceContent.Contains("_subdivs.insert(idx, tree);") -or
+    $treSourceContent.Contains("_subdivs.contains(idx)") -or
+    $treSourceContent.Contains("_subdivs.value(idx)")
+) {
+    throw "GPXSee TRE subdivision cache patch is only partially applied. Reset vendor/gpxsee and rerun the build."
+} else {
+    $treSourceContent = Replace-SourceAnchor $treSourceContent "_subdivs.insert(level.level, tree);" "_subdivs.insert(idx, tree);"
+    $treSourceContent = Replace-SourceAnchor $treSourceContent "_subdivs.contains(_levels.at(idx).level)" "_subdivs.contains(idx)"
+    $treSourceContent = Replace-SourceAnchor $treSourceContent "_subdivs.value(_levels.at(idx).level)" "_subdivs.value(idx)"
+    Write-NormalizedSource $treSource $treSourceContent
+    Write-Host "Patched GPXSee TRE subdivision cache to use unique level indexes."
+}
+
 $lf = [string][char]10
 $tab = [string][char]9
 $vectorSource = Join-Path $gpxseeRoot "src\map\IMG\vectortile_img.cpp"
