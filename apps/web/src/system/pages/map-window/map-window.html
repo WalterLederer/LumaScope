@@ -672,11 +672,12 @@
     <div class="custom-poi-toolbar">
       <span class="offline-map-status">User-defined POIs · right-click the map to add a POI</span>
       <span class="table-header-row-count lumascope-table-row-number" [attr.aria-label]="customMapPois().length + ' custom POIs'">{{ customMapPois().length }}</span>
+      <button type="button" class="offline-map-add-button" (click)="toggleExcludedPois()">{{ showExcludedPois() ? 'Hide disabled POIs' : 'Show disabled POIs' }} ({{ excludedPois().length }})</button>
     </div>
     <div class="custom-poi-list" role="table" aria-label="User-defined POIs">
       <div class="custom-poi-column-header lumascope-table-column-header" role="row" [class.actions-left]="customPoiActionsColumnPosition() === 'left'">
         <span class="lumascope-table-column-header-cell custom-poi-header-actions">
-          <button type="button" class="file-row-menu-trigger custom-poi-header-trigger" (click)="toggleCustomPoiHeaderActionMenu($event)"
+          <button type="button" class="file-row-menu-trigger custom-poi-header-trigger lumascope-table-icon-button" (click)="toggleCustomPoiHeaderActionMenu($event)"
                   [attr.aria-expanded]="customPoiHeaderActionMenuOpen()" aria-haspopup="menu"
                   aria-label="POI table options" title="POI table options">☰</button>
         </span>
@@ -713,6 +714,23 @@
           <div class="routing-empty-message">No user-defined POIs. Right-click the map to add one or use Import… to load a KML file.</div>
         }
       </div>
+      @if (showExcludedPois()) {
+        <section class="custom-poi-disabled-list" aria-label="Disabled imported POIs">
+          <div class="offline-map-status">Hidden imported POIs · removing an entry restores it on the map</div>
+          @if (excludedPois().length === 0) {
+            <div class="routing-empty-message">No disabled POIs.</div>
+          } @else {
+            @for (poi of excludedPois(); track poi.key || (poi.sourceId + ':' + poi.id + ':' + poi.name)) {
+              <div class="custom-poi-row">
+                <span class="custom-poi-name"><strong>{{ poi.name }}</strong><small>{{ poi.sourceId === 'geonames' ? 'GeoNames' : 'Pocketnavigation' }} · {{ poi.categoryId || ('ID ' + poi.id) }}</small></span>
+                <span class="custom-poi-coordinates">{{ poi.latitude || poi.longitude ? formatGpsCoordinates(poi.latitude, poi.longitude) : 'Coordinates unavailable (legacy entry)' }}</span>
+                <span class="custom-poi-row-actions"><button type="button" class="lumascope-table-icon-button" (click)="removeExcludedPoi(poi)" title="Restore this POI" aria-label="Restore this POI">↶</button></span>
+              </div>
+            }
+          }
+          @if (excludedPoiStatus()) { <div class="offline-map-status" role="status">{{ excludedPoiStatus() }}</div> }
+        </section>
+      }
       @if (customPoiHeaderActionMenuOpen()) {
         <div class="gpx-row-action-menu gpx-row-action-menu-floating custom-poi-header-action-menu" role="menu"
              [style.top.px]="customPoiHeaderActionMenuPosition().top" [style.left.px]="customPoiHeaderActionMenuPosition().left"
@@ -1338,6 +1356,8 @@
       <div class="mbtiles-selection offline-map-toolbar resource-package-scan-toolbar">
         <button type="button" class="offline-map-add-button resource-package-open-button" (click)="scanResourcePackage()" [disabled]="resourcePackageScanBusy() || offlineFilesCheckBusy()">{{ resourcePackageScanBusy() ? 'Opening package…' : 'Open resource package…' }}</button>
         <button type="button" class="offline-map-add-button" (click)="removeImportablePoiData()" [disabled]="resourcePackageScanBusy() || offlineFilesCheckBusy()">Remove POIs</button>
+        <button type="button" class="offline-map-add-button" (click)="exportExcludedPois()" [disabled]="resourcePackageScanBusy() || offlineFilesCheckBusy()">Export excluded POIs…</button>
+        <button type="button" class="offline-map-add-button" (click)="importExcludedPois()" [disabled]="resourcePackageScanBusy() || offlineFilesCheckBusy()">Import excluded POIs…</button>
         <span class="offline-map-status" role="status">{{ resourcePackageScanStatus() || 'Open the extracted resource package to discover offline maps and resources.' }}</span>
       </div>
       @if (geoNamesImportProgress(); as progress) {
