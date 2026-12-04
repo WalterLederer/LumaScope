@@ -528,6 +528,9 @@ export interface DesktopOfflineMap {
  readonly getGeoNamesFeatureCodes:()=>Promise<GeoNamesFeatureCode[]>;
  readonly getGeoNamesFeatureCode:(featureClass:string,featureCode:string)=>Promise<GeoNamesFeatureCode|null>;
  readonly getGeoNamesPoiSources:()=>Promise<ResourcePackageEntry[]>;
+ readonly getCustomGeoNamesPois:()=>Promise<GeoNamesPoi[]>;
+ readonly addCustomGeoNamesPoi:(input:{name:string;latitude:number;longitude:number;featureClass:string;featureCode:string})=>Promise<GeoNamesPoi>;
+ readonly removeCustomGeoNamesPoi:(id:number)=>Promise<void>;
  readonly getGeoNamesPois:(bounds:[number,number,number,number],limit?:number)=>Promise<GeoNamesPoi[]>;
  readonly setGeoNamesPoiSourceEnabled:(sourceId:string,enabled:boolean)=>Promise<void>;
  readonly getMaps:()=>Promise<OfflineMapStatus[]>;
