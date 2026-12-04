@@ -1,0 +1,281 @@
+import { createReadStream, existsSync, readdirSync, statSync } from 'node:fs';
+import { basename, extname, join, relative, resolve } from 'node:path';
+import { createInterface } from 'node:readline';
+import { DatabaseSync } from 'node:sqlite';
+
+export interface PocketNavigationPoi {
+  sourceId: 'pocketnavigation';
+  id: number;
+  name: string;
+  asciiName: string;
+  latitude: number;
+  longitude: number;
+  featureClass: 'P';
+  featureCode: string;
+  countryCode: string;
+  admin1Code: string;
+  admin2Code: string;
+  population: number;
+  elevation: number;
+  timezone: string;
+  modificationDate: string;
+  categoryId: string;
+  iconPath: string;
+}
+
+export interface PocketNavigationCategory {
+  categoryId: string;
+  categoryName: string;
+  iconPath: string;
+  poiCount: number;
+}
+
+export interface PocketNavigationImportResult {
+  categoryCount: number;
+  importedPois: number;
+  unchangedCategories: number;
+  errors: string[];
+}
+
+const normalizeCategoryId = (name: string): string => {
+  const slug = name.normalize('NFKD').replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 80);
+  return 'pn-' + (slug || 'category');
+};
+
+const parseCsvRow = (line: string): string[] => {
+  const fields: string[] = [];
+  let value = '';
+  let quoted = false;
+  for (let index = 0; index < line.length; index++) {
+    const character = line[index];
+    if (character === '"') {
+      if (quoted && line[index + 1] === '"') {
+        value += '"';
+        index++;
+      } else {
+        quoted = !quoted;
+      }
+    } else if (character === ',' && !quoted) {
+      fields.push(value);
+      value = '';
+    } else {
+      value += character;
+    }
+  }
+  fields.push(value);
+  return fields;
+};
+
+const ensureSchema = (databasePath: string): void => {
+  const db = new DatabaseSync(databasePath);
+  try {
+    db.exec(`
+      CREATE TABLE IF NOT EXISTS pocketnavigation_categories (
+        category_id TEXT PRIMARY KEY,
+        category_name TEXT NOT NULL,
+        source_directory TEXT NOT NULL,
+        icon_path TEXT NOT NULL,
+        csv_path TEXT NOT NULL,
+        csv_modified REAL NOT NULL,
+        csv_size INTEGER NOT NULL,
+        poi_count INTEGER NOT NULL DEFAULT 0
+      );
+      CREATE TABLE IF NOT EXISTS pocketnavigation_pois (
+        poi_id INTEGER PRIMARY KEY AUTOINCREMENT,
+        category_id TEXT NOT NULL REFERENCES pocketnavigation_categories(category_id),
+        name TEXT NOT NULL,
+        latitude REAL NOT NULL,
+        longitude REAL NOT NULL
+      );
+      CREATE INDEX IF NOT EXISTS pocketnavigation_pois_category_idx
+        ON pocketnavigation_pois(category_id);
+      CREATE VIRTUAL TABLE IF NOT EXISTS pocketnavigation_poi_rtree
+        USING rtree(id, min_longitude, max_longitude, min_latitude, max_latitude);
+      INSERT OR IGNORE INTO poi_sources (source_id, source_name, enabled)
+        VALUES ('pocketnavigation', 'Pocketnavigation', 1);
+    `);
+  } finally {
+    db.close();
+  }
+};
+
+export const importPocketNavigationPois = async (
+  databasePath: string,
+  directoryPath: string
+): Promise<PocketNavigationImportResult> => {
+  if (!existsSync(databasePath)) throw new Error('The POI database has not been prepared.');
+  const directory = resolve(directoryPath);
+  if (!existsSync(directory) || !statSync(directory).isDirectory()) {
+    throw new Error('Pocketnavigation POI directory not found: ' + directory);
+  }
+  ensureSchema(databasePath);
+  const files = readdirSync(directory, { withFileTypes: true }).filter(entry => entry.isFile());
+  const bmpByStem = new Map<string, string>();
+  for (const entry of files) {
+    if (extname(entry.name).toLowerCase() === '.bmp') {
+      bmpByStem.set(basename(entry.name, extname(entry.name)).toLocaleLowerCase(), entry.name);
+    }
+  }
+  const csvFiles = files.filter(entry => extname(entry.name).toLowerCase() === '.csv')
+    .sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: 'base' }));
+  const result: PocketNavigationImportResult = {
+    categoryCount: 0, importedPois: 0, unchangedCategories: 0, errors: []
+  };
+  const db = new DatabaseSync(databasePath);
+  try {
+    db.exec('PRAGMA busy_timeout = 10000;');
+    const readCategory = db.prepare(`
+      SELECT csv_path AS csvPath, csv_modified AS csvModified, csv_size AS csvSize,
+             icon_path AS iconPath, poi_count AS poiCount
+      FROM pocketnavigation_categories WHERE category_id = ?
+    `);
+    const upsertCategory = db.prepare(`
+      INSERT INTO pocketnavigation_categories
+        (category_id, category_name, source_directory, icon_path, csv_path, csv_modified, csv_size, poi_count)
+      VALUES (?, ?, ?, ?, ?, ?, ?, 0)
+      ON CONFLICT(category_id) DO UPDATE SET
+        category_name = excluded.category_name,
+        source_directory = excluded.source_directory,
+        icon_path = excluded.icon_path,
+        csv_path = excluded.csv_path,
+        csv_modified = excluded.csv_modified,
+        csv_size = excluded.csv_size
+    `);
+    const deletePois = db.prepare('DELETE FROM pocketnavigation_pois WHERE category_id = ?');
+    const deleteSpatial = db.prepare(`
+      DELETE FROM pocketnavigation_poi_rtree
+      WHERE id IN (SELECT poi_id FROM pocketnavigation_pois WHERE category_id = ?)
+    `);
+    const insertPoi = db.prepare('INSERT INTO pocketnavigation_pois (category_id, name, latitude, longitude) VALUES (?, ?, ?, ?)');
+    const insertSpatial = db.prepare(`
+      INSERT INTO pocketnavigation_poi_rtree (id, min_longitude, max_longitude, min_latitude, max_latitude)
+      VALUES (?, ?, ?, ?, ?)
+    `);
+    const updateCount = db.prepare('UPDATE pocketnavigation_categories SET poi_count = ? WHERE category_id = ?');
+
+    for (const entry of csvFiles) {
+      const categoryName = basename(entry.name, extname(entry.name));
+      const categoryId = normalizeCategoryId(categoryName);
+      const csvPath = join(directory, entry.name);
+      const csvStats = statSync(csvPath);
+      const bmpName = bmpByStem.get(categoryName.toLocaleLowerCase());
+      if (!bmpName) {
+        result.errors.push(categoryName + ': matching BMP icon not found.');
+        continue;
+      }
+      const iconPath = relative(directory, join(directory, bmpName)).split(/[\\/]/).join('/');
+      const previous = readCategory.get(categoryId) as {
+        csvPath: string; csvModified: number; csvSize: number; iconPath: string; poiCount: number;
+      } | undefined;
+      if (previous && previous.csvPath === csvPath && previous.csvModified === csvStats.mtimeMs
+        && previous.csvSize === csvStats.size && previous.iconPath === iconPath) {
+        result.categoryCount++;
+        result.unchangedCategories++;
+        result.importedPois += Number(previous.poiCount ?? 0);
+        continue;
+      }
+
+      db.exec('BEGIN IMMEDIATE;');
+      let imported = 0;
+      try {
+        deleteSpatial.run(categoryId);
+        deletePois.run(categoryId);
+        upsertCategory.run(categoryId, categoryName, directory, iconPath, csvPath, csvStats.mtimeMs, csvStats.size);
+        const input = createInterface({ input: createReadStream(csvPath, { encoding: 'utf8' }), crlfDelay: Infinity });
+        for await (const rawLine of input) {
+          const line = rawLine.replace(/^\uFEFF/, '').trim();
+          if (!line) continue;
+          const fields = parseCsvRow(line);
+          if (fields.length !== 3) continue;
+          const longitude = Number(fields[0].trim());
+          const latitude = Number(fields[1].trim());
+          const name = fields[2].trim();
+          if (!name || !Number.isFinite(longitude) || longitude < -180 || longitude > 180
+            || !Number.isFinite(latitude) || latitude < -90 || latitude > 90) continue;
+          const inserted = insertPoi.run(categoryId, name, latitude, longitude);
+          insertSpatial.run(Number(inserted.lastInsertRowid), longitude, longitude, latitude, latitude);
+          imported++;
+        }
+        updateCount.run(imported, categoryId);
+        db.exec('COMMIT;');
+      } catch (error) {
+        try { db.exec('ROLLBACK;'); } catch { /* Preserve the original import error. */ }
+        throw error;
+      }
+      result.categoryCount++;
+      result.importedPois += imported;
+    }
+  } finally {
+    db.close();
+  }
+  return result;
+};
+
+export const queryPocketNavigationPois = (
+  databasePath: string,
+  bounds: [number, number, number, number],
+  limit = 3000
+): PocketNavigationPoi[] => {
+  if (!existsSync(databasePath)) return [];
+  const [west, south, east, north] = bounds;
+  if (![west, south, east, north].every(Number.isFinite) || south > north || west > east) return [];
+  const db = new DatabaseSync(databasePath, { readOnly: true });
+  try {
+    const rows = db.prepare(`
+      SELECT p.poi_id AS id, p.name, p.latitude, p.longitude,
+             c.category_id AS categoryId, c.icon_path AS iconPath
+      FROM pocketnavigation_poi_rtree r
+      JOIN pocketnavigation_pois p ON p.poi_id = r.id
+      JOIN pocketnavigation_categories c ON c.category_id = p.category_id
+      JOIN poi_sources s ON s.source_id = 'pocketnavigation' AND s.enabled = 1
+      WHERE r.max_longitude >= ? AND r.min_longitude <= ?
+        AND r.max_latitude >= ? AND r.min_latitude <= ?
+      ORDER BY p.poi_id
+      LIMIT ?
+    `).all(west, east, south, north, Math.max(1, Math.min(10000, Math.round(limit))));
+    return rows.map(row => ({
+      sourceId: 'pocketnavigation' as const,
+      id: Number(row['id']),
+      name: String(row['name'] ?? ''),
+      asciiName: String(row['name'] ?? ''),
+      latitude: Number(row['latitude']),
+      longitude: Number(row['longitude']),
+      featureClass: 'P' as const,
+      featureCode: String(row['categoryId'] ?? ''),
+      countryCode: '',
+      admin1Code: '',
+      admin2Code: '',
+      population: 0,
+      elevation: 0,
+      timezone: '',
+      modificationDate: '',
+      categoryId: String(row['categoryId'] ?? ''),
+      iconPath: String(row['iconPath'] ?? '')
+    }));
+  } finally {
+    db.close();
+  }
+};
+
+export const getPocketNavigationCategories = (databasePath: string): PocketNavigationCategory[] => {
+  if (!existsSync(databasePath)) return [];
+  const db = new DatabaseSync(databasePath, { readOnly: true });
+  try {
+    const tables = new Set(db.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all()
+      .map(row => String(row['name'] ?? '')));
+    if (!tables.has('pocketnavigation_categories')) return [];
+    return db.prepare(`
+      SELECT category_id AS categoryId, category_name AS categoryName,
+             icon_path AS iconPath, poi_count AS poiCount
+      FROM pocketnavigation_categories ORDER BY category_name COLLATE NOCASE
+    `).all().map(row => ({
+      categoryId: String(row['categoryId'] ?? ''),
+      categoryName: String(row['categoryName'] ?? ''),
+      iconPath: String(row['iconPath'] ?? ''),
+      poiCount: Number(row['poiCount'] ?? 0)
+    }));
+  } finally {
+    db.close();
+  }
+};
