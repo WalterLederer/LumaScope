@@ -1038,6 +1038,8 @@ export class MapWindow implements OnInit, OnDestroy {
   protected readonly gpxTrackSettingsFavoriteSelection = signal('');
   protected readonly gpxTrackSettingsDraft = signal<GpxTrackSettingsDraft>({ colorMode: 'fixed', color: '#3388ff', speedPalette: 'spectrum', customColor1: '#2878ff', customColor2: '#18c99a', customColor3: '#f04444', speedMinKmh: 0, speedMaxKmh: 120, elevationMinM: 0, elevationMaxM: 3000, lineStyle: 'solid', lineWidth: 3, showDirection: false, directionIntervalPx: 120, directionArrowSizePx: 16, directionArrowOutlineWidthPx: 2, trackShadowStrength: 0, arrowShadowStrength: 0, trackOutlineStrength: 0, directionStyle: 'classic' });
   protected readonly routePointActionMenuOpen = signal<number | null>(null);
+  protected readonly selectedRoutePointIndex = signal<number | null>(null);
+  protected readonly selectRoutePoint = (index: number): void => this.selectedRoutePointIndex.set(index);
   protected readonly routePointActionMenuPosition = signal({ top: 8, left: 8 });
   protected readonly routePointActionsColumnPosition = signal<'left' | 'right'>('left');
   protected readonly routePointHeaderActionMenuOpen = signal(false);
@@ -1085,8 +1087,11 @@ export class MapWindow implements OnInit, OnDestroy {
     });
   };
   protected readonly offlineRowActionMenuOpen = signal<string | null>(null);
+  protected readonly selectedOfflineRowKey = signal<string | null>(null);
+  protected readonly selectOfflineRow = (key: string): void => this.selectedOfflineRowKey.set(key);
   protected readonly offlineRowActionMenuPosition = signal({ top: 8, left: 8 });
   protected readonly toggleOfflineRowActionMenu = (path: string, event: MouseEvent): void => {
+    this.selectedOfflineRowKey.set(path);
     if (this.offlineRowActionMenuOpen() === path) { this.offlineRowActionMenuOpen.set(null); return; }
     const pointer = { x: event.clientX, y: event.clientY };
     this.offlineRowActionMenuOpen.set(path);
@@ -1405,6 +1410,7 @@ export class MapWindow implements OnInit, OnDestroy {
     }
   };
   protected readonly toggleGpxRowActionMenu = (track: GpxTrackFile, event: MouseEvent): void => {
+    this.selectedGpxTrackPath.set(track.path);
     if (this.gpxRowActionMenuOpen() === track.path) { this.gpxRowActionMenuOpen.set(null); this.gpxRowActionTrack.set(null); return; }
     this.gpxRowActionMenuOpen.set(track.path);
     this.gpxRowActionTrack.set(track);
@@ -1448,6 +1454,7 @@ export class MapWindow implements OnInit, OnDestroy {
     }
   };
   protected readonly toggleRoutePointActionMenu = (index: number, event: MouseEvent): void => {
+    this.selectedRoutePointIndex.set(index);
     if (this.routePointActionMenuOpen() === index) { this.routePointActionMenuOpen.set(null); return; }
     this.routePointActionMenuOpen.set(index);
     this.routePointActionMenuPosition.set(this.getRowActionMenuPosition(event, 190, 112));
@@ -1611,6 +1618,8 @@ export class MapWindow implements OnInit, OnDestroy {
   protected readonly gpxProgress = signal<{ active: boolean; percent: number; label: string }>({ active: false, percent: 0, label: '' });
   protected readonly gpxError = signal('');
   protected readonly gpxHoveredTrackPath = signal<string | null>(null);
+  protected readonly selectedGpxTrackPath = signal<string | null>(null);
+  protected readonly selectGpxTrack = (path: string): void => this.selectedGpxTrackPath.set(path);
   protected readonly gpxHoverInfo = signal('');
   protected readonly timeSliderActive = signal(this.readSetting('timeSliderActive', 'false') === 'true');
   protected readonly timeSliderAnimationSectionOpen = signal(this.readSetting('timeSliderAnimationSectionOpen', 'false') === 'true');
