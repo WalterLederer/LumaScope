@@ -931,6 +931,7 @@ export class MapWindow implements OnInit, OnDestroy {
   protected readonly mapsforgeThemeError = signal('');
   protected readonly resourcePackageScanBusy = signal(false);
   protected readonly geoNamesImportProgress = signal<GeoNamesPoiImportProgress | null>(null);
+  protected readonly pocketNavigationImportProgress = signal<import('internal-api').PocketNavigationImportProgress | null>(null);
   protected readonly offlineFilesCheckBusy = signal(false);
   protected readonly offlineFilesChecked = signal(false);
   protected readonly offlineFilesCheckStatus = signal('');
@@ -5480,6 +5481,8 @@ export class MapWindow implements OnInit, OnDestroy {
     this.resourcePackageScanBusy.set(true);
     this.geoNamesImportProgress.set(null);
     let stopGeoNamesProgress: (() => void) | null = null;
+    let stopPocketNavigationProgress: (() => void) | null = null;
+    this.pocketNavigationImportProgress.set(null);
     this.offlineFilesChecked.set(false);
     this.offlineFilesCheckStatus.set('');
     this.resourcePackageScanError.set('');
@@ -5501,6 +5504,10 @@ export class MapWindow implements OnInit, OnDestroy {
           phaseText + ' · ' + progress.percent + '% · ' + progress.importedPois.toLocaleString() + ' POIs'
           + (progress.error ? ' · ' + progress.error : '')
         );
+      });
+      stopPocketNavigationProgress = this.desktop.OfflineMap.onPocketNavigationImportProgress(progress => {
+        this.pocketNavigationImportProgress.set(progress);
+        this.resourcePackageScanStatus.set('Importing Pocketnavigation · ' + progress.processedFiles.toLocaleString() + ' / ' + progress.totalFiles.toLocaleString() + ' CSV files · ' + progress.percent + '% · ' + progress.importedPois.toLocaleString() + ' POIs' + (progress.currentFile ? ' · ' + progress.currentFile : ''));
       });
       const scan = await this.desktop.OfflineMap.scanResourcePackage(folder.data);
       this.resourcePackageEntries.set(scan.resourceEntries ?? []);
@@ -5694,6 +5701,7 @@ export class MapWindow implements OnInit, OnDestroy {
       this.recordMapError('Resource package scan', message);
     } finally {
       stopGeoNamesProgress?.();
+      stopPocketNavigationProgress?.();
       this.resourcePackageScanBusy.set(false);
     }
   };
