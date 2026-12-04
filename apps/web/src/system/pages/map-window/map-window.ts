@@ -2275,9 +2275,9 @@ export class MapWindow implements OnInit, OnDestroy {
       this.saveSetting('timeSliderSymbolSettings', JSON.stringify(restoredSymbolSettings));
       if (!saved) return;
       const legacyCustomPois = Array.isArray(saved['customPois']) ? saved['customPois'] : [];
-      if (legacyCustomPois.length > 0 && this.customMapPois().length === 0) {
+      if (legacyCustomPois.length > 0) {
         try {
-          const migrated: CustomMapPoi[] = [];
+          const migrated = [...this.customMapPois()];
           for (const entry of legacyCustomPois) {
             if (!entry || typeof entry !== 'object') continue;
             const poi = entry as Record<string, unknown>;
@@ -2288,6 +2288,8 @@ export class MapWindow implements OnInit, OnDestroy {
             if (!name || !/^[A-Z]$/.test(featureClass) || !/^[A-Z0-9]{1,10}$/.test(featureCode)
               || !Number.isFinite(latitude) || latitude < -90 || latitude > 90
               || !Number.isFinite(longitude) || longitude < -180 || longitude > 180) continue;
+            if (migrated.some(item => item.name === name && item.featureClass === featureClass
+              && item.featureCode === featureCode && item.latitude === latitude && item.longitude === longitude)) continue;
             const stored = await this.desktop!.OfflineMap.addCustomGeoNamesPoi({ name, featureClass, featureCode, latitude, longitude });
             migrated.push({
               id: stored.id, name: stored.name, featureClass: stored.featureClass, featureCode: stored.featureCode,
@@ -2295,17 +2297,12 @@ export class MapWindow implements OnInit, OnDestroy {
               latitude: stored.latitude, longitude: stored.longitude
             });
           }
-          if (migrated.length) {
-            this.customMapPois.set(migrated);
-            this.updateCustomPoiMap();
-          }
+          this.customMapPois.set(migrated);
+          this.updateCustomPoiMap();
           await this.desktop!.ProcessManager.setAppSettingsSection('mapWindow', { customPois: null });
         } catch (error) {
           console.warn('[POI] Could not migrate legacy custom POIs from app config:', error);
         }
-      } else if (legacyCustomPois.length > 0) {
-        await this.desktop!.ProcessManager.setAppSettingsSection('mapWindow', { customPois: null }).catch(error =>
-          console.warn('[POI] Could not clear legacy custom POI config:', error));
       }
       const configuredOpacity = Number(saved['opacity']);
       if (Number.isFinite(configuredOpacity) && configuredOpacity >= 0 && configuredOpacity <= 100) {
