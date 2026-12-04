@@ -38,8 +38,13 @@ export interface PocketNavigationImportResult {
 
 const normalizeCategoryId = (name: string): string => {
   const slug = name.normalize('NFKD').replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 80);
-  return 'pn-' + (slug || 'category');
+    .toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 64);
+  let hash = 2166136261;
+  for (const character of name) {
+    hash ^= character.codePointAt(0) ?? 0;
+    hash = Math.imul(hash, 16777619);
+  }
+  return 'pn-' + (slug || 'category') + '-' + (hash >>> 0).toString(16);
 };
 
 const parseCsvRow = (line: string): string[] => {
@@ -78,6 +83,8 @@ const ensureSchema = (databasePath: string): void => {
         csv_path TEXT NOT NULL,
         csv_modified REAL NOT NULL,
         csv_size INTEGER NOT NULL,
+        icon_modified REAL NOT NULL DEFAULT 0,
+        icon_size INTEGER NOT NULL DEFAULT 0,
         poi_count INTEGER NOT NULL DEFAULT 0
       );
       CREATE TABLE IF NOT EXISTS pocketnavigation_pois (
@@ -94,6 +101,10 @@ const ensureSchema = (databasePath: string): void => {
       INSERT OR IGNORE INTO poi_sources (source_id, source_name, enabled)
         VALUES ('pocketnavigation', 'Pocketnavigation', 1);
     `);
+    const columns = new Set(db.prepare('PRAGMA table_info(pocketnavigation_categories)').all()
+      .map(row => String(row['name'] ?? '')));
+    if (!columns.has('icon_modified')) db.exec('ALTER TABLE pocketnavigation_categories ADD COLUMN icon_modified REAL NOT NULL DEFAULT 0');
+    if (!columns.has('icon_size')) db.exec('ALTER TABLE pocketnavigation_categories ADD COLUMN icon_size INTEGER NOT NULL DEFAULT 0');
   } finally {
     db.close();
   }
@@ -126,20 +137,23 @@ export const importPocketNavigationPois = async (
     db.exec('PRAGMA busy_timeout = 10000;');
     const readCategory = db.prepare(`
       SELECT csv_path AS csvPath, csv_modified AS csvModified, csv_size AS csvSize,
-             icon_path AS iconPath, poi_count AS poiCount
+             icon_path AS iconPath, icon_modified AS iconModified, icon_size AS iconSize,
+             poi_count AS poiCount
       FROM pocketnavigation_categories WHERE category_id = ?
     `);
     const upsertCategory = db.prepare(`
       INSERT INTO pocketnavigation_categories
-        (category_id, category_name, source_directory, icon_path, csv_path, csv_modified, csv_size, poi_count)
-      VALUES (?, ?, ?, ?, ?, ?, ?, 0)
+        (category_id, category_name, source_directory, icon_path, csv_path, csv_modified, csv_size, icon_modified, icon_size, poi_count)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0)
       ON CONFLICT(category_id) DO UPDATE SET
         category_name = excluded.category_name,
         source_directory = excluded.source_directory,
         icon_path = excluded.icon_path,
         csv_path = excluded.csv_path,
         csv_modified = excluded.csv_modified,
-        csv_size = excluded.csv_size
+        csv_size = excluded.csv_size,
+        icon_modified = excluded.icon_modified,
+        icon_size = excluded.icon_size
     `);
     const deletePois = db.prepare('DELETE FROM pocketnavigation_pois WHERE category_id = ?');
     const deleteSpatial = db.prepare(`
@@ -163,12 +177,15 @@ export const importPocketNavigationPois = async (
         result.errors.push(categoryName + ': matching BMP icon not found.');
         continue;
       }
-      const iconPath = relative(directory, join(directory, bmpName)).split(/[\\/]/).join('/');
+      const bmpPath = join(directory, bmpName);
+      const bmpStats = statSync(bmpPath);
+      const iconPath = relative(directory, bmpPath).split(/[\\/]/).join('/');
       const previous = readCategory.get(categoryId) as {
-        csvPath: string; csvModified: number; csvSize: number; iconPath: string; poiCount: number;
+        csvPath: string; csvModified: number; csvSize: number; iconPath: string; iconModified: number; iconSize: number; poiCount: number;
       } | undefined;
       if (previous && previous.csvPath === csvPath && previous.csvModified === csvStats.mtimeMs
-        && previous.csvSize === csvStats.size && previous.iconPath === iconPath) {
+        && previous.csvSize === csvStats.size && previous.iconPath === iconPath
+        && previous.iconModified === bmpStats.mtimeMs && previous.iconSize === bmpStats.size) {
         result.categoryCount++;
         result.unchangedCategories++;
         result.importedPois += Number(previous.poiCount ?? 0);
@@ -180,7 +197,7 @@ export const importPocketNavigationPois = async (
       try {
         deleteSpatial.run(categoryId);
         deletePois.run(categoryId);
-        upsertCategory.run(categoryId, categoryName, directory, iconPath, csvPath, csvStats.mtimeMs, csvStats.size);
+        upsertCategory.run(categoryId, categoryName, directory, iconPath, csvPath, csvStats.mtimeMs, csvStats.size, bmpStats.mtimeMs, bmpStats.size);
         const input = createInterface({ input: createReadStream(csvPath, { encoding: 'utf8' }), crlfDelay: Infinity });
         for await (const rawLine of input) {
           const line = rawLine.replace(/^\uFEFF/, '').trim();
