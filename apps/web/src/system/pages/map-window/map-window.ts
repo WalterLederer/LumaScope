@@ -1111,6 +1111,8 @@ export class MapWindow implements OnInit, OnDestroy {
   };
   protected readonly offlineRowActionMenuOpen = signal<string | null>(null);
   protected readonly selectedOfflineRowKey = signal<string | null>(null);
+  protected readonly resourcePackageEntrySelectionKey = (entry: import('internal-api').ResourcePackageEntry): string =>
+    'resource:' + entry.type + '|' + entry.path + '|' + entry.fileName;
   protected readonly selectOfflineRow = (key: string): void => {
     this.selectedOfflineRowKey.set(key);
     if (this.offlineRowActionMenuOpen() !== key) this.offlineRowActionMenuOpen.set(null);
@@ -1922,6 +1924,26 @@ export class MapWindow implements OnInit, OnDestroy {
       event.preventDefault();
       this.saveGpxTrackSettings();
       return;
+    }
+    if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
+      const target = event.target;
+      if (target instanceof HTMLElement && target.closest('input, select, textarea, button, [contenteditable="true"], [role="dialog"]')) return;
+      const panel = document.querySelector<HTMLElement>('.settings-tab-panel:not([hidden])');
+      const selectedRow = panel?.querySelector<HTMLElement>('.routing-point-row.selected, tbody tr.selected');
+      if (selectedRow) {
+        const container = selectedRow.parentElement;
+        const rowSelector = selectedRow.matches('.routing-point-row') ? '.routing-point-row' : 'tr';
+        const rows = container ? Array.from(container.querySelectorAll<HTMLElement>(':scope > ' + rowSelector)) : [];
+        const currentIndex = rows.indexOf(selectedRow);
+        const nextRow = rows[currentIndex + (event.key === 'ArrowDown' ? 1 : -1)];
+        if (nextRow) {
+          event.preventDefault();
+          event.stopPropagation();
+          nextRow.click();
+          nextRow.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+          return;
+        }
+      }
     }
     if (event.key !== 'Escape') return;
     this.routePointActionMenuOpen.set(null);
