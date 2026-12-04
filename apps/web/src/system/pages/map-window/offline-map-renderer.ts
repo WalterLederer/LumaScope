@@ -1450,8 +1450,8 @@ export class OfflineMapRenderer {
   private readonly textLabels = new Map<string, { element: HTMLSpanElement; coordinates: [number, number] }>();
   private textLabelOpacity = 1;
   private photoMarkers: OfflinePhotoMarker[] = [];
-  private geoNamesPoiLoader: ((bounds: [number, number, number, number], limit: number) => Promise<Array<{ sourceId: string; id: number; name: string; asciiName: string; latitude: number; longitude: number; featureClass: string; featureCode: string; countryCode: string; admin1Code: string; admin2Code: string; population: number; elevation: number; timezone: string; modificationDate: string; categoryId?: string; iconPath?: string }>>) | null = null;
-  private customGeoNamesPois: Array<{ sourceId: string; id: number; name: string; asciiName: string; latitude: number; longitude: number; featureClass: string; featureCode: string; countryCode: string; admin1Code: string; admin2Code: string; population: number; elevation: number; timezone: string; modificationDate: string; categoryId?: string; iconPath?: string }> = [];
+  private geoNamesPoiLoader: ((bounds: [number, number, number, number], limit: number) => Promise<Array<{ sourceId: string; id: number; name: string; asciiName: string; latitude: number; longitude: number; featureClass: string; featureCode: string; countryCode: string; admin1Code: string; admin2Code: string; population: number; elevation: number; timezone: string; modificationDate: string; categoryId?: string }>>) | null = null;
+  private customGeoNamesPois: Array<{ sourceId: string; id: number; name: string; asciiName: string; latitude: number; longitude: number; featureClass: string; featureCode: string; countryCode: string; admin1Code: string; admin2Code: string; population: number; elevation: number; timezone: string; modificationDate: string; categoryId?: string }> = [];
   private geoNamesPoiOpacity = 1;
   private geoNamesPoiRequestId = 0;
   private geoNamesPoiPreviewElement: HTMLDivElement | null = null;
@@ -2971,7 +2971,7 @@ export class OfflineMapRenderer {
   }
 
   setGeoNamesPoiLoader(
-    loader: ((bounds: [number, number, number, number], limit: number) => Promise<Array<{ sourceId: string; id: number; name: string; asciiName: string; latitude: number; longitude: number; featureClass: string; featureCode: string; countryCode: string; admin1Code: string; admin2Code: string; population: number; elevation: number; timezone: string; modificationDate: string; categoryId?: string; iconPath?: string }>>) | null,
+    loader: ((bounds: [number, number, number, number], limit: number) => Promise<Array<{ sourceId: string; id: number; name: string; asciiName: string; latitude: number; longitude: number; featureClass: string; featureCode: string; countryCode: string; admin1Code: string; admin2Code: string; population: number; elevation: number; timezone: string; modificationDate: string; categoryId?: string }>>) | null,
     opacity: number
   ): void {
     this.geoNamesPoiLoader = loader;
