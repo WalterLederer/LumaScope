@@ -1451,6 +1451,7 @@ export class OfflineMapRenderer {
   private textLabelOpacity = 1;
   private photoMarkers: OfflinePhotoMarker[] = [];
   private geoNamesPoiLoader: ((bounds: [number, number, number, number], limit: number) => Promise<Array<{ sourceId: string; id: number; name: string; asciiName: string; latitude: number; longitude: number; featureClass: string; featureCode: string; countryCode: string; admin1Code: string; admin2Code: string; population: number; elevation: number; timezone: string; modificationDate: string }>>) | null = null;
+  private customGeoNamesPois: Array<{ sourceId: string; id: number; name: string; asciiName: string; latitude: number; longitude: number; featureClass: string; featureCode: string; countryCode: string; admin1Code: string; admin2Code: string; population: number; elevation: number; timezone: string; modificationDate: string }> = [];
   private geoNamesPoiOpacity = 1;
   private geoNamesPoiRequestId = 0;
   private geoNamesPoiPreviewElement: HTMLDivElement | null = null;
@@ -2935,6 +2936,27 @@ export class OfflineMapRenderer {
     this.refreshClusterLabels();
   }
 
+  setCustomGeoNamesPois(pois: Array<{ id: number; name: string; featureClass: string; featureCode: string; latitude: number; longitude: number }>): void {
+    this.customGeoNamesPois = pois.map(poi => ({
+      sourceId: 'custom',
+      id: poi.id,
+      name: poi.name,
+      asciiName: poi.name,
+      latitude: poi.latitude,
+      longitude: poi.longitude,
+      featureClass: poi.featureClass,
+      featureCode: poi.featureCode,
+      countryCode: '',
+      admin1Code: '',
+      admin2Code: '',
+      population: 0,
+      elevation: 0,
+      timezone: '',
+      modificationDate: ''
+    }));
+    if (this.geoNamesPoiLoader && this.geoNamesPoiOpacity > 0) void this.refreshGeoNamesPoisInViewport();
+  }
+
   setGeoNamesPoiLoader(
     loader: ((bounds: [number, number, number, number], limit: number) => Promise<Array<{ sourceId: string; id: number; name: string; asciiName: string; latitude: number; longitude: number; featureClass: string; featureCode: string; countryCode: string; admin1Code: string; admin2Code: string; population: number; elevation: number; timezone: string; modificationDate: string }>>) | null,
     opacity: number
@@ -3091,12 +3113,13 @@ export class OfflineMapRenderer {
       const limit = zoom < 5 ? 500 : zoom < 8 ? 1200 : 3000;
       const pois = await loader(viewport, limit);
       if (requestId !== this.geoNamesPoiRequestId || this.geoNamesPoiOpacity <= 0) return;
+      const displayPois = [...pois, ...this.customGeoNamesPois];
       // GeoNames can contain distinct records at exactly the same coordinates.
       // Keep those records individually selectable by spreading only their
       // display positions in screen space; the original coordinates remain
       // available in feature properties for details and navigation.
-      const coincidentGroups = new Map<string, typeof pois>();
-      for (const poi of pois) {
+      const coincidentGroups = new Map<string, typeof displayPois>();
+      for (const poi of displayPois) {
         const key = poi.longitude + ':' + poi.latitude;
         const group = coincidentGroups.get(key);
         if (group) group.push(poi);
@@ -3122,7 +3145,7 @@ export class OfflineMapRenderer {
       }
       source.setData({
         type: 'FeatureCollection',
-        features: pois.map(poi => ({
+        features: displayPois.map(poi => ({
           type: 'Feature' as const,
           geometry: {
             type: 'Point' as const,
