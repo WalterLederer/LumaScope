@@ -1662,7 +1662,7 @@ export class MapWindow implements OnInit, OnDestroy {
     this.customMapPois.set(next);
     if (this.selectedCustomPoiId() === id) this.selectedCustomPoiId.set(null);
     this.persistCustomMapPois();
-    this.offlineRenderer?.setCustomGeoNamesPois(next);
+    this.updateCustomPoiMap();
   };
   protected readonly openCustomPoiDialog = (latitude: number, longitude: number): void => {
     this.customPoiDialogLatitude.set(latitude);
@@ -1699,12 +1699,20 @@ export class MapWindow implements OnInit, OnDestroy {
     this.customMapPois.set(next);
     this.selectedCustomPoiId.set(poi.id);
     this.persistCustomMapPois();
-    this.offlineRenderer?.setCustomGeoNamesPois(next);
+    this.updateCustomPoiMap();
     this.customPoiDialogOpen.set(false);
     this.selectSettingsTab('poi');
   };
   private persistCustomMapPois(): void {
     this.persistLocationUiState({ customPois: this.customMapPois() });
+  }
+  private updateCustomPoiMap(): void {
+    const renderer = this.offlineRenderer;
+    if (!renderer) return;
+    renderer.setCustomGeoNamesPois(this.customMapPois());
+    if (!this.geoNamesPoisEnabled()) {
+      renderer.setGeoNamesPoiOpacity(this.customMapPois().length ? this.geoNamesPoiOpacity() / 100 : 0);
+    }
   }
   protected readonly routeWaypoints = signal<RouteWaypoint[]>([]);
   protected readonly firstActiveRouteWaypointIndex = computed(() => this.routeWaypoints().findIndex(point => point.active !== false));
@@ -2276,7 +2284,7 @@ export class MapWindow implements OnInit, OnDestroy {
         }];
       });
       this.customMapPois.set(restoredCustomPois);
-      this.offlineRenderer?.setCustomGeoNamesPois(restoredCustomPois);
+      this.updateCustomPoiMap();
       if (typeof saved['settingsOpen'] === 'boolean') this.settingsOpen.set(saved['settingsOpen']);
       if (typeof saved['timeSliderAnimationSectionOpen'] === 'boolean') {
         this.timeSliderAnimationSectionOpen.set(saved['timeSliderAnimationSectionOpen']);
