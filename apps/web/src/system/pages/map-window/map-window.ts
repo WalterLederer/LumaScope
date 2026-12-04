@@ -268,14 +268,14 @@ export class MapWindow implements OnInit, OnDestroy {
   private timeSliderRangeInitialized = false;
   private readonly storagePrefix = 'mapWindow.';
   protected readonly offlineMapListMounted = signal(false);
-  protected readonly selectSettingsTab = (tab: 'location' | 'fix' | 'track' | 'routing' | 'poi' | 'timeSlider' | 'marker' | 'view' | 'offlineMaps' | 'cache' | 'memory' | 'download' | 'errors'): void => {
+  protected readonly selectSettingsTab = (tab: 'location' | 'fix' | 'track' | 'routing' | 'poi' | 'timeSlider' | 'marker' | 'view' | 'render' | 'offlineMaps' | 'cache' | 'memory' | 'download' | 'errors'): void => {
     this.activeSettingsTab.set(tab);
     if (tab === 'track' && this.favoriteGpxDatabaseKeysReady()) void this.refreshLatestGpxElevationProfile();
     if (tab === 'offlineMaps') this.offlineMapListMounted.set(true);
     this.persistLocationUiState({ activeSettingsTab: tab });
   };
   protected readonly settingsOpen = signal(false);
-  protected readonly activeSettingsTab = signal<'location' | 'fix' | 'track' | 'routing' | 'poi' | 'timeSlider' | 'marker' | 'view' | 'offlineMaps' | 'cache' | 'memory' | 'download' | 'errors'>('location');
+  protected readonly activeSettingsTab = signal<'location' | 'fix' | 'track' | 'routing' | 'poi' | 'timeSlider' | 'marker' | 'view' | 'render' | 'offlineMaps' | 'cache' | 'memory' | 'download' | 'errors'>('location');
   protected readonly renderVisualsEnabled = signal(this.readSetting('renderVisualsEnabled', 'true') === 'true');
   protected readonly renderWorkerCount = signal(this.readNumber('renderWorkerCount', 1, 1, 4));
   protected readonly photoPreviewSize = signal(this.readNumber('photoPreviewSize', 120, 60, 240));
@@ -2561,7 +2561,7 @@ export class MapWindow implements OnInit, OnDestroy {
       if (saved['activeSettingsTab'] === 'offlineMaps' || saved['activeSettingsTab'] === 'hillshade') {
         this.activeSettingsTab.set('offlineMaps');
         this.offlineMapListMounted.set(true);
-      } else if (typeof saved['activeSettingsTab'] === 'string' && ['location','fix','track','routing','poi','timeSlider','marker','view','cache','memory','download','errors'].includes(saved['activeSettingsTab'])) {
+      } else if (typeof saved['activeSettingsTab'] === 'string' && ['location','fix','track','routing','poi','timeSlider','marker','view','render','cache','memory','download','errors'].includes(saved['activeSettingsTab'])) {
         this.activeSettingsTab.set(saved['activeSettingsTab'] as 'location' | 'fix' | 'track' | 'routing' | 'poi' | 'timeSlider' | 'marker' | 'view' | 'cache' | 'memory' | 'download' | 'errors');
       }
       if (typeof saved['renderVisualsEnabled'] === 'boolean') {
