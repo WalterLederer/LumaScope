@@ -6874,6 +6874,12 @@ export class MapWindow implements OnInit, OnDestroy {
       (enabled || this.customMapPois().length > 0) ? this.geoNamesPoiOpacity() / 100 : 0
     );
     if (this.desktop) {
+      void this.desktop.OfflineMap.getPocketNavigationPoiIcons()
+        .then(icons => {
+          if (this.offlineRenderer === renderer) return renderer.setPocketNavigationPoiIcons(icons);
+          return undefined;
+        })
+        .catch(error => console.warn('[Pocketnavigation] Could not load BMP category icons:', error));
       void Promise.all([
         this.desktop.OsmAndAtlas.getGeoNamesPoiIcons(),
         this.desktop.OsmAndAtlas.getGeoNamesPoiIconFileNames()
