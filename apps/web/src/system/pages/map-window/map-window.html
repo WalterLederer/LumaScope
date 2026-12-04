@@ -1032,18 +1032,18 @@
         <span class="range-value percentage-value" [class.range-value-hidden]="markerOpacity() === 100">{{ markerOpacity() }}%</span>
       </div>
       <div class="range-setting slider-setting-box lumascope-surface-box poi-source-opacity-setting" [class.setting-unavailable]="!geoNamesPoiVisible()">
-        <label class="visibility-toggle">GeoNames <input type="checkbox" [checked]="geoNamesPoiVisible()" (change)="changePoiSourceVisibility('geonames', $any($event.target).checked)" aria-label="Show GeoNames POIs"></label>
-        <ui-slider class="opacity-slider" [min]="0" [max]="100" [step]="1" [value]="geoNamesPoiOpacity()" [color]="themeService.sliderColor()" (valueChange)="changePoiSourceOpacity('geonames', $event)" [isDisabled]="!geoNamesPoiVisible()" aria-label="GeoNames POI visibility" />
+        <label class="visibility-toggle">POI GeoNames <input type="checkbox" [checked]="geoNamesPoiVisible()" (change)="changePoiSourceVisibility('geonames', $any($event.target).checked)" aria-label="Show GeoNames POIs"></label>
+        <ui-slider class="opacity-slider" [min]="0" [max]="100" [step]="1" [value]="geoNamesPoiOpacity()" [color]="'#9acb9a'" (valueChange)="changePoiSourceOpacity('geonames', $event)" [isDisabled]="!geoNamesPoiVisible()" aria-label="GeoNames POI visibility" />
         <span class="range-value percentage-value" [class.range-value-hidden]="geoNamesPoiOpacity() === 100 || !geoNamesPoiVisible()">{{ geoNamesPoiOpacity() }}%</span>
       </div>
       <div class="range-setting slider-setting-box lumascope-surface-box poi-source-opacity-setting" [class.setting-unavailable]="!pocketNavigationPoiVisible()">
-        <label class="visibility-toggle">Pocketnavigation <input type="checkbox" [checked]="pocketNavigationPoiVisible()" (change)="changePoiSourceVisibility('pocketnavigation', $any($event.target).checked)" aria-label="Show Pocketnavigation POIs"></label>
-        <ui-slider class="opacity-slider" [min]="0" [max]="100" [step]="1" [value]="pocketNavigationPoiOpacity()" [color]="themeService.sliderColor()" (valueChange)="changePoiSourceOpacity('pocketnavigation', $event)" [isDisabled]="!pocketNavigationPoiVisible()" aria-label="Pocketnavigation POI visibility" />
+        <label class="visibility-toggle">POI Pocketnavigation <input type="checkbox" [checked]="pocketNavigationPoiVisible()" (change)="changePoiSourceVisibility('pocketnavigation', $any($event.target).checked)" aria-label="Show Pocketnavigation POIs"></label>
+        <ui-slider class="opacity-slider" [min]="0" [max]="100" [step]="1" [value]="pocketNavigationPoiOpacity()" [color]="'#9acb9a'" (valueChange)="changePoiSourceOpacity('pocketnavigation', $event)" [isDisabled]="!pocketNavigationPoiVisible()" aria-label="Pocketnavigation POI visibility" />
         <span class="range-value percentage-value" [class.range-value-hidden]="pocketNavigationPoiOpacity() === 100 || !pocketNavigationPoiVisible()">{{ pocketNavigationPoiOpacity() }}%</span>
       </div>
       <div class="range-setting slider-setting-box lumascope-surface-box poi-source-opacity-setting" [class.setting-unavailable]="!customPoiVisible()">
-        <label class="visibility-toggle">User-defined <input type="checkbox" [checked]="customPoiVisible()" (change)="changePoiSourceVisibility('custom', $any($event.target).checked)" aria-label="Show user-defined POIs"></label>
-        <ui-slider class="opacity-slider" [min]="0" [max]="100" [step]="1" [value]="customPoiOpacity()" [color]="themeService.sliderColor()" (valueChange)="changePoiSourceOpacity('custom', $event)" [isDisabled]="!customPoiVisible()" aria-label="User-defined POI visibility" />
+        <label class="visibility-toggle">POI User-defined <input type="checkbox" [checked]="customPoiVisible()" (change)="changePoiSourceVisibility('custom', $any($event.target).checked)" aria-label="Show user-defined POIs"></label>
+        <ui-slider class="opacity-slider" [min]="0" [max]="100" [step]="1" [value]="customPoiOpacity()" [color]="'#9acb9a'" (valueChange)="changePoiSourceOpacity('custom', $event)" [isDisabled]="!customPoiVisible()" aria-label="User-defined POI visibility" />
         <span class="range-value percentage-value" [class.range-value-hidden]="customPoiOpacity() === 100 || !customPoiVisible()">{{ customPoiOpacity() }}%</span>
       </div>
       <div class="range-setting slider-setting-box lumascope-surface-box overlay-opacity-setting" [class.setting-unavailable]="!overlayMode">
