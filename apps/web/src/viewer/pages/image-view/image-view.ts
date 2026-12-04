@@ -843,6 +843,49 @@ export class ImageView {
   protected readonly hexLoading = signal(false);
   protected readonly hexStatus = signal('Select a file in the detail list to view its HEX contents.');
   protected readonly hexCopyStatus = signal('');
+  protected readonly hexMouseSelection = signal<{ start: number; end: number } | null>(null);
+  private hexMouseSelectionAnchor: number | null = null;
+  protected readonly beginHexMouseSelection = (event: PointerEvent, offset: number): void => {
+    if (event.button !== 0) return;
+    this.hexMouseSelectionAnchor = offset;
+    this.hexMouseSelection.set({ start: offset, end: offset });
+    this.hexCopyStatus.set('');
+  };
+  protected readonly finishHexMouseSelection = (event: PointerEvent, offset: number): void => {
+    if (event.button !== 0 || this.hexMouseSelectionAnchor === null) return;
+    this.hexMouseSelection.set({
+      start: Math.min(this.hexMouseSelectionAnchor, offset),
+      end: Math.max(this.hexMouseSelectionAnchor, offset)
+    });
+    this.hexMouseSelectionAnchor = null;
+  };
+  protected readonly copyHexMouseSelection = async (): Promise<void> => {
+    const selection = this.hexMouseSelection();
+    const path = this.hexFilePath();
+    if (!selection || !path) return;
+    const first = selection.start;
+    const last = Math.min(selection.end, this.hexFileSize() - 1);
+    const firstRow = Math.floor(first / 16);
+    const lastRow = Math.floor(last / 16);
+    try {
+      const result = await this.fileSystem.readHexRange(path, firstRow * 16, lastRow - firstRow + 1);
+      if (!result.success) throw new Error(result.errorMessage || 'Could not read selected bytes.');
+      const lines = result.data.rows.map(row => {
+        const bytes = row.hex.trim().split(/\\s+/).filter(Boolean);
+        const from = Math.max(0, first - row.offset);
+        const to = Math.min(16, last - row.offset + 1);
+        const selectedBytes = bytes.slice(from, to);
+        const selectedAscii = row.ascii.slice(from, to);
+        return `${this.formatHexOffset(row.offset + from)}  ${selectedBytes.join(' ')}  ${selectedAscii}`;
+      }).filter(Boolean);
+      const clipboard = this.document.defaultView?.navigator.clipboard;
+      if (!clipboard) throw new Error('Clipboard access is unavailable.');
+      await clipboard.writeText(lines.join('\\n'));
+      this.hexCopyStatus.set(`Copied selection 0x${this.formatHexOffset(first)}–0x${this.formatHexOffset(last)} (${last - first + 1} bytes).`);
+    } catch (error) {
+      this.hexCopyStatus.set('Copy failed: ' + (error instanceof Error ? error.message : String(error)));
+    }
+  };
   protected readonly copyHexLoadedRange = async (): Promise<void> => {
     const rows = this.hexRows();
     if (!rows.length) {
