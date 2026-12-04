@@ -160,6 +160,7 @@ export class MapWindow implements OnInit, OnDestroy {
       sourceId: detail.sourceId!, id: detail.id!, categoryId: detail.categoryId,
       name: detail.name, latitude: detail.latitude!, longitude: detail.longitude!
     }).then(() => {
+      if (this.showExcludedPois()) void this.loadExcludedPois();
       if (this.offlineRenderer) this.applyGeoNamesPoiSettings(this.offlineRenderer);
     }).catch(error => {
       console.error('[POI] Could not exclude imported POI:', error);
@@ -1671,6 +1672,9 @@ export class MapWindow implements OnInit, OnDestroy {
   private gpxDatabaseQueryGeneration = 0;
   private gpxDatabaseViewportRefreshTimer: number | null = null;
   protected readonly customMapPois = signal<CustomMapPoi[]>([]);
+  protected readonly excludedPois = signal<import('internal-api').ExcludedPoi[]>([]);
+  protected readonly showExcludedPois = signal(false);
+  protected readonly excludedPoiStatus = signal('');
   protected readonly customPoiHeaderActionMenuOpen = signal(false);
   protected readonly customPoiHeaderActionMenuPosition = signal({ top: 8, left: 8 });
   protected readonly customPoiActionsColumnPosition = signal<'left' | 'right'>('left');
@@ -1691,6 +1695,49 @@ export class MapWindow implements OnInit, OnDestroy {
   protected readonly customPoiFeatureCodes = signal<GeoNamesFeatureCode[]>([]);
   protected readonly customPoiFeatureCodesLoading = signal(false);
   protected readonly customPoiFeatureCodesError = signal('');
+  protected readonly loadExcludedPois = async (): Promise<void> => {
+    if (!this.desktop) return;
+    try { this.excludedPois.set(await this.desktop.OfflineMap.getExcludedPois()); }
+    catch (error) { this.excludedPoiStatus.set(error instanceof Error ? error.message : String(error)); }
+  };
+  protected readonly toggleExcludedPois = (): void => {
+    const next = !this.showExcludedPois();
+    this.showExcludedPois.set(next);
+    if (next) void this.loadExcludedPois();
+  };
+  protected readonly removeExcludedPoi = async (poi: import('internal-api').ExcludedPoi): Promise<void> => {
+    if (!this.desktop) return;
+    try {
+      await this.desktop.OfflineMap.removeExcludedPoi(poi);
+      await this.loadExcludedPois();
+      this.excludedPoiStatus.set('POI exclusion removed. The POI is visible on the map again.');
+      if (this.offlineRenderer) this.applyGeoNamesPoiSettings(this.offlineRenderer);
+    } catch (error) {
+      this.excludedPoiStatus.set(error instanceof Error ? error.message : String(error));
+    }
+  };
+  protected readonly exportExcludedPois = async (): Promise<void> => {
+    if (!this.desktop) return;
+    try {
+      const result = await this.desktop.OfflineMap.exportExcludedPois();
+      if (result.success) this.resourcePackageScanStatus.set('Exported ' + result.count.toLocaleString() + ' excluded POIs.');
+    } catch (error) {
+      this.resourcePackageScanError.set(error instanceof Error ? error.message : String(error));
+    }
+  };
+  protected readonly importExcludedPois = async (): Promise<void> => {
+    if (!this.desktop) return;
+    try {
+      const result = await this.desktop.OfflineMap.importExcludedPois();
+      if (result.success) {
+        this.resourcePackageScanStatus.set('Imported ' + result.imported.toLocaleString() + ' POI exclusions (' + result.total.toLocaleString() + ' total).');
+        await this.loadExcludedPois();
+        if (this.offlineRenderer) this.applyGeoNamesPoiSettings(this.offlineRenderer);
+      }
+    } catch (error) {
+      this.resourcePackageScanError.set(error instanceof Error ? error.message : String(error));
+    }
+  };
   protected readonly toggleCustomPoiActionsColumnPosition = (): void => {
     const next = this.customPoiActionsColumnPosition() === 'left' ? 'right' : 'left';
     this.customPoiActionsColumnPosition.set(next);
