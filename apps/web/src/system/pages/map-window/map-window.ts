@@ -8372,6 +8372,37 @@ export class MapWindow implements OnInit, OnDestroy {
     } finally { this.routeConfigBusy.set(false); }
   };
 
+  protected readonly removeImportablePoiData = async (): Promise<void> => {
+    const desktop = this.desktop;
+    if (!desktop?.OfflineMap || this.resourcePackageScanBusy()) return;
+    const confirmed = window.confirm(
+      'Remove all importable POIs from the local database?\n\n' +
+      'GeoNames and Pocketnavigation POIs will be removed and imported again the next time you open the resource package.\n' +
+      'Manually created Custom POIs will be kept. Source files on disk will not be deleted.'
+    );
+    if (!confirmed) return;
+    this.resourcePackageScanBusy.set(true);
+    this.resourcePackageScanError.set('');
+    this.resourcePackageScanStatus.set('Removing importable POIs…');
+    try {
+      await desktop.OfflineMap.removeImportablePoiData();
+      const sources = await desktop.OfflineMap.getGeoNamesPoiSources();
+      this.resourcePackageEntries.update(entries => [
+        ...entries.filter(entry => entry.type !== 'poi-source'),
+        ...sources
+      ]);
+      const renderer = this.offlineRenderer;
+      if (renderer) this.applyGeoNamesPoiSettings(renderer);
+      const icons = await desktop.OfflineMap.getPocketNavigationPoiIcons();
+      this.offlineRenderer?.setPocketNavigationPoiIcons(icons);
+      this.resourcePackageScanStatus.set('Importable POIs removed. Open the resource package to import them again. Custom POIs were kept.');
+    } catch (error) {
+      this.resourcePackageScanError.set(error instanceof Error ? error.message : String(error));
+      this.resourcePackageScanStatus.set('Could not remove importable POIs.');
+    } finally {
+      this.resourcePackageScanBusy.set(false);
+    }
+  };
   protected readonly setPoiSourceEnabled = async (sourceId: string, enabled: boolean): Promise<void> => {
     if (!sourceId) return;
     const desktop = this.desktop;
