@@ -180,6 +180,10 @@
               <strong>{{hexFileName()}}</strong>
               <span>{{hexFileSize() ? formatFileSize(hexFileSize()) : ''}}</span>
             </div>
+            <div class="image-hex-copy-actions">
+              <button type="button" class="cache-button" (click)="copyHexLoadedRange()" [disabled]="!hexRows().length" title="Copy the complete loaded HEX range, including rows outside the visible virtualized area">Copy loaded range</button>
+              @if (hexCopyStatus()) { <span role="status">{{hexCopyStatus()}}</span> }
+            </div>
           </header>
           <div class="image-hex-search-toolbar">
             <div class="image-hex-search-box lumascope-surface-box">
