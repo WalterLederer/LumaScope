@@ -1,5 +1,5 @@
 import { contextBridge, ipcRenderer, webUtils } from 'electron';
-import { Desktop, ExternalProcessCall, GeoNamesPoiImportProgress, SortDirection, SortType } from 'internal-api';
+import { Desktop, ExternalProcessCall, GeoNamesPoiImportProgress, PocketNavigationImportProgress, SortDirection, SortType } from 'internal-api';
 
 const openFilesListeners = new Set<(paths: string[]) => void>();
 const pendingOpenFileBatches: string[][] = [];
@@ -284,6 +284,11 @@ const api: Desktop = {
     importFiles: (paths: string[]) => ipcRenderer.invoke('OfflineMap.importFiles', paths),
     reconcileFiles: (paths: string[]) => ipcRenderer.invoke('OfflineMap.reconcileFiles', paths),
     scanResourcePackage: (rootPath: string) => ipcRenderer.invoke('OfflineMap.scanResourcePackage', rootPath),
+    onPocketNavigationImportProgress: callback => {
+      const listener = (_event: Electron.IpcRendererEvent, progress: PocketNavigationImportProgress): void => callback(progress);
+      ipcRenderer.on('OfflineMap.pocketNavigationImportProgress', listener);
+      return () => ipcRenderer.removeListener('OfflineMap.pocketNavigationImportProgress', listener);
+    },
     onGeoNamesImportProgress: callback => {
       const listener = (_event: Electron.IpcRendererEvent, progress: GeoNamesPoiImportProgress): void => callback(progress);
       ipcRenderer.on('OfflineMap.geoNamesImportProgress', listener);
