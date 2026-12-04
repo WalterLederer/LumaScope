@@ -1350,6 +1350,18 @@
         }
       </div>
     }
+    @if (pocketNavigationImportProgress(); as progress) {
+      <div class="geonames-import-progress lumascope-surface-box" role="status" aria-live="polite">
+        <div class="geonames-import-progress-heading">
+          <span>{{ progress.phase === 'complete' ? 'Pocketnavigation import complete' : 'Importing Pocketnavigation' }}</span>
+          <span>{{ progress.processedFiles.toLocaleString() }} / {{ progress.totalFiles.toLocaleString() }} CSV · {{ progress.percent }}% · {{ progress.importedPois.toLocaleString() }} POIs</span>
+        </div>
+        <progress [value]="progress.percent" max="100" aria-label="Pocketnavigation import progress"></progress>
+        @if (progress.currentFile) {
+          <span class="offline-map-status">{{ progress.currentFile }}</span>
+        }
+      </div>
+    }
     @if (resourcePackageScanFound()) {
       <div class="resource-package-scan-results" aria-live="polite">
         <table class="resource-package-scan-table">
