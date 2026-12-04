@@ -222,21 +222,6 @@ public:
                 continue;
             }
             entry.map->setZoom(renderImgZoom);
-            if (isWorldMap && !availableZooms.isEmpty()) {
-                int selectedZoomIndex = 0;
-                for (int i = 1; i < availableZooms.size(); ++i) {
-                    if (availableZooms.at(i).bits() > renderImgZoom) break;
-                    selectedZoomIndex = i;
-                }
-                const IMG::Zoom& selectedZoom = availableZooms.at(selectedZoomIndex);
-                zoomSelections.append(QJsonObject{
-                    {QStringLiteral("name"), entry.map->name()},
-                    {QStringLiteral("img_zoom"), imgZoom},
-                    {QStringLiteral("render_img_zoom"), renderImgZoom},
-                    {QStringLiteral("selected_level"), static_cast<int>(selectedZoom.level())},
-                    {QStringLiteral("selected_bits"), static_cast<int>(selectedZoom.bits())}
-                });
-            }
             const QPointF topLeft = entry.map->ll2xy(Coordinates(lonLeft, latTop));
             const QPointF bottomRight = entry.map->ll2xy(Coordinates(lonRight, latBottom));
             const QRectF mapRect(topLeft, bottomRight);
@@ -244,6 +229,65 @@ public:
                 diagnostic.insert(QStringLiteral("skip_reason"), QStringLiteral("invalid_map_rect"));
                 mapRenderDiagnostics.append(diagnostic);
                 continue;
+            }
+            int effectiveImgZoom = renderImgZoom;
+            int effectiveZoomLevel = -1;
+            QJsonArray worldZoomAttempts;
+            if (isWorldMap && !availableZooms.isEmpty()) {
+                struct ZoomCandidate { int bits; int level; };
+                std::vector<ZoomCandidate> candidates;
+                for (const IMG::Zoom& zoom : availableZooms) {
+                    const int bits = static_cast<int>(zoom.bits());
+                    const bool duplicate = std::any_of(candidates.begin(), candidates.end(),
+                        [bits](const ZoomCandidate& candidate) { return candidate.bits == bits; });
+                    if (!duplicate) candidates.push_back({bits, static_cast<int>(zoom.level())});
+                }
+                std::stable_sort(candidates.begin(), candidates.end(),
+                    [renderImgZoom](const ZoomCandidate& a, const ZoomCandidate& b) {
+                        return std::abs(a.bits - renderImgZoom) < std::abs(b.bits - renderImgZoom);
+                    });
+                int bestSubdivisionCount = -1;
+                for (const ZoomCandidate& candidate : candidates) {
+                    QImage probe(tileSize, tileSize, QImage::Format_ARGB32_Premultiplied);
+                    probe.fill(Qt::transparent);
+                    QPainter probePainter(&probe);
+                    probePainter.setRenderHint(QPainter::Antialiasing);
+                    probePainter.setRenderHint(QPainter::TextAntialiasing);
+                    entry.map->setZoom(candidate.bits);
+                    IMG::VectorTile::resetDiagnostics();
+                    probePainter.save();
+                    probePainter.translate(-mapRect.left(), -mapRect.top());
+                    entry.map->draw(&probePainter, mapRect, Map::Block);
+                    probePainter.restore();
+                    probePainter.end();
+                    const qint64 subdivisions = IMG::VectorTile::diagnosticSubdivisions();
+                    worldZoomAttempts.append(QJsonObject{
+                        {QStringLiteral("level"), candidate.level},
+                        {QStringLiteral("bits"), candidate.bits},
+                        {QStringLiteral("subdivisions"), subdivisions},
+                        {QStringLiteral("polygons"), static_cast<qint64>(IMG::VectorTile::diagnosticPolygons())},
+                        {QStringLiteral("lines"), static_cast<qint64>(IMG::VectorTile::diagnosticLines())},
+                        {QStringLiteral("points"), static_cast<qint64>(IMG::VectorTile::diagnosticPoints())}
+                    });
+                    if (subdivisions > bestSubdivisionCount) {
+                        bestSubdivisionCount = static_cast<int>(subdivisions);
+                        effectiveImgZoom = candidate.bits;
+                        effectiveZoomLevel = candidate.level;
+                    }
+                    if (subdivisions > 0) break;
+                }
+                entry.map->setZoom(effectiveImgZoom);
+                zoomSelections.append(QJsonObject{
+                    {QStringLiteral("name"), entry.map->name()},
+                    {QStringLiteral("img_zoom"), imgZoom},
+                    {QStringLiteral("requested_bits"), renderImgZoom},
+                    {QStringLiteral("selected_level"), effectiveZoomLevel},
+                    {QStringLiteral("selected_bits"), effectiveImgZoom},
+                    {QStringLiteral("attempts"), worldZoomAttempts}
+                });
+                diagnostic.insert(QStringLiteral("world_zoom_attempts"), worldZoomAttempts);
+                diagnostic.insert(QStringLiteral("effective_img_zoom"), effectiveImgZoom);
+                diagnostic.insert(QStringLiteral("effective_zoom_level"), effectiveZoomLevel);
             }
             QElapsedTimer drawTimer;
             drawTimer.start();
