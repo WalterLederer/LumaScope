@@ -502,6 +502,10 @@ export class ImageGridComponent {
   private readonly destroyRef = inject(DestroyRef);
 
   readonly detailFontSize = signal(this.readStoredDetailFontSize());
+  private readonly syncDetailFontSizeCss = effect(() => {
+    const size = this.detailFontSize();
+    this.document.documentElement.style.setProperty('--gallery-detail-font-size', `${size}px`);
+  });
   readonly nameFilter = signal('');
   readonly nameFilterActive = signal(false);
   protected readonly detailFontSizeSlider = new FormControl(this.detailFontSize(), { nonNullable: true });
