@@ -16,15 +16,41 @@ export interface ResourcePackageEntry { type:'valhalla'|'osmand-resources'|'maps
 export interface ResourcePackageScanResult { rootPath:string; geonamesTextPath:string|null; geonamesArchivePath:string|null; geonamesTextModified:number|null; geonamesArchiveModified:number|null; geonamesTextSize:number|null; geonamesArchiveSize:number|null; geonamesDatabasePath:string; geonamesDatabaseState:'ready'|'updated'|'missing-source'|'update-required'|'error'; geonamesPoiCount:number; obfFiles:string[]; mbtilesFiles:string[]; mapsforgeFiles:string[]; garminImgFiles:string[]; hillshadeFiles:string[]; valhallaConfigs:string[]; osmAndResourcesPath:string|null; mapsforgeThemeFolder:string|null; resourceEntries:ResourcePackageEntry[]; errors:string[]; }
 interface OpenOfflineMap { database:DatabaseSync; tileStatement:ReturnType<DatabaseSync['prepare']>; status:OfflineMapStatus; bounds:[number,number,number,number]; area:number; }
 type PoiExclusionInput = { sourceId: string; id: number; categoryId?: string; name: string; latitude: number; longitude: number };
+type PoiExclusionRecord = PoiExclusionInput & { key: string };
+const getPoiExclusionRecord = (poi: PoiExclusionInput): PoiExclusionRecord => ({ ...poi, key: getPoiExclusionKey(poi) });
 const getPoiExclusionKey = (poi: PoiExclusionInput): string => poi.sourceId === 'pocketnavigation'
  ? ['pocketnavigation', poi.categoryId ?? '', poi.name.trim().toLocaleLowerCase(), poi.latitude.toFixed(6), poi.longitude.toFixed(6)].join('|')
  : poi.sourceId + '|' + String(poi.id);
-const readPoiExclusions = (userDataPath: string): Set<string> => {
+const readPoiExclusions = (userDataPath: string): PoiExclusionRecord[] => {
  const path = join(userDataPath, 'offline-poi-exclusions.json');
  try {
   const values = JSON.parse(readFileSync(path, 'utf8')) as unknown;
-  return new Set(Array.isArray(values) ? values.filter((value): value is string => typeof value === 'string') : []);
- } catch { return new Set(); }
+  if (!Array.isArray(values)) return [];
+  const records: PoiExclusionRecord[] = [];
+  for (const value of values) {
+   if (typeof value === 'string') {
+    const parts = value.split('|');
+    if (parts[0] === 'geonames' && /^\\d+$/.test(parts[1] ?? '')) {
+     const input: PoiExclusionInput = { sourceId: 'geonames', id: Number(parts[1]), name: 'Previously hidden GeoNames POI', latitude: 0, longitude: 0 };
+     records.push({ ...input, key: value });
+    } else if (parts[0] === 'pocketnavigation' && parts.length >= 5) {
+     const input: PoiExclusionInput = { sourceId: 'pocketnavigation', id: 0, categoryId: parts[1], name: parts[2], latitude: Number(parts[3]), longitude: Number(parts[4]) };
+     records.push({ ...input, key: value });
+    }
+   } else if (value && typeof value === 'object') {
+    const item = value as Partial<PoiExclusionInput>;
+    if ((item.sourceId === 'geonames' || item.sourceId === 'pocketnavigation')
+      && Number.isSafeInteger(item.id) && typeof item.name === 'string'
+      && Number.isFinite(item.latitude) && Number.isFinite(item.longitude)) {
+     records.push(getPoiExclusionRecord(item as PoiExclusionInput));
+    }
+   }
+  }
+  return [...new Map(records.map(record => [record.key, record])).values()];
+ } catch { return []; }
+};
+const writePoiExclusions = (userDataPath: string, records: PoiExclusionRecord[]): void => {
+ writeFileSync(join(userDataPath, 'offline-poi-exclusions.json'), JSON.stringify(records.map(({ key, ...poi }) => poi), null, 2), 'utf8');
 };
 const EMPTY_STATUS:OfflineMapStatus={id:'',available:false,enabled:false,filePath:'',fileName:'',fileSize:0,lastModified:0,name:'',format:'',minZoom:0,maxZoom:0,bounds:null,error:null};
 export class OfflineMapManager {
@@ -274,7 +300,7 @@ export class OfflineMapManager {
   if(!Array.isArray(bounds)||bounds.length!==4)throw new Error('GeoNames viewport bounds must contain west, south, east and north.');
   const userDataPath=app.getPath('userData');
   const databasePath=getGeoNamesPoiDatabasePath(userDataPath);
-  const excluded=readPoiExclusions(userDataPath);
+  const excluded=new Set(readPoiExclusions(userDataPath).map(record=>record.key));
   return [
    ...queryGeoNamesPois(databasePath,bounds,limit),
    ...queryPocketNavigationPois(databasePath,bounds,Math.max(1,limit))
@@ -292,9 +318,51 @@ export class OfflineMapManager {
    throw new Error('A valid imported POI is required for exclusion.');
   }
   const userDataPath=app.getPath('userData');
-  const excluded=readPoiExclusions(userDataPath);
-  excluded.add(getPoiExclusionKey(input));
-  writeFileSync(join(userDataPath,'offline-poi-exclusions.json'),JSON.stringify([...excluded],null,2),'utf8');
+  const records=readPoiExclusions(userDataPath);
+  const next=getPoiExclusionRecord(input);
+  writePoiExclusions(userDataPath,[...records.filter(record=>record.key!==next.key),next]);
+ };
+ @IpcHandler({name:'OfflineMap.getExcludedPois'})
+ readonly getExcludedPois=async():Promise<PoiExclusionRecord[]>=>{
+  return readPoiExclusions(app.getPath('userData'));
+ };
+ @IpcHandler({name:'OfflineMap.removeExcludedPoi'})
+ readonly removeExcludedPoi=async(_event:IpcMainInvokeEvent,input:PoiExclusionInput):Promise<void>=>{
+  if(!input||!['geonames','pocketnavigation'].includes(input.sourceId)||!Number.isSafeInteger(input.id)
+   ||typeof input.name!=='string'||!Number.isFinite(input.latitude)||!Number.isFinite(input.longitude)) {
+   throw new Error('A valid excluded POI is required.');
+  }
+  const userDataPath=app.getPath('userData');
+  const key=getPoiExclusionKey(input);
+  writePoiExclusions(userDataPath,readPoiExclusions(userDataPath).filter(record=>record.key!==key));
+ };
+ @IpcHandler({name:'OfflineMap.exportExcludedPois'})
+ readonly exportExcludedPois=async():Promise<{success:boolean;count:number}>=>{
+  const records=readPoiExclusions(app.getPath('userData'));
+  const result=await dialog.showSaveDialog({title:'Export excluded POIs',defaultPath:'LumaScope-excluded-pois.json',filters:[{name:'LumaScope POI exclusions',extensions:['json']}]});
+  if(result.canceled||!result.filePath)return {success:false,count:0};
+  writeFileSync(result.filePath,JSON.stringify({format:'lumascope-poi-exclusions',version:1,pois:records.map(({key,...poi})=>poi)},null,2),'utf8');
+  return {success:true,count:records.length};
+ };
+ @IpcHandler({name:'OfflineMap.importExcludedPois'})
+ readonly importExcludedPois=async():Promise<{success:boolean;imported:number;total:number}>=>{
+  const result=await dialog.showOpenDialog({title:'Import excluded POIs',properties:['openFile'],filters:[{name:'LumaScope POI exclusions (*.json)',extensions:['json']}]});
+  if(result.canceled||!result.filePaths.length)return {success:false,imported:0,total:0};
+  const parsed=JSON.parse(readFileSync(result.filePaths[0],'utf8')) as {format?:unknown;version?:unknown;pois?:unknown};
+  if(parsed?.format!=='lumascope-poi-exclusions'||!Array.isArray(parsed.pois))throw new Error('The selected file is not a valid LumaScope POI exclusion export.');
+  const imported:PoiExclusionRecord[]=[];
+  for(const item of parsed.pois){
+   if(!item||typeof item!=='object')continue;
+   const poi=item as PoiExclusionInput;
+   if((poi.sourceId==='geonames'||poi.sourceId==='pocketnavigation')&&Number.isSafeInteger(poi.id)
+    &&typeof poi.name==='string'&&Number.isFinite(poi.latitude)&&Number.isFinite(poi.longitude)
+    &&(poi.sourceId!=='pocketnavigation'||typeof poi.categoryId==='string')) imported.push(getPoiExclusionRecord(poi));
+  }
+  if(imported.length!==parsed.pois.length)throw new Error('The export contains invalid POI entries; no entries were imported.');
+  const merged=new Map(readPoiExclusions(app.getPath('userData')).map(record=>[record.key,record]));
+  for(const record of imported)merged.set(record.key,record);
+  writePoiExclusions(app.getPath('userData'),[...merged.values()]);
+  return {success:true,imported:imported.length,total:merged.size};
  };
  @IpcHandler({name:'OfflineMap.removeImportablePoiData'})
  readonly removeImportablePoiData=async():Promise<void>=>{
