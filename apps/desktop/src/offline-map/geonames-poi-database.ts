@@ -23,7 +23,7 @@ export interface GeoNamesPoiDatabaseStatus {
   state: 'ready' | 'updated' | 'missing-source' | 'update-required';
 }
 
-const SCHEMA_VERSION = 3;
+const SCHEMA_VERSION = 4;
 const BATCH_SIZE = 10000;
 
 const readStatus = (databasePath: string, sourcePath: string | null, sourceModified: number | null, sourceSize: number | null): GeoNamesPoiDatabaseStatus => {
@@ -103,6 +103,8 @@ export const prepareGeoNamesPoiDatabase = async (
   const temporaryPath = databasePath + '.building';
   const backupPath = databasePath + '.previous';
   const previousSources = readPoiSourceSettings(databasePath);
+  if (!previousSources.some(source => source[0] === 'custom')) previousSources.push(['custom', 'Custom POIs', 1]);
+  const previousCustomPois = readCustomPoisForImport(databasePath);
   rmSync(temporaryPath, { force: true });
   const db = new DatabaseSync(temporaryPath);
   let poiCount = 0;
@@ -158,6 +160,11 @@ export const prepareGeoNamesPoiDatabase = async (
 
     const insertSource = db.prepare('INSERT INTO poi_sources (source_id, source_name, enabled) VALUES (?, ?, ?)');
     for (const source of previousSources) insertSource.run(...source);
+    const insertCustom = db.prepare('INSERT INTO pois (source_id, geonameid, name, ascii_name, latitude, longitude, feature_code, country_code, admin1_code, admin2_code, population, elevation, timezone, modification_date) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)');
+    for (const poi of previousCustomPois) {
+      const inserted = insertCustom.run('custom', poi.id, poi.name, poi.asciiName, poi.latitude, poi.longitude, poi.featureCode, '', '', '', 0, 0, '', '');
+      insertSpatial.run(Number(inserted.lastInsertRowid), poi.longitude, poi.longitude, poi.latitude, poi.latitude);
+    }
     let batch: Array<[string, number, string, string, number, number, string, string, string, string, number, number, string, string]> = [];
     const sourceStream = createReadStream(sourcePath);
     const input = createInterface({ input: sourceStream, crlfDelay: Infinity });
@@ -259,6 +266,125 @@ export interface GeoNamesPoi {
   timezone: string;
   modificationDate: string;
 }
+
+export interface CustomGeoNamesPoiInput {
+  name: string;
+  latitude: number;
+  longitude: number;
+  featureClass: string;
+  featureCode: string;
+}
+
+const readCustomPoisForImport = (databasePath: string): GeoNamesPoi[] => {
+  if (!existsSync(databasePath)) return [];
+  let db: DatabaseSync | null = null;
+  try {
+    db = new DatabaseSync(databasePath, { readOnly: true });
+    const hasCustomSource = db.prepare("SELECT 1 FROM poi_sources WHERE source_id = 'custom'").get();
+    if (!hasCustomSource) return [];
+    return db.prepare(`
+      SELECT geonameid AS id, name, ascii_name AS asciiName, latitude, longitude,
+             feature_code AS featureCode
+      FROM pois WHERE source_id = 'custom' ORDER BY poi_id
+    `).all().map(row => ({
+      sourceId: 'custom', id: Number(row['id']), name: String(row['name'] ?? ''),
+      asciiName: String(row['asciiName'] ?? ''), latitude: Number(row['latitude']),
+      longitude: Number(row['longitude']), featureClass: 'S', featureCode: String(row['featureCode'] ?? ''),
+      countryCode: '', admin1Code: '', admin2Code: '', population: 0, elevation: 0,
+      timezone: '', modificationDate: ''
+    }));
+  } catch {
+    return [];
+  } finally {
+    try { db?.close(); } catch { /* Ignore a read-only close failure. */ }
+  }
+};
+
+export const getCustomGeoNamesPois = (databasePath: string): GeoNamesPoi[] => {
+  if (!existsSync(databasePath)) return [];
+  let db: DatabaseSync | null = null;
+  try {
+    db = new DatabaseSync(databasePath, { readOnly: true });
+    return db.prepare(`
+      SELECT p.geonameid AS id, p.name, p.ascii_name AS asciiName, p.latitude, p.longitude,
+             p.feature_code AS featureCode, c.feature_class AS featureClass
+      FROM pois p
+      LEFT JOIN geonames_feature_codes c ON c.feature_code = p.feature_code
+      WHERE p.source_id = 'custom' ORDER BY p.poi_id
+    `).all().map(row => ({
+      sourceId: 'custom', id: Number(row['id']), name: String(row['name'] ?? ''),
+      asciiName: String(row['asciiName'] ?? ''), latitude: Number(row['latitude']),
+      longitude: Number(row['longitude']), featureClass: String(row['featureClass'] ?? 'S'),
+      featureCode: String(row['featureCode'] ?? ''), countryCode: '', admin1Code: '',
+      admin2Code: '', population: 0, elevation: 0, timezone: '', modificationDate: ''
+    }));
+  } finally {
+    try { db?.close(); } catch { /* Ignore a read-only close failure. */ }
+  }
+};
+
+export const addCustomGeoNamesPoi = (databasePath: string, input: CustomGeoNamesPoiInput): GeoNamesPoi => {
+  if (!existsSync(databasePath)) throw new Error('The GeoNames POI database has not been prepared.');
+  const name = input.name.trim();
+  if (!name || name.length > 160) throw new Error('A POI name of 1–160 characters is required.');
+  if (!Number.isFinite(input.latitude) || input.latitude < -90 || input.latitude > 90
+    || !Number.isFinite(input.longitude) || input.longitude < -180 || input.longitude > 180) {
+    throw new Error('The POI coordinates are invalid.');
+  }
+  if (!/^[A-Z]$/.test(input.featureClass) || !/^[A-Z0-9]{1,10}$/.test(input.featureCode)) {
+    throw new Error('The GeoNames feature code is invalid.');
+  }
+  let db: DatabaseSync | null = null;
+  try {
+    db = new DatabaseSync(databasePath);
+    db.exec('PRAGMA busy_timeout = 5000;');
+    db.exec("INSERT OR IGNORE INTO poi_sources (source_id, source_name, enabled) VALUES ('custom', 'Custom POIs', 1)");
+    const id = Number((db.prepare("SELECT COALESCE(MIN(geonameid), 0) - 1 AS id FROM pois WHERE source_id = 'custom'").get() as { id: number }).id);
+    db.exec('BEGIN IMMEDIATE;');
+    try {
+      const result = db.prepare(`
+        INSERT INTO pois (source_id, geonameid, name, ascii_name, latitude, longitude, feature_code,
+                          country_code, admin1_code, admin2_code, population, elevation, timezone, modification_date)
+        VALUES ('custom', ?, ?, ?, ?, ?, ?, '', '', '', 0, 0, '', '')
+      `).run(id, name, name, input.latitude, input.longitude, input.featureCode);
+      db.prepare('INSERT INTO poi_rtree (id, min_longitude, max_longitude, min_latitude, max_latitude) VALUES (?, ?, ?, ?, ?)')
+        .run(Number(result.lastInsertRowid), input.longitude, input.longitude, input.latitude, input.latitude);
+      db.exec('COMMIT;');
+    } catch (error) {
+      try { db.exec('ROLLBACK;'); } catch { /* Preserve original error. */ }
+      throw error;
+    }
+    return {
+      sourceId: 'custom', id, name, asciiName: name, latitude: input.latitude, longitude: input.longitude,
+      featureClass: input.featureClass, featureCode: input.featureCode, countryCode: '', admin1Code: '',
+      admin2Code: '', population: 0, elevation: 0, timezone: '', modificationDate: ''
+    };
+  } finally {
+    try { db?.close(); } catch { /* Ignore close errors after write. */ }
+  }
+};
+
+export const removeCustomGeoNamesPoi = (databasePath: string, id: number): void => {
+  if (!existsSync(databasePath)) throw new Error('The GeoNames POI database has not been prepared.');
+  if (!Number.isSafeInteger(id) || id >= 0) throw new Error('The custom POI ID is invalid.');
+  let db: DatabaseSync | null = null;
+  try {
+    db = new DatabaseSync(databasePath);
+    db.exec('PRAGMA busy_timeout = 5000; BEGIN IMMEDIATE;');
+    try {
+      const row = db.prepare("SELECT poi_id FROM pois WHERE source_id = 'custom' AND geonameid = ?").get(id) as { poi_id: number } | undefined;
+      if (!row) throw new Error('The custom POI no longer exists.');
+      db.prepare('DELETE FROM poi_rtree WHERE id = ?').run(row.poi_id);
+      db.prepare("DELETE FROM pois WHERE poi_id = ? AND source_id = 'custom'").run(row.poi_id);
+      db.exec('COMMIT;');
+    } catch (error) {
+      try { db.exec('ROLLBACK;'); } catch { /* Preserve original error. */ }
+      throw error;
+    }
+  } finally {
+    try { db?.close(); } catch { /* Ignore close errors after write. */ }
+  }
+};
 
 export const queryGeoNamesPois = (
   databasePath: string,
