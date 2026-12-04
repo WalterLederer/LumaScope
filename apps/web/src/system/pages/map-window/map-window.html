@@ -677,6 +677,7 @@
       <div class="custom-poi-list" role="table" aria-label="User-defined POIs">
         <div class="custom-poi-column-header lumascope-table-column-header" role="row">
           <span class="lumascope-table-column-header-cell">No.</span>
+          <span class="lumascope-table-column-header-cell">Preview</span>
           <span class="lumascope-table-column-header-cell">Name</span>
           <span class="lumascope-table-column-header-cell">GeoNames feature code</span>
           <span class="lumascope-table-column-header-cell">Coordinates</span>
@@ -685,6 +686,11 @@
         @for (poi of customMapPois(); track poi.id; let i = $index) {
           <div class="custom-poi-row" role="row" [class.selected]="selectedCustomPoiId() === poi.id" (click)="selectCustomPoi(poi.id)">
             <span class="custom-poi-index lumascope-table-row-number">{{ i + 1 }}</span>
+            <span class="custom-poi-preview" [attr.aria-label]="'Map symbol preview for ' + poi.name" title="Map symbol preview">
+              <span class="custom-poi-preview-circle" [style.background-color]="customPoiPreviewColor(poi.featureCode)">
+                @if (customPoiPreviewIcon(poi.featureCode); as iconUrl) { <img [src]="iconUrl" alt="" /> }
+              </span>
+            </span>
             <span class="custom-poi-name"><strong>{{ poi.name }}</strong></span>
             <span class="custom-poi-feature-code"><strong>{{ poi.featureName }}</strong><small>{{ poi.featureClass }}.{{ poi.featureCode }}</small></span>
             <span class="custom-poi-coordinates">{{ formatGpsCoordinates(poi.latitude, poi.longitude) }}</span>
@@ -703,6 +709,7 @@
         <div class="gpx-row-action-menu gpx-row-action-menu-floating custom-poi-action-menu" role="menu"
              [style.top.px]="customPoiActionMenuPosition().top" [style.left.px]="customPoiActionMenuPosition().left"
              (click)="$event.stopPropagation()">
+          <button type="button" role="menuitem" (click)="runCustomPoiAction(poiId, 'center')"><span aria-hidden="true">◎</span> Center</button>
           <button type="button" role="menuitem" (click)="runCustomPoiAction(poiId, 'settings')"><span aria-hidden="true">⚙</span> POI Settings</button>
           <button type="button" role="menuitem" (click)="runCustomPoiAction(poiId, 'remove')"><span aria-hidden="true">×</span> Remove POI</button>
         </div>
