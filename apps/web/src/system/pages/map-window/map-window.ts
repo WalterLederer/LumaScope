@@ -1632,6 +1632,8 @@ export class MapWindow implements OnInit, OnDestroy {
   protected readonly customPoiDialogLatitude = signal(0);
   protected readonly customPoiDialogLongitude = signal(0);
   protected readonly customPoiName = signal('');
+  protected readonly customPoiNameEdited = signal(false);
+  protected readonly customPoiNameLookupLoading = signal(false);
   protected readonly customPoiFeatureCode = signal('');
   protected readonly customPoiFeatureCodes = signal<GeoNamesFeatureCode[]>([]);
   protected readonly customPoiFeatureCodesLoading = signal(false);
@@ -1648,7 +1650,7 @@ export class MapWindow implements OnInit, OnDestroy {
     this.customPoiActionMenuOpen.set(id);
     this.customPoiActionMenuPosition.set(this.getRowActionMenuPosition(event, 190, 76));
   };
-  protected readonly runCustomPoiAction = (id: number, action: 'settings' | 'remove'): void => {
+  protected readonly runCustomPoiAction = async (id: number, action: 'settings' | 'remove'): Promise<void> => {
     this.customPoiActionMenuOpen.set(null);
     const poi = this.customMapPois().find(item => item.id === id);
     if (!poi) return;
@@ -1658,19 +1660,35 @@ export class MapWindow implements OnInit, OnDestroy {
       }));
       return;
     }
-    const next = this.customMapPois().filter(item => item.id !== id);
-    this.customMapPois.set(next);
-    if (this.selectedCustomPoiId() === id) this.selectedCustomPoiId.set(null);
-    this.persistCustomMapPois();
-    this.updateCustomPoiMap();
+    try {
+      await this.desktop?.OfflineMap.removeCustomGeoNamesPoi(id);
+      const next = this.customMapPois().filter(item => item.id !== id);
+      this.customMapPois.set(next);
+      if (this.selectedCustomPoiId() === id) this.selectedCustomPoiId.set(null);
+      this.updateCustomPoiMap();
+    } catch (error) {
+      console.error('[POI] Could not remove custom POI:', error);
+    }
   };
   protected readonly openCustomPoiDialog = (latitude: number, longitude: number): void => {
     this.customPoiDialogLatitude.set(latitude);
     this.customPoiDialogLongitude.set(longitude);
     this.customPoiName.set('');
+    this.customPoiNameEdited.set(false);
+    this.customPoiNameLookupLoading.set(true);
     this.customPoiFeatureCode.set('');
     this.customPoiFeatureCodesError.set('');
     this.customPoiDialogOpen.set(true);
+    void this.reverseGeocodingManager.lookupBothReverseGeocoders(
+      latitude, longitude, false, navigator.language || 'en'
+    ).then(result => {
+      if (!this.customPoiDialogOpen() || this.customPoiNameEdited()
+        || this.customPoiDialogLatitude() !== latitude || this.customPoiDialogLongitude() !== longitude) return;
+      const suggestion = this.reverseGeocodeSourceText(result.text, 'Offline');
+      this.customPoiName.set(suggestion && suggestion !== 'No result' && suggestion !== 'No address details available' ? suggestion : '');
+    }).catch(error => {
+      console.warn('[POI] Offline reverse geocoding failed:', error);
+    }).finally(() => this.customPoiNameLookupLoading.set(false));
     if (!this.customPoiFeatureCodes().length && !this.customPoiFeatureCodesLoading()) {
       if (!this.desktop) {
         this.customPoiFeatureCodesError.set('The desktop database is unavailable.');
@@ -1686,26 +1704,28 @@ export class MapWindow implements OnInit, OnDestroy {
         .finally(() => this.customPoiFeatureCodesLoading.set(false));
     }
   };
-  protected readonly saveCustomPoi = (): void => {
+  protected readonly saveCustomPoi = async (): Promise<void> => {
     const name = this.customPoiName().trim();
     const selected = this.customPoiFeatureCodes().find(code => code.fullCode === this.customPoiFeatureCode());
     const latitude = this.customPoiDialogLatitude(), longitude = this.customPoiDialogLongitude();
-    if (!name || !selected || !Number.isFinite(latitude) || !Number.isFinite(longitude)) return;
-    const poi: CustomMapPoi = {
-      id: this.customMapPois().reduce((nextId, item) => Math.max(nextId, item.id + 1), Date.now()), name, featureClass: selected.featureClass, featureCode: selected.featureCode,
-      featureName: selected.featureName, latitude, longitude
-    };
-    const next = [...this.customMapPois(), poi];
-    this.customMapPois.set(next);
-    this.selectedCustomPoiId.set(poi.id);
-    this.persistCustomMapPois();
-    this.updateCustomPoiMap();
-    this.customPoiDialogOpen.set(false);
-    this.selectSettingsTab('poi');
+    if (!name || !selected || !Number.isFinite(latitude) || !Number.isFinite(longitude) || !this.desktop) return;
+    try {
+      const saved = await this.desktop.OfflineMap.addCustomGeoNamesPoi({
+        name, latitude, longitude, featureClass: selected.featureClass, featureCode: selected.featureCode
+      });
+      const poi: CustomMapPoi = {
+        id: saved.id, name: saved.name, featureClass: saved.featureClass, featureCode: saved.featureCode,
+        featureName: selected.featureName, latitude: saved.latitude, longitude: saved.longitude
+      };
+      this.customMapPois.update(items => [...items, poi]);
+      this.selectedCustomPoiId.set(poi.id);
+      this.updateCustomPoiMap();
+      this.customPoiDialogOpen.set(false);
+      this.selectSettingsTab('poi');
+    } catch (error) {
+      this.customPoiFeatureCodesError.set(error instanceof Error ? error.message : String(error));
+    }
   };
-  private persistCustomMapPois(): void {
-    this.persistLocationUiState({ customPois: this.customMapPois() });
-  }
   private updateCustomPoiMap(): void {
     const renderer = this.offlineRenderer;
     if (!renderer) return;
@@ -2178,6 +2198,16 @@ export class MapWindow implements OnInit, OnDestroy {
         return [];
       });
       this.resourcePackageEntries.set([...savedResourceEntries, ...savedPoiSources]);
+      const savedCustomPois = await this.desktop!.OfflineMap.getCustomGeoNamesPois().catch(error => {
+        console.warn('[POI] Could not restore custom POIs:', error);
+        return [];
+      });
+      this.customMapPois.set(savedCustomPois.map(poi => ({
+        id: poi.id, name: poi.name, featureClass: poi.featureClass, featureCode: poi.featureCode,
+        featureName: this.geoNamesPoiFeatureNames[poi.featureCode] ?? poi.featureCode,
+        latitude: poi.latitude, longitude: poi.longitude
+      })));
+      this.updateCustomPoiMap();
       const configuredPresets = offlineSettings?.['presets'];
       if (configuredPresets && typeof configuredPresets === 'object' && !Array.isArray(configuredPresets)) {
         const options = Object.entries(configuredPresets as Record<string, unknown>).flatMap(([id, value]) => {
@@ -2267,24 +2297,7 @@ export class MapWindow implements OnInit, OnDestroy {
       });
       this.routeWaypoints.set(restoredWaypoints);
       this.updateRouteWaypointMarkers();
-      const savedCustomPois = Array.isArray(saved['customPois']) ? saved['customPois'] : [];
-      const restoredCustomPois = savedCustomPois.flatMap((entry: unknown): CustomMapPoi[] => {
-        if (!entry || typeof entry !== 'object') return [];
-        const poi = entry as Record<string, unknown>;
-        const id = Number(poi['id']), latitude = Number(poi['latitude']), longitude = Number(poi['longitude']);
-        if (!Number.isSafeInteger(id) || typeof poi['name'] !== 'string' || !poi['name'].trim()
-          || typeof poi['featureClass'] !== 'string' || !/^[A-Z]$/.test(poi['featureClass'])
-          || typeof poi['featureCode'] !== 'string' || !/^[A-Z0-9]{1,10}$/.test(poi['featureCode'])
-          || !Number.isFinite(latitude) || latitude < -90 || latitude > 90
-          || !Number.isFinite(longitude) || longitude < -180 || longitude > 180) return [];
-        return [{
-          id, name: poi['name'].trim(), featureClass: poi['featureClass'], featureCode: poi['featureCode'],
-          featureName: typeof poi['featureName'] === 'string' ? poi['featureName'] : poi['featureCode'],
-          latitude, longitude
-        }];
-      });
-      this.customMapPois.set(restoredCustomPois);
-      this.updateCustomPoiMap();
+      // Custom POIs are restored from the shared POI database, never from app config.
       if (typeof saved['settingsOpen'] === 'boolean') this.settingsOpen.set(saved['settingsOpen']);
       if (typeof saved['timeSliderAnimationSectionOpen'] === 'boolean') {
         this.timeSliderAnimationSectionOpen.set(saved['timeSliderAnimationSectionOpen']);
