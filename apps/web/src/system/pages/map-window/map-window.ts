@@ -1692,7 +1692,7 @@ export class MapWindow implements OnInit, OnDestroy {
     const latitude = this.customPoiDialogLatitude(), longitude = this.customPoiDialogLongitude();
     if (!name || !selected || !Number.isFinite(latitude) || !Number.isFinite(longitude)) return;
     const poi: CustomMapPoi = {
-      id: Math.max(Date.now(), ...this.customMapPois().map(item => item.id + 1)), name, featureClass: selected.featureClass, featureCode: selected.featureCode,
+      id: this.customMapPois().reduce((nextId, item) => Math.max(nextId, item.id + 1), Date.now()), name, featureClass: selected.featureClass, featureCode: selected.featureCode,
       featureName: selected.featureName, latitude, longitude
     };
     const next = [...this.customMapPois(), poi];
@@ -6668,7 +6668,7 @@ export class MapWindow implements OnInit, OnDestroy {
     const next = Math.max(0, Math.min(100, Math.round(opacity)));
     this.geoNamesPoiOpacity.set(next);
     this.persistLocationUiState({ geoNamesPoiOpacity: next });
-    this.offlineRenderer?.setGeoNamesPoiOpacity(this.geoNamesPoisEnabled() ? next / 100 : 0);
+    this.offlineRenderer?.setGeoNamesPoiOpacity(this.geoNamesPoisEnabled() || this.customMapPois().length > 0 ? next / 100 : 0);
   };
 
   protected readonly changeGeoNamesPoisEnabled = (enabled: boolean): void => {
@@ -6683,7 +6683,7 @@ export class MapWindow implements OnInit, OnDestroy {
     const enabled = this.geoNamesPoisEnabled();
     renderer.setGeoNamesPoiLoader(
       enabled && this.desktop ? (bounds, limit) => this.desktop!.OfflineMap.getGeoNamesPois(bounds, limit) : null,
-      enabled ? this.geoNamesPoiOpacity() / 100 : 0
+      (enabled || this.customMapPois().length > 0) ? this.geoNamesPoiOpacity() / 100 : 0
     );
     if (this.desktop) {
       void Promise.all([
