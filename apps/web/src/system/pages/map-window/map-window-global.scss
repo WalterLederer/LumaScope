@@ -697,7 +697,7 @@ app-map-window {
     .routing-point-active{width:14px;height:14px;flex:0 0 14px;margin:0;accent-color:var(--theme-button-color,#287fc4);cursor:pointer}
     .routing-point-row.inactive .routing-point-location{opacity:.48}
     .routing-point-row.inactive .routing-point-index{opacity:.5}
-    .routing-point-location{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1;font-family:inherit;overflow:hidden}.routing-point-location strong{font-size:12px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.routing-point-location small{font-family:Consolas,monospace;font-size:11px;font-variant-numeric:tabular-nums;color:var(--color-content-default-medium,#aaa)}
+    .routing-point-location{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1;font-family:inherit;overflow:hidden}.routing-point-location strong{font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.routing-point-location small{font-family:Consolas,monospace;font-size:11px;font-variant-numeric:tabular-nums;color:var(--color-content-default-medium,#aaa)}
     .routing-point-index{width:16px;flex:0 0 16px;text-align:right;font-weight:700;color:#0a84ff}
     .routing-point-endpoint-column{display:flex;align-items:center;justify-content:center;width:28px;flex:0 0 28px}.routing-point-endpoint{font-size:12px;font-weight:800;white-space:nowrap;padding:3px 5px;border-radius:5px}
     .routing-point-endpoint.start{color:#067647;background:#d1fadf}
@@ -2018,9 +2018,9 @@ app-map-window .location-reverse-geocoding .fix-location-position-table tr.fix-l
 }
 .map-window .routing-point-remove-button,
 .map-window .routing-header-remove {
-  flex: 0 0 50px;
-  width: 50px;
-  min-width: 50px;
+  flex: 0 0 32px;
+  width: 32px;
+  min-width: 32px;
   justify-content: center;
   text-align: center;
 }
