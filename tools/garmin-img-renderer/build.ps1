@@ -124,6 +124,8 @@ if ($headerApplied -and $sourceApplied -and $vectorHeaderContent.Contains("diagn
         $vectorSourceContent = $vectorSourceContent.Replace($oldFallbackGuard, $newFallbackGuard)
         Write-NormalizedSource $vectorSource $vectorSourceContent
         Write-Host "Updated GPXSee overview fallback for single-level TRE files."
+    } elseif ($vectorSourceContent.Contains("bool hasOverviewLevels = false;")) {
+        throw "The obsolete Garmin overview fallback guard is still present but could not be matched. Reset vendor/gpxsee and rerun the build."
     } else {
         Write-Host "GPXSee IMG render diagnostics and overview fallback already up to date."
     }
