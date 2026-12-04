@@ -224,7 +224,8 @@ export const queryPocketNavigationPois = (
   try {
     const rows = db.prepare(`
       SELECT p.poi_id AS id, p.name, p.latitude, p.longitude,
-             c.category_id AS categoryId, c.icon_path AS iconPath
+             c.category_id AS categoryId, c.icon_path AS iconPath,
+             c.source_directory AS iconDirectory
       FROM pocketnavigation_poi_rtree r
       JOIN pocketnavigation_pois p ON p.poi_id = r.id
       JOIN pocketnavigation_categories c ON c.category_id = p.category_id
@@ -251,7 +252,7 @@ export const queryPocketNavigationPois = (
       timezone: '',
       modificationDate: '',
       categoryId: String(row['categoryId'] ?? ''),
-      iconPath: String(row['iconPath'] ?? '')
+      iconPath: join(String(row['iconDirectory'] ?? ''), String(row['iconPath'] ?? ''))
     }));
   } finally {
     db.close();
@@ -267,12 +268,12 @@ export const getPocketNavigationCategories = (databasePath: string): PocketNavig
     if (!tables.has('pocketnavigation_categories')) return [];
     return db.prepare(`
       SELECT category_id AS categoryId, category_name AS categoryName,
-             icon_path AS iconPath, poi_count AS poiCount
+             icon_path AS iconPath, source_directory AS iconDirectory, poi_count AS poiCount
       FROM pocketnavigation_categories ORDER BY category_name COLLATE NOCASE
     `).all().map(row => ({
       categoryId: String(row['categoryId'] ?? ''),
       categoryName: String(row['categoryName'] ?? ''),
-      iconPath: String(row['iconPath'] ?? ''),
+      iconPath: join(String(row['iconDirectory'] ?? ''), String(row['iconPath'] ?? '')),
       poiCount: Number(row['poiCount'] ?? 0)
     }));
   } finally {
