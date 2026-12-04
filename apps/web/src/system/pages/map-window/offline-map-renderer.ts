@@ -2993,17 +2993,25 @@ export class OfflineMapRenderer {
     });
   }
 
+  /** Decode and register every POI image with the same native-pixel rule. */
+  private async registerPoiIconImage(imageId: string, dataUrl: string): Promise<void> {
+    const image = new Image();
+    image.src = dataUrl;
+    await image.decode();
+    if (this.map.hasImage(imageId)) this.map.removeImage(imageId);
+    // SVGs arrive with a 4x raster canvas; pixelRatio 1 preserves both their
+    // increased detail and their deliberately increased on-map display size.
+    // Native Pocketnavigation bitmaps use the same registration rule.
+    this.map.addImage(imageId, image, { pixelRatio: 1 });
+  }
+
   async setGeoNamesPoiIcons(icons: Record<string, string>): Promise<void> {
     const featureCodes = Object.keys(icons);
     const installed: string[] = [];
     await Promise.all(featureCodes.map(async featureCode => {
-      const image = new Image();
-      image.src = icons[featureCode];
+      const id = 'geonames-poi-icon-' + featureCode.toLowerCase();
       try {
-        await image.decode();
-        const id = 'geonames-poi-icon-' + featureCode.toLowerCase();
-        if (this.map.hasImage(id)) this.map.removeImage(id);
-        this.map.addImage(id, image, { pixelRatio: 4 });
+        await this.registerPoiIconImage(id, icons[featureCode]);
         installed.push(featureCode, id);
       } catch {
         // Keep the colored POI dot for codes whose SVG cannot be decoded.
@@ -3065,13 +3073,9 @@ export class OfflineMapRenderer {
     const next = new Map<string, { imageId: string; fileName: string }>();
     await Promise.all(Object.entries(icons).map(async ([poiKey, icon]) => {
       if (!icon || typeof icon.fileName !== 'string' || typeof icon.dataUrl !== 'string') return;
-      const image = new Image();
-      image.src = icon.dataUrl;
+      const imageId = 'geonames-poi-custom-' + encodeURIComponent(poiKey);
       try {
-        await image.decode();
-        const imageId = 'geonames-poi-custom-' + encodeURIComponent(poiKey);
-        if (this.map.hasImage(imageId)) this.map.removeImage(imageId);
-        this.map.addImage(imageId, image, { pixelRatio: 4 });
+        await this.registerPoiIconImage(imageId, icon.dataUrl);
         next.set(poiKey, { imageId, fileName: icon.fileName });
       } catch {
         // Keep the feature-code default icon if a custom SVG cannot be decoded.
@@ -3096,15 +3100,9 @@ export class OfflineMapRenderer {
     const next = new Map<string, { imageId: string; fileName: string }>();
     await Promise.all(Object.entries(icons).map(async ([categoryId, icon]) => {
       if (!icon || typeof icon.fileName !== 'string' || typeof icon.dataUrl !== 'string') return;
-      const image = new Image();
-      image.src = icon.dataUrl;
+      const imageId = 'pocketnavigation-poi-' + encodeURIComponent(categoryId);
       try {
-        await image.decode();
-        const imageId = 'pocketnavigation-poi-' + encodeURIComponent(categoryId);
-        if (this.map.hasImage(imageId)) this.map.removeImage(imageId);
-        // Pocketnavigation BMP files are native 22×22, 8-bit indexed images.
-        // Keep their source pixel size instead of treating them as 4× SVG assets.
-        this.map.addImage(imageId, image, { pixelRatio: 1 });
+        await this.registerPoiIconImage(imageId, icon.dataUrl);
         next.set(categoryId, { imageId, fileName: icon.fileName });
       } catch {
         console.warn('[Pocketnavigation] Could not decode BMP icon:', icon.fileName);
