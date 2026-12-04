@@ -596,7 +596,7 @@ export const getGeoNamesPoiSources = (databasePath: string): GeoNamesPoiSource[]
   if (!existsSync(databasePath)) return [];
   let db: DatabaseSync | null = null;
   try {
-    db = new DatabaseSync(databasePath, { readOnly: true });
+    db = new DatabaseSync(databasePath);
     db.exec("INSERT OR IGNORE INTO poi_sources (source_id, source_name, enabled) VALUES ('custom', 'User defined custom POI', 1)");
     db.exec("UPDATE poi_sources SET source_name = 'User defined custom POI' WHERE source_id = 'custom'");
     return db.prepare(`
