@@ -2999,10 +2999,11 @@ export class OfflineMapRenderer {
     image.src = dataUrl;
     await image.decode();
     if (this.map.hasImage(imageId)) this.map.removeImage(imageId);
-    // SVGs arrive with a 4x raster canvas; pixelRatio 1 preserves both their
-    // increased detail and their deliberately increased on-map display size.
-    // Native Pocketnavigation bitmaps use the same registration rule.
-    this.map.addImage(imageId, image, { pixelRatio: 1 });
+    // Keep SVG detail density separate from its logical display size. The
+    // SVG catalogue supplies 4x raster assets; pixelRatio 4 maps them back to
+    // the same logical dimensions as native Pocketnavigation bitmap icons.
+    const pixelRatio = dataUrl.startsWith('data:image/svg+xml') ? 4 : 1;
+    this.map.addImage(imageId, image, { pixelRatio });
   }
 
   async setGeoNamesPoiIcons(icons: Record<string, string>): Promise<void> {
@@ -3032,7 +3033,9 @@ export class OfflineMapRenderer {
       filter: ['!', ['has', 'point_count']],
       layout: {
         'icon-image': ['case', ['has', 'customIconImageId'], ['get', 'customIconImageId'], defaultIconExpression] as unknown as ExpressionSpecification,
-        'icon-size': ['interpolate', ['linear'], ['zoom'], 8, 1.16, 12, 1.56, 16, 1.84],
+        // Icons sit inside the POI circle; don't scale them independently
+        // with zoom or let their raster density change their visible size.
+        'icon-size': 0.42,
         'icon-allow-overlap': true,
         'icon-ignore-placement': true
       },
