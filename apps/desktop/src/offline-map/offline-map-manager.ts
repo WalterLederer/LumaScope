@@ -1,5 +1,5 @@
 import { app, dialog, type IpcMainInvokeEvent } from 'electron';
-import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, realpathSync, statSync } from 'node:fs';
 import { basename, dirname, extname, join, resolve } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { IpcHandler } from '../app/decorators/ipc-handler';
@@ -64,6 +64,7 @@ export class OfflineMapManager {
   if(!existsSync(root)||!statSync(root).isDirectory())throw new Error('Resource-package folder not found: '+root);
   const result:ResourcePackageScanResult={rootPath:root,geonamesTextPath:null,geonamesArchivePath:null,geonamesTextModified:null,geonamesArchiveModified:null,geonamesTextSize:null,geonamesArchiveSize:null,geonamesDatabasePath:getGeoNamesPoiDatabasePath(app.getPath('userData')),geonamesDatabaseState:'missing-source',geonamesPoiCount:0,obfFiles:[],mbtilesFiles:[],mapsforgeFiles:[],garminImgFiles:[],hillshadeFiles:[],valhallaConfigs:[],osmAndResourcesPath:null,mapsforgeThemeFolder:null,resourceEntries:[],errors:[]};
   const seen=new Set<string>();
+  const visitedDirectories=new Set<string>();
   const directorySizes=new Map<string,number>();
   const mapsforgeThemeFolders=new Map<string,string>();
   let pocketnavigationDirectory:string|null=null;
@@ -78,12 +79,28 @@ export class OfflineMapManager {
   const add=(list:string[],path:string):void=>{const key=resolve(path).toLowerCase();if(!seen.has(key)){seen.add(key);list.push(resolve(path));}};
   const walk=(directory:string,depth=0):void=>{
    if(depth>24)return;
+   let canonicalDirectory:string;
+   try{canonicalDirectory=realpathSync(directory);}catch(error){result.errors.push(directory+': '+(error instanceof Error?error.message:String(error)));return;}
+   const canonicalKey=resolve(canonicalDirectory).toLocaleLowerCase();
+   if(visitedDirectories.has(canonicalKey))return;
+   visitedDirectories.add(canonicalKey);
    let entries;try{entries=readdirSync(directory,{withFileTypes:true});}catch(error){result.errors.push(directory+': '+(error instanceof Error?error.message:String(error)));return;}
    for(const entry of entries){
     const path=join(directory,entry.name);
-    if(entry.isDirectory()){
+    let isDirectory=entry.isDirectory();
+    let isFile=entry.isFile();
+    // Windows directory junctions and symbolic links are reparse points.
+    // Dirent.isDirectory() is false for these, so follow them with stat().
+    if(!isDirectory&&!isFile){
+     try{
+      const info=statSync(path);
+      isDirectory=info.isDirectory();
+      isFile=info.isFile();
+     }catch{continue;}
+    }
+    if(isDirectory){
      const lower=entry.name.toLowerCase();
-     if(lower==='theme'&&directory.toLowerCase().split(/[\\/]/).includes('mapsforge')){
+     if(lower==='theme'&&directory.toLowerCase().split(/[\\\\/]/).includes('mapsforge')){
       const key=resolve(path).toLocaleLowerCase();
       mapsforgeThemeFolders.set(key,resolve(path));
       result.mapsforgeThemeFolder??=resolve(path);
@@ -93,7 +110,7 @@ export class OfflineMapManager {
      walk(path,depth+1);
      continue;
     }
-    if(!entry.isFile())continue;
+    if(!isFile)continue;
     try{
      const size=statSync(path).size;
      let parent=directory;
@@ -105,7 +122,7 @@ export class OfflineMapManager {
      }
     }catch{/* Skip files whose size cannot be read. */}
     const ext=extname(entry.name).toLowerCase();
-    const segments=path.toLowerCase().split(/[\\/]/);
+    const segments=path.toLowerCase().split(/[\\\\/]/);
     const lowerName=entry.name.toLowerCase();
     if(segments.includes('poi')&&segments.includes('pocketnavigation')&&['.csv','.bmp'].includes(ext))pocketnavigationDirectory=directory;
     if(segments.includes('poi')&&segments.includes('geonames')){
