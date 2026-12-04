@@ -385,6 +385,7 @@ const ensureGeoNamesFeatureCodeTable = async (databasePath: string): Promise<voi
   if (!existsSync(databasePath)) throw new Error('The GeoNames POI database has not been prepared.');
   let db = new DatabaseSync(databasePath);
   try {
+    db.exec('PRAGMA busy_timeout = 5000;');
     db.exec(`
       CREATE TABLE IF NOT EXISTS geonames_feature_codes (
         full_code TEXT PRIMARY KEY,
@@ -422,6 +423,7 @@ const ensureGeoNamesFeatureCodeTable = async (databasePath: string): Promise<voi
       if (rows.length < 600) throw new Error('GeoNames feature-code download was incomplete (' + rows.length + ' entries).');
       const target = new DatabaseSync(databasePath);
       try {
+        target.exec('PRAGMA busy_timeout = 5000;');
         target.exec('BEGIN IMMEDIATE;');
         try {
           target.exec('DELETE FROM geonames_feature_codes;');
