@@ -2098,3 +2098,31 @@ app-map-window .location-reverse-geocoding .fix-location-position-table tr.fix-l
 .custom-poi-create-coordinates{font-size:11px;color:var(--color-text-secondary, #888);padding-top:4px}
 .custom-poi-create-form .geonames-poi-icon-dialog-footer{padding:8px 0 0}
 @media(max-width:620px){.custom-poi-column-header,.custom-poi-row{grid-template-columns:30px minmax(100px,1fr) minmax(130px,1fr) 34px}.custom-poi-column-header span:nth-child(4),.custom-poi-coordinates{display:none}}
+
+
+/* Match Routing row checkbox sizing and row height to the Track table. */
+.map-window .routing-point-row {
+  min-height: 34px !important;
+}
+.map-window .routing-point-row > * {
+  min-height: 34px !important;
+  padding: 8px !important;
+}
+.map-window .routing-point-active-cell {
+  display: flex;
+  flex: 0 0 38px;
+  width: 38px;
+  min-width: 38px;
+  align-items: center;
+  justify-content: center;
+}
+.map-window .routing-point-active {
+  display: inline-block;
+  flex: 0 0 auto !important;
+  width: 13px !important;
+  height: 13px !important;
+  min-width: 13px !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  accent-color: var(--theme-button-color, #287fc4);
+}
