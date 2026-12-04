@@ -1521,8 +1521,8 @@
                         </td></tr>
                     }
                     @for (entry of filteredResourcePackageEntries().filter(entry => entry.type === 'osmand-resources'); track entry.type + '|' + entry.path + '|' + entry.fileName) {
-                      <tr class="resource-package-entry-row" [class.selected]="selectedOfflineRowKey() === entry.path" (click)="selectOfflineRow(entry.path)" [class.resource-valhalla-row]="entry.type === 'valhalla'" [class.resource-osmand-row]="entry.type === 'osmand-resources'" [class.resource-mapsforge-row]="entry.type === 'mapsforge-theme'"><td class="offline-row-actions" [hidden]="offlineActionsColumnPosition() !== 'left'">
-                          @if (selectedOfflineRowKey() === entry.path) { <button type="button" class="file-row-menu-trigger offline-row-menu-trigger" (click)="toggleOfflineRowActionMenu(entry.path, $event); $event.stopPropagation()" [attr.aria-expanded]="offlineRowActionMenuOpen() === entry.path" [attr.aria-label]="'Actions for ' + entry.path" title="File actions">☰</button> }
+                      <tr class="resource-package-entry-row" [class.selected]="selectedOfflineRowKey() === resourcePackageEntrySelectionKey(entry)" (click)="selectOfflineRow(resourcePackageEntrySelectionKey(entry))" [class.resource-valhalla-row]="entry.type === 'valhalla'" [class.resource-osmand-row]="entry.type === 'osmand-resources'" [class.resource-mapsforge-row]="entry.type === 'mapsforge-theme'"><td class="offline-row-actions" [hidden]="offlineActionsColumnPosition() !== 'left'">
+                          @if (selectedOfflineRowKey() === resourcePackageEntrySelectionKey(entry)) { <button type="button" class="file-row-menu-trigger offline-row-menu-trigger" (click)="toggleOfflineRowActionMenu(entry.path, $event); $event.stopPropagation()" [attr.aria-expanded]="offlineRowActionMenuOpen() === entry.path" [attr.aria-label]="'Actions for ' + entry.path" title="File actions">☰</button> }
                         </td>
                         <td class="mbtiles-inuse-column"><span class="mbtiles-inuse-symbol">—</span></td>
                         <td class="mbtiles-enabled-column">@if (entry.type === 'valhalla') { <input type="checkbox" [checked]="resourcePackageEntryActive(entry)" [disabled]="!resourcePackageEntryAvailable(entry) || routeConfigBusy()" (change)="$any($event.target).checked ? setActiveValhallaConfig(entry.sourcePath) : null" [attr.aria-label]="'Use ' + entry.fileName + ' as active routing configuration'"> } @else { — }</td>
@@ -1535,7 +1535,7 @@
                         <td class="mbtiles-updates-column">—</td><td class="mbtiles-map-bounds">—</td><td class="mbtiles-map-number">—</td>
                         
                       <td class="offline-row-actions" [hidden]="offlineActionsColumnPosition() !== 'right'">
-                          @if (selectedOfflineRowKey() === entry.path) { <button type="button" class="file-row-menu-trigger offline-row-menu-trigger" (click)="toggleOfflineRowActionMenu(entry.path, $event); $event.stopPropagation()" [attr.aria-expanded]="offlineRowActionMenuOpen() === entry.path" [attr.aria-label]="'Actions for ' + entry.path" title="File actions">☰</button> }
+                          @if (selectedOfflineRowKey() === resourcePackageEntrySelectionKey(entry)) { <button type="button" class="file-row-menu-trigger offline-row-menu-trigger" (click)="toggleOfflineRowActionMenu(entry.path, $event); $event.stopPropagation()" [attr.aria-expanded]="offlineRowActionMenuOpen() === entry.path" [attr.aria-label]="'Actions for ' + entry.path" title="File actions">☰</button> }
                         </td></tr>
                     }
                     @for (map of sortedOffline().filter(map => map.type === 'mapsforge'); track map.id) {
@@ -1558,8 +1558,8 @@
                         </td></tr>
                     }
                     @for (entry of filteredResourcePackageEntries().filter(entry => entry.type === 'mapsforge-theme'); track entry.type + '|' + entry.path + '|' + entry.fileName) {
-                      <tr class="resource-package-entry-row" [class.resource-valhalla-row]="entry.type === 'valhalla'" [class.resource-osmand-row]="entry.type === 'osmand-resources'" [class.resource-mapsforge-row]="entry.type === 'mapsforge-theme'" [class.selected]="selectedOfflineRowKey() === entry.path" (click)="selectOfflineRow(entry.path)"><td class="offline-row-actions" [hidden]="offlineActionsColumnPosition() !== 'left'">
-                          @if (selectedOfflineRowKey() === entry.path) { <button type="button" class="file-row-menu-trigger offline-row-menu-trigger" (click)="toggleOfflineRowActionMenu(entry.path, $event); $event.stopPropagation()" [attr.aria-expanded]="offlineRowActionMenuOpen() === entry.path" [attr.aria-label]="'Actions for ' + entry.path" title="File actions">☰</button> }
+                      <tr class="resource-package-entry-row" [class.resource-valhalla-row]="entry.type === 'valhalla'" [class.resource-osmand-row]="entry.type === 'osmand-resources'" [class.resource-mapsforge-row]="entry.type === 'mapsforge-theme'" [class.selected]="selectedOfflineRowKey() === resourcePackageEntrySelectionKey(entry)" (click)="selectOfflineRow(resourcePackageEntrySelectionKey(entry))"><td class="offline-row-actions" [hidden]="offlineActionsColumnPosition() !== 'left'">
+                          @if (selectedOfflineRowKey() === resourcePackageEntrySelectionKey(entry)) { <button type="button" class="file-row-menu-trigger offline-row-menu-trigger" (click)="toggleOfflineRowActionMenu(entry.path, $event); $event.stopPropagation()" [attr.aria-expanded]="offlineRowActionMenuOpen() === entry.path" [attr.aria-label]="'Actions for ' + entry.path" title="File actions">☰</button> }
                         </td>
                         <td class="mbtiles-inuse-column"><span class="mbtiles-inuse-symbol">—</span></td>
                         <td class="mbtiles-enabled-column">@if (entry.type === 'valhalla') { <input type="checkbox" [checked]="resourcePackageEntryActive(entry)" [disabled]="!resourcePackageEntryAvailable(entry) || routeConfigBusy()" (change)="$any($event.target).checked ? setActiveValhallaConfig(entry.sourcePath) : null" [attr.aria-label]="'Use ' + entry.fileName + ' as active routing configuration'"> } @else { — }</td>
@@ -1572,7 +1572,7 @@
                         <td class="mbtiles-updates-column">—</td><td class="mbtiles-map-bounds">—</td><td class="mbtiles-map-number">—</td>
                         
                       <td class="offline-row-actions" [hidden]="offlineActionsColumnPosition() !== 'right'">
-                          @if (selectedOfflineRowKey() === entry.path) { <button type="button" class="file-row-menu-trigger offline-row-menu-trigger" (click)="toggleOfflineRowActionMenu(entry.path, $event); $event.stopPropagation()" [attr.aria-expanded]="offlineRowActionMenuOpen() === entry.path" [attr.aria-label]="'Actions for ' + entry.path" title="File actions">☰</button> }
+                          @if (selectedOfflineRowKey() === resourcePackageEntrySelectionKey(entry)) { <button type="button" class="file-row-menu-trigger offline-row-menu-trigger" (click)="toggleOfflineRowActionMenu(entry.path, $event); $event.stopPropagation()" [attr.aria-expanded]="offlineRowActionMenuOpen() === entry.path" [attr.aria-label]="'Actions for ' + entry.path" title="File actions">☰</button> }
                         </td></tr>
                     }
                     @for (map of sortedOffline().filter(map => map.type !== 'obf' && map.type !== 'mapsforge' && map.type !== 'garmin-img'); track map.id) {
@@ -1611,7 +1611,7 @@
                         </td></tr>
                     }
                     @for (entry of filteredResourcePackageEntries().filter(entry => entry.type === 'poi-source'); track entry.sourceId) {
-                      <tr class="resource-package-entry-row">
+                      <tr class="resource-package-entry-row" [class.selected]="selectedOfflineRowKey() === 'poi-source:' + entry.sourceId" (click)="selectOfflineRow('poi-source:' + entry.sourceId)">
                         <td class="offline-row-actions" [hidden]="offlineActionsColumnPosition() !== 'left'">—</td>
                         <td class="mbtiles-inuse-column"><span class="mbtiles-inuse-symbol">—</span></td>
                         <td class="mbtiles-enabled-column"><input type="checkbox" [checked]="resourcePackageEntryActive(entry)" [attr.aria-label]="'Active POI source ' + entry.fileName" (change)="setPoiSourceEnabled(entry.sourceId || '', $any($event.target).checked)"></td>
@@ -1626,8 +1626,8 @@
                       </tr>
                     }
                     @for (entry of filteredResourcePackageEntries().filter(entry => entry.type === 'valhalla'); track entry.type + '|' + entry.path + '|' + entry.fileName) {
-                      <tr class="resource-package-entry-row" [class.resource-valhalla-row]="entry.type === 'valhalla'" [class.resource-osmand-row]="entry.type === 'osmand-resources'" [class.resource-mapsforge-row]="entry.type === 'mapsforge-theme'" [class.selected]="selectedOfflineRowKey() === entry.path" (click)="selectOfflineRow(entry.path)"><td class="offline-row-actions" [hidden]="offlineActionsColumnPosition() !== 'left'">
-                          @if (selectedOfflineRowKey() === entry.path) { <button type="button" class="file-row-menu-trigger offline-row-menu-trigger" (click)="toggleOfflineRowActionMenu(entry.path, $event); $event.stopPropagation()" [attr.aria-expanded]="offlineRowActionMenuOpen() === entry.path" [attr.aria-label]="'Actions for ' + entry.path" title="File actions">☰</button> }
+                      <tr class="resource-package-entry-row" [class.resource-valhalla-row]="entry.type === 'valhalla'" [class.resource-osmand-row]="entry.type === 'osmand-resources'" [class.resource-mapsforge-row]="entry.type === 'mapsforge-theme'" [class.selected]="selectedOfflineRowKey() === resourcePackageEntrySelectionKey(entry)" (click)="selectOfflineRow(resourcePackageEntrySelectionKey(entry))"><td class="offline-row-actions" [hidden]="offlineActionsColumnPosition() !== 'left'">
+                          @if (selectedOfflineRowKey() === resourcePackageEntrySelectionKey(entry)) { <button type="button" class="file-row-menu-trigger offline-row-menu-trigger" (click)="toggleOfflineRowActionMenu(entry.path, $event); $event.stopPropagation()" [attr.aria-expanded]="offlineRowActionMenuOpen() === entry.path" [attr.aria-label]="'Actions for ' + entry.path" title="File actions">☰</button> }
                         </td>
                         <td class="mbtiles-inuse-column"><span class="mbtiles-inuse-symbol">—</span></td>
                         <td class="mbtiles-enabled-column">@if (entry.type === 'valhalla') { <input type="checkbox" [checked]="resourcePackageEntryActive(entry)" [disabled]="!resourcePackageEntryAvailable(entry) || routeConfigBusy()" (change)="$any($event.target).checked ? setActiveValhallaConfig(entry.sourcePath) : null" [attr.aria-label]="'Use ' + entry.fileName + ' as active routing configuration'"> } @else { — }</td>
@@ -1640,7 +1640,7 @@
                         <td class="mbtiles-updates-column">—</td><td class="mbtiles-map-bounds">—</td><td class="mbtiles-map-number">—</td>
                         
                       <td class="offline-row-actions" [hidden]="offlineActionsColumnPosition() !== 'right'">
-                          @if (selectedOfflineRowKey() === entry.path) { <button type="button" class="file-row-menu-trigger offline-row-menu-trigger" (click)="toggleOfflineRowActionMenu(entry.path, $event); $event.stopPropagation()" [attr.aria-expanded]="offlineRowActionMenuOpen() === entry.path" [attr.aria-label]="'Actions for ' + entry.path" title="File actions">☰</button> }
+                          @if (selectedOfflineRowKey() === resourcePackageEntrySelectionKey(entry)) { <button type="button" class="file-row-menu-trigger offline-row-menu-trigger" (click)="toggleOfflineRowActionMenu(entry.path, $event); $event.stopPropagation()" [attr.aria-expanded]="offlineRowActionMenuOpen() === entry.path" [attr.aria-label]="'Actions for ' + entry.path" title="File actions">☰</button> }
                         </td></tr>
                     }
                   </tbody>
