@@ -161,9 +161,9 @@ export const prepareGeoNamesPoiDatabase = async (
 
     const insertSource = db.prepare('INSERT INTO poi_sources (source_id, source_name, enabled) VALUES (?, ?, ?)');
     for (const source of previousSources) insertSource.run(...source);
-    const insertCustom = db.prepare('INSERT INTO pois (source_id, geonameid, name, ascii_name, latitude, longitude, feature_code, country_code, admin1_code, admin2_code, population, elevation, timezone, modification_date) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)');
+    const insertCustom = db.prepare('INSERT INTO pois (source_id, geonameid, name, ascii_name, latitude, longitude, feature_code, feature_class, country_code, admin1_code, admin2_code, population, elevation, timezone, modification_date) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)');
     for (const poi of previousCustomPois) {
-      const inserted = insertCustom.run('custom', poi.id, poi.name, poi.asciiName, poi.latitude, poi.longitude, poi.featureCode, '', '', '', 0, 0, '', '');
+      const inserted = insertCustom.run('custom', poi.id, poi.name, poi.asciiName, poi.latitude, poi.longitude, poi.featureCode, poi.featureClass, '', '', '', 0, 0, '', '');
       insertSpatial.run(Number(inserted.lastInsertRowid), poi.longitude, poi.longitude, poi.latitude, poi.latitude);
     }
     let batch: Array<[string, number, string, string, number, number, string, string, string, string, number, number, string, string]> = [];
