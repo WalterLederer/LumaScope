@@ -1939,7 +1939,7 @@ export class OfflineMapRenderer {
       type: 'geojson',
       data: { type: 'FeatureCollection', features: [] },
       cluster: true,
-      clusterMaxZoom: 11,
+      clusterMaxZoom: 14,
       clusterRadius: 52
     });
     this.map.addLayer({
