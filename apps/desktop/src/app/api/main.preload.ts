@@ -289,6 +289,7 @@ const api: Desktop = {
       ipcRenderer.on('OfflineMap.geoNamesImportProgress', listener);
       return () => ipcRenderer.removeListener('OfflineMap.geoNamesImportProgress', listener);
     },
+    getGeoNamesFeatureCodes: () => ipcRenderer.invoke('OfflineMap.getGeoNamesFeatureCodes') as Promise<import('internal-api').GeoNamesFeatureCode[]>,
     getGeoNamesFeatureCode: (featureClass: string, featureCode: string) => ipcRenderer.invoke('OfflineMap.getGeoNamesFeatureCode', featureClass, featureCode) as Promise<import('internal-api').GeoNamesFeatureCode | null>,
     getGeoNamesPoiSources: () => ipcRenderer.invoke('OfflineMap.getGeoNamesPoiSources'),
     getGeoNamesPois: (bounds: [number, number, number, number], limit?: number) => ipcRenderer.invoke('OfflineMap.getGeoNamesPois', bounds, limit),
