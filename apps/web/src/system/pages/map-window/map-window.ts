@@ -165,7 +165,7 @@ export class MapWindow implements OnInit, OnDestroy {
     }
     const customFileName = this.geoNamesPoiCustomIcons[detail.featureCode] ?? detail.customIconFileName ?? '';
     const currentFileName = customFileName || detail.defaultIconFileName || detail.currentIconFileName || '';
-    this.poiIconPickerSelected.set(customFileName);
+    this.poiIconPickerSelected.set(currentFileName);
     this.poiIconPickerIconChanged.set(false);
     this.poiIconPickerColorChanged.set(false);
     this.poiIconPickerCurrentIsCustom.set(!!customFileName);
@@ -6627,6 +6627,16 @@ export class MapWindow implements OnInit, OnDestroy {
       );
       this.poiIconPickerItems.set(reset ? result.items : [...this.poiIconPickerItems(), ...result.items]);
       this.poiIconPickerTotal.set(result.total);
+      if (reset) {
+        const selectedFileName = this.poiIconPickerSelected();
+        if (selectedFileName) {
+          requestAnimationFrame(() => {
+            const selectedItem = Array.from(document.querySelectorAll<HTMLElement>('.geonames-poi-icon-item'))
+              .find(item => item.dataset['fileName'] === selectedFileName);
+            selectedItem?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+          });
+        }
+      }
     } catch (error) {
       console.warn('[GeoNames] Could not load SVG icon catalog:', error);
     } finally {
