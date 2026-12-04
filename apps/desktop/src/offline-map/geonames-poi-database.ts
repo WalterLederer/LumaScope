@@ -307,6 +307,54 @@ export const prepareGeoNamesPoiDatabase = async (
   }
 };
 
+
+/**
+ * Removes only POIs that can be restored from an opened resource package.
+ * Custom POIs and their spatial-index rows are deliberately left untouched.
+ * GeoNames import metadata is invalidated so the next package scan imports it
+ * again even when allCountries.txt itself has not changed.
+ */
+export const removeImportableGeoNamesPoiData = (databasePath: string): void => {
+  if (!existsSync(databasePath)) return;
+  const db = new DatabaseSync(databasePath);
+  try {
+    db.exec('PRAGMA busy_timeout = 10000; BEGIN IMMEDIATE;');
+    try {
+      const tables = new Set(db.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all()
+        .map(row => String(row['name'] ?? '')));
+      if (tables.has('pois') && tables.has('poi_rtree')) {
+        db.exec(`
+          DELETE FROM poi_rtree
+          WHERE id IN (SELECT poi_id FROM pois WHERE source_id = 'geonames');
+          DELETE FROM pois WHERE source_id = 'geonames';
+        `);
+      }
+      if (tables.has('import_metadata')) {
+        db.exec("UPDATE import_metadata SET source_path = '', source_modified = -1, source_size = -1, imported_at = 0, poi_count = 0 WHERE id = 1;");
+      }
+      if (tables.has('pocketnavigation_categories')
+        && tables.has('pocketnavigation_pois')
+        && tables.has('pocketnavigation_poi_rtree')) {
+        db.exec(`
+          DELETE FROM pocketnavigation_poi_rtree
+          WHERE id IN (SELECT poi_id FROM pocketnavigation_pois);
+          DELETE FROM pocketnavigation_pois;
+          DELETE FROM pocketnavigation_categories;
+        `);
+      }
+      if (tables.has('poi_sources')) {
+        db.prepare("DELETE FROM poi_sources WHERE source_id = 'pocketnavigation'").run();
+      }
+      db.exec('COMMIT;');
+    } catch (error) {
+      try { db.exec('ROLLBACK;'); } catch { /* Preserve the original error. */ }
+      throw error;
+    }
+  } finally {
+    db.close();
+  }
+};
+
 export const getGeoNamesPoiDatabasePath = (userDataPath: string): string => join(userDataPath, 'data', 'geonames-poi.sqlite');
 
 export interface GeoNamesPoi {
