@@ -491,6 +491,24 @@ app-map-window {
     .slider-setting-box .visibility-toggle{display:inline-flex;align-items:center;gap:3px;flex:0 0 auto;white-space:nowrap;font-weight:500;min-width:0}
     .slider-setting-box .opacity-row-label .osmand-label-rerender-button{flex:0 0 auto;white-space:nowrap}
     .slider-setting-box .opacity-fit-button,.slider-setting-box .routing-help-button.opacity-fit-button{appearance:none!important;-webkit-appearance:none!important;display:inline-flex!important;align-items:center!important;justify-content:center!important;flex:0 0 30px!important;width:30px!important;height:30px!important;min-width:30px!important;min-height:30px!important;padding:0!important;border:1px solid #4b9fe0!important;border-radius:8px!important;background:linear-gradient(145deg,#42b8ff 0%,#1677d2 48%,#5948bd 100%)!important;color:#fff!important;font-size:22px!important;font-weight:900!important;line-height:1!important;text-shadow:0 1px 2px rgba(0,0,0,.65)!important;box-shadow:inset 0 2px 2px rgba(255,255,255,.55),inset 0 -2px 3px rgba(0,0,0,.28),0 2px 0 #174b7d,0 4px 8px rgba(0,0,0,.22)!important;cursor:pointer!important}
+
+    /* Routing's icon-only Center action matches the compact View > Visibility fit control. */
+    .routing-tab .routing-calculate-row > .routing-fit-points-button {
+      appearance:none!important;-webkit-appearance:none!important;
+      display:inline-flex!important;align-items:center!important;justify-content:center!important;
+      box-sizing:border-box!important;flex:0 0 30px!important;
+      width:30px!important;min-width:30px!important;max-width:30px!important;
+      height:30px!important;min-height:30px!important;max-height:30px!important;
+      padding:0!important;overflow:hidden!important;text-align:center!important;
+      font-size:22px!important;line-height:1!important;
+    }
+    .routing-tab .routing-calculate-row > .routing-fit-points-button > span {
+      display:flex!important;align-items:center!important;justify-content:center!important;
+      flex:1 1 100%!important;width:100%!important;height:100%!important;
+      min-width:0!important;margin:0!important;padding:0!important;
+      line-height:1!important;text-align:center!important;transform:none!important;
+      box-sizing:border-box!important;
+    }
     .slider-setting-box .opacity-fit-button:hover:not(:disabled){filter:brightness(1.12)}
     .slider-setting-box .opacity-fit-button:disabled{opacity:.4!important;cursor:not-allowed!important}
     .slider-setting-box .opacity-fit-button>span{display:block;color:#fff!important;font-weight:900!important;line-height:1;text-shadow:0 1px 2px #000}
