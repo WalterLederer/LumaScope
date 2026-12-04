@@ -1654,6 +1654,7 @@ export class MapWindow implements OnInit, OnDestroy {
   protected readonly customMapPois = signal<CustomMapPoi[]>([]);
   protected readonly customPoiHeaderActionMenuOpen = signal(false);
   protected readonly customPoiHeaderActionMenuPosition = signal({ top: 8, left: 8 });
+  protected readonly customPoiActionsColumnPosition = signal<'left' | 'right'>('left');
   protected readonly customPoiImportBusy = signal(false);
   protected readonly customPoiImportStatus = signal('');
   protected readonly customPoiPreviewIcons = signal<Record<string, string>>({});
@@ -1671,6 +1672,12 @@ export class MapWindow implements OnInit, OnDestroy {
   protected readonly customPoiFeatureCodes = signal<GeoNamesFeatureCode[]>([]);
   protected readonly customPoiFeatureCodesLoading = signal(false);
   protected readonly customPoiFeatureCodesError = signal('');
+  protected readonly toggleCustomPoiActionsColumnPosition = (): void => {
+    const next = this.customPoiActionsColumnPosition() === 'left' ? 'right' : 'left';
+    this.customPoiActionsColumnPosition.set(next);
+    this.configuration.updateSystemConfig({ customPoiActionsColumnPosition: next });
+    this.customPoiHeaderActionMenuOpen.set(false);
+  };
   protected readonly toggleCustomPoiHeaderActionMenu = (event: MouseEvent): void => {
     event.preventDefault();
     event.stopPropagation();
@@ -2273,6 +2280,7 @@ export class MapWindow implements OnInit, OnDestroy {
     this.configuration.config().pipe(take(1)).subscribe(config => {
       this.gpxActionsColumnPosition.set(config.system.gpxTrackActionsColumnPosition === 'right' ? 'right' : 'left');
       this.routePointActionsColumnPosition.set(config.system.routeWaypointActionsColumnPosition === 'right' ? 'right' : 'left');
+      this.customPoiActionsColumnPosition.set(config.system.customPoiActionsColumnPosition === 'right' ? 'right' : 'left');
       this.offlineActionsColumnPosition.set(config.system.offlineFilesActionsColumnPosition === 'right' ? 'right' : 'left');
       this.offlineAddressSearchHistory.set((config.system.offlineAddressSearchHistory ?? []).filter(value => typeof value === 'string' && value.trim().length > 0).slice(0, 15));
     });
