@@ -1450,12 +1450,13 @@ export class OfflineMapRenderer {
   private readonly textLabels = new Map<string, { element: HTMLSpanElement; coordinates: [number, number] }>();
   private textLabelOpacity = 1;
   private photoMarkers: OfflinePhotoMarker[] = [];
-  private geoNamesPoiLoader: ((bounds: [number, number, number, number], limit: number) => Promise<Array<{ sourceId: string; id: number; name: string; asciiName: string; latitude: number; longitude: number; featureClass: string; featureCode: string; countryCode: string; admin1Code: string; admin2Code: string; population: number; elevation: number; timezone: string; modificationDate: string }>>) | null = null;
-  private customGeoNamesPois: Array<{ sourceId: string; id: number; name: string; asciiName: string; latitude: number; longitude: number; featureClass: string; featureCode: string; countryCode: string; admin1Code: string; admin2Code: string; population: number; elevation: number; timezone: string; modificationDate: string }> = [];
+  private geoNamesPoiLoader: ((bounds: [number, number, number, number], limit: number) => Promise<Array<{ sourceId: string; id: number; name: string; asciiName: string; latitude: number; longitude: number; featureClass: string; featureCode: string; countryCode: string; admin1Code: string; admin2Code: string; population: number; elevation: number; timezone: string; modificationDate: string; categoryId?: string; iconPath?: string }>>) | null = null;
+  private customGeoNamesPois: Array<{ sourceId: string; id: number; name: string; asciiName: string; latitude: number; longitude: number; featureClass: string; featureCode: string; countryCode: string; admin1Code: string; admin2Code: string; population: number; elevation: number; timezone: string; modificationDate: string; categoryId?: string; iconPath?: string }> = [];
   private geoNamesPoiOpacity = 1;
   private geoNamesPoiRequestId = 0;
   private geoNamesPoiPreviewElement: HTMLDivElement | null = null;
   private geoNamesPoiCustomIcons = new Map<string, { imageId: string; fileName: string }>();
+  private pocketNavigationPoiIcons = new Map<string, { imageId: string; fileName: string }>();
   private geoNamesPoiFeatureColors: Record<string, string> = {};
   private geoNamesPoiDefaultCircleColor: unknown = '#8a8175';
   private geoNamesPoiDefaultIconFiles: Record<string, string> = {};
@@ -2970,7 +2971,7 @@ export class OfflineMapRenderer {
   }
 
   setGeoNamesPoiLoader(
-    loader: ((bounds: [number, number, number, number], limit: number) => Promise<Array<{ sourceId: string; id: number; name: string; asciiName: string; latitude: number; longitude: number; featureClass: string; featureCode: string; countryCode: string; admin1Code: string; admin2Code: string; population: number; elevation: number; timezone: string; modificationDate: string }>>) | null,
+    loader: ((bounds: [number, number, number, number], limit: number) => Promise<Array<{ sourceId: string; id: number; name: string; asciiName: string; latitude: number; longitude: number; featureClass: string; featureCode: string; countryCode: string; admin1Code: string; admin2Code: string; population: number; elevation: number; timezone: string; modificationDate: string; categoryId?: string; iconPath?: string }>>) | null,
     opacity: number
   ): void {
     this.geoNamesPoiLoader = loader;
@@ -3011,7 +3012,7 @@ export class OfflineMapRenderer {
     const defaultIconExpression = installed.length
       ? ['match', ['get', 'featureCode'], ...installed, '']
       : '';
-    if (!installed.length && !this.geoNamesPoiCustomIcons.size) return;
+    if (!installed.length && !this.geoNamesPoiCustomIcons.size && !this.pocketNavigationPoiIcons.size) return;
     this.map.addLayer({
       id: 'geonames-poi-osmand-icons', type: 'symbol', source: 'geonames-pois', minzoom: 8,
       filter: ['!', ['has', 'point_count']],
@@ -3074,6 +3075,39 @@ export class OfflineMapRenderer {
     if (!this.map.getLayer('geonames-poi-osmand-icons') && next.size) {
       await this.setGeoNamesPoiIcons({});
     } else if (this.map.getSource('geonames-pois')) {
+      void this.refreshGeoNamesPoisInViewport();
+    }
+  }
+
+  async setPocketNavigationPoiIcons(icons: Record<string, { fileName: string; dataUrl: string }>): Promise<void> {
+    if (!this.map.isStyleLoaded() || !this.map.getSource('geonames-pois')) {
+      this.map.once('idle', () => { void this.setPocketNavigationPoiIcons(icons); });
+      return;
+    }
+    for (const { imageId } of this.pocketNavigationPoiIcons.values()) {
+      if (this.map.hasImage(imageId)) this.map.removeImage(imageId);
+    }
+    const next = new Map<string, { imageId: string; fileName: string }>();
+    await Promise.all(Object.entries(icons).map(async ([categoryId, icon]) => {
+      if (!icon || typeof icon.fileName !== 'string' || typeof icon.dataUrl !== 'string') return;
+      const image = new Image();
+      image.src = icon.dataUrl;
+      try {
+        await image.decode();
+        const imageId = 'pocketnavigation-poi-' + encodeURIComponent(categoryId);
+        if (this.map.hasImage(imageId)) this.map.removeImage(imageId);
+        // Pocketnavigation BMP files are native 22×22, 8-bit indexed images.
+        // Keep their source pixel size instead of treating them as 4× SVG assets.
+        this.map.addImage(imageId, image, { pixelRatio: 1 });
+        next.set(categoryId, { imageId, fileName: icon.fileName });
+      } catch {
+        console.warn('[Pocketnavigation] Could not decode BMP icon:', icon.fileName);
+      }
+    }));
+    this.pocketNavigationPoiIcons = next;
+    if (!this.map.getLayer('geonames-poi-osmand-icons') && next.size) {
+      await this.setGeoNamesPoiIcons({});
+    } else {
       void this.refreshGeoNamesPoisInViewport();
     }
   }
@@ -3170,8 +3204,10 @@ export class OfflineMapRenderer {
             admin1Code: poi.admin1Code, admin2Code: poi.admin2Code, population: poi.population,
             elevation: poi.elevation, timezone: poi.timezone, modificationDate: poi.modificationDate,
             originalLongitude: poi.longitude, originalLatitude: poi.latitude,
-            customIconImageId: this.geoNamesPoiCustomIcons.get(String(poi.featureCode))?.imageId,
-            customIconFileName: this.geoNamesPoiCustomIcons.get(String(poi.featureCode))?.fileName,
+            customIconImageId: this.geoNamesPoiCustomIcons.get(String(poi.featureCode))?.imageId
+              ?? (poi.categoryId ? this.pocketNavigationPoiIcons.get(poi.categoryId)?.imageId : undefined),
+            customIconFileName: this.geoNamesPoiCustomIcons.get(String(poi.featureCode))?.fileName
+              ?? (poi.categoryId ? this.pocketNavigationPoiIcons.get(poi.categoryId)?.fileName : undefined),
             customCircleColor: this.geoNamesPoiFeatureColors[String(poi.featureCode)]
           }
         }))
