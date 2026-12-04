@@ -409,8 +409,8 @@
           </thead>
           <tbody class="gpx-database-file-list">
             @for (track of gpxDatabaseVisibleTracks(); track track.path) {
-              <tr class="gpx-file-row gpx-database-file-row" [class.gpx-hovered]="gpxHoveredTrackPath() === track.path" [class.gpx-missing]="track.missing || track.readError" [class.gpx-color-menu-open]="gpxTrackColorMenuOpen() === track.path"><td class="gpx-row-actions" [hidden]="gpxActionsColumnPosition() !== 'left'">
-                  <button type="button" class="gpx-track-menu-icon" (click)="toggleGpxRowActionMenu(track, $event); $event.stopPropagation()" [attr.aria-expanded]="gpxRowActionTrack()?.path === track.path" [attr.aria-label]="'Actions for ' + track.name" title="Track actions">☰</button>
+              <tr class="gpx-file-row gpx-database-file-row" [class.selected]="selectedGpxTrackPath() === track.path" (click)="selectGpxTrack(track.path)" [class.gpx-hovered]="gpxHoveredTrackPath() === track.path" [class.gpx-missing]="track.missing || track.readError" [class.gpx-color-menu-open]="gpxTrackColorMenuOpen() === track.path"><td class="gpx-row-actions" [hidden]="gpxActionsColumnPosition() !== 'left'">
+                  <button type="button" class="gpx-track-menu-icon" [hidden]="selectedGpxTrackPath() !== track.path" (click)="toggleGpxRowActionMenu(track, $event); $event.stopPropagation()" [attr.aria-expanded]="gpxRowActionTrack()?.path === track.path" [attr.aria-label]="'Actions for ' + track.name" title="Track actions">☰</button>
                 </td>
                 <td class="gpx-active-toggle" [title]="'Show ' + track.name"><input type="checkbox" [checked]="track.active !== false" (change)="changeGpxListTrack(track.path, { active: $any($event.target).checked })" [attr.aria-label]="'Show track ' + track.name"></td>
                 <td class="gpx-file-name" [title]="track.databasePath || track.path">{{ track.name }}</td>
@@ -420,7 +420,7 @@
                 <td class="gpx-time-range" [title]="gpxTrackTimeRange(track.path)">{{ track.missing || track.readError ? '—' : gpxTrackTimeRange(track.path) }}</td>
                 <td>{{ track.missing || track.readError ? '—' : formatGpxFileSize(track.sizeBytes) }}</td>
                 <td class="gpx-file-name" [title]="gpxTrackDirectoryPath(track)">{{ gpxTrackDirectoryPath(track) }}</td>
-                <td class="gpx-track-preview-cell"><button type="button" class="gpx-track-edit-button" (click)="openGpxTrackSettings(track)" title="Track Settings" aria-label="Track Settings">✎</button><app-gpx-track-preview [track]="track" variant="list" /></td>
+                <td class="gpx-track-preview-cell"><button type="button" class="gpx-track-edit-button" [hidden]="selectedGpxTrackPath() !== track.path" (click)="openGpxTrackSettings(track)" title="Track Settings" aria-label="Track Settings">✎</button><app-gpx-track-preview [track]="track" variant="list" /></td>
                 <td class="gpx-row-actions" [hidden]="gpxActionsColumnPosition() !== 'right'">
                   <button type="button" class="gpx-track-menu-icon" (click)="toggleGpxRowActionMenu(track, $event); $event.stopPropagation()" [attr.aria-expanded]="gpxRowActionTrack()?.path === track.path" [attr.aria-label]="'Actions for ' + track.name" title="Track actions">☰</button>
                 </td>
@@ -593,7 +593,7 @@
         }
       </div>
       @for (point of routeWaypoints(); track $index; let i = $index) {
-        <div class="routing-point-row" [class.inactive]="point.active === false" [class.actions-left]="routePointActionsColumnPosition() === 'left'">
+        <div class="routing-point-row" [class.selected]="selectedRoutePointIndex() === i" (click)="selectRoutePoint(i)" [class.inactive]="point.active === false" [class.actions-left]="routePointActionsColumnPosition() === 'left'">
           <button type="button" class="routing-point-remove-button" (click)="removeRouteWaypoint(i)"
                   [disabled]="routeBusy()" [attr.aria-label]="'Remove route point ' + (i + 1)" title="Remove point">×</button>
           <input class="routing-point-active" type="checkbox" [checked]="point.active !== false"
@@ -603,7 +603,7 @@
           <span class="routing-point-location"><strong>{{ point.name || 'Location name not resolved' }}</strong><small>{{ point.latitude.toFixed(6) }}, {{ point.longitude.toFixed(6) }}</small></span>
           <div class="routing-point-actions">
             <span class="routing-point-index">{{ i + 1 }}.</span>
-            <button type="button" class="file-row-menu-trigger" (click)="toggleRoutePointActionMenu(i, $event); $event.stopPropagation()"
+            <button type="button" class="file-row-menu-trigger" [hidden]="selectedRoutePointIndex() !== i" (click)="toggleRoutePointActionMenu(i, $event); $event.stopPropagation()"
                     [attr.aria-expanded]="routePointActionMenuOpen() === i" aria-haspopup="menu"
                     [attr.aria-label]="'Actions for route point ' + (i + 1)" title="Point actions">☰</button>
           </div>
@@ -1363,14 +1363,14 @@
           <thead><tr><th class="offline-row-actions offline-actions-header" [hidden]="offlineActionsColumnPosition() !== 'left'"><span class="table-header-row-count" [attr.aria-label]="downloadSources().length + ' rows'">{{ downloadSources().length }}</span><button type="button" class="file-row-menu-trigger offline-row-menu-trigger" (click)="toggleOfflineHeaderActionMenu($event); $event.stopPropagation()" [attr.aria-expanded]="offlineHeaderActionMenuOpen()" aria-label="Offline files list options" title="Offline files list options">☰</button></th><th>URL<span class="offline-column-resizer" role="separator" aria-orientation="vertical" aria-label="Resize URL column" (pointerdown)="startOfflineColumnResize($event, 1)"></span></th><th>Filetype<span class="offline-column-resizer" role="separator" aria-orientation="vertical" aria-label="Resize filetype column" (pointerdown)="startOfflineColumnResize($event, 2)"></span></th><th>Use for updates<span class="offline-column-resizer" role="separator" aria-orientation="vertical" aria-label="Resize updates column" (pointerdown)="startOfflineColumnResize($event, 3)"></span></th><th class="offline-row-actions offline-actions-header" [hidden]="offlineActionsColumnPosition() !== 'right'"><span class="table-header-row-count" [attr.aria-label]="downloadSources().length + ' rows'">{{ downloadSources().length }}</span><button type="button" class="file-row-menu-trigger offline-row-menu-trigger" (click)="toggleOfflineHeaderActionMenu($event); $event.stopPropagation()" [attr.aria-expanded]="offlineHeaderActionMenuOpen()" aria-label="Offline files list options" title="Offline files list options">☰</button></th></tr></thead>
           <tbody>
             @for (source of downloadSources(); track $index; let i = $index) {
-              <tr><td class="offline-row-actions download-source-row-actions" [hidden]="offlineActionsColumnPosition() !== 'left'">
-                  <button type="button" class="file-row-menu-trigger offline-row-menu-trigger" (click)="toggleOfflineRowActionMenu('download-source:' + i, $event); $event.stopPropagation()" [attr.aria-expanded]="offlineRowActionMenuOpen() === 'download-source:' + i" [attr.aria-label]="'Actions for download source ' + (i + 1)" title="Download source actions">☰</button>
+              <tr [class.selected]="selectedOfflineRowKey() === 'download-source:' + i" (click)="selectOfflineRow('download-source:' + i)"><td class="offline-row-actions download-source-row-actions" [hidden]="offlineActionsColumnPosition() !== 'left'">
+                  <button type="button" class="file-row-menu-trigger offline-row-menu-trigger" [hidden]="selectedOfflineRowKey() !== 'download-source:' + i" (click)="toggleOfflineRowActionMenu('download-source:' + i, $event); $event.stopPropagation()" [attr.aria-expanded]="offlineRowActionMenuOpen() === 'download-source:' + i" [attr.aria-label]="'Actions for download source ' + (i + 1)" title="Download source actions">☰</button>
                 </td>
                 <td class="download-source-url"><input type="url" [value]="source.url" (change)="updateDownloadSource(i, { url: $any($event.target).value })" aria-label="Download source URL"></td>
                 <td><select [value]="source.fileType" (change)="updateDownloadSource(i, { fileType: $any($event.target).value })" aria-label="Download source filetype"><option value="obf">OBF</option><option value="mbtiles">MBTiles</option><option value="mapsforge">MapsForge</option><option value="android">Android</option><option value="others">Others</option></select></td>
                 <td class="mbtiles-enabled-column"><input type="checkbox" [checked]="source.useForUpdates" (change)="updateDownloadSource(i, { useForUpdates: $any($event.target).checked })" aria-label="Use for updates"></td>
                 
-              <td class="offline-row-actions download-source-row-actions" [hidden]="offlineActionsColumnPosition() !== 'right'"><button type="button" class="file-row-menu-trigger offline-row-menu-trigger" (click)="toggleOfflineRowActionMenu('download-source:' + i, $event); $event.stopPropagation()" [attr.aria-expanded]="offlineRowActionMenuOpen() === 'download-source:' + i" [attr.aria-label]="'Actions for download source ' + (i + 1)" title="Download source actions">☰</button></td></tr>
+              <td class="offline-row-actions download-source-row-actions" [hidden]="selectedOfflineRowKey() !== 'download-source:' + i"><button type="button" class="file-row-menu-trigger offline-row-menu-trigger" (click)="toggleOfflineRowActionMenu('download-source:' + i, $event); $event.stopPropagation()" [attr.aria-expanded]="offlineRowActionMenuOpen() === 'download-source:' + i" [attr.aria-label]="'Actions for download source ' + (i + 1)" title="Download source actions">☰</button></td></tr>
             }
           </tbody>
         </table>
@@ -1392,15 +1392,15 @@
             <thead><tr><th class="offline-row-actions offline-actions-header" [hidden]="offlineActionsColumnPosition() !== 'left'"><span class="table-header-row-count" [attr.aria-label]="offlineMapCatalogueFiles().length + ' rows'">{{ offlineMapCatalogueFiles().length }}</span><button type="button" class="file-row-menu-trigger offline-row-menu-trigger" (click)="toggleOfflineHeaderActionMenu($event); $event.stopPropagation()" [attr.aria-expanded]="offlineHeaderActionMenuOpen()" aria-label="Offline files list options" title="Offline files list options">☰</button></th><th>File name<span class="offline-column-resizer" role="separator" aria-orientation="vertical" aria-label="Resize file name column" (pointerdown)="startOfflineColumnResize($event, 1)"></span></th><th>Type<span class="offline-column-resizer" role="separator" aria-orientation="vertical" aria-label="Resize type column" (pointerdown)="startOfflineColumnResize($event, 2)"></span></th><th>Catalogue date<span class="offline-column-resizer" role="separator" aria-orientation="vertical" aria-label="Resize catalogue date column" (pointerdown)="startOfflineColumnResize($event, 3)"></span></th><th>Source<span class="offline-column-resizer" role="separator" aria-orientation="vertical" aria-label="Resize source column" (pointerdown)="startOfflineColumnResize($event, 4)"></span></th><th class="offline-row-actions offline-actions-header" [hidden]="offlineActionsColumnPosition() !== 'right'"><span class="table-header-row-count" [attr.aria-label]="offlineMapCatalogueFiles().length + ' rows'">{{ offlineMapCatalogueFiles().length }}</span><button type="button" class="file-row-menu-trigger offline-row-menu-trigger" (click)="toggleOfflineHeaderActionMenu($event); $event.stopPropagation()" [attr.aria-expanded]="offlineHeaderActionMenuOpen()" aria-label="Offline files list options" title="Offline files list options">☰</button></th></tr></thead>
             <tbody>
               @for (file of offlineMapCatalogueFiles(); track file.url) {
-                <tr [class.offline-catalogue-matched]="file.matched"><td class="offline-row-actions offline-catalogue-row-actions" [hidden]="offlineActionsColumnPosition() !== 'left'">
-                    <button type="button" class="file-row-menu-trigger offline-row-menu-trigger" (click)="toggleOfflineRowActionMenu('catalogue:' + file.url, $event); $event.stopPropagation()" [attr.aria-expanded]="offlineRowActionMenuOpen() === 'catalogue:' + file.url" [attr.aria-label]="'Actions for ' + file.fileName" title="Update file actions">☰</button>
+                <tr [class.selected]="selectedOfflineRowKey() === 'catalogue:' + file.url" (click)="selectOfflineRow('catalogue:' + file.url)" [class.offline-catalogue-matched]="file.matched"><td class="offline-row-actions offline-catalogue-row-actions" [hidden]="offlineActionsColumnPosition() !== 'left'">
+                    <button type="button" class="file-row-menu-trigger offline-row-menu-trigger" [hidden]="selectedOfflineRowKey() !== 'catalogue:' + file.url" (click)="toggleOfflineRowActionMenu('catalogue:' + file.url, $event); $event.stopPropagation()" [attr.aria-expanded]="offlineRowActionMenuOpen() === 'catalogue:' + file.url" [attr.aria-label]="'Actions for ' + file.fileName" title="Update file actions">☰</button>
                   </td>
                   <td class="offline-catalogue-file-name"><strong>{{ file.fileName }}</strong></td>
                   <td>{{ file.fileType.toUpperCase() }}</td>
                   <td class="mbtiles-map-number">{{ file.dateMs === null ? '—' : formatOfflineMapDate(file.dateMs) }}</td>
                   <td>{{ file.source }}</td>
                   
-                <td class="offline-row-actions offline-catalogue-row-actions" [hidden]="offlineActionsColumnPosition() !== 'right'"><button type="button" class="file-row-menu-trigger offline-row-menu-trigger" (click)="toggleOfflineRowActionMenu('catalogue:' + file.url, $event); $event.stopPropagation()" [attr.aria-expanded]="offlineRowActionMenuOpen() === 'catalogue:' + file.url" [attr.aria-label]="'Actions for ' + file.fileName" title="Update file actions">☰</button></td></tr>
+                <td class="offline-row-actions offline-catalogue-row-actions" [hidden]="selectedOfflineRowKey() !== 'catalogue:' + file.url"><button type="button" class="file-row-menu-trigger offline-row-menu-trigger" (click)="toggleOfflineRowActionMenu('catalogue:' + file.url, $event); $event.stopPropagation()" [attr.aria-expanded]="offlineRowActionMenuOpen() === 'catalogue:' + file.url" [attr.aria-label]="'Actions for ' + file.fileName" title="Update file actions">☰</button></td></tr>
               }
             </tbody>
           </table>
@@ -1503,8 +1503,8 @@
                     @let hillshadeDuplicateSet = hillshadeDuplicateIds();
                     @for (map of sortedOffline().filter(map => map.type === 'obf' || map.type === 'garmin-img'); track map.id) {
                       @let inUse = isOfflineMapInUse(map);
-                      <tr [class.mbtiles-map-disabled]="!map.enabled" [class.obf-map-row]="map.type === 'obf'" [class.mbtiles-map-row]="map.type !== 'obf' && map.type !== 'garmin-img'" [class.resource-package-entry-row]="map.type === 'garmin-img'" [class.file-path-error]="offlineFilesChecked() && (offlineMapHasMissingFile(map) || duplicateIds.has(map.id))"><td class="offline-row-actions" [hidden]="offlineActionsColumnPosition() !== 'left'">
-                          <button type="button" class="file-row-menu-trigger offline-row-menu-trigger" (click)="toggleOfflineRowActionMenu(map.filePath, $event); $event.stopPropagation()" [attr.aria-expanded]="offlineRowActionMenuOpen() === map.filePath" [attr.aria-label]="'Actions for ' + map.filePath" title="File actions">☰</button>
+                      <tr [class.selected]="selectedOfflineRowKey() === map.filePath" (click)="selectOfflineRow(map.filePath)" [class.mbtiles-map-disabled]="!map.enabled" [class.obf-map-row]="map.type === 'obf'" [class.mbtiles-map-row]="map.type !== 'obf' && map.type !== 'garmin-img'" [class.resource-package-entry-row]="map.type === 'garmin-img'" [class.file-path-error]="offlineFilesChecked() && (offlineMapHasMissingFile(map) || duplicateIds.has(map.id))"><td class="offline-row-actions" [hidden]="offlineActionsColumnPosition() !== 'left'">
+                          <button type="button" class="file-row-menu-trigger offline-row-menu-trigger" [hidden]="selectedOfflineRowKey() !== map.filePath" (click)="toggleOfflineRowActionMenu(map.filePath, $event); $event.stopPropagation()" [attr.aria-expanded]="offlineRowActionMenuOpen() === map.filePath" [attr.aria-label]="'Actions for ' + map.filePath" title="File actions">☰</button>
                         </td>
                         <td class="mbtiles-inuse-column"><span class="mbtiles-inuse-symbol" [class.in-use]="inUse" [attr.title]="inUse ? 'Currently used by the selected map source' : 'Not in use'">{{ inUse ? '●' : '—' }}</span></td>
                         <td class="mbtiles-enabled-column"><input type="checkbox" [checked]="map.enabled" [disabled]="!map.available" [title]="'Preselect offline map ' + map.name" (change)="setOfflineMapEnabled(map.id, $any($event.target).checked)" [attr.aria-label]="'Active offline map ' + map.name"></td>
@@ -1517,12 +1517,12 @@
                         <td class="mbtiles-map-bounds" [attr.title]="obfMetadataTooltip(map)">{{ map.bounds || '—' }}</td><td class="mbtiles-map-number">{{ map.obfMetadataAvailable && map.minZoom > 0 && map.maxZoom > 0 ? map.minZoom + '–' + map.maxZoom : '—' }}</td>
                         
                       <td class="offline-row-actions" [hidden]="offlineActionsColumnPosition() !== 'right'">
-                          <button type="button" class="file-row-menu-trigger offline-row-menu-trigger" (click)="toggleOfflineRowActionMenu(map.filePath, $event); $event.stopPropagation()" [attr.aria-expanded]="offlineRowActionMenuOpen() === map.filePath" [attr.aria-label]="'Actions for ' + map.filePath" title="File actions">☰</button>
+                          <button type="button" class="file-row-menu-trigger offline-row-menu-trigger" [hidden]="selectedOfflineRowKey() !== map.filePath" (click)="toggleOfflineRowActionMenu(map.filePath, $event); $event.stopPropagation()" [attr.aria-expanded]="offlineRowActionMenuOpen() === map.filePath" [attr.aria-label]="'Actions for ' + map.filePath" title="File actions">☰</button>
                         </td></tr>
                     }
                     @for (entry of filteredResourcePackageEntries().filter(entry => entry.type === 'osmand-resources'); track entry.type + '|' + entry.path + '|' + entry.fileName) {
-                      <tr class="resource-package-entry-row" [class.resource-valhalla-row]="entry.type === 'valhalla'" [class.resource-osmand-row]="entry.type === 'osmand-resources'" [class.resource-mapsforge-row]="entry.type === 'mapsforge-theme'"><td class="offline-row-actions" [hidden]="offlineActionsColumnPosition() !== 'left'">
-                          <button type="button" class="file-row-menu-trigger offline-row-menu-trigger" (click)="toggleOfflineRowActionMenu(entry.path, $event); $event.stopPropagation()" [attr.aria-expanded]="offlineRowActionMenuOpen() === entry.path" [attr.aria-label]="'Actions for ' + entry.path" title="File actions">☰</button>
+                      <tr class="resource-package-entry-row" [class.selected]="selectedOfflineRowKey() === entry.path" (click)="selectOfflineRow(entry.path)" [class.resource-valhalla-row]="entry.type === 'valhalla'" [class.resource-osmand-row]="entry.type === 'osmand-resources'" [class.resource-mapsforge-row]="entry.type === 'mapsforge-theme'"><td class="offline-row-actions" [hidden]="offlineActionsColumnPosition() !== 'left'">
+                          <button type="button" class="file-row-menu-trigger offline-row-menu-trigger" [hidden]="selectedOfflineRowKey() !== entry.path" (click)="toggleOfflineRowActionMenu(entry.path, $event); $event.stopPropagation()" [attr.aria-expanded]="offlineRowActionMenuOpen() === entry.path" [attr.aria-label]="'Actions for ' + entry.path" title="File actions">☰</button>
                         </td>
                         <td class="mbtiles-inuse-column"><span class="mbtiles-inuse-symbol">—</span></td>
                         <td class="mbtiles-enabled-column">@if (entry.type === 'valhalla') { <input type="checkbox" [checked]="resourcePackageEntryActive(entry)" [disabled]="!resourcePackageEntryAvailable(entry) || routeConfigBusy()" (change)="$any($event.target).checked ? setActiveValhallaConfig(entry.sourcePath) : null" [attr.aria-label]="'Use ' + entry.fileName + ' as active routing configuration'"> } @else { — }</td>
@@ -1535,13 +1535,13 @@
                         <td class="mbtiles-updates-column">—</td><td class="mbtiles-map-bounds">—</td><td class="mbtiles-map-number">—</td>
                         
                       <td class="offline-row-actions" [hidden]="offlineActionsColumnPosition() !== 'right'">
-                          <button type="button" class="file-row-menu-trigger offline-row-menu-trigger" (click)="toggleOfflineRowActionMenu(entry.path, $event); $event.stopPropagation()" [attr.aria-expanded]="offlineRowActionMenuOpen() === entry.path" [attr.aria-label]="'Actions for ' + entry.path" title="File actions">☰</button>
+                          <button type="button" class="file-row-menu-trigger offline-row-menu-trigger" [hidden]="selectedOfflineRowKey() !== entry.path" (click)="toggleOfflineRowActionMenu(entry.path, $event); $event.stopPropagation()" [attr.aria-expanded]="offlineRowActionMenuOpen() === entry.path" [attr.aria-label]="'Actions for ' + entry.path" title="File actions">☰</button>
                         </td></tr>
                     }
                     @for (map of sortedOffline().filter(map => map.type === 'mapsforge'); track map.id) {
                       @let inUse = isOfflineMapInUse(map);
                       <tr [class.mbtiles-map-disabled]="!map.enabled" [class.obf-map-row]="map.type === 'obf'" [class.mbtiles-map-row]="map.type !== 'obf'" [class.file-path-error]="offlineFilesChecked() && (offlineMapHasMissingFile(map) || duplicateIds.has(map.id))"><td class="offline-row-actions" [hidden]="offlineActionsColumnPosition() !== 'left'">
-                          <button type="button" class="file-row-menu-trigger offline-row-menu-trigger" (click)="toggleOfflineRowActionMenu(map.filePath, $event); $event.stopPropagation()" [attr.aria-expanded]="offlineRowActionMenuOpen() === map.filePath" [attr.aria-label]="'Actions for ' + map.filePath" title="File actions">☰</button>
+                          <button type="button" class="file-row-menu-trigger offline-row-menu-trigger" [hidden]="selectedOfflineRowKey() !== map.filePath" (click)="toggleOfflineRowActionMenu(map.filePath, $event); $event.stopPropagation()" [attr.aria-expanded]="offlineRowActionMenuOpen() === map.filePath" [attr.aria-label]="'Actions for ' + map.filePath" title="File actions">☰</button>
                         </td>
                         <td class="mbtiles-inuse-column"><span class="mbtiles-inuse-symbol" [class.in-use]="inUse" [attr.title]="inUse ? 'Currently used by the selected map source' : 'Not in use'">{{ inUse ? '●' : '—' }}</span></td>
                         <td class="mbtiles-enabled-column"><input type="checkbox" [checked]="map.enabled" [disabled]="!map.available" [title]="'Preselect offline map ' + map.name" (change)="setOfflineMapEnabled(map.id, $any($event.target).checked)" [attr.aria-label]="'Active offline map ' + map.name"></td>
@@ -1554,12 +1554,12 @@
                         <td class="mbtiles-map-bounds">{{ map.bounds }}</td><td class="mbtiles-map-number">{{ map.minZoom }}–{{ map.maxZoom }}</td>
                         
                       <td class="offline-row-actions" [hidden]="offlineActionsColumnPosition() !== 'right'">
-                          <button type="button" class="file-row-menu-trigger offline-row-menu-trigger" (click)="toggleOfflineRowActionMenu(map.filePath, $event); $event.stopPropagation()" [attr.aria-expanded]="offlineRowActionMenuOpen() === map.filePath" [attr.aria-label]="'Actions for ' + map.filePath" title="File actions">☰</button>
+                          <button type="button" class="file-row-menu-trigger offline-row-menu-trigger" [hidden]="selectedOfflineRowKey() !== map.filePath" (click)="toggleOfflineRowActionMenu(map.filePath, $event); $event.stopPropagation()" [attr.aria-expanded]="offlineRowActionMenuOpen() === map.filePath" [attr.aria-label]="'Actions for ' + map.filePath" title="File actions">☰</button>
                         </td></tr>
                     }
                     @for (entry of filteredResourcePackageEntries().filter(entry => entry.type === 'mapsforge-theme'); track entry.type + '|' + entry.path + '|' + entry.fileName) {
                       <tr class="resource-package-entry-row" [class.resource-valhalla-row]="entry.type === 'valhalla'" [class.resource-osmand-row]="entry.type === 'osmand-resources'" [class.resource-mapsforge-row]="entry.type === 'mapsforge-theme'"><td class="offline-row-actions" [hidden]="offlineActionsColumnPosition() !== 'left'">
-                          <button type="button" class="file-row-menu-trigger offline-row-menu-trigger" (click)="toggleOfflineRowActionMenu(entry.path, $event); $event.stopPropagation()" [attr.aria-expanded]="offlineRowActionMenuOpen() === entry.path" [attr.aria-label]="'Actions for ' + entry.path" title="File actions">☰</button>
+                          <button type="button" class="file-row-menu-trigger offline-row-menu-trigger" [hidden]="selectedOfflineRowKey() !== entry.path" (click)="toggleOfflineRowActionMenu(entry.path, $event); $event.stopPropagation()" [attr.aria-expanded]="offlineRowActionMenuOpen() === entry.path" [attr.aria-label]="'Actions for ' + entry.path" title="File actions">☰</button>
                         </td>
                         <td class="mbtiles-inuse-column"><span class="mbtiles-inuse-symbol">—</span></td>
                         <td class="mbtiles-enabled-column">@if (entry.type === 'valhalla') { <input type="checkbox" [checked]="resourcePackageEntryActive(entry)" [disabled]="!resourcePackageEntryAvailable(entry) || routeConfigBusy()" (change)="$any($event.target).checked ? setActiveValhallaConfig(entry.sourcePath) : null" [attr.aria-label]="'Use ' + entry.fileName + ' as active routing configuration'"> } @else { — }</td>
@@ -1572,13 +1572,13 @@
                         <td class="mbtiles-updates-column">—</td><td class="mbtiles-map-bounds">—</td><td class="mbtiles-map-number">—</td>
                         
                       <td class="offline-row-actions" [hidden]="offlineActionsColumnPosition() !== 'right'">
-                          <button type="button" class="file-row-menu-trigger offline-row-menu-trigger" (click)="toggleOfflineRowActionMenu(entry.path, $event); $event.stopPropagation()" [attr.aria-expanded]="offlineRowActionMenuOpen() === entry.path" [attr.aria-label]="'Actions for ' + entry.path" title="File actions">☰</button>
+                          <button type="button" class="file-row-menu-trigger offline-row-menu-trigger" [hidden]="selectedOfflineRowKey() !== entry.path" (click)="toggleOfflineRowActionMenu(entry.path, $event); $event.stopPropagation()" [attr.aria-expanded]="offlineRowActionMenuOpen() === entry.path" [attr.aria-label]="'Actions for ' + entry.path" title="File actions">☰</button>
                         </td></tr>
                     }
                     @for (map of sortedOffline().filter(map => map.type !== 'obf' && map.type !== 'mapsforge' && map.type !== 'garmin-img'); track map.id) {
                       @let inUse = isOfflineMapInUse(map);
                       <tr [class.mbtiles-map-disabled]="!map.enabled" [class.obf-map-row]="map.type === 'obf'" [class.mbtiles-map-row]="map.type !== 'obf'" [class.file-path-error]="offlineFilesChecked() && (offlineMapHasMissingFile(map) || duplicateIds.has(map.id))"><td class="offline-row-actions" [hidden]="offlineActionsColumnPosition() !== 'left'">
-                          <button type="button" class="file-row-menu-trigger offline-row-menu-trigger" (click)="toggleOfflineRowActionMenu(map.filePath, $event); $event.stopPropagation()" [attr.aria-expanded]="offlineRowActionMenuOpen() === map.filePath" [attr.aria-label]="'Actions for ' + map.filePath" title="File actions">☰</button>
+                          <button type="button" class="file-row-menu-trigger offline-row-menu-trigger" [hidden]="selectedOfflineRowKey() !== map.filePath" (click)="toggleOfflineRowActionMenu(map.filePath, $event); $event.stopPropagation()" [attr.aria-expanded]="offlineRowActionMenuOpen() === map.filePath" [attr.aria-label]="'Actions for ' + map.filePath" title="File actions">☰</button>
                         </td>
                         <td class="mbtiles-inuse-column"><span class="mbtiles-inuse-symbol" [class.in-use]="inUse" [attr.title]="inUse ? 'Currently used by the selected map source' : 'Not in use'">{{ inUse ? '●' : '—' }}</span></td>
                         <td class="mbtiles-enabled-column"><input type="checkbox" [checked]="map.enabled" [disabled]="!map.available" [title]="'Preselect offline map ' + map.name" (change)="setOfflineMapEnabled(map.id, $any($event.target).checked)" [attr.aria-label]="'Active offline map ' + map.name"></td>
@@ -1591,12 +1591,12 @@
                         <td class="mbtiles-map-bounds">{{ map.bounds }}</td><td class="mbtiles-map-number">{{ map.minZoom }}–{{ map.maxZoom }}</td>
                         
                       <td class="offline-row-actions" [hidden]="offlineActionsColumnPosition() !== 'right'">
-                          <button type="button" class="file-row-menu-trigger offline-row-menu-trigger" (click)="toggleOfflineRowActionMenu(map.filePath, $event); $event.stopPropagation()" [attr.aria-expanded]="offlineRowActionMenuOpen() === map.filePath" [attr.aria-label]="'Actions for ' + map.filePath" title="File actions">☰</button>
+                          <button type="button" class="file-row-menu-trigger offline-row-menu-trigger" [hidden]="selectedOfflineRowKey() !== map.filePath" (click)="toggleOfflineRowActionMenu(map.filePath, $event); $event.stopPropagation()" [attr.aria-expanded]="offlineRowActionMenuOpen() === map.filePath" [attr.aria-label]="'Actions for ' + map.filePath" title="File actions">☰</button>
                         </td></tr>
                     }
                     @for (database of sortedHillshadeDatabases(); track database.id) {
-                      <tr class="hillshade-map-row" [class.mbtiles-map-disabled]="!database.enabled || !database.available" [class.file-path-error]="offlineFilesChecked() && (!database.path.trim() || !database.available || hillshadeDuplicateSet.has(database.id))"><td class="offline-row-actions" [hidden]="offlineActionsColumnPosition() !== 'left'">
-                          <button type="button" class="file-row-menu-trigger offline-row-menu-trigger" (click)="toggleOfflineRowActionMenu(database.path, $event); $event.stopPropagation()" [attr.aria-expanded]="offlineRowActionMenuOpen() === database.path" [attr.aria-label]="'Actions for ' + database.path" title="File actions">☰</button>
+                      <tr class="hillshade-map-row" [class.selected]="selectedOfflineRowKey() === database.path" (click)="selectOfflineRow(database.path)" [class.mbtiles-map-disabled]="!database.enabled || !database.available" [class.file-path-error]="offlineFilesChecked() && (!database.path.trim() || !database.available || hillshadeDuplicateSet.has(database.id))"><td class="offline-row-actions" [hidden]="offlineActionsColumnPosition() !== 'left'">
+                          <button type="button" class="file-row-menu-trigger offline-row-menu-trigger" [hidden]="selectedOfflineRowKey() !== database.path" (click)="toggleOfflineRowActionMenu(database.path, $event); $event.stopPropagation()" [attr.aria-expanded]="offlineRowActionMenuOpen() === database.path" [attr.aria-label]="'Actions for ' + database.path" title="File actions">☰</button>
                         </td>
                         <td class="mbtiles-inuse-column"><span class="mbtiles-inuse-symbol">—</span></td>
                         <td class="mbtiles-enabled-column"><input type="checkbox" [checked]="database.enabled" [disabled]="!database.available" (change)="setHillshadeDatabaseEnabled(database.id, $any($event.target).checked)" [attr.aria-label]="'Active Hillshade database ' + database.path"></td>
@@ -1607,7 +1607,7 @@
                         <td>{{ formatHillshadeLastModified(database.lastModified) }}</td><td class="offline-file-status-cell">{{ !offlineFilesChecked() ? 'Not checked' : (!database.available || !database.path.trim() ? 'Missing' : database.enabled ? 'Active' : 'Inactive') + (hillshadeDuplicateSet.has(database.id) ? ' · Duplicate' : '') }}</td><td class="mbtiles-updates-column">—</td><td class="mbtiles-map-bounds">—</td><td class="mbtiles-map-number">—</td>
                         
                       <td class="offline-row-actions" [hidden]="offlineActionsColumnPosition() !== 'right'">
-                          <button type="button" class="file-row-menu-trigger offline-row-menu-trigger" (click)="toggleOfflineRowActionMenu(database.path, $event); $event.stopPropagation()" [attr.aria-expanded]="offlineRowActionMenuOpen() === database.path" [attr.aria-label]="'Actions for ' + database.path" title="File actions">☰</button>
+                          <button type="button" class="file-row-menu-trigger offline-row-menu-trigger" [hidden]="selectedOfflineRowKey() !== database.path" (click)="toggleOfflineRowActionMenu(database.path, $event); $event.stopPropagation()" [attr.aria-expanded]="offlineRowActionMenuOpen() === database.path" [attr.aria-label]="'Actions for ' + database.path" title="File actions">☰</button>
                         </td></tr>
                     }
                     @for (entry of filteredResourcePackageEntries().filter(entry => entry.type === 'poi-source'); track entry.sourceId) {
@@ -1627,7 +1627,7 @@
                     }
                     @for (entry of filteredResourcePackageEntries().filter(entry => entry.type === 'valhalla'); track entry.type + '|' + entry.path + '|' + entry.fileName) {
                       <tr class="resource-package-entry-row" [class.resource-valhalla-row]="entry.type === 'valhalla'" [class.resource-osmand-row]="entry.type === 'osmand-resources'" [class.resource-mapsforge-row]="entry.type === 'mapsforge-theme'"><td class="offline-row-actions" [hidden]="offlineActionsColumnPosition() !== 'left'">
-                          <button type="button" class="file-row-menu-trigger offline-row-menu-trigger" (click)="toggleOfflineRowActionMenu(entry.path, $event); $event.stopPropagation()" [attr.aria-expanded]="offlineRowActionMenuOpen() === entry.path" [attr.aria-label]="'Actions for ' + entry.path" title="File actions">☰</button>
+                          <button type="button" class="file-row-menu-trigger offline-row-menu-trigger" [hidden]="selectedOfflineRowKey() !== entry.path" (click)="toggleOfflineRowActionMenu(entry.path, $event); $event.stopPropagation()" [attr.aria-expanded]="offlineRowActionMenuOpen() === entry.path" [attr.aria-label]="'Actions for ' + entry.path" title="File actions">☰</button>
                         </td>
                         <td class="mbtiles-inuse-column"><span class="mbtiles-inuse-symbol">—</span></td>
                         <td class="mbtiles-enabled-column">@if (entry.type === 'valhalla') { <input type="checkbox" [checked]="resourcePackageEntryActive(entry)" [disabled]="!resourcePackageEntryAvailable(entry) || routeConfigBusy()" (change)="$any($event.target).checked ? setActiveValhallaConfig(entry.sourcePath) : null" [attr.aria-label]="'Use ' + entry.fileName + ' as active routing configuration'"> } @else { — }</td>
@@ -1640,7 +1640,7 @@
                         <td class="mbtiles-updates-column">—</td><td class="mbtiles-map-bounds">—</td><td class="mbtiles-map-number">—</td>
                         
                       <td class="offline-row-actions" [hidden]="offlineActionsColumnPosition() !== 'right'">
-                          <button type="button" class="file-row-menu-trigger offline-row-menu-trigger" (click)="toggleOfflineRowActionMenu(entry.path, $event); $event.stopPropagation()" [attr.aria-expanded]="offlineRowActionMenuOpen() === entry.path" [attr.aria-label]="'Actions for ' + entry.path" title="File actions">☰</button>
+                          <button type="button" class="file-row-menu-trigger offline-row-menu-trigger" [hidden]="selectedOfflineRowKey() !== entry.path" (click)="toggleOfflineRowActionMenu(entry.path, $event); $event.stopPropagation()" [attr.aria-expanded]="offlineRowActionMenuOpen() === entry.path" [attr.aria-label]="'Actions for ' + entry.path" title="File actions">☰</button>
                         </td></tr>
                     }
                   </tbody>
