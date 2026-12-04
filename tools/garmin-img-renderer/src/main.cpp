@@ -233,13 +233,11 @@ public:
                 mapRenderDiagnostics.append(diagnostic);
                 continue;
             }
-            const int effectiveImgZoom = renderImgZoom;
-            const QRectF effectiveMapRect = mapRect;
             QElapsedTimer drawTimer;
             drawTimer.start();
             IMG::VectorTile::resetDiagnostics();
-            painter.save(); painter.translate(-effectiveMapRect.left(), -effectiveMapRect.top());
-            entry.map->draw(&painter, effectiveMapRect, Map::Block); painter.restore(); ++coveringMapCount;
+            painter.save(); painter.translate(-mapRect.left(), -mapRect.top());
+            entry.map->draw(&painter, mapRect, Map::Block); painter.restore(); ++coveringMapCount;
             diagnostic.insert(QStringLiteral("drawn"), true);
             diagnostic.insert(QStringLiteral("draw_ms"), static_cast<qint64>(drawTimer.elapsed()));
             diagnostic.insert(QStringLiteral("subdivisions_found"), static_cast<qint64>(IMG::VectorTile::diagnosticSubdivisions()));
