@@ -78,11 +78,6 @@ const parseCsvRow = (line: string): string[] => {
 
 const ensureSchema = (databasePath: string): void => {
   const db = new DatabaseSync(databasePath);
-  const reportProgress = (processedFiles: number, currentFile: string, phase: 'processing' | 'complete' = 'processing'): void => {
-    onProgress?.({ phase, processedFiles, totalFiles: csvFiles.length, currentFile,
-      importedPois: result.importedPois, percent: csvFiles.length ? Math.floor(processedFiles / csvFiles.length * 100) : 100 });
-  };
-  reportProgress(0, '');
   try {
     db.exec(`
       CREATE TABLE IF NOT EXISTS pocketnavigation_categories (
@@ -143,6 +138,11 @@ export const importPocketNavigationPois = async (
   const result: PocketNavigationImportResult = {
     categoryCount: 0, importedPois: 0, unchangedCategories: 0, errors: []
   };
+  const reportProgress = (processedFiles: number, currentFile: string, phase: 'processing' | 'complete' = 'processing'): void => {
+    onProgress?.({ phase, processedFiles, totalFiles: csvFiles.length, currentFile,
+      importedPois: result.importedPois, percent: csvFiles.length ? Math.floor(processedFiles / csvFiles.length * 100) : 100 });
+  };
+  reportProgress(0, '');
   const db = new DatabaseSync(databasePath);
   try {
     db.exec('PRAGMA busy_timeout = 10000;');
