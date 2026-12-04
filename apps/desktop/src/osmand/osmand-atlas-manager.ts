@@ -12,6 +12,24 @@ interface HillshadeDatabaseInfo { id: string; path: string; enabled: boolean; av
 
 // Render one MapLibre 256px tile at native resolution. The helper derives
 // its zoom compensation from this width, preserving the same geographic extent.
+const GEO_NAMES_POI_SVG_RASTER_SCALE = 4;
+
+/** Prepare every GeoNames SVG identically for map rendering and UI previews. */
+function createGeoNamesPoiSvgDataUrl(svg: string): string | null {
+  if (svg.length > 128 * 1024 || !/<svg(?:\s|>)/i.test(svg)) return null;
+  const viewBox = svg.match(/\bviewBox\s*=\s*["']\s*[-+]?\d*\.?\d+[\s,]+[-+]?\d*\.?\d+[\s,]+(\d*\.?\d+)[\s,]+(\d*\.?\d+)\s*["']/i);
+  if (viewBox) {
+    const width = Number(viewBox[1]);
+    const height = Number(viewBox[2]);
+    if (width > 0 && height > 0 && width <= 512 && height <= 512) {
+      svg = svg.replace(/<svg\b[^>]*>/i, root => '<svg width="' + (width * GEO_NAMES_POI_SVG_RASTER_SCALE)
+        + '" height="' + (height * GEO_NAMES_POI_SVG_RASTER_SCALE) + '"'
+        + root.slice(4).replace(/\s+(?:width|height)\s*=\s*(?:"[^"]*"|'[^']*')/gi, ''));
+    }
+  }
+  return 'data:image/svg+xml;base64,' + Buffer.from(svg, 'utf8').toString('base64');
+}
+
 const ATLAS_TILE_SIZE = 256;
 const LARGE_ATLAS_TILE_SIZE = 1024;
 const tileByteLength = (size: number): number => size * size * 4;
@@ -1611,27 +1629,14 @@ export class OsmAndAtlasManager {
         });
         return null;
       }
-      if (svg.length > 128 * 1024 || !/<svg(?:\s|>)/i.test(svg)) {
+      const dataUrl = createGeoNamesPoiSvgDataUrl(svg);
+      if (!dataUrl) {
         console.warn('[GeoNames][POI icons] Unsupported SVG resource.', {
           featureCode, fileName: match.fileName, bytes: svg.length
         });
         return null;
       }
-
-      // Preserve the SVG viewBox while rasterizing at 4x resolution.
-      const viewBox = svg.match(/\bviewBox\s*=\s*["']\s*[-+]?\d*\.?\d+[\s,]+[-+]?\d*\.?\d+[\s,]+(\d*\.?\d+)[\s,]+(\d*\.?\d+)\s*["']/i);
-      if (viewBox) {
-        const width = Number(viewBox[1]);
-        const height = Number(viewBox[2]);
-        if (width > 0 && height > 0 && width <= 512 && height <= 512) {
-          svg = svg.replace(/<svg\b[^>]*>/i, root => '<svg width="' + (width * 4) + '" height="' + (height * 4) + '"'
-            + root.slice(4).replace(/\s+(?:width|height)\s*=\s*(?:"[^"]*"|'[^']*')/gi, ''));
-        }
-      }
-      return {
-        featureCode,
-        dataUrl: 'data:image/svg+xml;base64,' + Buffer.from(svg, 'utf8').toString('base64')
-      };
+      return { featureCode, dataUrl };
     }));
     const result: Record<string, string> = {};
     for (const item of loadedIcons) {
@@ -1691,10 +1696,9 @@ export class OsmAndAtlasManager {
       for (const directory of directories) {
         const filePath = join(directory, fileName);
         if (!existsSync(filePath)) continue;
-        const svg = readFileSync(filePath, 'utf8');
-        if (svg.length <= 128 * 1024 && /<svg(?:\s|>)/i.test(svg)) {
-          items.push({ fileName, dataUrl: 'data:image/svg+xml;base64,' + Buffer.from(svg, 'utf8').toString('base64') });
-        }
+        const svg = await readFile(filePath, 'utf8');
+        const dataUrl = createGeoNamesPoiSvgDataUrl(svg);
+        if (dataUrl) items.push({ fileName, dataUrl });
         break;
       }
     }
@@ -1714,10 +1718,9 @@ export class OsmAndAtlasManager {
       for (const directory of directories) {
         const match = (await readdir(directory)).find(file => file === requestedName);
         if (!match) continue;
-        const svg = readFileSync(join(directory, match), 'utf8');
-        if (svg.length <= 128 * 1024 && /<svg(?:\s|>)/i.test(svg)) {
-          result[requestedName] = 'data:image/svg+xml;base64,' + Buffer.from(svg, 'utf8').toString('base64');
-        }
+        const svg = await readFile(join(directory, match), 'utf8');
+        const dataUrl = createGeoNamesPoiSvgDataUrl(svg);
+        if (dataUrl) result[requestedName] = dataUrl;
         break;
       }
     }
