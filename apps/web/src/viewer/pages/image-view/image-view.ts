@@ -853,7 +853,9 @@ export class ImageView {
       `${this.formatHexOffset(row.offset)}  ${row.hex}  ${row.ascii}`
     ).join('\\n');
     try {
-      await this.document.defaultView?.navigator.clipboard.writeText(text);
+      const clipboard = this.document.defaultView?.navigator.clipboard;
+      if (!clipboard) throw new Error('Clipboard access is unavailable.');
+      await clipboard.writeText(text);
       const first = rows[0].offset;
       const last = Math.min(this.hexFileSize() - 1, rows[rows.length - 1].offset + 15);
       this.hexCopyStatus.set(`Copied 0x${this.formatHexOffset(first)}–0x${this.formatHexOffset(last)}.`);
