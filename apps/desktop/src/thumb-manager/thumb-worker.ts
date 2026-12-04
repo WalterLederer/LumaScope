@@ -908,7 +908,9 @@ async function histogramForImage(vips: typeof Vips, source: string): Promise<Ima
   const sourceExtension = extname(source).toLowerCase();
   using fullImage = cameraRawExtensions.has(sourceExtension)
     ? await decodeCameraRawToVips(vips, source, true, 512, 'histogram')
-    : vips.Image.newFromFile(source, { access: 'random' });
+    : sourceExtension === '.bmp'
+      ? (await decodeIndexedBmpToVips(vips, source) ?? vips.Image.newFromFile(source, { access: 'random' }))
+      : vips.Image.newFromFile(source, { access: 'random' });
   const scale = Math.min(1, 512 / fullImage.width, 512 / fullImage.height);
   using smallImage = scale < 1 ? fullImage.resize(scale, { kernel: vips.Kernel.linear }) : fullImage.copy();
   using rgb = smallImage.bands >= 3 ? smallImage.extractBand(0, { n: 3 }) : vips.Image.bandjoin([
@@ -1108,7 +1110,9 @@ if (parentPort) {
         // histogram decoding. libvips' generic loader does not reliably read DNG.
         using image = cameraRawExtensions.has(extension)
           ? await decodeCameraRawToVips(vips, request.source, false, 0, 'metadata')
-          : vips.Image.newFromFile(request.source, { access: 'sequential', fail_on: 'none' });
+          : extension === '.bmp'
+            ? (await decodeIndexedBmpToVips(vips, request.source) ?? vips.Image.newFromFile(request.source, { access: 'sequential', fail_on: 'none' }))
+            : vips.Image.newFromFile(request.source, { access: 'sequential', fail_on: 'none' });
         let isHdr = hasUltraHdrGainMap(vips, request.source);
         if (extension === '.png') {
           const profile = getPngColorProfile(request.source);
