@@ -38,13 +38,8 @@ export interface PocketNavigationImportResult {
 
 const normalizeCategoryId = (name: string): string => {
   const slug = name.normalize('NFKD').replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 64);
-  let hash = 2166136261;
-  for (const character of name) {
-    hash ^= character.codePointAt(0) ?? 0;
-    hash = Math.imul(hash, 16777619);
-  }
-  return 'pn-' + (slug || 'category') + '-' + (hash >>> 0).toString(16);
+    .toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 80);
+  return 'pn-' + (slug || 'category');
 };
 
 const parseCsvRow = (line: string): string[] => {
@@ -236,6 +231,10 @@ export const preservePocketNavigationData = (sourcePath: string, target: Databas
       .map(row => String(row['name'] ?? '')));
     if (!tables.has('pocketnavigation_categories') || !tables.has('pocketnavigation_pois')
       || !tables.has('pocketnavigation_poi_rtree')) return;
+    const categoryColumns = new Set(target.prepare('PRAGMA previous_poi_database.table_info(pocketnavigation_categories)').all()
+      .map(row => String(row['name'] ?? '')));
+    const iconModified = categoryColumns.has('icon_modified') ? 'icon_modified' : '0';
+    const iconSize = categoryColumns.has('icon_size') ? 'icon_size' : '0';
     target.exec(`
       CREATE TABLE IF NOT EXISTS pocketnavigation_categories (
         category_id TEXT PRIMARY KEY,
@@ -263,9 +262,11 @@ export const preservePocketNavigationData = (sourcePath: string, target: Databas
     `);
     target.exec(`
       INSERT OR REPLACE INTO pocketnavigation_categories
-        SELECT category_id, category_name, source_directory, icon_path, csv_path,
-               csv_modified, csv_size, icon_modified, icon_size, poi_count
-        FROM previous_poi_database.pocketnavigation_categories;
+        (category_id, category_name, source_directory, icon_path, csv_path,
+         csv_modified, csv_size, icon_modified, icon_size, poi_count)
+      SELECT category_id, category_name, source_directory, icon_path, csv_path,
+             csv_modified, csv_size, ${iconModified}, ${iconSize}, poi_count
+      FROM previous_poi_database.pocketnavigation_categories;
       INSERT OR REPLACE INTO pocketnavigation_pois
         SELECT poi_id, category_id, name, latitude, longitude
         FROM previous_poi_database.pocketnavigation_pois;
