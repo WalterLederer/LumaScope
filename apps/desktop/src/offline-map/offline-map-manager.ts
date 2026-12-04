@@ -4,7 +4,7 @@ import { basename, dirname, extname, join, resolve } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { IpcHandler } from '../app/decorators/ipc-handler';
 import { getOfflineFileEntries, readAppSettings, updateAppSettingsSection } from '../settings/app-settings';
-import { getGeoNamesPoiDatabasePath, getGeoNamesPoiSources as readGeoNamesPoiSources, prepareGeoNamesPoiDatabase, queryGeoNamesPois, setGeoNamesPoiSourceEnabled, type GeoNamesPoi, type GeoNamesPoiImportProgress } from './geonames-poi-database';
+import { getGeoNamesFeatureCode, getGeoNamesPoiDatabasePath, getGeoNamesPoiSources as readGeoNamesPoiSources, prepareGeoNamesPoiDatabase, queryGeoNamesPois, setGeoNamesPoiSourceEnabled, type GeoNamesFeatureCode, type GeoNamesPoi, type GeoNamesPoiImportProgress } from './geonames-poi-database';
 export interface OfflineMapStatus { obfMetadataAvailable?:boolean; obfSectionCount?:number; obfSections?:Array<{name:string;minZoom:number;maxZoom:number}>; obfIsBasemap?:boolean; obfMetadataError?:string; type?:'mbtiles'|'obf'|'mapsforge'|'garmin-img'; updateMatched?:boolean; id:string; available:boolean; enabled:boolean; filePath:string; fileName:string; fileSize:number; lastModified:number; name:string; format:string; minZoom:number; maxZoom:number; bounds:string|null; error:string|null; schema?:'shortbread'|'openmaptiles'; vectorLayers?:string[]; updateAvailable?:boolean|null; updateChecked?:boolean; updateDate?:string|null; updateSource?:string|null; }
 export interface OfflineMapCatalogueFile { fileName:string; fileType:'obf'|'mbtiles'|'mapsforge'; dateMs:number|null; source:string; url:string; matched:boolean; }
 export interface OfflineMapUpdateCheckResult { maps:OfflineMapStatus[]; checkedAt:string; filesFound:number; matchedMaps:number; unmatchedMaps:number; catalogueFiles:OfflineMapCatalogueFile[]; sourceErrors:string[]; }
@@ -184,6 +184,11 @@ export class OfflineMapManager {
    type:'poi-source',fileName:source.sourceName,path:databasePath,sourcePath:databasePath,
    fileSize,sourceId:source.sourceId,enabled:source.enabled,poiCount:source.poiCount
   }));
+ };
+ @IpcHandler({name:'OfflineMap.getGeoNamesFeatureCode'})
+ readonly getGeoNamesFeatureCode=async(_event:IpcMainInvokeEvent,featureClass:string,featureCode:string):Promise<GeoNamesFeatureCode|null>=>{
+  if(typeof featureClass!=='string'||typeof featureCode!=='string')throw new Error('A GeoNames feature class and feature code are required.');
+  return getGeoNamesFeatureCode(getGeoNamesPoiDatabasePath(app.getPath('userData')),featureClass,featureCode);
  };
  @IpcHandler({name:'OfflineMap.getGeoNamesPois'})
  readonly getGeoNamesPois=async(_event:IpcMainInvokeEvent,bounds:[number,number,number,number],limit=3000):Promise<GeoNamesPoi[]>=>{
