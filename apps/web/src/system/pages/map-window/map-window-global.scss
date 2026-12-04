@@ -2213,3 +2213,17 @@ app-map-window .location-reverse-geocoding .fix-location-position-table tr.fix-l
 .map-window .custom-poi-row.actions-left .custom-poi-index[hidden] {
   display: none !important;
 }
+
+
+/* Keep fixed table headers visibly separated while their rows scroll.
+   Use the same shared line tokens as Browse details; the inset shadow keeps
+   the bottom separator visible even with collapsed table borders and sticky cells. */
+.map-window table thead th {
+  border-right: var(--lumascope-table-line-width, 1px) solid var(--lumascope-table-line-color, var(--color-content-default-low, #454545));
+  border-bottom: var(--lumascope-table-line-width, 1px) solid var(--lumascope-table-line-color, var(--color-content-default-low, #454545));
+  box-shadow: inset 0 calc(-1 * var(--lumascope-table-line-width, 1px)) 0 var(--lumascope-table-line-color, var(--color-content-default-low, #454545));
+  background-clip: padding-box;
+}
+.map-window table thead tr > :last-child {
+  border-right: 0;
+}
