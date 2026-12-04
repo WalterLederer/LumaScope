@@ -30,7 +30,7 @@ const readPoiExclusions = (userDataPath: string): PoiExclusionRecord[] => {
   for (const value of values) {
    if (typeof value === 'string') {
     const parts = value.split('|');
-    if (parts[0] === 'geonames' && /^\\d+$/.test(parts[1] ?? '')) {
+    if (parts[0] === 'geonames' && /^\d+$/.test(parts[1] ?? '')) {
      const input: PoiExclusionInput = { sourceId: 'geonames', id: Number(parts[1]), name: 'Previously hidden GeoNames POI', latitude: 0, longitude: 0 };
      records.push({ ...input, key: value });
     } else if (parts[0] === 'pocketnavigation' && parts.length >= 5) {
