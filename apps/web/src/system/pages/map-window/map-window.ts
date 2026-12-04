@@ -151,6 +151,21 @@ export class MapWindow implements OnInit, OnDestroy {
   protected readonly poiIconPickerColorChanged = signal(false);
   protected readonly poiIconPickerTotal = signal(0);
   protected readonly poiIconPickerLoading = signal(false);
+  private readonly onExcludeImportedPoi = (event: Event): void => {
+    const detail = (event as CustomEvent<{ sourceId?: string; id?: number; categoryId?: string; name?: string; latitude?: number; longitude?: number }>).detail;
+    if (!detail || !this.desktop || !['geonames', 'pocketnavigation'].includes(detail.sourceId ?? '')
+      || !Number.isSafeInteger(detail.id) || typeof detail.name !== 'string'
+      || !Number.isFinite(detail.latitude) || !Number.isFinite(detail.longitude)) return;
+    void this.desktop.OfflineMap.excludePoi({
+      sourceId: detail.sourceId!, id: detail.id!, categoryId: detail.categoryId,
+      name: detail.name, latitude: detail.latitude!, longitude: detail.longitude!
+    }).then(() => {
+      if (this.offlineRenderer) this.applyGeoNamesPoiSettings(this.offlineRenderer);
+    }).catch(error => {
+      console.error('[POI] Could not exclude imported POI:', error);
+      this.resourcePackageScanError.set(error instanceof Error ? error.message : String(error));
+    });
+  };
   private readonly onGeoNamesPoiIconPicker = (event: Event): void => {
     const detail = (event as CustomEvent<{ featureClass?: string; featureCode?: string; name?: string; currentIconFileName?: string; customIconFileName?: string; defaultIconFileName?: string; customCircleColor?: string }>).detail;
     if (!detail?.featureCode) return;
@@ -2299,6 +2314,7 @@ export class MapWindow implements OnInit, OnDestroy {
 
   ngOnInit(): void {
     window.addEventListener('lumascope-geonames-poi-icon-picker', this.onGeoNamesPoiIconPicker);
+    window.addEventListener('lumascope-exclude-imported-poi', this.onExcludeImportedPoi);
     // Native <details> toggle events do not bubble. Capture them at document level
     // so every disclosure section inside the settings panels is persisted uniformly.
     document.addEventListener('toggle', this.onDisclosureStateToggle, true);
@@ -2777,6 +2793,7 @@ export class MapWindow implements OnInit, OnDestroy {
 
   ngOnDestroy(): void {
     window.removeEventListener('lumascope-geonames-poi-icon-picker', this.onGeoNamesPoiIconPicker);
+    window.removeEventListener('lumascope-exclude-imported-poi', this.onExcludeImportedPoi);
     document.removeEventListener('toggle', this.onDisclosureStateToggle, true);
     this.offlineRenderStatusUnsubscribe?.();
     this.offlineRenderStatusUnsubscribe = null;
