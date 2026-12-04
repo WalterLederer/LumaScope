@@ -394,7 +394,7 @@
             <col style="width:74px" [hidden]="gpxActionsColumnPosition() !== 'right'">
           </colgroup>
           <thead>
-            <tr class="gpx-database-header"><th scope="col" class="gpx-row-actions gpx-header-actions-cell" [hidden]="gpxActionsColumnPosition() !== 'left'"><span class="gpx-loaded-track-count" [attr.aria-label]="gpxDatabaseVisibleTracks().length + ' visible GPX tracks'">{{ gpxDatabaseVisibleTracks().length }}</span><button type="button" class="gpx-track-menu-icon" (click)="toggleGpxHeaderActionMenu($event); $event.stopPropagation()" [attr.aria-expanded]="gpxHeaderActionMenuOpen()" aria-label="Track list options" title="Track list options">☰</button></th>
+            <tr class="gpx-database-header"><th scope="col" class="gpx-row-actions gpx-header-actions-cell" [hidden]="gpxActionsColumnPosition() !== 'left'"><span class="table-header-row-count" [attr.aria-label]="gpxDatabaseVisibleTracks().length + ' visible GPX tracks'">{{ gpxDatabaseVisibleTracks().length }}</span><button type="button" class="gpx-track-menu-icon" (click)="toggleGpxHeaderActionMenu($event); $event.stopPropagation()" [attr.aria-expanded]="gpxHeaderActionMenuOpen()" aria-label="Track list options" title="Track list options">☰</button></th>
               <th scope="col"><span class="gpx-db-sort-label" (click)="sortGpxDatabase('active')">Active <span class="table-sort-indicator">{{ gpxDatabaseSortIndicator('active') }}</span></span><span class="gpx-column-resizer" (pointerdown)="startGpxColumnResize($event, 'active')" (click)="$event.stopPropagation(); $event.preventDefault()"></span></th>
               <th scope="col"><span class="gpx-db-sort-label" (click)="sortGpxDatabase('name')">File <span class="table-sort-indicator">{{ gpxDatabaseSortIndicator('name') }}</span></span><span class="gpx-column-resizer" (pointerdown)="startGpxColumnResize($event, 'name')" (click)="$event.stopPropagation(); $event.preventDefault()"></span></th>
               <th scope="col"><span class="gpx-db-sort-label" (click)="sortGpxDatabase('points')">Points <span class="table-sort-indicator">{{ gpxDatabaseSortIndicator('points') }}</span></span><span class="gpx-column-resizer" (pointerdown)="startGpxColumnResize($event, 'points')" (click)="$event.stopPropagation(); $event.preventDefault()"></span></th>
@@ -404,7 +404,7 @@
               <th scope="col"><span class="gpx-db-sort-label" (click)="sortGpxDatabase('size')">Size <span class="table-sort-indicator">{{ gpxDatabaseSortIndicator('size') }}</span></span><span class="gpx-column-resizer" (pointerdown)="startGpxColumnResize($event, 'size')" (click)="$event.stopPropagation(); $event.preventDefault()"></span></th>
               <th scope="col"><span class="gpx-db-sort-label" (click)="sortGpxDatabase('path')">Path <span class="table-sort-indicator">{{ gpxDatabaseSortIndicator('path') }}</span></span><span class="gpx-column-resizer" (pointerdown)="startGpxColumnResize($event, 'path')" (click)="$event.stopPropagation(); $event.preventDefault()"></span></th>
               <th scope="col">Track preview</th>
-              <th scope="col" class="gpx-row-actions gpx-header-actions-cell" [hidden]="gpxActionsColumnPosition() !== 'right'"><span class="gpx-loaded-track-count" [attr.aria-label]="gpxDatabaseVisibleTracks().length + ' visible GPX tracks'">{{ gpxDatabaseVisibleTracks().length }}</span><button type="button" class="gpx-track-menu-icon" (click)="toggleGpxHeaderActionMenu($event); $event.stopPropagation()" [attr.aria-expanded]="gpxHeaderActionMenuOpen()" aria-label="Track list options" title="Track list options">☰</button></th>
+              <th scope="col" class="gpx-row-actions gpx-header-actions-cell" [hidden]="gpxActionsColumnPosition() !== 'right'"><span class="table-header-row-count" [attr.aria-label]="gpxDatabaseVisibleTracks().length + ' visible GPX tracks'">{{ gpxDatabaseVisibleTracks().length }}</span><button type="button" class="gpx-track-menu-icon" (click)="toggleGpxHeaderActionMenu($event); $event.stopPropagation()" [attr.aria-expanded]="gpxHeaderActionMenuOpen()" aria-label="Track list options" title="Track list options">☰</button></th>
             </tr>
           </thead>
           <tbody class="gpx-database-file-list">
@@ -581,13 +581,13 @@
     <div class="routing-points-list">
       <div class="routing-points-header">
         @if (routePointActionsColumnPosition() === 'left') {
-          <button type="button" class="file-row-menu-trigger" (click)="toggleRoutePointHeaderActionMenu($event)"
+          <span class="table-header-row-count" [attr.aria-label]="routeWaypoints().length + ' route points'">{{ routeWaypoints().length }}</span><button type="button" class="file-row-menu-trigger" (click)="toggleRoutePointHeaderActionMenu($event)"
                   [attr.aria-expanded]="routePointHeaderActionMenuOpen()" aria-haspopup="menu"
                   aria-label="Routing points list options" title="Routing points list options">☰</button>
         }
-        <strong>Route points · {{ routeWaypoints().length }}</strong>
+        <strong>Route points</strong>
         @if (routePointActionsColumnPosition() === 'right') {
-          <button type="button" class="file-row-menu-trigger" (click)="toggleRoutePointHeaderActionMenu($event)"
+          <span class="table-header-row-count" [attr.aria-label]="routeWaypoints().length + ' route points'">{{ routeWaypoints().length }}</span><button type="button" class="file-row-menu-trigger" (click)="toggleRoutePointHeaderActionMenu($event)"
                   [attr.aria-expanded]="routePointHeaderActionMenuOpen()" aria-haspopup="menu"
                   aria-label="Routing points list options" title="Routing points list options">☰</button>
         }
@@ -602,7 +602,7 @@
           <span class="routing-point-endpoint-column">@if (activeRouteWaypointCount() >= 2 && i === firstActiveRouteWaypointIndex()) { <span class="routing-point-endpoint start">▶</span> } @else if (activeRouteWaypointCount() >= 2 && i === lastActiveRouteWaypointIndex()) { <span class="routing-point-endpoint end">■</span> }</span>
           <span class="routing-point-location"><strong>{{ point.name || 'Location name not resolved' }}</strong><small>{{ point.latitude.toFixed(6) }}, {{ point.longitude.toFixed(6) }}</small></span>
           <div class="routing-point-actions">
-            <span class="routing-point-index">{{ i + 1 }}.</span>
+            <span class="routing-point-index table-row-number">{{ i + 1 }}</span>
             @if (selectedRoutePointIndex() === i) { <button type="button" class="file-row-menu-trigger" (click)="toggleRoutePointActionMenu(i, $event); $event.stopPropagation()"
                     [attr.aria-expanded]="routePointActionMenuOpen() === i" aria-haspopup="menu"
                     [attr.aria-label]="'Actions for route point ' + (i + 1)" title="Point actions">☰</button> }
