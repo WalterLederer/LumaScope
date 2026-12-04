@@ -5,6 +5,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { IpcHandler } from '../app/decorators/ipc-handler';
 import { getOfflineFileEntries, readAppSettings, updateAppSettingsSection } from '../settings/app-settings';
 import { addCustomGeoNamesPoi as insertCustomGeoNamesPoi, getCustomGeoNamesPois as readCustomGeoNamesPois, getGeoNamesFeatureCode, getGeoNamesFeatureCodes, getGeoNamesPoiDatabasePath, getGeoNamesPoiSources as readGeoNamesPoiSources, prepareGeoNamesPoiDatabase, queryGeoNamesPois, removeCustomGeoNamesPoi as deleteCustomGeoNamesPoi, setGeoNamesPoiSourceEnabled, type CustomGeoNamesPoiInput, type GeoNamesFeatureCode, type GeoNamesPoi, type GeoNamesPoiImportProgress } from './geonames-poi-database';
+import { getPocketNavigationCategories, importPocketNavigationPois, queryPocketNavigationPois } from './pocketnavigation-poi-database';
 export interface OfflineMapStatus { obfMetadataAvailable?:boolean; obfSectionCount?:number; obfSections?:Array<{name:string;minZoom:number;maxZoom:number}>; obfIsBasemap?:boolean; obfMetadataError?:string; type?:'mbtiles'|'obf'|'mapsforge'|'garmin-img'; updateMatched?:boolean; id:string; available:boolean; enabled:boolean; filePath:string; fileName:string; fileSize:number; lastModified:number; name:string; format:string; minZoom:number; maxZoom:number; bounds:string|null; error:string|null; schema?:'shortbread'|'openmaptiles'; vectorLayers?:string[]; updateAvailable?:boolean|null; updateChecked?:boolean; updateDate?:string|null; updateSource?:string|null; }
 export interface OfflineMapCatalogueFile { fileName:string; fileType:'obf'|'mbtiles'|'mapsforge'; dateMs:number|null; source:string; url:string; matched:boolean; }
 export interface OfflineMapUpdateCheckResult { maps:OfflineMapStatus[]; checkedAt:string; filesFound:number; matchedMaps:number; unmatchedMaps:number; catalogueFiles:OfflineMapCatalogueFile[]; sourceErrors:string[]; }
@@ -65,6 +66,7 @@ export class OfflineMapManager {
   const seen=new Set<string>();
   const directorySizes=new Map<string,number>();
   const mapsforgeThemeFolders=new Map<string,string>();
+  let pocketnavigationDirectory:string|null=null;
   // Accept either the extracted OsmAnd-resources root or its rendering_styles
   // subfolder. Some resource packages do not contain default.render.xml, so
   // identify the folder by the presence of any *.render.xml style file.
@@ -105,6 +107,7 @@ export class OfflineMapManager {
     const ext=extname(entry.name).toLowerCase();
     const segments=path.toLowerCase().split(/[\\/]/);
     const lowerName=entry.name.toLowerCase();
+    if(segments.includes('poi')&&segments.includes('pocketnavigation')&&['.csv','.bmp'].includes(ext))pocketnavigationDirectory=directory;
     if(segments.includes('poi')&&segments.includes('geonames')){
      if(lowerName==='allcountries.txt')result.geonamesTextPath=resolve(path);
      if(lowerName==='allcountries.zip')result.geonamesArchivePath=resolve(path);
@@ -135,6 +138,12 @@ export class OfflineMapManager {
    result.geonamesPoiCount=databaseStatus.poiCount;
    const poiSource=readGeoNamesPoiSources(databaseStatus.databasePath).find(source=>source.sourceId==='geonames');
    if(poiSource)result.resourceEntries.push({type:'poi-source',fileName:poiSource.sourceName,path:databaseStatus.databasePath,sourcePath:result.geonamesTextPath??databaseStatus.databasePath,fileSize:statSync(databaseStatus.databasePath).size,sourceId:poiSource.sourceId,enabled:poiSource.enabled,poiCount:poiSource.poiCount});
+   if(pocketnavigationDirectory){
+    const imported=await importPocketNavigationPois(databaseStatus.databasePath,pocketnavigationDirectory);
+    for(const error of imported.errors)result.errors.push('Pocketnavigation: '+error);
+    const pocketSource=readGeoNamesPoiSources(databaseStatus.databasePath).find(source=>source.sourceId==='pocketnavigation');
+    if(pocketSource)result.resourceEntries.push({type:'poi-source',fileName:pocketSource.sourceName,path:databaseStatus.databasePath,sourcePath:pocketnavigationDirectory,fileSize:statSync(databaseStatus.databasePath).size,sourceId:pocketSource.sourceId,enabled:pocketSource.enabled,poiCount:imported.importedPois});
+   }
   }catch(error){
    result.geonamesDatabaseState='error';
    result.errors.push('GeoNames database: '+(error instanceof Error?error.message:String(error)));
@@ -180,10 +189,15 @@ export class OfflineMapManager {
   const databasePath=getGeoNamesPoiDatabasePath(app.getPath('userData'));
   if(!existsSync(databasePath))return [];
   const fileSize=statSync(databasePath).size;
-  return readGeoNamesPoiSources(databasePath).filter(source=>source.sourceId!=='custom').map(source=>({
-   type:'poi-source',fileName:source.sourceName,path:databasePath,sourcePath:databasePath,
-   fileSize,sourceId:source.sourceId,enabled:source.enabled,poiCount:source.poiCount
-  }));
+  return readGeoNamesPoiSources(databasePath).filter(source=>source.sourceId!=='custom').map(source=>{
+   const pocketCount=source.sourceId==='pocketnavigation'
+    ?getPocketNavigationCategories(databasePath).reduce((total,category)=>total+category.poiCount,0)
+    :source.poiCount;
+   return {
+    type:'poi-source',fileName:source.sourceName,path:databasePath,sourcePath:databasePath,
+    fileSize,sourceId:source.sourceId,enabled:source.enabled,poiCount:pocketCount
+   };
+  });
  };
  @IpcHandler({name:'OfflineMap.getGeoNamesFeatureCodes'})
  readonly getGeoNamesFeatureCodes=async(_event:IpcMainInvokeEvent):Promise<GeoNamesFeatureCode[]>=>{
@@ -210,7 +224,11 @@ export class OfflineMapManager {
  @IpcHandler({name:'OfflineMap.getGeoNamesPois'})
  readonly getGeoNamesPois=async(_event:IpcMainInvokeEvent,bounds:[number,number,number,number],limit=3000):Promise<GeoNamesPoi[]>=>{
   if(!Array.isArray(bounds)||bounds.length!==4)throw new Error('GeoNames viewport bounds must contain west, south, east and north.');
-  return queryGeoNamesPois(getGeoNamesPoiDatabasePath(app.getPath('userData')),bounds,limit);
+  const databasePath=getGeoNamesPoiDatabasePath(app.getPath('userData'));
+  return [
+   ...queryGeoNamesPois(databasePath,bounds,limit),
+   ...queryPocketNavigationPois(databasePath,bounds,Math.max(1,limit))
+  ];
  };
  @IpcHandler({name:'OfflineMap.setGeoNamesPoiSourceEnabled'})
  readonly setGeoNamesPoiSourceEnabled=async(_event:IpcMainInvokeEvent,sourceId:string,enabled:boolean):Promise<void>=>{
