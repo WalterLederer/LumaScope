@@ -1027,7 +1027,11 @@ export class MapWindow implements OnInit, OnDestroy {
   protected readonly gpxOpacity = signal(100);
   protected readonly markerOpacity = signal(this.readNumber('markerOpacity', 100, 0, 100));
   protected readonly geoNamesPoiOpacity = signal(100);
-  protected readonly geoNamesPoisEnabled = signal(false);
+  protected readonly geoNamesPoiVisible = signal(false);
+  protected readonly pocketNavigationPoiOpacity = signal(100);
+  protected readonly pocketNavigationPoiVisible = signal(false);
+  protected readonly customPoiOpacity = signal(100);
+  protected readonly customPoiVisible = signal(true);
   protected readonly markersVisible = signal(this.readSetting('markersVisible', 'true') === 'true');
   protected readonly locationOpacity = signal(this.readNumber('locationOpacity', 100, 0, 100));
   protected readonly locationVisible = signal(this.readSetting('locationVisible', 'true') === 'true');
@@ -1926,9 +1930,7 @@ export class MapWindow implements OnInit, OnDestroy {
     if (!renderer) return;
     const customPoiSource = this.resourcePackageEntries().find(entry => entry.type === 'poi-source' && entry.sourceId === 'custom');
     renderer.setCustomGeoNamesPois(customPoiSource?.enabled === false ? [] : this.customMapPois());
-    if (!this.geoNamesPoisEnabled()) {
-      renderer.setGeoNamesPoiOpacity(this.customMapPois().length ? this.geoNamesPoiOpacity() / 100 : 0);
-    }
+    renderer.setPoiSourceOpacities(this.getPoiSourceOpacities());
   }
   protected readonly routeWaypoints = signal<RouteWaypoint[]>([]);
   protected readonly firstActiveRouteWaypointIndex = computed(() => this.routeWaypoints().findIndex(point => point.active !== false));
@@ -2457,7 +2459,14 @@ export class MapWindow implements OnInit, OnDestroy {
       const saved = settings['mapWindow'] as Record<string, unknown> | undefined;
       const savedGeoNamesPoiOpacity = Number(saved?.['geoNamesPoiOpacity']);
       if (Number.isFinite(savedGeoNamesPoiOpacity) && savedGeoNamesPoiOpacity >= 0 && savedGeoNamesPoiOpacity <= 100) this.geoNamesPoiOpacity.set(Math.round(savedGeoNamesPoiOpacity));
-      this.geoNamesPoisEnabled.set(saved?.['geoNamesPoisEnabled'] === true);
+      const savedPocketNavigationPoiOpacity = Number(saved?.['pocketNavigationPoiOpacity']);
+      if (Number.isFinite(savedPocketNavigationPoiOpacity) && savedPocketNavigationPoiOpacity >= 0 && savedPocketNavigationPoiOpacity <= 100) this.pocketNavigationPoiOpacity.set(Math.round(savedPocketNavigationPoiOpacity));
+      const savedCustomPoiOpacity = Number(saved?.['customPoiOpacity']);
+      if (Number.isFinite(savedCustomPoiOpacity) && savedCustomPoiOpacity >= 0 && savedCustomPoiOpacity <= 100) this.customPoiOpacity.set(Math.round(savedCustomPoiOpacity));
+      const legacyPoiVisibility = saved?.['geoNamesPoisEnabled'] === true;
+      this.geoNamesPoiVisible.set(typeof saved?.['geoNamesPoiVisible'] === 'boolean' ? saved['geoNamesPoiVisible'] : legacyPoiVisibility);
+      this.pocketNavigationPoiVisible.set(typeof saved?.['pocketNavigationPoiVisible'] === 'boolean' ? saved['pocketNavigationPoiVisible'] : legacyPoiVisibility);
+      this.customPoiVisible.set(typeof saved?.['customPoiVisible'] === 'boolean' ? saved['customPoiVisible'] : true);
       // The map renderer can be created before asynchronous UI settings are
       // restored. Reapply the persisted POI state now so its loader is attached
       // even when the initial renderer already exists.
@@ -6959,29 +6968,52 @@ export class MapWindow implements OnInit, OnDestroy {
   protected readonly adjustZoom = (direction: -1 | 1): void => {
     this.changeZoom((this.offlineRenderer?.map.getZoom() ?? this.zoomLevel()) + direction);
   };
-  protected readonly changeGeoNamesPoiOpacity = (value: string | number): void => {
+  protected readonly changePoiSourceOpacity = (source: 'geonames' | 'pocketnavigation' | 'custom', value: string | number): void => {
     const opacity = Number(value);
     if (!Number.isFinite(opacity)) return;
     const next = Math.max(0, Math.min(100, Math.round(opacity)));
-    this.geoNamesPoiOpacity.set(next);
-    this.persistLocationUiState({ geoNamesPoiOpacity: next });
-    this.offlineRenderer?.setGeoNamesPoiOpacity(this.geoNamesPoisEnabled() || this.customMapPois().length > 0 ? next / 100 : 0);
+    if (source === 'geonames') {
+      this.geoNamesPoiOpacity.set(next);
+      this.persistLocationUiState({ geoNamesPoiOpacity: next });
+    } else if (source === 'pocketnavigation') {
+      this.pocketNavigationPoiOpacity.set(next);
+      this.persistLocationUiState({ pocketNavigationPoiOpacity: next });
+    } else {
+      this.customPoiOpacity.set(next);
+      this.persistLocationUiState({ customPoiOpacity: next });
+    }
+    this.offlineRenderer?.setPoiSourceOpacities(this.getPoiSourceOpacities());
   };
 
-  protected readonly changeGeoNamesPoisEnabled = (enabled: boolean): void => {
-    this.geoNamesPoisEnabled.set(enabled);
-    this.persistLocationUiState({ geoNamesPoisEnabled: enabled });
-    this.applyGeoNamesPoiSettings();
+  protected readonly changePoiSourceVisibility = (source: 'geonames' | 'pocketnavigation' | 'custom', visible: boolean): void => {
+    if (source === 'geonames') {
+      this.geoNamesPoiVisible.set(visible);
+      this.persistLocationUiState({ geoNamesPoiVisible: visible });
+    } else if (source === 'pocketnavigation') {
+      this.pocketNavigationPoiVisible.set(visible);
+      this.persistLocationUiState({ pocketNavigationPoiVisible: visible });
+    } else {
+      this.customPoiVisible.set(visible);
+      this.persistLocationUiState({ customPoiVisible: visible });
+    }
+    this.offlineRenderer?.setPoiSourceOpacities(this.getPoiSourceOpacities());
   };
+
+  private getPoiSourceOpacities(): PoiSourceOpacities {
+    return {
+      geonames: this.geoNamesPoiVisible() ? this.geoNamesPoiOpacity() / 100 : 0,
+      pocketnavigation: this.pocketNavigationPoiVisible() ? this.pocketNavigationPoiOpacity() / 100 : 0,
+      custom: this.customPoiVisible() ? this.customPoiOpacity() / 100 : 0
+    };
+  }
 
   private applyGeoNamesPoiSettings(renderer = this.offlineRenderer): void {
     if (!renderer) return;
     const customPoiSource = this.resourcePackageEntries().find(entry => entry.type === 'poi-source' && entry.sourceId === 'custom');
     renderer.setCustomGeoNamesPois(customPoiSource?.enabled === false ? [] : this.customMapPois());
-    const enabled = this.geoNamesPoisEnabled();
     renderer.setGeoNamesPoiLoader(
-      enabled && this.desktop ? (bounds, limit) => this.desktop!.OfflineMap.getGeoNamesPois(bounds, limit) : null,
-      (enabled || this.customMapPois().length > 0) ? this.geoNamesPoiOpacity() / 100 : 0
+      this.desktop ? (bounds, limit) => this.desktop!.OfflineMap.getGeoNamesPois(bounds, limit) : null,
+      this.getPoiSourceOpacities()
     );
     if (this.desktop) {
       void this.desktop.OfflineMap.getPocketNavigationPoiIcons()
