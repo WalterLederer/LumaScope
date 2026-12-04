@@ -26,6 +26,22 @@ The first importer includes GeoNames feature class `S` (spots, buildings and far
 
 The GeoNames source appears as its own row in **Location → Offline**. Use that row Active checkbox to enable or disable GeoNames independently. The **GeoNames POIs** slider in **View** controls the overlay opacity; setting it to zero hides the rendered overlay. The slider and the source activation checkbox have separate purposes.
 
+## Pocketnavigation
+
+Place the extracted Pocketnavigation category files together in:
+
+```text
+ResourcePackage/POI/pocketnavigation/
+```
+
+For each category, keep the CSV and BMP files with the same base filename, for example `24 Autohof.csv` and `24 Autohof.bmp`. The resource-package scan imports the CSV records and registers the matching BMP as that category's map icon. ZIP files may remain beside them; the importer reads the CSV directly.
+
+Pocketnavigation CSV records use three comma-separated fields: longitude, latitude and the quoted POI name. Commas inside quoted names are retained, and semicolons and bracketed provider annotations remain part of the name. The category is taken from the CSV filename; it is not inferred from the POI name.
+
+Category metadata is stored in the central POI database in `pocketnavigation_categories`. The icon filename is stored as a path relative to its Pocketnavigation directory, while the directory itself is tracked separately so the original BMP can be located if the resource package is moved. POI records and their spatial index are stored separately from GeoNames and Custom POIs. The source appears independently in **Location → Offline** and can be enabled or disabled there.
+
+A repeated resource scan skips categories whose CSV modification time and file size have not changed. Changed categories are re-imported without deleting other Pocketnavigation categories or other POI sources.
+
 ## Map hover information
 
 Hover over a GeoNames point or its label to see its available details:
