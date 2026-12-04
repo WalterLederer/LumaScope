@@ -842,6 +842,25 @@ export class ImageView {
   protected readonly hexStartRow = signal(0);
   protected readonly hexLoading = signal(false);
   protected readonly hexStatus = signal('Select a file in the detail list to view its HEX contents.');
+  protected readonly hexCopyStatus = signal('');
+  protected readonly copyHexLoadedRange = async (): Promise<void> => {
+    const rows = this.hexRows();
+    if (!rows.length) {
+      this.hexCopyStatus.set('No HEX data loaded.');
+      return;
+    }
+    const text = rows.map(row =>
+      `${this.formatHexOffset(row.offset)}  ${row.hex}  ${row.ascii}`
+    ).join('\\n');
+    try {
+      await this.document.defaultView?.navigator.clipboard.writeText(text);
+      const first = rows[0].offset;
+      const last = Math.min(this.hexFileSize() - 1, rows[rows.length - 1].offset + 15);
+      this.hexCopyStatus.set(`Copied 0x${this.formatHexOffset(first)}–0x${this.formatHexOffset(last)}.`);
+    } catch (error) {
+      this.hexCopyStatus.set('Copy failed: ' + (error instanceof Error ? error.message : String(error)));
+    }
+  };
   private hexRequestId = 0;
   protected readonly hexRowsPerPage = 512;
   protected readonly hexMaxBufferedRows = 768;
