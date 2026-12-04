@@ -2075,3 +2075,26 @@ app-map-window .location-reverse-geocoding .fix-location-position-table tr.fix-l
 .map-window .routing-point-row.actions-left > .routing-point-actions {
   border-right: 1px solid var(--lumascope-table-line-color, var(--color-content-default-low, #454545));
 }
+
+
+/* User-defined POI table shares the global table header and row-number styles. */
+.custom-poi-tab{min-width:0}
+.custom-poi-toolbar{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px}
+.custom-poi-list{display:flex;flex-direction:column;gap:3px;max-height:360px;overflow:auto;min-width:0}
+.custom-poi-column-header,.custom-poi-row{display:grid;grid-template-columns:34px minmax(130px,1.1fr) minmax(150px,1fr) minmax(150px,1fr) 34px;align-items:center;column-gap:8px;min-width:0}
+.custom-poi-column-header{padding:4px 7px}
+.custom-poi-row{min-height:34px;padding:4px 7px;border:1px solid var(--color-border-subtle,rgba(128,128,128,.22));border-radius:4px;background:var(--color-surface-default,transparent);cursor:pointer}
+.custom-poi-row:hover{background:var(--color-surface-hover,rgba(128,128,128,.08))}
+.custom-poi-row.selected{border-color:var(--color-border-strong,rgba(120,100,170,.75));background:var(--color-surface-selected,rgba(120,100,170,.12))}
+.custom-poi-index{justify-self:center}
+.custom-poi-name,.custom-poi-feature-code,.custom-poi-coordinates{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.custom-poi-feature-code{display:flex;flex-direction:column;line-height:1.2}
+.custom-poi-feature-code small{opacity:.72;font-size:10px}
+.custom-poi-row-actions{display:flex;align-items:center;justify-content:center;min-width:30px}
+.custom-poi-create-dialog{max-width:520px}
+.custom-poi-create-form{display:grid;grid-template-columns:1fr;gap:8px;padding:12px 16px}
+.custom-poi-create-form>label{font-weight:600;font-size:12px}
+.custom-poi-create-form>input,.custom-poi-create-form>select{width:100%;min-width:0}
+.custom-poi-create-coordinates{font-size:11px;color:var(--color-text-secondary, #888);padding-top:4px}
+.custom-poi-create-form .geonames-poi-icon-dialog-footer{padding:8px 0 0}
+@media(max-width:620px){.custom-poi-column-header,.custom-poi-row{grid-template-columns:30px minmax(100px,1fr) minmax(130px,1fr) 34px}.custom-poi-column-header span:nth-child(4),.custom-poi-coordinates{display:none}}
