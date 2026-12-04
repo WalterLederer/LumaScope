@@ -2954,7 +2954,16 @@ export class OfflineMapRenderer {
       timezone: '',
       modificationDate: ''
     }));
-    if (this.geoNamesPoiLoader && this.geoNamesPoiOpacity > 0) void this.refreshGeoNamesPoisInViewport();
+    if (this.geoNamesPoiLoader && this.geoNamesPoiOpacity > 0) {
+      void this.refreshGeoNamesPoisInViewport();
+    } else if (this.customGeoNamesPois.length) {
+      this.setGeoNamesPoiOpacity(1);
+      void this.refreshGeoNamesPoisInViewport();
+    } else {
+      const source = this.map.getSource('geonames-pois') as import('maplibre-gl').GeoJSONSource | undefined;
+      source?.setData({ type: 'FeatureCollection', features: [] });
+      this.setGeoNamesPoiOpacity(0);
+    }
   }
 
   setGeoNamesPoiLoader(
@@ -2970,7 +2979,7 @@ export class OfflineMapRenderer {
     this.map.once('idle', () => {
       if (this.geoNamesPoiLoader !== loader) return;
       this.setGeoNamesPoiOpacity(this.geoNamesPoiOpacity);
-      if (this.geoNamesPoiOpacity > 0) void this.refreshGeoNamesPoisInViewport();
+      if (this.geoNamesPoiOpacity > 0 || this.customGeoNamesPois.length > 0) void this.refreshGeoNamesPoisInViewport();
     });
   }
 
@@ -3102,7 +3111,7 @@ export class OfflineMapRenderer {
   private async refreshGeoNamesPoisInViewport(): Promise<void> {
     const loader = this.geoNamesPoiLoader;
     const source = this.map.getSource('geonames-pois') as import('maplibre-gl').GeoJSONSource | undefined;
-    if (!source || !loader || this.geoNamesPoiOpacity <= 0) return;
+    if (!source || (!loader && this.customGeoNamesPois.length === 0)) return;
     const bounds = this.map.getBounds();
     const requestId = ++this.geoNamesPoiRequestId;
     const viewport: [number, number, number, number] = [
@@ -3111,8 +3120,9 @@ export class OfflineMapRenderer {
     try {
       const zoom = this.map.getZoom();
       const limit = zoom < 5 ? 500 : zoom < 8 ? 1200 : 3000;
-      const pois = await loader(viewport, limit);
-      if (requestId !== this.geoNamesPoiRequestId || this.geoNamesPoiOpacity <= 0) return;
+      const pois = loader && this.geoNamesPoiOpacity > 0 ? await loader(viewport, limit) : [];
+      if (requestId !== this.geoNamesPoiRequestId) return;
+      if (this.geoNamesPoiOpacity <= 0 && this.customGeoNamesPois.length > 0) this.setGeoNamesPoiOpacity(1);
       const displayPois = [...pois, ...this.customGeoNamesPois];
       // GeoNames can contain distinct records at exactly the same coordinates.
       // Keep those records individually selectable by spreading only their
