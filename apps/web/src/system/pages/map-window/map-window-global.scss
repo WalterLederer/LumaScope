@@ -2252,3 +2252,181 @@ app-map-window .location-reverse-geocoding .fix-location-position-table tr.fix-l
     grid-template-columns: 30px 54px minmax(100px, 1fr) minmax(130px, 1fr) 34px;
   }
 }
+
+
+/* Keep POI and Routing lists visually identical to the Track table grid. */
+.map-window .custom-poi-list {
+  gap: 0 !important;
+  border: var(--lumascope-table-line-width, 1px) solid var(--lumascope-table-line-color, var(--color-content-default-low, #454545));
+  box-sizing: border-box;
+}
+.map-window .custom-poi-column-header,
+.map-window .custom-poi-row {
+  column-gap: 0 !important;
+  border-radius: 0 !important;
+  box-sizing: border-box;
+}
+.map-window .custom-poi-column-header {
+  min-height: 34px;
+  padding: 0 !important;
+  background: var(--color-surface-default-low, #202124) !important;
+  color: var(--color-content-default-medium, #aaa) !important;
+  border: 0 !important;
+  border-bottom: var(--lumascope-table-line-width, 1px) solid var(--lumascope-table-line-color, var(--color-content-default-low, #454545)) !important;
+}
+.map-window .custom-poi-row {
+  min-height: 48px;
+  padding: 0 !important;
+  background: var(--color-surface-default, transparent);
+  border: 0 !important;
+  border-bottom: var(--lumascope-table-line-width, 1px) solid var(--lumascope-table-line-color, var(--color-content-default-low, #454545)) !important;
+}
+.map-window .custom-poi-row:last-child { border-bottom: 0 !important; }
+.map-window .custom-poi-column-header > *,
+.map-window .custom-poi-row > * {
+  display: flex;
+  align-items: center;
+  align-self: stretch;
+  min-width: 0;
+  box-sizing: border-box;
+  padding: 6px 8px;
+  border-right: var(--lumascope-table-line-width, 1px) solid var(--lumascope-table-line-color, var(--color-content-default-low, #454545));
+}
+.map-window .custom-poi-column-header > :last-child,
+.map-window .custom-poi-row > :last-child { border-right: 0; }
+.map-window .custom-poi-header-actions {
+  justify-content: flex-start;
+  gap: 3px;
+  white-space: nowrap;
+}
+.map-window .custom-poi-header-trigger { margin: 0 !important; }
+.map-window .custom-poi-row.selected {
+  background: color-mix(in srgb, var(--detail-selected-row-color, #d18b24) 24%, var(--color-surface-default-low, #fff)) !important;
+  outline: 1px solid color-mix(in srgb, var(--detail-selected-row-color, #d18b24) 45%, transparent);
+  outline-offset: -1px;
+}
+.map-window .custom-poi-row:hover:not(.selected) {
+  background: color-mix(in srgb, var(--color-content-default-high, #fff) 5%, var(--color-surface-default, transparent));
+}
+.map-window .custom-poi-column-header.actions-left,
+.map-window .custom-poi-row.actions-left {
+  grid-template-columns: 58px 54px minmax(130px, 1.1fr) minmax(150px, 1fr) minmax(150px, 1fr) 34px !important;
+}
+.map-window .custom-poi-column-header:not(.actions-left),
+.map-window .custom-poi-row:not(.actions-left) {
+  grid-template-columns: 34px 54px minmax(130px, 1.1fr) minmax(150px, 1fr) minmax(150px, 1fr) 34px !important;
+}
+.map-window .custom-poi-row.actions-left .custom-poi-row-actions {
+  order: -1;
+  justify-content: flex-start;
+}
+.map-window .custom-poi-column-header .custom-poi-header-actions,
+.map-window .custom-poi-row .custom-poi-row-actions { min-width: 0; }
+
+/* Routing uses the same fixed grid tracks for headings and data rows.
+   The row-action column follows the configured left/right position. */
+.map-window .routing-points-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0 !important;
+  border: var(--lumascope-table-line-width, 1px) solid var(--lumascope-table-line-color, var(--color-content-default-low, #454545));
+}
+.map-window .routing-points-column-header,
+.map-window .routing-point-row {
+  display: grid !important;
+  grid-template-columns: 44px 54px 82px minmax(180px, 1fr) 60px;
+  align-items: stretch;
+  column-gap: 0 !important;
+  gap: 0 !important;
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+}
+.map-window .routing-points-column-header {
+  min-height: 34px !important;
+  background: var(--color-surface-default-low, #202124) !important;
+  border-bottom: var(--lumascope-table-line-width, 1px) solid var(--lumascope-table-line-color, var(--color-content-default-low, #454545)) !important;
+}
+.map-window .routing-point-row {
+  min-height: 48px !important;
+  border-bottom: var(--lumascope-table-line-width, 1px) solid var(--lumascope-table-line-color, var(--color-content-default-low, #454545)) !important;
+}
+.map-window .routing-point-row:last-child { border-bottom: 0 !important; }
+.map-window .routing-points-column-header > *,
+.map-window .routing-point-row > * {
+  display: flex;
+  align-items: center;
+  align-self: stretch;
+  min-width: 0;
+  min-height: 0 !important;
+  width: auto;
+  box-sizing: border-box;
+  padding: 6px 8px !important;
+  border-right: var(--lumascope-table-line-width, 1px) solid var(--lumascope-table-line-color, var(--color-content-default-low, #454545)) !important;
+}
+.map-window .routing-points-column-header > :last-child,
+.map-window .routing-point-row > :last-child { border-right: 0 !important; }
+.map-window .routing-header-remove,
+.map-window .routing-point-remove-button {
+  flex: none !important;
+  width: 100% !important;
+  min-width: 0 !important;
+  justify-content: center;
+}
+.map-window .routing-point-remove-button {
+  justify-self: center;
+  align-self: center;
+  width: 22px !important;
+  min-width: 22px !important;
+  max-width: 22px !important;
+  height: 22px !important;
+  min-height: 22px !important;
+  max-height: 22px !important;
+  aspect-ratio: 1 / 1;
+  padding: 0 !important;
+  line-height: 1 !important;
+}
+.map-window .routing-header-active,
+.map-window .routing-point-active-cell,
+.map-window .routing-header-endpoint,
+.map-window .routing-point-endpoint-column,
+.map-window .routing-header-location,
+.map-window .routing-point-location,
+.map-window .routing-header-actions,
+.map-window .routing-point-actions {
+  width: 100% !important;
+  min-width: 0 !important;
+  max-width: none !important;
+  flex: none !important;
+  box-sizing: border-box;
+}
+.map-window .routing-point-active-cell,
+.map-window .routing-header-active,
+.map-window .routing-point-endpoint-column,
+.map-window .routing-header-endpoint { justify-content: center; }
+.map-window .routing-point-location {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 3px;
+  overflow: hidden;
+}
+.map-window .routing-header-actions,
+.map-window .routing-point-actions {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  padding: 4px !important;
+}
+.map-window .routing-header-actions.actions-left,
+.map-window .routing-point-row.actions-left > .routing-point-actions { order: -1; }
+.map-window .routing-header-actions .table-header-row-count { margin: 0; }
+.map-window .routing-header-actions .lumascope-table-icon-button {
+  flex: 0 0 22px !important;
+}
+.map-window .routing-point-actions .routing-point-index { margin: 0; }
