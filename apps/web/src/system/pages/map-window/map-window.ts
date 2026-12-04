@@ -1039,7 +1039,10 @@ export class MapWindow implements OnInit, OnDestroy {
   protected readonly gpxTrackSettingsDraft = signal<GpxTrackSettingsDraft>({ colorMode: 'fixed', color: '#3388ff', speedPalette: 'spectrum', customColor1: '#2878ff', customColor2: '#18c99a', customColor3: '#f04444', speedMinKmh: 0, speedMaxKmh: 120, elevationMinM: 0, elevationMaxM: 3000, lineStyle: 'solid', lineWidth: 3, showDirection: false, directionIntervalPx: 120, directionArrowSizePx: 16, directionArrowOutlineWidthPx: 2, trackShadowStrength: 0, arrowShadowStrength: 0, trackOutlineStrength: 0, directionStyle: 'classic' });
   protected readonly routePointActionMenuOpen = signal<number | null>(null);
   protected readonly selectedRoutePointIndex = signal<number | null>(null);
-  protected readonly selectRoutePoint = (index: number): void => this.selectedRoutePointIndex.set(index);
+  protected readonly selectRoutePoint = (index: number): void => {
+    this.selectedRoutePointIndex.set(index);
+    if (this.routePointActionMenuOpen() !== index) this.routePointActionMenuOpen.set(null);
+  };
   protected readonly routePointActionMenuPosition = signal({ top: 8, left: 8 });
   protected readonly routePointActionsColumnPosition = signal<'left' | 'right'>('left');
   protected readonly routePointHeaderActionMenuOpen = signal(false);
@@ -1088,7 +1091,10 @@ export class MapWindow implements OnInit, OnDestroy {
   };
   protected readonly offlineRowActionMenuOpen = signal<string | null>(null);
   protected readonly selectedOfflineRowKey = signal<string | null>(null);
-  protected readonly selectOfflineRow = (key: string): void => this.selectedOfflineRowKey.set(key);
+  protected readonly selectOfflineRow = (key: string): void => {
+    this.selectedOfflineRowKey.set(key);
+    if (this.offlineRowActionMenuOpen() !== key) this.offlineRowActionMenuOpen.set(null);
+  };
   protected readonly offlineRowActionMenuPosition = signal({ top: 8, left: 8 });
   protected readonly toggleOfflineRowActionMenu = (path: string, event: MouseEvent): void => {
     this.selectedOfflineRowKey.set(path);
@@ -1619,7 +1625,13 @@ export class MapWindow implements OnInit, OnDestroy {
   protected readonly gpxError = signal('');
   protected readonly gpxHoveredTrackPath = signal<string | null>(null);
   protected readonly selectedGpxTrackPath = signal<string | null>(null);
-  protected readonly selectGpxTrack = (path: string): void => this.selectedGpxTrackPath.set(path);
+  protected readonly selectGpxTrack = (path: string): void => {
+    this.selectedGpxTrackPath.set(path);
+    if (this.gpxRowActionMenuOpen() !== path) {
+      this.gpxRowActionMenuOpen.set(null);
+      this.gpxRowActionTrack.set(null);
+    }
+  };
   protected readonly gpxHoverInfo = signal('');
   protected readonly timeSliderActive = signal(this.readSetting('timeSliderActive', 'false') === 'true');
   protected readonly timeSliderAnimationSectionOpen = signal(this.readSetting('timeSliderAnimationSectionOpen', 'false') === 'true');
