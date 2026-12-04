@@ -385,7 +385,7 @@ const ensureGeoNamesFeatureCodeTable = async (databasePath: string): Promise<voi
   if (!existsSync(databasePath)) throw new Error('The GeoNames POI database has not been prepared.');
   let db = new DatabaseSync(databasePath);
   try {
-    db.exec(\`
+    db.exec(`
       CREATE TABLE IF NOT EXISTS geonames_feature_codes (
         full_code TEXT PRIMARY KEY,
         feature_class TEXT NOT NULL,
@@ -396,7 +396,7 @@ const ensureGeoNamesFeatureCodeTable = async (databasePath: string): Promise<voi
       );
       CREATE INDEX IF NOT EXISTS geonames_feature_codes_code_idx
         ON geonames_feature_codes(feature_code);
-    \`);
+    `);
     const count = Number((db.prepare('SELECT COUNT(*) AS count FROM geonames_feature_codes').get() as { count: number }).count);
     if (count > 0) return;
   } finally {
@@ -449,13 +449,13 @@ export const getGeoNamesFeatureCode = async (
   await ensureGeoNamesFeatureCodeTable(databasePath);
   const db = new DatabaseSync(databasePath, { readOnly: true });
   try {
-    const row = db.prepare(\`
+    const row = db.prepare(`
       SELECT full_code AS fullCode, feature_class AS featureClass, feature_code AS featureCode,
              feature_name AS featureName, feature_description AS featureDescription
       FROM geonames_feature_codes
       WHERE feature_class = ? AND feature_code = ?
       LIMIT 1
-    \`).get(featureClass, featureCode) as Record<string, unknown> | undefined;
+    `).get(featureClass, featureCode) as Record<string, unknown> | undefined;
     return row ? {
       fullCode: String(row['fullCode'] ?? ''),
       featureClass: String(row['featureClass'] ?? ''),
