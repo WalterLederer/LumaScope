@@ -1862,7 +1862,8 @@ export class MapWindow implements OnInit, OnDestroy {
   private updateCustomPoiMap(): void {
     const renderer = this.offlineRenderer;
     if (!renderer) return;
-    renderer.setCustomGeoNamesPois(this.customMapPois());
+    const customPoiSource = this.resourcePackageEntries().find(entry => entry.type === 'poi-source' && entry.sourceId === 'custom');
+    renderer.setCustomGeoNamesPois(customPoiSource?.enabled === false ? [] : this.customMapPois());
     if (!this.geoNamesPoisEnabled()) {
       renderer.setGeoNamesPoiOpacity(this.customMapPois().length ? this.geoNamesPoiOpacity() / 100 : 0);
     }
@@ -5534,6 +5535,14 @@ export class MapWindow implements OnInit, OnDestroy {
       });
       const scan = await this.desktop.OfflineMap.scanResourcePackage(folder.data);
       this.resourcePackageEntries.set(scan.resourceEntries ?? []);
+      const refreshedPoiSources = await this.desktop.OfflineMap.getGeoNamesPoiSources().catch(error => {
+        console.warn('[POI] Could not refresh POI source list:', error);
+        return [];
+      });
+      this.resourcePackageEntries.update(entries => [
+        ...entries.filter(entry => entry.type !== 'poi-source'),
+        ...refreshedPoiSources
+      ]);
       void this.desktop.OfflineMap.getPocketNavigationPoiIcons()
         .then(icons => this.offlineRenderer?.setPocketNavigationPoiIcons(icons))
         .catch(error => console.warn('[Pocketnavigation] Could not refresh BMP category icons:', error));
