@@ -180,7 +180,7 @@ export class OfflineMapManager {
   const databasePath=getGeoNamesPoiDatabasePath(app.getPath('userData'));
   if(!existsSync(databasePath))return [];
   const fileSize=statSync(databasePath).size;
-  return readGeoNamesPoiSources(databasePath).map(source=>({
+  return readGeoNamesPoiSources(databasePath).filter(source=>source.sourceId!=='custom').map(source=>({
    type:'poi-source',fileName:source.sourceName,path:databasePath,sourcePath:databasePath,
    fileSize,sourceId:source.sourceId,enabled:source.enabled,poiCount:source.poiCount
   }));
