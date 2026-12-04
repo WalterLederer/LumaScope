@@ -580,17 +580,20 @@
     @if (routeWaypoints().length > 0) {
     <div class="routing-points-list">
       <div class="routing-points-header">
-        @if (routePointActionsColumnPosition() === 'left') {
-          <span class="table-header-row-count lumascope-table-row-number" [attr.aria-label]="routeWaypoints().length + ' route points'">{{ routeWaypoints().length }}</span><button type="button" class="file-row-menu-trigger" (click)="toggleRoutePointHeaderActionMenu($event)"
-                  [attr.aria-expanded]="routePointHeaderActionMenuOpen()" aria-haspopup="menu"
-                  aria-label="Routing points list options" title="Routing points list options">☰</button>
-        }
         <strong>Route points</strong>
-        @if (routePointActionsColumnPosition() === 'right') {
-          <span class="table-header-row-count lumascope-table-row-number" [attr.aria-label]="routeWaypoints().length + ' route points'">{{ routeWaypoints().length }}</span><button type="button" class="file-row-menu-trigger" (click)="toggleRoutePointHeaderActionMenu($event)"
+        <span class="table-header-row-count lumascope-table-row-number" [attr.aria-label]="routeWaypoints().length + ' route points'">{{ routeWaypoints().length }}</span>
+      </div>
+      <div class="routing-points-column-header">
+        <span class="routing-header-remove">Remove</span>
+        <span class="routing-header-active">Use</span>
+        <span class="routing-header-endpoint">Route</span>
+        <strong class="routing-header-location">Location</strong>
+        <div class="routing-header-actions" [class.actions-left]="routePointActionsColumnPosition() === 'left'">
+          <span>No. / actions</span>
+          <button type="button" class="file-row-menu-trigger" (click)="toggleRoutePointHeaderActionMenu($event)"
                   [attr.aria-expanded]="routePointHeaderActionMenuOpen()" aria-haspopup="menu"
                   aria-label="Routing points list options" title="Routing points list options">☰</button>
-        }
+        </div>
       </div>
       @for (point of routeWaypoints(); track $index; let i = $index) {
         <div class="routing-point-row" [class.selected]="selectedRoutePointIndex() === i" (click)="selectRoutePoint(i)" [class.inactive]="point.active === false" [class.actions-left]="routePointActionsColumnPosition() === 'left'">
