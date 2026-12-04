@@ -2610,6 +2610,30 @@ export class OfflineMapRenderer {
     heading.textContent = String(properties['name'] ?? 'GeoNames place');
     heading.style.cssText = 'display:block;font-size:13px;margin-bottom:4px';
     preview.appendChild(heading);
+    const sourceId = String(properties['sourceId'] ?? '');
+    if (sourceId === 'geonames' || sourceId === 'pocketnavigation') {
+      const hideButton = document.createElement('button');
+      hideButton.type = 'button';
+      hideButton.textContent = 'Hide this POI';
+      hideButton.title = 'Hide only this POI; keep it hidden after re-import';
+      hideButton.style.cssText = 'display:block;margin:0 0 7px;padding:3px 7px;border:1px solid #8b8b8b;border-radius:4px;background:#42464d;color:#fff;font:inherit;cursor:pointer';
+      hideButton.addEventListener('click', event => {
+        event.preventDefault();
+        event.stopPropagation();
+        window.dispatchEvent(new CustomEvent('lumascope-exclude-imported-poi', {
+          detail: {
+            sourceId,
+            id: Number(properties['id']),
+            categoryId: String(properties['categoryId'] ?? ''),
+            name: String(properties['name'] ?? ''),
+            latitude: coordinates[1],
+            longitude: coordinates[0]
+          }
+        }));
+        this.clearGeoNamesPoiPreview();
+      });
+      preview.appendChild(hideButton);
+    }
     const poiKey = String(properties['featureCode'] ?? '');
     const customIconFileName = String(properties['customIconFileName'] ?? '');
     const customCircleColor = String(properties['customCircleColor'] ?? this.geoNamesPoiFeatureColors[poiKey] ?? '');
