@@ -169,9 +169,17 @@ public:
             // Their first available overview level must remain usable at app zooms 1–7.
             const bool inZoomRange = !availableZooms.isEmpty() &&
                 (isWorldMap ? imgZoom <= 28 : imgZoom >= minZoomBits && imgZoom <= 28);
+            // At overview scales the XYZ-derived IMG zoom can be below the
+            // first TRE level in the world map. GPXSee then has no usable
+            // subdivision to draw. Clamp to the first available world-map
+            // level so that its overview data remains visible at app zoom 1–7.
+            const int renderImgZoom = isWorldMap && !availableZooms.isEmpty()
+                ? std::max(imgZoom, minZoomBits)
+                : imgZoom;
             QJsonObject diagnostic{
                 {QStringLiteral("name"), entry.map->name()},
                 {QStringLiteral("img_zoom"), imgZoom},
+                {QStringLiteral("render_img_zoom"), renderImgZoom},
                 {QStringLiteral("min_zoom_bits"), minZoomBits},
                 {QStringLiteral("max_zoom_bits"), 28},
                 {QStringLiteral("has_overview_levels"), hasOverviewLevels},
@@ -196,17 +204,18 @@ public:
                 mapRenderDiagnostics.append(diagnostic);
                 continue;
             }
-            entry.map->setZoom(imgZoom);
-            if (hasOverviewLevels && entry.map->name().contains(QStringLiteral("Worldwide"), Qt::CaseInsensitive)) {
+            entry.map->setZoom(renderImgZoom);
+            if (isWorldMap && !availableZooms.isEmpty()) {
                 int selectedZoomIndex = 0;
                 for (int i = 1; i < availableZooms.size(); ++i) {
-                    if (availableZooms.at(i).bits() > imgZoom) break;
+                    if (availableZooms.at(i).bits() > renderImgZoom) break;
                     selectedZoomIndex = i;
                 }
                 const IMG::Zoom& selectedZoom = availableZooms.at(selectedZoomIndex);
                 zoomSelections.append(QJsonObject{
                     {QStringLiteral("name"), entry.map->name()},
                     {QStringLiteral("img_zoom"), imgZoom},
+                    {QStringLiteral("render_img_zoom"), renderImgZoom},
                     {QStringLiteral("selected_level"), static_cast<int>(selectedZoom.level())},
                     {QStringLiteral("selected_bits"), static_cast<int>(selectedZoom.bits())}
                 });
