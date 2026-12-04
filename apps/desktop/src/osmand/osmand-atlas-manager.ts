@@ -1611,7 +1611,7 @@ export class OsmAndAtlasManager {
         });
         return null;
       }
-      if (svg.length > 128 * 1024 || !/<svg(?:\\s|>)/i.test(svg)) {
+      if (svg.length > 128 * 1024 || !/<svg(?:\s|>)/i.test(svg)) {
         console.warn('[GeoNames][POI icons] Unsupported SVG resource.', {
           featureCode, fileName: match.fileName, bytes: svg.length
         });
@@ -1619,13 +1619,13 @@ export class OsmAndAtlasManager {
       }
 
       // Preserve the SVG viewBox while rasterizing at 4x resolution.
-      const viewBox = svg.match(/\\bviewBox\\s*=\\s*["']\\s*[-+]?\\d*\\.?\\d+[\\s,]+[-+]?\\d*\\.?\\d+[\\s,]+(\\d*\\.?\\d+)[\\s,]+(\\d*\\.?\\d+)\\s*["']/i);
+      const viewBox = svg.match(/\bviewBox\s*=\s*["']\s*[-+]?\d*\.?\d+[\s,]+[-+]?\d*\.?\d+[\s,]+(\d*\.?\d+)[\s,]+(\d*\.?\d+)\s*["']/i);
       if (viewBox) {
         const width = Number(viewBox[1]);
         const height = Number(viewBox[2]);
         if (width > 0 && height > 0 && width <= 512 && height <= 512) {
-          svg = svg.replace(/<svg\\b[^>]*>/i, root => '<svg width="' + (width * 4) + '" height="' + (height * 4) + '"'
-            + root.slice(4).replace(/\\s+(?:width|height)\\s*=\\s*(?:"[^"]*"|'[^']*')/gi, ''));
+          svg = svg.replace(/<svg\b[^>]*>/i, root => '<svg width="' + (width * 4) + '" height="' + (height * 4) + '"'
+            + root.slice(4).replace(/\s+(?:width|height)\s*=\s*(?:"[^"]*"|'[^']*')/gi, ''));
         }
       }
       return {
