@@ -1697,6 +1697,7 @@ export class MapWindow implements OnInit, OnDestroy {
     }
     this.customPoiImportBusy.set(true);
     this.customPoiImportStatus.set('Reading ' + file.name + '…');
+    const imported: CustomMapPoi[] = [];
     try {
       const xml = new DOMParser().parseFromString(await file.text(), 'application/xml');
       if (xml.getElementsByTagName('parsererror').length) throw new Error('The selected KML file is not valid XML.');
@@ -1709,7 +1710,6 @@ export class MapWindow implements OnInit, OnDestroy {
       const defaultFeature = featureCodes.find(code => code.fullCode === 'S.POI');
       if (!defaultFeature) throw new Error('The default GeoNames feature code S.POI is unavailable. Prepare the GeoNames POI database first.');
       const existing = this.customMapPois();
-      const imported: CustomMapPoi[] = [];
       const seen = new Set(existing.map(poi => [poi.name, poi.latitude, poi.longitude].join('|')));
       let skipped = 0;
       for (const placemark of placemarks) {
@@ -1741,15 +1741,15 @@ export class MapWindow implements OnInit, OnDestroy {
         });
         this.customPoiImportStatus.set('Imported ' + imported.length + ' POI' + (imported.length === 1 ? '' : 's') + '…');
       }
-      if (imported.length) {
-        this.customMapPois.update(items => [...items, ...imported]);
-        this.updateCustomPoiMap();
-      }
       this.customPoiImportStatus.set('Imported ' + imported.length + ' POI' + (imported.length === 1 ? '' : 's')
         + (skipped ? ' · skipped ' + skipped + ' invalid or duplicate entries' : '') + '.');
     } catch (error) {
       this.customPoiImportStatus.set(error instanceof Error ? error.message : String(error));
     } finally {
+      if (imported.length) {
+        this.customMapPois.update(items => [...items, ...imported]);
+        this.updateCustomPoiMap();
+      }
       this.customPoiImportBusy.set(false);
     }
   };
@@ -2134,7 +2134,10 @@ export class MapWindow implements OnInit, OnDestroy {
       this.customPoiActionMenuOpen.set(null);
     }
     if (target instanceof Element && target.closest('.color-picker')) return;
-    if (!(target instanceof Element) || !target.closest('.custom-poi-header-action-menu, .custom-poi-header-trigger')) {\n      this.customPoiHeaderActionMenuOpen.set(false);\n    }\n    if (!(target instanceof Element) || !target.closest('.download-sources-header-action-menu, .download-sources-header-trigger')) {
+    if (!(target instanceof Element) || !target.closest('.custom-poi-header-action-menu, .custom-poi-header-trigger')) {
+      this.customPoiHeaderActionMenuOpen.set(false);
+    }
+    if (!(target instanceof Element) || !target.closest('.download-sources-header-action-menu, .download-sources-header-trigger')) {
       this.downloadSourcesHeaderActionMenuOpen.set(false);
     }
     if (target instanceof Element && target.closest('.map-source-picker')) return;
