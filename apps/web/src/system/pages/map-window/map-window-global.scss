@@ -1881,3 +1881,81 @@ app-map-window .location-reverse-geocoding .fix-location-position-table tr.fix-l
   height: 30px;
   object-fit: contain;
 }
+
+
+/* Unified Browse-details cell borders and row-number badges for map tables. */
+.map-window .mbtiles-map-table th,
+.map-window .mbtiles-map-table td {
+  border-right: var(--lumascope-table-line-width, 1px) solid var(--lumascope-table-line-color, var(--color-content-default-low, #454545));
+  border-bottom: var(--lumascope-table-line-width, 1px) solid var(--lumascope-table-line-color, var(--color-content-default-low, #454545));
+}
+.map-window .mbtiles-map-table tr > :last-child {
+  border-right: 0;
+}
+.map-window .table-header-row-count,
+.map-window .gpx-loaded-track-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  min-width: 22px;
+  height: 20px;
+  margin-right: 5px;
+  padding: 0 5px;
+  border: 1px solid #fff;
+  border-radius: 3px;
+  background: var(--color-surface-default-high, #454b55);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  vertical-align: middle;
+}
+.map-window .mbtiles-map-table td.offline-row-actions::before,
+.map-window .gpx-file-row > .gpx-row-actions::before,
+.map-window .routing-point-index.table-row-number {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  min-width: 22px;
+  height: 20px;
+  margin-right: 5px;
+  padding: 0 4px;
+  border: 1px solid #fff;
+  border-radius: 3px;
+  background: var(--color-surface-default-high, #454b55);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  text-align: center;
+}
+.map-window .routing-points-header,
+.map-window .routing-point-row {
+  box-sizing: border-box;
+  border: 1px solid var(--lumascope-table-line-width, 1px) solid var(--lumascope-table-line-color, var(--color-content-default-low, #454545));
+  border-radius: 0;
+}
+.map-window .routing-point-row {
+  gap: 0;
+  padding: 0;
+}
+.map-window .routing-point-row > * {
+  box-sizing: border-box;
+  min-height: 30px;
+  padding: 2px 6px;
+  border-right: 1px solid var(--lumascope-table-line-color, var(--color-content-default-low, #454545));
+}
+.map-window .routing-point-row > :last-child {
+  border-right: 0;
+}
+.map-window .routing-point-row .routing-point-actions {
+  padding: 2px 4px;
+}
+.map-window .routing-points-header {
+  min-height: 34px;
+  padding: 2px 6px;
+}
