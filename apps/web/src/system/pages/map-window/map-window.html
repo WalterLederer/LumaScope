@@ -582,7 +582,6 @@
     <div class="routing-points-list">
       <div class="routing-points-header">
         <strong>Route points</strong>
-        <span class="table-header-row-count lumascope-table-row-number" [attr.aria-label]="routeWaypoints().length + ' route points'">{{ routeWaypoints().length }}</span>
       </div>
       <div class="routing-points-column-header lumascope-table-column-header">
         <span class="routing-header-remove lumascope-table-column-header-cell"></span>
@@ -590,8 +589,8 @@
         <span class="routing-header-endpoint lumascope-table-column-header-cell">Route</span>
         <strong class="routing-header-location lumascope-table-column-header-cell">Location</strong>
         <div class="routing-header-actions" [class.actions-left]="routePointActionsColumnPosition() === 'left'">
-          
-          <button type="button" class="file-row-menu-trigger" (click)="toggleRoutePointHeaderActionMenu($event)"
+          <span class="table-header-row-count lumascope-table-row-number" [attr.aria-label]="routeWaypoints().length + ' route points'">{{ routeWaypoints().length }}</span>
+          <button type="button" class="file-row-menu-trigger lumascope-table-icon-button" (click)="toggleRoutePointHeaderActionMenu($event)"
                   [attr.aria-expanded]="routePointHeaderActionMenuOpen()" aria-haspopup="menu"
                   aria-label="Routing points list options" title="Routing points list options">☰</button>
         </div>
@@ -677,15 +676,24 @@
     <div class="custom-poi-list" role="table" aria-label="User-defined POIs">
       <div class="custom-poi-column-header lumascope-table-column-header" role="row" [class.actions-left]="customPoiActionsColumnPosition() === 'left'">
         <span class="lumascope-table-column-header-cell custom-poi-header-actions">
-          <button type="button" class="file-row-menu-trigger custom-poi-header-trigger lumascope-table-icon-button" (click)="toggleCustomPoiHeaderActionMenu($event)"
-                  [attr.aria-expanded]="customPoiHeaderActionMenuOpen()" aria-haspopup="menu"
-                  aria-label="POI table options" title="POI table options">☰</button>
+          <span class="table-header-row-count lumascope-table-row-number" [attr.aria-label]="customMapPois().length + ' POIs'">{{ customMapPois().length }}</span>
+          @if (customPoiActionsColumnPosition() === 'left') {
+            <button type="button" class="file-row-menu-trigger custom-poi-header-trigger lumascope-table-icon-button" (click)="toggleCustomPoiHeaderActionMenu($event)"
+                    [attr.aria-expanded]="customPoiHeaderActionMenuOpen()" aria-haspopup="menu"
+                    aria-label="POI table options" title="POI table options">☰</button>
+          }
         </span>
           <span class="lumascope-table-column-header-cell">Preview</span>
           <span class="lumascope-table-column-header-cell">Name</span>
           <span class="lumascope-table-column-header-cell">GeoNames feature code</span>
           <span class="lumascope-table-column-header-cell">Coordinates</span>
-          <span class="lumascope-table-column-header-cell"></span>
+          <span class="lumascope-table-column-header-cell custom-poi-header-actions">
+            @if (customPoiActionsColumnPosition() !== 'left') {
+              <button type="button" class="file-row-menu-trigger custom-poi-header-trigger lumascope-table-icon-button" (click)="toggleCustomPoiHeaderActionMenu($event)"
+                      [attr.aria-expanded]="customPoiHeaderActionMenuOpen()" aria-haspopup="menu"
+                      aria-label="POI table options" title="POI table options">☰</button>
+            }
+          </span>
         </div>
         @if (customMapPois().length > 0) {
         @for (poi of customMapPois(); track poi.id; let i = $index) {
