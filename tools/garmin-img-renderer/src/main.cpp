@@ -187,9 +187,12 @@ public:
             // first TRE level in the world map. GPXSee then has no usable
             // subdivision to draw. Clamp to the first available world-map
             // level so that its overview data remains visible at app zoom 1–7.
-            const int renderImgZoom = isWorldMap && !availableZooms.isEmpty()
-                ? std::max(imgZoom, minZoomBits)
-                : imgZoom;
+            // Keep the map transform at the exact XYZ tile zoom. The IMG
+            // overview fallback in VectorTile selects the nearest available
+            // TRE subdivision level without changing the map projection scale.
+            // Clamping this value to the first TRE bits changes the geographic
+            // extent of the tile and causes shifted/partial world-map rendering.
+            const int renderImgZoom = imgZoom;
             QJsonObject diagnostic{
                 {QStringLiteral("name"), entry.map->name()},
                 {QStringLiteral("file_name"), mapFileName},
@@ -230,93 +233,8 @@ public:
                 mapRenderDiagnostics.append(diagnostic);
                 continue;
             }
-            int effectiveImgZoom = renderImgZoom;
-            int effectiveZoomLevel = -1;
-            QRectF effectiveMapRect = mapRect;
-            QJsonArray worldZoomAttempts;
-            if (isWorldMap && !availableZooms.isEmpty()) {
-                struct ZoomCandidate { int bits; int level; };
-                std::vector<ZoomCandidate> candidates;
-                for (const IMG::Zoom& zoom : availableZooms) {
-                    const int bits = static_cast<int>(zoom.bits());
-                    const bool duplicate = std::any_of(candidates.begin(), candidates.end(),
-                        [bits](const ZoomCandidate& candidate) { return candidate.bits == bits; });
-                    if (!duplicate) candidates.push_back({bits, static_cast<int>(zoom.level())});
-                }
-                std::stable_sort(candidates.begin(), candidates.end(),
-                    [renderImgZoom](const ZoomCandidate& a, const ZoomCandidate& b) {
-                        return std::abs(a.bits - renderImgZoom) < std::abs(b.bits - renderImgZoom);
-                    });
-                int bestSubdivisionCount = -1;
-                for (const ZoomCandidate& candidate : candidates) {
-                    // setZoom changes IMG's coordinate transform. Recalculate the
-                    // geographic tile rectangle for every candidate; reusing the
-                    // rectangle from the originally requested zoom shifts tiles
-                    // to unrelated locations (and creates seams/stripes).
-                    entry.map->setZoom(candidate.bits);
-                    const QPointF candidateTopLeft = entry.map->ll2xy(Coordinates(lonLeft, latTop));
-                    const QPointF candidateBottomRight = entry.map->ll2xy(Coordinates(lonRight, latBottom));
-                    const QRectF candidateMapRect(candidateTopLeft, candidateBottomRight);
-                    const bool candidateRectValid =
-                        std::isfinite(candidateMapRect.left()) &&
-                        std::isfinite(candidateMapRect.top()) &&
-                        std::isfinite(candidateMapRect.width()) &&
-                        std::isfinite(candidateMapRect.height()) &&
-                        candidateMapRect.width() > 0.0 &&
-                        candidateMapRect.height() > 0.0;
-                    if (!candidateRectValid) {
-                        worldZoomAttempts.append(QJsonObject{
-                            {QStringLiteral("level"), candidate.level},
-                            {QStringLiteral("bits"), candidate.bits},
-                            {QStringLiteral("invalid_map_rect"), true}
-                        });
-                        continue;
-                    }
-                    QImage probe(tileSize, tileSize, QImage::Format_ARGB32_Premultiplied);
-                    probe.fill(Qt::transparent);
-                    QPainter probePainter(&probe);
-                    probePainter.setRenderHint(QPainter::Antialiasing);
-                    probePainter.setRenderHint(QPainter::TextAntialiasing);
-                    IMG::VectorTile::resetDiagnostics();
-                    probePainter.save();
-                    probePainter.translate(-candidateMapRect.left(), -candidateMapRect.top());
-                    entry.map->draw(&probePainter, candidateMapRect, Map::Block);
-                    probePainter.restore();
-                    probePainter.end();
-                    const qint64 subdivisions = IMG::VectorTile::diagnosticSubdivisions();
-                    worldZoomAttempts.append(QJsonObject{
-                        {QStringLiteral("level"), candidate.level},
-                        {QStringLiteral("bits"), candidate.bits},
-                        {QStringLiteral("subdivisions"), subdivisions},
-                        {QStringLiteral("polygons"), static_cast<qint64>(IMG::VectorTile::diagnosticPolygons())},
-                        {QStringLiteral("lines"), static_cast<qint64>(IMG::VectorTile::diagnosticLines())},
-                        {QStringLiteral("points"), static_cast<qint64>(IMG::VectorTile::diagnosticPoints())}
-                    });
-                    if (subdivisions > bestSubdivisionCount) {
-                        bestSubdivisionCount = static_cast<int>(subdivisions);
-                        effectiveImgZoom = candidate.bits;
-                        effectiveZoomLevel = candidate.level;
-                        effectiveMapRect = candidateMapRect;
-                    }
-                    if (subdivisions > 0) break;
-                }
-                entry.map->setZoom(effectiveImgZoom);
-                // Keep the transform and rectangle in sync for the real draw.
-                const QPointF effectiveTopLeft = entry.map->ll2xy(Coordinates(lonLeft, latTop));
-                const QPointF effectiveBottomRight = entry.map->ll2xy(Coordinates(lonRight, latBottom));
-                effectiveMapRect = QRectF(effectiveTopLeft, effectiveBottomRight);
-                zoomSelections.append(QJsonObject{
-                    {QStringLiteral("name"), entry.map->name()},
-                    {QStringLiteral("img_zoom"), imgZoom},
-                    {QStringLiteral("requested_bits"), renderImgZoom},
-                    {QStringLiteral("selected_level"), effectiveZoomLevel},
-                    {QStringLiteral("selected_bits"), effectiveImgZoom},
-                    {QStringLiteral("attempts"), worldZoomAttempts}
-                });
-                diagnostic.insert(QStringLiteral("world_zoom_attempts"), worldZoomAttempts);
-                diagnostic.insert(QStringLiteral("effective_img_zoom"), effectiveImgZoom);
-                diagnostic.insert(QStringLiteral("effective_zoom_level"), effectiveZoomLevel);
-            }
+            const int effectiveImgZoom = renderImgZoom;
+            const QRectF effectiveMapRect = mapRect;
             QElapsedTimer drawTimer;
             drawTimer.start();
             IMG::VectorTile::resetDiagnostics();
@@ -328,8 +246,18 @@ public:
             diagnostic.insert(QStringLiteral("polygons_found"), static_cast<qint64>(IMG::VectorTile::diagnosticPolygons()));
             diagnostic.insert(QStringLiteral("lines_found"), static_cast<qint64>(IMG::VectorTile::diagnosticLines()));
             diagnostic.insert(QStringLiteral("points_found"), static_cast<qint64>(IMG::VectorTile::diagnosticPoints()));
-            diagnostic.insert(QStringLiteral("fallback_zoom_bits"), IMG::VectorTile::diagnosticFallbackBits());
-            diagnostic.insert(QStringLiteral("fallback_zoom_level"), IMG::VectorTile::diagnosticFallbackLevel());
+            const int fallbackZoomBits = IMG::VectorTile::diagnosticFallbackBits();
+            const int fallbackZoomLevel = IMG::VectorTile::diagnosticFallbackLevel();
+            diagnostic.insert(QStringLiteral("fallback_zoom_bits"), fallbackZoomBits);
+            diagnostic.insert(QStringLiteral("fallback_zoom_level"), fallbackZoomLevel);
+            if (isWorldMap) {
+                zoomSelections.append(QJsonObject{
+                    {QStringLiteral("name"), entry.map->name()},
+                    {QStringLiteral("requested_bits"), imgZoom},
+                    {QStringLiteral("selected_bits"), fallbackZoomBits >= 0 ? fallbackZoomBits : imgZoom},
+                    {QStringLiteral("selected_level"), fallbackZoomLevel}
+                });
+            }
             mapRenderDiagnostics.append(diagnostic);
         }
         painter.end();
