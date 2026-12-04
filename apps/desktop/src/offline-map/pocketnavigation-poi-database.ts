@@ -277,7 +277,7 @@ export const preservePocketNavigationData = (sourcePath: string, target: Databas
         VALUES ('pocketnavigation', 'Pocketnavigation', 1);
     `);
   } finally {
-    target.exec('DETACH DATABASE previous_poi_database;');
+    try { target.exec('DETACH DATABASE previous_poi_database;'); } catch { /* Closing the target connection releases an attached database. */ }
   }
 };
 
