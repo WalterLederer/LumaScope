@@ -517,7 +517,7 @@ export interface GeoNamesPoiImportProgress {
   percent: number;
 }
 export interface ResourcePackageScanResult { rootPath:string; geonamesTextPath:string|null; geonamesArchivePath:string|null; geonamesTextModified:number|null; geonamesArchiveModified:number|null; geonamesTextSize:number|null; geonamesArchiveSize:number|null; geonamesDatabasePath:string; geonamesDatabaseState:'ready'|'updated'|'missing-source'|'update-required'|'error'; geonamesPoiCount:number; obfFiles:string[]; mbtilesFiles:string[]; mapsforgeFiles:string[]; garminImgFiles:string[]; hillshadeFiles:string[]; valhallaConfigs:string[]; osmAndResourcesPath:string|null; mapsforgeThemeFolder:string|null; resourceEntries:ResourcePackageEntry[]; errors:string[]; }
-export interface GeoNamesPoi { sourceId:string; id:number; name:string; asciiName:string; latitude:number; longitude:number; featureClass:string; featureCode:string; countryCode:string; admin1Code:string; admin2Code:string; population:number; elevation:number; timezone:string; modificationDate:string; }
+export interface GeoNamesPoi { sourceId:string; id:number; name:string; asciiName:string; latitude:number; longitude:number; featureClass:string; featureCode:string; countryCode:string; admin1Code:string; admin2Code:string; population:number; elevation:number; timezone:string; modificationDate:string; categoryId?:string; iconPath?:string; }
 export interface GeoNamesFeatureCode { fullCode:string; featureClass:string; featureCode:string; featureName:string; featureDescription:string; }
 export interface DesktopOfflineMap {
  readonly chooseFile:()=>Promise<OfflineMapImportResult>;
@@ -528,6 +528,7 @@ export interface DesktopOfflineMap {
  readonly getGeoNamesFeatureCodes:()=>Promise<GeoNamesFeatureCode[]>;
  readonly getGeoNamesFeatureCode:(featureClass:string,featureCode:string)=>Promise<GeoNamesFeatureCode|null>;
  readonly getGeoNamesPoiSources:()=>Promise<ResourcePackageEntry[]>;
+ readonly getPocketNavigationPoiIcons:()=>Promise<Record<string,{fileName:string;dataUrl:string}>>;
  readonly getCustomGeoNamesPois:()=>Promise<GeoNamesPoi[]>;
  readonly addCustomGeoNamesPoi:(input:{name:string;latitude:number;longitude:number;featureClass:string;featureCode:string})=>Promise<GeoNamesPoi>;
  readonly removeCustomGeoNamesPoi:(id:number)=>Promise<void>;
