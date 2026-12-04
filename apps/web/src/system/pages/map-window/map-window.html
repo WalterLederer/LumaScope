@@ -394,7 +394,7 @@
             <col style="width:74px" [hidden]="gpxActionsColumnPosition() !== 'right'">
           </colgroup>
           <thead>
-            <tr class="gpx-database-header"><th scope="col" class="gpx-row-actions gpx-header-actions-cell" [hidden]="gpxActionsColumnPosition() !== 'left'"><span class="table-header-row-count lumascope-table-row-number" [attr.aria-label]="gpxDatabaseVisibleTracks().length + ' visible GPX tracks'">{{ gpxDatabaseVisibleTracks().length }}</span><button type="button" class="gpx-track-menu-icon" (click)="toggleGpxHeaderActionMenu($event); $event.stopPropagation()" [attr.aria-expanded]="gpxHeaderActionMenuOpen()" aria-label="Track list options" title="Track list options">☰</button></th>
+            <tr class="gpx-database-header"><th scope="col" class="gpx-row-actions gpx-header-actions-cell" [hidden]="gpxActionsColumnPosition() !== 'left'"><span class="table-header-row-count lumascope-table-row-number" [attr.aria-label]="gpxDatabaseVisibleTracks().length + ' visible GPX tracks'">{{ gpxDatabaseVisibleTracks().length }}</span><button type="button" class="gpx-track-menu-icon lumascope-table-icon-button" (click)="toggleGpxHeaderActionMenu($event); $event.stopPropagation()" [attr.aria-expanded]="gpxHeaderActionMenuOpen()" aria-label="Track list options" title="Track list options">☰</button></th>
               <th scope="col"><span class="gpx-db-sort-label" (click)="sortGpxDatabase('active')">Active <span class="table-sort-indicator">{{ gpxDatabaseSortIndicator('active') }}</span></span><span class="gpx-column-resizer" (pointerdown)="startGpxColumnResize($event, 'active')" (click)="$event.stopPropagation(); $event.preventDefault()"></span></th>
               <th scope="col"><span class="gpx-db-sort-label" (click)="sortGpxDatabase('name')">File <span class="table-sort-indicator">{{ gpxDatabaseSortIndicator('name') }}</span></span><span class="gpx-column-resizer" (pointerdown)="startGpxColumnResize($event, 'name')" (click)="$event.stopPropagation(); $event.preventDefault()"></span></th>
               <th scope="col"><span class="gpx-db-sort-label" (click)="sortGpxDatabase('points')">Points <span class="table-sort-indicator">{{ gpxDatabaseSortIndicator('points') }}</span></span><span class="gpx-column-resizer" (pointerdown)="startGpxColumnResize($event, 'points')" (click)="$event.stopPropagation(); $event.preventDefault()"></span></th>
@@ -404,13 +404,13 @@
               <th scope="col"><span class="gpx-db-sort-label" (click)="sortGpxDatabase('size')">Size <span class="table-sort-indicator">{{ gpxDatabaseSortIndicator('size') }}</span></span><span class="gpx-column-resizer" (pointerdown)="startGpxColumnResize($event, 'size')" (click)="$event.stopPropagation(); $event.preventDefault()"></span></th>
               <th scope="col"><span class="gpx-db-sort-label" (click)="sortGpxDatabase('path')">Path <span class="table-sort-indicator">{{ gpxDatabaseSortIndicator('path') }}</span></span><span class="gpx-column-resizer" (pointerdown)="startGpxColumnResize($event, 'path')" (click)="$event.stopPropagation(); $event.preventDefault()"></span></th>
               <th scope="col">Track preview</th>
-              <th scope="col" class="gpx-row-actions gpx-header-actions-cell" [hidden]="gpxActionsColumnPosition() !== 'right'"><span class="table-header-row-count lumascope-table-row-number" [attr.aria-label]="gpxDatabaseVisibleTracks().length + ' visible GPX tracks'">{{ gpxDatabaseVisibleTracks().length }}</span><button type="button" class="gpx-track-menu-icon" (click)="toggleGpxHeaderActionMenu($event); $event.stopPropagation()" [attr.aria-expanded]="gpxHeaderActionMenuOpen()" aria-label="Track list options" title="Track list options">☰</button></th>
+              <th scope="col" class="gpx-row-actions gpx-header-actions-cell" [hidden]="gpxActionsColumnPosition() !== 'right'"><span class="table-header-row-count lumascope-table-row-number" [attr.aria-label]="gpxDatabaseVisibleTracks().length + ' visible GPX tracks'">{{ gpxDatabaseVisibleTracks().length }}</span><button type="button" class="gpx-track-menu-icon lumascope-table-icon-button" (click)="toggleGpxHeaderActionMenu($event); $event.stopPropagation()" [attr.aria-expanded]="gpxHeaderActionMenuOpen()" aria-label="Track list options" title="Track list options">☰</button></th>
             </tr>
           </thead>
           <tbody class="gpx-database-file-list">
             @for (track of gpxDatabaseVisibleTracks(); track track.path) {
               <tr class="gpx-file-row gpx-database-file-row" [class.selected]="selectedGpxTrackPath() === track.path" (click)="selectGpxTrack(track.path)" [class.gpx-hovered]="gpxHoveredTrackPath() === track.path" [class.gpx-missing]="track.missing || track.readError" [class.gpx-color-menu-open]="gpxTrackColorMenuOpen() === track.path"><td class="gpx-row-actions" [hidden]="gpxActionsColumnPosition() !== 'left'">
-                  @if (selectedGpxTrackPath() === track.path) { <button type="button" class="gpx-track-menu-icon" (click)="toggleGpxRowActionMenu(track, $event); $event.stopPropagation()" [attr.aria-expanded]="gpxRowActionTrack()?.path === track.path" [attr.aria-label]="'Actions for ' + track.name" title="Track actions">☰</button> }
+                  @if (selectedGpxTrackPath() === track.path) { <button type="button" class="gpx-track-menu-icon lumascope-table-icon-button" (click)="toggleGpxRowActionMenu(track, $event); $event.stopPropagation()" [attr.aria-expanded]="gpxRowActionTrack()?.path === track.path" [attr.aria-label]="'Actions for ' + track.name" title="Track actions">☰</button> }
                 </td>
                 <td class="gpx-active-toggle" [title]="'Show ' + track.name"><input type="checkbox" [checked]="track.active !== false" (change)="changeGpxListTrack(track.path, { active: $any($event.target).checked })" [attr.aria-label]="'Show track ' + track.name"></td>
                 <td class="gpx-file-name" [title]="track.databasePath || track.path">{{ track.name }}</td>
@@ -422,7 +422,7 @@
                 <td class="gpx-file-name" [title]="gpxTrackDirectoryPath(track)">{{ gpxTrackDirectoryPath(track) }}</td>
                 <td class="gpx-track-preview-cell">@if (selectedGpxTrackPath() === track.path) { <button type="button" class="gpx-track-edit-button" (click)="openGpxTrackSettings(track)" title="Track Settings" aria-label="Track Settings">✎</button> }<app-gpx-track-preview [track]="track" variant="list" /></td>
                 <td class="gpx-row-actions" [hidden]="gpxActionsColumnPosition() !== 'right'">
-                  @if (selectedGpxTrackPath() === track.path) { <button type="button" class="gpx-track-menu-icon" (click)="toggleGpxRowActionMenu(track, $event); $event.stopPropagation()" [attr.aria-expanded]="gpxRowActionTrack()?.path === track.path" [attr.aria-label]="'Actions for ' + track.name" title="Track actions">☰</button> }
+                  @if (selectedGpxTrackPath() === track.path) { <button type="button" class="gpx-track-menu-icon lumascope-table-icon-button" (click)="toggleGpxRowActionMenu(track, $event); $event.stopPropagation()" [attr.aria-expanded]="gpxRowActionTrack()?.path === track.path" [attr.aria-label]="'Actions for ' + track.name" title="Track actions">☰</button> }
                 </td>
               </tr>
             }
@@ -583,13 +583,13 @@
         <strong>Route points</strong>
         <span class="table-header-row-count lumascope-table-row-number" [attr.aria-label]="routeWaypoints().length + ' route points'">{{ routeWaypoints().length }}</span>
       </div>
-      <div class="routing-points-column-header">
-        <span class="routing-header-remove">Remove</span>
-        <span class="routing-header-active">Use</span>
-        <span class="routing-header-endpoint">Route</span>
-        <strong class="routing-header-location">Location</strong>
+      <div class="routing-points-column-header lumascope-table-column-header">
+        <span class="routing-header-remove lumascope-table-column-header-cell"></span>
+        <span class="routing-header-active lumascope-table-column-header-cell">Use</span>
+        <span class="routing-header-endpoint lumascope-table-column-header-cell">Route</span>
+        <strong class="routing-header-location lumascope-table-column-header-cell">Location</strong>
         <div class="routing-header-actions" [class.actions-left]="routePointActionsColumnPosition() === 'left'">
-          <span>No.</span>
+          
           <button type="button" class="file-row-menu-trigger" (click)="toggleRoutePointHeaderActionMenu($event)"
                   [attr.aria-expanded]="routePointHeaderActionMenuOpen()" aria-haspopup="menu"
                   aria-label="Routing points list options" title="Routing points list options">☰</button>
@@ -597,7 +597,7 @@
       </div>
       @for (point of routeWaypoints(); track $index; let i = $index) {
         <div class="routing-point-row" [class.selected]="selectedRoutePointIndex() === i" (click)="selectRoutePoint(i)" [class.inactive]="point.active === false" [class.actions-left]="routePointActionsColumnPosition() === 'left'">
-          <button type="button" class="routing-point-remove-button" (click)="removeRouteWaypoint(i)"
+          <button type="button" class="routing-point-remove-button lumascope-table-icon-button" (click)="removeRouteWaypoint(i)"
                   [disabled]="routeBusy()" [attr.aria-label]="'Remove route point ' + (i + 1)" title="Remove point">×</button>
           <input class="routing-point-active" type="checkbox" [checked]="point.active !== false"
                  (change)="changeRouteWaypointActive(i, $any($event.target).checked)"
