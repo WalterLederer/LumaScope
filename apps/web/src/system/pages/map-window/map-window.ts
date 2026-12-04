@@ -8072,19 +8072,26 @@ export class MapWindow implements OnInit, OnDestroy {
     const target = index + direction;
     if (index < 0 || target < 0 || index >= points.length || target >= points.length) return;
     [points[index], points[target]] = [points[target], points[index]];
+    const selected = this.selectedRoutePointIndex();
+    if (selected === index) this.selectedRoutePointIndex.set(target);
+    else if (selected === target) this.selectedRoutePointIndex.set(index);
     this.routeWaypoints.set(points);
     this.persistRouteWaypoints();
     this.updateRouteWaypointMarkers();
   };
 
   protected readonly removeRouteWaypoint = (index: number): void => {
+    const selected = this.selectedRoutePointIndex();
     this.routeWaypoints.update(points => points.filter((_, i) => i !== index));
+    if (selected === index) this.selectedRoutePointIndex.set(null);
+    else if (selected !== null && selected > index) this.selectedRoutePointIndex.set(selected - 1);
     this.persistRouteWaypoints();
     this.updateRouteWaypointMarkers();
   };
 
   protected readonly clearRouteWaypoints = (): void => {
     this.routeWaypoints.set([]);
+    this.selectedRoutePointIndex.set(null);
     this.persistRouteWaypoints();
     this.updateRouteWaypointMarkers();
     this.routeStatus.set('');
