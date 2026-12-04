@@ -276,6 +276,19 @@ export interface CustomGeoNamesPoiInput {
   featureCode: string;
 }
 
+const ensureCustomPoiSchema = (databasePath: string): void => {
+  if (!existsSync(databasePath)) return;
+  const db = new DatabaseSync(databasePath);
+  try {
+    db.exec('PRAGMA busy_timeout = 5000;');
+    const columns = new Set(db.prepare('PRAGMA table_info(pois)').all().map(row => String(row['name'] ?? '')));
+    if (!columns.has('feature_class')) db.exec("ALTER TABLE pois ADD COLUMN feature_class TEXT NOT NULL DEFAULT 'S'");
+    db.exec("INSERT OR IGNORE INTO poi_sources (source_id, source_name, enabled) VALUES ('custom', 'Custom POIs', 1)");
+  } finally {
+    db.close();
+  }
+};
+
 const readCustomPoisForImport = (databasePath: string): GeoNamesPoi[] => {
   if (!existsSync(databasePath)) return [];
   let db: DatabaseSync | null = null;
@@ -283,9 +296,11 @@ const readCustomPoisForImport = (databasePath: string): GeoNamesPoi[] => {
     db = new DatabaseSync(databasePath, { readOnly: true });
     const hasCustomSource = db.prepare("SELECT 1 FROM poi_sources WHERE source_id = 'custom'").get();
     if (!hasCustomSource) return [];
+    const columns = new Set(db.prepare('PRAGMA table_info(pois)').all().map(row => String(row['name'] ?? '')));
+    const featureClassExpression = columns.has('feature_class') ? 'feature_class' : "'S'";
     return db.prepare(`
       SELECT geonameid AS id, name, ascii_name AS asciiName, latitude, longitude,
-             feature_code AS featureCode, feature_class AS featureClass
+             feature_code AS featureCode, ${featureClassExpression} AS featureClass
       FROM pois WHERE source_id = 'custom' ORDER BY poi_id
     `).all().map(row => ({
       sourceId: 'custom', id: Number(row['id']), name: String(row['name'] ?? ''),
@@ -303,6 +318,7 @@ const readCustomPoisForImport = (databasePath: string): GeoNamesPoi[] => {
 
 export const getCustomGeoNamesPois = (databasePath: string): GeoNamesPoi[] => {
   if (!existsSync(databasePath)) return [];
+  ensureCustomPoiSchema(databasePath);
   let db: DatabaseSync | null = null;
   try {
     db = new DatabaseSync(databasePath, { readOnly: true });
@@ -324,6 +340,7 @@ export const getCustomGeoNamesPois = (databasePath: string): GeoNamesPoi[] => {
 
 export const addCustomGeoNamesPoi = (databasePath: string, input: CustomGeoNamesPoiInput): GeoNamesPoi => {
   if (!existsSync(databasePath)) throw new Error('The GeoNames POI database has not been prepared.');
+  ensureCustomPoiSchema(databasePath);
   const name = input.name.trim();
   if (!name || name.length > 160) throw new Error('A POI name of 1–160 characters is required.');
   if (!Number.isFinite(input.latitude) || input.latitude < -90 || input.latitude > 90
@@ -365,6 +382,7 @@ export const addCustomGeoNamesPoi = (databasePath: string, input: CustomGeoNames
 
 export const removeCustomGeoNamesPoi = (databasePath: string, id: number): void => {
   if (!existsSync(databasePath)) throw new Error('The GeoNames POI database has not been prepared.');
+  ensureCustomPoiSchema(databasePath);
   if (!Number.isSafeInteger(id) || id >= 0) throw new Error('The custom POI ID is invalid.');
   let db: DatabaseSync | null = null;
   try {
