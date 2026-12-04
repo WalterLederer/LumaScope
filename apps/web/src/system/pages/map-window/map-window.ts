@@ -6984,7 +6984,7 @@ export class MapWindow implements OnInit, OnDestroy {
           }));
           if (this.offlineRenderer !== renderer) return;
           this.customPoiPreviewColors.set({ ...this.geoNamesPoiFeatureColors });
-          const fileNames = [...new Set(Object.values(this.geoNamesPoiCustomIcons))];
+          const rendererDefaultIconFiles = await this.desktop!.OsmAndAtlas.getGeoNamesPoiIconFileNames();
           const data = fileNames.length ? await this.desktop!.OsmAndAtlas.getGeoNamesPoiIconData(fileNames) : {};
           this.customPoiPreviewIcons.set(Object.fromEntries(Object.entries(this.geoNamesPoiCustomIcons).flatMap(([code, fileName]) =>
             data[fileName] ? [[code, data[fileName]]] : []
