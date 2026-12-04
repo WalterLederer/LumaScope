@@ -127,14 +127,7 @@ static QList<SubDiv*> findSubdivisions(TREFile *tre, QFile *file,
 		return result;
 
 	QVector<Zoom> levels = tre->zooms();
-	bool hasOverviewLevels = false;
-	for (int i = 1; i < levels.size(); i++) {
-		if (levels.at(i).level() > levels.at(i - 1).level()) {
-			hasOverviewLevels = true;
-			break;
-		}
-	}
-	if (!hasOverviewLevels)
+	if (levels.isEmpty())
 		return result;
 
 	std::stable_sort(levels.begin(), levels.end(), [&zoom](const Zoom &left,
@@ -226,14 +219,7 @@ static QList<SubDiv*> findSubdivisions(TREFile *tre, QFile *file,
 		return result;
 
 	QVector<Zoom> levels = tre->zooms();
-	bool hasOverviewLevels = false;
-	for (int i = 1; i < levels.size(); i++) {
-		if (levels.at(i).level() > levels.at(i - 1).level()) {
-			hasOverviewLevels = true;
-			break;
-		}
-	}
-	if (!hasOverviewLevels)
+	if (levels.isEmpty())
 		return result;
 
 	std::stable_sort(levels.begin(), levels.end(), [&zoom](const Zoom &left,
