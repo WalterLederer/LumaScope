@@ -527,6 +527,7 @@ export interface GeoNamesPoiImportProgress {
 export interface ResourcePackageScanResult { rootPath:string; geonamesTextPath:string|null; geonamesArchivePath:string|null; geonamesTextModified:number|null; geonamesArchiveModified:number|null; geonamesTextSize:number|null; geonamesArchiveSize:number|null; geonamesDatabasePath:string; geonamesDatabaseState:'ready'|'updated'|'missing-source'|'update-required'|'error'; geonamesPoiCount:number; obfFiles:string[]; mbtilesFiles:string[]; mapsforgeFiles:string[]; garminImgFiles:string[]; hillshadeFiles:string[]; valhallaConfigs:string[]; osmAndResourcesPath:string|null; mapsforgeThemeFolder:string|null; resourceEntries:ResourcePackageEntry[]; errors:string[]; }
 export interface GeoNamesPoi { sourceId:string; id:number; name:string; asciiName:string; latitude:number; longitude:number; featureClass:string; featureCode:string; countryCode:string; admin1Code:string; admin2Code:string; population:number; elevation:number; timezone:string; modificationDate:string; categoryId?:string; categoryName?:string; }
 export interface GeoNamesFeatureCode { fullCode:string; featureClass:string; featureCode:string; featureName:string; featureDescription:string; }
+export interface ExcludedPoi { sourceId:'geonames'|'pocketnavigation'; id:number; categoryId?:string; name:string; latitude:number; longitude:number; key?:string; }
 export interface DesktopOfflineMap {
  readonly chooseFile:()=>Promise<OfflineMapImportResult>;
  readonly importFiles:(paths:string[])=>Promise<OfflineMapImportResult>;
@@ -545,6 +546,10 @@ export interface DesktopOfflineMap {
  readonly getGeoNamesPois:(bounds:[number,number,number,number],limit?:number)=>Promise<GeoNamesPoi[]>;
  readonly setGeoNamesPoiSourceEnabled:(sourceId:string,enabled:boolean)=>Promise<void>;
  readonly excludePoi:(input:{sourceId:string;id:number;categoryId?:string;name:string;latitude:number;longitude:number})=>Promise<void>;
+ readonly getExcludedPois:()=>Promise<ExcludedPoi[]>;
+ readonly removeExcludedPoi:(input:ExcludedPoi)=>Promise<void>;
+ readonly exportExcludedPois:()=>Promise<{success:boolean;count:number}>;
+ readonly importExcludedPois:()=>Promise<{success:boolean;imported:number;total:number}>;
  readonly getMaps:()=>Promise<OfflineMapStatus[]>;
  readonly checkFiles:()=>Promise<OfflineMapStatus[]>;
  readonly checkForUpdates:()=>Promise<OfflineMapUpdateCheckResult>;
