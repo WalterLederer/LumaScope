@@ -2192,3 +2192,24 @@ app-map-window .location-reverse-geocoding .fix-location-position-table tr.fix-l
 .custom-poi-header-trigger{margin:0 auto}
 .custom-poi-import-input{display:none}
 .custom-poi-import-status{display:block;margin-top:6px;overflow-wrap:anywhere}
+
+
+/* Custom POI actions can be moved to the leading column like the other tables. */
+.map-window .custom-poi-column-header.actions-left,
+.map-window .custom-poi-row.actions-left {
+  grid-template-columns: 58px 42px minmax(130px, 1.1fr) minmax(150px, 1fr) minmax(150px, 1fr) 34px;
+}
+.map-window .custom-poi-row.actions-left .custom-poi-row-actions {
+  order: -1;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 2px;
+}
+.map-window .custom-poi-row.actions-left .custom-poi-row-actions .custom-poi-index {
+  flex: 0 0 22px;
+  margin: 0;
+}
+.map-window .custom-poi-row.actions-left .custom-poi-index[hidden] {
+  display: none !important;
+}
