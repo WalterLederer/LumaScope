@@ -508,6 +508,14 @@ export interface OfflineMapImportResult { maps:OfflineMapStatus[]; errors:string
 export interface OfflineMapCatalogueFile { fileName:string; fileType:'obf'|'mbtiles'|'mapsforge'; dateMs:number|null; source:string; url:string; matched:boolean; }
 export interface OfflineMapUpdateCheckResult { maps:OfflineMapStatus[]; checkedAt:string; filesFound:number; matchedMaps:number; unmatchedMaps:number; catalogueFiles:OfflineMapCatalogueFile[]; sourceErrors:string[]; }
 export interface ResourcePackageEntry { type:'valhalla'|'osmand-resources'|'mapsforge-theme'|'poi-source'; fileName:string; path:string; sourcePath:string; fileSize:number; sourceId?:string; enabled?:boolean; poiCount?:number; }
+export interface PocketNavigationImportProgress {
+  phase: 'processing' | 'complete';
+  processedFiles: number;
+  totalFiles: number;
+  currentFile: string;
+  importedPois: number;
+  percent: number;
+}
 export interface GeoNamesPoiImportProgress {
   phase: 'reading' | 'finalizing' | 'complete' | 'error';
   error?: string;
@@ -525,6 +533,7 @@ export interface DesktopOfflineMap {
  readonly reconcileFiles:(paths:string[])=>Promise<OfflineMapImportResult>;
  readonly scanResourcePackage:(rootPath:string)=>Promise<ResourcePackageScanResult>;
  readonly onGeoNamesImportProgress:(callback:(progress:GeoNamesPoiImportProgress)=>void)=>()=>void;
+ readonly onPocketNavigationImportProgress:(callback:(progress:PocketNavigationImportProgress)=>void)=>()=>void;
  readonly getGeoNamesFeatureCodes:()=>Promise<GeoNamesFeatureCode[]>;
  readonly getGeoNamesFeatureCode:(featureClass:string,featureCode:string)=>Promise<GeoNamesFeatureCode|null>;
  readonly getGeoNamesPoiSources:()=>Promise<ResourcePackageEntry[]>;
