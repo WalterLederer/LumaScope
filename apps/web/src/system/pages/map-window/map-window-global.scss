@@ -1852,3 +1852,32 @@ app-map-window .location-reverse-geocoding .fix-location-position-table tr.fix-l
 .geonames-poi-feature-description-error {
   color: var(--color-error, #c44);
 }
+
+
+/* POI Settings: keep the close control at the dialog's far right and show
+   the current icon over its feature circle color. */
+.map-window .geonames-poi-icon-dialog-header {
+  width: 100%;
+}
+.map-window .geonames-poi-icon-dialog-close {
+  flex: 0 0 30px;
+  margin-left: auto;
+  align-self: flex-start;
+}
+.map-window .geonames-poi-icon-current .geonames-poi-icon-preview {
+  display: inline-flex;
+  flex: 0 0 42px;
+  align-items: center;
+  justify-content: center;
+  width: 42px;
+  height: 42px;
+  border: 1px solid color-mix(in srgb, currentColor 28%, transparent);
+  border-radius: 50%;
+  box-sizing: border-box;
+  overflow: hidden;
+}
+.map-window .geonames-poi-icon-current .geonames-poi-icon-preview img {
+  width: 30px;
+  height: 30px;
+  object-fit: contain;
+}
