@@ -125,7 +125,8 @@ export class OfflineMapManager {
     const segments=path.toLowerCase().split(/[\\\\/]/);
     const lowerName=entry.name.toLowerCase();
     if(segments.includes('poi')&&segments.includes('pocketnavigation')&&['.csv','.bmp'].includes(ext))pocketnavigationDirectory=directory;
-    if(segments.includes('poi')&&segments.includes('geonames')){
+    // GeoNames files may be placed directly in POI or in a GeoNames subfolder.
+    if(segments.includes('poi')){
      if(lowerName==='allcountries.txt')result.geonamesTextPath=resolve(path);
      if(lowerName==='allcountries.zip')result.geonamesArchivePath=resolve(path);
     }
