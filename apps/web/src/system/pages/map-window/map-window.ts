@@ -2194,6 +2194,26 @@ export class MapWindow implements OnInit, OnDestroy {
     if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
       const target = event.target;
       if (target instanceof HTMLElement && target.closest('input, select, textarea, [contenteditable="true"], [role="dialog"], [role="menu"]')) return;
+      const direction = event.key === 'ArrowDown' ? 1 : -1;
+      // The offline map table lives in .map-content, outside the settings tab
+      // panels. Traverse every tbody row so navigation crosses grouped table
+      // sections rather than stopping at the current tbody.
+      if (this.settingsOpen() && this.activeSettingsTab() === 'offlineMaps') {
+        const offlineList = document.querySelector<HTMLElement>('.offline-map-list-view');
+        const selectedOfflineRow = offlineList?.querySelector<HTMLElement>('tbody tr.selected');
+        if (selectedOfflineRow) {
+          const table = selectedOfflineRow.closest('table');
+          const rows = table ? Array.from(table.querySelectorAll<HTMLElement>('tbody tr')) : [];
+          const nextRow = rows[rows.indexOf(selectedOfflineRow) + direction];
+          event.preventDefault();
+          event.stopPropagation();
+          if (nextRow) {
+            nextRow.click();
+            nextRow.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+          }
+          return;
+        }
+      }
       const panel = document.querySelector<HTMLElement>('.settings-tab-panel:not([hidden])');
       const selectedRow = panel?.querySelector<HTMLElement>('.routing-point-row.selected, tbody tr.selected');
       if (selectedRow) {
@@ -2201,7 +2221,7 @@ export class MapWindow implements OnInit, OnDestroy {
         const rowSelector = selectedRow.matches('.routing-point-row') ? '.routing-point-row' : 'tr';
         const rows = container ? Array.from(container.querySelectorAll<HTMLElement>(':scope > ' + rowSelector)) : [];
         const currentIndex = rows.indexOf(selectedRow);
-        const nextRow = rows[currentIndex + (event.key === 'ArrowDown' ? 1 : -1)];
+        const nextRow = rows[currentIndex + direction];
         if (nextRow) {
           event.preventDefault();
           event.stopPropagation();
