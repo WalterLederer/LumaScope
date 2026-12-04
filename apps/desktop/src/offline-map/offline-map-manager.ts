@@ -139,10 +139,14 @@ export class OfflineMapManager {
    const poiSource=readGeoNamesPoiSources(databaseStatus.databasePath).find(source=>source.sourceId==='geonames');
    if(poiSource)result.resourceEntries.push({type:'poi-source',fileName:poiSource.sourceName,path:databaseStatus.databasePath,sourcePath:result.geonamesTextPath??databaseStatus.databasePath,fileSize:statSync(databaseStatus.databasePath).size,sourceId:poiSource.sourceId,enabled:poiSource.enabled,poiCount:poiSource.poiCount});
    if(pocketnavigationDirectory){
-    const imported=await importPocketNavigationPois(databaseStatus.databasePath,pocketnavigationDirectory);
-    for(const error of imported.errors)result.errors.push('Pocketnavigation: '+error);
-    const pocketSource=readGeoNamesPoiSources(databaseStatus.databasePath).find(source=>source.sourceId==='pocketnavigation');
-    if(pocketSource)result.resourceEntries.push({type:'poi-source',fileName:pocketSource.sourceName,path:databaseStatus.databasePath,sourcePath:pocketnavigationDirectory,fileSize:statSync(databaseStatus.databasePath).size,sourceId:pocketSource.sourceId,enabled:pocketSource.enabled,poiCount:imported.importedPois});
+    try{
+     const imported=await importPocketNavigationPois(databaseStatus.databasePath,pocketnavigationDirectory);
+     for(const error of imported.errors)result.errors.push('Pocketnavigation: '+error);
+     const pocketSource=readGeoNamesPoiSources(databaseStatus.databasePath).find(source=>source.sourceId==='pocketnavigation');
+     if(pocketSource)result.resourceEntries.push({type:'poi-source',fileName:pocketSource.sourceName,path:databaseStatus.databasePath,sourcePath:pocketnavigationDirectory,fileSize:statSync(databaseStatus.databasePath).size,sourceId:pocketSource.sourceId,enabled:pocketSource.enabled,poiCount:imported.importedPois});
+    }catch(error){
+     result.errors.push('Pocketnavigation database: '+(error instanceof Error?error.message:String(error)));
+    }
    }
   }catch(error){
    result.geonamesDatabaseState='error';
