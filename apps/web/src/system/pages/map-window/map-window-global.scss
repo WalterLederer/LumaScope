@@ -2185,3 +2185,10 @@ app-map-window .location-reverse-geocoding .fix-location-position-table tr.fix-l
 .map-window .routing-point-location small {
   line-height: 1.25;
 }
+
+
+/* POI table header menu and KML import feedback. */
+.custom-poi-header-actions{display:flex;align-items:center;justify-content:center;min-width:0}
+.custom-poi-header-trigger{margin:0 auto}
+.custom-poi-import-input{display:none}
+.custom-poi-import-status{display:block;margin-top:6px;overflow-wrap:anywhere}
