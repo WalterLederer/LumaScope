@@ -1335,6 +1335,7 @@
     <button type="button" class="routing-help-button offline-tab-help" (click)="openResourcePackageHelp()" title="Open resource package documentation" aria-label="Open resource package documentation"><span aria-hidden="true">?</span></button>
     <div class="mbtiles-selection offline-map-toolbar resource-package-scan-toolbar">
       <button type="button" class="offline-map-add-button resource-package-open-button" (click)="scanResourcePackage()" [disabled]="resourcePackageScanBusy() || offlineFilesCheckBusy()">{{ resourcePackageScanBusy() ? 'Opening package…' : 'Open resource package…' }}</button>
+      <button type="button" class="offline-map-add-button" (click)="removeImportablePoiData()" [disabled]="resourcePackageScanBusy() || offlineFilesCheckBusy()">Remove POIs</button>
       <span class="offline-map-status" role="status">{{ resourcePackageScanStatus() || 'Open the extracted resource package to discover offline maps and resources.' }}</span>
       
     </div>
