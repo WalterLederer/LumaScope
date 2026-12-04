@@ -222,8 +222,9 @@ export class OfflineMapManager {
  };
  @IpcHandler({name:'OfflineMap.getGeoNamesPoiSources'})
  readonly getGeoNamesPoiSources=async():Promise<ResourcePackageEntry[]>=>{
-  const databasePath=getGeoNamesPoiDatabasePath(app.getPath('userData'));
-  if(!existsSync(databasePath))return [];
+  const userDataPath=app.getPath('userData');
+  const databasePath=getGeoNamesPoiDatabasePath(userDataPath);
+  await prepareGeoNamesPoiDatabase(null,userDataPath);
   const fileSize=statSync(databasePath).size;
   return readGeoNamesPoiSources(databasePath).map(source=>{
    const pocketCount=source.sourceId==='pocketnavigation'
