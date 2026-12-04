@@ -598,7 +598,13 @@ export const getGeoNamesFeatureCodes = async (databasePath: string): Promise<Geo
              feature_name AS featureName, feature_description AS featureDescription
       FROM geonames_feature_codes
       ORDER BY feature_class, feature_code
-    `).all() as GeoNamesFeatureCode[];
+    `).all().map(row => ({
+      fullCode: String(row['fullCode'] ?? ''),
+      featureClass: String(row['featureClass'] ?? ''),
+      featureCode: String(row['featureCode'] ?? ''),
+      featureName: String(row['featureName'] ?? ''),
+      featureDescription: String(row['featureDescription'] ?? '')
+    }));
   } finally {
     db.close();
   }
