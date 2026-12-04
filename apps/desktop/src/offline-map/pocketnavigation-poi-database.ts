@@ -222,6 +222,10 @@ export const queryPocketNavigationPois = (
   if (![west, south, east, north].every(Number.isFinite) || south > north || west > east) return [];
   const db = new DatabaseSync(databasePath, { readOnly: true });
   try {
+    const tables = new Set(db.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all()
+      .map(row => String(row['name'] ?? '')));
+    if (!tables.has('pocketnavigation_pois') || !tables.has('pocketnavigation_categories')
+      || !tables.has('pocketnavigation_poi_rtree')) return [];
     const rows = db.prepare(`
       SELECT p.poi_id AS id, p.name, p.latitude, p.longitude,
              c.category_id AS categoryId, c.icon_path AS iconPath,
