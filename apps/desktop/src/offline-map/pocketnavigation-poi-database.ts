@@ -30,6 +30,15 @@ export interface PocketNavigationCategory {
   poiCount: number;
 }
 
+export interface PocketNavigationImportProgress {
+  phase: 'processing' | 'complete';
+  processedFiles: number;
+  totalFiles: number;
+  currentFile: string;
+  importedPois: number;
+  percent: number;
+}
+
 export interface PocketNavigationImportResult {
   categoryCount: number;
   importedPois: number;
@@ -69,6 +78,11 @@ const parseCsvRow = (line: string): string[] => {
 
 const ensureSchema = (databasePath: string): void => {
   const db = new DatabaseSync(databasePath);
+  const reportProgress = (processedFiles: number, currentFile: string, phase: 'processing' | 'complete' = 'processing'): void => {
+    onProgress?.({ phase, processedFiles, totalFiles: csvFiles.length, currentFile,
+      importedPois: result.importedPois, percent: csvFiles.length ? Math.floor(processedFiles / csvFiles.length * 100) : 100 });
+  };
+  reportProgress(0, '');
   try {
     db.exec(`
       CREATE TABLE IF NOT EXISTS pocketnavigation_categories (
@@ -108,7 +122,8 @@ const ensureSchema = (databasePath: string): void => {
 
 export const importPocketNavigationPois = async (
   databasePath: string,
-  directoryPath: string
+  directoryPath: string,
+  onProgress?: (progress: PocketNavigationImportProgress) => void
 ): Promise<PocketNavigationImportResult> => {
   if (!existsSync(databasePath)) throw new Error('The POI database has not been prepared.');
   const directory = resolve(directoryPath);
@@ -163,6 +178,7 @@ export const importPocketNavigationPois = async (
     `);
     const updateCount = db.prepare('UPDATE pocketnavigation_categories SET poi_count = ? WHERE category_id = ?');
 
+    let processedFiles = 0;
     for (const entry of csvFiles) {
       const categoryName = basename(entry.name, extname(entry.name));
       const categoryId = normalizeCategoryId(categoryName);
@@ -171,6 +187,8 @@ export const importPocketNavigationPois = async (
       const bmpName = bmpByStem.get(categoryName.toLocaleLowerCase());
       if (!bmpName) {
         result.errors.push(categoryName + ': matching BMP icon not found.');
+        processedFiles++;
+        reportProgress(processedFiles, categoryName);
         continue;
       }
       const bmpPath = join(directory, bmpName);
@@ -185,6 +203,8 @@ export const importPocketNavigationPois = async (
         result.categoryCount++;
         result.unchangedCategories++;
         result.importedPois += Number(previous.poiCount ?? 0);
+        processedFiles++;
+        reportProgress(processedFiles, categoryName);
         continue;
       }
 
@@ -217,7 +237,11 @@ export const importPocketNavigationPois = async (
       }
       result.categoryCount++;
       result.importedPois += imported;
+      processedFiles++;
+      reportProgress(processedFiles, categoryName);
+      if (processedFiles % 10 === 0) await new Promise<void>(resolveYield => setImmediate(resolveYield));
     }
+    reportProgress(csvFiles.length, '', 'complete');
   } finally {
     db.close();
   }
