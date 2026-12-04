@@ -31,6 +31,8 @@ interface GarminImgResponse {
     polygons_found?: number;
     lines_found?: number;
     points_found?: number;
+    fallback_zoom_bits?: number;
+    fallback_zoom_level?: number;
     skip_reason?: string;
   }>;
   zoom_selections?: Array<{
@@ -101,7 +103,10 @@ class GarminImgWorkerClient {
               (map.polygons_found ?? 0) + 'P',
               (map.points_found ?? 0) + 'Pt'
             ].join('/');
-            return name + ': ' + String(map.draw_ms ?? 0) + 'ms, ' + features;
+            const fallback = typeof map.fallback_zoom_bits === 'number' && map.fallback_zoom_bits >= 0
+              ? ' (fallback L' + String(map.fallback_zoom_level ?? '?') + '/B' + map.fallback_zoom_bits + ')'
+              : '';
+            return name + ': ' + String(map.draw_ms ?? 0) + 'ms, ' + features + fallback;
           });
           const tre = (response.zoom_selections ?? []).map(item =>
             item.name + ' L' + item.selected_level + '/B' + item.selected_bits
