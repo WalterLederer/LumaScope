@@ -17,10 +17,10 @@ export interface ResourcePackageScanResult { rootPath:string; geonamesTextPath:s
 interface OpenOfflineMap { database:DatabaseSync; tileStatement:ReturnType<DatabaseSync['prepare']>; status:OfflineMapStatus; bounds:[number,number,number,number]; area:number; }
 type PoiExclusionInput = { sourceId: string; id: number; categoryId?: string; name: string; latitude: number; longitude: number };
 type PoiExclusionRecord = PoiExclusionInput & { key: string };
-const getPoiExclusionRecord = (poi: PoiExclusionInput): PoiExclusionRecord => ({ ...poi, key: getPoiExclusionKey(poi) });
 const getPoiExclusionKey = (poi: PoiExclusionInput): string => poi.sourceId === 'pocketnavigation'
  ? ['pocketnavigation', poi.categoryId ?? '', poi.name.trim().toLocaleLowerCase(), poi.latitude.toFixed(6), poi.longitude.toFixed(6)].join('|')
  : poi.sourceId + '|' + String(poi.id);
+const getPoiExclusionRecord = (poi: PoiExclusionInput): PoiExclusionRecord => ({ ...poi, key: getPoiExclusionKey(poi) });
 const readPoiExclusions = (userDataPath: string): PoiExclusionRecord[] => {
  const path = join(userDataPath, 'offline-poi-exclusions.json');
  try {
