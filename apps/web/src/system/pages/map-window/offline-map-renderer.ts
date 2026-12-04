@@ -1468,6 +1468,8 @@ export class OfflineMapRenderer {
   private geoNamesPoiLoader: ((bounds: [number, number, number, number], limit: number) => Promise<Array<{ sourceId: string; id: number; name: string; asciiName: string; latitude: number; longitude: number; featureClass: string; featureCode: string; countryCode: string; admin1Code: string; admin2Code: string; population: number; elevation: number; timezone: string; modificationDate: string; categoryId?: string; categoryName?: string }>>) | null = null;
   private customGeoNamesPois: Array<{ sourceId: string; id: number; name: string; asciiName: string; latitude: number; longitude: number; featureClass: string; featureCode: string; countryCode: string; admin1Code: string; admin2Code: string; population: number; elevation: number; timezone: string; modificationDate: string; categoryId?: string; categoryName?: string }> = [];
   private poiSourceOpacities: PoiSourceOpacities = { geonames: 0, pocketnavigation: 0, custom: 1 };
+  // Avoid loading and clustering thousands of imported POIs at overview scales.
+  private poiDataZoomEnabled = false;
   private geoNamesPoiRequestId = 0;
   private geoNamesPoiPreviewElement: HTMLDivElement | null = null;
   private geoNamesPoiCustomIcons = new Map<string, { imageId: string; fileName: string }>();
@@ -1963,7 +1965,7 @@ export class OfflineMapRenderer {
       }
     });
     this.map.addLayer({
-      id: 'geonames-poi-clusters', type: 'circle', source: 'geonames-pois',
+      id: 'geonames-poi-clusters', type: 'circle', source: 'geonames-pois', minzoom: 11,
       filter: ['has', 'point_count'],
       paint: {
         'circle-color': ['step', ['get', 'point_count'], '#64748b', 10, '#d49b35', 100, '#c65345'],
@@ -1974,7 +1976,7 @@ export class OfflineMapRenderer {
       }
     });
     this.map.addLayer({
-      id: 'geonames-poi-cluster-count', type: 'symbol', source: 'geonames-pois',
+      id: 'geonames-poi-cluster-count', type: 'symbol', source: 'geonames-pois', minzoom: 11,
       filter: ['has', 'point_count'],
       layout: {
         'text-field': ['to-string', poiClusterCountExpression(this.poiSourceOpacities)],
@@ -2020,7 +2022,7 @@ export class OfflineMapRenderer {
     ] as unknown as string;
     this.geoNamesPoiDefaultCircleColor = poiCategoryColor;
     this.map.addLayer({
-      id: 'geonames-poi-points', type: 'circle', source: 'geonames-pois',
+      id: 'geonames-poi-points', type: 'circle', source: 'geonames-pois', minzoom: 11,
       filter: ['!', ['has', 'point_count']],
       paint: {
         'circle-radius': ['interpolate', ['linear'], ['zoom'], 4, 3.5, 8, 9, 12, 11, 16, 13],
@@ -2033,7 +2035,7 @@ export class OfflineMapRenderer {
     });
     this.map.addLayer({
       id: 'geonames-poi-category-icons', type: 'symbol', source: 'geonames-pois',
-      minzoom: 8,
+      minzoom: 11,
       filter: ['!', ['has', 'point_count']],
       layout: {
         'text-field': poiCategorySymbol,
@@ -2049,7 +2051,7 @@ export class OfflineMapRenderer {
     });
     this.map.addLayer({
       id: 'geonames-poi-labels', type: 'symbol', source: 'geonames-pois',
-      minzoom: 7,
+      minzoom: 11,
       filter: ['!', ['has', 'point_count']],
       layout: {
         'text-field': ['get', 'name'],
@@ -3062,7 +3064,7 @@ export class OfflineMapRenderer {
       : '';
     if (!installed.length && !this.geoNamesPoiCustomIcons.size && !this.pocketNavigationPoiIcons.size) return;
     this.map.addLayer({
-      id: 'geonames-poi-osmand-icons', type: 'symbol', source: 'geonames-pois', minzoom: 8,
+      id: 'geonames-poi-osmand-icons', type: 'symbol', source: 'geonames-pois', minzoom: 11,
       filter: ['!', ['has', 'point_count']],
       layout: {
         'icon-image': ['case', ['has', 'customIconImageId'], ['get', 'customIconImageId'], defaultIconExpression] as unknown as ExpressionSpecification,
@@ -3181,8 +3183,20 @@ export class OfflineMapRenderer {
       this.geoNamesPoiRequestId++;
       const source = this.map.getSource('geonames-pois') as import('maplibre-gl').GeoJSONSource | undefined;
       source?.setData({ type: 'FeatureCollection', features: [] });
-    } else {
+    } else if (this.map.getZoom() >= 11) {
       void this.refreshGeoNamesPoisInViewport();
+    } else {
+      this.clearPoiDataBelowMinZoom();
+    }
+  }
+
+  private clearPoiDataBelowMinZoom(): void {
+    if (this.poiDataZoomEnabled) {
+      this.poiDataZoomEnabled = false;
+      this.geoNamesPoiRequestId++;
+      this.clearGeoNamesPoiPreview();
+      const source = this.map.getSource('geonames-pois') as import('maplibre-gl').GeoJSONSource | undefined;
+      source?.setData({ type: 'FeatureCollection', features: [] });
     }
   }
 
@@ -3190,6 +3204,14 @@ export class OfflineMapRenderer {
     const loader = this.geoNamesPoiLoader;
     const source = this.map.getSource('geonames-pois') as import('maplibre-gl').GeoJSONSource | undefined;
     if (!source) return;
+    // Below zoom 11 POIs are neither useful nor visible. Empty the clustered
+    // source once when crossing the threshold, then skip all viewport queries
+    // during zooming and panning until the user zooms back in.
+    if (this.map.getZoom() < 11) {
+      this.clearPoiDataBelowMinZoom();
+      return;
+    }
+    this.poiDataZoomEnabled = true;
     if (this.poiSourceOpacities.geonames === 0 && this.poiSourceOpacities.pocketnavigation === 0 && this.poiSourceOpacities.custom === 0) {
       source.setData({ type: 'FeatureCollection', features: [] });
       return;
