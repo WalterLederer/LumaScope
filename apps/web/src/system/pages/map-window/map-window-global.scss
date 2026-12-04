@@ -761,12 +761,12 @@ app-map-window {
     .gpx-database-file-list>.gpx-file-row{counter-increment:track-row}
     .gpx-file-row>.gpx-row-actions::before{content:counter(track-row);display:inline-block;flex:0 0 16px;min-width:16px;color:var(--color-content-default-medium,#aaa);font-size:11px;font-variant-numeric:tabular-nums;text-align:right}
     .gpx-file-row>.gpx-row-actions{gap:4px}
-        .offline-row-actions{position:relative;min-width:38px;text-align:center;overflow:visible}
-    .offline-row-actions-column{width:66px;min-width:66px}
+        .offline-row-actions{position:relative;min-width:80px;text-align:center;overflow:visible}
+    .offline-row-actions-column{width:80px;min-width:80px}
     
     .offline-row-action-menu{right:0;left:auto;min-width:280px}
     .mbtiles-map-table td.offline-row-actions{overflow:visible}
-     .mbtiles-map-table:not(.hillshade-map-table) th.offline-row-actions,.mbtiles-map-table:not(.hillshade-map-table) td.offline-row-actions{width:66px;min-width:66px;max-width:66px;box-sizing:border-box}
+     .mbtiles-map-table:not(.hillshade-map-table) th.offline-row-actions,.mbtiles-map-table:not(.hillshade-map-table) td.offline-row-actions{width:80px;min-width:80px;max-width:80px;box-sizing:border-box}
 
 
 
@@ -1785,4 +1785,40 @@ app-map-window .location-reverse-geocoding .fix-location-position-table tr.fix-l
 .map-window .geonames-poi-icon-color-row span {
   color: var(--color-content-default-low, #aaa);
   font-size: 11px;
+}
+
+
+/* Match Browse details: row selection is persistent and row actions are shown
+   only for the selected item. Keep numbering visible in every action column. */
+.map-window .mbtiles-map-table th.offline-row-actions,
+.map-window .mbtiles-map-table td.offline-row-actions {
+  width: 80px !important;
+  min-width: 80px !important;
+  max-width: 80px !important;
+  box-sizing: border-box;
+}
+.map-window .gpx-database-native-table .gpx-row-actions {
+  width: 74px;
+  min-width: 74px;
+  max-width: 74px;
+}
+.map-window .gpx-database-file-row,
+.map-window .mbtiles-map-table tbody tr,
+.map-window .routing-point-row {
+  cursor: pointer;
+}
+.map-window .gpx-database-native-table tr.gpx-database-file-row.selected > td,
+.map-window .mbtiles-map-table tbody tr.selected > td {
+  background-color: color-mix(in srgb, var(--detail-selected-row-color, #d18b24) 24%, var(--color-surface-default-low, #fff)) !important;
+}
+.map-window .routing-point-row.selected {
+  background-color: color-mix(in srgb, var(--detail-selected-row-color, #d18b24) 24%, var(--color-surface-default-low, #fff));
+  outline: 1px solid color-mix(in srgb, var(--detail-selected-row-color, #d18b24) 45%, transparent);
+  outline-offset: -1px;
+}
+.map-window .gpx-track-menu-icon[hidden],
+.map-window .gpx-track-edit-button[hidden],
+.map-window .offline-row-menu-trigger[hidden],
+.map-window .routing-point-row .file-row-menu-trigger[hidden] {
+  display: none !important;
 }
