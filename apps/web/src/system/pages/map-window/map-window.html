@@ -1009,49 +1009,7 @@
     <span class="online-center-tile-url" [attr.title]="onlineCenterTileUrl()" aria-label="URL of the online map tile at the map center" style="display:inline-block;max-width:min(52vw,680px);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:middle;font:10px/1.4 ui-monospace,monospace;opacity:.82;user-select:text">{{ onlineCenterTileUrl() || 'Tile URL unavailable' }}</span>
   }
   </div>
-  <details class="zoom-settings-section app-disclosure">
-    <summary><span>Zoom</span></summary>
-    <div class="atlas-density-zoom-row">
-      <div class="range-setting slider-setting-box lumascope-surface-box atlas-density-setting zoom-slider-setting">
-        <div class="atlas-density-heading">
-          <label for="map-zoom-level">Zoom</label>
-          <span class="zoom-buttons">
-            <button type="button" class="zoom-step" (click)="adjustZoom(-1)" aria-label="Zoom out">−</button>
-            <button type="button" class="zoom-step" (click)="adjustZoom(1)" aria-label="Zoom in">+</button>
-          </span>
-        </div>
-        <ui-slider id="map-zoom-level" class="opacity-slider zoom-purpose-slider" [min]="1" [max]="20" [step]="1" [value]="zoomLevel()" (valueChange)="changeZoom($event)" aria-label="Map zoom" />
-        <span class="range-value percentage-value">{{ zoomLevel() }}</span>
-      </div>
-      <div class="range-setting slider-setting-box lumascope-surface-box atlas-density-setting" [class.setting-unavailable]="mapSource() !== 'osmand-atlas' && mapSource() !== 'osmand-atlas-large' && mapSource() !== 'mapsforge' && mapSource() !== 'mapsforge-large' && mapSource() !== 'garmin-img' && mapSource() !== 'garmin-img-large'">
-        <div class="atlas-density-heading">
-          <label for="map-display-density">Display density</label>
-          <button type="button" class="map-toolbar-button" (click)="resetDisplayDensity()" [disabled]="mapSource() !== 'osmand-atlas' && mapSource() !== 'osmand-atlas-large' && mapSource() !== 'mapsforge' && mapSource() !== 'mapsforge-large' && mapSource() !== 'garmin-img' && mapSource() !== 'garmin-img-large'" title="Reset to Windows display scaling">Windows</button>
-        </div>
-        <ui-slider id="map-display-density" class="opacity-slider" [min]="1" [max]="3" [step]="0.05"
-          [value]="displayDensityFactor()" [color]="themeService.sliderColor()"
-          (valueChange)="previewDisplayDensity($event)"
-          (valueCommit)="changeDisplayDensity($event)"
-          [isDisabled]="mapSource() !== 'osmand-atlas' && mapSource() !== 'osmand-atlas-large' && mapSource() !== 'mapsforge' && mapSource() !== 'mapsforge-large' && mapSource() !== 'garmin-img' && mapSource() !== 'garmin-img-large'"
-          aria-label="Map display density" />
-        <span class="range-value percentage-value">{{ displayDensityFactor() }}×</span>
-      </div>
-      @if (mapSource() === 'osmand-atlas' || mapSource() === 'osmand-atlas-large') {
-        <div class="range-setting slider-setting-box lumascope-surface-box atlas-density-setting">
-          <div class="atlas-density-heading">
-            <label for="map-detail-zoom">Detail zoom</label>
-            <button type="button" class="map-toolbar-button" (click)="resetAtlasDetailZoom()" [disabled]="atlasDetailZoom() === 0" title="Reset detail zoom">Reset</button>
-          </div>
-          <ui-slider id="map-detail-zoom" class="opacity-slider" [min]="-0.5" [max]="1" [step]="0.5"
-            [value]="atlasDetailZoom()" [color]="themeService.sliderColor()" title="Changes vector-map detail without changing map scale or symbol size"
-            (valueChange)="previewAtlasDetailZoom($event)"
-            (valueCommit)="changeAtlasDetailZoom($event)"
-            aria-label="OsmAnd Atlas detail zoom" />
-          <span class="range-value percentage-value">{{ atlasDetailZoomPercent() }}%</span>
-        </div>
-      }
-    </div>
-  </details>
+
   <details class="opacity-settings app-disclosure" [open]="opacitySectionOpen()" (toggle)="onLocationDetailsToggle($event)">
     <summary>
       <span>Visibility</span>
@@ -1333,6 +1291,44 @@
               <label class="visibility-toggle scale-visibility-toggle" [class.setting-unavailable]="!canShowMapBounds()" title="Map bounds are drawn only at zoom level 10 or lower (zoom ≤ 10). Zoom in beyond level 10 to hide them."><input type="checkbox" [checked]="mapBoundsVisible()" (change)="changeMapBoundsVisible($any($event.target).checked)" [disabled]="!canShowMapBounds()"> Show map bounds</label>
             </div>
             <div class="view-visibility-controls slider-settings-grid">
+              <div class="range-setting slider-setting-box lumascope-surface-box atlas-density-setting zoom-slider-setting">
+                <div class="atlas-density-heading">
+                  <label for="map-zoom-level">Zoom</label>
+                  <span class="zoom-buttons">
+                    <button type="button" class="zoom-step" (click)="adjustZoom(-1)" aria-label="Zoom out">−</button>
+                    <button type="button" class="zoom-step" (click)="adjustZoom(1)" aria-label="Zoom in">+</button>
+                  </span>
+                </div>
+                <ui-slider id="map-zoom-level" class="opacity-slider zoom-purpose-slider" [min]="1" [max]="20" [step]="1" [value]="zoomLevel()" (valueChange)="changeZoom($event)" aria-label="Map zoom" />
+                <span class="range-value percentage-value">{{ zoomLevel() }}</span>
+              </div>
+              <div class="range-setting slider-setting-box lumascope-surface-box atlas-density-setting" [class.setting-unavailable]="mapSource() !== 'osmand-atlas' && mapSource() !== 'osmand-atlas-large' && mapSource() !== 'mapsforge' && mapSource() !== 'mapsforge-large' && mapSource() !== 'garmin-img' && mapSource() !== 'garmin-img-large'">
+                <div class="atlas-density-heading">
+                  <label for="map-display-density">Display density</label>
+                  <button type="button" class="map-toolbar-button" (click)="resetDisplayDensity()" [disabled]="mapSource() !== 'osmand-atlas' && mapSource() !== 'osmand-atlas-large' && mapSource() !== 'mapsforge' && mapSource() !== 'mapsforge-large' && mapSource() !== 'garmin-img' && mapSource() !== 'garmin-img-large'" title="Reset to Windows display scaling">Windows</button>
+                </div>
+                <ui-slider id="map-display-density" class="opacity-slider" [min]="1" [max]="3" [step]="0.05"
+                  [value]="displayDensityFactor()" [color]="themeService.sliderColor()"
+                  (valueChange)="previewDisplayDensity($event)"
+                  (valueCommit)="changeDisplayDensity($event)"
+                  [isDisabled]="mapSource() !== 'osmand-atlas' && mapSource() !== 'osmand-atlas-large' && mapSource() !== 'mapsforge' && mapSource() !== 'mapsforge-large' && mapSource() !== 'garmin-img' && mapSource() !== 'garmin-img-large'"
+                  aria-label="Map display density" />
+                <span class="range-value percentage-value">{{ displayDensityFactor() }}×</span>
+              </div>
+              @if (mapSource() === 'osmand-atlas' || mapSource() === 'osmand-atlas-large') {
+                <div class="range-setting slider-setting-box lumascope-surface-box atlas-density-setting">
+                  <div class="atlas-density-heading">
+                    <label for="map-detail-zoom">Detail zoom</label>
+                    <button type="button" class="map-toolbar-button" (click)="resetAtlasDetailZoom()" [disabled]="atlasDetailZoom() === 0" title="Reset detail zoom">Reset</button>
+                  </div>
+                  <ui-slider id="map-detail-zoom" class="opacity-slider" [min]="-0.5" [max]="1" [step]="0.5"
+                    [value]="atlasDetailZoom()" [color]="themeService.sliderColor()" title="Changes vector-map detail without changing map scale or symbol size"
+                    (valueChange)="previewAtlasDetailZoom($event)"
+                    (valueCommit)="changeAtlasDetailZoom($event)"
+                    aria-label="OsmAnd Atlas detail zoom" />
+                  <span class="range-value percentage-value">{{ atlasDetailZoomPercent() }}%</span>
+                </div>
+              }
               <div class="range-setting slider-setting-box lumascope-surface-box">
                 <label for="photo-preview-size">Image marker preview size</label>
                 <ui-slider id="photo-preview-size" class="opacity-slider" [min]="60" [max]="240" [step]="10"
