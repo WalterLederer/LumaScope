@@ -1926,7 +1926,7 @@ export class MapWindow implements OnInit, OnDestroy {
     }
     if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
       const target = event.target;
-      if (target instanceof HTMLElement && target.closest('input, select, textarea, button, [contenteditable="true"], [role="dialog"]')) return;
+      if (target instanceof HTMLElement && target.closest('input, select, textarea, [contenteditable="true"], [role="dialog"], [role="menu"]')) return;
       const panel = document.querySelector<HTMLElement>('.settings-tab-panel:not([hidden])');
       const selectedRow = panel?.querySelector<HTMLElement>('.routing-point-row.selected, tbody tr.selected');
       if (selectedRow) {
