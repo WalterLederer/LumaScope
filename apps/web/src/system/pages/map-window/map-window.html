@@ -1333,36 +1333,51 @@
 <div class="settings-tab-panel" data-settings-tab="offlineMaps" role="tabpanel" [hidden]="activeSettingsTab() !== 'offlineMaps'">
 <div class="settings-tab-content offline-maps-tab-content" [class.resource-section-warning]="offlineMapHasUnselectedFiles() && offlineMapTabErrorCount() === 0">
     <button type="button" class="routing-help-button offline-tab-help" (click)="openResourcePackageHelp()" title="Open resource package documentation" aria-label="Open resource package documentation"><span aria-hidden="true">?</span></button>
-    <div class="mbtiles-selection offline-map-toolbar resource-package-scan-toolbar">
-      <button type="button" class="offline-map-add-button resource-package-open-button" (click)="scanResourcePackage()" [disabled]="resourcePackageScanBusy() || offlineFilesCheckBusy()">{{ resourcePackageScanBusy() ? 'Opening package…' : 'Open resource package…' }}</button>
-      <button type="button" class="offline-map-add-button" (click)="removeImportablePoiData()" [disabled]="resourcePackageScanBusy() || offlineFilesCheckBusy()">Remove POIs</button>
-      <span class="offline-map-status" role="status">{{ resourcePackageScanStatus() || 'Open the extracted resource package to discover offline maps and resources.' }}</span>
-      
-    </div>
-    @if (geoNamesImportProgress(); as progress) {
-      <div class="geonames-import-progress lumascope-surface-box" role="status" aria-live="polite">
-        <div class="geonames-import-progress-heading">
-          <span>{{ progress.phase === 'reading' ? 'Importing GeoNames POIs' : progress.phase === 'finalizing' ? 'Finalizing GeoNames database' : progress.phase === 'complete' ? 'GeoNames POI import complete' : 'GeoNames POI import failed' }}</span>
-          <span>{{ progress.percent }}% · {{ progress.importedPois.toLocaleString() }} POIs</span>
-        </div>
-        <progress [value]="progress.percent" max="100" aria-label="GeoNames POI import progress"></progress>
-        @if (progress.phase === 'reading') {
-          <span class="offline-map-status">{{ (progress.processedBytes / 1048576).toFixed(1) }} / {{ (progress.totalBytes / 1048576).toFixed(1) }} MB read</span>
-        }
+    <details class="map-cache-section offline-map-import-section app-disclosure">
+      <summary class="map-cache-heading">Import</summary>
+      <div class="mbtiles-selection offline-map-toolbar resource-package-scan-toolbar">
+        <button type="button" class="offline-map-add-button resource-package-open-button" (click)="scanResourcePackage()" [disabled]="resourcePackageScanBusy() || offlineFilesCheckBusy()">{{ resourcePackageScanBusy() ? 'Opening package…' : 'Open resource package…' }}</button>
+        <button type="button" class="offline-map-add-button" (click)="removeImportablePoiData()" [disabled]="resourcePackageScanBusy() || offlineFilesCheckBusy()">Remove POIs</button>
+        <span class="offline-map-status" role="status">{{ resourcePackageScanStatus() || 'Open the extracted resource package to discover offline maps and resources.' }}</span>
       </div>
-    }
-    @if (pocketNavigationImportProgress(); as progress) {
-      <div class="geonames-import-progress lumascope-surface-box" role="status" aria-live="polite">
-        <div class="geonames-import-progress-heading">
-          <span>{{ progress.phase === 'complete' ? 'Pocketnavigation import complete' : 'Importing Pocketnavigation' }}</span>
-          <span>{{ progress.processedFiles.toLocaleString() }} / {{ progress.totalFiles.toLocaleString() }} CSV · {{ progress.percent }}% · {{ progress.importedPois.toLocaleString() }} POIs</span>
+      @if (geoNamesImportProgress(); as progress) {
+        <div class="geonames-import-progress lumascope-surface-box" role="status" aria-live="polite">
+          <div class="geonames-import-progress-heading">
+            <span>{{ progress.phase === 'reading' ? 'Importing GeoNames POIs' : progress.phase === 'finalizing' ? 'Finalizing GeoNames database' : progress.phase === 'complete' ? 'GeoNames POI import complete' : 'GeoNames POI import failed' }}</span>
+            <span>{{ progress.percent }}% · {{ progress.importedPois.toLocaleString() }} POIs</span>
+          </div>
+          <progress [value]="progress.percent" max="100" aria-label="GeoNames POI import progress"></progress>
+          @if (progress.phase === 'reading') {
+            <span class="offline-map-status">{{ (progress.processedBytes / 1048576).toFixed(1) }} / {{ (progress.totalBytes / 1048576).toFixed(1) }} MB read</span>
+          }
         </div>
-        <progress [value]="progress.percent" max="100" aria-label="Pocketnavigation import progress"></progress>
-        @if (progress.currentFile) {
-          <span class="offline-map-status">{{ progress.currentFile }}</span>
-        }
+      }
+      @if (pocketNavigationImportProgress(); as progress) {
+        <div class="geonames-import-progress lumascope-surface-box" role="status" aria-live="polite">
+          <div class="geonames-import-progress-heading">
+            <span>{{ progress.phase === 'complete' ? 'Pocketnavigation import complete' : 'Importing Pocketnavigation' }}</span>
+            <span>{{ progress.processedFiles.toLocaleString() }} / {{ progress.totalFiles.toLocaleString() }} CSV · {{ progress.percent }}% · {{ progress.importedPois.toLocaleString() }} POIs</span>
+          </div>
+          <progress [value]="progress.percent" max="100" aria-label="Pocketnavigation import progress"></progress>
+          @if (progress.currentFile) {
+            <span class="offline-map-status">{{ progress.currentFile }}</span>
+          }
+        </div>
+      }
+      @if (resourcePackageScanError()) {
+        <details class="map-cache-section offline-map-filter-section app-disclosure">
+          <summary class="map-cache-heading">Scan details / warnings</summary>
+          <pre class="offline-map-import-errors">{{ resourcePackageScanError() }}</pre>
+        </details>
+      }
+      <div class="mbtiles-selection offline-map-toolbar">
+        <label class="offline-map-preset-control">Preset:
+          <select [value]="offlineMapPreset()" (change)="changeOfflineMapPreset($any($event.target).value)">
+            @for (preset of mapPresetOptions(); track preset.id) { <option [value]="preset.id">{{ preset.name }}</option> }
+          </select>
+        </label>
       </div>
-    }
+    </details>
     @if (resourcePackageScanFound()) {
       <div class="resource-package-scan-results" aria-live="polite">
         <table class="resource-package-scan-table">
@@ -1386,25 +1401,13 @@
         </table>
       </div>
     }
-    @if (resourcePackageScanError()) {
-      <details class="map-cache-section offline-map-filter-section app-disclosure">
-        <summary class="map-cache-heading">Scan details / warnings</summary>
-        <pre class="offline-map-import-errors">{{ resourcePackageScanError() }}</pre>
-      </details>
-    }
-
-  <div class="mbtiles-selection offline-map-toolbar">
-    <label class="offline-map-preset-control">Preset:
-      <select [value]="offlineMapPreset()" (change)="changeOfflineMapPreset($any($event.target).value)">
-        @for (preset of mapPresetOptions(); track preset.id) { <option [value]="preset.id">{{ preset.name }}</option> }
-      </select>
-    </label>
-    <label class="offline-map-list-filter">Filter:
-       <select [value]="offlineMapListFilter()" (change)="changeOfflineMapListFilter($any($event.target).value)">
-         <option value="all">All</option><option value="mbtiles" class="mbtiles-filter-option">{{ offlineMapTypeLabels.mbtiles }}</option><option value="obf" class="obf-filter-option">{{ offlineMapTypeLabels.obf }}</option><option value="map" class="mapsforge-filter-option">{{ offlineMapTypeLabels.mapsforge }}</option><option value="garminImg">{{ offlineMapTypeLabels.garminImg }}</option><option value="hillshade" class="hillshade-filter-option">{{ offlineMapTypeLabels.hillshade }}</option><option value="valhalla" class="resource-valhalla-filter-option">Valhalla (offline routing)</option><option value="osmandResources" class="resource-osmand-filter-option">OsmAnd resources</option><option value="mapsforgeTheme" class="resource-mapsforge-filter-option">Mapsforge XML theme</option><option value="poi">POI sources</option><option value="inUse">InUse</option><option value="active">Active</option><option value="inactive">Inactive</option><option value="missing">Missing</option><option value="updates">Updates</option><option value="current">Current (no update needed)</option><option value="noMatch">No matching download</option>
-       </select>
-     </label>
-  </div>
+    <div class="mbtiles-selection offline-map-toolbar">
+      <label class="offline-map-list-filter">Filter:
+        <select [value]="offlineMapListFilter()" (change)="changeOfflineMapListFilter($any($event.target).value)">
+          <option value="all">All</option><option value="mbtiles" class="mbtiles-filter-option">{{ offlineMapTypeLabels.mbtiles }}</option><option value="obf" class="obf-filter-option">{{ offlineMapTypeLabels.obf }}</option><option value="map" class="mapsforge-filter-option">{{ offlineMapTypeLabels.mapsforge }}</option><option value="garminImg">{{ offlineMapTypeLabels.garminImg }}</option><option value="hillshade" class="hillshade-filter-option">{{ offlineMapTypeLabels.hillshade }}</option><option value="valhalla" class="resource-valhalla-filter-option">Valhalla (offline routing)</option><option value="osmandResources" class="resource-osmand-filter-option">OsmAnd resources</option><option value="mapsforgeTheme" class="resource-mapsforge-filter-option">Mapsforge XML theme</option><option value="poi">POI sources</option><option value="inUse">InUse</option><option value="active">Active</option><option value="inactive">Inactive</option><option value="missing">Missing</option><option value="updates">Updates</option><option value="current">Current (no update needed)</option><option value="noMatch">No matching download</option>
+        </select>
+      </label>
+    </div>
 </div>
 </div>
 <div class="settings-tab-panel" data-settings-tab="cache" role="tabpanel" [hidden]="activeSettingsTab() !== 'cache'">
