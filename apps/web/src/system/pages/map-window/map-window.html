@@ -1370,7 +1370,7 @@
                 <td><select [value]="source.fileType" (change)="updateDownloadSource(i, { fileType: $any($event.target).value })" aria-label="Download source filetype"><option value="obf">OBF</option><option value="mbtiles">MBTiles</option><option value="mapsforge">MapsForge</option><option value="android">Android</option><option value="others">Others</option></select></td>
                 <td class="mbtiles-enabled-column"><input type="checkbox" [checked]="source.useForUpdates" (change)="updateDownloadSource(i, { useForUpdates: $any($event.target).checked })" aria-label="Use for updates"></td>
                 
-              <td class="offline-row-actions download-source-row-actions" [hidden]="selectedOfflineRowKey() !== 'download-source:' + i"><button type="button" class="file-row-menu-trigger offline-row-menu-trigger" (click)="toggleOfflineRowActionMenu('download-source:' + i, $event); $event.stopPropagation()" [attr.aria-expanded]="offlineRowActionMenuOpen() === 'download-source:' + i" [attr.aria-label]="'Actions for download source ' + (i + 1)" title="Download source actions">☰</button></td></tr>
+              <td class="offline-row-actions download-source-row-actions" [hidden]="offlineActionsColumnPosition() !== 'right'"><button type="button" class="file-row-menu-trigger offline-row-menu-trigger" [hidden]="selectedOfflineRowKey() !== 'download-source:' + i" (click)="toggleOfflineRowActionMenu('download-source:' + i, $event); $event.stopPropagation()" [attr.aria-expanded]="offlineRowActionMenuOpen() === 'download-source:' + i" [attr.aria-label]="'Actions for download source ' + (i + 1)" title="Download source actions">☰</button></td></tr>
             }
           </tbody>
         </table>
@@ -1400,7 +1400,7 @@
                   <td class="mbtiles-map-number">{{ file.dateMs === null ? '—' : formatOfflineMapDate(file.dateMs) }}</td>
                   <td>{{ file.source }}</td>
                   
-                <td class="offline-row-actions offline-catalogue-row-actions" [hidden]="selectedOfflineRowKey() !== 'catalogue:' + file.url"><button type="button" class="file-row-menu-trigger offline-row-menu-trigger" (click)="toggleOfflineRowActionMenu('catalogue:' + file.url, $event); $event.stopPropagation()" [attr.aria-expanded]="offlineRowActionMenuOpen() === 'catalogue:' + file.url" [attr.aria-label]="'Actions for ' + file.fileName" title="Update file actions">☰</button></td></tr>
+                <td class="offline-row-actions offline-catalogue-row-actions" [hidden]="offlineActionsColumnPosition() !== 'right'"><button type="button" class="file-row-menu-trigger offline-row-menu-trigger" [hidden]="selectedOfflineRowKey() !== 'catalogue:' + file.url" (click)="toggleOfflineRowActionMenu('catalogue:' + file.url, $event); $event.stopPropagation()" [attr.aria-expanded]="offlineRowActionMenuOpen() === 'catalogue:' + file.url" [attr.aria-label]="'Actions for ' + file.fileName" title="Update file actions">☰</button></td></tr>
               }
             </tbody>
           </table>
