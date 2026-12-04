@@ -1450,8 +1450,8 @@ export class OfflineMapRenderer {
   private readonly textLabels = new Map<string, { element: HTMLSpanElement; coordinates: [number, number] }>();
   private textLabelOpacity = 1;
   private photoMarkers: OfflinePhotoMarker[] = [];
-  private geoNamesPoiLoader: ((bounds: [number, number, number, number], limit: number) => Promise<Array<{ sourceId: string; id: number; name: string; asciiName: string; latitude: number; longitude: number; featureClass: string; featureCode: string; countryCode: string; admin1Code: string; admin2Code: string; population: number; elevation: number; timezone: string; modificationDate: string; categoryId?: string }>>) | null = null;
-  private customGeoNamesPois: Array<{ sourceId: string; id: number; name: string; asciiName: string; latitude: number; longitude: number; featureClass: string; featureCode: string; countryCode: string; admin1Code: string; admin2Code: string; population: number; elevation: number; timezone: string; modificationDate: string; categoryId?: string }> = [];
+  private geoNamesPoiLoader: ((bounds: [number, number, number, number], limit: number) => Promise<Array<{ sourceId: string; id: number; name: string; asciiName: string; latitude: number; longitude: number; featureClass: string; featureCode: string; countryCode: string; admin1Code: string; admin2Code: string; population: number; elevation: number; timezone: string; modificationDate: string; categoryId?: string; categoryName?: string }>>) | null = null;
+  private customGeoNamesPois: Array<{ sourceId: string; id: number; name: string; asciiName: string; latitude: number; longitude: number; featureClass: string; featureCode: string; countryCode: string; admin1Code: string; admin2Code: string; population: number; elevation: number; timezone: string; modificationDate: string; categoryId?: string; categoryName?: string }> = [];
   private geoNamesPoiOpacity = 1;
   private geoNamesPoiRequestId = 0;
   private geoNamesPoiPreviewElement: HTMLDivElement | null = null;
@@ -2629,8 +2629,14 @@ export class OfflineMapRenderer {
         detail: { featureCode: poiKey, name: String(properties['name'] ?? ''), currentIconFileName, customIconFileName, defaultIconFileName, customCircleColor }
       }));
     });
-    preview.appendChild(iconButton);
-    const details: Array<[string, string]> = [
+    if (properties['sourceId'] !== 'pocketnavigation') preview.appendChild(iconButton);
+    const isPocketNavigation = properties['sourceId'] === 'pocketnavigation';
+    const details: Array<[string, string]> = isPocketNavigation ? [
+      ['Source', 'Pocketnavigation'],
+      ['Category', String(properties['categoryName'] || properties['featureCode'] || '—')],
+      ['Category icon', customIconFileName || '—'],
+      ['Coordinates', coordinates[1].toFixed(5) + ', ' + coordinates[0].toFixed(5)]
+    ] : [
       ['Source', String(properties['sourceId'] ?? 'Unknown') === 'geonames' ? 'GeoNames' : String(properties['sourceId'] ?? 'Unknown')],
       ['Feature class', String(properties['featureClass'] || '—')],
       ['Feature code', String(properties['featureCode'] || '—')],
@@ -2971,7 +2977,7 @@ export class OfflineMapRenderer {
   }
 
   setGeoNamesPoiLoader(
-    loader: ((bounds: [number, number, number, number], limit: number) => Promise<Array<{ sourceId: string; id: number; name: string; asciiName: string; latitude: number; longitude: number; featureClass: string; featureCode: string; countryCode: string; admin1Code: string; admin2Code: string; population: number; elevation: number; timezone: string; modificationDate: string; categoryId?: string }>>) | null,
+    loader: ((bounds: [number, number, number, number], limit: number) => Promise<Array<{ sourceId: string; id: number; name: string; asciiName: string; latitude: number; longitude: number; featureClass: string; featureCode: string; countryCode: string; admin1Code: string; admin2Code: string; population: number; elevation: number; timezone: string; modificationDate: string; categoryId?: string; categoryName?: string }>>) | null,
     opacity: number
   ): void {
     this.geoNamesPoiLoader = loader;
@@ -3200,7 +3206,7 @@ export class OfflineMapRenderer {
           },
           properties: {
             sourceId: poi.sourceId, id: poi.id, name: poi.name, asciiName: poi.asciiName,
-            featureClass: poi.featureClass, featureCode: poi.featureCode, countryCode: poi.countryCode,
+            featureClass: poi.featureClass, featureCode: poi.featureCode, categoryName: poi.categoryName, countryCode: poi.countryCode,
             admin1Code: poi.admin1Code, admin2Code: poi.admin2Code, population: poi.population,
             elevation: poi.elevation, timezone: poi.timezone, modificationDate: poi.modificationDate,
             originalLongitude: poi.longitude, originalLatitude: poi.latitude,
