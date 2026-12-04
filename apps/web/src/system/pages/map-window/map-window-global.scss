@@ -1822,3 +1822,33 @@ app-map-window .location-reverse-geocoding .fix-location-position-table tr.fix-l
 .map-window .routing-point-row .file-row-menu-trigger[hidden] {
   display: none !important;
 }
+
+
+.geonames-poi-feature-description {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 9px 12px;
+  border: 1px solid var(--map-window-border, rgba(128, 128, 128, .28));
+  border-radius: 6px;
+  background: var(--map-window-panel, rgba(128, 128, 128, .08));
+  color: var(--map-window-text, inherit);
+}
+.geonames-poi-feature-description-heading {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.geonames-poi-feature-description-heading strong {
+  font-variant-numeric: tabular-nums;
+  letter-spacing: .02em;
+}
+.geonames-poi-feature-description p {
+  margin: 0;
+  line-height: 1.4;
+  opacity: .86;
+}
+.geonames-poi-feature-description-error {
+  color: var(--color-error, #c44);
+}
