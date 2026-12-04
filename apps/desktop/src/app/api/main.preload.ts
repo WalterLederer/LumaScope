@@ -304,6 +304,7 @@ const api: Desktop = {
     removeCustomGeoNamesPoi: (id: number) => ipcRenderer.invoke('OfflineMap.removeCustomGeoNamesPoi', id) as Promise<void>,
     getGeoNamesPois: (bounds: [number, number, number, number], limit?: number) => ipcRenderer.invoke('OfflineMap.getGeoNamesPois', bounds, limit),
     setGeoNamesPoiSourceEnabled: (sourceId: string, enabled: boolean) => ipcRenderer.invoke('OfflineMap.setGeoNamesPoiSourceEnabled', sourceId, enabled),
+    excludePoi: (input: { sourceId: string; id: number; categoryId?: string; name: string; latitude: number; longitude: number }) => ipcRenderer.invoke('OfflineMap.excludePoi', input) as Promise<void>,
     getMaps: () => ipcRenderer.invoke('OfflineMap.getMaps'),
     checkFiles: () => ipcRenderer.invoke('OfflineMap.checkFiles'),
     checkForUpdates: () => ipcRenderer.invoke('OfflineMap.checkForUpdates'),
