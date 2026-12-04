@@ -26,6 +26,7 @@ type MarkerShape = 'double-circle' | 'hexagon' | 'circle' | 'square';
 type CurrentMarkerShape = 'pin' | 'circle' | 'square' | 'diamond';
 type BoundsMapKind = 'world' | 'europe';
 type MapSourceId = 'online' | 'offline' | 'osmand' | 'osmand-atlas' | 'osmand-atlas-large' | 'mapsforge' | 'mapsforge-large' | 'garmin-img' | 'garmin-img-large';
+type PoiSourceOpacities = { geonames: number; pocketnavigation: number; custom: number };
 interface BoundsMapView { x: number; y: number; width: number; height: number; }
 interface ObfBoundsPreview {
   name: string;
