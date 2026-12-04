@@ -2,6 +2,7 @@ import { createReadStream, existsSync, mkdirSync, renameSync, rmSync, statSync }
 import { join, resolve } from 'node:path';
 import { createInterface } from 'node:readline';
 import { DatabaseSync } from 'node:sqlite';
+import { preservePocketNavigationData } from './pocketnavigation-poi-database';
 
 export interface GeoNamesPoiImportProgress {
   phase: 'reading' | 'finalizing' | 'complete' | 'error';
@@ -166,6 +167,7 @@ export const prepareGeoNamesPoiDatabase = async (
       const inserted = insertCustom.run('custom', poi.id, poi.name, poi.asciiName, poi.latitude, poi.longitude, poi.featureCode, poi.featureClass, '', '', '', 0, 0, '', '');
       insertSpatial.run(Number(inserted.lastInsertRowid), poi.longitude, poi.longitude, poi.latitude, poi.latitude);
     }
+    preservePocketNavigationData(databasePath, db);
     let batch: Array<[string, number, string, string, number, number, string, string, string, string, number, number, string, string]> = [];
     const sourceStream = createReadStream(sourcePath);
     const input = createInterface({ input: sourceStream, crlfDelay: Infinity });
