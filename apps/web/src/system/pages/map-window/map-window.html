@@ -18,6 +18,7 @@
   <button type="button" role="tab" class="settings-tab" [class.active]="activeSettingsTab() === 'fix'" [attr.aria-selected]="activeSettingsTab() === 'fix'" (click)="selectSettingsTab('fix')">Fix</button>
   <button type="button" role="tab" class="settings-tab" [class.active]="activeSettingsTab() === 'track'" [attr.aria-selected]="activeSettingsTab() === 'track'" (click)="selectSettingsTab('track')">Track</button>
   <button type="button" role="tab" class="settings-tab" [class.active]="activeSettingsTab() === 'routing'" [attr.aria-selected]="activeSettingsTab() === 'routing'" (click)="selectSettingsTab('routing')">Routing</button>
+  <button type="button" role="tab" class="settings-tab" [class.active]="activeSettingsTab() === 'poi'" [attr.aria-selected]="activeSettingsTab() === 'poi'" (click)="selectSettingsTab('poi')">POI</button>
   <button type="button" role="tab" class="settings-tab" [class.active]="activeSettingsTab() === 'timeSlider'" [attr.aria-selected]="activeSettingsTab() === 'timeSlider'" (click)="selectSettingsTab('timeSlider')">Time Slider</button>
   <button type="button" role="tab" class="settings-tab" [class.active]="activeSettingsTab() === 'marker'" [attr.aria-selected]="activeSettingsTab() === 'marker'" (click)="selectSettingsTab('marker')">Images</button>
   <button type="button" role="tab" class="settings-tab" [class.active]="activeSettingsTab() === 'view'" [attr.aria-selected]="activeSettingsTab() === 'view'" (click)="selectSettingsTab('view')">View</button>
@@ -664,6 +665,51 @@
         <button type="button" class="offline-map-add-button routing-gpx-read-button" (click)="readRoutingWaypointsFromGpx()" [disabled]="routeBusy() || routeConfigBusy()" title="Reads saved points, names and active states from the most recently loaded GPX containing LumaScope routing metadata. Replaces the current list.">Read routing waypoints from GPX</button>
       </div>
     </details>
+  </div>
+</div>
+<div class="settings-tab-panel" data-settings-tab="poi" role="tabpanel" [hidden]="activeSettingsTab() !== 'poi'">
+  <div class="settings-tab-content custom-poi-tab">
+    <div class="custom-poi-toolbar">
+      <span class="offline-map-status">User-defined POIs · right-click the map to add a POI</span>
+      <span class="table-header-row-count lumascope-table-row-number" [attr.aria-label]="customMapPois().length + ' custom POIs'">{{ customMapPois().length }}</span>
+    </div>
+    @if (customMapPois().length > 0) {
+      <div class="custom-poi-list" role="table" aria-label="User-defined POIs">
+        <div class="custom-poi-column-header lumascope-table-column-header" role="row">
+          <span class="lumascope-table-column-header-cell">No.</span>
+          <span class="lumascope-table-column-header-cell">Name</span>
+          <span class="lumascope-table-column-header-cell">GeoNames feature code</span>
+          <span class="lumascope-table-column-header-cell">Coordinates</span>
+          <span class="lumascope-table-column-header-cell"></span>
+        </div>
+        @for (poi of customMapPois(); track poi.id; let i = $index) {
+          <div class="custom-poi-row" role="row" [class.selected]="selectedCustomPoiId() === poi.id" (click)="selectCustomPoi(poi.id)">
+            <span class="custom-poi-index lumascope-table-row-number">{{ i + 1 }}</span>
+            <span class="custom-poi-name"><strong>{{ poi.name }}</strong></span>
+            <span class="custom-poi-feature-code"><strong>{{ poi.featureName }}</strong><small>{{ poi.featureClass }}.{{ poi.featureCode }}</small></span>
+            <span class="custom-poi-coordinates">{{ formatGpsCoordinates(poi.latitude, poi.longitude) }}</span>
+            <span class="custom-poi-row-actions">
+              @if (selectedCustomPoiId() === poi.id) {
+                <button type="button" class="file-row-menu-trigger" (click)="toggleCustomPoiActionMenu(poi.id, $event)"
+                        [attr.aria-expanded]="customPoiActionMenuOpen() === poi.id" aria-haspopup="menu"
+                        [attr.aria-label]="'Actions for ' + poi.name" title="POI actions">☰</button>
+              }
+            </span>
+          </div>
+        }
+      </div>
+      @if (customPoiActionMenuOpen() !== null) {
+        @let poiId = customPoiActionMenuOpen()!;
+        <div class="gpx-row-action-menu gpx-row-action-menu-floating custom-poi-action-menu" role="menu"
+             [style.top.px]="customPoiActionMenuPosition().top" [style.left.px]="customPoiActionMenuPosition().left"
+             (click)="$event.stopPropagation()">
+          <button type="button" role="menuitem" (click)="runCustomPoiAction(poiId, 'settings')"><span aria-hidden="true">⚙</span> POI Settings</button>
+          <button type="button" role="menuitem" (click)="runCustomPoiAction(poiId, 'remove')"><span aria-hidden="true">×</span> Remove POI</button>
+        </div>
+      }
+    } @else {
+      <div class="routing-empty-message">No user-defined POIs. Right-click the map while the POI tab is active to add one.</div>
+    }
   </div>
 </div>
 <div class="settings-tab-panel" data-settings-tab="timeSlider" role="tabpanel" [hidden]="activeSettingsTab() !== 'timeSlider'">
@@ -1845,6 +1891,38 @@
         <div class="overlay-resize-handle resize-se" (pointerdown)="startOverlayResize($event, 'se')"></div>
         <div class="overlay-resize-handle resize-sw" (pointerdown)="startOverlayResize($event, 'sw')"></div>
         <div class="overlay-resize-handle resize-nw" (pointerdown)="startOverlayResize($event, 'nw')"></div>
+      }
+      @if (customPoiDialogOpen()) {
+        <div class="geonames-poi-icon-dialog-backdrop" (click)="customPoiDialogOpen.set(false)">
+          <section class="geonames-poi-icon-dialog custom-poi-create-dialog" role="dialog" aria-modal="true" aria-labelledby="custom-poi-dialog-title" (click)="$event.stopPropagation()">
+            <header class="geonames-poi-icon-dialog-header">
+              <div>
+                <h2 id="custom-poi-dialog-title">Add POI</h2>
+                <div class="geonames-poi-icon-dialog-subtitle">{{ formatGpsCoordinates(customPoiDialogLatitude(), customPoiDialogLongitude()) }}</div>
+              </div>
+              <button type="button" class="geonames-poi-icon-dialog-close" (click)="customPoiDialogOpen.set(false)" aria-label="Close">×</button>
+            </header>
+            <form class="custom-poi-create-form" (submit)="$event.preventDefault(); saveCustomPoi()">
+              <label for="custom-poi-name">Name</label>
+              <input id="custom-poi-name" type="text" [value]="customPoiName()" (input)="customPoiName.set($any($event.target).value)" maxlength="160" required autofocus placeholder="POI name">
+              <label for="custom-poi-feature-code">GeoNames feature code</label>
+              <select id="custom-poi-feature-code" [value]="customPoiFeatureCode()" (change)="customPoiFeatureCode.set($any($event.target).value)" required [disabled]="customPoiFeatureCodesLoading() || customPoiFeatureCodes().length === 0">
+                <option value="">Select a feature code…</option>
+                @for (code of customPoiFeatureCodes(); track code.fullCode) {
+                  <option [value]="code.fullCode">{{ code.featureName }} · {{ code.fullCode }}</option>
+                }
+              </select>
+              @if (customPoiFeatureCodesLoading()) { <span class="offline-map-status">Loading GeoNames feature codes…</span> }
+              @if (customPoiFeatureCodesError()) { <span class="offline-map-import-error" role="alert">{{ customPoiFeatureCodesError() }}</span> }
+              <div class="custom-poi-create-coordinates">Latitude {{ customPoiDialogLatitude().toFixed(6) }} · Longitude {{ customPoiDialogLongitude().toFixed(6) }}</div>
+              <footer class="geonames-poi-icon-dialog-footer">
+                <span class="geonames-poi-icon-dialog-spacer"></span>
+                <button type="button" (click)="customPoiDialogOpen.set(false)">Cancel</button>
+                <button type="submit" class="primary" [disabled]="!customPoiName().trim() || !customPoiFeatureCode() || customPoiFeatureCodesLoading()">Add POI</button>
+              </footer>
+            </form>
+          </section>
+        </div>
       }
       @if (poiIconPickerOpen()) {
         <div class="geonames-poi-icon-dialog-backdrop" (click)="closeGeoNamesPoiIconPicker()">
