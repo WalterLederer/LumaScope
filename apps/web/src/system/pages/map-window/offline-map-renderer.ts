@@ -3059,7 +3059,7 @@ export class OfflineMapRenderer {
         'icon-image': ['case', ['has', 'customIconImageId'], ['get', 'customIconImageId'], defaultIconExpression] as unknown as ExpressionSpecification,
         // Icons sit inside the POI circle; don't scale them independently
         // with zoom or let their raster density change their visible size.
-        'icon-size': 0.42,
+        'icon-size': 0.72,
         'icon-allow-overlap': true,
         'icon-ignore-placement': true
       },
