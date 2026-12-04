@@ -410,7 +410,7 @@
           <tbody class="gpx-database-file-list">
             @for (track of gpxDatabaseVisibleTracks(); track track.path) {
               <tr class="gpx-file-row gpx-database-file-row" [class.selected]="selectedGpxTrackPath() === track.path" (click)="selectGpxTrack(track.path)" [class.gpx-hovered]="gpxHoveredTrackPath() === track.path" [class.gpx-missing]="track.missing || track.readError" [class.gpx-color-menu-open]="gpxTrackColorMenuOpen() === track.path"><td class="gpx-row-actions" [hidden]="gpxActionsColumnPosition() !== 'left'">
-                  <button type="button" class="gpx-track-menu-icon" [hidden]="selectedGpxTrackPath() !== track.path" (click)="toggleGpxRowActionMenu(track, $event); $event.stopPropagation()" [attr.aria-expanded]="gpxRowActionTrack()?.path === track.path" [attr.aria-label]="'Actions for ' + track.name" title="Track actions">☰</button>
+                  @if (selectedGpxTrackPath() === track.path) { <button type="button" class="gpx-track-menu-icon" (click)="toggleGpxRowActionMenu(track, $event); $event.stopPropagation()" [attr.aria-expanded]="gpxRowActionTrack()?.path === track.path" [attr.aria-label]="'Actions for ' + track.name" title="Track actions">☰</button> }
                 </td>
                 <td class="gpx-active-toggle" [title]="'Show ' + track.name"><input type="checkbox" [checked]="track.active !== false" (change)="changeGpxListTrack(track.path, { active: $any($event.target).checked })" [attr.aria-label]="'Show track ' + track.name"></td>
                 <td class="gpx-file-name" [title]="track.databasePath || track.path">{{ track.name }}</td>
@@ -420,9 +420,9 @@
                 <td class="gpx-time-range" [title]="gpxTrackTimeRange(track.path)">{{ track.missing || track.readError ? '—' : gpxTrackTimeRange(track.path) }}</td>
                 <td>{{ track.missing || track.readError ? '—' : formatGpxFileSize(track.sizeBytes) }}</td>
                 <td class="gpx-file-name" [title]="gpxTrackDirectoryPath(track)">{{ gpxTrackDirectoryPath(track) }}</td>
-                <td class="gpx-track-preview-cell"><button type="button" class="gpx-track-edit-button" [hidden]="selectedGpxTrackPath() !== track.path" (click)="openGpxTrackSettings(track)" title="Track Settings" aria-label="Track Settings">✎</button><app-gpx-track-preview [track]="track" variant="list" /></td>
+                <td class="gpx-track-preview-cell">@if (selectedGpxTrackPath() === track.path) { <button type="button" class="gpx-track-edit-button" (click)="openGpxTrackSettings(track)" title="Track Settings" aria-label="Track Settings">✎</button> }<app-gpx-track-preview [track]="track" variant="list" /></td>
                 <td class="gpx-row-actions" [hidden]="gpxActionsColumnPosition() !== 'right'">
-                  <button type="button" class="gpx-track-menu-icon" [hidden]="selectedGpxTrackPath() !== track.path" (click)="toggleGpxRowActionMenu(track, $event); $event.stopPropagation()" [attr.aria-expanded]="gpxRowActionTrack()?.path === track.path" [attr.aria-label]="'Actions for ' + track.name" title="Track actions">☰</button>
+                  @if (selectedGpxTrackPath() === track.path) { <button type="button" class="gpx-track-menu-icon" (click)="toggleGpxRowActionMenu(track, $event); $event.stopPropagation()" [attr.aria-expanded]="gpxRowActionTrack()?.path === track.path" [attr.aria-label]="'Actions for ' + track.name" title="Track actions">☰</button> }
                 </td>
               </tr>
             }
@@ -1870,13 +1870,19 @@
             }
             @if (poiIconPickerCurrent(); as currentIcon) {
               <div class="geonames-poi-icon-current">
-                <img [src]="currentIcon.dataUrl" [alt]="currentIcon.fileName">
+                <span class="geonames-poi-icon-preview" [style.background-color]="poiIconPickerColor()"><img [src]="currentIcon.dataUrl" [alt]="currentIcon.fileName"></span>
                 <span>{{ poiIconPickerCurrentIsCustom() ? 'Custom icon for all ' : 'Default icon for all ' }}<strong>{{ poiIconPickerPoi()?.featureName || poiIconPickerPoi()?.featureCode }} ({{ poiIconPickerPoi()?.featureCode }}) · {{ currentIcon.fileName }}</strong></span>
               </div>
             } @else if (poiIconPickerSelected()) {
-              <div class="geonames-poi-icon-current">Custom icon for all <strong>{{ poiIconPickerPoi()?.featureName || poiIconPickerPoi()?.featureCode }} ({{ poiIconPickerPoi()?.featureCode }}) · {{ poiIconPickerSelected() }}</strong></div>
+              <div class="geonames-poi-icon-current">
+                <span class="geonames-poi-icon-preview" [style.background-color]="poiIconPickerColor()"></span>
+                <span>Custom icon for all <strong>{{ poiIconPickerPoi()?.featureName || poiIconPickerPoi()?.featureCode }} ({{ poiIconPickerPoi()?.featureCode }}) · {{ poiIconPickerSelected() }}</strong></span>
+              </div>
             } @else {
-              <div class="geonames-poi-icon-current">Default icon for all POIs with feature code <strong>{{ poiIconPickerPoi()?.featureName || poiIconPickerPoi()?.featureCode }} ({{ poiIconPickerPoi()?.featureCode }})</strong>.</div>
+              <div class="geonames-poi-icon-current">
+                <span class="geonames-poi-icon-preview" [style.background-color]="poiIconPickerColor()"></span>
+                <span>Default icon for all POIs with feature code <strong>{{ poiIconPickerPoi()?.featureName || poiIconPickerPoi()?.featureCode }} ({{ poiIconPickerPoi()?.featureCode }})</strong>.</span>
+              </div>
             }
             <div class="geonames-poi-icon-color-row">
               <label for="geonames-poi-feature-color">Circle color for all {{ poiIconPickerPoi()?.featureName || poiIconPickerPoi()?.featureCode }} ({{ poiIconPickerPoi()?.featureCode }}) POIs</label>
@@ -1893,7 +1899,7 @@
             </div>
             <div class="geonames-poi-icon-results" aria-label="SVG icon files">
               @for (item of poiIconPickerItems(); track item.fileName) {
-                <label class="geonames-poi-icon-item" [class.selected]="poiIconPickerSelected() === item.fileName" [style.--poi-icon-selection-color]="poiIconPickerColor()">
+                <label class="geonames-poi-icon-item" [attr.data-file-name]="item.fileName" [class.selected]="poiIconPickerSelected() === item.fileName" [style.--poi-icon-selection-color]="poiIconPickerColor()">
                   <input type="radio" name="geonames-poi-svg-icon" [checked]="poiIconPickerSelected() === item.fileName" (change)="selectGeoNamesPoiIcon(item.fileName)" [attr.aria-label]="item.fileName">
                   <span class="geonames-poi-icon-thumb"><img [src]="item.dataUrl" [alt]="item.fileName" loading="lazy" decoding="async"></span>
                   <span class="geonames-poi-icon-filename" [title]="item.fileName">{{ item.fileName }}</span>
