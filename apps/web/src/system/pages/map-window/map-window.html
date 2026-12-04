@@ -614,7 +614,7 @@
       <div class="routing-empty-message">No route points. Right-click the map while the Routing tab is active to add locations.</div>
     }
     @if (routePointHeaderActionMenuOpen()) {
-      <div class="gpx-row-action-menu gpx-row-action-menu-floating routing-point-action-menu" role="menu"
+      <div class="gpx-row-action-menu gpx-row-action-menu-floating routing-point-action-menu routing-point-header-action-menu" role="menu"
            aria-label="Routing points list options"
            [style.top.px]="routePointHeaderActionMenuPosition().top" [style.left.px]="routePointHeaderActionMenuPosition().left"
            (click)="$event.stopPropagation()">
