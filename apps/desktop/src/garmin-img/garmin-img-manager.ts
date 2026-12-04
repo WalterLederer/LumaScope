@@ -33,6 +33,12 @@ interface GarminImgResponse {
     points_found?: number;
     skip_reason?: string;
   }>;
+  zoom_selections?: Array<{
+    name: string;
+    img_zoom: number;
+    selected_bits: number;
+    selected_level: number;
+  }>;
   png_base64?: string;
   opened?: boolean;
   map_paths?: string[];
@@ -71,7 +77,6 @@ class GarminImgWorkerClient {
       const startupStartedAt = performance.now();
       await this.ensureStarted();
       const startupMs = performance.now() - startupStartedAt;
-      console.info(label + ' started', { queueWaitMs: Math.round(queueWaitMs), startupMs: Math.round(startupMs) });
       const workerStartedAt = performance.now();
       try {
         const response = await this.sendRequest(command, values);
@@ -80,15 +85,37 @@ class GarminImgWorkerClient {
             name: map.name, path: map.path, bounds: map.bounds, hasOverviewLevels: map.has_overview_levels, zoomLevels: map.zoom_levels
           })), null, 2));
         }
-        if (command === 'render' && Array.isArray(response.map_render_diagnostics) && response.map_render_diagnostics.length) {
-          console.info('[Garmin IMG] Per-map render diagnostics:', response.map_render_diagnostics);
+        const workerResponseMs = Math.round(performance.now() - workerStartedAt);
+        const totalMs = Math.round(performance.now() - requestedAt);
+        if (command === 'render') {
+          const maps = (response.map_render_diagnostics ?? []).map(map => {
+            const name = map.name;
+            if (!map.drawn) {
+              const reason = map.skip_reason === 'outside_map_bounds' ? 'outside bounds'
+                : map.skip_reason === 'outside_zoom_range' ? 'outside zoom' : (map.skip_reason ?? 'skipped');
+              return name + ': ' + reason;
+            }
+            const features = [
+              (map.subdivisions_found ?? 0) + ' sub',
+              (map.lines_found ?? 0) + 'L',
+              (map.polygons_found ?? 0) + 'P',
+              (map.points_found ?? 0) + 'Pt'
+            ].join('/');
+            return name + ': ' + String(map.draw_ms ?? 0) + 'ms, ' + features;
+          });
+          const tre = (response.zoom_selections ?? []).map(item =>
+            item.name + ' L' + item.selected_level + '/B' + item.selected_bits
+          );
+          const summary = [
+            '[Garmin IMG] ' + label.replace('[Garmin IMG][timing] ', '') + ': ' +
+              totalMs + 'ms (' + workerResponseMs + 'ms worker, ' + response.status + ')',
+            maps.length ? 'maps[' + maps.join('; ') + ']' : '',
+            tre.length ? 'TRE[' + tre.join('; ') + ']' : ''
+          ].filter(Boolean).join(' | ');
+          console.info(summary);
+        } else {
+          console.info(label + ': ' + totalMs + 'ms (' + workerResponseMs + 'ms worker, ' + response.status + ')');
         }
-        if (command === 'render' && Array.isArray(response.zoom_selections) && response.zoom_selections.length) {
-          console.info('[Garmin IMG] World Map TRE selection:', response.zoom_selections);
-        }
-        console.info(label, { queueWaitMs: Math.round(queueWaitMs), startupMs: Math.round(startupMs),
-          workerResponseMs: Math.round(performance.now() - workerStartedAt),
-          totalMs: Math.round(performance.now() - requestedAt), status: response.status });
         return response;
       } catch (error) {
         console.warn(label, { queueWaitMs: Math.round(queueWaitMs), startupMs: Math.round(startupMs),
