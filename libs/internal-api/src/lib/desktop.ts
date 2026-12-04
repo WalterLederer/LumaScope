@@ -544,6 +544,7 @@ export interface DesktopOfflineMap {
  readonly removeCustomGeoNamesPoi:(id:number)=>Promise<void>;
  readonly getGeoNamesPois:(bounds:[number,number,number,number],limit?:number)=>Promise<GeoNamesPoi[]>;
  readonly setGeoNamesPoiSourceEnabled:(sourceId:string,enabled:boolean)=>Promise<void>;
+ readonly excludePoi:(input:{sourceId:string;id:number;categoryId?:string;name:string;latitude:number;longitude:number})=>Promise<void>;
  readonly getMaps:()=>Promise<OfflineMapStatus[]>;
  readonly checkFiles:()=>Promise<OfflineMapStatus[]>;
  readonly checkForUpdates:()=>Promise<OfflineMapUpdateCheckResult>;
