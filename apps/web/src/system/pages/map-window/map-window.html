@@ -579,8 +579,21 @@
     @if (activeRouteWaypointCount() > 50) { <span class="gpx-error">openrouteservice supports at most 50 active waypoints per request.</span> }
     @if (routeWaypoints().length > 0) {
     <div class="routing-points-list">
+      <div class="routing-points-header">
+        @if (routePointActionsColumnPosition() === 'left') {
+          <button type="button" class="file-row-menu-trigger" (click)="toggleRoutePointHeaderActionMenu($event)"
+                  [attr.aria-expanded]="routePointHeaderActionMenuOpen()" aria-haspopup="menu"
+                  aria-label="Routing points list options" title="Routing points list options">☰</button>
+        }
+        <strong>Route points · {{ routeWaypoints().length }}</strong>
+        @if (routePointActionsColumnPosition() === 'right') {
+          <button type="button" class="file-row-menu-trigger" (click)="toggleRoutePointHeaderActionMenu($event)"
+                  [attr.aria-expanded]="routePointHeaderActionMenuOpen()" aria-haspopup="menu"
+                  aria-label="Routing points list options" title="Routing points list options">☰</button>
+        }
+      </div>
       @for (point of routeWaypoints(); track $index; let i = $index) {
-        <div class="routing-point-row" [class.inactive]="point.active === false">
+        <div class="routing-point-row" [class.inactive]="point.active === false" [class.actions-left]="routePointActionsColumnPosition() === 'left'">
           <button type="button" class="routing-point-remove-button" (click)="removeRouteWaypoint(i)"
                   [disabled]="routeBusy()" [attr.aria-label]="'Remove route point ' + (i + 1)" title="Remove point">×</button>
           <input class="routing-point-active" type="checkbox" [checked]="point.active !== false"
@@ -599,6 +612,16 @@
     </div>
     } @else {
       <div class="routing-empty-message">No route points. Right-click the map while the Routing tab is active to add locations.</div>
+    }
+    @if (routePointHeaderActionMenuOpen()) {
+      <div class="gpx-row-action-menu gpx-row-action-menu-floating routing-point-action-menu" role="menu"
+           aria-label="Routing points list options"
+           [style.top.px]="routePointHeaderActionMenuPosition().top" [style.left.px]="routePointHeaderActionMenuPosition().left"
+           (click)="$event.stopPropagation()">
+        <button type="button" role="menuitem" (click)="toggleRoutePointActionsColumnPosition()">
+          <span aria-hidden="true">⇄</span> {{ routePointActionsColumnPosition() === 'left' ? 'Move actions column to right' : 'Move actions column to left' }}
+        </button>
+      </div>
     }
     @if (routePointActionMenuOpen() !== null) {
       @let pointIndex = routePointActionMenuOpen()!;
