@@ -199,6 +199,17 @@ export class OfflineMapManager {
    };
   });
  };
+ @IpcHandler({name:'OfflineMap.getPocketNavigationPoiIcons'})
+ readonly getPocketNavigationPoiIcons=async():Promise<Record<string,{fileName:string;dataUrl:string}>>=>{
+  const databasePath=getGeoNamesPoiDatabasePath(app.getPath('userData'));
+  const icons:Record<string,{fileName:string;dataUrl:string}>={};
+  for(const category of getPocketNavigationCategories(databasePath)){
+   if(!existsSync(category.iconPath))continue;
+   const fileName=basename(category.iconPath);
+   icons[category.categoryId]={fileName,dataUrl:'data:image/bmp;base64,'+readFileSync(category.iconPath).toString('base64')};
+  }
+  return icons;
+ };
  @IpcHandler({name:'OfflineMap.getGeoNamesFeatureCodes'})
  readonly getGeoNamesFeatureCodes=async(_event:IpcMainInvokeEvent):Promise<GeoNamesFeatureCode[]>=>{
   return getGeoNamesFeatureCodes(getGeoNamesPoiDatabasePath(app.getPath('userData')));
