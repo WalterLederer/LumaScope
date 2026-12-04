@@ -2140,3 +2140,48 @@ app-map-window .location-reverse-geocoding .fix-location-position-table tr.fix-l
 .map-window .custom-poi-row > :not(.custom-poi-row-actions):not(.custom-poi-index) {
   font-size: var(--gallery-detail-font-size, 12px) !important;
 }
+
+
+/* Routing table: give the control columns usable width and enough row height
+   for the location name and coordinates to breathe. */
+.map-window .routing-point-row {
+  min-height: 48px;
+}
+.map-window .routing-points-column-header > *,
+.map-window .routing-point-row > * {
+  min-height: 46px;
+}
+.map-window .routing-point-remove-button,
+.map-window .routing-header-remove {
+  flex: 0 0 44px;
+  width: 44px;
+  min-width: 44px;
+}
+.map-window .routing-point-active,
+.map-window .routing-header-active {
+  flex: 0 0 54px;
+  width: 54px;
+  min-width: 54px;
+}
+.map-window .routing-point-endpoint-column,
+.map-window .routing-header-endpoint {
+  flex: 0 0 82px;
+  width: 82px;
+  min-width: 82px;
+}
+.map-window .routing-header-location,
+.map-window .routing-point-location {
+  flex: 1 1 240px;
+  min-width: 180px;
+  padding-left: 10px;
+}
+.map-window .routing-point-location {
+  justify-content: center;
+  gap: 4px;
+}
+.map-window .routing-point-location strong {
+  line-height: 1.3;
+}
+.map-window .routing-point-location small {
+  line-height: 1.25;
+}
