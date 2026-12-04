@@ -693,7 +693,7 @@ app-map-window {
     .routing-point-remove-button:hover{background:rgba(220,70,70,.16);color:#e45b5b}
     .routing-point-remove-button:disabled{opacity:.35;cursor:default}
     .routing-point-actions{display:flex;align-items:center;justify-content:center;flex:0 0 28px;min-width:28px}.routing-point-row.actions-left>.routing-point-actions{order:-1}
-    .routing-point-action-menu{min-width:170px;width:170px}
+    .routing-point-action-menu{min-width:170px;width:170px}.routing-point-header-action-menu{min-width:230px;width:230px}
     .routing-point-active{width:14px;height:14px;flex:0 0 14px;margin:0;accent-color:var(--theme-button-color,#287fc4);cursor:pointer}
     .routing-point-row.inactive .routing-point-location{opacity:.48}
     .routing-point-row.inactive .routing-point-index{opacity:.5}
