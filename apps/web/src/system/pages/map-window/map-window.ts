@@ -36,6 +36,15 @@ interface ObfBoundsPreview {
 }
 
 type RouteProfile = 'driving-car' | 'cycling-regular' | 'foot-walking';
+interface CustomMapPoi {
+  id: number;
+  name: string;
+  featureClass: string;
+  featureCode: string;
+  featureName: string;
+  latitude: number;
+  longitude: number;
+}
 type OfflineMapListFilter = 'all' | 'mbtiles' | 'obf' | 'map' | 'garminImg' | 'hillshade' | 'valhalla' | 'osmandResources' | 'mapsforgeTheme' | 'poi' | 'inUse' | 'active' | 'inactive' | 'missing' | 'updates' | 'current' | 'noMatch';
 type RouteProviderId = 'openrouteservice' | 'offline-valhalla';
 interface RouteCalculationRequest {
@@ -240,14 +249,14 @@ export class MapWindow implements OnInit, OnDestroy {
   private timeSliderRangeInitialized = false;
   private readonly storagePrefix = 'mapWindow.';
   protected readonly offlineMapListMounted = signal(false);
-  protected readonly selectSettingsTab = (tab: 'location' | 'fix' | 'track' | 'routing' | 'timeSlider' | 'marker' | 'view' | 'offlineMaps' | 'cache' | 'memory' | 'download' | 'errors'): void => {
+  protected readonly selectSettingsTab = (tab: 'location' | 'fix' | 'track' | 'routing' | 'poi' | 'timeSlider' | 'marker' | 'view' | 'offlineMaps' | 'cache' | 'memory' | 'download' | 'errors'): void => {
     this.activeSettingsTab.set(tab);
     if (tab === 'track' && this.favoriteGpxDatabaseKeysReady()) void this.refreshLatestGpxElevationProfile();
     if (tab === 'offlineMaps') this.offlineMapListMounted.set(true);
     this.persistLocationUiState({ activeSettingsTab: tab });
   };
   protected readonly settingsOpen = signal(false);
-  protected readonly activeSettingsTab = signal<'location' | 'fix' | 'track' | 'routing' | 'timeSlider' | 'marker' | 'view' | 'offlineMaps' | 'cache' | 'memory' | 'download' | 'errors'>('location');
+  protected readonly activeSettingsTab = signal<'location' | 'fix' | 'track' | 'routing' | 'poi' | 'timeSlider' | 'marker' | 'view' | 'offlineMaps' | 'cache' | 'memory' | 'download' | 'errors'>('location');
   protected readonly renderVisualsEnabled = signal(this.readSetting('renderVisualsEnabled', 'true') === 'true');
   protected readonly renderWorkerCount = signal(this.readNumber('renderWorkerCount', 1, 1, 4));
   protected readonly photoPreviewSize = signal(this.readNumber('photoPreviewSize', 120, 60, 240));
@@ -1615,6 +1624,88 @@ export class MapWindow implements OnInit, OnDestroy {
   protected readonly gpxDatabaseQueryStatus = signal('');
   private gpxDatabaseQueryGeneration = 0;
   private gpxDatabaseViewportRefreshTimer: number | null = null;
+  protected readonly customMapPois = signal<CustomMapPoi[]>([]);
+  protected readonly selectedCustomPoiId = signal<number | null>(null);
+  protected readonly customPoiActionMenuOpen = signal<number | null>(null);
+  protected readonly customPoiActionMenuPosition = signal({ top: 8, left: 8 });
+  protected readonly customPoiDialogOpen = signal(false);
+  protected readonly customPoiDialogLatitude = signal(0);
+  protected readonly customPoiDialogLongitude = signal(0);
+  protected readonly customPoiName = signal('');
+  protected readonly customPoiFeatureCode = signal('');
+  protected readonly customPoiFeatureCodes = signal<GeoNamesFeatureCode[]>([]);
+  protected readonly customPoiFeatureCodesLoading = signal(false);
+  protected readonly customPoiFeatureCodesError = signal('');
+  protected readonly selectCustomPoi = (id: number): void => {
+    this.selectedCustomPoiId.set(id);
+    this.customPoiActionMenuOpen.set(null);
+  };
+  protected readonly toggleCustomPoiActionMenu = (id: number, event: MouseEvent): void => {
+    event.preventDefault();
+    event.stopPropagation();
+    this.selectedCustomPoiId.set(id);
+    if (this.customPoiActionMenuOpen() === id) { this.customPoiActionMenuOpen.set(null); return; }
+    this.customPoiActionMenuOpen.set(id);
+    this.customPoiActionMenuPosition.set(this.getRowActionMenuPosition(event, 190, 76));
+  };
+  protected readonly runCustomPoiAction = (id: number, action: 'settings' | 'remove'): void => {
+    this.customPoiActionMenuOpen.set(null);
+    const poi = this.customMapPois().find(item => item.id === id);
+    if (!poi) return;
+    if (action === 'settings') {
+      window.dispatchEvent(new CustomEvent('lumascope-geonames-poi-icon-picker', {
+        detail: { featureClass: poi.featureClass, featureCode: poi.featureCode, name: poi.name }
+      }));
+      return;
+    }
+    const next = this.customMapPois().filter(item => item.id !== id);
+    this.customMapPois.set(next);
+    if (this.selectedCustomPoiId() === id) this.selectedCustomPoiId.set(null);
+    this.persistCustomMapPois();
+    this.offlineRenderer?.setCustomGeoNamesPois(next);
+  };
+  protected readonly openCustomPoiDialog = (latitude: number, longitude: number): void => {
+    this.customPoiDialogLatitude.set(latitude);
+    this.customPoiDialogLongitude.set(longitude);
+    this.customPoiName.set('');
+    this.customPoiFeatureCode.set('');
+    this.customPoiFeatureCodesError.set('');
+    this.customPoiDialogOpen.set(true);
+    if (!this.customPoiFeatureCodes().length && !this.customPoiFeatureCodesLoading()) {
+      if (!this.desktop) {
+        this.customPoiFeatureCodesError.set('The desktop database is unavailable.');
+        return;
+      }
+      this.customPoiFeatureCodesLoading.set(true);
+      void this.desktop.OfflineMap.getGeoNamesFeatureCodes()
+        .then(codes => {
+          this.customPoiFeatureCodes.set(codes);
+          if (!codes.length) this.customPoiFeatureCodesError.set('No GeoNames feature codes are available. Import the GeoNames POI database first.');
+        })
+        .catch(error => this.customPoiFeatureCodesError.set(error instanceof Error ? error.message : String(error)))
+        .finally(() => this.customPoiFeatureCodesLoading.set(false));
+    }
+  };
+  protected readonly saveCustomPoi = (): void => {
+    const name = this.customPoiName().trim();
+    const selected = this.customPoiFeatureCodes().find(code => code.fullCode === this.customPoiFeatureCode());
+    const latitude = this.customPoiDialogLatitude(), longitude = this.customPoiDialogLongitude();
+    if (!name || !selected || !Number.isFinite(latitude) || !Number.isFinite(longitude)) return;
+    const poi: CustomMapPoi = {
+      id: Date.now(), name, featureClass: selected.featureClass, featureCode: selected.featureCode,
+      featureName: selected.featureName, latitude, longitude
+    };
+    const next = [...this.customMapPois(), poi];
+    this.customMapPois.set(next);
+    this.selectedCustomPoiId.set(poi.id);
+    this.persistCustomMapPois();
+    this.offlineRenderer?.setCustomGeoNamesPois(next);
+    this.customPoiDialogOpen.set(false);
+    this.selectSettingsTab('poi');
+  };
+  private persistCustomMapPois(): void {
+    this.persistLocationUiState({ customPois: this.customMapPois() });
+  }
   protected readonly routeWaypoints = signal<RouteWaypoint[]>([]);
   protected readonly firstActiveRouteWaypointIndex = computed(() => this.routeWaypoints().findIndex(point => point.active !== false));
   protected readonly lastActiveRouteWaypointIndex = computed(() => {
@@ -1893,11 +1984,12 @@ export class MapWindow implements OnInit, OnDestroy {
     if (target instanceof Element && target.closest('.map-source-picker')) return;
     if (target instanceof Element && target.closest('.gpx-row-actions')) return;
     if (target instanceof Element && target.closest('.offline-row-actions')) return;
-    if (target instanceof Element && target.closest('.routing-point-actions')) return;
+    if (target instanceof Element && target.closest('.routing-point-actions, .custom-poi-row-actions, .custom-poi-action-menu')) return;
     if (target instanceof Element && target.closest('.fix-location-log-actions')) return;
     this.autoFixLogMenuOpen.set(false);
     this.routePointHeaderActionMenuOpen.set(false);
     this.routePointActionMenuOpen.set(null);
+    this.customPoiActionMenuOpen.set(null);
     this.gpxRowActionMenuOpen.set(null);
     this.gpxRowActionTrack.set(null);
     this.gpxHeaderActionMenuOpen.set(false);
@@ -1954,6 +2046,8 @@ export class MapWindow implements OnInit, OnDestroy {
     if (event.key !== 'Escape') return;
     this.routePointHeaderActionMenuOpen.set(false);
     this.routePointActionMenuOpen.set(null);
+    this.customPoiActionMenuOpen.set(null);
+    if (this.customPoiDialogOpen()) { this.customPoiDialogOpen.set(false); event.preventDefault(); }
     if (this.mapSourceMenuOpen()) {
       event.preventDefault();
       this.mapSourceMenuOpen.set(false);
@@ -2162,6 +2256,24 @@ export class MapWindow implements OnInit, OnDestroy {
       });
       this.routeWaypoints.set(restoredWaypoints);
       this.updateRouteWaypointMarkers();
+      const savedCustomPois = Array.isArray(saved['customPois']) ? saved['customPois'] : [];
+      const restoredCustomPois = savedCustomPois.flatMap((entry: unknown): CustomMapPoi[] => {
+        if (!entry || typeof entry !== 'object') return [];
+        const poi = entry as Record<string, unknown>;
+        const id = Number(poi['id']), latitude = Number(poi['latitude']), longitude = Number(poi['longitude']);
+        if (!Number.isSafeInteger(id) || typeof poi['name'] !== 'string' || !poi['name'].trim()
+          || typeof poi['featureClass'] !== 'string' || !/^[A-Z]$/.test(poi['featureClass'])
+          || typeof poi['featureCode'] !== 'string' || !/^[A-Z0-9]{1,10}$/.test(poi['featureCode'])
+          || !Number.isFinite(latitude) || latitude < -90 || latitude > 90
+          || !Number.isFinite(longitude) || longitude < -180 || longitude > 180) return [];
+        return [{
+          id, name: poi['name'].trim(), featureClass: poi['featureClass'], featureCode: poi['featureCode'],
+          featureName: typeof poi['featureName'] === 'string' ? poi['featureName'] : poi['featureCode'],
+          latitude, longitude
+        }];
+      });
+      this.customMapPois.set(restoredCustomPois);
+      this.offlineRenderer?.setCustomGeoNamesPois(restoredCustomPois);
       if (typeof saved['settingsOpen'] === 'boolean') this.settingsOpen.set(saved['settingsOpen']);
       if (typeof saved['timeSliderAnimationSectionOpen'] === 'boolean') {
         this.timeSliderAnimationSectionOpen.set(saved['timeSliderAnimationSectionOpen']);
@@ -2170,8 +2282,8 @@ export class MapWindow implements OnInit, OnDestroy {
       if (saved['activeSettingsTab'] === 'offlineMaps' || saved['activeSettingsTab'] === 'hillshade') {
         this.activeSettingsTab.set('offlineMaps');
         this.offlineMapListMounted.set(true);
-      } else if (typeof saved['activeSettingsTab'] === 'string' && ['location','fix','track','routing','timeSlider','marker','view','cache','memory','download','errors'].includes(saved['activeSettingsTab'])) {
-        this.activeSettingsTab.set(saved['activeSettingsTab'] as 'location' | 'fix' | 'track' | 'routing' | 'timeSlider' | 'marker' | 'view' | 'cache' | 'memory' | 'download' | 'errors');
+      } else if (typeof saved['activeSettingsTab'] === 'string' && ['location','fix','track','routing','poi','timeSlider','marker','view','cache','memory','download','errors'].includes(saved['activeSettingsTab'])) {
+        this.activeSettingsTab.set(saved['activeSettingsTab'] as 'location' | 'fix' | 'track' | 'routing' | 'poi' | 'timeSlider' | 'marker' | 'view' | 'cache' | 'memory' | 'download' | 'errors');
       }
       if (typeof saved['renderVisualsEnabled'] === 'boolean') {
         this.renderVisualsEnabled.set(saved['renderVisualsEnabled']);
@@ -3800,11 +3912,7 @@ export class MapWindow implements OnInit, OnDestroy {
       void this.updateOnlineMbtilesLabelSource(renderer);
     this.updateCrosshairCoordinates();
     renderer.map.on('zoomend', syncOfflineZoom);
-    renderer.map.on('contextmenu', event => {
-      if (!this.settingsOpen() || this.activeSettingsTab() !== 'routing') return;
-      event.originalEvent.preventDefault();
-      this.addRouteWaypoint(event.lngLat.lat, event.lngLat.lng);
-    });
+    renderer.map.on('contextmenu', event => this.handleMapContextMenu(event));
     this.updateRouteWaypointMarkers();
     syncOfflineZoom();
     if (this.directoryMarkersEnabled()) void this.scanDirectoryMarkers();
@@ -3959,11 +4067,7 @@ export class MapWindow implements OnInit, OnDestroy {
     renderer.map.on('zoomend', () => this.persistZoom(renderer.map.getZoom()));
     renderer.map.on('moveend', () => { this.updateCrosshairCoordinates(); this.scheduleGpxDatabaseViewportRefresh(); });
     this.updateCrosshairCoordinates();
-    renderer.map.on('contextmenu', event => {
-      if (!this.settingsOpen() || this.activeSettingsTab() !== 'routing') return;
-      event.originalEvent.preventDefault();
-      this.addRouteWaypoint(event.lngLat.lat, event.lngLat.lng);
-    });
+    renderer.map.on('contextmenu', event => this.handleMapContextMenu(event));
     this.updateRouteWaypointMarkers();
     this.persistZoom(renderer.map.getZoom());
     if (this.directoryMarkersEnabled()) void this.scanDirectoryMarkers();
@@ -4067,11 +4171,7 @@ export class MapWindow implements OnInit, OnDestroy {
       renderer.map.on('moveend', () => { void this.updateOnlineMbtilesLabelSource(renderer); });
     this.updateCrosshairCoordinates();
       renderer.map.on('movestart', () => this.resetLastRenderCountsForViewport());
-      renderer.map.on('contextmenu', event => {
-      if (!this.settingsOpen() || this.activeSettingsTab() !== 'routing') return;
-      event.originalEvent.preventDefault();
-      this.addRouteWaypoint(event.lngLat.lat, event.lngLat.lng);
-    });
+      renderer.map.on('contextmenu', event => this.handleMapContextMenu(event));
       this.updateRouteWaypointMarkers();
       this.persistZoom(renderer.map.getZoom());
       if (this.directoryMarkersEnabled()) void this.scanDirectoryMarkers();
@@ -4180,11 +4280,7 @@ export class MapWindow implements OnInit, OnDestroy {
       renderer.map.on('moveend', () => { this.updateCrosshairCoordinates(); this.scheduleGpxDatabaseViewportRefresh(); });
       renderer.map.on('moveend', () => { void this.updateOnlineMbtilesLabelSource(renderer); });
       renderer.map.on('movestart', () => this.resetLastRenderCountsForViewport());
-      renderer.map.on('contextmenu', event => {
-        if (!this.settingsOpen() || this.activeSettingsTab() !== 'routing') return;
-        event.originalEvent.preventDefault();
-        this.addRouteWaypoint(event.lngLat.lat, event.lngLat.lng);
-      });
+      renderer.map.on('contextmenu', event => this.handleMapContextMenu(event));
       this.updateRouteWaypointMarkers();
       this.updateCrosshairCoordinates();
       this.persistZoom(renderer.map.getZoom());
@@ -4339,11 +4435,7 @@ export class MapWindow implements OnInit, OnDestroy {
         }).catch(error => console.warn('[OsmAnd] Could not refresh viewport OBF tiles:', error));
       }, 180);
     });
-    renderer.map.on('contextmenu', event => {
-      if (!this.settingsOpen() || this.activeSettingsTab() !== 'routing') return;
-      event.originalEvent.preventDefault();
-      this.addRouteWaypoint(event.lngLat.lat, event.lngLat.lng);
-    });
+    renderer.map.on('contextmenu', event => this.handleMapContextMenu(event));
     this.updateRouteWaypointMarkers();
     this.persistZoom(renderer.map.getZoom());
     if (this.directoryMarkersEnabled()) void this.scanDirectoryMarkers();
@@ -4446,11 +4538,7 @@ export class MapWindow implements OnInit, OnDestroy {
 
     renderer.map.setMinZoom(1);
     renderer.map.setMaxZoom(20);
-    renderer.map.on('contextmenu', event => {
-      if (!this.settingsOpen() || this.activeSettingsTab() !== 'routing') return;
-      event.originalEvent.preventDefault();
-      this.addRouteWaypoint(event.lngLat.lat, event.lngLat.lng);
-    });
+    renderer.map.on('contextmenu', event => this.handleMapContextMenu(event));
     renderer.map.on('movestart', this.suspendGpxViewportRendering);
     renderer.map.on('moveend', this.refreshGpxViewport);
     renderer.map.on('moveend', () => {
@@ -8121,6 +8209,17 @@ export class MapWindow implements OnInit, OnDestroy {
       this.routeConfigBusy.set(false);
     }
   };
+
+  private handleMapContextMenu(event: import('maplibre-gl').MapMouseEvent): void {
+    if (!this.settingsOpen()) return;
+    if (this.activeSettingsTab() === 'routing') {
+      event.originalEvent.preventDefault();
+      this.addRouteWaypoint(event.lngLat.lat, event.lngLat.lng);
+    } else if (this.activeSettingsTab() === 'poi') {
+      event.originalEvent.preventDefault();
+      this.openCustomPoiDialog(event.lngLat.lat, event.lngLat.lng);
+    }
+  }
 
   protected readonly addRouteWaypoint = (latitude: number, longitude: number): void => {
     if (!Number.isFinite(latitude) || !Number.isFinite(longitude)
