@@ -1692,7 +1692,7 @@ export class MapWindow implements OnInit, OnDestroy {
     const latitude = this.customPoiDialogLatitude(), longitude = this.customPoiDialogLongitude();
     if (!name || !selected || !Number.isFinite(latitude) || !Number.isFinite(longitude)) return;
     const poi: CustomMapPoi = {
-      id: Date.now(), name, featureClass: selected.featureClass, featureCode: selected.featureCode,
+      id: Math.max(Date.now(), ...this.customMapPois().map(item => item.id + 1)), name, featureClass: selected.featureClass, featureCode: selected.featureCode,
       featureName: selected.featureName, latitude, longitude
     };
     const next = [...this.customMapPois(), poi];
@@ -1979,6 +1979,9 @@ export class MapWindow implements OnInit, OnDestroy {
     // also dismisses the routing menu.
     if (!(target instanceof Element) || !target.closest('.routing-header-actions, .routing-point-header-action-menu')) {
       this.routePointHeaderActionMenuOpen.set(false);
+    }
+    if (!(target instanceof Element) || !target.closest('.custom-poi-row-actions, .custom-poi-action-menu')) {
+      this.customPoiActionMenuOpen.set(null);
     }
     if (target instanceof Element && target.closest('.color-picker')) return;
     if (target instanceof Element && target.closest('.map-source-picker')) return;
