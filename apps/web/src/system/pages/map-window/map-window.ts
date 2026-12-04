@@ -1652,6 +1652,8 @@ export class MapWindow implements OnInit, OnDestroy {
   private gpxDatabaseQueryGeneration = 0;
   private gpxDatabaseViewportRefreshTimer: number | null = null;
   protected readonly customMapPois = signal<CustomMapPoi[]>([]);
+  protected readonly customPoiPreviewIcons = signal<Record<string, string>>({});
+  protected readonly customPoiPreviewColors = signal<Record<string, string>>({});
   protected readonly selectedCustomPoiId = signal<number | null>(null);
   protected readonly customPoiActionMenuOpen = signal<number | null>(null);
   protected readonly customPoiActionMenuPosition = signal({ top: 8, left: 8 });
@@ -1677,10 +1679,15 @@ export class MapWindow implements OnInit, OnDestroy {
     this.customPoiActionMenuOpen.set(id);
     this.customPoiActionMenuPosition.set(this.getRowActionMenuPosition(event, 190, 76));
   };
-  protected readonly runCustomPoiAction = async (id: number, action: 'settings' | 'remove'): Promise<void> => {
+  protected readonly runCustomPoiAction = async (id: number, action: 'center' | 'settings' | 'remove'): Promise<void> => {
     this.customPoiActionMenuOpen.set(null);
     const poi = this.customMapPois().find(item => item.id === id);
     if (!poi) return;
+    if (action === 'center') {
+      this.centerMapAt(poi.latitude, poi.longitude);
+      this.updateCrosshairCoordinates();
+      return;
+    }
     if (action === 'settings') {
       window.dispatchEvent(new CustomEvent('lumascope-geonames-poi-icon-picker', {
         detail: { featureClass: poi.featureClass, featureCode: poi.featureCode, name: poi.name }
@@ -1753,6 +1760,9 @@ export class MapWindow implements OnInit, OnDestroy {
       this.customPoiFeatureCodesError.set(error instanceof Error ? error.message : String(error));
     }
   };
+  protected readonly customPoiPreviewIcon = (featureCode: string): string => this.customPoiPreviewIcons()[featureCode] ?? '';
+  protected readonly customPoiPreviewColor = (featureCode: string): string => this.customPoiPreviewColors()[featureCode] ?? '#8a8175';
+
   private updateCustomPoiMap(): void {
     const renderer = this.offlineRenderer;
     if (!renderer) return;
@@ -6809,8 +6819,12 @@ export class MapWindow implements OnInit, OnDestroy {
               ? [[code, style['color'] as string]] : [];
           }));
           if (this.offlineRenderer !== renderer) return;
+          this.customPoiPreviewColors.set({ ...this.geoNamesPoiFeatureColors });
           const fileNames = [...new Set(Object.values(this.geoNamesPoiCustomIcons))];
           const data = fileNames.length ? await this.desktop!.OsmAndAtlas.getGeoNamesPoiIconData(fileNames) : {};
+          this.customPoiPreviewIcons.set(Object.fromEntries(Object.entries(this.geoNamesPoiCustomIcons).flatMap(([code, fileName]) =>
+            data[fileName] ? [[code, data[fileName]]] : []
+          )));
           const icons = Object.fromEntries(Object.entries(this.geoNamesPoiCustomIcons).flatMap(([code, fileName]) =>
             data[fileName] ? [[code, { fileName, dataUrl: data[fileName] }]] : []
           ));
@@ -6889,8 +6903,10 @@ export class MapWindow implements OnInit, OnDestroy {
       await this.desktop.ProcessManager.setAppSettingsSection('mapWindow', { geonamesPoiFeatureStyles: featureStyles });
       this.geoNamesPoiCustomIcons = nextIcons;
       this.geoNamesPoiFeatureColors = nextColors;
+      this.customPoiPreviewColors.set({ ...nextColors });
       const fileNames = [...new Set(Object.values(nextIcons))];
       const data = fileNames.length ? await this.desktop.OsmAndAtlas.getGeoNamesPoiIconData(fileNames) : {};
+      this.customPoiPreviewIcons.set(Object.fromEntries(Object.entries(nextIcons).flatMap(([code, name]) => data[name] ? [[code, data[name]]] : [])));
       const icons = Object.fromEntries(Object.entries(nextIcons).flatMap(([code, name]) =>
         data[name] ? [[code, { fileName: name, dataUrl: data[name] }]] : []
       ));
