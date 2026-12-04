@@ -305,7 +305,7 @@ export class OfflineMapManager {
    ...queryGeoNamesPois(databasePath,bounds,limit),
    ...queryPocketNavigationPois(databasePath,bounds,Math.max(1,limit))
   ].filter(poi=>!excluded.has(getPoiExclusionKey({
-   sourceId:poi.sourceId,id:poi.id,categoryId:'categoryId' in poi ? poi.categoryId : undefined,name:poi.name,
+   sourceId:poi.sourceId,id:poi.id,categoryId:'categoryId' in poi && typeof poi.categoryId === 'string' ? poi.categoryId : undefined,name:poi.name,
    latitude:poi.latitude,longitude:poi.longitude
   })));
  };
