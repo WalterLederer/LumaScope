@@ -96,7 +96,37 @@ $vectorSourceContent = Read-NormalizedSource $vectorSource
 $headerApplied = $vectorHeaderContent.Contains("diagnosticSubdivisions()")
 $sourceApplied = $vectorSourceContent.Contains("VectorTile::_diagnosticSubdivisions")
 if ($headerApplied -and $sourceApplied -and $vectorHeaderContent.Contains("diagnosticFallbackBits()") -and $vectorSourceContent.Contains("findSubdivisions(")) {
-    Write-Host "GPXSee IMG render diagnostics and overview fallback already applied."
+    # Upgrade an already patched vendor checkout too. Merely changing this
+    # build script is not enough because the GPXSee submodule may retain the
+    # previously injected fallback implementation between builds.
+    $oldFallbackGuard = @'
+	QVector<Zoom> levels = tre->zooms();
+	bool hasOverviewLevels = false;
+	for (int i = 1; i < levels.size(); i++) {
+		if (levels.at(i).level() > levels.at(i - 1).level()) {
+			hasOverviewLevels = true;
+			break;
+		}
+	}
+	if (!hasOverviewLevels)
+		return result;
+'@
+    $newFallbackGuard = @'
+	QVector<Zoom> levels = tre->zooms();
+	if (levels.isEmpty())
+		return result;
+'@
+    $oldGuardCount = ([regex]::Matches($vectorSourceContent, [regex]::Escape($oldFallbackGuard))).Count
+    if ($oldGuardCount -gt 0) {
+        if ($oldGuardCount -ne 1) {
+            throw "Unexpected number of obsolete Garmin overview fallback guards: $oldGuardCount"
+        }
+        $vectorSourceContent = $vectorSourceContent.Replace($oldFallbackGuard, $newFallbackGuard)
+        Write-NormalizedSource $vectorSource $vectorSourceContent
+        Write-Host "Updated GPXSee overview fallback for single-level TRE files."
+    } else {
+        Write-Host "GPXSee IMG render diagnostics and overview fallback already up to date."
+    }
 } elseif ($headerApplied -and $sourceApplied) {
     $vectorHeaderContent = Replace-SourceAnchor $vectorHeaderContent @'
 	static std::atomic<quint64> _diagnosticPoints;
