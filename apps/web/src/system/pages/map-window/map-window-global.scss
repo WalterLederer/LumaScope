@@ -1624,6 +1624,21 @@ app-map-window .location-reverse-geocoding .fix-location-position-table tr.fix-l
   align-items: center;
   gap: 10px;
 }
+.map-window .geonames-poi-icon-dialog-header {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  flex: 0 0 auto;
+}
+.map-window .geonames-poi-icon-dialog-header > div:first-child {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.map-window .geonames-poi-icon-dialog-header > .geonames-poi-icon-dialog-close {
+  flex: 0 0 30px;
+  margin-left: auto;
+  align-self: flex-start;
+}
 .map-window .geonames-poi-icon-dialog-header h2 {
   margin: 0;
   font-size: 17px;
