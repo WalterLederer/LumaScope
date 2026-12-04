@@ -11,7 +11,7 @@ import { GpxDatabaseImportComponent } from './gpx-database-import.component';
 import { GpxTrackPreviewComponent } from './gpx-track-preview.component';
 import { RendererMemoryPanelComponent } from '../../components/renderer-memory-panel/renderer-memory-panel.component';
 import { GalleryLocations } from '../../../gallery/services/gallery-locations/gallery-locations';
-import { Desktop, formatGpsCoordinates as formatSystemGpsCoordinates, formatOsDateTime, lookupReverseGeocoding, type FixPhotoLocationsProgress, type GeoNamesPoiImportProgress, type GpxElevationProfile, type OsmAndHillshadeDatabase } from 'internal-api';
+import { Desktop, formatGpsCoordinates as formatSystemGpsCoordinates, formatOsDateTime, lookupReverseGeocoding, type FixPhotoLocationsProgress, type GeoNamesPoiImportProgress, type GeoNamesFeatureCode, type GpxElevationProfile, type OsmAndHillshadeDatabase } from 'internal-api';
 import { ThemeService } from '../../services/theme/theme.service';
 import { Configuration } from '../../services/configuration/configuration';
 import { take } from 'rxjs';
@@ -127,7 +127,10 @@ export class MapWindow implements OnInit, OnDestroy {
   private geoNamesPoiFeatureNames: Record<string, string> = {};
   private geoNamesPoiFeatureColors: Record<string, string> = {};
   protected readonly poiIconPickerOpen = signal(false);
-  protected readonly poiIconPickerPoi = signal<{ featureCode: string; name: string; featureName: string } | null>(null);
+  protected readonly poiIconPickerPoi = signal<{ featureCode: string; name: string; featureName: string; featureClass: string } | null>(null);
+  protected readonly poiIconPickerFeatureCodeDetails = signal<GeoNamesFeatureCode | null>(null);
+  protected readonly poiIconPickerFeatureCodeLoading = signal(false);
+  protected readonly poiIconPickerFeatureCodeError = signal('');
   protected readonly poiIconPickerSearch = signal('');
   protected readonly poiIconPickerItems = signal<Array<{ fileName: string; dataUrl: string }>>([]);
   protected readonly poiIconPickerSelected = signal('');
@@ -140,9 +143,26 @@ export class MapWindow implements OnInit, OnDestroy {
   protected readonly poiIconPickerTotal = signal(0);
   protected readonly poiIconPickerLoading = signal(false);
   private readonly onGeoNamesPoiIconPicker = (event: Event): void => {
-    const detail = (event as CustomEvent<{ featureCode?: string; name?: string; currentIconFileName?: string; customIconFileName?: string; defaultIconFileName?: string; customCircleColor?: string }>).detail;
+    const detail = (event as CustomEvent<{ featureClass?: string; featureCode?: string; name?: string; currentIconFileName?: string; customIconFileName?: string; defaultIconFileName?: string; customCircleColor?: string }>).detail;
     if (!detail?.featureCode) return;
-    this.poiIconPickerPoi.set({ featureCode: detail.featureCode, name: detail.name ?? '', featureName: this.geoNamesPoiFeatureNames[detail.featureCode] ?? '' });
+    const featureClass = detail.featureClass || 'S';
+    this.poiIconPickerPoi.set({ featureCode: detail.featureCode, name: detail.name ?? '', featureName: this.geoNamesPoiFeatureNames[detail.featureCode] ?? '', featureClass });
+    this.poiIconPickerFeatureCodeDetails.set(null);
+    this.poiIconPickerFeatureCodeError.set('');
+    this.poiIconPickerFeatureCodeLoading.set(true);
+    if (this.desktop) {
+      void this.desktop.OfflineMap.getGeoNamesFeatureCode(featureClass, detail.featureCode)
+        .then(value => {
+          this.poiIconPickerFeatureCodeDetails.set(value);
+          if (value?.featureName) {
+            this.poiIconPickerPoi.update(current => current ? { ...current, featureName: this.geoNamesPoiFeatureNames[current.featureCode] ?? value.featureName } : current);
+          }
+        })
+        .catch(error => this.poiIconPickerFeatureCodeError.set(error instanceof Error ? error.message : String(error)))
+        .finally(() => this.poiIconPickerFeatureCodeLoading.set(false));
+    } else {
+      this.poiIconPickerFeatureCodeLoading.set(false);
+    }
     const customFileName = this.geoNamesPoiCustomIcons[detail.featureCode] ?? detail.customIconFileName ?? '';
     const currentFileName = customFileName || detail.defaultIconFileName || detail.currentIconFileName || '';
     this.poiIconPickerSelected.set(customFileName);
@@ -6617,6 +6637,8 @@ export class MapWindow implements OnInit, OnDestroy {
   protected readonly closeGeoNamesPoiIconPicker = (): void => {
     this.poiIconPickerOpen.set(false);
     this.poiIconPickerPoi.set(null);
+    this.poiIconPickerFeatureCodeDetails.set(null);
+    this.poiIconPickerFeatureCodeLoading.set(false);
   };
 
   protected readonly selectGeoNamesPoiIcon = (fileName: string): void => {
