@@ -422,7 +422,7 @@
                 <td class="gpx-file-name" [title]="gpxTrackDirectoryPath(track)">{{ gpxTrackDirectoryPath(track) }}</td>
                 <td class="gpx-track-preview-cell"><button type="button" class="gpx-track-edit-button" [hidden]="selectedGpxTrackPath() !== track.path" (click)="openGpxTrackSettings(track)" title="Track Settings" aria-label="Track Settings">✎</button><app-gpx-track-preview [track]="track" variant="list" /></td>
                 <td class="gpx-row-actions" [hidden]="gpxActionsColumnPosition() !== 'right'">
-                  <button type="button" class="gpx-track-menu-icon" (click)="toggleGpxRowActionMenu(track, $event); $event.stopPropagation()" [attr.aria-expanded]="gpxRowActionTrack()?.path === track.path" [attr.aria-label]="'Actions for ' + track.name" title="Track actions">☰</button>
+                  <button type="button" class="gpx-track-menu-icon" [hidden]="selectedGpxTrackPath() !== track.path" (click)="toggleGpxRowActionMenu(track, $event); $event.stopPropagation()" [attr.aria-expanded]="gpxRowActionTrack()?.path === track.path" [attr.aria-label]="'Actions for ' + track.name" title="Track actions">☰</button>
                 </td>
               </tr>
             }
