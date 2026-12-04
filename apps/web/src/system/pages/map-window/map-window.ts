@@ -6676,6 +6676,7 @@ export class MapWindow implements OnInit, OnDestroy {
 
   private applyGeoNamesPoiSettings(renderer = this.offlineRenderer): void {
     if (!renderer) return;
+    renderer.setCustomGeoNamesPois(this.customMapPois());
     const enabled = this.geoNamesPoisEnabled();
     renderer.setGeoNamesPoiLoader(
       enabled && this.desktop ? (bounds, limit) => this.desktop!.OfflineMap.getGeoNamesPois(bounds, limit) : null,
