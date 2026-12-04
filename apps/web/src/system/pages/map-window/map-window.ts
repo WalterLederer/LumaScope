@@ -6929,7 +6929,8 @@ export class MapWindow implements OnInit, OnDestroy {
 
   private applyGeoNamesPoiSettings(renderer = this.offlineRenderer): void {
     if (!renderer) return;
-    renderer.setCustomGeoNamesPois(this.customMapPois());
+    const customPoiSource = this.resourcePackageEntries().find(entry => entry.type === 'poi-source' && entry.sourceId === 'custom');
+    renderer.setCustomGeoNamesPois(customPoiSource?.enabled === false ? [] : this.customMapPois());
     const enabled = this.geoNamesPoisEnabled();
     renderer.setGeoNamesPoiLoader(
       enabled && this.desktop ? (bounds, limit) => this.desktop!.OfflineMap.getGeoNamesPois(bounds, limit) : null,
@@ -6985,8 +6986,12 @@ export class MapWindow implements OnInit, OnDestroy {
           if (this.offlineRenderer !== renderer) return;
           this.customPoiPreviewColors.set({ ...this.geoNamesPoiFeatureColors });
           const rendererDefaultIconFiles = await this.desktop!.OsmAndAtlas.getGeoNamesPoiIconFileNames();
-          const data = fileNames.length ? await this.desktop!.OsmAndAtlas.getGeoNamesPoiIconData(fileNames) : {};
-          this.customPoiPreviewIcons.set(Object.fromEntries(Object.entries(this.geoNamesPoiCustomIcons).flatMap(([code, fileName]) =>
+          const previewFileByCode = Object.fromEntries(this.customMapPois().map(poi => [
+            poi.featureCode, this.geoNamesPoiCustomIcons[poi.featureCode] || rendererDefaultIconFiles[poi.featureCode] || ''
+          ]).filter((entry): entry is [string, string] => typeof entry[1] === 'string' && !!entry[1]));
+          const previewFileNames = [...new Set(Object.values(previewFileByCode))];
+          const data = previewFileNames.length ? await this.desktop!.OsmAndAtlas.getGeoNamesPoiIconData(previewFileNames) : {};
+          this.customPoiPreviewIcons.set(Object.fromEntries(Object.entries(previewFileByCode).flatMap(([code, fileName]) =>
             data[fileName] ? [[code, data[fileName]]] : []
           )));
           const icons = Object.fromEntries(Object.entries(this.geoNamesPoiCustomIcons).flatMap(([code, fileName]) =>
