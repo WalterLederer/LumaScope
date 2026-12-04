@@ -1959,3 +1959,14 @@ app-map-window .location-reverse-geocoding .fix-location-position-table tr.fix-l
   min-height: 34px;
   padding: 2px 6px;
 }
+
+/* The native Track table uses its own row class (not the legacy flex list). */
+.map-window .gpx-database-native-table tbody {
+  counter-reset: track-table-row;
+}
+.map-window .gpx-database-native-table tbody tr.gpx-database-file-row {
+  counter-increment: track-table-row;
+}
+.map-window .gpx-database-native-table tbody tr.gpx-database-file-row > .gpx-row-actions::before {
+  content: counter(track-table-row);
+}
