@@ -409,6 +409,7 @@ export const queryGeoNamesPois = (
   limit = 3000
 ): GeoNamesPoi[] => {
   if (!existsSync(databasePath)) return [];
+  ensureCustomPoiSchema(databasePath);
   const [west, south, east, north] = bounds;
   if (![west, south, east, north].every(Number.isFinite) || south > north || west > east) return [];
   let db: DatabaseSync | null = null;
@@ -433,7 +434,8 @@ export const queryGeoNamesPois = (
         FROM poi_rtree r
         JOIN pois p ON p.poi_id = r.id
         JOIN poi_sources s ON s.source_id = p.source_id AND s.enabled = 1
-        WHERE r.max_longitude >= ? AND r.min_longitude <= ?
+        WHERE p.source_id <> 'custom'
+          AND r.max_longitude >= ? AND r.min_longitude <= ?
           AND r.max_latitude >= ? AND r.min_latitude <= ?
       ),
       ranked AS (
