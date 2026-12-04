@@ -1848,11 +1848,26 @@
           <section class="geonames-poi-icon-dialog" role="dialog" aria-modal="true" aria-labelledby="geonames-poi-icon-dialog-title" (click)="$event.stopPropagation()">
             <header class="geonames-poi-icon-dialog-header">
               <div>
-                <h2 id="geonames-poi-icon-dialog-title">Choose SVG icon</h2>
+                <h2 id="geonames-poi-icon-dialog-title">POI Settings</h2>
                 <div class="geonames-poi-icon-dialog-subtitle">{{ poiIconPickerPoi()?.featureName || poiIconPickerPoi()?.name }} · {{ poiIconPickerPoi()?.featureCode }}</div>
               </div>
               <button type="button" class="geonames-poi-icon-dialog-close" (click)="closeGeoNamesPoiIconPicker()" aria-label="Close">×</button>
             </header>
+            @if (poiIconPickerFeatureCodeDetails(); as featureDetails) {
+              <div class="geonames-poi-feature-description">
+                <div class="geonames-poi-feature-description-heading">
+                  <strong>{{ featureDetails.fullCode }}</strong>
+                  <span>{{ featureDetails.featureName }}</span>
+                </div>
+                @if (featureDetails.featureDescription) {
+                  <p>{{ featureDetails.featureDescription }}</p>
+                }
+              </div>
+            } @else if (poiIconPickerFeatureCodeLoading()) {
+              <div class="geonames-poi-feature-description">Loading GeoNames feature details…</div>
+            } @else if (poiIconPickerFeatureCodeError()) {
+              <div class="geonames-poi-feature-description geonames-poi-feature-description-error">{{ poiIconPickerFeatureCodeError() }}</div>
+            }
             @if (poiIconPickerCurrent(); as currentIcon) {
               <div class="geonames-poi-icon-current">
                 <img [src]="currentIcon.dataUrl" [alt]="currentIcon.fileName">
