@@ -676,8 +676,8 @@
     <div class="custom-poi-list" role="table" aria-label="User-defined POIs">
       <div class="custom-poi-column-header lumascope-table-column-header" role="row" [class.actions-left]="customPoiActionsColumnPosition() === 'left'">
         <span class="lumascope-table-column-header-cell custom-poi-header-actions">
-          <span class="table-header-row-count lumascope-table-row-number" [attr.aria-label]="customMapPois().length + ' POIs'">{{ customMapPois().length }}</span>
           @if (customPoiActionsColumnPosition() === 'left') {
+            <span class="table-header-row-count lumascope-table-row-number" [attr.aria-label]="customMapPois().length + ' POIs'">{{ customMapPois().length }}</span>
             <button type="button" class="file-row-menu-trigger custom-poi-header-trigger lumascope-table-icon-button" (click)="toggleCustomPoiHeaderActionMenu($event)"
                     [attr.aria-expanded]="customPoiHeaderActionMenuOpen()" aria-haspopup="menu"
                     aria-label="POI table options" title="POI table options">☰</button>
@@ -689,6 +689,7 @@
           <span class="lumascope-table-column-header-cell">Coordinates</span>
           <span class="lumascope-table-column-header-cell custom-poi-header-actions">
             @if (customPoiActionsColumnPosition() !== 'left') {
+              <span class="table-header-row-count lumascope-table-row-number" [attr.aria-label]="customMapPois().length + ' POIs'">{{ customMapPois().length }}</span>
               <button type="button" class="file-row-menu-trigger custom-poi-header-trigger lumascope-table-icon-button" (click)="toggleCustomPoiHeaderActionMenu($event)"
                       [attr.aria-expanded]="customPoiHeaderActionMenuOpen()" aria-haspopup="menu"
                       aria-label="POI table options" title="POI table options">☰</button>
