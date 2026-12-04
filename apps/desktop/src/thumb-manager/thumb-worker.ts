@@ -316,6 +316,58 @@ async function decodeCameraRawToVips(
 }
 
 
+/**
+ * Decode uncompressed 8-bit indexed Windows BMP files. Pocketnavigation's
+ * category icons use a 256-entry RGBQUAD palette and 4-byte padded scanlines;
+ * this explicit path avoids relying on the optional BMP loader in wasm-vips.
+ */
+async function decodeIndexedBmpToVips(vips: typeof Vips, source: string): Promise<Vips.Image | null> {
+  const data = await readFile(source);
+  if (data.length < 54 || data.toString('ascii', 0, 2) !== 'BM') return null;
+  const pixelOffset = data.readUInt32LE(10);
+  const dibSize = data.readUInt32LE(14);
+  if (dibSize < 40 || 14 + dibSize > data.length) return null;
+  const width = data.readInt32LE(18);
+  const signedHeight = data.readInt32LE(22);
+  const planes = data.readUInt16LE(26);
+  const bitsPerPixel = data.readUInt16LE(28);
+  const compression = data.readUInt32LE(30);
+  const colorsUsed = data.readUInt32LE(46);
+  if (width <= 0 || signedHeight === 0 || planes !== 1 || bitsPerPixel !== 8 || compression !== 0) return null;
+  const height = Math.abs(signedHeight);
+  const paletteCount = colorsUsed || 256;
+  const paletteOffset = 14 + dibSize;
+  const rowStride = Math.ceil(width / 4) * 4;
+  if (paletteCount > 256 || paletteOffset + paletteCount * 4 > pixelOffset
+    || pixelOffset + rowStride * height > data.length) {
+    throw new Error('Invalid 8-bit BMP palette or pixel-data offset.');
+  }
+  const palette = new Uint8Array(paletteCount * 3);
+  for (let index = 0; index < paletteCount; index++) {
+    const sourceOffset = paletteOffset + index * 4;
+    const targetOffset = index * 3;
+    palette[targetOffset] = data[sourceOffset + 2];
+    palette[targetOffset + 1] = data[sourceOffset + 1];
+    palette[targetOffset + 2] = data[sourceOffset];
+  }
+  const pixels = new Uint8Array(width * height * 3);
+  for (let y = 0; y < height; y++) {
+    const sourceY = signedHeight > 0 ? height - 1 - y : y;
+    const rowOffset = pixelOffset + sourceY * rowStride;
+    for (let x = 0; x < width; x++) {
+      const paletteIndex = data[rowOffset + x];
+      if (paletteIndex >= paletteCount) throw new Error('8-bit BMP contains an invalid palette index.');
+      const paletteOffsetForPixel = paletteIndex * 3;
+      const targetOffset = (y * width + x) * 3;
+      pixels[targetOffset] = palette[paletteOffsetForPixel];
+      pixels[targetOffset + 1] = palette[paletteOffsetForPixel + 1];
+      pixels[targetOffset + 2] = palette[paletteOffsetForPixel + 2];
+    }
+  }
+  return vips.Image.newFromMemory(pixels, width, height, 3, vips.BandFormat.uchar)
+    .copy({ interpretation: vips.Interpretation.srgb });
+}
+
 async function getVips(): Promise<typeof Vips> {
   if (!vipsInstance) {
     vipsInstance = await Vips();
@@ -2092,6 +2144,35 @@ if (parentPort) {
                 : String(diagnosticError)
             });
           }
+        }
+      } else if (sourceExtension === '.bmp') {
+        processingStage = 'decoding BMP image';
+        const indexedBmp = await decodeIndexedBmpToVips(vips, source);
+        if (indexedBmp) {
+          using image = indexedBmp;
+          if (width > 0 && height > 0) {
+            const scale = preserveAspectRatio
+              ? Math.min(width / image.width, height / image.height)
+              : Math.max(width / image.width, height / image.height) + 0.0001;
+            using resized = image.resize(scale, { kernel: vips.Kernel.linear });
+            using output = preserveAspectRatio
+              ? resized.copy()
+              : resized.extractArea(
+                Math.max(0, Math.floor((resized.width - width) / 2)),
+                Math.max(0, Math.floor((resized.height - height) / 2)),
+                width,
+                height
+              );
+            output.jpegsave(target, { Q: 90 });
+          } else {
+            image.jpegsave(target, { Q: 90 });
+          }
+        } else {
+          processingStage = 'generating BMP thumbnail with libvips';
+          using thumb = vips.Image.thumbnail(source, width, {
+            height, size: 2, crop: preserveAspectRatio ? 0 : 1
+          });
+          thumb.writeToFile(target, { Q: 90 });
         }
       } else {
         processingStage = 'checking Ultra HDR metadata';
