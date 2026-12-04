@@ -368,3 +368,102 @@ export const setGeoNamesPoiSourceEnabled = (databasePath: string, sourceId: stri
     try { db?.close(); } catch { /* Ignore close errors after the update. */ }
   }
 };
+
+
+export interface GeoNamesFeatureCode {
+  fullCode: string;
+  featureClass: string;
+  featureCode: string;
+  featureName: string;
+  featureDescription: string;
+}
+
+const GEO_NAMES_FEATURE_CODES_URL = 'https://download.geonames.org/export/dump/featureCodes_en.txt';
+let featureCodeImportPromise: Promise<void> | null = null;
+
+const ensureGeoNamesFeatureCodeTable = async (databasePath: string): Promise<void> => {
+  if (!existsSync(databasePath)) throw new Error('The GeoNames POI database has not been prepared.');
+  let db = new DatabaseSync(databasePath);
+  try {
+    db.exec(\`
+      CREATE TABLE IF NOT EXISTS geonames_feature_codes (
+        full_code TEXT PRIMARY KEY,
+        feature_class TEXT NOT NULL,
+        feature_code TEXT NOT NULL,
+        feature_name TEXT NOT NULL,
+        feature_description TEXT NOT NULL,
+        UNIQUE(feature_class, feature_code)
+      );
+      CREATE INDEX IF NOT EXISTS geonames_feature_codes_code_idx
+        ON geonames_feature_codes(feature_code);
+    \`);
+    const count = Number((db.prepare('SELECT COUNT(*) AS count FROM geonames_feature_codes').get() as { count: number }).count);
+    if (count > 0) return;
+  } finally {
+    db.close();
+  }
+
+  if (!featureCodeImportPromise) {
+    featureCodeImportPromise = (async (): Promise<void> => {
+      const response = await fetch(GEO_NAMES_FEATURE_CODES_URL, { signal: AbortSignal.timeout(20000) });
+      if (!response.ok) throw new Error('GeoNames feature-code download failed: HTTP ' + response.status);
+      const source = await response.text();
+      const rows: Array<[string, string, string, string, string]> = [];
+      for (const line of source.replace(/^\\uFEFF/, '').split(/\\r?\\n/)) {
+        if (!line.trim()) continue;
+        const [fullCode = '', featureName = '', featureDescription = ''] = line.split('\\t');
+        const separator = fullCode.indexOf('.');
+        if (separator !== 1 || !featureName.trim()) continue;
+        const featureClass = fullCode.slice(0, separator);
+        const featureCode = fullCode.slice(separator + 1);
+        if (!/^[A-Z]$/.test(featureClass) || !/^[A-Z0-9]{1,10}$/.test(featureCode)) continue;
+        rows.push([fullCode, featureClass, featureCode, featureName.trim(), featureDescription.trim()]);
+      }
+      if (rows.length < 600) throw new Error('GeoNames feature-code download was incomplete (' + rows.length + ' entries).');
+      const target = new DatabaseSync(databasePath);
+      try {
+        target.exec('BEGIN IMMEDIATE;');
+        try {
+          target.exec('DELETE FROM geonames_feature_codes;');
+          const insert = target.prepare('INSERT INTO geonames_feature_codes (full_code, feature_class, feature_code, feature_name, feature_description) VALUES (?, ?, ?, ?, ?)');
+          for (const row of rows) insert.run(...row);
+          target.exec('COMMIT;');
+        } catch (error) {
+          target.exec('ROLLBACK;');
+          throw error;
+        }
+      } finally {
+        target.close();
+      }
+    })().finally(() => { featureCodeImportPromise = null; });
+  }
+  await featureCodeImportPromise;
+};
+
+export const getGeoNamesFeatureCode = async (
+  databasePath: string,
+  featureClass: string,
+  featureCode: string
+): Promise<GeoNamesFeatureCode | null> => {
+  if (!/^[A-Z]$/.test(featureClass) || !/^[A-Z0-9]{1,10}$/.test(featureCode)) return null;
+  await ensureGeoNamesFeatureCodeTable(databasePath);
+  const db = new DatabaseSync(databasePath, { readOnly: true });
+  try {
+    const row = db.prepare(\`
+      SELECT full_code AS fullCode, feature_class AS featureClass, feature_code AS featureCode,
+             feature_name AS featureName, feature_description AS featureDescription
+      FROM geonames_feature_codes
+      WHERE feature_class = ? AND feature_code = ?
+      LIMIT 1
+    \`).get(featureClass, featureCode) as Record<string, unknown> | undefined;
+    return row ? {
+      fullCode: String(row['fullCode'] ?? ''),
+      featureClass: String(row['featureClass'] ?? ''),
+      featureCode: String(row['featureCode'] ?? ''),
+      featureName: String(row['featureName'] ?? ''),
+      featureDescription: String(row['featureDescription'] ?? '')
+    } : null;
+  } finally {
+    db.close();
+  }
+};
