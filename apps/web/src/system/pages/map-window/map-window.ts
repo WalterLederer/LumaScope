@@ -1652,6 +1652,10 @@ export class MapWindow implements OnInit, OnDestroy {
   private gpxDatabaseQueryGeneration = 0;
   private gpxDatabaseViewportRefreshTimer: number | null = null;
   protected readonly customMapPois = signal<CustomMapPoi[]>([]);
+  protected readonly customPoiHeaderActionMenuOpen = signal(false);
+  protected readonly customPoiHeaderActionMenuPosition = signal({ top: 8, left: 8 });
+  protected readonly customPoiImportBusy = signal(false);
+  protected readonly customPoiImportStatus = signal('');
   protected readonly customPoiPreviewIcons = signal<Record<string, string>>({});
   protected readonly customPoiPreviewColors = signal<Record<string, string>>({});
   protected readonly selectedCustomPoiId = signal<number | null>(null);
@@ -1667,6 +1671,88 @@ export class MapWindow implements OnInit, OnDestroy {
   protected readonly customPoiFeatureCodes = signal<GeoNamesFeatureCode[]>([]);
   protected readonly customPoiFeatureCodesLoading = signal(false);
   protected readonly customPoiFeatureCodesError = signal('');
+  protected readonly toggleCustomPoiHeaderActionMenu = (event: MouseEvent): void => {
+    event.preventDefault();
+    event.stopPropagation();
+    if (this.customPoiHeaderActionMenuOpen()) {
+      this.customPoiHeaderActionMenuOpen.set(false);
+      return;
+    }
+    this.customPoiHeaderActionMenuPosition.set(this.getRowActionMenuPosition(event, 170, 48, true));
+    this.customPoiHeaderActionMenuOpen.set(true);
+  };
+  protected readonly importCustomPoiKml = async (event: Event): Promise<void> => {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0];
+    input.value = '';
+    this.customPoiHeaderActionMenuOpen.set(false);
+    if (!file) return;
+    if (!/\.kml$/i.test(file.name)) {
+      this.customPoiImportStatus.set('Please select a KML (.kml) file.');
+      return;
+    }
+    if (!this.desktop) {
+      this.customPoiImportStatus.set('The desktop database is unavailable.');
+      return;
+    }
+    this.customPoiImportBusy.set(true);
+    this.customPoiImportStatus.set('Reading ' + file.name + '…');
+    try {
+      const xml = new DOMParser().parseFromString(await file.text(), 'application/xml');
+      if (xml.getElementsByTagName('parsererror').length) throw new Error('The selected KML file is not valid XML.');
+      const placemarks = Array.from(xml.getElementsByTagNameNS('*', 'Placemark'));
+      if (!placemarks.length) throw new Error('The KML file contains no Placemark entries.');
+      const featureCodes = this.customPoiFeatureCodes().length
+        ? this.customPoiFeatureCodes()
+        : await this.desktop.OfflineMap.getGeoNamesFeatureCodes();
+      this.customPoiFeatureCodes.set(featureCodes);
+      const defaultFeature = featureCodes.find(code => code.fullCode === 'S.POI');
+      if (!defaultFeature) throw new Error('The default GeoNames feature code S.POI is unavailable. Prepare the GeoNames POI database first.');
+      const existing = this.customMapPois();
+      const imported: CustomMapPoi[] = [];
+      const seen = new Set(existing.map(poi => [poi.name, poi.latitude, poi.longitude].join('|')));
+      let skipped = 0;
+      for (const placemark of placemarks) {
+        const name = placemark.getElementsByTagNameNS('*', 'name')[0]?.textContent?.trim() ?? '';
+        const point = placemark.getElementsByTagNameNS('*', 'Point')[0];
+        const coordinatesText = point?.getElementsByTagNameNS('*', 'coordinates')[0]?.textContent?.trim() ?? '';
+        const tuple = coordinatesText.split(/[\s]+/).find(value => value.length > 0);
+        const values = tuple?.split(',') ?? [];
+        const longitude = Number(values[0]);
+        const latitude = Number(values[1]);
+        if (!name || !Number.isFinite(latitude) || !Number.isFinite(longitude)
+          || latitude < -90 || latitude > 90 || longitude < -180 || longitude > 180) {
+          skipped++;
+          continue;
+        }
+        const key = [name, latitude, longitude].join('|');
+        if (seen.has(key)) {
+          skipped++;
+          continue;
+        }
+        seen.add(key);
+        const saved = await this.desktop.OfflineMap.addCustomGeoNamesPoi({
+          name: name.slice(0, 160), latitude, longitude,
+          featureClass: defaultFeature.featureClass, featureCode: defaultFeature.featureCode
+        });
+        imported.push({
+          id: saved.id, name: saved.name, featureClass: saved.featureClass, featureCode: saved.featureCode,
+          featureName: defaultFeature.featureName, latitude: saved.latitude, longitude: saved.longitude
+        });
+        this.customPoiImportStatus.set('Imported ' + imported.length + ' POI' + (imported.length === 1 ? '' : 's') + '…');
+      }
+      if (imported.length) {
+        this.customMapPois.update(items => [...items, ...imported]);
+        this.updateCustomPoiMap();
+      }
+      this.customPoiImportStatus.set('Imported ' + imported.length + ' POI' + (imported.length === 1 ? '' : 's')
+        + (skipped ? ' · skipped ' + skipped + ' invalid or duplicate entries' : '') + '.');
+    } catch (error) {
+      this.customPoiImportStatus.set(error instanceof Error ? error.message : String(error));
+    } finally {
+      this.customPoiImportBusy.set(false);
+    }
+  };
   protected readonly selectCustomPoi = (id: number): void => {
     this.selectedCustomPoiId.set(id);
     this.customPoiActionMenuOpen.set(null);
@@ -2048,7 +2134,7 @@ export class MapWindow implements OnInit, OnDestroy {
       this.customPoiActionMenuOpen.set(null);
     }
     if (target instanceof Element && target.closest('.color-picker')) return;
-    if (!(target instanceof Element) || !target.closest('.download-sources-header-action-menu, .download-sources-header-trigger')) {
+    if (!(target instanceof Element) || !target.closest('.custom-poi-header-action-menu, .custom-poi-header-trigger')) {\n      this.customPoiHeaderActionMenuOpen.set(false);\n    }\n    if (!(target instanceof Element) || !target.closest('.download-sources-header-action-menu, .download-sources-header-trigger')) {
       this.downloadSourcesHeaderActionMenuOpen.set(false);
     }
     if (target instanceof Element && target.closest('.map-source-picker')) return;
