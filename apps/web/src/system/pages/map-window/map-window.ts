@@ -188,9 +188,12 @@ export class MapWindow implements OnInit, OnDestroy {
     this.poiIconPickerOpen.set(true);
     void this.loadGeoNamesPoiIconCatalog(true);
     if (currentFileName && this.desktop) {
-      void this.desktop.OsmAndAtlas.getGeoNamesPoiIconCatalog(currentFileName, 0, 1)
-        .then(result => this.poiIconPickerCurrent.set(result.items[0] ?? null))
-        .catch(error => console.warn('[GeoNames] Could not load current custom icon preview:', error));
+      void this.desktop.OsmAndAtlas.getGeoNamesPoiIconData([currentFileName])
+        .then(data => {
+          const dataUrl = data[currentFileName];
+          this.poiIconPickerCurrent.set(dataUrl ? { fileName: currentFileName, dataUrl } : null);
+        })
+        .catch(error => console.warn('[GeoNames] Could not load current POI icon preview:', error));
     }
   };
   private mapsforgeWorkerOpened = false;
