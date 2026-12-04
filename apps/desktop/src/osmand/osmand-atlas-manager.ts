@@ -1592,36 +1592,56 @@ export class OsmAndAtlasManager {
         if (typeof icon === 'string' && /^[a-z0-9_.-]+\.svg$/i.test(icon)) featureIcons[featureCode] = icon;
       }
     }
-    const result: Record<string, string> = {};
-    for (const [featureCode, candidate] of Object.entries(featureIcons)) {
+    const iconLoadStartedAt = Date.now();
+    const loadedIcons = await Promise.all(Object.entries(featureIcons).map(async ([featureCode, candidate]) => {
       const match = filesByDirectory
         .map(({ directory, files }) => ({ directory, fileName: files.find(file => file === candidate) }))
         .find((entry): entry is { directory: string; fileName: string } => !!entry.fileName);
-      if (!match) continue;
-      let svg = readFileSync(join(match.directory, match.fileName), 'utf8');
-      if (svg.length > 128 * 1024 || !/<svg(?:\s|>)/i.test(svg)) {
+      if (!match) return null;
+
+      // File I/O must stay asynchronous in the Electron main process. Reading
+      // SVGs synchronously here can block every window and delay IPC/timers.
+      let svg: string;
+      try {
+        svg = await readFile(join(match.directory, match.fileName), 'utf8');
+      } catch (error) {
+        console.warn('[GeoNames][POI icons] Could not read SVG resource.', {
+          featureCode, fileName: match.fileName,
+          error: error instanceof Error ? error.message : String(error)
+        });
+        return null;
+      }
+      if (svg.length > 128 * 1024 || !/<svg(?:\\s|>)/i.test(svg)) {
         console.warn('[GeoNames][POI icons] Unsupported SVG resource.', {
           featureCode, fileName: match.fileName, bytes: svg.length
         });
-        continue;
+        return null;
       }
+
       // Preserve the SVG viewBox while rasterizing at 4x resolution.
-      const viewBox = svg.match(/\bviewBox\s*=\s*["']\s*[-+]?\d*\.?\d+[\s,]+[-+]?\d*\.?\d+[\s,]+(\d*\.?\d+)[\s,]+(\d*\.?\d+)\s*["']/i);
+      const viewBox = svg.match(/\\bviewBox\\s*=\\s*["']\\s*[-+]?\\d*\\.?\\d+[\\s,]+[-+]?\\d*\\.?\\d+[\\s,]+(\\d*\\.?\\d+)[\\s,]+(\\d*\\.?\\d+)\\s*["']/i);
       if (viewBox) {
         const width = Number(viewBox[1]);
         const height = Number(viewBox[2]);
         if (width > 0 && height > 0 && width <= 512 && height <= 512) {
-          svg = svg.replace(/<svg\b[^>]*>/i, root => '<svg width="' + (width * 4) + '" height="' + (height * 4) + '"'
-            + root.slice(4).replace(/\s+(?:width|height)\s*=\s*(?:"[^"]*"|'[^']*')/gi, ''));
+          svg = svg.replace(/<svg\\b[^>]*>/i, root => '<svg width="' + (width * 4) + '" height="' + (height * 4) + '"'
+            + root.slice(4).replace(/\\s+(?:width|height)\\s*=\\s*(?:"[^"]*"|'[^']*')/gi, ''));
         }
       }
-      result[featureCode] = 'data:image/svg+xml;base64,' + Buffer.from(svg, 'utf8').toString('base64');
-      console.info('[GeoNames][POI icons] Loaded high-resolution SVG.', {
-        featureCode, fileName: match.fileName,
-        viewBox: viewBox ? [Number(viewBox[1]), Number(viewBox[2])] : null, rasterScale: 4
-      });
+      return {
+        featureCode,
+        dataUrl: 'data:image/svg+xml;base64,' + Buffer.from(svg, 'utf8').toString('base64')
+      };
+    }));
+    const result: Record<string, string> = {};
+    for (const item of loadedIcons) {
+      if (item) result[item.featureCode] = item.dataUrl;
     }
-    console.info('[GeoNames][POI icons] Icon loading completed.', { featureCodeCount: Object.keys(result).length });
+    console.info('[GeoNames][POI icons] Icon loading completed.', {
+      featureCodeCount: Object.keys(result).length,
+      durationMs: Date.now() - iconLoadStartedAt,
+      synchronousFileReads: 0
+    });
     return result;
   };
 
