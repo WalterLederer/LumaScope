@@ -1972,14 +1972,3 @@ app-map-window .location-reverse-geocoding .fix-location-position-table tr.fix-l
   content: counter(track-table-row);
 }
 
-/* Number badges: black text on a white surface, matching Browse details. */
-.map-window .table-header-row-count,
-.map-window .gpx-loaded-track-count,
-.map-window .mbtiles-map-table td.offline-row-actions::before,
-.map-window .gpx-database-native-table tbody tr.gpx-database-file-row > .gpx-row-actions::before,
-.map-window .routing-point-index.table-row-number {
-  background: #fff !important;
-  color: #111 !important;
-  border: 1px solid #fff !important;
-  font-weight: 700;
-}
