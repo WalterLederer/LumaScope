@@ -1914,6 +1914,7 @@ app-map-window .location-reverse-geocoding .fix-location-position-table tr.fix-l
 }
 .map-window .mbtiles-map-table td.offline-row-actions::before,
 .map-window .gpx-file-row > .gpx-row-actions::before,
+.map-window .gpx-database-native-table tbody tr.gpx-database-file-row > .gpx-row-actions::before,
 .map-window .routing-point-index.table-row-number {
   display: inline-flex;
   align-items: center;
