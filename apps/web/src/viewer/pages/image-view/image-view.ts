@@ -845,18 +845,40 @@ export class ImageView {
   protected readonly hexCopyStatus = signal('');
   protected readonly hexMouseSelection = signal<{ start: number; end: number } | null>(null);
   private hexMouseSelectionAnchor: number | null = null;
-  protected readonly beginHexMouseSelection = (event: PointerEvent, offset: number): void => {
+  private getHexByteOffsetFromPointer(event: PointerEvent): number | null {
+    if (!(event.target instanceof Element)) return null;
+    const byteElement = event.target.closest<HTMLElement>('[data-byte-offset]');
+    if (!byteElement) return null;
+    const offset = Number(byteElement.dataset['byteOffset']);
+    return Number.isSafeInteger(offset) && offset >= 0 ? offset : null;
+  }
+  protected readonly beginHexMouseSelection = (event: PointerEvent): void => {
     if (event.button !== 0) return;
+    const offset = this.getHexByteOffsetFromPointer(event);
+    if (offset === null) return;
+    event.preventDefault();
     this.hexMouseSelectionAnchor = offset;
     this.hexMouseSelection.set({ start: offset, end: offset });
     this.hexCopyStatus.set('');
   };
-  protected readonly finishHexMouseSelection = (event: PointerEvent, offset: number): void => {
-    if (event.button !== 0 || this.hexMouseSelectionAnchor === null) return;
+  protected readonly updateHexMouseSelection = (event: PointerEvent): void => {
+    if (this.hexMouseSelectionAnchor === null || (event.buttons & 1) === 0) return;
+    const offset = this.getHexByteOffsetFromPointer(event);
+    if (offset === null) return;
     this.hexMouseSelection.set({
       start: Math.min(this.hexMouseSelectionAnchor, offset),
       end: Math.max(this.hexMouseSelectionAnchor, offset)
     });
+  };
+  protected readonly finishHexMouseSelection = (event: PointerEvent): void => {
+    if (this.hexMouseSelectionAnchor === null) return;
+    const offset = this.getHexByteOffsetFromPointer(event);
+    if (offset !== null) {
+      this.hexMouseSelection.set({
+        start: Math.min(this.hexMouseSelectionAnchor, offset),
+        end: Math.max(this.hexMouseSelectionAnchor, offset)
+      });
+    }
     this.hexMouseSelectionAnchor = null;
   };
   protected readonly copyHexMouseSelection = async (): Promise<void> => {
