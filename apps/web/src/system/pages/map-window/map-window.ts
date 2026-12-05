@@ -156,6 +156,8 @@ export class MapWindow implements OnInit, OnDestroy {
   protected readonly poiIconPickerFeatureCodeError = signal('');
   protected readonly poiIconPickerSearch = signal('');
   protected readonly poiIconPickerItems = signal<Array<{ fileName: string; dataUrl: string }>>([]);
+  private geoNamesPoiIconCatalogCache: Array<{ fileName: string; dataUrl: string }> = [];
+  private geoNamesPoiIconCatalogLoaded = false;
   protected readonly poiIconPickerSelected = signal('');
   protected readonly poiIconPickerCurrent = signal<{ fileName: string; dataUrl: string } | null>(null);
   protected readonly poiIconPickerCurrentIsCustom = signal(false);
@@ -213,18 +215,13 @@ export class MapWindow implements OnInit, OnDestroy {
     this.poiIconPickerColor.set(currentColor || '#8a8175');
     this.poiIconPickerCurrent.set(null);
     this.poiIconPickerSearch.set('');
-    this.poiIconPickerItems.set([]);
-    this.poiIconPickerTotal.set(0);
     this.poiIconPickerOpen.set(true);
-    void this.loadGeoNamesPoiIconCatalog(true);
-    if (currentFileName && this.desktop) {
-      void this.desktop.OsmAndAtlas.getGeoNamesPoiIconData([currentFileName])
-        .then(data => {
-          const dataUrl = data[currentFileName];
-          this.poiIconPickerCurrent.set(dataUrl ? { fileName: currentFileName, dataUrl } : null);
-        })
-        .catch(error => console.warn('[GeoNames] Could not load current POI icon preview:', error));
-    }
+    void this.loadGeoNamesPoiIconCatalog(true).then(() => {
+      const currentIcon = currentFileName
+        ? this.geoNamesPoiIconCatalogCache.find(item => item.fileName === currentFileName) ?? null
+        : null;
+      this.poiIconPickerCurrent.set(currentIcon);
+    });
   };
   private mapsforgeWorkerOpened = false;
   private garminImgWorkerOpened = false;
@@ -7111,13 +7108,20 @@ export class MapWindow implements OnInit, OnDestroy {
   protected readonly loadGeoNamesPoiIconCatalog = async (reset = false): Promise<void> => {
     if (!this.desktop || this.poiIconPickerLoading()) return;
     this.poiIconPickerLoading.set(true);
-    const offset = reset ? 0 : this.poiIconPickerItems().length;
     try {
-      const result = await this.desktop.OsmAndAtlas.getGeoNamesPoiIconCatalog(
-        this.poiIconPickerSearch(), offset, 10000
-      );
-      this.poiIconPickerItems.set(reset ? result.items : [...this.poiIconPickerItems(), ...result.items]);
-      this.poiIconPickerTotal.set(result.total);
+      // Load and decode the SVG catalogue once per application session. Search
+      // and subsequent dialog openings reuse the in-memory data URLs.
+      if (!this.geoNamesPoiIconCatalogLoaded) {
+        const result = await this.desktop.OsmAndAtlas.getGeoNamesPoiIconCatalog('', 0, 10000);
+        this.geoNamesPoiIconCatalogCache = result.items;
+        this.geoNamesPoiIconCatalogLoaded = true;
+      }
+      const query = this.poiIconPickerSearch().trim().toLowerCase();
+      const filtered = query
+        ? this.geoNamesPoiIconCatalogCache.filter(item => item.fileName.toLowerCase().includes(query))
+        : this.geoNamesPoiIconCatalogCache;
+      this.poiIconPickerItems.set(filtered);
+      this.poiIconPickerTotal.set(filtered.length);
       if (reset) {
         const selectedFileName = this.poiIconPickerSelected();
         if (selectedFileName) {
