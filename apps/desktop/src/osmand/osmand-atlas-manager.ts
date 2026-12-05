@@ -24,7 +24,7 @@ function createGeoNamesPoiSvgDataUrl(svg: string): string | null {
   if (svg.length > 128 * 1024 || !/<svg(?:\s|>)/i.test(svg)) return null;
   const rootMatch = svg.match(/<svg\b([^>]*)>/i);
   if (!rootMatch) return null;
-  const rootAttributes = rootMatch[1];
+  const rootAttributes = rootMatch[1] ?? '';
   const viewBox = rootAttributes.match(/\bviewBox\s*=\s*(?:"([^"]*)"|'([^']*)')/i);
   let normalizedViewBox = viewBox?.[1] ?? viewBox?.[2] ?? '';
   if (!normalizedViewBox) {
@@ -1737,7 +1737,7 @@ export class OsmAndAtlasManager {
           return items;
         })().finally(() => { this.geoNamesPoiIconCatalogLoad = null; });
       }
-      catalog = await this.geoNamesPoiIconCatalogLoad;
+      catalog = await this.geoNamesPoiIconCatalogLoad!;
     }
     const normalizedQuery = String(query ?? '').trim().toLowerCase();
     const filtered = normalizedQuery
