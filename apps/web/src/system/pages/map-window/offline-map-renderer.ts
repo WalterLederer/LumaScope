@@ -2653,8 +2653,8 @@ export class OfflineMapRenderer {
       preview.appendChild(hideButton);
     }
     const poiKey = String(properties['featureCode'] ?? '');
-    const isPocketNavigation = properties['sourceId'] === 'pocketnavigation';
     const categoryId = String(properties['categoryId'] ?? '');
+    const isPocketNavigation = properties['sourceId'] === 'pocketnavigation' || (properties['sourceId'] === 'custom' && !!categoryId);
     const customIconFileName = String(properties['customIconFileName'] ?? '');
     const customCircleColor = String(properties['customCircleColor'] ?? this.geoNamesPoiFeatureColors[poiKey] ?? '');
     const defaultIconFileName = this.geoNamesPoiDefaultIconFiles[String(properties['featureCode'] ?? '')] ?? '';
