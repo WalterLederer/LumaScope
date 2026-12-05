@@ -1558,7 +1558,7 @@ export class OsmAndAtlasManager {
   }
 
   private normalizeGeoNamesPoiIconFileName(fileName: string): string {
-    return fileName.replace(/\\.svg$/i, '.png');
+    return fileName.replace(/\.svg$/i, '.png');
   }
 
   private async readGeoNamesPoiPngDataUrl(filePath: string): Promise<string | null> {
@@ -1590,7 +1590,7 @@ export class OsmAndAtlasManager {
       for (const [featureCode, value] of Object.entries(configuredStyles)) {
         if (!/^[A-Z0-9]{2,8}$/.test(featureCode) || !value || typeof value !== 'object' || Array.isArray(value)) continue;
         const icon = (value as Record<string, unknown>).icon;
-        if (typeof icon === 'string' && /^[a-z0-9_.-]+\\.(?:svg|png)$/i.test(icon)) {
+        if (typeof icon === 'string' && /^[a-z0-9_.-]+\.(?:svg|png)$/i.test(icon)) {
           featureIcons[featureCode] = this.normalizeGeoNamesPoiIconFileName(icon);
         }
       }
@@ -1622,7 +1622,7 @@ export class OsmAndAtlasManager {
     for (const [featureCode, value] of Object.entries(validConfigured)) {
       if (!/^[A-Z0-9]{2,8}$/.test(featureCode) || !value || typeof value !== 'object' || Array.isArray(value)) continue;
       const icon = (value as Record<string, unknown>).icon;
-      if (typeof icon !== 'string' || !/^[a-z0-9_.-]+\\.(?:svg|png)$/i.test(icon)) continue;
+      if (typeof icon !== 'string' || !/^[a-z0-9_.-]+\.(?:svg|png)$/i.test(icon)) continue;
       const pngName = this.normalizeGeoNamesPoiIconFileName(icon);
       if (files.has(pngName)) result[featureCode] = pngName;
     }
@@ -1669,7 +1669,7 @@ export class OsmAndAtlasManager {
     const available = new Set(await readdir(iconDirectory));
     const result: Record<string, string> = {};
     for (const requestedName of fileNames) {
-      if (typeof requestedName !== 'string' || !/^[a-z0-9_.-]+\\.(?:svg|png)$/i.test(requestedName)) continue;
+      if (typeof requestedName !== 'string' || !/^[a-z0-9_.-]+\.(?:svg|png)$/i.test(requestedName)) continue;
       const fileName = this.normalizeGeoNamesPoiIconFileName(requestedName);
       if (!available.has(fileName)) continue;
       const dataUrl = await this.readGeoNamesPoiPngDataUrl(join(iconDirectory, fileName));
