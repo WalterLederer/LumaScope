@@ -2042,7 +2042,7 @@
       }
       @if (poiIconPickerOpen()) {
         <div class="geonames-poi-icon-dialog-backdrop" (click)="closeGeoNamesPoiIconPicker()">
-          <section class="geonames-poi-icon-dialog" role="dialog" aria-modal="true" aria-labelledby="geonames-poi-icon-dialog-title" (click)="$event.stopPropagation()">
+          <section class="geonames-poi-icon-dialog poi-icon-picker-dialog" role="dialog" aria-modal="true" aria-labelledby="geonames-poi-icon-dialog-title" (click)="$event.stopPropagation()">
             <header class="geonames-poi-icon-dialog-header">
               <div>
                 <h2 id="geonames-poi-icon-dialog-title">POI Settings</h2>
@@ -2117,7 +2117,7 @@
       }
       @if (pocketNavigationIconPickerOpen()) {
         <div class="geonames-poi-icon-dialog-backdrop" (click)="pocketNavigationIconPickerOpen.set(false)">
-          <section class="geonames-poi-icon-dialog" role="dialog" aria-modal="true" aria-labelledby="pocketnavigation-poi-icon-dialog-title" (click)="$event.stopPropagation()">
+          <section class="geonames-poi-icon-dialog poi-icon-picker-dialog" role="dialog" aria-modal="true" aria-labelledby="pocketnavigation-poi-icon-dialog-title" (click)="$event.stopPropagation()">
             <header class="geonames-poi-icon-dialog-header">
               <div>
                 <h2 id="pocketnavigation-poi-icon-dialog-title">Pocketnavigation POI Icon</h2>
