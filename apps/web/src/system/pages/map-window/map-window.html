@@ -2088,6 +2088,11 @@
               </div>
             }
             <div class="geonames-poi-icon-color-row">
+              <label for="geonames-poi-icon-color">Icon color for all {{ poiIconPickerPoi()?.featureName || poiIconPickerPoi()?.featureCode }} ({{ poiIconPickerPoi()?.featureCode }}) POIs</label>
+              <input id="geonames-poi-icon-color" type="color" [value]="poiIconPickerIconColor()" (input)="changeGeoNamesPoiIconColor($any($event.target).value)">
+              @if (poiIconPickerCurrentIconColor()) { <span>Custom: {{ poiIconPickerCurrentIconColor() }}</span> } @else { <span>Original PNG colors</span> }
+            </div>
+            <div class="geonames-poi-icon-color-row">
               <label for="geonames-poi-feature-color">Circle color for all {{ poiIconPickerPoi()?.featureName || poiIconPickerPoi()?.featureCode }} ({{ poiIconPickerPoi()?.featureCode }}) POIs</label>
               <input id="geonames-poi-feature-color" type="color" [value]="poiIconPickerColor()" (input)="changeGeoNamesPoiColor($any($event.target).value)">
               @if (poiIconPickerCurrentColor()) {
@@ -2097,14 +2102,14 @@
               }
             </div>
             <div class="geonames-poi-icon-search">
-              <input type="search" [value]="poiIconPickerSearch()" (input)="poiIconPickerSearch.set($any($event.target).value)" (keydown.enter)="loadGeoNamesPoiIconCatalog(true)" placeholder="Search SVG filename…">
+              <input type="search" [value]="poiIconPickerSearch()" (input)="poiIconPickerSearch.set($any($event.target).value)" (keydown.enter)="loadGeoNamesPoiIconCatalog(true)" placeholder="Search PNG filename…">
               <button type="button" (click)="loadGeoNamesPoiIconCatalog(true)" [disabled]="poiIconPickerLoading()">Search</button>
             </div>
             @if (poiIconPickerApplyError()) { <div class="geonames-poi-feature-description geonames-poi-feature-description-error" role="alert">{{ poiIconPickerApplyError() }}</div> }
-            <div class="geonames-poi-icon-results" aria-label="SVG icon files">
+            <div class="geonames-poi-icon-results" aria-label="PNG icon files">
               @for (item of poiIconPickerItems(); track item.fileName) {
                 <label class="geonames-poi-icon-item" [attr.data-file-name]="item.fileName" [class.selected]="poiIconPickerSelected() === item.fileName" [style.--poi-icon-selection-color]="poiIconPickerColor()">
-                  <input type="radio" name="geonames-poi-svg-icon" [checked]="poiIconPickerSelected() === item.fileName" (change)="selectGeoNamesPoiIcon(item.fileName)" [attr.aria-label]="item.fileName">
+                  <input type="radio" name="geonames-poi-png-icon" [checked]="poiIconPickerSelected() === item.fileName" (change)="selectGeoNamesPoiIcon(item.fileName)" [attr.aria-label]="item.fileName">
                   <span class="geonames-poi-icon-thumb"><img [src]="item.dataUrl" [alt]="item.fileName" loading="lazy" decoding="async"></span>
                   <span class="geonames-poi-icon-filename" [title]="item.fileName">{{ item.fileName }}</span>
                   @if (poiIconPickerSelected() === item.fileName) { <span class="geonames-poi-icon-check">Selected</span> }
@@ -2112,13 +2117,13 @@
               }
             </div>
             <div class="geonames-poi-icon-dialog-footer">
-              <span>{{ poiIconPickerItems().length }} / {{ poiIconPickerTotal() }} SVG files @if (poiIconPickerLoading()) { · Loading… }</span>
+              <span>{{ poiIconPickerItems().length }} / {{ poiIconPickerTotal() }} PNG files @if (poiIconPickerLoading()) { · Loading… }</span>
               <span class="geonames-poi-icon-dialog-spacer"></span>
               <button type="button" class="geonames-poi-icon-reset" (click)="loadGeoNamesPoiIconCatalog(false, true)" [disabled]="poiIconPickerLoading() || poiIconPickerItems().length >= poiIconPickerTotal()">Load more</button>
-              <button type="button" class="geonames-poi-icon-reset" (click)="applyGeoNamesPoiStyle(null, undefined)">Default icon</button>
-              <button type="button" class="geonames-poi-icon-reset" (click)="applyGeoNamesPoiStyle(undefined, null)">Default color</button>
+              <button type="button" class="geonames-poi-icon-reset" (click)="applyGeoNamesPoiStyle(null, undefined, undefined)">Default icon</button>
+              <button type="button" class="geonames-poi-icon-reset" (click)="applyGeoNamesPoiStyle(undefined, null, undefined)">Default color</button>
               <button type="button" (click)="closeGeoNamesPoiIconPicker()">Cancel</button>
-              <button type="button" class="primary" (click)="applyGeoNamesPoiStyle(poiIconPickerIconChanged() ? (poiIconPickerSelected() || null) : undefined, poiIconPickerColorChanged() ? poiIconPickerColor() : undefined)" [disabled]="(!poiIconPickerIconChanged() && !poiIconPickerColorChanged()) || poiIconPickerApplying()">{{ poiIconPickerApplying() ? 'Applying…' : 'Apply' }}</button>
+              <button type="button" class="primary" (click)="applyGeoNamesPoiStyle(poiIconPickerIconChanged() ? (poiIconPickerSelected() || null) : undefined, poiIconPickerColorChanged() ? poiIconPickerColor() : undefined, poiIconPickerIconColorChanged() ? poiIconPickerIconColor() : undefined)" [disabled]="(!poiIconPickerIconChanged() && !poiIconPickerColorChanged()) || poiIconPickerApplying()">{{ poiIconPickerApplying() ? 'Applying…' : 'Apply' }}</button>
             </div>
           </section>
         </div>
