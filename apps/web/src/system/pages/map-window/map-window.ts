@@ -3802,12 +3802,12 @@ export class MapWindow implements OnInit, OnDestroy {
     this.markerStatus.set('Checking photo database completeness…');
     try {
       const completeness = await this.checkPhotoDatabaseCompleteness(directory);
-      if (completeness.missing.length > 0) {
+      if (completeness.missingCount > 0) {
         this.photoDatabaseReady.set(false);
-        this.photoDatabaseMessage.set(`Photo database incomplete: ${completeness.missing.length} of ${completeness.total} images in the selected folder are missing database records or have changed since caching. Open the thumbnail view and use the hamburger menu → Cache folder, or run Build Cache for this folder.`);
+        this.photoDatabaseMessage.set(`Photo database incomplete: ${completeness.missingCount} of ${completeness.total} images in the selected folder are missing database records or have changed since caching. Open the thumbnail view and use the hamburger menu → Cache folder, or run Build Cache for this folder.`);
         this.useAllPhotosInDb.set(false);
         this.saveSetting('useAllPhotosInDb', false);
-        this.markerStatus.set(`Photo database incomplete: ${completeness.missing.length} of ${completeness.total} images in the selected folder have no database record. Run Build Cache for this folder first.`);
+        this.markerStatus.set(`Photo database incomplete: ${completeness.missingCount} of ${completeness.total} images in the selected folder have no database record. Run Build Cache for this folder first.`);
         return;
       }
       this.useAllPhotosInDb.set(true);
@@ -3857,11 +3857,11 @@ export class MapWindow implements OnInit, OnDestroy {
     try {
       const completeness = await this.checkPhotoDatabaseCompleteness(directory);
       if (generation !== this.photoDatabaseCheckGeneration) return false;
-      const ready = completeness.missing.length === 0;
+      const ready = completeness.missingCount === 0;
       this.photoDatabaseReady.set(ready);
       this.photoDatabaseMessage.set(ready
         ? `Photo database complete: all ${completeness.total} images in the selected folder have current database records.`
-        : `Photo database incomplete: ${completeness.missing.length} of ${completeness.total} images in the selected folder are missing database records or have changed since caching. Open the thumbnail view and use the hamburger menu → Cache folder, or run Build Cache for this folder. The Images tab is disabled until the cache is complete.`);
+        : `Photo database incomplete: ${completeness.missingCount} of ${completeness.total} images in the selected folder are missing database records or have changed since caching. Open the thumbnail view and use the hamburger menu → Cache folder, or run Build Cache for this folder. The Images tab is disabled until the cache is complete.`);
       if (!ready) {
         this.directoryMarkersEnabled.set(false);
         this.saveSetting('directoryMarkersEnabled', false);
@@ -3887,7 +3887,7 @@ export class MapWindow implements OnInit, OnDestroy {
     }
   }
 
-  private async checkPhotoDatabaseCompleteness(directory: string, recursive = this.currentFolderRecursive): Promise<{ total: number; missing: string[] }> {
+  private async checkPhotoDatabaseCompleteness(directory: string, recursive = this.currentFolderRecursive): Promise<{ total: number; missingCount: number }> {
     const cacheManager = this.desktop?.CacheManager;
     if (!cacheManager) throw new Error('The photo database service is unavailable.');
     // Use the database manager's direct coverage check. It compares file size
@@ -3896,7 +3896,7 @@ export class MapWindow implements OnInit, OnDestroy {
     const result = await cacheManager.checkPhotoDatabaseCoverage(directory, recursive);
     return {
       total: result.total,
-      missing: result.missingCount > 0 ? Array.from({ length: result.missingCount }, (_, index) => String(index + 1)) : []
+      missingCount: result.missingCount
     };
   }
 
@@ -3925,10 +3925,10 @@ export class MapWindow implements OnInit, OnDestroy {
           this.markerStatus.set('Checking photo database completeness in the selected folder…');
           const completeness = await this.checkPhotoDatabaseCompleteness(directory);
           if (generation !== this.markerScanGeneration || !this.directoryMarkersEnabled()) return;
-          if (completeness.missing.length > 0) {
+          if (completeness.missingCount > 0) {
             this.useAllPhotosInDb.set(false);
             this.saveSetting('useAllPhotosInDb', false);
-            this.markerStatus.set(`Photo database incomplete: ${completeness.missing.length} of ${completeness.total} images in the selected folder have no database record. Run Build Cache for this folder first.`);
+            this.markerStatus.set(`Photo database incomplete: ${completeness.missingCount} of ${completeness.total} images in the selected folder have no database record. Run Build Cache for this folder first.`);
             return;
           }
         }
@@ -9121,10 +9121,10 @@ export class MapWindow implements OnInit, OnDestroy {
       }
       this.gpxError.set('Checking photo database completeness…');
       const completeness = await this.checkPhotoDatabaseCompleteness(directory);
-      if (completeness.missing.length > 0) {
+      if (completeness.missingCount > 0) {
         this.photoDatabaseReady.set(false);
-        this.photoDatabaseMessage.set(`Photo database incomplete: ${completeness.missing.length} of ${completeness.total} images in the selected folder are missing database records or have changed since caching. Open the thumbnail view and use the hamburger menu → Cache folder, or run Build Cache for this folder.`);
-        this.gpxError.set(`Photo database incomplete: ${completeness.missing.length} of ${completeness.total} images in the selected folder have no database record. GPX generation was cancelled. Run Build Cache for this folder first.`);
+        this.photoDatabaseMessage.set(`Photo database incomplete: ${completeness.missingCount} of ${completeness.total} images in the selected folder are missing database records or have changed since caching. Open the thumbnail view and use the hamburger menu → Cache folder, or run Build Cache for this folder.`);
+        this.gpxError.set(`Photo database incomplete: ${completeness.missingCount} of ${completeness.total} images in the selected folder have no database record. GPX generation was cancelled. Run Build Cache for this folder first.`);
         return;
       }
       if (!markers.length) {
