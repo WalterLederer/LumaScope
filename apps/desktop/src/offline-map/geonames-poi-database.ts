@@ -347,6 +347,8 @@ export const removeImportableGeoNamesPoiData = (databasePath: string): void => {
         db.exec(`
           DELETE FROM pocketnavigation_poi_rtree;
           DELETE FROM pocketnavigation_pois;
+          -- Category rows own the imported BMP paths. Removing them clears all
+          -- references to the previous source directory without deleting files.
           DELETE FROM pocketnavigation_categories;
         `);
       }
