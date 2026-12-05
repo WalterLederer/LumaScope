@@ -411,22 +411,24 @@ export class FileSystem {
       const entries = (await readdir(path, { withFileTypes: true }))
         .filter(file => file.isDirectory() && ![ '.cache', '.thumbnails' ].includes(file.name.toLowerCase()));
 
-      // Keep directory metadata lookups asynchronous; statSync here can freeze the Electron main process.
-      const directories = await Promise.all(entries.map(async file => {
+      // This endpoint feeds the folder tree and only needs directory names
+      // and paths. Dirent already identifies directories, so avoid an extra
+      // stat() request for every child (especially expensive on network drives).
+      const directories = entries.map(file => {
         const directoryPath = join(path, file.name);
-        const stats = await stat(directoryPath);
-
         return {
           path: directoryPath,
           name: file.name,
           parent: path,
           isDirectory: true,
           ext: extname(file.name),
-          createdAt: stats.birthtimeMs,
-          size: stats.size,
-          modifiedAt: stats.mtimeMs
+          // FileInfo requires metadata fields, but the tree and its callers do
+          // not consume them. Do not fetch metadata solely to populate them.
+          createdAt: 0,
+          size: 0,
+          modifiedAt: 0
         } satisfies FileInfo;
-      }));
+      });
 
       const data = directories.sort(this.sortByNameAsc);
       console.log('[FileSystem.readDirectories] DONE', JSON.stringify({
