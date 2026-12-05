@@ -65,7 +65,7 @@ port.once('message', async (request: WorkerRequest) => {
   const nativeReadDirectory = loadFastReaddir();
   const pendingDirectories = [request.path];
   const files: WorkerFileInfo[] = [];
-  const supportedExtensions = new Set(request.supportedExtensions.map(value => value.toLowerCase().replace(/^\\./, '')));
+  const supportedExtensions = new Set(request.supportedExtensions.map(value => value.toLowerCase().replace(/\./, '')));
   let directoriesRead = 0;
   let nativeDirectories = 0;
   let fallbackDirectories = 0;
@@ -113,7 +113,7 @@ port.once('message', async (request: WorkerRequest) => {
             }
             continue;
           }
-          const extension = extname(name).toLowerCase().replace(/^\\./, '');
+          const extension = extname(name).toLowerCase().replace(/\./, '');
           if (!request.includeUnsupported && !supportedExtensions.has(extension)) continue;
           const filePath = join(currentDirectory, name);
           let size = Number(nativeEntry.length);
@@ -154,7 +154,7 @@ port.once('message', async (request: WorkerRequest) => {
           continue;
         }
         if (!dirent.isFile()) continue;
-        const extension = extname(name).toLowerCase().replace(/^\\./, '');
+        const extension = extname(name).toLowerCase().replace(/\./, '');
         if (!request.includeUnsupported && !supportedExtensions.has(extension)) continue;
 
         const filePath = join(currentDirectory, name);
