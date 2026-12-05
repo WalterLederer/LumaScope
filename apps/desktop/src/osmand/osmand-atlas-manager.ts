@@ -1650,6 +1650,12 @@ export class OsmAndAtlasManager {
         if (typeof icon === 'string' && /^[a-z0-9_.-]+\.svg$/i.test(icon)) featureIcons[featureCode] = icon;
       }
     }
+    // Palace (GeoNames S.PAL) was missing from older user configurations.
+    // Use OsmAnd's sightseeing/castle icon unless the user explicitly configured
+    // PAL (including an intentional empty/disabled entry).
+    if (!Object.prototype.hasOwnProperty.call(configuredStyles ?? {}, 'PAL')) {
+      featureIcons.PAL = 'mx_sightseeing.svg';
+    }
     const iconLoadStartedAt = Date.now();
     const loadedIcons = await Promise.all(Object.entries(featureIcons).map(async ([featureCode, candidate]) => {
       const match = filesByDirectory
@@ -1662,7 +1668,7 @@ export class OsmAndAtlasManager {
       const dataUrl = await this.readGeoNamesPoiSvgDataUrl(join(match.directory, match.fileName));
       if (!dataUrl) {
         console.warn('[GeoNames][POI icons] Unsupported SVG resource.', {
-          featureCode, fileName: match.fileName, bytes: svg.length
+          featureCode, fileName: match.fileName
         });
         return null;
       }
@@ -1701,6 +1707,10 @@ export class OsmAndAtlasManager {
       if (index >= 0) {
         result[featureCode] = icon;
       }
+    }
+    if (!Object.prototype.hasOwnProperty.call(configured, 'PAL')
+      && filesByDirectory.some(files => files.includes('mx_sightseeing.svg'))) {
+      result.PAL = 'mx_sightseeing.svg';
     }
     return result;
   };
