@@ -275,6 +275,21 @@ export class OfflineMapManager {
   }
   return icons;
  };
+ @IpcHandler({name:'OfflineMap.getPocketNavigationPoiIconCatalog'})
+ readonly getPocketNavigationPoiIconCatalog=async(_event:IpcMainInvokeEvent,offset=0,limit=120):Promise<{items:Array<{fileName:string;dataUrl:string}>;total:number}>=>{
+  const databasePath=getGeoNamesPoiDatabasePath(app.getPath('userData'));
+  const filePaths=[...new Map(readPocketNavigationCategories(databasePath)
+   .filter(category=>existsSync(category.iconPath))
+   .map(category=>[basename(category.iconPath).toLowerCase(),category.iconPath] as const)).values()]
+   .sort((left,right)=>basename(left).localeCompare(basename(right)));
+  const safeOffset=Math.max(0,Math.min(filePaths.length,Math.floor(Number(offset)||0)));
+  const safeLimit=Math.max(1,Math.min(240,Math.floor(Number(limit)||120)));
+  const items=filePaths.slice(safeOffset,safeOffset+safeLimit).map(filePath=>({
+   fileName:basename(filePath),
+   dataUrl:'data:image/bmp;base64,'+readFileSync(filePath).toString('base64')
+  }));
+  return {items,total:filePaths.length};
+ };
  @IpcHandler({name:'OfflineMap.getGeoNamesFeatureCodes'})
  readonly getGeoNamesFeatureCodes=async(_event:IpcMainInvokeEvent):Promise<GeoNamesFeatureCode[]>=>{
   return getGeoNamesFeatureCodes(getGeoNamesPoiDatabasePath(app.getPath('userData')));
