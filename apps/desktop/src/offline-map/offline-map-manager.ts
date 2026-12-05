@@ -6,7 +6,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { IpcHandler } from '../app/decorators/ipc-handler';
 import { getOfflineFileEntries, readAppSettings, updateAppSettingsSection } from '../settings/app-settings';
 import { addCustomGeoNamesPoi as insertCustomGeoNamesPoi, getCustomGeoNamesPois as readCustomGeoNamesPois, getGeoNamesFeatureCode, getGeoNamesFeatureCodes, getGeoNamesPoiDatabasePath, getGeoNamesPoiSources as readGeoNamesPoiSources, prepareGeoNamesPoiDatabase, queryGeoNamesPois, removeCustomGeoNamesPoi as deleteCustomGeoNamesPoi, setGeoNamesPoiSourceEnabled, type CustomGeoNamesPoiInput, type GeoNamesFeatureCode, type GeoNamesPoi, type GeoNamesPoiImportProgress } from './geonames-poi-database';
-import { getPocketNavigationCategories, importPocketNavigationPois, queryPocketNavigationPois, type PocketNavigationImportProgress } from './pocketnavigation-poi-database';
+import { getPocketNavigationCategories as readPocketNavigationCategories, importPocketNavigationPois, queryPocketNavigationPois, type PocketNavigationImportProgress } from './pocketnavigation-poi-database';
 export interface OfflineMapStatus { obfMetadataAvailable?:boolean; obfSectionCount?:number; obfSections?:Array<{name:string;minZoom:number;maxZoom:number}>; obfIsBasemap?:boolean; obfMetadataError?:string; type?:'mbtiles'|'obf'|'mapsforge'|'garmin-img'; updateMatched?:boolean; id:string; available:boolean; enabled:boolean; filePath:string; fileName:string; fileSize:number; lastModified:number; name:string; format:string; minZoom:number; maxZoom:number; bounds:string|null; error:string|null; schema?:'shortbread'|'openmaptiles'; vectorLayers?:string[]; updateAvailable?:boolean|null; updateChecked?:boolean; updateDate?:string|null; updateSource?:string|null; }
 export interface OfflineMapCatalogueFile { fileName:string; fileType:'obf'|'mbtiles'|'mapsforge'; dateMs:number|null; source:string; url:string; matched:boolean; }
 export interface OfflineMapUpdateCheckResult { maps:OfflineMapStatus[]; checkedAt:string; filesFound:number; matchedMaps:number; unmatchedMaps:number; catalogueFiles:OfflineMapCatalogueFile[]; sourceErrors:string[]; }
@@ -263,12 +263,12 @@ export class OfflineMapManager {
   });
  };
  @IpcHandler({name:'OfflineMap.getPocketNavigationCategories'})
-  readonly getPocketNavigationCategories=async():Promise<Array<{categoryId:string;categoryName:string;iconPath:string;poiCount:number}>>=>getPocketNavigationCategories(getGeoNamesPoiDatabasePath(app.getPath('userData')));
+  readonly getPocketNavigationCategories=async():Promise<Array<{categoryId:string;categoryName:string;iconPath:string;poiCount:number}>>=>readPocketNavigationCategories(getGeoNamesPoiDatabasePath(app.getPath('userData')));
   @IpcHandler({name:'OfflineMap.getPocketNavigationPoiIcons'})
  readonly getPocketNavigationPoiIcons=async():Promise<Record<string,{fileName:string;dataUrl:string}>>=>{
   const databasePath=getGeoNamesPoiDatabasePath(app.getPath('userData'));
   const icons:Record<string,{fileName:string;dataUrl:string}>={};
-  for(const category of getPocketNavigationCategories(databasePath)){
+  for(const category of readPocketNavigationCategories(databasePath)){
    if(!existsSync(category.iconPath))continue;
    const fileName=basename(category.iconPath);
    icons[category.categoryId]={fileName,dataUrl:'data:image/bmp;base64,'+readFileSync(category.iconPath).toString('base64')};
