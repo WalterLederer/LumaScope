@@ -1939,14 +1939,11 @@ app-map-window .location-reverse-geocoding .fix-location-position-table tr.fix-l
   justify-content: center;
   width: 42px;
   height: 42px;
-  border: 1px solid color-mix(in srgb, currentColor 28%, transparent);
-  border-radius: 50%;
-  box-sizing: border-box;
-  overflow: hidden;
 }
 .map-window .geonames-poi-icon-current .geonames-poi-icon-preview img {
-  width: 30px;
-  height: 30px;
+  display: block;
+  width: 42px;
+  height: 42px;
   object-fit: contain;
 }
 
