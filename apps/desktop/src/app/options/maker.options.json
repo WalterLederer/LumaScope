@@ -85,7 +85,8 @@
       "to": "desktop",
       "filter": [
         "thumb-worker.js",
-        "photo-db-worker.js"
+        "photo-db-worker.js",
+        "directory-enumerator-worker.js"
       ]
     }
   ],
