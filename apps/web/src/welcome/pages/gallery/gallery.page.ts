@@ -452,6 +452,11 @@ export class GalleryPage {
   protected readonly selectLocation = (node: TreeNode<string>) =>
     this.galleryState.navigateTo(node.navigationPath ?? node.id).subscribe();
 
+  protected readonly onSelectedImagePathChanged = (path: string | null): void => {
+    if (path) this.galleryState.rememberSelectedPhotoFolder(path);
+    this.selectedImagePathChanged.emit(path);
+  };
+
   protected readonly openImage = (file: FileInfo): void => {
     const extension = (file.ext ?? '').toLocaleLowerCase().replace(/^\./, '');
     if (!supportedFileExtensions.includes(extension)) {
