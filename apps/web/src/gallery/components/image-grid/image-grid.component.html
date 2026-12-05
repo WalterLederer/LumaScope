@@ -27,7 +27,7 @@
         <input type="search" [value]="nameFilter()" (input)="updateNameFilter($any($event.target).value)" aria-label="Filter by file name" placeholder="Filter names (all terms)..." />
       </label>
       @if (windowsPreviewSupported()) {
-        <label class="gallery-preview-toggle" title="Show the selected file in the Preview panel">
+        <label class="gallery-preview-toggle lumascope-surface-box" title="Show the selected file in the Preview panel">
           <input type="checkbox" [checked]="previewEnabled()" (change)="setPreviewEnabled($any($event.target).checked)" />
           <span>Preview</span>
         </label>
