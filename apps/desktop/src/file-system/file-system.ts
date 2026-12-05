@@ -1,7 +1,7 @@
 import { app, BrowserWindow, dialog, IpcMainInvokeEvent, shell } from 'electron';
 import { ApiResponse, FileInfo, SortDirection, SortType, supportedFileExtensions, formatOsDateTime } from 'internal-api';
 import { Dirent, existsSync, statSync } from 'node:fs';
-import { copyFile, mkdir, open, readdir, readFile, stat, unlink, writeFile } from 'node:fs/promises';
+import { copyFile, mkdir, open, opendir, readdir, readFile, stat, unlink, writeFile } from 'node:fs/promises';
 import { dirname, extname, join } from 'node:path';
 import { Worker } from 'node:worker_threads';
 import { IpcHandler } from '../app/decorators/ipc-handler';
@@ -447,7 +447,23 @@ export class FileSystem {
     }
   };
 
-    @IpcHandler({ name: 'FileSystem.prepareGalleryLocation' })
+    @IpcHandler({ name: 'FileSystem.hasDirectoryEntries' })
+  readonly hasDirectoryEntries = async (_: IpcMainInvokeEvent, path: string): Promise<ApiResponse<boolean>> => {
+    try {
+      const directory = await opendir(path);
+      for await (const entry of directory) {
+        if (entry.isDirectory() && ['.cache', '.thumbnails'].includes(entry.name.toLowerCase())) continue;
+        return { success: true, data: true };
+      }
+      return { success: true, data: false };
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      console.warn('[FileSystem.hasDirectoryEntries] Failed', JSON.stringify({ path, error: message }));
+      return { success: false, errorMessage: `Failed to inspect directory at ${path}.` };
+    }
+  };
+
+  @IpcHandler({ name: 'FileSystem.prepareGalleryLocation' })
   readonly prepareGalleryLocation = async (_: IpcMainInvokeEvent, path: string): Promise<ApiResponse<undefined>> => {
     let testFile: string | null = null;
     let handle: Awaited<ReturnType<typeof open>> | null = null;
