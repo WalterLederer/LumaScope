@@ -307,13 +307,13 @@ export class GalleryPage {
       if (!response.success) return;
 
       const children = await Promise.all(response.data.map(async directory => {
-        const childContents = await this.galleryState.getDirContents(directory.path);
+        const childContents = await this.galleryState.hasDirEntries(directory.path);
         return {
           ...treeNode(directory.path, true),
           isSelected: false,
-          // Populate expandability for siblings too, so the restored branch behaves
-          // exactly like a branch opened manually by the user.
-          hasChildren: childContents.success ? childContents.data.length > 0 : undefined
+          // Inspect only until the first entry is found; defer full enumeration
+          // until the user actually expands this directory.
+          hasChildren: childContents.success ? childContents.data : undefined
         };
       }));
 
@@ -430,12 +430,12 @@ export class GalleryPage {
 
     if (result.success) {
       const children = await Promise.all(result.data.map(async location => {
-        const childContents = await this.galleryState.getDirContents(location.path);
+        const childContents = await this.galleryState.hasDirEntries(location.path);
         return {
           ...treeNode(location.path, true),
-          // Determine expandability for every nested directory, not just gallery roots.
-          // Preserve the indicator on read failure so the directory can still be expanded.
-          hasChildren: childContents.success ? childContents.data.length > 0 : undefined
+          // A single directory entry is enough to show the expand arrow.
+          // The full child list is loaded only when the node is expanded.
+          hasChildren: childContents.success ? childContents.data : undefined
         };
       }));
       node.children = await this.withLastUsedShortcut(state.node.id, children);
