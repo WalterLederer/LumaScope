@@ -3052,7 +3052,7 @@ export class OfflineMapRenderer {
     // Keep SVG detail density separate from its logical display size. The
     // SVG catalogue supplies 4x raster assets; pixelRatio 4 maps them back to
     // the same logical dimensions as native Pocketnavigation bitmap icons.
-    const pixelRatio = dataUrl.startsWith('data:image/svg+xml') ? 4 : 1;
+    const pixelRatio = dataUrl.startsWith('data:image/svg+xml') ? 4 : dataUrl.startsWith('data:image/png') ? 3 : 1;
     this.map.addImage(imageId, image, { pixelRatio });
   }
 
@@ -3086,7 +3086,7 @@ export class OfflineMapRenderer {
           'icon-image': ['case', ['has', 'customIconImageId'], ['get', 'customIconImageId'],
             ['case', ['==', config.key === 'pocketnavigation' ? '' : defaultIconExpression, ''],
               ['get', 'fallbackIconImageId'], config.key === 'pocketnavigation' ? '' : defaultIconExpression] ] as unknown as ExpressionSpecification,
-          // GeoNames SVGs are normalized to 24 logical pixels at pixelRatio 4.
+          // OsmAnd xxhdpi PNGs use a 3x density scale and render at their 24 logical pixels.
           // Render them at native logical size; keep the existing smaller scale
           // for Pocketnavigation bitmap icons.
           'icon-size': config.key === 'pocketnavigation' ? 0.72 : 1,
@@ -3147,7 +3147,7 @@ export class OfflineMapRenderer {
         await this.registerPoiIconImage(imageId, icon.dataUrl);
         next.set(poiKey, { imageId, fileName: icon.fileName });
       } catch {
-        // Keep the feature-code default icon if a custom SVG cannot be decoded.
+        // Keep the feature-code default icon if a custom PNG cannot be decoded.
       }
     }));
     this.geoNamesPoiCustomIcons = next;
