@@ -601,6 +601,15 @@
   background-color: color-mix(in srgb, var(--color-surface-default-low, #fff) 86%, #dc4141 14%) !important;
   background-image: none !important;
 }
+
+/* Mark whole summary cells when the folder contains files without the
+   corresponding HDR, thumbnail-cache or GPS metadata entry. */
+.detail-native-table thead .detail-header-statistics > th.detail-missing-value {
+  background: #f2b4b4 !important;
+  background-color: #f2b4b4 !important;
+  background-image: none !important;
+  color: #651515 !important;
+}
 .detail-native-table thead th .column-count,
 .detail-native-table thead th .column-summary,
 .detail-native-table thead th .worker-progress,
