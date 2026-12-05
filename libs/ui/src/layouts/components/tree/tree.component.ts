@@ -76,7 +76,10 @@ export class TreeComponent<T> {
     // The My PC root is a navigation container, not a selectable favourite.
     const isRootNode = String(target.id) === '';
     if (!isRootNode) {
-      target.isSelected = true;
+      // A synthetic Last used row is only a navigation shortcut. The actual
+      // directory node should become selected when the gallery rebuilds the
+      // expanded path for the newly selected location.
+      target.isSelected = target.lastUsedShortcut !== true;
       this.selected.emit(target);
     }
     this.toggleNode(target, root);
