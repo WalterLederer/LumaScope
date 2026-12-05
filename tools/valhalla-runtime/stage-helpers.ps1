@@ -65,7 +65,10 @@ if (-not (Test-Path -LiteralPath $cmakeHook -PathType Leaf)) {
     throw "LumaScope Valhalla CMake hook not found: $cmakeHook"
 }
 
-& cmake -S $valhallaSource -B $buildRoot "-DCMAKE_PROJECT_valhalla_INCLUDE=$cmakeHook" "-DLUMASCOPE_VALHALLA_HELPER_SOURCE=$helperSource"
+# The staging script copies the required runtime DLLs itself. Disable vcpkg's
+# post-build app-local copy: it otherwise overwrites DLLs beside the helper
+# and fails when LumaScope is running and has loaded (for example) spatialite.dll.
+& cmake -S $valhallaSource -B $buildRoot "-DCMAKE_PROJECT_valhalla_INCLUDE=$cmakeHook" "-DLUMASCOPE_VALHALLA_HELPER_SOURCE=$helperSource" "-DVCPKG_APPLOCAL_DEPS=OFF"
 if ($LASTEXITCODE -ne 0) {
     throw "Valhalla CMake configuration failed (exit code $LASTEXITCODE)."
 }
