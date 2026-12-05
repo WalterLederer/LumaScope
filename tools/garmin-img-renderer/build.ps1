@@ -20,6 +20,8 @@ $distDir = Join-Path $repoRoot "tools\osmand_render_helper_native\dist"
 $buildRoot = Join-Path $projectRoot "build"
 $git = Get-Command "git.exe" -ErrorAction SilentlyContinue
 if (-not $git -or -not $git.Source) { throw "git.exe is required to initialize the pinned GPXSee submodule." }
+& $git.Source -C $repoRoot submodule sync -- vendor/gpxsee
+if ($LASTEXITCODE -ne 0) { throw "Could not synchronize the maintained GPXSee submodule URL." }
 & $git.Source -C $repoRoot submodule update --init --recursive -- vendor/gpxsee
 if ($LASTEXITCODE -ne 0) { throw "Could not initialize the pinned GPXSee source submodule." }
 
