@@ -220,7 +220,7 @@ export class MapWindow implements OnInit, OnDestroy {
       this.poiIconPickerFeatureCodeLoading.set(false);
     }
     const customFileName = this.geoNamesPoiCustomIcons[detail.featureCode] ?? detail.customIconFileName ?? '';
-    const currentFileName = (customFileName || detail.defaultIconFileName || detail.currentIconFileName || '').replace(/\\.svg$/i, '.png');
+    const currentFileName = (customFileName || detail.defaultIconFileName || detail.currentIconFileName || '').replace(/\.svg$/i, '.png');
     this.poiIconPickerSelected.set(currentFileName);
     this.poiIconPickerIconChanged.set(false);
     this.poiIconPickerColorChanged.set(false);
