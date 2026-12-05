@@ -3111,7 +3111,7 @@ export class OfflineMapRenderer {
     this.geoNamesPoiFeatureColors = Object.fromEntries(Object.entries(colors).filter(([code, color]) =>
       /^[A-Z0-9]{2,8}$/.test(code) && /^#[0-9a-f]{6}$/i.test(color)
     ));
-    const fallbackColors = new Set([this.geoNamesPoiDefaultCircleColor, ...Object.values(this.geoNamesPoiFeatureColors)]);
+    const fallbackColors = new Set(['#8a8175', ...Object.values(this.geoNamesPoiFeatureColors)]);
     void Promise.all([...fallbackColors].map(async color => {
       const imageId = poiFallbackIconImageId(color);
       if (this.map.hasImage(imageId)) return;
@@ -3330,7 +3330,7 @@ export class OfflineMapRenderer {
             customIconFileName: (poi.categoryId ? this.pocketNavigationPoiIcons.get(poi.categoryId)?.fileName : undefined)
               ?? this.geoNamesPoiCustomIcons.get(String(poi.featureCode))?.fileName,
             customCircleColor: this.geoNamesPoiFeatureColors[String(poi.featureCode)],
-            fallbackIconImageId: poiFallbackIconImageId(this.geoNamesPoiFeatureColors[String(poi.featureCode)] ?? this.geoNamesPoiDefaultCircleColor)
+            fallbackIconImageId: poiFallbackIconImageId(this.geoNamesPoiFeatureColors[String(poi.featureCode)] ?? '#8a8175')
           }
         }));
       for (const config of POI_SOURCE_CONFIG) {
