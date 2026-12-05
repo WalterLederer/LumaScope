@@ -447,7 +447,16 @@ export class FileSystem {
     }
   };
 
-    @IpcHandler({ name: 'FileSystem.hasDirectoryEntries' })
+    @IpcHandler({ name: 'FileSystem.directoryExists' })
+  readonly directoryExists = async (_: IpcMainInvokeEvent, path: string): Promise<ApiResponse<boolean>> => {
+    try {
+      return { success: true, data: (await stat(path)).isDirectory() };
+    } catch {
+      return { success: true, data: false };
+    }
+  };
+
+  @IpcHandler({ name: 'FileSystem.hasDirectoryEntries' })
   readonly hasDirectoryEntries = async (_: IpcMainInvokeEvent, path: string): Promise<ApiResponse<boolean>> => {
     try {
       const directory = await opendir(path);
