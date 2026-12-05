@@ -301,6 +301,7 @@ const api: Desktop = {
     getGeoNamesPoiSources: () => ipcRenderer.invoke('OfflineMap.getGeoNamesPoiSources'),
     removeImportablePoiData: () => ipcRenderer.invoke('OfflineMap.removeImportablePoiData') as Promise<void>,
     getPocketNavigationPoiIcons: () => ipcRenderer.invoke('OfflineMap.getPocketNavigationPoiIcons') as Promise<Record<string, { fileName: string; dataUrl: string }>>,
+    getPocketNavigationPoiIconCatalog: (offset = 0, limit = 120) => ipcRenderer.invoke('OfflineMap.getPocketNavigationPoiIconCatalog', offset, limit) as Promise<{ items: Array<{ fileName: string; dataUrl: string }>; total: number }>,
     getPocketNavigationCategories: () => ipcRenderer.invoke('OfflineMap.getPocketNavigationCategories') as Promise<Array<{ categoryId: string; categoryName: string; poiCount: number }>>,
     getCustomGeoNamesPois: () => ipcRenderer.invoke('OfflineMap.getCustomGeoNamesPois') as Promise<import('internal-api').GeoNamesPoi[]>,
     addCustomGeoNamesPoi: (input: { name: string; latitude: number; longitude: number; featureClass: string; featureCode: string; sourceType?: 'geonames' | 'pocketnavigation'; categoryId?: string; categoryName?: string }) => ipcRenderer.invoke('OfflineMap.addCustomGeoNamesPoi', input) as Promise<import('internal-api').GeoNamesPoi>,
