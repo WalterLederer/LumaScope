@@ -1,4 +1,5 @@
 import { createGpxTrackRenderStyle } from './gpx-track-render-style';
+import { createPoiFallbackCircleDataUrl } from './poi-icon-renderer';
 import { addProtocol, Map as MapLibreMap, ScaleControl, setWorkerUrl, type ExpressionSpecification, type MapOptions, type StyleSpecification, type MapLayerMouseEvent } from 'maplibre-gl';
 import type { Desktop, OsmAndHillshadeDatabase } from 'internal-api';
 import 'maplibre-gl/dist/maplibre-gl.css';
@@ -11,6 +12,8 @@ const AUSTRIA_BOUNDS: [number, number, number, number] = [9.52678, 46.36979, 17.
 
 type PoiSourceOpacities = { geonames: number; pocketnavigation: number; custom: number };
 type PoiSourceKey = keyof PoiSourceOpacities;
+const poiFallbackIconImageId = (color: string): string => 'geonames-poi-fallback-' + color.replace('#', '').toLowerCase();
+
 const POI_SOURCE_CONFIG: ReadonlyArray<{ key: PoiSourceKey; sourceId: string; layerPrefix: string }> = [
   { key: 'geonames', sourceId: 'geonames-pois', layerPrefix: 'geonames-poi' },
   { key: 'pocketnavigation', sourceId: 'pocketnavigation-pois', layerPrefix: 'pocketnavigation-poi' },
@@ -2004,7 +2007,7 @@ export class OfflineMapRenderer {
       });
       this.map.addLayer({
         id: prefix + '-points', type: 'circle', source, minzoom: 11,
-        filter: ['!', ['has', 'point_count']],
+        filter: ['all', ['!', ['has', 'point_count']], ['!=', ['get', 'sourceId'], 'custom']],
         paint: {
           'circle-radius': ['interpolate', ['linear'], ['zoom'], 4, 3.5, 8, 9, 12, 11, 16, 13],
           'circle-color': poiCategoryColor,
@@ -3081,7 +3084,9 @@ export class OfflineMapRenderer {
         filter: ['!', ['has', 'point_count']],
         layout: {
           'icon-image': ['case', ['has', 'customIconImageId'], ['get', 'customIconImageId'],
-            config.key === 'pocketnavigation' ? '' : defaultIconExpression] as unknown as ExpressionSpecification,
+            ['==', ['get', 'sourceId'], 'custom'],
+              ['case', ['==', defaultIconExpression, ''], ['get', 'fallbackIconImageId'], defaultIconExpression],
+              config.key === 'pocketnavigation' ? '' : defaultIconExpression] as unknown as ExpressionSpecification,
           // GeoNames SVGs are normalized to 24 logical pixels at pixelRatio 4.
           // Render them at native logical size; keep the existing smaller scale
           // for Pocketnavigation bitmap icons.
@@ -3105,6 +3110,16 @@ export class OfflineMapRenderer {
     this.geoNamesPoiFeatureColors = Object.fromEntries(Object.entries(colors).filter(([code, color]) =>
       /^[A-Z0-9]{2,8}$/.test(code) && /^#[0-9a-f]{6}$/i.test(color)
     ));
+    const fallbackColors = new Set([this.geoNamesPoiDefaultCircleColor, ...Object.values(this.geoNamesPoiFeatureColors)]);
+    void Promise.all([...fallbackColors].map(async color => {
+      const imageId = poiFallbackIconImageId(color);
+      if (this.map.hasImage(imageId)) return;
+      try {
+        await this.registerPoiIconImage(imageId, createPoiFallbackCircleDataUrl(color));
+      } catch {
+        console.warn('[GeoNames][POI icons] Could not register fallback circle marker:', color);
+      }
+    })).then(() => this.refreshGeoNamesPoisInViewport());
     if (!this.map.getLayer('geonames-poi-points') || !this.map.getLayer('custom-poi-points')) {
       this.map.once('idle', () => this.setGeoNamesPoiFeatureColors(this.geoNamesPoiFeatureColors));
       return;
@@ -3310,7 +3325,8 @@ export class OfflineMapRenderer {
               ?? this.geoNamesPoiCustomIcons.get(String(poi.featureCode))?.imageId,
             customIconFileName: (poi.categoryId ? this.pocketNavigationPoiIcons.get(poi.categoryId)?.fileName : undefined)
               ?? this.geoNamesPoiCustomIcons.get(String(poi.featureCode))?.fileName,
-            customCircleColor: this.geoNamesPoiFeatureColors[String(poi.featureCode)]
+            customCircleColor: this.geoNamesPoiFeatureColors[String(poi.featureCode)],
+            fallbackIconImageId: poiFallbackIconImageId(this.geoNamesPoiFeatureColors[String(poi.featureCode)] ?? this.geoNamesPoiDefaultCircleColor)
           }
         }));
       for (const config of POI_SOURCE_CONFIG) {
