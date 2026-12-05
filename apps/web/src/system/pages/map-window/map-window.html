@@ -2046,8 +2046,7 @@
           </section>
         </div>
       }
-      @if (poiIconPickerOpen()) {
-        <div class="geonames-poi-icon-dialog-backdrop" (pointerdown)="onPoiDialogBackdropPointerDown($event)" (click)="closePoiDialogFromBackdrop($event, 'geonames')">
+      <div class="geonames-poi-icon-dialog-backdrop" [style.display]="poiIconPickerOpen() ? 'flex' : 'none'" (pointerdown)="onPoiDialogBackdropPointerDown($event)" (click)="closePoiDialogFromBackdrop($event, 'geonames')">
           <section class="geonames-poi-icon-dialog poi-icon-picker-dialog" role="dialog" aria-modal="true" aria-labelledby="geonames-poi-icon-dialog-title" (click)="$event.stopPropagation()">
             <header class="geonames-poi-icon-dialog-header">
               <div>
@@ -2107,7 +2106,7 @@
               <button type="button" (click)="loadGeoNamesPoiIconCatalog(true)" [disabled]="poiIconPickerLoading()">Search</button>
             </div>
             @if (poiIconPickerApplyError()) { <div class="geonames-poi-feature-description geonames-poi-feature-description-error" role="alert">{{ poiIconPickerApplyError() }}</div> }
-            <div class="geonames-poi-icon-results" aria-label="PNG icon files">
+            <div class="geonames-poi-icon-results" aria-label="PNG icon files" (scroll)="onGeoNamesPoiIconResultsScroll($event)">
               @for (item of poiIconPickerItems(); track item.fileName) {
                 <label class="geonames-poi-icon-item" [attr.data-file-name]="item.fileName" [class.selected]="poiIconPickerSelected() === item.fileName" [style.--poi-icon-selection-color]="poiIconPickerColor()">
                   <input type="radio" name="geonames-poi-png-icon" [checked]="poiIconPickerSelected() === item.fileName" (change)="selectGeoNamesPoiIcon(item.fileName)" [attr.aria-label]="item.fileName">
@@ -2120,7 +2119,6 @@
             <div class="geonames-poi-icon-dialog-footer">
               <span>{{ poiIconPickerItems().length }} / {{ poiIconPickerTotal() }} PNG files @if (poiIconPickerLoading()) { · Loading… }</span>
               <span class="geonames-poi-icon-dialog-spacer"></span>
-              <button type="button" class="geonames-poi-icon-reset" (click)="loadGeoNamesPoiIconCatalog(false, true)" [disabled]="poiIconPickerLoading() || poiIconPickerItems().length >= poiIconPickerTotal()">Load more</button>
               <button type="button" class="geonames-poi-icon-reset" (click)="applyGeoNamesPoiStyle(null, undefined, undefined)">Default icon</button>
               <button type="button" class="geonames-poi-icon-reset" (click)="applyGeoNamesPoiStyle(undefined, null, undefined)">Default circle color</button>
               <button type="button" class="geonames-poi-icon-reset" (click)="applyGeoNamesPoiStyle(undefined, undefined, null)">Default icon color</button>
@@ -2129,9 +2127,7 @@
             </div>
           </section>
         </div>
-      }
-      @if (pocketNavigationIconPickerOpen()) {
-        <div class="geonames-poi-icon-dialog-backdrop" (pointerdown)="onPoiDialogBackdropPointerDown($event)" (click)="closePoiDialogFromBackdrop($event, 'pocketnavigation')">
+      <div class="geonames-poi-icon-dialog-backdrop" [style.display]="pocketNavigationIconPickerOpen() ? 'flex' : 'none'" (pointerdown)="onPoiDialogBackdropPointerDown($event)" (click)="closePoiDialogFromBackdrop($event, 'pocketnavigation')">
           <section class="geonames-poi-icon-dialog poi-icon-picker-dialog" role="dialog" aria-modal="true" aria-labelledby="pocketnavigation-poi-icon-dialog-title" (click)="$event.stopPropagation()">
             <header class="geonames-poi-icon-dialog-header">
               <div>
@@ -2140,7 +2136,7 @@
               </div>
               <button type="button" class="geonames-poi-icon-dialog-close" (click)="pocketNavigationIconPickerOpen.set(false)" aria-label="Close">×</button>
             </header>
-            <div class="geonames-poi-icon-results" aria-label="Pocketnavigation BMP icon files">
+            <div class="geonames-poi-icon-results" aria-label="Pocketnavigation BMP icon files" (scroll)="onPocketNavigationPoiIconResultsScroll($event)">
               @for (item of pocketNavigationIconPickerItems(); track item.fileName) {
                 <label class="geonames-poi-icon-item" [attr.data-file-name]="item.fileName" [class.selected]="pocketNavigationIconPickerSelected() === item.fileName">
                   <input type="radio" name="pocketnavigation-poi-bmp-icon" [checked]="pocketNavigationIconPickerSelected() === item.fileName" (change)="pocketNavigationIconPickerSelected.set(item.fileName)" [attr.aria-label]="item.fileName">
@@ -2151,7 +2147,7 @@
               }
             </div>
             <div class="geonames-poi-icon-dialog-footer">
-              <span>{{ pocketNavigationIconPickerItems().length }} BMP files @if (pocketNavigationIconPickerLoading()) { · Loading… }</span>
+              <span>{{ pocketNavigationIconPickerItems().length }} / {{ pocketNavigationIconPickerTotal() }} BMP files @if (pocketNavigationIconPickerLoading()) { · Loading… }</span>
               <span class="geonames-poi-icon-dialog-spacer"></span>
               <button type="button" class="geonames-poi-icon-reset" (click)="applyPocketNavigationPoiIcon(null)">Default icon</button>
               <button type="button" (click)="pocketNavigationIconPickerOpen.set(false)">Cancel</button>
@@ -2159,6 +2155,5 @@
             </div>
           </section>
         </div>
-      }
     </main>
   
