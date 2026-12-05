@@ -2685,7 +2685,7 @@ export class OfflineMapRenderer {
         }));
       } else {
         window.dispatchEvent(new CustomEvent('lumascope-geonames-poi-icon-picker', {
-          detail: { featureCode: poiKey, name: String(properties['name'] ?? ''), currentIconFileName, customIconFileName, defaultIconFileName, customCircleColor }
+          detail: { featureClass: String(properties['featureClass'] ?? 'S'), featureCode: poiKey, name: String(properties['name'] ?? ''), latitude: coordinates[1], longitude: coordinates[0], currentIconFileName, customIconFileName, defaultIconFileName, customCircleColor }
         }));
       }
     });
