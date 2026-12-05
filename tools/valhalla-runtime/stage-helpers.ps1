@@ -72,10 +72,10 @@ if ($LASTEXITCODE -ne 0) {
 
 # Let CMake decide whether compilation/linking is necessary. Do not delete the
 # existing executable: an up-to-date target must remain untouched.
-$helper = Join-Path $buildRoot 'RelWithDebInfo\valhalla_route_helper.exe'
+$helper = Join-Path $buildRoot 'Release\valhalla_route_helper.exe'
 $previousHelper = if (Test-Path -LiteralPath $helper -PathType Leaf) { Get-Item -LiteralPath $helper } else { $null }
 
-& cmake --build $buildRoot --config RelWithDebInfo --target valhalla_route_helper --parallel 8
+& cmake --build $buildRoot --config Release --target valhalla_route_helper --parallel 8
 $buildExitCode = $LASTEXITCODE
 if ($buildExitCode -ne 0) {
     throw "Valhalla helper build failed (cmake exit code $buildExitCode)."
@@ -108,16 +108,15 @@ else {
     $null
 }
 
-# Stage DLLs from the same configuration as the helper. The generic
-# Release and src\Release folders can contain a second configuration's DLLs
-# and must not be mixed into a RelWithDebInfo runtime.
+# Stage DLLs from the existing Release configuration. This matches the
+# Valhalla libraries already built in the user's shared build directory.
 $runtimeDirectories = @(
-    (Join-Path $buildRoot 'RelWithDebInfo'),
+    (Join-Path $buildRoot 'Release'),
     $vcpkgRuntime
 ) | Where-Object { $_ -and (Test-Path -LiteralPath $_ -PathType Container) } | Select-Object -Unique
 
 if ($runtimeDirectories.Count -lt 2) {
-    throw "Valhalla runtime DLL directories were not found under '$buildRoot'. Expected the build Release and vcpkg runtime directories."
+    throw "Valhalla runtime DLL directories were not found under '$buildRoot'. Expected the Release and vcpkg runtime directories."
 }
 
 $destinationPath = [IO.Path]::GetFullPath($Destination)
@@ -136,7 +135,7 @@ foreach ($directory in $runtimeDirectories) {
             Copy-Item -LiteralPath $dll.FullName -Destination $target -Force
         }
         else {
-            # A DLL already present beside the RelWithDebInfo helper is the
+            # A DLL already present beside the Release helper is the
             # selected runtime copy. The vcpkg directory is a fallback for
             # missing DLL names, not a second source from which to overwrite
             # or warn about expected duplicate names.
