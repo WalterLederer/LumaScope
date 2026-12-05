@@ -326,7 +326,7 @@ export class ThumbnailComponent implements OnDestroy {
     date: computed(() => this.formatDetailDateTime(this.image().modifiedAt) === '—'),
     gpsDate: computed(() => this.gpsDateLabel() === '—'),
     dimensions: computed(() => this.imageDimensions() === '—'),
-    size: computed(() => !Number.isFinite(Number(this.image().size))),
+    size: computed(() => this.image().size === null || this.image().size === undefined || !Number.isFinite(Number(this.image().size))),
     suffix: computed(() => this.imageSuffix() === '—'),
     dynamicRange: computed(() => this.dynamicRange() === '—'),
     thumbnail: computed(() => !this.isSvg() && !this.cacheStatusLoading()
