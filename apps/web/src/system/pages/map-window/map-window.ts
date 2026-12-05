@@ -166,7 +166,7 @@ export class MapWindow implements OnInit, OnDestroy {
   protected readonly poiIconPickerCurrentIsCustom = signal(false);
   protected readonly poiIconPickerColor = signal('#8a8175');
   protected readonly poiIconPickerCurrentColor = signal('');
-  protected readonly poiIconPickerIconColor = signal('#ffffff');
+  protected readonly poiIconPickerIconColor = signal('#f28c28');
   protected readonly poiIconPickerCurrentIconColor = signal('');
   protected readonly poiIconPickerIconChanged = signal(false);
   protected readonly poiIconPickerColorChanged = signal(false);
@@ -235,7 +235,7 @@ export class MapWindow implements OnInit, OnDestroy {
     this.poiIconPickerColor.set(currentColor || '#8a8175');
     const currentIconColor = this.geoNamesPoiFeatureIconColors[detail.featureCode] ?? '';
     this.poiIconPickerCurrentIconColor.set(currentIconColor);
-    this.poiIconPickerIconColor.set(currentIconColor || '#ffffff');
+    this.poiIconPickerIconColor.set(currentIconColor || '#f28c28');
     this.poiIconPickerCurrent.set(null);
     this.poiIconPickerSearch.set('');
     this.poiIconPickerOpen.set(true);
