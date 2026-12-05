@@ -2742,3 +2742,34 @@ app-map-window .location-reverse-geocoding .fix-location-position-table tr.fix-l
     var(--customPoiColumnWidths-4, max-content)
     34px !important;
 }
+
+
+/* Keep the visible and hidden imported-POI tables on the same column grid
+   and draw uninterrupted cell separators across every row. */
+.map-window .custom-poi-list {
+  gap: 0 !important;
+}
+.map-window .custom-poi-column-header,
+.map-window .custom-poi-row {
+  column-gap: 0 !important;
+}
+.map-window .custom-poi-column-header > *,
+.map-window .custom-poi-row > * {
+  box-sizing: border-box;
+  min-width: 0;
+  border-right: 1px solid var(--lumascope-table-line-color, var(--color-content-default-low, #454545));
+}
+.map-window .custom-poi-column-header > :last-child,
+.map-window .custom-poi-row > :last-child {
+  border-right: 0;
+}
+.map-window .custom-poi-column-header {
+  border-bottom: 1px solid var(--lumascope-table-line-color, var(--color-content-default-low, #454545));
+}
+.map-window .custom-poi-row {
+  border-radius: 0 !important;
+  border-top: 0 !important;
+}
+.map-window .custom-poi-row:first-of-type {
+  border-top: 1px solid var(--color-border-subtle, rgba(128,128,128,.22)) !important;
+}
