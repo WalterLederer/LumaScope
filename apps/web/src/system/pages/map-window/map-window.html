@@ -776,6 +776,7 @@
              (click)="$event.stopPropagation()">
           <button type="button" role="menuitem" (click)="runCustomPoiAction(poiId, 'center')"><span aria-hidden="true">◎</span> Center</button>
           <button type="button" role="menuitem" (click)="runCustomPoiAction(poiId, 'settings')"><span aria-hidden="true">⚙</span> POI Settings</button>
+          <button type="button" role="menuitem" (click)="runCustomPoiAction(poiId, 'icon')"><span aria-hidden="true">◉</span> Icon Settings</button>
           <button type="button" role="menuitem" (click)="runCustomPoiAction(poiId, 'remove')"><span aria-hidden="true">×</span> Remove POI</button>
         </div>
       }
@@ -1995,7 +1996,7 @@
           <section class="geonames-poi-icon-dialog custom-poi-create-dialog" role="dialog" aria-modal="true" aria-labelledby="custom-poi-dialog-title" (click)="$event.stopPropagation()">
             <header class="geonames-poi-icon-dialog-header">
               <div>
-                <h2 id="custom-poi-dialog-title">Add POI</h2>
+                <h2 id="custom-poi-dialog-title">{{ customPoiEditingId() !== null ? 'Edit POI' : 'Add POI' }}</h2>
                 <div class="geonames-poi-icon-dialog-subtitle">{{ formatGpsCoordinates(customPoiDialogLatitude(), customPoiDialogLongitude()) }}</div>
               </div>
               <button type="button" class="geonames-poi-icon-dialog-close" (click)="if ($event.target === $event.currentTarget) customPoiDialogOpen.set(false)" aria-label="Close">×</button>
@@ -2004,6 +2005,7 @@
               <label for="custom-poi-name">Name</label>
               <input id="custom-poi-name" type="text" [value]="customPoiName()" (input)="customPoiName.set($any($event.target).value); customPoiNameEdited.set(true)" maxlength="160" required autofocus placeholder="Offline location name (editable)">
               @if (customPoiNameLookupLoading()) { <span class="offline-map-status" role="status">Looking up an offline place name…</span> }
+              @if (customPoiEditingId() === null) {
               <label for="custom-poi-source">POI source</label>
               <select id="custom-poi-source" [value]="customPoiSourceType()" (change)="customPoiSourceType.set($any($event.target).value); customPoiFeatureCodesError.set('')">
                 <option value="geonames">GeoNames</option>
@@ -2029,12 +2031,16 @@
                 @if (pocketNavigationCategoriesLoading()) { <span class="offline-map-status">Loading Pocketnavigation categories…</span> }
                 @if (!pocketNavigationCategoriesLoading() && pocketNavigationCategories().length === 0) { <span class="offline-map-status">No Pocketnavigation categories available. Import Pocketnavigation POIs first.</span> }
               }
+              }
               @if (customPoiFeatureCodesError()) { <span class="offline-map-import-error" role="alert">{{ customPoiFeatureCodesError() }}</span> }
-              <div class="custom-poi-create-coordinates">Latitude {{ customPoiDialogLatitude().toFixed(6) }} · Longitude {{ customPoiDialogLongitude().toFixed(6) }}</div>
+              <label for="custom-poi-latitude">Latitude</label>
+              <input id="custom-poi-latitude" type="number" step="0.000001" min="-90" max="90" required [value]="customPoiDialogLatitude()" (input)="customPoiDialogLatitude.set(+$any($event.target).value)">
+              <label for="custom-poi-longitude">Longitude</label>
+              <input id="custom-poi-longitude" type="number" step="0.000001" min="-180" max="180" required [value]="customPoiDialogLongitude()" (input)="customPoiDialogLongitude.set(+$any($event.target).value)">
               <footer class="geonames-poi-icon-dialog-footer">
                 <span class="geonames-poi-icon-dialog-spacer"></span>
                 <button type="button" (click)="if ($event.target === $event.currentTarget) customPoiDialogOpen.set(false)">Cancel</button>
-                <button type="submit" class="primary" [disabled]="!customPoiName().trim() || (customPoiSourceType() === 'geonames' ? (!customPoiFeatureCode() || customPoiFeatureCodesLoading()) : (!customPoiCategoryId() || pocketNavigationCategoriesLoading()))">Add POI</button>
+                <button type="submit" class="primary" [disabled]="!customPoiName().trim() || !customPoiCoordinatesValid() || (customPoiEditingId() === null && (customPoiSourceType() === 'geonames' ? (!customPoiFeatureCode() || customPoiFeatureCodesLoading()) : (!customPoiCategoryId() || pocketNavigationCategoriesLoading())))">{{ customPoiEditingId() !== null ? 'Save changes' : 'Add POI' }}</button>
               </footer>
             </form>
           </section>
