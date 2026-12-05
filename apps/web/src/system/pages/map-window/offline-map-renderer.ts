@@ -3077,7 +3077,6 @@ export class OfflineMapRenderer {
     const defaultIconExpression = installed.length
       ? ['match', ['get', 'featureCode'], ...installed, '']
       : '';
-    if (!installed.length && !this.geoNamesPoiCustomIcons.size && !this.pocketNavigationPoiIcons.size) return;
     for (const config of POI_SOURCE_CONFIG) {
       const layerId = config.layerPrefix + '-osmand-icons';
       if (this.map.getLayer(layerId)) this.map.removeLayer(layerId);
