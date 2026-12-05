@@ -547,6 +547,10 @@ app-map-window {
     .marker-database-controls{display:block;min-width:0;width:100%;margin:0;padding:0;border:0;color:inherit}
     .photo-database-gate{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;margin:0 0 10px;padding:9px 11px;border:1px solid #657786;border-radius:4px;background:#26323d;color:#f1f5f9;font-size:13px;font-weight:500;line-height:1.5}.photo-database-gate>span{color:#f1f5f9}
     .photo-database-gate>span{flex:1 1 auto;min-width:0}
+.map-window.light-theme .photo-database-gate{background:#f1f5f9;border-color:#aab7c4;color:#202124}
+.map-window.light-theme .photo-database-gate>span{color:#202124}
+.map-window:not(.light-theme) .photo-database-gate{background:#26323d;border-color:#657786;color:#f1f5f9}
+.map-window:not(.light-theme) .photo-database-gate>span{color:#f1f5f9}
     .marker-database-controls:disabled{opacity:.58}
     .marker-database-controls:disabled button,.marker-database-controls:disabled input,.marker-database-controls:disabled select{cursor:not-allowed}
     .marker-setting-row{display:flex;align-items:center;justify-content:flex-start;gap:12px;width:100%;min-width:0;text-align:left}
