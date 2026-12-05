@@ -4580,26 +4580,42 @@ export class ImageView {
     }
     this.selectedImage$
       .pipe(take(1), filter(image => image !== null))
-      .subscribe(image =>
-        ConfirmationDialogComponent
-          .open(this.dialog, {
-            title: 'Copy image?',
-            description: `Copy "${image.path}" to "${destinationFolder}"?`,
-            confirmLabel: 'Copy',
-            defaultAction: 'confirm'
-          })
-          .subscribe(async () => {
-            const result = await desktop.FileSystem.copyFile(image.path, destinationFolder);
-            if (!result.success) {
-              this.copyDestinationFileCount.set(null);
-              this.copyPhotoStatus.set(result.errorMessage);
-              return;
-            }
+      .subscribe(async image => {
+        try {
+          const destinationFiles = await desktop.FileSystem.readDir(destinationFolder);
+          const imageFileName = image.path.split(/[\\\\/]/).pop()?.toLocaleLowerCase() ?? '';
+          const existingFile = destinationFiles.find(file =>
+            !file.isDirectory && file.name.toLocaleLowerCase() === imageFileName
+          );
+          const targetExists = Boolean(existingFile);
 
-            this.copyPhotoStatus.set(`Copied to ${destinationFolder}`);
-            await this.refreshDestinationFileCount(destinationFolder);
-          })
-      );
+          ConfirmationDialogComponent
+            .open(this.dialog, {
+              title: 'Copy image?',
+              description: targetExists
+                ? `The file "${existingFile?.name}" already exists in "${destinationFolder}". Copying is disabled to prevent overwriting it.`
+                : `Copy "${image.path}" to "${destinationFolder}"?`,
+              confirmLabel: 'Copy',
+              defaultAction: 'confirm',
+              warning: targetExists,
+              confirmDisabled: targetExists
+            })
+            .pipe(take(1))
+            .subscribe(async () => {
+              const result = await desktop.FileSystem.copyFile(image.path, destinationFolder);
+              if (!result.success) {
+                this.copyDestinationFileCount.set(null);
+                this.copyPhotoStatus.set(result.errorMessage);
+                return;
+              }
+
+              this.copyPhotoStatus.set(`Copied to ${destinationFolder}`);
+              await this.refreshDestinationFileCount(destinationFolder);
+            });
+        } catch (error) {
+          this.copyPhotoStatus.set(error instanceof Error ? error.message : String(error));
+        }
+      });
   };
 
   protected readonly deletePhoto = async (): Promise<void> => {
