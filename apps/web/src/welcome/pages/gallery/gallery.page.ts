@@ -306,15 +306,13 @@ export class GalleryPage {
       const response = await this.galleryState.getDirContents(currentPath);
       if (!response.success) return;
 
-      const children = await Promise.all(response.data.map(async directory => {
-        const childContents = await this.galleryState.hasDirEntries(directory.path);
-        return {
-          ...treeNode(directory.path, true),
-          isSelected: false,
-          // Inspect only until the first entry is found; defer full enumeration
-          // until the user actually expands this directory.
-          hasChildren: childContents.success ? childContents.data : undefined
-        };
+      // Do not probe every child directory here. The tree loads its contents
+      // only when that child is expanded, so an optimistic expand affordance
+      // avoids one extra filesystem operation per sibling.
+      const children = response.data.map(directory => ({
+        ...treeNode(directory.path, true),
+        isSelected: false,
+        hasChildren: true
       }));
 
       const visibleChildren = parent === selectedRoot
@@ -429,14 +427,11 @@ export class GalleryPage {
     const node = structuredClone(state.node);
 
     if (result.success) {
-      const children = await Promise.all(result.data.map(async location => {
-        const childContents = await this.galleryState.hasDirEntries(location.path);
-        return {
-          ...treeNode(location.path, true),
-          // A single directory entry is enough to show the expand arrow.
-          // The full child list is loaded only when the node is expanded.
-          hasChildren: childContents.success ? childContents.data : undefined
-        };
+      // Avoid opening every child directory just to decide whether to show
+      // its expand arrow. Empty folders are resolved when the user expands them.
+      const children = result.data.map(location => ({
+        ...treeNode(location.path, true),
+        hasChildren: true
       }));
       node.children = await this.withLastUsedShortcut(state.node.id, children);
       node.hasChildren = node.children.length > 0;
