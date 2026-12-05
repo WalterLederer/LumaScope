@@ -454,7 +454,7 @@ export class FileSystem {
           path,
           recursive,
           includeUnsupported,
-          supportedExtensions
+          supportedFileExtensions
         });
       });
       const enumerationDurationMs = performance.now() - enumerationStartedAt;
