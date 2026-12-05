@@ -2121,9 +2121,10 @@
               <span class="geonames-poi-icon-dialog-spacer"></span>
               <button type="button" class="geonames-poi-icon-reset" (click)="loadGeoNamesPoiIconCatalog(false, true)" [disabled]="poiIconPickerLoading() || poiIconPickerItems().length >= poiIconPickerTotal()">Load more</button>
               <button type="button" class="geonames-poi-icon-reset" (click)="applyGeoNamesPoiStyle(null, undefined, undefined)">Default icon</button>
-              <button type="button" class="geonames-poi-icon-reset" (click)="applyGeoNamesPoiStyle(undefined, null, undefined)">Default color</button>
+              <button type="button" class="geonames-poi-icon-reset" (click)="applyGeoNamesPoiStyle(undefined, null, undefined)">Default circle color</button>
+              <button type="button" class="geonames-poi-icon-reset" (click)="applyGeoNamesPoiStyle(undefined, undefined, null)">Default icon color</button>
               <button type="button" (click)="closeGeoNamesPoiIconPicker()">Cancel</button>
-              <button type="button" class="primary" (click)="applyGeoNamesPoiStyle(poiIconPickerIconChanged() ? (poiIconPickerSelected() || null) : undefined, poiIconPickerColorChanged() ? poiIconPickerColor() : undefined, poiIconPickerIconColorChanged() ? poiIconPickerIconColor() : undefined)" [disabled]="(!poiIconPickerIconChanged() && !poiIconPickerColorChanged()) || poiIconPickerApplying()">{{ poiIconPickerApplying() ? 'Applying…' : 'Apply' }}</button>
+              <button type="button" class="primary" (click)="applyGeoNamesPoiStyle(poiIconPickerIconChanged() ? (poiIconPickerSelected() || null) : undefined, poiIconPickerColorChanged() ? poiIconPickerColor() : undefined, poiIconPickerIconColorChanged() ? poiIconPickerIconColor() : undefined)" [disabled]="(!poiIconPickerIconChanged() && !poiIconPickerColorChanged() && !poiIconPickerIconColorChanged()) || poiIconPickerApplying()">{{ poiIconPickerApplying() ? 'Applying…' : 'Apply' }}</button>
             </div>
           </section>
         </div>
