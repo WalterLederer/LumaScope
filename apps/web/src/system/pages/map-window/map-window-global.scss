@@ -2602,3 +2602,29 @@ app-map-window .location-reverse-geocoding .fix-location-position-table tr.fix-l
 .map-window .routing-point-remove-button:hover:not(:disabled) {
   filter: brightness(1.08);
 }
+
+/* Routing: keep the waypoint name and coordinates on one content-sized line. */
+.map-window .routing-point-location {
+  display: inline-flex !important;
+  flex-direction: row !important;
+  align-items: center !important;
+  justify-content: flex-start !important;
+  gap: 8px !important;
+  width: max-content !important;
+  min-width: max-content !important;
+  max-width: none !important;
+  overflow: visible !important;
+  white-space: nowrap !important;
+}
+.map-window .routing-point-location > strong {
+  flex: 0 0 auto !important;
+  min-width: max-content !important;
+  max-width: none !important;
+  overflow: visible !important;
+  text-overflow: clip !important;
+  white-space: nowrap !important;
+}
+.map-window .routing-point-location > small {
+  flex: 0 0 auto !important;
+  white-space: nowrap !important;
+}
