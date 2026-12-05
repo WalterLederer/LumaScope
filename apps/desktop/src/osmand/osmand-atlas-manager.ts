@@ -14,19 +14,36 @@ interface HillshadeDatabaseInfo { id: string; path: string; enabled: boolean; av
 // its zoom compensation from this width, preserving the same geographic extent.
 const GEO_NAMES_POI_SVG_RASTER_SCALE = 4;
 
-/** Prepare every GeoNames SVG identically for map rendering and UI previews. */
+/** Prepare every GeoNames SVG identically for map rendering and UI previews.
+ * MapLibre applies pixelRatio=4 to these assets, so every file must be rasterized
+ * at the same 24 logical pixels. Previously only small viewBoxes were enlarged;
+ * SVGs with large/missing viewBoxes kept their native dimensions and were then
+ * divided by four by MapLibre, producing tiny or dot-sized map icons.
+ */
 function createGeoNamesPoiSvgDataUrl(svg: string): string | null {
   if (svg.length > 128 * 1024 || !/<svg(?:\s|>)/i.test(svg)) return null;
-  const viewBox = svg.match(/\bviewBox\s*=\s*["']\s*[-+]?\d*\.?\d+[\s,]+[-+]?\d*\.?\d+[\s,]+(\d*\.?\d+)[\s,]+(\d*\.?\d+)\s*["']/i);
-  if (viewBox) {
-    const width = Number(viewBox[1]);
-    const height = Number(viewBox[2]);
-    if (width > 0 && height > 0 && width <= 512 && height <= 512) {
-      svg = svg.replace(/<svg\b[^>]*>/i, root => '<svg width="' + (width * GEO_NAMES_POI_SVG_RASTER_SCALE)
-        + '" height="' + (height * GEO_NAMES_POI_SVG_RASTER_SCALE) + '"'
-        + root.slice(4).replace(/\s+(?:width|height)\s*=\s*(?:"[^"]*"|'[^']*')/gi, ''));
-    }
+  const rootMatch = svg.match(/<svg\b([^>]*)>/i);
+  if (!rootMatch) return null;
+  const rootAttributes = rootMatch[1];
+  const viewBox = rootAttributes.match(/\bviewBox\s*=\s*(?:"([^"]*)"|'([^']*)')/i);
+  let normalizedViewBox = viewBox?.[1] ?? viewBox?.[2] ?? '';
+  if (!normalizedViewBox) {
+    const readDimension = (name: string, fallback: number): number => {
+      const match = rootAttributes.match(new RegExp('\\b' + name + '\\s*=\\s*["\']\\s*(\\d+(?:\\.\\d+)?)', 'i'));
+      const value = Number(match?.[1]);
+      return Number.isFinite(value) && value > 0 ? value : fallback;
+    };
+    normalizedViewBox = '0 0 ' + readDimension('width', 300) + ' ' + readDimension('height', 150);
   }
+  const viewBoxValues = normalizedViewBox.trim().split(/[\s,]+/).map(Number);
+  if (viewBoxValues.length !== 4 || !viewBoxValues.every(Number.isFinite)
+    || viewBoxValues[2] <= 0 || viewBoxValues[3] <= 0) return null;
+  const normalizedRoot = '<svg width="' + (24 * GEO_NAMES_POI_SVG_RASTER_SCALE)
+    + '" height="' + (24 * GEO_NAMES_POI_SVG_RASTER_SCALE)
+    + '" viewBox="' + normalizedViewBox + '" preserveAspectRatio="xMidYMid meet"'
+    + rootAttributes.replace(/\s+(?:width|height|viewBox|preserveAspectRatio)\s*=\s*(?:"[^"]*"|'[^']*')/gi, '')
+    + '>';
+  svg = svg.replace(/<svg\b[^>]*>/i, normalizedRoot);
   return 'data:image/svg+xml;base64,' + Buffer.from(svg, 'utf8').toString('base64');
 }
 
@@ -687,6 +704,26 @@ export class OsmAndAtlasManager {
   private readonly searchHelperPath = join(process.resourcesPath, 'osmand', 'helpers', 'osmand_search_helper.exe');
   private readonly hillshadeHelperPath = join(process.resourcesPath, 'osmand', 'helpers', 'osmand_atlas_render_helper.exe');
   private resourcesPath = this.readSavedResourcesPath();
+  private readonly geoNamesPoiSvgDataCache = new Map<string, string | null>();
+  private geoNamesPoiIconCatalogCache: { resourcesPath: string; items: Array<{ fileName: string; dataUrl: string }> } | null = null;
+  private geoNamesPoiIconCatalogLoad: Promise<Array<{ fileName: string; dataUrl: string }>> | null = null;
+
+  private async readGeoNamesPoiSvgDataUrl(filePath: string): Promise<string | null> {
+    const cacheKey = resolve(filePath).toLocaleLowerCase();
+    if (this.geoNamesPoiSvgDataCache.has(cacheKey)) return this.geoNamesPoiSvgDataCache.get(cacheKey) ?? null;
+    try {
+      const svg = await readFile(filePath, 'utf8');
+      const dataUrl = createGeoNamesPoiSvgDataUrl(svg);
+      this.geoNamesPoiSvgDataCache.set(cacheKey, dataUrl);
+      return dataUrl;
+    } catch (error) {
+      console.warn('[GeoNames][POI icons] Could not read SVG resource.', {
+        filePath, error: error instanceof Error ? error.message : String(error)
+      });
+      this.geoNamesPoiSvgDataCache.set(cacheKey, null);
+      return null;
+    }
+  }
   private styleFileName = this.readSavedStyleFileName();
   private stylePath = this.resourcesPath ? join(this.resourcesPath, 'rendering_styles', this.styleFileName) : '';
   private obfPaths: string[] = this.getFallbackObfPaths();
@@ -1155,6 +1192,9 @@ export class OsmAndAtlasManager {
     }
     await this.retireWorkers();
     this.resourcesPath = resolvedPath;
+    this.geoNamesPoiSvgDataCache.clear();
+    this.geoNamesPoiIconCatalogCache = null;
+    this.geoNamesPoiIconCatalogLoad = null;
     const { styleDirectory, fileNames } = await this.inspectRenderingStyles(resolvedPath);
     if (!fileNames.includes(this.styleFileName)) this.styleFileName = 'default.render.xml';
     this.stylePath = join(styleDirectory, this.styleFileName);
@@ -1619,17 +1659,7 @@ export class OsmAndAtlasManager {
 
       // File I/O must stay asynchronous in the Electron main process. Reading
       // SVGs synchronously here can block every window and delay IPC/timers.
-      let svg: string;
-      try {
-        svg = await readFile(join(match.directory, match.fileName), 'utf8');
-      } catch (error) {
-        console.warn('[GeoNames][POI icons] Could not read SVG resource.', {
-          featureCode, fileName: match.fileName,
-          error: error instanceof Error ? error.message : String(error)
-        });
-        return null;
-      }
-      const dataUrl = createGeoNamesPoiSvgDataUrl(svg);
+      const dataUrl = await this.readGeoNamesPoiSvgDataUrl(join(match.directory, match.fileName));
       if (!dataUrl) {
         console.warn('[GeoNames][POI icons] Unsupported SVG resource.', {
           featureCode, fileName: match.fileName, bytes: svg.length
@@ -1680,29 +1710,42 @@ export class OsmAndAtlasManager {
     _event: unknown, query = '', offset = 0, limit = 10000
   ): Promise<{ items: Array<{ fileName: string; dataUrl: string }>; total: number }> => {
     if (!this.resourcesPath) return { items: [], total: 0 };
-    const directories = [
-      join(this.resourcesPath, 'rendering_styles', 'style-icons', 'map-icons-svg'),
-      join(this.resourcesPath, 'rendering_styles', 'style-icons', 'poi-icons-svg')
-    ].filter(directory => existsSync(directory));
-    const normalizedQuery = String(query ?? '').trim().toLowerCase();
-    const files = [...new Set((await Promise.all(directories.map(directory => readdir(directory))))
-      .flat().filter(file => file.toLowerCase().endsWith('.svg'))
-      .filter(file => !normalizedQuery || file.toLowerCase().includes(normalizedQuery)))]
-      .sort((a, b) => a.localeCompare(b));
-    const safeOffset = Math.max(0, Math.min(files.length, Math.floor(Number(offset) || 0)));
-    const safeLimit = Math.max(1, Math.min(10000, Math.floor(Number(limit) || 10000)));
-    const items: Array<{ fileName: string; dataUrl: string }> = [];
-    for (const fileName of files.slice(safeOffset, safeOffset + safeLimit)) {
-      for (const directory of directories) {
-        const filePath = join(directory, fileName);
-        if (!existsSync(filePath)) continue;
-        const svg = await readFile(filePath, 'utf8');
-        const dataUrl = createGeoNamesPoiSvgDataUrl(svg);
-        if (dataUrl) items.push({ fileName, dataUrl });
-        break;
+    const resourcesPath = this.resourcesPath;
+    let catalog = this.geoNamesPoiIconCatalogCache?.resourcesPath === resourcesPath
+      ? this.geoNamesPoiIconCatalogCache.items : null;
+    if (!catalog) {
+      if (!this.geoNamesPoiIconCatalogLoad) {
+        this.geoNamesPoiIconCatalogLoad = (async () => {
+          const directories = [
+            join(resourcesPath, 'rendering_styles', 'style-icons', 'map-icons-svg'),
+            join(resourcesPath, 'rendering_styles', 'style-icons', 'poi-icons-svg')
+          ].filter(directory => existsSync(directory));
+          const files = [...new Set((await Promise.all(directories.map(directory => readdir(directory))))
+            .flat().filter(file => file.toLowerCase().endsWith('.svg')))]
+            .sort((a, b) => a.localeCompare(b));
+          const items: Array<{ fileName: string; dataUrl: string }> = [];
+          for (const fileName of files) {
+            for (const directory of directories) {
+              const filePath = join(directory, fileName);
+              if (!existsSync(filePath)) continue;
+              const dataUrl = await this.readGeoNamesPoiSvgDataUrl(filePath);
+              if (dataUrl) items.push({ fileName, dataUrl });
+              break;
+            }
+          }
+          if (this.resourcesPath === resourcesPath) this.geoNamesPoiIconCatalogCache = { resourcesPath, items };
+          return items;
+        })().finally(() => { this.geoNamesPoiIconCatalogLoad = null; });
       }
+      catalog = await this.geoNamesPoiIconCatalogLoad;
     }
-    return { items, total: files.length };
+    const normalizedQuery = String(query ?? '').trim().toLowerCase();
+    const filtered = normalizedQuery
+      ? catalog.filter(item => item.fileName.toLowerCase().includes(normalizedQuery))
+      : catalog;
+    const safeOffset = Math.max(0, Math.min(filtered.length, Math.floor(Number(offset) || 0)));
+    const safeLimit = Math.max(1, Math.min(10000, Math.floor(Number(limit) || 10000)));
+    return { items: filtered.slice(safeOffset, safeOffset + safeLimit), total: filtered.length };
   };
 
   @IpcHandler({ name: 'OsmAndAtlas.getGeoNamesPoiIconData' })
@@ -1718,8 +1761,7 @@ export class OsmAndAtlasManager {
       for (const directory of directories) {
         const match = (await readdir(directory)).find(file => file === requestedName);
         if (!match) continue;
-        const svg = await readFile(join(directory, match), 'utf8');
-        const dataUrl = createGeoNamesPoiSvgDataUrl(svg);
+        const dataUrl = await this.readGeoNamesPoiSvgDataUrl(join(directory, match));
         if (dataUrl) result[requestedName] = dataUrl;
         break;
       }
