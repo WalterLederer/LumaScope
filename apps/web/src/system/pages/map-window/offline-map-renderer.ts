@@ -2022,9 +2022,8 @@ export class OfflineMapRenderer {
         id: prefix + '-category-icons', type: 'symbol', source, minzoom: 11,
         filter: ['!', ['has', 'point_count']],
         layout: {
-          // User-defined POIs without an assigned SVG icon use the same plain
-          // circle fallback as the settings preview; do not draw the generic
-          // category bullet inside that circle.
+          // POIs without an assigned icon use the same plain circle fallback as
+          // the settings preview; do not draw a category glyph inside it.
           'text-field': ['case', ['==', ['get', 'hasAssignedPoiIcon'], true], poiCategorySymbol, ''],
           'text-font': ['Open Sans Regular'],
           'text-size': ['interpolate', ['linear'], ['zoom'], 8, 7, 12, 9, 16, 11],
