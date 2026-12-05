@@ -304,6 +304,7 @@ const api: Desktop = {
     getPocketNavigationCategories: () => ipcRenderer.invoke('OfflineMap.getPocketNavigationCategories') as Promise<Array<{ categoryId: string; categoryName: string; poiCount: number }>>,
     getCustomGeoNamesPois: () => ipcRenderer.invoke('OfflineMap.getCustomGeoNamesPois') as Promise<import('internal-api').GeoNamesPoi[]>,
     addCustomGeoNamesPoi: (input: { name: string; latitude: number; longitude: number; featureClass: string; featureCode: string; sourceType?: 'geonames' | 'pocketnavigation'; categoryId?: string; categoryName?: string }) => ipcRenderer.invoke('OfflineMap.addCustomGeoNamesPoi', input) as Promise<import('internal-api').GeoNamesPoi>,
+    updateCustomGeoNamesPoi: (input: { id: number; name: string; latitude: number; longitude: number }) => ipcRenderer.invoke('OfflineMap.updateCustomGeoNamesPoi', input) as Promise<import('internal-api').GeoNamesPoi>,
     removeCustomGeoNamesPoi: (id: number) => ipcRenderer.invoke('OfflineMap.removeCustomGeoNamesPoi', id) as Promise<void>,
     getGeoNamesPois: (bounds: [number, number, number, number], limit?: number) => ipcRenderer.invoke('OfflineMap.getGeoNamesPois', bounds, limit),
     setGeoNamesPoiSourceEnabled: (sourceId: string, enabled: boolean) => ipcRenderer.invoke('OfflineMap.setGeoNamesPoiSourceEnabled', sourceId, enabled),
