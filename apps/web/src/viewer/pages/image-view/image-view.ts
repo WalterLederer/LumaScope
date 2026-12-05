@@ -4860,6 +4860,25 @@ export class ImageView {
           }
         }
 
+        if (event.key === 'Escape') {
+          if (this.dialog.openDialogs.length > 0) {
+            // The dialog owns Escape. Remember the keydown so its keyup cannot
+            // trigger the main-window Browse shortcut after the dialog closes.
+            this.escapePressedWhileDialogOpen = true;
+            return;
+          }
+
+          // Escape returns to Browse from every image-view sidebar tab,
+          // including when the HEX table currently has keyboard focus.
+          this.escapePressedWhileDialogOpen = false;
+          event.preventDefault();
+          event.stopPropagation();
+          if (this.activeImageSidebarTab() !== 'gallery') {
+            this.setActiveImageSidebarTab('gallery');
+          }
+          return;
+        }
+
         const keydownTarget = event.target;
         if (keydownTarget instanceof HTMLElement && (
           keydownTarget.isContentEditable
@@ -4873,23 +4892,6 @@ export class ImageView {
              event.key === '+' || event.key === '=' || event.key === 'Add' ||
              event.key === '-' || event.key === '_' || event.key === 'Subtract')) {
           event.preventDefault();
-        }
-        if (event.key === 'Escape') {
-          if (this.dialog.openDialogs.length > 0) {
-            // The dialog owns Escape. Remember the keydown so its keyup cannot
-            // trigger the main-window Browse shortcut after the dialog closes.
-            this.escapePressedWhileDialogOpen = true;
-            return;
-          }
-
-          // Handle this in the document capture phase so the shortcut works
-          // from every main-window tab, even if a child component stops keyup.
-          this.escapePressedWhileDialogOpen = false;
-          event.preventDefault();
-          event.stopPropagation();
-          if (this.activeImageSidebarTab() !== 'gallery') {
-            this.setActiveImageSidebarTab('gallery');
-          }
         }
       });
 
