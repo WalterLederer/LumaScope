@@ -2755,18 +2755,25 @@
 :host .image-hex-table .hex-bytes-binary .hex-byte-cell { min-width: 68px; }
 :host .image-hex-table .hex-ascii { min-width: 135px; }
 :host .image-hex-table .hex-unicode { min-width: 95px; }
+:host .image-hex-table .hex-offset,
+:host .image-hex-table .hex-bytes,
+:host .image-hex-table .hex-ascii,
+:host .image-hex-table .hex-bytes span,
+:host .image-hex-table .hex-ascii span,
+:host .image-hex-table .hex-unicode span {
+  cursor: text;
+  user-select: text;
+  -webkit-user-select: text;
+}
 :host .image-hex-table .hex-readable-string {
   background: rgb(75 155 105 / 24%);
   color: var(--color-text-default);
   border-radius: 2px;
 }
-:host .image-hex-table .hex-byte-cell {
+ :host .image-hex-table .hex-byte-cell {
   display: inline-block;
   margin-right: 6px;
-  cursor: crosshair;
 }
-:host .image-hex-table .hex-ascii span,
-:host .image-hex-table .hex-unicode span { cursor: crosshair; }
 :host .image-hex-table .hex-cursor {
   background: rgb(55 145 245 / 48%) !important;
   color: #fff !important;
