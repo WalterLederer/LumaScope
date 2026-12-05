@@ -12,6 +12,8 @@ export interface ConfirmationDialogOptions {
   previewAlt?: string;
   confirmLabel?: string;
   defaultAction?: 'confirm' | 'cancel';
+  warning?: boolean;
+  confirmDisabled?: boolean;
 }
 
 @Component({
@@ -41,9 +43,9 @@ export class ConfirmationDialogComponent implements AfterViewInit {
     const buttons = host.querySelectorAll(
       'button:not(:disabled)'
     ) as NodeListOf<HTMLButtonElement>;
-    const initialButton = this.options.defaultAction === 'cancel'
-      ? buttons[1]
-      : buttons[0];
+    const initialButton = this.options.confirmDisabled || this.options.defaultAction === 'cancel'
+      ? host.querySelector<HTMLButtonElement>('.cancel-action button:not(:disabled)')
+      : host.querySelector<HTMLButtonElement>('.confirm-action button:not(:disabled)');
 
     // Run after CDK has attached the overlay and completed its own autofocus.
     requestAnimationFrame(() => initialButton?.focus());
