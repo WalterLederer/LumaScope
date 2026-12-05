@@ -2,7 +2,7 @@
   <header>
     <ui-title>{{ options.title }}</ui-title>
   </header>
-  <section>
+  <section [class.confirmation-warning]="options.warning">
     @if (options.previewUrl) {
       <div class="confirmation-preview">
         <img [src]="options.previewUrl" [alt]="options.previewAlt ?? 'File preview'" />
@@ -12,23 +12,26 @@
   </section>
   <footer>
     @if (options.defaultAction === 'cancel') {
-      <ui-action-button variant="primary"
+      <ui-action-button class="confirm-action"
+                        variant="primary"
+                        [disabled]="options.confirmDisabled ?? false"
                         (pressed)="dialogRef.close(true)">
         {{ options.confirmLabel ?? 'Yes' }}
       </ui-action-button>
 
-      <ui-action-button class="default-action"
+      <ui-action-button class="default-action cancel-action"
                         (pressed)="dialogRef.close(false)">
         Cancel
       </ui-action-button>
     } @else {
-      <ui-action-button class="default-action"
+      <ui-action-button class="default-action confirm-action"
                         variant="primary"
+                        [disabled]="options.confirmDisabled ?? false"
                         (pressed)="dialogRef.close(true)">
         {{ options.confirmLabel ?? 'Yes' }}
       </ui-action-button>
 
-      <ui-action-button (pressed)="dialogRef.close(false)">Cancel</ui-action-button>
+      <ui-action-button class="cancel-action" (pressed)="dialogRef.close(false)">Cancel</ui-action-button>
     }
   </footer>
 </ui-dialog>
