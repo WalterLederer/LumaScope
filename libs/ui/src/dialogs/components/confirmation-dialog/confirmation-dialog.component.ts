@@ -40,9 +40,6 @@ export class ConfirmationDialogComponent implements AfterViewInit {
     // Focus the native button inside ui-action-button. The cdkFocusInitial
     // attribute on the custom-element host cannot focus its internal button.
     const host = this.elementRef.nativeElement as HTMLElement;
-    const buttons = host.querySelectorAll(
-      'button:not(:disabled)'
-    ) as NodeListOf<HTMLButtonElement>;
     const initialButton = this.options.confirmDisabled || this.options.defaultAction === 'cancel'
       ? host.querySelector<HTMLButtonElement>('.cancel-action button:not(:disabled)')
       : host.querySelector<HTMLButtonElement>('.confirm-action button:not(:disabled)');
