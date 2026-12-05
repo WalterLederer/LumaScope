@@ -7318,6 +7318,7 @@ export class MapWindow implements OnInit, OnDestroy {
 
   protected readonly changeGeoNamesPoiIconColor = (color: string): void => {
     this.poiIconPickerIconColor.set(color);
+    this.poiIconPickerCurrentIconColor.set(color);
     this.poiIconPickerIconColorChanged.set(true);
     const current = this.poiIconPickerCurrent();
     if (current) void this.tintPoiPngDataUrl(current.dataUrl, color).then(dataUrl => {
