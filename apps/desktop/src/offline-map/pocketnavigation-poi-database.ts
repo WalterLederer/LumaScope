@@ -105,6 +105,7 @@ const ensureSchema = (databasePath: string): void => {
         csv_path TEXT NOT NULL,
         csv_modified REAL NOT NULL,
         csv_size INTEGER NOT NULL,
+        import_version INTEGER NOT NULL DEFAULT 0,
         icon_modified REAL NOT NULL DEFAULT 0,
         icon_size INTEGER NOT NULL DEFAULT 0,
         poi_count INTEGER NOT NULL DEFAULT 0
@@ -125,7 +126,8 @@ const ensureSchema = (databasePath: string): void => {
     `);
     const columns = new Set(db.prepare('PRAGMA table_info(pocketnavigation_categories)').all()
       .map(row => String(row['name'] ?? '')));
-    if (!columns.has('import_version')) db.exec('ALTER TABLE pocketnavigation_categories ADD COLUMN import_version INTEGER NOT NULL DEFAULT 0');\n    if (!columns.has('icon_modified')) db.exec('ALTER TABLE pocketnavigation_categories ADD COLUMN icon_modified REAL NOT NULL DEFAULT 0');
+    if (!columns.has('import_version')) db.exec('ALTER TABLE pocketnavigation_categories ADD COLUMN import_version INTEGER NOT NULL DEFAULT 0');\n    if (!columns.has('import_version')) db.exec('ALTER TABLE pocketnavigation_categories ADD COLUMN import_version INTEGER NOT NULL DEFAULT 0');
+    if (!columns.has('icon_modified')) db.exec('ALTER TABLE pocketnavigation_categories ADD COLUMN icon_modified REAL NOT NULL DEFAULT 0');
     if (!columns.has('icon_size')) db.exec('ALTER TABLE pocketnavigation_categories ADD COLUMN icon_size INTEGER NOT NULL DEFAULT 0');
   } finally {
     db.close();
@@ -165,14 +167,14 @@ export const importPocketNavigationPois = async (
     db.exec('PRAGMA busy_timeout = 10000;');
     const readCategory = db.prepare(`
       SELECT csv_path AS csvPath, csv_modified AS csvModified, csv_size AS csvSize,
-             icon_path AS iconPath, icon_modified AS iconModified, icon_size AS iconSize,
+             import_version AS importVersion, icon_path AS iconPath, icon_modified AS iconModified, icon_size AS iconSize,
              poi_count AS poiCount
       FROM pocketnavigation_categories WHERE category_id = ?
     `);
     const upsertCategory = db.prepare(`
       INSERT INTO pocketnavigation_categories
-        (category_id, category_name, source_directory, icon_path, csv_path, csv_modified, csv_size, icon_modified, icon_size, poi_count)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0)
+        (category_id, category_name, source_directory, icon_path, csv_path, csv_modified, csv_size, import_version, icon_modified, icon_size, poi_count)
+      VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?, ?, 0)
       ON CONFLICT(category_id) DO UPDATE SET
         category_name = excluded.category_name,
         source_directory = excluded.source_directory,
@@ -180,6 +182,7 @@ export const importPocketNavigationPois = async (
         csv_path = excluded.csv_path,
         csv_modified = excluded.csv_modified,
         csv_size = excluded.csv_size,
+        import_version = excluded.import_version,
         icon_modified = excluded.icon_modified,
         icon_size = excluded.icon_size
     `);
@@ -214,7 +217,7 @@ export const importPocketNavigationPois = async (
       const previous = readCategory.get(categoryId) as {
         csvPath: string; csvModified: number; csvSize: number; importVersion: number; iconPath: string; iconModified: number; iconSize: number; poiCount: number;
       } | undefined;
-      if (previous && previous.csvPath === csvPath && previous.csvModified === csvStats.mtimeMs
+      if (previous && Number(previous.importVersion ?? 0) >= 1 && previous.csvPath === csvPath && previous.csvModified === csvStats.mtimeMs
         && previous.csvSize === csvStats.size && previous.iconPath === iconPath
         && previous.iconModified === bmpStats.mtimeMs && previous.iconSize === bmpStats.size) {
         result.categoryCount++;
@@ -225,6 +228,7 @@ export const importPocketNavigationPois = async (
         continue;
       }
 
+      const csvEncoding = await detectCsvEncoding(csvPath);
       db.exec('BEGIN IMMEDIATE;');
       let imported = 0;
       try {
