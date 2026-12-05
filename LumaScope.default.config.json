@@ -81,127 +81,127 @@
   "mapWindow": {
     "geonamesPoiFeatureStyles": {
       "REST": {
-        "icon": "mx_amenity_restaurant.svg",
+        "icon": "mx_amenity_restaurant.png",
         "color": "#c46b32",
         "name": "Restaurant"
       },
       "GHSE": {
-        "icon": "mx_tourism_guest_house.svg",
+        "icon": "mx_tourism_guest_house.png",
         "color": "#b18a32",
         "name": "Guest house"
       },
       "PS": {
-        "icon": "c_mx_power_tower_small.svg",
+        "icon": "c_mx_power_tower_small.png",
         "color": "#64748b",
         "name": "Powerstation"
       },
       "PSH": {
-        "icon": "c_mx_power_tower_small.svg",
+        "icon": "c_mx_power_tower_small.png",
         "color": "#64748b",
         "name": "Pumping station"
       },
       "FRM": {
-        "icon": "mx_place_farm.svg",
+        "icon": "mx_place_farm.png",
         "color": "#3d9563",
         "name": "Farm"
       },
       "PRK": {
-        "icon": "mx_park.svg",
+        "icon": "mx_park.png",
         "color": "#3d9563",
         "name": "Park"
       },
       "HSP": {
-        "icon": "mx_amenity_hospital.svg",
+        "icon": "mx_amenity_hospital.png",
         "color": "#d34b55",
         "name": "Hospital"
       },
       "HSPC": {
-        "icon": "mx_clinic.svg",
+        "icon": "mx_clinic.png",
         "color": "#d34b55",
         "name": "Clinic"
       },
       "SCH": {
-        "icon": "mx_amenity_school.svg",
+        "icon": "mx_amenity_school.png",
         "color": "#3979b9",
         "name": "School"
       },
       "UNIV": {
-        "icon": "mx_amenity_university.svg",
+        "icon": "mx_amenity_university.png",
         "color": "#3979b9",
         "name": "University"
       },
       "LIBR": {
-        "icon": "mx_amenity_library.svg",
+        "icon": "mx_amenity_library.png",
         "color": "#3979b9",
         "name": "Library"
       },
       "AIRP": {
-        "icon": "mx_aeroway_airport.svg",
+        "icon": "mx_aeroway_airport.png",
         "color": "#64748b",
         "name": "Airport"
       },
       "RSTN": {
-        "icon": "c_mx_railway_station_small.svg",
+        "icon": "c_mx_railway_station_small.png",
         "color": "#64748b",
         "name": "Railway station"
       },
       "RSTP": {
-        "icon": "mx_railway_platform.svg",
+        "icon": "mx_railway_platform.png",
         "color": "#64748b",
         "name": "Railway platform"
       },
       "MTRO": {
-        "icon": "mx_railway_station_subway_map.svg",
+        "icon": "mx_railway_station_subway_map.png",
         "color": "#64748b",
         "name": "Metro station"
       },
       "BUSTN": {
-        "icon": "c_mx_bus_station_small.svg",
+        "icon": "c_mx_bus_station_small.png",
         "color": "#64748b",
         "name": "Bus station"
       },
       "HTL": {
-        "icon": "mx_tourism_hotel.svg",
+        "icon": "mx_tourism_hotel.png",
         "color": "#b18a32",
         "name": "Hotel"
       },
       "MUS": {
-        "icon": "mx_tourism_museum.svg",
+        "icon": "mx_tourism_museum.png",
         "color": "#8b5bb5",
         "name": "Museum"
       },
       "PAL": {
-        "icon": "mx_sightseeing.svg",
+        "icon": "mx_sightseeing.png",
         "color": "#8b5bb5",
         "name": "Palace"
       },
       "MNMT": {
-        "icon": "mx_monument.svg",
+        "icon": "mx_monument.png",
         "color": "#8b5bb5",
         "name": "Monument"
       },
       "CH": {
-        "icon": "mx_amenity_place_of_worship.svg",
+        "icon": "mx_amenity_place_of_worship.png",
         "color": "#8b5bb5",
         "name": "Church"
       },
       "ZOO": {
-        "icon": "mx_tourism_zoo.svg",
+        "icon": "mx_tourism_zoo.png",
         "color": "#3d9563",
         "name": "Zoo"
       },
       "GDN": {
-        "icon": "mx_garden.svg",
+        "icon": "mx_garden.png",
         "color": "#3d9563",
         "name": "Garden"
       },
       "MLWND": {
-        "icon": "mx_man_made_windmill.svg",
+        "icon": "mx_man_made_windmill.png",
         "color": "#3d9563",
         "name": "Windmill"
       },
       "MLSW": {
-        "icon": "mx_craft_sawmill.svg",
+        "icon": "mx_craft_sawmill.png",
         "color": "#b18a32",
         "name": "Sawmill"
       }
