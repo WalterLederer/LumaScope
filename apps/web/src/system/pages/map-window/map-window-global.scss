@@ -1954,6 +1954,9 @@ app-map-window .location-reverse-geocoding .fix-location-position-table tr.fix-l
   width: 42px;
   height: 42px;
 }
+.map-window .geonames-poi-icon-current .geonames-poi-icon-preview.fallback {
+  border: 0;
+}
 
 
 /* Unified Browse-details cell borders and row-number badges for map tables. */
