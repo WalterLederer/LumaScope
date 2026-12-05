@@ -172,7 +172,9 @@ export class MapWindow implements OnInit, OnDestroy {
   protected readonly poiIconPickerColorChanged = signal(false);
   protected readonly poiIconPickerIconColorChanged = signal(false);
   protected readonly poiIconPickerTotal = signal(0);
+  private readonly poiIconPickerLoadedQuery = signal('');
   protected readonly poiIconPickerLoading = signal(false);
+  protected readonly pocketNavigationIconPickerTotal = signal(0);
   protected readonly poiIconPickerApplying = signal(false);
   protected readonly poiIconPickerApplyError = signal('');
   protected readonly poiIconPickerFallbackPreview = (): string => createPoiFallbackCircleDataUrl(this.poiIconPickerColor());
@@ -246,7 +248,7 @@ export class MapWindow implements OnInit, OnDestroy {
         }
       }).catch(error => console.warn('[GeoNames] Could not load current POI icon:', error));
     }
-    void this.loadGeoNamesPoiIconCatalog(true);
+    if (!this.poiIconPickerItems().length) void this.loadGeoNamesPoiIconCatalog(true);
   };
   private readonly onPocketNavigationPoiIconPicker = (event: Event): void => {
     const detail = (event as CustomEvent<{ categoryId?: string; categoryName?: string; poiName?: string; latitude?: number; longitude?: number; currentIconFileName?: string }>).detail;
@@ -7294,11 +7296,13 @@ export class MapWindow implements OnInit, OnDestroy {
     this.poiIconPickerLoading.set(true);
     try {
       const query = this.poiIconPickerSearch().trim().toLowerCase();
-      const offset = reset || !append ? 0 : this.poiIconPickerItems().length;
+      const shouldAppend = append && query === this.poiIconPickerLoadedQuery();
+      const offset = shouldAppend ? this.poiIconPickerItems().length : 0;
       const result = await this.desktop.OsmAndAtlas.getGeoNamesPoiIconCatalog(query, offset, 120);
       const tintColor = this.poiIconPickerCurrentIconColor() || (this.poiIconPickerIconColorChanged() ? this.poiIconPickerIconColor() : '');
       const items = await Promise.all(result.items.map(async item => ({ ...item, dataUrl: await this.tintPoiPngDataUrl(item.dataUrl, tintColor) })));
-      this.poiIconPickerItems.set(append ? [...this.poiIconPickerItems(), ...items] : items);
+      this.poiIconPickerItems.set(shouldAppend ? [...this.poiIconPickerItems(), ...items] : items);
+      this.poiIconPickerLoadedQuery.set(query);
       this.poiIconPickerTotal.set(result.total);
       if (reset) {
         const selectedFileName = this.poiIconPickerSelected();
@@ -7316,6 +7320,37 @@ export class MapWindow implements OnInit, OnDestroy {
     } finally {
       this.poiIconPickerLoading.set(false);
     }
+  };
+
+  protected readonly onGeoNamesPoiIconResultsScroll = (event: Event): void => {
+    const element = event.target as HTMLElement | null;
+    if (!element || element.scrollHeight - element.scrollTop - element.clientHeight > 240
+      || this.poiIconPickerLoading() || this.poiIconPickerItems().length >= this.poiIconPickerTotal()) return;
+    void this.loadGeoNamesPoiIconCatalog(false, true);
+  };
+
+  protected readonly loadPocketNavigationPoiIconCatalog = async (append = false): Promise<void> => {
+    if (!this.desktop || this.pocketNavigationIconPickerLoading()) return;
+    this.pocketNavigationIconPickerLoading.set(true);
+    try {
+      const offset = append ? this.pocketNavigationIconPickerItems().length : 0;
+      const result = await this.desktop.OfflineMap.getPocketNavigationPoiIconCatalog(offset, 120);
+      this.pocketNavigationIconPickerItems.set(append
+        ? [...this.pocketNavigationIconPickerItems(), ...result.items]
+        : result.items);
+      this.pocketNavigationIconPickerTotal.set(result.total);
+    } catch (error) {
+      console.warn('[Pocketnavigation] Could not load BMP icon page:', error);
+    } finally {
+      this.pocketNavigationIconPickerLoading.set(false);
+    }
+  };
+
+  protected readonly onPocketNavigationPoiIconResultsScroll = (event: Event): void => {
+    const element = event.target as HTMLElement | null;
+    if (!element || element.scrollHeight - element.scrollTop - element.clientHeight > 240
+      || this.pocketNavigationIconPickerLoading() || this.pocketNavigationIconPickerItems().length >= this.pocketNavigationIconPickerTotal()) return;
+    void this.loadPocketNavigationPoiIconCatalog(true);
   };
 
   protected readonly closeGeoNamesPoiIconPicker = (): void => {
@@ -7406,26 +7441,13 @@ export class MapWindow implements OnInit, OnDestroy {
     if (!this.desktop) return;
     this.pocketNavigationIconPickerCategory.set({ categoryId, categoryName, poiName, latitude, longitude });
     this.pocketNavigationIconPickerOpen.set(true);
-    this.pocketNavigationIconPickerLoading.set(true);
     try {
       if (!this.pocketNavigationPoiIconSettingsLoaded) await this.refreshPocketNavigationPoiIconCatalog();
-      if (!Object.keys(this.pocketNavigationPoiIconCatalog).length) {
-        this.pocketNavigationPoiIconCatalog = await this.desktop.OfflineMap.getPocketNavigationPoiIcons();
-      }
-      this.pocketNavigationIconPickerSelected.set(this.pocketNavigationPoiCustomIcons[categoryId] || currentIconFileName || this.pocketNavigationPoiIconCatalog[categoryId]?.fileName || '');
-      const unique = new Map<string, { fileName: string; dataUrl: string }>();
-      for (const icon of Object.values(this.pocketNavigationPoiIconCatalog)) {
-        if (icon?.fileName && icon?.dataUrl) unique.set(icon.fileName.toLowerCase(), icon);
-      }
-      this.pocketNavigationIconPickerItems.set([...unique.values()].sort((a, b) => a.fileName.localeCompare(b.fileName)));
-      const selected = this.pocketNavigationIconPickerSelected();
-      if (!selected && this.pocketNavigationPoiIconCatalog[categoryId]) {
-        this.pocketNavigationIconPickerSelected.set(this.pocketNavigationPoiIconCatalog[categoryId].fileName);
-      }
+      const selected = this.pocketNavigationPoiCustomIcons[categoryId] || currentIconFileName || this.pocketNavigationPoiIconCatalog[categoryId]?.fileName || '';
+      this.pocketNavigationIconPickerSelected.set(selected);
+      if (!this.pocketNavigationIconPickerItems().length) await this.loadPocketNavigationPoiIconCatalog(false);
     } catch (error) {
-      console.warn('[Pocketnavigation] Could not load BMP icon catalog:', error);
-    } finally {
-      this.pocketNavigationIconPickerLoading.set(false);
+      console.warn('[Pocketnavigation] Could not open BMP icon catalog:', error);
     }
   };
 
