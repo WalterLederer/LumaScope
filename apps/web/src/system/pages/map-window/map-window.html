@@ -2091,7 +2091,7 @@
               <label for="geonames-poi-icon-color">Icon color for all {{ poiIconPickerPoi()?.featureName || poiIconPickerPoi()?.featureCode }} ({{ poiIconPickerPoi()?.featureCode }}) POIs</label>
               <input id="geonames-poi-icon-color" type="color" [value]="poiIconPickerIconColor()" (input)="changeGeoNamesPoiIconColor($any($event.target).value)">
               @if (poiIconPickerCurrentIconColor()) { <span>Custom: {{ poiIconPickerCurrentIconColor() }}</span> } @else { <span>Original PNG colors</span> }
-              <span>Only monochrome PNG icons are tinted; multicolor icons keep their original colors.</span>
+              <span>Tinting is optional and applies to all PNG icons; without a custom color, original colors are preserved.</span>
             </div>
             <div class="geonames-poi-icon-color-row">
               <label for="geonames-poi-feature-color">Circle color for all {{ poiIconPickerPoi()?.featureName || poiIconPickerPoi()?.featureCode }} ({{ poiIconPickerPoi()?.featureCode }}) POIs</label>
