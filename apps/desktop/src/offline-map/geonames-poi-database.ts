@@ -453,7 +453,8 @@ export const getCustomGeoNamesPois = (databasePath: string): GeoNamesPoi[] => {
     db = new DatabaseSync(databasePath, { readOnly: true });
     return db.prepare(`
       SELECT geonameid AS id, name, ascii_name AS asciiName, latitude, longitude,
-             feature_code AS featureCode, feature_class AS featureClass
+             feature_code AS featureCode, feature_class AS featureClass,
+             category_id AS categoryId, category_name AS categoryName
       FROM pois WHERE source_id = 'custom' ORDER BY poi_id
     `).all().map(row => ({
       sourceId: 'custom', id: Number(row['id']), name: String(row['name'] ?? ''),
