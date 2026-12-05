@@ -35,6 +35,8 @@ export class FileSystem implements DesktopFileSystem {
 
   readonly readDirectories = async (path: string) => window.desktop.FileSystem.readDirectories(path);
 
+  readonly hasDirectoryEntries = async (path: string) => window.desktop.FileSystem.hasDirectoryEntries(path);
+
   readonly prepareGalleryLocation = async (path: string) => window.desktop.FileSystem.prepareGalleryLocation(path);
 
   readonly readImages = async (path: string, sortBy: SortType, sortDir: SortDirection, includeUnsupported = false, recursive = false) =>
