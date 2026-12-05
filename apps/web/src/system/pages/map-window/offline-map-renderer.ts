@@ -3166,6 +3166,12 @@ export class OfflineMapRenderer {
       });
       return;
     }
+    const previewSourceId = this.activeGeoNamesPoiPreviewKey?.split(':', 1)[0];
+    if (previewSourceId === 'geonames' && this.poiSourceOpacities.geonames === 0
+      || previewSourceId === 'pocketnavigation' && this.poiSourceOpacities.pocketnavigation === 0
+      || previewSourceId === 'custom' && this.poiSourceOpacities.custom === 0) {
+      this.clearGeoNamesPoiPreview();
+    }
     for (const config of POI_SOURCE_CONFIG) {
       const opacity = this.poiSourceOpacities[config.key];
       const prefix = config.layerPrefix;
@@ -3267,7 +3273,7 @@ export class OfflineMapRenderer {
           displayCoordinates.set(String(poi.sourceId) + ':' + String(poi.id), this.map.unproject(point).toArray() as [number, number]);
         });
       }
-      const toFeatures = (sourceKey: PoiSourceKey): GeoJSON.Feature[] => displayPois
+      const toFeatures = (sourceKey: PoiSourceKey) => displayPois
         .filter(poi => poi.sourceId === sourceKey)
         .map(poi => ({
           type: 'Feature' as const,
@@ -3740,7 +3746,7 @@ export class OfflineMapRenderer {
       if (layer.id === 'osmand-hillshade-raster' || layer.id.startsWith('osmand-hillshade-raster-')
         || layer.id.startsWith('label-') || layer.id.startsWith('omt-label-')
         || layer.id === 'osmand-labels-layer'
-        // GeoNames POIs have their own visibility and opacity control; they
+        // POI families have their own visibility and opacity controls; they
         // must not be faded with the base map visibility slider.
         || (('source' in layer) && (['geonames-pois', 'pocketnavigation-pois', 'custom-pois'].includes(String(layer.source)) || layer.source === 'photo-markers' || layer.source === 'gpx-track'
           || layer.source === 'osmand-hillshade' || String(layer.source).startsWith('osmand-hillshade-')))) continue;
