@@ -580,7 +580,7 @@
     </div>
     @if (activeRouteWaypointCount() > 50) { <span class="gpx-error">openrouteservice supports at most 50 active waypoints per request.</span> }
     @if (routeWaypoints().length > 0) {
-    <div class="routing-points-list">
+    <div class="routing-points-list" [style.--routingPointColumnWidths-0]="mapGridColumnWidth('routingPointColumnWidths', 0)" [style.--routingPointColumnWidths-1]="mapGridColumnWidth('routingPointColumnWidths', 1)" [style.--routingPointColumnWidths-2]="mapGridColumnWidth('routingPointColumnWidths', 2)" [style.--routingPointColumnWidths-3]="mapGridColumnWidth('routingPointColumnWidths', 3)">
       <div class="routing-points-header">
         <strong>Route points</strong>
       </div>
@@ -674,7 +674,7 @@
       <span class="table-header-row-count lumascope-table-row-number" [attr.aria-label]="customMapPois().length + ' custom POIs'">{{ customMapPois().length }}</span>
       <button type="button" class="offline-map-add-button" (click)="toggleExcludedPois()">{{ showExcludedPois() ? 'Hide disabled POIs' : 'Show disabled POIs' }} ({{ excludedPois().length }})</button>
     </div>
-    <div class="custom-poi-list" role="table" aria-label="User-defined POIs">
+    <div class="custom-poi-list" role="table" aria-label="User-defined POIs" [style.--customPoiColumnWidths-1]="mapGridColumnWidth('customPoiColumnWidths', 1)" [style.--customPoiColumnWidths-2]="mapGridColumnWidth('customPoiColumnWidths', 2)" [style.--customPoiColumnWidths-3]="mapGridColumnWidth('customPoiColumnWidths', 3)" [style.--customPoiColumnWidths-4]="mapGridColumnWidth('customPoiColumnWidths', 4)">
       <div class="custom-poi-column-header lumascope-table-column-header" role="row" [class.actions-left]="customPoiActionsColumnPosition() === 'left'">
         <span class="lumascope-table-column-header-cell custom-poi-header-actions">
           @if (customPoiActionsColumnPosition() === 'left') {
