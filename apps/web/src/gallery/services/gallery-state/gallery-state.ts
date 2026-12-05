@@ -350,6 +350,11 @@ export class GalleryState {
             return this.fileSystem.readImages(path, sortMode.sortBy, sortMode.sortDir, this.includeUnsupportedFiles$.value, false)
               .then(response => {
                 if (!response.success) throw new Error(response.errorMessage || `Could not read folder: ${path}`);
+                // A previous folder enumeration may finish after a newer navigation.
+                // Never let that stale response replace the current folder's filesystem list.
+                if (request !== this.navigationRequest || this.selectedLocation$.value !== path) {
+                  return { files: [], totalCount: 0 };
+                }
                 this.filesystemFiles = response.data;
                 const files = this.getFilteredFilesystemFiles();
                 console.info('[GalleryFS] DONE folder enumeration', { directory: path, files: response.data.length, displayed: files.length, durationMs: Date.now() - startedAt });
