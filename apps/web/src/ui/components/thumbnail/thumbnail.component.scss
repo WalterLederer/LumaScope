@@ -588,3 +588,14 @@
   line-height: 1 !important;
 }
 
+
+
+/* Missing metadata and cache entries stand out independently of row striping,
+   selection and progress overlays in the Browse Details table. */
+:host(.view-details-mode) > td.detail-missing-value {
+  background: var(--detail-missing-value-color, #f2b4b4) !important;
+  background-color: var(--detail-missing-value-color, #f2b4b4) !important;
+  background-image: none !important;
+  color: #651515 !important;
+  font-weight: 600;
+}
