@@ -4583,7 +4583,7 @@ export class ImageView {
       .subscribe(async image => {
         try {
           const destinationFiles = await desktop.FileSystem.readDir(destinationFolder);
-          const imageFileName = image.path.split(/[\\\\/]/).pop()?.toLocaleLowerCase() ?? '';
+          const imageFileName = image.path.split(/[\\/]/).pop()?.toLocaleLowerCase() ?? '';
           const existingFile = destinationFiles.find(file =>
             !file.isDirectory && file.name.toLocaleLowerCase() === imageFileName
           );
