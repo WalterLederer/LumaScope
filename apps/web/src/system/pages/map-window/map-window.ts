@@ -242,7 +242,7 @@ export class MapWindow implements OnInit, OnDestroy {
     if (currentFileName && this.desktop) {
       void this.desktop.OsmAndAtlas.getGeoNamesPoiIconData([currentFileName]).then(data => {
         if (this.poiIconPickerPoi()?.featureCode === detail.featureCode && data[currentFileName]) {
-          this.poiIconPickerCurrent.set({ fileName: currentFileName, dataUrl: data[currentFileName] });
+          this.poiIconPickerCurrent.set({ fileName: currentFileName, dataUrl: await this.tintPoiPngDataUrl(data[currentFileName], this.poiIconPickerIconColor()) });
         }
       }).catch(error => console.warn('[GeoNames] Could not load current POI icon:', error));
     }
@@ -7240,7 +7240,7 @@ export class MapWindow implements OnInit, OnDestroy {
           const previewFileNames = [...new Set(Object.values(previewFileByCode))];
           const data = previewFileNames.length ? await this.desktop!.OsmAndAtlas.getGeoNamesPoiIconData(previewFileNames) : {};
           this.customPoiPreviewIcons.set(Object.fromEntries(Object.entries(previewFileByCode).flatMap(([code, fileName]) =>
-            data[fileName] ? [[code, data[fileName]]] : []
+            data[fileName] ? [[code, await this.tintPoiPngDataUrl(data[fileName], this.geoNamesPoiFeatureIconColors[code] ?? '')]] : []
           )));
           const icons = Object.fromEntries(Object.entries(this.geoNamesPoiCustomIcons).flatMap(([code, fileName]) =>
             data[fileName] ? [[code, { fileName, dataUrl: data[fileName] }]] : []
@@ -7255,6 +7255,23 @@ export class MapWindow implements OnInit, OnDestroy {
     }
   }
 
+  private readonly tintPoiPngDataUrl = async (dataUrl: string, color: string): Promise<string> => {
+    if (!dataUrl.startsWith('data:image/png') || !/^#[0-9a-f]{6}$/i.test(color)) return dataUrl;
+    const image = new Image();
+    image.src = dataUrl;
+    await image.decode();
+    const canvas = document.createElement('canvas');
+    canvas.width = image.naturalWidth;
+    canvas.height = image.naturalHeight;
+    const context = canvas.getContext('2d');
+    if (!context) return dataUrl;
+    context.drawImage(image, 0, 0);
+    context.globalCompositeOperation = 'source-in';
+    context.fillStyle = color;
+    context.fillRect(0, 0, canvas.width, canvas.height);
+    return canvas.toDataURL('image/png');
+  };
+
   protected readonly loadGeoNamesPoiIconCatalog = async (reset = false, append = false): Promise<void> => {
     if (!this.desktop || this.poiIconPickerLoading()) return;
     this.poiIconPickerLoading.set(true);
@@ -7262,7 +7279,9 @@ export class MapWindow implements OnInit, OnDestroy {
       const query = this.poiIconPickerSearch().trim().toLowerCase();
       const offset = reset || !append ? 0 : this.poiIconPickerItems().length;
       const result = await this.desktop.OsmAndAtlas.getGeoNamesPoiIconCatalog(query, offset, 120);
-      this.poiIconPickerItems.set(append ? [...this.poiIconPickerItems(), ...result.items] : result.items);
+      const tintColor = this.poiIconPickerIconColor();
+      const items = await Promise.all(result.items.map(async item => ({ ...item, dataUrl: await this.tintPoiPngDataUrl(item.dataUrl, tintColor) })));
+      this.poiIconPickerItems.set(append ? [...this.poiIconPickerItems(), ...items] : items);
       this.poiIconPickerTotal.set(result.total);
       if (reset) {
         const selectedFileName = this.poiIconPickerSelected();
@@ -7340,7 +7359,7 @@ export class MapWindow implements OnInit, OnDestroy {
       this.customPoiPreviewColors.set({ ...nextColors });
       const fileNames = [...new Set(Object.values(nextIcons))];
       const data = fileNames.length ? await this.desktop.OsmAndAtlas.getGeoNamesPoiIconData(fileNames) : {};
-      this.customPoiPreviewIcons.set(Object.fromEntries(Object.entries(nextIcons).flatMap(([code, name]) => data[name] ? [[code, data[name]]] : [])));
+      this.customPoiPreviewIcons.set(Object.fromEntries(Object.entries(nextIcons).flatMap(([code, name]) => data[name] ? [[code, await this.tintPoiPngDataUrl(data[name], nextIconColors[code] ?? '')]] : [])));
       const icons = Object.fromEntries(Object.entries(nextIcons).flatMap(([code, name]) =>
         data[name] ? [[code, { fileName: name, dataUrl: data[name] }]] : []
       ));
