@@ -524,6 +524,56 @@ export const addCustomGeoNamesPoi = (databasePath: string, input: CustomGeoNames
   }
 };
 
+export const updateCustomGeoNamesPoi = (
+  databasePath: string,
+  id: number,
+  input: Pick<CustomGeoNamesPoiInput, 'name' | 'latitude' | 'longitude'>
+): GeoNamesPoi => {
+  if (!existsSync(databasePath)) throw new Error('The GeoNames POI database has not been prepared.');
+  ensureCustomPoiSchema(databasePath);
+  if (!Number.isSafeInteger(id) || id >= 0) throw new Error('The custom POI ID is invalid.');
+  const name = input.name.trim();
+  if (!name || name.length > 160) throw new Error('A POI name of 1–160 characters is required.');
+  if (!Number.isFinite(input.latitude) || input.latitude < -90 || input.latitude > 90
+    || !Number.isFinite(input.longitude) || input.longitude < -180 || input.longitude > 180) {
+    throw new Error('The POI coordinates are invalid.');
+  }
+  let db: DatabaseSync | null = null;
+  try {
+    db = new DatabaseSync(databasePath);
+    db.exec('PRAGMA busy_timeout = 5000; BEGIN IMMEDIATE;');
+    try {
+      const row = db.prepare(`
+        SELECT poi_id AS poiId, feature_class AS featureClass, feature_code AS featureCode,
+               category_id AS categoryId, category_name AS categoryName
+        FROM pois WHERE source_id = 'custom' AND geonameid = ?
+      `).get(id) as { poiId: number; featureClass: string; featureCode: string; categoryId: string | null; categoryName: string | null } | undefined;
+      if (!row) throw new Error('The custom POI no longer exists.');
+      db.prepare(`
+        UPDATE pois SET name = ?, ascii_name = ?, latitude = ?, longitude = ?
+        WHERE poi_id = ? AND source_id = 'custom'
+      `).run(name, name, input.latitude, input.longitude, row.poiId);
+      db.prepare(`
+        UPDATE poi_rtree SET min_longitude = ?, max_longitude = ?, min_latitude = ?, max_latitude = ?
+        WHERE id = ?
+      `).run(input.longitude, input.longitude, input.latitude, input.latitude, row.poiId);
+      db.exec('COMMIT;');
+      return {
+        sourceId: 'custom', id, name, asciiName: name, latitude: input.latitude, longitude: input.longitude,
+        featureClass: row.featureClass, featureCode: row.featureCode,
+        countryCode: '', admin1Code: '', admin2Code: '', population: 0, elevation: 0,
+        timezone: '', modificationDate: '', categoryId: row.categoryId ?? undefined,
+        categoryName: row.categoryName ?? undefined
+      };
+    } catch (error) {
+      try { db.exec('ROLLBACK;'); } catch { /* Preserve original error. */ }
+      throw error;
+    }
+  } finally {
+    try { db?.close(); } catch { /* Ignore close errors after write. */ }
+  }
+};
+
 export const removeCustomGeoNamesPoi = (databasePath: string, id: number): void => {
   if (!existsSync(databasePath)) throw new Error('The GeoNames POI database has not been prepared.');
   ensureCustomPoiSchema(databasePath);
