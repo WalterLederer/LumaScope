@@ -2681,7 +2681,7 @@ export class OfflineMapRenderer {
       event.stopPropagation();
       if (isPocketNavigation) {
         window.dispatchEvent(new CustomEvent('lumascope-pocketnavigation-poi-icon-picker', {
-          detail: { categoryId, categoryName: String(properties['categoryName'] || categoryId), currentIconFileName }
+          detail: { categoryId, categoryName: String(properties['categoryName'] || categoryId), poiName: String(properties['name'] ?? properties['title'] ?? ''), latitude: coordinates[1], longitude: coordinates[0], currentIconFileName }
         }));
       } else {
         window.dispatchEvent(new CustomEvent('lumascope-geonames-poi-icon-picker', {
