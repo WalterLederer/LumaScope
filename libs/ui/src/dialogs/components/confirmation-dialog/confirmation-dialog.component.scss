@@ -12,6 +12,13 @@
   box-shadow: 0 0 0 2px rgb(229 139 50 / 18%);
 }
 
+// Keep confirmation actions clearly separated from the bottom edge of the dialog.
+:host ::ng-deep ui-dialog footer {
+  box-sizing: border-box;
+  margin-top: 20px;
+  padding-bottom: 24px;
+}
+
 .confirmation-preview {
   display: flex;
   justify-content: center;
