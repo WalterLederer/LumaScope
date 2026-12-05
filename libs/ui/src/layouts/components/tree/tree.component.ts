@@ -51,6 +51,16 @@ export class TreeComponent<T> {
     };
   };
 
+  /** Update only a node's expandability without replacing its loaded children. */
+  readonly updateNodeHasChildren = (id: T, hasChildren: boolean): void => {
+    const root = structuredClone(this.treeRoot());
+    if (root === null) return;
+    const target = this.findTreeNode([root], id);
+    if (target === null) return;
+    target.hasChildren = hasChildren;
+    this.treeRoot.set(root);
+  };
+
   readonly updateNode = (node: TreeNode<T>) => {
     const root = structuredClone(this.treeRoot());
     if (root === null) return;
