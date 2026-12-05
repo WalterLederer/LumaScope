@@ -170,6 +170,11 @@
         "color": "#8b5bb5",
         "name": "Museum"
       },
+      "PAL": {
+        "icon": "mx_sightseeing.svg",
+        "color": "#8b5bb5",
+        "name": "Palace"
+      },
       "MNMT": {
         "icon": "mx_monument.svg",
         "color": "#8b5bb5",
