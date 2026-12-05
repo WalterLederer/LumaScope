@@ -40,7 +40,7 @@
                     (sortByChanged)="onSortByChange($event)"
                     (sortDirChanged)="onSortDirChange($event)"
                     (openRequested)="openImage($event)"
-                    (selectedImagePathChanged)="selectedImagePathChanged.emit($event)"
+                    (selectedImagePathChanged)="onSelectedImagePathChanged($event)"
                      (folderRefreshRequested)="refreshSelectedFolder($event)" />
   </ui-side-panel>
 } @else {
@@ -80,7 +80,7 @@
                     (sortByChanged)="onSortByChange($event)"
                     (sortDirChanged)="onSortDirChange($event)"
                     (openRequested)="openImage($event)"
-                    (selectedImagePathChanged)="selectedImagePathChanged.emit($event)"
+                    (selectedImagePathChanged)="onSelectedImagePathChanged($event)"
                     (folderRefreshRequested)="refreshSelectedFolder($event)" />
   }
 }
