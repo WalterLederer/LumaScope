@@ -195,6 +195,8 @@ export const prepareGeoNamesPoiDatabase = async (
         elevation INTEGER NOT NULL DEFAULT 0,
         timezone TEXT NOT NULL,
         modification_date TEXT NOT NULL,
+        category_id TEXT,
+        category_name TEXT,
         UNIQUE (source_id, geonameid)
       );
       CREATE INDEX pois_source_idx ON pois(source_id);
