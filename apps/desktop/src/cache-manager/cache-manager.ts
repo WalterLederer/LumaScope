@@ -2644,9 +2644,16 @@ export class CacheManager {
   readonly checkPhotoDatabaseCoverage = async (
     _event: IpcMainInvokeEvent,
     directory: string,
-    recursive = false
+    recursive = false,
+    sourceFiles?: Array<{ path: string; size: number; modifiedAt: number }>
   ): Promise<{ total: number; missingCount: number }> => {
     if (typeof directory !== 'string' || !directory.trim()) throw new Error('A valid image folder path is required.');
+    if (sourceFiles !== undefined && (!Array.isArray(sourceFiles) || sourceFiles.length > 1000000
+      || sourceFiles.some(file => !file || typeof file.path !== 'string' || !file.path.trim()
+        || !Number.isSafeInteger(file.size) || file.size < 0
+        || !Number.isFinite(file.modifiedAt) || file.modifiedAt < 0))) {
+      throw new Error('A valid filesystem metadata snapshot is required.');
+    }
     const root = resolve(directory);
     const databaseKey = this.databaseKeyForPath(root);
     const db = this.databaseForPath(root);
@@ -2673,6 +2680,39 @@ export class CacheManager {
         row.relative_folder_path.toLowerCase() + String.fromCharCode(0) + row.file_name.toLowerCase(),
         { size: row.file_size, modifiedAt: row.modified_at }
       );
+    }
+
+    if (sourceFiles !== undefined) {
+      const supported = new Set(supportedFileExtensions.map(extension => extension.toLowerCase().replace(/^\\./, '')));
+      let total = 0;
+      let missingCount = 0;
+      let processed = 0;
+      for (const file of sourceFiles) {
+        const absolute = resolve(file.path);
+        const relativePath = relative(root, absolute);
+        if (relativePath === '..' || relativePath.startsWith('..' + sep) || isAbsolute(relativePath)) {
+          throw new Error('A filesystem snapshot contains a file outside the selected folder.');
+        }
+        const parent = dirname(absolute);
+        if (!recursive && resolve(parent).toLocaleLowerCase() !== root.toLocaleLowerCase()) {
+          throw new Error('A non-recursive filesystem snapshot contains a nested file.');
+        }
+        const extension = extname(absolute).toLowerCase().replace(/^\\./, '');
+        if (!supported.has(extension)) continue;
+        const relativeFolder = this.toRelativeFolderPath(parent, databaseKey);
+        if (relativeFolder === null) throw new Error('A filesystem snapshot contains a file outside the photo database drive.');
+        total++;
+        const record = records.get(relativeFolder.toLowerCase() + String.fromCharCode(0) + basename(absolute).toLowerCase());
+        if (!record || record.size !== file.size || record.modifiedAt !== file.modifiedAt) missingCount++;
+        if (++processed % 500 === 0) await yieldToEventLoop();
+      }
+      console.info('[PHOTO-DB-COVERAGE] complete', {
+        folder: root, recursive, source: 'filesystem-snapshot', databaseRows: rows.length,
+        directories: 0, filesChecked: total, missingCount, statErrors: 0, batches: 0,
+        queryMs: Number(queryDurationMs.toFixed(1)), directoryReadMs: 0, statBatchMs: 0,
+        totalMs: Number((performance.now() - coverageStartedAt).toFixed(1))
+      });
+      return { total, missingCount };
     }
 
     let total = 0;
