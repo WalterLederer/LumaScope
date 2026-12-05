@@ -1723,7 +1723,7 @@ export class MapWindow implements OnInit, OnDestroy {
   protected readonly customPoiNameLookupLoading = signal(false);
   protected readonly customPoiSourceType = signal<'geonames' | 'pocketnavigation'>('geonames');
   protected readonly customPoiCategoryId = signal('');
-  protected readonly pocketNavigationCategories = signal<Array<{ categoryId: string; categoryName: string; iconPath: string; poiCount: number }>>([]);
+  protected readonly pocketNavigationCategories = signal<Array<{ categoryId: string; categoryName: string; poiCount: number }>>([]);
   protected readonly pocketNavigationCategoriesLoading = signal(false);
   protected readonly customPoiFeatureCode = signal('');
   protected readonly customPoiFeatureCodes = signal<GeoNamesFeatureCode[]>([]);
