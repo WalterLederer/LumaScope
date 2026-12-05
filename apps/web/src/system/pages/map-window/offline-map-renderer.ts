@@ -2008,7 +2008,7 @@ export class OfflineMapRenderer {
       });
       this.map.addLayer({
         id: prefix + '-points', type: 'circle', source, minzoom: 11,
-        filter: ['all', ['!', ['has', 'point_count']], ['any', ['!=', ['get', 'sourceId'], 'custom'], ['==', ['get', 'hasAssignedPoiIcon'], true]]],
+        filter: ['all', ['!', ['has', 'point_count']], ['==', ['get', 'hasAssignedPoiIcon'], true]],
         paint: {
           'circle-radius': ['interpolate', ['linear'], ['zoom'], 4, 3.5, 8, 9, 12, 11, 16, 13],
           'circle-color': poiCategoryColor,
@@ -2025,7 +2025,7 @@ export class OfflineMapRenderer {
           // User-defined POIs without an assigned SVG icon use the same plain
           // circle fallback as the settings preview; do not draw the generic
           // category bullet inside that circle.
-          'text-field': ['case', ['==', ['get', 'sourceId'], 'custom'], '', poiCategorySymbol],
+          'text-field': ['case', ['==', ['get', 'hasAssignedPoiIcon'], true], poiCategorySymbol, ''],
           'text-font': ['Open Sans Regular'],
           'text-size': ['interpolate', ['linear'], ['zoom'], 8, 7, 12, 9, 16, 11],
           'text-allow-overlap': true,
@@ -3085,9 +3085,7 @@ export class OfflineMapRenderer {
         filter: ['!', ['has', 'point_count']],
         layout: {
           'icon-image': ['case', ['has', 'customIconImageId'], ['get', 'customIconImageId'],
-            ['==', ['get', 'sourceId'], 'custom'],
-              ['case', ['==', defaultIconExpression, ''], ['get', 'fallbackIconImageId'], defaultIconExpression],
-              config.key === 'pocketnavigation' ? '' : defaultIconExpression] as unknown as ExpressionSpecification,
+            ['case', ['==', defaultIconExpression, ''], ['get', 'fallbackIconImageId'], defaultIconExpression] ] as unknown as ExpressionSpecification,
           // GeoNames SVGs are normalized to 24 logical pixels at pixelRatio 4.
           // Render them at native logical size; keep the existing smaller scale
           // for Pocketnavigation bitmap icons.
