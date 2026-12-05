@@ -2493,3 +2493,69 @@ app-map-window .location-reverse-geocoding .fix-location-position-table tr.fix-l
   flex: 0 0 22px !important;
 }
 .map-window .routing-point-actions .routing-point-index { margin: 0; }
+
+
+/* Map source picker: match the Offline table palette and improve readability. */
+.map-window .map-source-picker-table {
+  font-size: 18px !important;
+}
+.map-window .map-source-picker-table th {
+  font-size: 15px !important;
+}
+.map-window .map-source-picker-table tr.map-source-mbtiles-row > td {
+  background: color-mix(in srgb, var(--offline-mbtiles-bg) 10%, var(--color-surface-default-low, #252525));
+}
+.map-window .map-source-picker-table tr.map-source-obf-row > td {
+  background: color-mix(in srgb, var(--offline-obf-bg) 9%, var(--color-surface-default-low, #252525));
+}
+.map-window .map-source-picker-table tr.map-source-mapsforge-row > td {
+  background: color-mix(in srgb, var(--offline-mapsforge-bg) 9%, var(--color-surface-default-low, #252525));
+}
+.map-window .map-source-picker-table tr.map-source-garmin-row > td {
+  background: color-mix(in srgb, var(--offline-garmin-bg) 9%, var(--color-surface-default-low, #252525));
+}
+
+/* Routing: the Route marker column is deliberately compact. Use matches the
+   Track table's Active checkbox; the remove control uses the shared zoom-step button treatment. */
+.map-window .routing-points-column-header,
+.map-window .routing-point-row {
+  grid-template-columns: 44px 54px 32px minmax(180px, 1fr) 60px !important;
+}
+.map-window .routing-header-endpoint,
+.map-window .routing-point-endpoint-column {
+  width: 32px !important;
+  min-width: 32px !important;
+  max-width: 32px !important;
+}
+.map-window .routing-point-active {
+  appearance: auto !important;
+  -webkit-appearance: auto !important;
+  width: 13px !important;
+  height: 13px !important;
+  min-width: 13px !important;
+  min-height: 13px !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  accent-color: var(--theme-button-color, #287fc4);
+}
+.map-window .routing-point-remove-button {
+  box-sizing: border-box !important;
+  width: 24px !important;
+  min-width: 24px !important;
+  max-width: 24px !important;
+  height: 24px !important;
+  min-height: 24px !important;
+  max-height: 24px !important;
+  padding: 0 !important;
+  border: 1px solid var(--button-border) !important;
+  border-radius: 8px !important;
+  background: var(--button-gradient) !important;
+  color: #fff !important;
+  text-shadow: 0 1px 2px rgb(0 0 0 / 55%) !important;
+  box-shadow: inset 0 2px 2px rgb(255 255 255 / 55%), inset 0 -2px 3px rgb(0 0 0 / 28%), 0 2px 0 var(--button-shadow), 0 4px 8px rgb(0 0 0 / 22%) !important;
+  font-size: 16px !important;
+  line-height: 1 !important;
+}
+.map-window .routing-point-remove-button:hover:not(:disabled) {
+  filter: brightness(1.08);
+}
