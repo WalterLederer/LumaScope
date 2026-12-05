@@ -2653,30 +2653,41 @@ export class OfflineMapRenderer {
       preview.appendChild(hideButton);
     }
     const poiKey = String(properties['featureCode'] ?? '');
+    const isPocketNavigation = properties['sourceId'] === 'pocketnavigation';
+    const categoryId = String(properties['categoryId'] ?? '');
     const customIconFileName = String(properties['customIconFileName'] ?? '');
     const customCircleColor = String(properties['customCircleColor'] ?? this.geoNamesPoiFeatureColors[poiKey] ?? '');
     const defaultIconFileName = this.geoNamesPoiDefaultIconFiles[String(properties['featureCode'] ?? '')] ?? '';
     const currentIconFileName = customIconFileName || defaultIconFileName;
     const iconButton = document.createElement('button');
     iconButton.type = 'button';
-    iconButton.textContent = 'Style all ' + poiKey + ' POIs' + (currentIconFileName ? ' · ' + currentIconFileName : '');
-    iconButton.title = currentIconFileName
-      ? (customIconFileName ? 'Custom SVG for all ' : 'Default SVG for all ') + poiKey + ' POIs: ' + currentIconFileName
-      : 'Choose an SVG icon and circle color for all POIs with feature code ' + poiKey;
+    iconButton.textContent = isPocketNavigation
+      ? 'Style all category POIs' + (currentIconFileName ? ' · ' + currentIconFileName : '')
+      : 'Style all ' + poiKey + ' POIs' + (currentIconFileName ? ' · ' + currentIconFileName : '');
+    iconButton.title = isPocketNavigation
+      ? 'Choose a BMP icon for all Pocketnavigation POIs in ' + String(properties['categoryName'] || categoryId)
+      : currentIconFileName
+        ? (customIconFileName ? 'Custom SVG for all ' : 'Default SVG for all ') + poiKey + ' POIs: ' + currentIconFileName
+        : 'Choose an SVG icon and circle color for all POIs with feature code ' + poiKey;
     iconButton.style.cssText = 'display:block;margin:0 0 7px;padding:4px 8px;border:1px solid #8b8b8b;border-radius:4px;background:#42464d;color:#fff;font:inherit;cursor:pointer;pointer-events:auto;max-width:300px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap';
     iconButton.addEventListener('click', event => {
       event.preventDefault();
       event.stopPropagation();
-      window.dispatchEvent(new CustomEvent('lumascope-geonames-poi-icon-picker', {
-        detail: { featureCode: poiKey, name: String(properties['name'] ?? ''), currentIconFileName, customIconFileName, defaultIconFileName, customCircleColor }
-      }));
+      if (isPocketNavigation) {
+        window.dispatchEvent(new CustomEvent('lumascope-pocketnavigation-poi-icon-picker', {
+          detail: { categoryId, categoryName: String(properties['categoryName'] || categoryId), currentIconFileName }
+        }));
+      } else {
+        window.dispatchEvent(new CustomEvent('lumascope-geonames-poi-icon-picker', {
+          detail: { featureCode: poiKey, name: String(properties['name'] ?? ''), currentIconFileName, customIconFileName, defaultIconFileName, customCircleColor }
+        }));
+      }
     });
-    if (properties['sourceId'] !== 'pocketnavigation') preview.appendChild(iconButton);
-    const isPocketNavigation = properties['sourceId'] === 'pocketnavigation';
+    preview.appendChild(iconButton);
     const details: Array<[string, string]> = isPocketNavigation ? [
       ['Source', 'Pocketnavigation'],
       ['Category', String(properties['categoryName'] || properties['featureCode'] || '—')],
-      ['Category icon', customIconFileName || '—'],
+      ['Category icon', currentIconFileName || '—'],
       ['Coordinates', coordinates[1].toFixed(5) + ', ' + coordinates[0].toFixed(5)]
     ] : [
       ['Source', String(properties['sourceId'] ?? 'Unknown') === 'geonames' ? 'GeoNames' : String(properties['sourceId'] ?? 'Unknown')],
@@ -2985,7 +2996,7 @@ export class OfflineMapRenderer {
     this.refreshClusterLabels();
   }
 
-  setCustomGeoNamesPois(pois: Array<{ id: number; name: string; featureClass: string; featureCode: string; latitude: number; longitude: number }>): void {
+  setCustomGeoNamesPois(pois: Array<{ id: number; name: string; featureClass: string; featureCode: string; latitude: number; longitude: number; categoryId?: string; categoryName?: string }>): void {
     this.customGeoNamesPois = pois.map(poi => ({
       sourceId: 'custom',
       id: poi.id,
@@ -2995,6 +3006,8 @@ export class OfflineMapRenderer {
       longitude: poi.longitude,
       featureClass: poi.featureClass,
       featureCode: poi.featureCode,
+      categoryId: poi.categoryId,
+      categoryName: poi.categoryName,
       countryCode: '',
       admin1Code: '',
       admin2Code: '',
