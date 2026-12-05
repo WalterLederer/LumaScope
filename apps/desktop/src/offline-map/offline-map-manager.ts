@@ -254,7 +254,7 @@ export class OfflineMapManager {
   const fileSize=statSync(databasePath).size;
   return readGeoNamesPoiSources(databasePath).map(source=>{
    const pocketCount=source.sourceId==='pocketnavigation'
-    ?getPocketNavigationCategories(databasePath).reduce((total,category)=>total+category.poiCount,0)
+    ?readPocketNavigationCategories(databasePath).reduce((total,category)=>total+category.poiCount,0)
     :source.poiCount;
    return {
     type:'poi-source',fileName:source.sourceName,path:databasePath,sourcePath:databasePath,
