@@ -220,7 +220,7 @@ export class MapWindow implements OnInit, OnDestroy {
       this.poiIconPickerFeatureCodeLoading.set(false);
     }
     const customFileName = this.geoNamesPoiCustomIcons[detail.featureCode] ?? detail.customIconFileName ?? '';
-    const currentFileName = customFileName || detail.defaultIconFileName || detail.currentIconFileName || '';
+    const currentFileName = (customFileName || detail.defaultIconFileName || detail.currentIconFileName || '').replace(/\\.svg$/i, '.png');
     this.poiIconPickerSelected.set(currentFileName);
     this.poiIconPickerIconChanged.set(false);
     this.poiIconPickerColorChanged.set(false);
@@ -7261,7 +7261,7 @@ export class MapWindow implements OnInit, OnDestroy {
         }
       }
     } catch (error) {
-      console.warn('[GeoNames] Could not load SVG icon page:', error);
+      console.warn('[GeoNames] Could not load PNG icon page:', error);
       this.poiIconPickerApplyError.set(error instanceof Error ? error.message : String(error));
     } finally {
       this.poiIconPickerLoading.set(false);
