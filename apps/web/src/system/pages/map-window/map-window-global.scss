@@ -2633,7 +2633,7 @@ app-map-window .location-reverse-geocoding .fix-location-position-table tr.fix-l
 .map-window .custom-poi-row {
   grid-template-columns:
     34px
-    var(--customPoiColumnWidths-1, 42px)
+    var(--customPoiColumnWidths-1, 72px)
     var(--customPoiColumnWidths-2, minmax(130px, 1.1fr))
     var(--customPoiColumnWidths-3, minmax(150px, 1fr))
     var(--customPoiColumnWidths-4, minmax(150px, 1fr))
