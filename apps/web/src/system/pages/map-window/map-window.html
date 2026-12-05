@@ -1154,15 +1154,8 @@
 </div>
 <div class="settings-tab-panel" data-settings-tab="render" role="tabpanel" [hidden]="activeSettingsTab() !== 'render'">
   <div class="settings-tab-content render-tab-content">
-  <details class="view-rerender-section app-disclosure"
-    [open]="renderSectionOpen()"
-    (toggle)="onLocationDetailsToggle($event)"
-    [class.is-rendering]="renderActiveCount() > 0 || hillshadeActiveCount() > 0 || rerenderVisibleTilesBusy() || renderDisplayPending() || offlineRenderTasks().some(task => task.state === 'Running') || !!renderInitStatus()"
-    [class.has-render-errors]="renderActiveCount() === 0 && hillshadeActiveCount() === 0 && !rerenderVisibleTilesBusy() && !renderDisplayPending() && !renderInitStatus() && (lastRenderTileCounts().failed > 0 || lastHillshadeTileCounts().failed > 0)"
-    [class.is-render-complete]="renderActiveCount() === 0 && hillshadeActiveCount() === 0 && !rerenderVisibleTilesBusy() && !renderDisplayPending() && !renderInitStatus() && (renderTotalCount() > 0 || hillshadeTotalCount() > 0) && lastRenderTileCounts().failed === 0 && lastHillshadeTileCounts().failed === 0">
-    <summary>
-      <span>Render</span>
-      <span class="map-cache-progress render-progress-always" [class.is-inactive]="renderActiveCount() === 0 && hillshadeActiveCount() === 0 && !rerenderVisibleTilesBusy() && !renderDisplayPending() && !renderInitStatus()" [attr.aria-disabled]="renderActiveCount() === 0 && hillshadeActiveCount() === 0 && !rerenderVisibleTilesBusy() && !renderDisplayPending() && !renderInitStatus()">
+  <div class="view-rerender-section render-tab-section">
+    <div class="map-cache-progress render-progress-always" [class.is-inactive]="renderActiveCount() === 0 && hillshadeActiveCount() === 0 && !rerenderVisibleTilesBusy() && !renderDisplayPending() && !renderInitStatus()" [attr.aria-disabled]="renderActiveCount() === 0 && hillshadeActiveCount() === 0 && !rerenderVisibleTilesBusy() && !renderDisplayPending() && !renderInitStatus()">
         @if (renderActiveCount() > 0 || rerenderVisibleTilesBusy() || renderDisplayPending() || !!renderInitStatus()) {
           <progress [value]="renderProgressValue()" [max]="renderProgressMaximum()" aria-label="Map tile rendering progress"></progress>
         }
@@ -1182,8 +1175,7 @@
             @else if (rerenderVisibleTilesBusy()) { · Rerendering visible tiles }
           </span>
         }
-      </span>
-    </summary>
+    </div>
     <div class="view-rerender-layout">
       <div class="map-cache-actions view-rerender-actions">
         <div style="display: flex; align-items: center; gap: 6px;">
@@ -1342,7 +1334,7 @@
       </table>
         </div>
         </div>
-      </details>
+      </div>
       <details class="render-statistics-section app-disclosure optimize-obf-rendering-section">
         <summary>Optimize OsmAnd .obf rendering</summary>
         <div class="render-statistics-content">
