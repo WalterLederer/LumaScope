@@ -262,7 +262,9 @@ export class OfflineMapManager {
    };
   });
  };
- @IpcHandler({name:'OfflineMap.getPocketNavigationPoiIcons'})
+ @IpcHandler({name:'OfflineMap.getPocketNavigationCategories'})
+  readonly getPocketNavigationCategories=async():Promise<Array<{categoryId:string;categoryName:string;iconPath:string;poiCount:number}>>=>getPocketNavigationCategories(getGeoNamesPoiDatabasePath(app.getPath('userData')));
+  @IpcHandler({name:'OfflineMap.getPocketNavigationPoiIcons'})
  readonly getPocketNavigationPoiIcons=async():Promise<Record<string,{fileName:string;dataUrl:string}>>=>{
   const databasePath=getGeoNamesPoiDatabasePath(app.getPath('userData'));
   const icons:Record<string,{fileName:string;dataUrl:string}>={};
