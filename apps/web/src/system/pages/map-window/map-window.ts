@@ -2488,8 +2488,9 @@ export class MapWindow implements OnInit, OnDestroy {
       });
       this.customMapPois.set(savedCustomPois.map(poi => ({
         id: poi.id, name: poi.name, featureClass: poi.featureClass, featureCode: poi.featureCode,
-        featureName: this.geoNamesPoiFeatureNames[poi.featureCode] ?? poi.featureCode,
-        latitude: poi.latitude, longitude: poi.longitude
+        featureName: poi.categoryName ?? this.geoNamesPoiFeatureNames[poi.featureCode] ?? poi.featureCode,
+        latitude: poi.latitude, longitude: poi.longitude,
+        categoryId: poi.categoryId, categoryName: poi.categoryName
       })));
       this.updateCustomPoiMap();
       const configuredPresets = offlineSettings?.['presets'];
