@@ -170,11 +170,12 @@ export class GalleryState {
 
   readonly getFilesystemFilesSnapshot = (directory: string): Array<{ path: string; size: number; modifiedAt: number }> | null => {
     if (this.dataSource$.value !== 'filesystem' || !this.totalFileCountKnown()
-      || this.selectedLocation$.value?.toLocaleLowerCase() !== directory.toLocaleLowerCase()) return null;
+      || this.selectedLocation$.value?.toLocaleLowerCase() !== directory.toLocaleLowerCase()
+      || this.filesystemFiles.some(file => typeof file.modifiedAt !== 'number' || !Number.isFinite(file.modifiedAt))) return null;
     return this.filesystemFiles.map(file => ({
       path: file.path,
       size: file.size,
-      modifiedAt: file.modifiedAt
+      modifiedAt: file.modifiedAt as number
     }));
   };
 
