@@ -3066,9 +3066,10 @@ export class OfflineMapRenderer {
         layout: {
           'icon-image': ['case', ['has', 'customIconImageId'], ['get', 'customIconImageId'],
             config.key === 'pocketnavigation' ? '' : defaultIconExpression] as unknown as ExpressionSpecification,
-          // Icons sit inside the POI circle; don't scale them independently
-          // with zoom or let their raster density change their visible size.
-          'icon-size': 0.72,
+          // GeoNames SVGs are normalized to 24 logical pixels at pixelRatio 4.
+          // Render them at native logical size; keep the existing smaller scale
+          // for Pocketnavigation bitmap icons.
+          'icon-size': config.key === 'pocketnavigation' ? 0.72 : 1,
           'icon-allow-overlap': true,
           'icon-ignore-placement': true
         },
