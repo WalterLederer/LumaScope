@@ -4533,6 +4533,41 @@ export class ImageView {
     }
   };
 
+  protected readonly createBestOfFolder = async (): Promise<void> => {
+    const desktop = this.desktop;
+    if (!desktop) return;
+    const image = await this.selectedImage$.pipe(take(1)).toPromise();
+    if (!image) return;
+    try {
+      const imageFolder = await desktop.FileSystem.dirname(image.path);
+      const parentFolder = await desktop.FileSystem.dirname(imageFolder);
+      const bestOfPath = await desktop.FileSystem.join(parentFolder, 'BestOf');
+      const directories = await desktop.FileSystem.readDirectories(parentFolder);
+      if (!directories.success) throw new Error(directories.errorMessage);
+      if (directories.data.some(folder => folder.isDirectory && folder.name.toLowerCase() === 'bestof')) {
+        this.copyPhotoStatus.set('BestOf folder already exists. Use Select BestOf folder.');
+        return;
+      }
+      ConfirmationDialogComponent.open(this.dialog, {
+        title: 'Create BestOf folder?',
+        description: `Create the folder "${bestOfPath}"? This will create an empty folder next to "${imageFolder}".`,
+        confirmLabel: 'Create folder',
+        defaultAction: 'cancel'
+      }).pipe(take(1)).subscribe(async () => {
+        const result = await desktop.FileSystem.createDirectory(bestOfPath);
+        if (!result.success) {
+          this.copyPhotoStatus.set(result.errorMessage);
+          return;
+        }
+        this.copyDestinationFolder.set(bestOfPath);
+        this.copyPhotoStatus.set('BestOf folder created.');
+        await this.refreshDestinationFileCount(bestOfPath);
+      });
+    } catch (error) {
+      this.copyPhotoStatus.set(error instanceof Error ? error.message : String(error));
+    }
+  };
+
   protected readonly copyPhoto = (): void => {
     const desktop = this.desktop;
     const destinationFolder = this.copyDestinationFolder();
