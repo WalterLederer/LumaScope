@@ -341,16 +341,16 @@ export const removeImportableGeoNamesPoiData = (databasePath: string): void => {
       if (tables.has('import_metadata')) {
         db.exec("UPDATE import_metadata SET source_path = '', source_modified = -1, source_size = -1, imported_at = 0, poi_count = 0 WHERE id = 1;");
       }
-      if (tables.has('pocketnavigation_categories')
-        && tables.has('pocketnavigation_pois')
-        && tables.has('pocketnavigation_poi_rtree')) {
-        db.exec(`
-          DELETE FROM pocketnavigation_poi_rtree;
-          DELETE FROM pocketnavigation_pois;
-          -- Category rows own the imported BMP paths. Removing them clears all
-          -- references to the previous source directory without deleting files.
-          DELETE FROM pocketnavigation_categories;
-        `);
+      if (tables.has('pocketnavigation_poi_rtree')) {
+        db.exec('DELETE FROM pocketnavigation_poi_rtree;');
+      }
+      if (tables.has('pocketnavigation_pois')) {
+        db.exec('DELETE FROM pocketnavigation_pois;');
+      }
+      if (tables.has('pocketnavigation_categories')) {
+        // Category rows own the imported BMP paths. Removing them clears all
+        // references to the previous source directory without deleting files.
+        db.exec('DELETE FROM pocketnavigation_categories;');
       }
       if (tables.has('poi_sources')) {
         db.prepare("DELETE FROM poi_sources WHERE source_id = 'pocketnavigation'").run();
