@@ -3,6 +3,7 @@ import { ApiResponse, FileInfo, SortDirection, SortType, supportedFileExtensions
 import { Dirent, statSync } from 'node:fs';
 import { copyFile, mkdir, open, readdir, readFile, stat, unlink, writeFile } from 'node:fs/promises';
 import { dirname, extname, join } from 'node:path';
+import { Worker } from 'node:worker_threads';
 import { IpcHandler } from '../app/decorators/ipc-handler';
 import { writeJsonAtomically } from './json-file';
 
@@ -413,56 +414,50 @@ export class FileSystem {
     const startedAt = Date.now();
     console.log('[FileSystem.readImages] START', JSON.stringify({ path, sortBy, sortDir, includeUnsupported, recursive }));
     try {
-      const pendingDirectories = [path];
-      const fileEntries: Array<{ name: string; parent: string }> = [];
+      // Directory enumeration runs in a worker so the native FindFirstFileExW
+      // implementation cannot block Electron's main event loop. The worker
+      // supplies size and timestamps with each entry, avoiding per-file stat().
+      const workerPath = join(__dirname, 'directory-enumerator-worker.js');
       const enumerationStartedAt = performance.now();
-      let directoriesRead = 0;
-      while (pendingDirectories.length > 0) {
-        const currentDirectory = pendingDirectories.pop()!;
-        // Use Node's asynchronous filesystem API here. The native Windows
-        // enumerator can block Electron's main event loop for seconds even
-        // when it returns a Promise, delaying IPC and renderer heartbeats.
-        const entries = await readdir(currentDirectory, { withFileTypes: true });
-        directoriesRead++;
-        for (const entry of entries) {
-          if (entry.isDirectory()) {
-            if (recursive && !['.cache', '.thumbnails'].includes(entry.name.toLowerCase())) {
-              pendingDirectories.push(join(currentDirectory, entry.name));
-            }
-            continue;
+      const worker = new Worker(workerPath);
+      type EnumerationResult = {
+        files: FileInfo[];
+        directoriesRead: number;
+        nativeDirectories: number;
+        fallbackDirectories: number;
+        fileEntries: number;
+        enumerationMs: number;
+        metadataMs: number;
+        durationMs: number;
+      };
+      const enumeration = await new Promise<EnumerationResult>((resolve, reject) => {
+        let settled = false;
+        const finish = (error?: Error, result?: EnumerationResult): void => {
+          if (settled) return;
+          settled = true;
+          void worker.terminate();
+          if (error) reject(error);
+          else resolve(result!);
+        };
+        worker.once('message', (message: { success: boolean; result?: EnumerationResult; error?: string }) => {
+          if (!message.success || !message.result) {
+            finish(new Error(message.error || 'Directory enumeration worker failed.'));
+            return;
           }
-          if (!entry.isFile()) continue;
-          const extension = extname(entry.name).toLowerCase().replace('.', '');
-          if (includeUnsupported || supportedFileExtensions.includes(extension)) {
-            fileEntries.push({ name: entry.name, parent: currentDirectory });
-          }
-        }
-      }
-
+          finish(undefined, message.result);
+        });
+        worker.once('error', error => finish(error));
+        worker.once('exit', code => {
+          if (!settled) finish(new Error(`Directory enumeration worker exited unexpectedly (code ${code}).`));
+        });
+        worker.postMessage({
+          path,
+          recursive,
+          includeUnsupported,
+          supportedExtensions
+        });
+      });
       const enumerationDurationMs = performance.now() - enumerationStartedAt;
-      const metadataStartedAt = performance.now();
-      // Read file metadata asynchronously in bounded batches so large folders
-      // do not monopolize the Electron main process.
-      const files: FileInfo[] = [];
-      for (let offset = 0; offset < fileEntries.length; offset += 256) {
-        const batch = await Promise.all(fileEntries.slice(offset, offset + 256).map(async (file): Promise<FileInfo | null> => {
-          try {
-            const filePath = join(file.parent, file.name);
-            const stats = await stat(filePath);
-            return {
-              path: filePath, name: file.name, parent: file.parent, isDirectory: false,
-              ext: extname(file.name), createdAt: stats.birthtimeMs,
-              size: stats.size, modifiedAt: stats.mtimeMs
-            } satisfies FileInfo;
-          } catch {
-            return null;
-          }
-        }));
-        files.push(...batch.filter((file): file is FileInfo => file !== null));
-        if (offset + 256 < fileEntries.length) await new Promise<void>(resolveYield => setImmediate(resolveYield));
-      }
-
-      const metadataDurationMs = performance.now() - metadataStartedAt;
       const sortStartedAt = performance.now();
       let data: FileInfo[];
       if (sortBy === 'gpsDate' || sortBy === 'gps' || sortBy === 'location') {
@@ -489,7 +484,7 @@ export class FileSystem {
           return metadata && metadata.fileSize === file.size && metadata.modifiedAt === file.modifiedAt
             ? metadata : undefined;
         };
-        data = files.sort((a, b) => {
+        data = enumeration.files.sort((a, b) => {
           const left = getCurrentMetadata(a);
           const right = getCurrentMetadata(b);
           if (sortBy === 'gpsDate') {
@@ -516,12 +511,15 @@ export class FileSystem {
           return leftName.localeCompare(rightName, undefined, { numeric: true, sensitivity: 'base' }) * direction || pathOrder(a, b);
         });
       } else {
-        data = files.sort(this.sortFiles(sortBy, sortDir));
+        data = enumeration.files.sort(this.sortFiles(sortBy, sortDir));
       }
       const sortDurationMs = performance.now() - sortStartedAt;
       console.log('[FileSystem.readImages] DONE', JSON.stringify({
-        path, count: data.length, directoriesRead, fileEntries: fileEntries.length,
-        enumerationMs: Number(enumerationDurationMs.toFixed(1)), metadataMs: Number(metadataDurationMs.toFixed(1)),
+        path, count: data.length, directoriesRead: enumeration.directoriesRead,
+        fileEntries: enumeration.fileEntries, enumerationMs: Number(enumeration.enumerationMs.toFixed(1)),
+        metadataMs: Number(enumeration.metadataMs.toFixed(1)), workerDurationMs: Number(enumeration.durationMs.toFixed(1)),
+        workerStartupMs: Number(Math.max(0, enumerationDurationMs - enumeration.durationMs).toFixed(1)),
+        nativeDirectories: enumeration.nativeDirectories, fallbackDirectories: enumeration.fallbackDirectories,
         sortMs: Number(sortDurationMs.toFixed(1)), durationMs: Date.now() - startedAt
       }));
       return { success: true, data };
