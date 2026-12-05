@@ -2197,6 +2197,11 @@ app-map-window .location-reverse-geocoding .fix-location-position-table tr.fix-l
 .map-window .custom-poi-row > .custom-poi-coordinates {
   font-size: var(--gallery-detail-font-size, 12px) !important;
 }
+.map-window .routing-point-location > strong,
+.map-window .routing-point-location > small,
+.map-window .custom-poi-feature-code > small {
+  font-size: var(--gallery-detail-font-size, 12px) !important;
+}
 
 
 /* Routing table: give the control columns usable width and enough row height
