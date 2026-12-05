@@ -858,7 +858,8 @@ export class ImageView {
     if (event.button !== 0) return;
     const offset = this.getHexByteOffsetFromPointer(event);
     if (offset === null) return;
-    event.preventDefault();
+    // Keep the browser's native text selection enabled in the byte and ASCII
+    // columns while also tracking the corresponding byte range for HEX copy.
     this.hexMouseSelectionAnchor = offset;
     this.hexMouseSelection.set({ start: offset, end: offset });
     this.hexCopyStatus.set('');
