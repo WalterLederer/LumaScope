@@ -18,8 +18,9 @@ import { FileSystem } from '../../../ipc/file-system';
 import { ProcessManager } from '../../../ipc/process-manager';
 import { ImageFileActions } from '../../../viewer/services/view-navigator/image-file-actions';
 import { GalleryViewMode } from '../../../gallery/components/images/images.component.types';
-import { distinctUntilChanged, Subscription } from 'rxjs';
+import { distinctUntilChanged, map, Subscription } from 'rxjs';
 import { DevicePixelRatioService } from '../../../system/services/device-pixel-ratio/device-pixel-ratio.service';
+import { Configuration } from '../../../system/services/configuration/configuration';
 import { ThumbnailLoaderService } from '../../../system/services/thumbnail-loader/thumbnail-loader.service';
 import { imageUrl, thumbUrl } from '../../../viewer/utils/image-url';
 import { getCachedFileTypeIcon } from '../../utils/file-type-icon-cache';
@@ -49,6 +50,7 @@ const supportedThumbnailExtensions = new Set([
     '[class.view-details]': "viewMode() === 'details'",
     '[class.view-details-mode]': "viewMode() === 'details' || viewMode() === 'details-no-thumbnails'",
     '[class.view-details-no-thumbnails]': "viewMode() === 'details-no-thumbnails'",
+    '[class.sdr-detail-preview]': "viewMode() === 'details' && comparisonMode() === 'sdr'",
     '[attr.title]': "(viewMode() === 'thumbnails' || viewMode() === 'tiles') ? tooltipText() : null",
     '[class.actions-column-right]': "actionsColumnPosition() === 'right'",
     '(mouseenter)': 'hovered.emit(image())',
@@ -64,6 +66,13 @@ export class ThumbnailComponent implements OnDestroy {
 
   /* DI */
   private readonly devicePixelRatioService = inject(DevicePixelRatioService);
+
+  private readonly configuration = inject(Configuration);
+
+  readonly comparisonMode = toSignal(
+    this.configuration.config().pipe(map(config => config.system.comparisonMode ?? 'hdr')),
+    { initialValue: 'hdr' }
+  );
 
   private readonly thumbnailLoader = inject(ThumbnailLoaderService);
 
