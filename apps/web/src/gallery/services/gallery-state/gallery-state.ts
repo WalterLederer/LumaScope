@@ -169,7 +169,7 @@ export class GalleryState {
   readonly includeFilesRecursiveValue = (): boolean => this.includeFilesRecursive$.value;
 
   readonly getFilesystemFilesSnapshot = (directory: string): Array<{ path: string; size: number; modifiedAt: number }> | null => {
-    if (this.dataSource$.value !== 'filesystem'
+    if (this.dataSource$.value !== 'filesystem' || !this.totalFileCountKnown()
       || this.selectedLocation$.value?.toLocaleLowerCase() !== directory.toLocaleLowerCase()) return null;
     return this.filesystemFiles.map(file => ({
       path: file.path,
