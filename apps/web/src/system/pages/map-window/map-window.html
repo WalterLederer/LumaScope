@@ -2072,7 +2072,7 @@
               </div>
             } @else if (poiIconPickerSelected()) {
               <div class="geonames-poi-icon-current">
-                <span class="geonames-poi-icon-preview"><img class="fallback" [src]="poiIconPickerFallbackPreview()" alt="Default circle marker"></span>
+                <span class="geonames-poi-icon-preview fallback"><img class="fallback" [src]="poiIconPickerFallbackPreview()" alt="Default circle marker"></span>
                 <span>Custom icon for all <strong>{{ poiIconPickerPoi()?.featureName || poiIconPickerPoi()?.featureCode }} ({{ poiIconPickerPoi()?.featureCode }}) · {{ poiIconPickerSelected() }}</strong></span>
               </div>
             } @else {
