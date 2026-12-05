@@ -242,7 +242,7 @@ export class MapWindow implements OnInit, OnDestroy {
     if (currentFileName && this.desktop) {
       void this.desktop.OsmAndAtlas.getGeoNamesPoiIconData([currentFileName]).then(async data => {
         if (this.poiIconPickerPoi()?.featureCode === detail.featureCode && data[currentFileName]) {
-          this.poiIconPickerCurrent.set({ fileName: currentFileName, dataUrl: await this.tintPoiPngDataUrl(data[currentFileName], this.poiIconPickerIconColor()) });
+          this.poiIconPickerCurrent.set({ fileName: currentFileName, dataUrl: await this.tintPoiPngDataUrl(data[currentFileName], this.poiIconPickerCurrentIconColor()) });
         }
       }).catch(error => console.warn('[GeoNames] Could not load current POI icon:', error));
     }
@@ -7280,7 +7280,7 @@ export class MapWindow implements OnInit, OnDestroy {
       const query = this.poiIconPickerSearch().trim().toLowerCase();
       const offset = reset || !append ? 0 : this.poiIconPickerItems().length;
       const result = await this.desktop.OsmAndAtlas.getGeoNamesPoiIconCatalog(query, offset, 120);
-      const tintColor = this.poiIconPickerIconColor();
+      const tintColor = this.poiIconPickerCurrentIconColor() || (this.poiIconPickerIconColorChanged() ? this.poiIconPickerIconColor() : '');
       const items = await Promise.all(result.items.map(async item => ({ ...item, dataUrl: await this.tintPoiPngDataUrl(item.dataUrl, tintColor) })));
       this.poiIconPickerItems.set(append ? [...this.poiIconPickerItems(), ...items] : items);
       this.poiIconPickerTotal.set(result.total);
