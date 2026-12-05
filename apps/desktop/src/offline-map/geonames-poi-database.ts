@@ -377,6 +377,8 @@ export interface GeoNamesPoi {
   elevation: number;
   timezone: string;
   modificationDate: string;
+  categoryId?: string;
+  categoryName?: string;
 }
 
 export interface CustomGeoNamesPoiInput {
@@ -385,6 +387,9 @@ export interface CustomGeoNamesPoiInput {
   longitude: number;
   featureClass: string;
   featureCode: string;
+  sourceType?: 'geonames' | 'pocketnavigation';
+  categoryId?: string;
+  categoryName?: string;
 }
 
 const customPoiSchemaReady = new Set<string>();
@@ -395,6 +400,8 @@ const ensureCustomPoiSchema = (databasePath: string): void => {
     db.exec('PRAGMA busy_timeout = 5000;');
     const columns = new Set(db.prepare('PRAGMA table_info(pois)').all().map(row => String(row['name'] ?? '')));
     if (!columns.has('feature_class')) db.exec("ALTER TABLE pois ADD COLUMN feature_class TEXT NOT NULL DEFAULT 'S'");
+    if (!columns.has('category_id')) db.exec('ALTER TABLE pois ADD COLUMN category_id TEXT');
+    if (!columns.has('category_name')) db.exec('ALTER TABLE pois ADD COLUMN category_name TEXT');
     db.exec("INSERT OR IGNORE INTO poi_sources (source_id, source_name, enabled) VALUES ('custom', 'User defined custom POI', 1)");
     customPoiSchemaReady.add(databasePath);
   } finally {
@@ -413,14 +420,17 @@ const readCustomPoisForImport = (databasePath: string): GeoNamesPoi[] => {
     const featureClassExpression = columns.has('feature_class') ? 'feature_class' : "'S'";
     return db.prepare(`
       SELECT geonameid AS id, name, ascii_name AS asciiName, latitude, longitude,
-             feature_code AS featureCode, ${featureClassExpression} AS featureClass
+             feature_code AS featureCode, ${featureClassExpression} AS featureClass,
+             category_id AS categoryId, category_name AS categoryName
       FROM pois WHERE source_id = 'custom' ORDER BY poi_id
     `).all().map(row => ({
       sourceId: 'custom', id: Number(row['id']), name: String(row['name'] ?? ''),
       asciiName: String(row['asciiName'] ?? ''), latitude: Number(row['latitude']),
       longitude: Number(row['longitude']), featureClass: String(row['featureClass'] ?? 'S'), featureCode: String(row['featureCode'] ?? ''),
       countryCode: '', admin1Code: '', admin2Code: '', population: 0, elevation: 0,
-      timezone: '', modificationDate: ''
+      timezone: '', modificationDate: '',
+      categoryId: String(row['categoryId'] ?? '') || undefined,
+      categoryName: String(row['categoryName'] ?? '') || undefined
     }));
   } catch {
     return [];
@@ -444,7 +454,9 @@ export const getCustomGeoNamesPois = (databasePath: string): GeoNamesPoi[] => {
       asciiName: String(row['asciiName'] ?? ''), latitude: Number(row['latitude']),
       longitude: Number(row['longitude']), featureClass: String(row['featureClass'] ?? 'S'),
       featureCode: String(row['featureCode'] ?? ''), countryCode: '', admin1Code: '',
-      admin2Code: '', population: 0, elevation: 0, timezone: '', modificationDate: ''
+      admin2Code: '', population: 0, elevation: 0, timezone: '', modificationDate: '',
+      categoryId: String(row['categoryId'] ?? '') || undefined,
+      categoryName: String(row['categoryName'] ?? '') || undefined
     }));
   } finally {
     try { db?.close(); } catch { /* Ignore a read-only close failure. */ }
@@ -460,7 +472,11 @@ export const addCustomGeoNamesPoi = (databasePath: string, input: CustomGeoNames
     || !Number.isFinite(input.longitude) || input.longitude < -180 || input.longitude > 180) {
     throw new Error('The POI coordinates are invalid.');
   }
-  if (!/^[A-Z]$/.test(input.featureClass) || !/^[A-Z0-9]{1,10}$/.test(input.featureCode)) {
+  const sourceType = input.sourceType ?? 'geonames';
+  const categoryId = sourceType === 'pocketnavigation' ? String(input.categoryId ?? '').trim() : '';
+  if (sourceType === 'pocketnavigation') {
+    if (!/^pn-[a-z0-9-]{1,80}$/.test(categoryId)) throw new Error('A valid Pocketnavigation category is required.');
+  } else if (sourceType !== 'geonames' || !/^[A-Z]$/.test(input.featureClass) || !/^[A-Z0-9]{1,10}$/.test(input.featureCode)) {
     throw new Error('The GeoNames feature code is invalid.');
   }
   let db: DatabaseSync | null = null;
@@ -473,9 +489,13 @@ export const addCustomGeoNamesPoi = (databasePath: string, input: CustomGeoNames
     try {
       const result = db.prepare(`
         INSERT INTO pois (source_id, geonameid, name, ascii_name, latitude, longitude, feature_code, feature_class,
-                          country_code, admin1_code, admin2_code, population, elevation, timezone, modification_date)
-        VALUES ('custom', ?, ?, ?, ?, ?, ?, ?, '', '', '', 0, 0, '', '')
-      `).run(id, name, name, input.latitude, input.longitude, input.featureCode, input.featureClass);
+                          country_code, admin1_code, admin2_code, population, elevation, timezone, modification_date,
+                          category_id, category_name)
+        VALUES ('custom', ?, ?, ?, ?, ?, ?, ?, '', '', '', 0, 0, '', '', ?, ?)
+      `).run(id, name, name, input.latitude, input.longitude,
+        sourceType === 'pocketnavigation' ? 'PN' : input.featureCode,
+        sourceType === 'pocketnavigation' ? 'P' : input.featureClass,
+        categoryId || null, categoryId ? (input.categoryName ?? categoryId) : null);
       db.prepare('INSERT INTO poi_rtree (id, min_longitude, max_longitude, min_latitude, max_latitude) VALUES (?, ?, ?, ?, ?)')
         .run(Number(result.lastInsertRowid), input.longitude, input.longitude, input.latitude, input.latitude);
       db.exec('COMMIT;');
@@ -485,8 +505,10 @@ export const addCustomGeoNamesPoi = (databasePath: string, input: CustomGeoNames
     }
     return {
       sourceId: 'custom', id, name, asciiName: name, latitude: input.latitude, longitude: input.longitude,
-      featureClass: input.featureClass, featureCode: input.featureCode, countryCode: '', admin1Code: '',
-      admin2Code: '', population: 0, elevation: 0, timezone: '', modificationDate: ''
+      featureClass: sourceType === 'pocketnavigation' ? 'P' : input.featureClass,
+      featureCode: sourceType === 'pocketnavigation' ? 'PN' : input.featureCode, countryCode: '', admin1Code: '',
+      admin2Code: '', population: 0, elevation: 0, timezone: '', modificationDate: '',
+      categoryId: categoryId || undefined, categoryName: categoryId ? (input.categoryName ?? categoryId) : undefined
     };
   } finally {
     try { db?.close(); } catch { /* Ignore close errors after write. */ }
