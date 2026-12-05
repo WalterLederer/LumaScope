@@ -162,8 +162,8 @@ export class CacheManager implements DesktopCacheManager {
   readonly getPhotoLocationsInBounds = (bounds: { west: number; south: number; east: number; north: number }, databaseKey: string): Promise<PhotoLocation[]> =>
     window.desktop.CacheManager.getPhotoLocationsInBounds(bounds, databaseKey);
 
-  readonly checkPhotoDatabaseCoverage = (directory: string, recursive = false): Promise<{ total: number; missingCount: number }> =>
-    window.desktop.CacheManager.checkPhotoDatabaseCoverage(directory, recursive);
+  readonly checkPhotoDatabaseCoverage = (directory: string, recursive = false, sourceFiles?: Array<{ path: string; size: number; modifiedAt: number }>): Promise<{ total: number; missingCount: number }> =>
+    window.desktop.CacheManager.checkPhotoDatabaseCoverage(directory, recursive, sourceFiles);
 
   readonly getPhotoDatabaseRecord = (sourceName: string): Promise<PhotoDatabaseRecord | null> =>
     window.desktop.CacheManager.getPhotoDatabaseRecord(sourceName);
