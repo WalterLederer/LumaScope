@@ -46,6 +46,8 @@ export class FileSystem implements DesktopFileSystem {
 
   readonly deleteFile = async (path: string) => window.desktop.FileSystem.deleteFile(path);
 
+  readonly createDirectory = async (path: string) => window.desktop.FileSystem.createDirectory(path);
+
   readonly copyFile = async (sourcePath: string, destinationDirectory: string) =>
     window.desktop.FileSystem.copyFile(sourcePath, destinationDirectory);
 }
