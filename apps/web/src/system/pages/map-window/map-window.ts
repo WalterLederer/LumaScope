@@ -1706,6 +1706,7 @@ export class MapWindow implements OnInit, OnDestroy {
   protected readonly pocketNavigationPoiPreviewIcons = signal<Record<string, { fileName: string; dataUrl: string }>>({});
   private pocketNavigationPoiIconCatalog: Record<string, { fileName: string; dataUrl: string }> = {};
   private pocketNavigationPoiCustomIcons: Record<string, string> = {};
+  private pocketNavigationPoiIconSettingsLoaded = false;
   protected readonly pocketNavigationIconPickerOpen = signal(false);
   protected readonly pocketNavigationIconPickerCategory = signal<{ categoryId: string; categoryName: string } | null>(null);
   protected readonly pocketNavigationIconPickerItems = signal<Array<{ fileName: string; dataUrl: string }>>([]);
@@ -7095,6 +7096,7 @@ export class MapWindow implements OnInit, OnDestroy {
       ? Object.fromEntries(Object.entries(configured).filter(([categoryId, fileName]) =>
         /^pn-[a-z0-9-]{1,80}$/.test(categoryId) && typeof fileName === 'string' && /^[^\\/]+\.bmp$/i.test(fileName)
       )) as Record<string, string> : {};
+    this.pocketNavigationPoiIconSettingsLoaded = true;
     const mappedIcons = this.getPocketNavigationIconsWithOverrides(icons);
     this.pocketNavigationPoiPreviewIcons.set(mappedIcons);
     if (renderer && this.offlineRenderer === renderer) await renderer.setPocketNavigationPoiIcons(mappedIcons);
@@ -7266,13 +7268,14 @@ export class MapWindow implements OnInit, OnDestroy {
   protected readonly openPocketNavigationPoiIconPicker = async (categoryId: string, categoryName: string, currentIconFileName = ''): Promise<void> => {
     if (!this.desktop) return;
     this.pocketNavigationIconPickerCategory.set({ categoryId, categoryName });
-    this.pocketNavigationIconPickerSelected.set(this.pocketNavigationPoiCustomIcons[categoryId] || currentIconFileName || this.pocketNavigationPoiIconCatalog[categoryId]?.fileName || '');
     this.pocketNavigationIconPickerOpen.set(true);
     this.pocketNavigationIconPickerLoading.set(true);
     try {
+      if (!this.pocketNavigationPoiIconSettingsLoaded) await this.refreshPocketNavigationPoiIconCatalog();
       if (!Object.keys(this.pocketNavigationPoiIconCatalog).length) {
         this.pocketNavigationPoiIconCatalog = await this.desktop.OfflineMap.getPocketNavigationPoiIcons();
       }
+      this.pocketNavigationIconPickerSelected.set(this.pocketNavigationPoiCustomIcons[categoryId] || currentIconFileName || this.pocketNavigationPoiIconCatalog[categoryId]?.fileName || '');
       const unique = new Map<string, { fileName: string; dataUrl: string }>();
       for (const icon of Object.values(this.pocketNavigationPoiIconCatalog)) {
         if (icon?.fileName && icon?.dataUrl) unique.set(icon.fileName.toLowerCase(), icon);
