@@ -45,6 +45,15 @@
   dynamic-range-limit: no-limit !important;
 }
 
+/* In Details mode, follow the Image > View SDR selection and prevent HDR
+   gain-map expansion in the thumbnail. Other gallery modes retain HDR. */
+:host(.sdr-detail-preview),
+:host(.sdr-detail-preview) .thumbnail-preview,
+:host(.sdr-detail-preview) .thumbnail-preview img,
+:host(.sdr-detail-preview) .detail-thumbnail-image {
+  dynamic-range-limit: standard !important;
+}
+
 .message {
   display: flex;
   justify-content: center;
