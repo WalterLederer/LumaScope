@@ -7268,24 +7268,6 @@ export class MapWindow implements OnInit, OnDestroy {
     if (!context) return dataUrl;
     context.drawImage(image, 0, 0);
     const pixels = context.getImageData(0, 0, canvas.width, canvas.height);
-    const hueBins = new Array<number>(24).fill(0);
-    let saturatedPixels = 0;
-    for (let i = 0; i < pixels.data.length; i += 4) {
-      if (pixels.data[i + 3] < 24) continue;
-      const red = pixels.data[i] / 255;
-      const green = pixels.data[i + 1] / 255;
-      const blue = pixels.data[i + 2] / 255;
-      const max = Math.max(red, green, blue);
-      const min = Math.min(red, green, blue);
-      const delta = max - min;
-      if (delta < 0.12 || max === 0) continue;
-      let hue = max === red ? (green - blue) / delta : max === green ? 2 + (blue - red) / delta : 4 + (red - green) / delta;
-      hue = ((hue * 60) + 360) % 360;
-      hueBins[Math.floor(hue / 15) % 24]++;
-      saturatedPixels++;
-    }
-    const isMonochrome = saturatedPixels === 0 || Math.max(...hueBins) / saturatedPixels >= 0.9;
-    if (!isMonochrome) return dataUrl;
     const tint = color.match(/[0-9a-f]{2}/gi)!.map(value => parseInt(value, 16));
     let luminanceTotal = 0;
     let opaqueCount = 0;
