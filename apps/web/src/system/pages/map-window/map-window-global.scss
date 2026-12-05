@@ -1562,13 +1562,15 @@ app-map-window .location-reverse-geocoding .fix-location-position-table tr.fix-l
 
 /* GeoNames POI SVG icon chooser */
 .map-window .geonames-poi-icon-dialog-backdrop {
-  position: absolute;
+  position: fixed;
   inset: 0;
   z-index: 2147483647;
   display: flex;
   align-items: center;
   justify-content: center;
+  box-sizing: border-box;
   padding: 24px;
+  overflow: auto;
   background: rgba(0, 0, 0, .58);
 }
 /* Keep the chooser above the title bar and settings tabs in both themes. */
@@ -1641,10 +1643,10 @@ app-map-window .location-reverse-geocoding .fix-location-position-table tr.fix-l
   box-sizing: border-box;
   width: min(1400px, 96vw);
   height: min(900px, 92vh);
-  min-width: min(680px, calc(100vw - 24px));
-  min-height: min(520px, calc(100vh - 24px));
-  max-width: calc(100vw - 24px);
-  max-height: calc(100vh - 24px);
+  min-width: min(680px, calc(100vw - 48px));
+  min-height: min(520px, calc(100vh - 48px));
+  max-width: calc(100vw - 48px);
+  max-height: calc(100vh - 48px);
   overflow: hidden;
   resize: both;
 }
