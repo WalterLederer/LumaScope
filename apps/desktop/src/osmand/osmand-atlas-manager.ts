@@ -1697,9 +1697,10 @@ export class OsmAndAtlasManager {
     const mapWindow = readAppSettings().mapWindow;
     const configured = mapWindow && typeof mapWindow === 'object'
       ? (mapWindow as Record<string, unknown>).geonamesPoiFeatureStyles : undefined;
-    if (!configured || typeof configured !== 'object' || Array.isArray(configured)) return {};
+    const validConfigured = configured && typeof configured === 'object' && !Array.isArray(configured)
+      ? configured as Record<string, unknown> : {};
     const result: Record<string, string> = {};
-    for (const [featureCode, value] of Object.entries(configured)) {
+    for (const [featureCode, value] of Object.entries(validConfigured)) {
       if (!/^[A-Z0-9]{2,8}$/.test(featureCode) || !value || typeof value !== 'object' || Array.isArray(value)) continue;
       const icon = (value as Record<string, unknown>).icon;
       if (typeof icon !== 'string' || !/^[a-z0-9_.-]+\.svg$/i.test(icon)) continue;
@@ -1708,7 +1709,7 @@ export class OsmAndAtlasManager {
         result[featureCode] = icon;
       }
     }
-    if (!Object.prototype.hasOwnProperty.call(configured, 'PAL')
+    if (!Object.prototype.hasOwnProperty.call(validConfigured, 'PAL')
       && filesByDirectory.some(files => files.includes('mx_sightseeing.svg'))) {
       result.PAL = 'mx_sightseeing.svg';
     }
