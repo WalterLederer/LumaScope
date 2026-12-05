@@ -541,7 +541,14 @@ export class FileSystem {
           });
         });
       } catch (workerError) {
-        // Keep Browse usable if packaging omitted the worker entry point.
+        const workerMessage = workerError instanceof Error ? workerError.message : String(workerError);
+        // ENOENT means the requested directory itself is no longer available.
+        // Retrying the same path in the Electron main process cannot recover it
+        // and would needlessly block the main event loop.
+        if (/\\bENOENT\\b|no such file or directory/i.test(workerMessage)) {
+          throw workerError;
+        }
+        // Keep Browse usable for genuine worker startup/runtime failures.
         // The native enumerator still supplies metadata without per-file stat().
         console.warn('[FileSystem.readImages] Worker unavailable; using native enumeration fallback:', workerError);
         enumeration = await enumerateImagesWithoutWorker(path, recursive, includeUnsupported);
