@@ -3303,10 +3303,10 @@ export class OfflineMapRenderer {
             admin1Code: poi.admin1Code, admin2Code: poi.admin2Code, population: poi.population,
             elevation: poi.elevation, timezone: poi.timezone, modificationDate: poi.modificationDate,
             originalLongitude: poi.longitude, originalLatitude: poi.latitude,
-            customIconImageId: this.geoNamesPoiCustomIcons.get(String(poi.featureCode))?.imageId
-              ?? (poi.categoryId ? this.pocketNavigationPoiIcons.get(poi.categoryId)?.imageId : undefined),
-            customIconFileName: this.geoNamesPoiCustomIcons.get(String(poi.featureCode))?.fileName
-              ?? (poi.categoryId ? this.pocketNavigationPoiIcons.get(poi.categoryId)?.fileName : undefined),
+            customIconImageId: (poi.categoryId ? this.pocketNavigationPoiIcons.get(poi.categoryId)?.imageId : undefined)
+              ?? this.geoNamesPoiCustomIcons.get(String(poi.featureCode))?.imageId,
+            customIconFileName: (poi.categoryId ? this.pocketNavigationPoiIcons.get(poi.categoryId)?.fileName : undefined)
+              ?? this.geoNamesPoiCustomIcons.get(String(poi.featureCode))?.fileName,
             customCircleColor: this.geoNamesPoiFeatureColors[String(poi.featureCode)]
           }
         }));
