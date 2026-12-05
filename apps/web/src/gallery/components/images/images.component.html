@@ -175,12 +175,12 @@
           <th scope="col" [attr.title]="distinctSuffixTooltip()">
             <small class="column-count">{{ formatNumber(distinctSuffixCount()) }}</small>
           </th>
-          <th scope="col"><small class="column-count" [class.incomplete]="cacheStats().hdr < cacheStats().total">{{ cacheStatsLoaded() ? formatNumber(cacheStats().hdr) : '?' }}</small></th>
-          <th scope="col"><small class="column-count" [class.incomplete]="cacheStats().thumbnails < cacheStats().total">{{ cacheStatsLoaded() ? formatNumber(cacheStats().thumbnails) : '?' }}</small></th>
+          <th scope="col"><small class="column-count" [class.incomplete]="cacheStatsLoaded() && cacheStats().hdr < totalFileCount()">{{ cacheStatsLoaded() ? formatNumber(cacheStats().hdr) : '?' }}</small></th>
+          <th scope="col"><small class="column-count" [class.incomplete]="cacheStatsLoaded() && cacheStats().thumbnails < totalFileCount()">{{ cacheStatsLoaded() ? formatNumber(cacheStats().thumbnails) : '?' }}</small></th>
           <th scope="col"><small class="column-count" [class.incomplete]="!cacheStatusLoading() && cacheStats().fullSizeConversions < fullSizeConversionTotal()">{{ cacheStatsLoaded() ? formatNumber(cacheStats().fullSizeConversions) + ' / ' + formatNumber(fullSizeConversionTotal()) : '?' }}</small></th>
-          <th scope="col"><small class="column-count" [class.incomplete]="cacheStats().gps < cacheStats().total">{{ cacheStatsLoaded() ? formatNumber(cacheStats().gps) : '?' }}</small></th>
+          <th scope="col"><small class="column-count" [class.incomplete]="cacheStatsLoaded() && cacheStats().gps < totalFileCount()">{{ cacheStatsLoaded() ? formatNumber(cacheStats().gps) : '?' }}</small></th>
           <th scope="col">
-            <small class="column-count" [class.incomplete]="cacheStats().location < cacheStats().total">{{ cacheStatsLoaded() ? formatNumber(cacheStats().location) : '?' }}</small>
+            <small class="column-count" [class.incomplete]="cacheStatsLoaded() && cacheStats().location < totalFileCount()">{{ cacheStatsLoaded() ? formatNumber(cacheStats().location) : '?' }}</small>
             @if (reverseGeocodingStatus().status === 'running' && !reverseGeocodingStatus().paused) {
               <small class="worker-progress" aria-live="polite">Running: {{ formatNumber(reverseGeocodingStatus().resolved + reverseGeocodingStatus().errors + reverseGeocodingStatus().inProgress) }} / {{ formatNumber(reverseGeocodingStatus().total) }}</small>
             }
