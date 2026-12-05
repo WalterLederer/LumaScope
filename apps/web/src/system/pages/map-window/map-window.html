@@ -1999,7 +1999,7 @@
                 <h2 id="custom-poi-dialog-title">{{ customPoiEditingId() !== null ? 'Edit POI' : 'Add POI' }}</h2>
                 <div class="geonames-poi-icon-dialog-subtitle">{{ formatGpsCoordinates(customPoiDialogLatitude(), customPoiDialogLongitude()) }}</div>
               </div>
-              <button type="button" class="geonames-poi-icon-dialog-close" (click)="if ($event.target === $event.currentTarget) customPoiDialogOpen.set(false)" aria-label="Close">×</button>
+              <button type="button" class="geonames-poi-icon-dialog-close" (click)="customPoiDialogOpen.set(false)" aria-label="Close">×</button>
             </header>
             <form class="custom-poi-create-form" (submit)="$event.preventDefault(); saveCustomPoi()">
               <label for="custom-poi-name">Name</label>
@@ -2039,7 +2039,7 @@
               <input id="custom-poi-longitude" type="number" step="0.000001" min="-180" max="180" required [value]="customPoiDialogLongitude()" (input)="customPoiDialogLongitude.set(+$any($event.target).value)">
               <footer class="geonames-poi-icon-dialog-footer">
                 <span class="geonames-poi-icon-dialog-spacer"></span>
-                <button type="button" (click)="if ($event.target === $event.currentTarget) customPoiDialogOpen.set(false)">Cancel</button>
+                <button type="button" (click)="customPoiDialogOpen.set(false)">Cancel</button>
                 <button type="submit" class="primary" [disabled]="!customPoiName().trim() || !customPoiCoordinatesValid() || (customPoiEditingId() === null && (customPoiSourceType() === 'geonames' ? (!customPoiFeatureCode() || customPoiFeatureCodesLoading()) : (!customPoiCategoryId() || pocketNavigationCategoriesLoading())))">{{ customPoiEditingId() !== null ? 'Save changes' : 'Add POI' }}</button>
               </footer>
             </form>
@@ -2054,7 +2054,7 @@
                 <h2 id="geonames-poi-icon-dialog-title">POI Settings</h2>
                 <div class="geonames-poi-icon-dialog-subtitle">{{ poiIconPickerPoi()?.name || poiIconPickerPoi()?.featureName }} · {{ poiIconPickerPoi()?.featureCode }}@if (poiIconPickerPoi()?.latitude != null && poiIconPickerPoi()?.longitude != null) { · {{ poiIconPickerPoi()?.latitude?.toFixed(5) }}, {{ poiIconPickerPoi()?.longitude?.toFixed(5) }} }</div>
               </div>
-              <button type="button" class="geonames-poi-icon-dialog-close" (click)="if ($event.target === $event.currentTarget) closeGeoNamesPoiIconPicker()" aria-label="Close">×</button>
+              <button type="button" class="geonames-poi-icon-dialog-close" (click)="closeGeoNamesPoiIconPicker()" aria-label="Close">×</button>
             </header>
             @if (poiIconPickerFeatureCodeDetails(); as featureDetails) {
               <div class="geonames-poi-feature-description">
@@ -2117,7 +2117,7 @@
               <button type="button" class="geonames-poi-icon-reset" (click)="loadGeoNamesPoiIconCatalog(false, true)" [disabled]="poiIconPickerLoading() || poiIconPickerItems().length >= poiIconPickerTotal()">Load more</button>
               <button type="button" class="geonames-poi-icon-reset" (click)="applyGeoNamesPoiStyle(null, undefined)">Default icon</button>
               <button type="button" class="geonames-poi-icon-reset" (click)="applyGeoNamesPoiStyle(undefined, null)">Default color</button>
-              <button type="button" (click)="if ($event.target === $event.currentTarget) closeGeoNamesPoiIconPicker()">Cancel</button>
+              <button type="button" (click)="closeGeoNamesPoiIconPicker()">Cancel</button>
               <button type="button" class="primary" (click)="applyGeoNamesPoiStyle(poiIconPickerIconChanged() ? (poiIconPickerSelected() || null) : undefined, poiIconPickerColorChanged() ? poiIconPickerColor() : undefined)" [disabled]="(!poiIconPickerIconChanged() && !poiIconPickerColorChanged()) || poiIconPickerApplying()">{{ poiIconPickerApplying() ? 'Applying…' : 'Apply' }}</button>
             </div>
           </section>
@@ -2131,7 +2131,7 @@
                 <h2 id="pocketnavigation-poi-icon-dialog-title">Pocketnavigation POI Icon</h2>
                 <div class="geonames-poi-icon-dialog-subtitle">BMP icon for all POIs in {{ pocketNavigationIconPickerCategory()?.categoryName }}@if (pocketNavigationIconPickerCategory()?.poiName) { · {{ pocketNavigationIconPickerCategory()?.poiName }} }@if (pocketNavigationIconPickerCategory()?.latitude != null && pocketNavigationIconPickerCategory()?.longitude != null) { · {{ pocketNavigationIconPickerCategory()?.latitude?.toFixed(5) }}, {{ pocketNavigationIconPickerCategory()?.longitude?.toFixed(5) }} }</div>
               </div>
-              <button type="button" class="geonames-poi-icon-dialog-close" (click)="if ($event.target === $event.currentTarget) pocketNavigationIconPickerOpen.set(false)" aria-label="Close">×</button>
+              <button type="button" class="geonames-poi-icon-dialog-close" (click)="pocketNavigationIconPickerOpen.set(false)" aria-label="Close">×</button>
             </header>
             <div class="geonames-poi-icon-results" aria-label="Pocketnavigation BMP icon files">
               @for (item of pocketNavigationIconPickerItems(); track item.fileName) {
@@ -2147,7 +2147,7 @@
               <span>{{ pocketNavigationIconPickerItems().length }} BMP files @if (pocketNavigationIconPickerLoading()) { · Loading… }</span>
               <span class="geonames-poi-icon-dialog-spacer"></span>
               <button type="button" class="geonames-poi-icon-reset" (click)="applyPocketNavigationPoiIcon(null)">Default icon</button>
-              <button type="button" (click)="if ($event.target === $event.currentTarget) pocketNavigationIconPickerOpen.set(false)">Cancel</button>
+              <button type="button" (click)="pocketNavigationIconPickerOpen.set(false)">Cancel</button>
               <button type="button" class="primary" (click)="applyPocketNavigationPoiIcon(pocketNavigationIconPickerSelected() || null)" [disabled]="!pocketNavigationIconPickerSelected()">Apply</button>
             </div>
           </section>
