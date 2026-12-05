@@ -146,6 +146,7 @@ export class MapWindow implements OnInit, OnDestroy {
   private favoriteLocationsUnsubscribe: (() => void) | null = null;
   protected readonly overlayMode = this.route.snapshot.queryParamMap.get('overlay') === '1';
   private overlayResizeStart: { edge: string; pointerX: number; pointerY: number; bounds: { x: number; y: number; width: number; height: number } } | null = null;
+  private poiDialogBackdropPointerDown = false;
   protected readonly themeService = inject(ThemeService);
   private readonly mapElement = viewChild.required<ElementRef<HTMLElement>>('map');
   private offlineRenderer: OfflineMapRenderer | null = null;
@@ -2393,6 +2394,19 @@ export class MapWindow implements OnInit, OnDestroy {
     this.gpxRowActionTrack.set(null);
     this.offlineRowActionMenuOpen.set(null);
   }
+
+  protected readonly onPoiDialogBackdropPointerDown = (event: PointerEvent): void => {
+    this.poiDialogBackdropPointerDown = event.target === event.currentTarget;
+  };
+
+  protected readonly closePoiDialogFromBackdrop = (event: MouseEvent, dialog: 'custom' | 'geonames' | 'pocketnavigation'): void => {
+    const shouldClose = this.poiDialogBackdropPointerDown && event.target === event.currentTarget;
+    this.poiDialogBackdropPointerDown = false;
+    if (!shouldClose) return;
+    if (dialog === 'custom') this.customPoiDialogOpen.set(false);
+    else if (dialog === 'geonames') this.closeGeoNamesPoiIconPicker();
+    else this.pocketNavigationIconPickerOpen.set(false);
+  };
 
   @HostListener('document:pointermove', ['$event'])
   onOverlayResizeMove(event: PointerEvent): void {
