@@ -3888,8 +3888,16 @@ export class MapWindow implements OnInit, OnDestroy {
   }
 
   private async checkPhotoDatabaseCompleteness(directory: string, recursive = this.currentFolderRecursive): Promise<{ total: number; missing: string[] }> {
-    if (!this.photoDatabaseManager) throw new Error('The desktop file system is unavailable.');
-    return this.photoDatabaseManager.checkCompleteness(directory, recursive);
+    const cacheManager = this.desktop?.CacheManager;
+    if (!cacheManager) throw new Error('The photo database service is unavailable.');
+    // Use the database manager's direct coverage check. It compares file size
+    // and modification time against SQLite and does not depend on the gallery
+    // enumeration worker being present in the packaged app.
+    const result = await cacheManager.checkPhotoDatabaseCoverage(directory, recursive);
+    return {
+      total: result.total,
+      missing: result.missingCount > 0 ? Array.from({ length: result.missingCount }, (_, index) => String(index + 1)) : []
+    };
   }
 
   private async scanDirectoryMarkers(validateDatabase = false): Promise<void> {
