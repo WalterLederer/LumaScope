@@ -2184,8 +2184,8 @@ app-map-window .location-reverse-geocoding .fix-location-position-table tr.fix-l
   font-size: var(--gallery-detail-font-size, 12px) !important;
 }
 /* Offline: start at File (after actions, enabled and type). Track: start at File (after actions and Active). */
-.map-window .mbtiles-map-table :is(th, td):nth-child(n+4),
-.map-window .gpx-database-native-table :is(th, td):nth-child(n+3) {
+.map-window .mbtiles-map-table :is(th, td):nth-child(n+4):not(.offline-row-actions),
+.map-window .gpx-database-native-table :is(th, td):nth-child(n+3):not(.gpx-row-actions) {
   font-size: var(--gallery-detail-font-size, 12px) !important;
 }
 /* Routing: start at Route; POI: start at Name. Keep action, Use, and preview columns compact. */
