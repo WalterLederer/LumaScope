@@ -245,8 +245,8 @@ export class GalleryPage {
     if (!normalizedLastUsed.startsWith(normalizedRoot + '/')) return children;
 
     // Do not offer a shortcut to a folder that no longer exists or is inaccessible.
-    const directory = await this.galleryState.getDirContents(lastUsedPath);
-    if (!directory.success) return children;
+    const directory = await this.galleryState.directoryExists(lastUsedPath);
+    if (!directory.success || !directory.data) return children;
 
     const relativePath = lastUsedPath
       .slice(favoriteRoot.length)
