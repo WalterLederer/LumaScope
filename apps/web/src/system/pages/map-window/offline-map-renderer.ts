@@ -1473,6 +1473,7 @@ export class OfflineMapRenderer {
   private geoNamesPoiFeatureColors: Record<string, string> = {};
   private geoNamesPoiDefaultCircleColor: unknown = '#8a8175';
   private geoNamesPoiDefaultIconFiles: Record<string, string> = {};
+  private geoNamesPoiDefaultIconIds = new Set<string>();
   private activeGeoNamesPoiPreviewKey: string | null = null;
   private activeGeoNamesPoiPreviewCoordinates: [number, number] | null = null;
   private photoOpacity = 1;
@@ -2007,7 +2008,7 @@ export class OfflineMapRenderer {
       });
       this.map.addLayer({
         id: prefix + '-points', type: 'circle', source, minzoom: 11,
-        filter: ['all', ['!', ['has', 'point_count']], ['!=', ['get', 'sourceId'], 'custom']],
+        filter: ['all', ['!', ['has', 'point_count']], ['any', ['!=', ['get', 'sourceId'], 'custom'], ['==', ['get', 'hasAssignedPoiIcon'], true]]],
         paint: {
           'circle-radius': ['interpolate', ['linear'], ['zoom'], 4, 3.5, 8, 9, 12, 11, 16, 13],
           'circle-color': poiCategoryColor,
@@ -3072,6 +3073,7 @@ export class OfflineMapRenderer {
       this.map.once('idle', () => { void this.setGeoNamesPoiIcons(icons); });
       return;
     }
+    this.geoNamesPoiDefaultIconIds = new Set(installed.filter((_, index) => index % 2 === 0) as string[]);
     const defaultIconExpression = installed.length
       ? ['match', ['get', 'featureCode'], ...installed, '']
       : '';
@@ -3323,6 +3325,9 @@ export class OfflineMapRenderer {
             originalLongitude: poi.longitude, originalLatitude: poi.latitude,
             customIconImageId: (poi.categoryId ? this.pocketNavigationPoiIcons.get(poi.categoryId)?.imageId : undefined)
               ?? this.geoNamesPoiCustomIcons.get(String(poi.featureCode))?.imageId,
+            hasAssignedPoiIcon: !!((poi.categoryId ? this.pocketNavigationPoiIcons.get(poi.categoryId)?.imageId : undefined)
+              ?? this.geoNamesPoiCustomIcons.get(String(poi.featureCode))?.imageId
+              ?? (this.geoNamesPoiDefaultIconIds.has(String(poi.featureCode)) ? 'default' : undefined)),
             customIconFileName: (poi.categoryId ? this.pocketNavigationPoiIcons.get(poi.categoryId)?.fileName : undefined)
               ?? this.geoNamesPoiCustomIcons.get(String(poi.featureCode))?.fileName,
             customCircleColor: this.geoNamesPoiFeatureColors[String(poi.featureCode)],
