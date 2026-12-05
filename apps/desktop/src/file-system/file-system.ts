@@ -1,6 +1,6 @@
 import { app, BrowserWindow, dialog, IpcMainInvokeEvent, shell } from 'electron';
 import { ApiResponse, FileInfo, SortDirection, SortType, supportedFileExtensions, formatOsDateTime } from 'internal-api';
-import { Dirent, statSync } from 'node:fs';
+import { Dirent, existsSync, statSync } from 'node:fs';
 import { copyFile, mkdir, open, readdir, readFile, stat, unlink, writeFile } from 'node:fs/promises';
 import { dirname, extname, join } from 'node:path';
 import { Worker } from 'node:worker_threads';
@@ -499,7 +499,6 @@ export class FileSystem {
       // supplies size and timestamps with each entry, avoiding per-file stat().
       const workerPath = join(__dirname, 'directory-enumerator-worker.js');
       const enumerationStartedAt = performance.now();
-      const worker = new Worker(workerPath);
       type EnumerationResult = {
         files: FileInfo[];
         directoriesRead: number;
@@ -512,6 +511,8 @@ export class FileSystem {
       };
       let enumeration: EnumerationResult;
       try {
+        if (!existsSync(workerPath)) throw new Error('Directory enumerator worker file is missing: ' + workerPath);
+        const worker = new Worker(workerPath);
         enumeration = await new Promise<EnumerationResult>((resolve, reject) => {
           let settled = false;
           const finish = (error?: Error, result?: EnumerationResult): void => {
