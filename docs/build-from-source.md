@@ -16,7 +16,7 @@ The production build combines several independently compiled components:
 | --- | --- | --- | --- |
 | LumaScope renderer and desktop app | `apps/`, `libs/` | Nx, Angular, Electron | Main application |
 | OsmAnd native SDK integration | Upstream OsmAnd Core sources in the separate local `OsmAnd-SDK` checkout, plus `tools/osmand_render_helper_native/` | CMake, Qt 6, MinGW | OBF tile renderer, persistent Atlas renderer and offline address-search helper |
-| Valhalla routing engine | Separate local Valhalla checkout | CMake, Visual Studio, vcpkg | Valhalla libraries and routing helper |
+| Valhalla routing engine | Pinned `vendor/valhalla` submodule (maintained fork of `valhalla/valhalla`) | CMake, Visual Studio, vcpkg | Valhalla libraries and routing helper |
 | Mapsforge renderer | `tools/mapsforge-renderer/` | Maven, Java | Self-contained Java renderer JAR |
 | JPEG XR WIC encoder | `tools/jxr-wic-prototype/` | CMake, MSVC | Windows FP16-to-JPEG-XR encoder |
 | Windows Shell context-menu helper | `tools/windows-shell-context-menu/` | CMake, Visual Studio 2022 C++ | Native Shell context-menu executable for files and folders |
@@ -30,7 +30,7 @@ A normal production package is created with:
 npm run make:prod
 ```
 
-This command builds the JPEG XR encoder, Mapsforge JAR, Angular/Electron application, stages the minimized Mapsforge Java runtime plus the OsmAnd and Valhalla helpers, and packages the desktop application. It does **not** compile the upstream OsmAnd Core SDK or the complete upstream Valhalla source tree from scratch. Those source trees must already be present locally and their respective build prerequisites must be installed.
+This command builds the JPEG XR encoder, Mapsforge JAR, Angular/Electron application, stages the minimized Mapsforge Java runtime plus the OsmAnd and Valhalla helpers, and packages the desktop application. It does **not** compile the upstream OsmAnd Core SDK or the complete Valhalla source tree from scratch. The Valhalla source is checked out through the `vendor/valhalla` submodule; its build prerequisites and CMake build directory must already be prepared.
 
 For a build that follows the repository's more defensive cleanup and verification sequence, use the root `build.ps1` script:
 
@@ -163,21 +163,37 @@ The resources remain external to the application package. See [OsmAnd resource n
 
 ## 4. Valhalla routing engine and LumaScope helper
 
-### 4.1 Separate upstream build
+### 4.1 Valhalla source and native build
 
-The Valhalla source checkout is maintained separately from this repository. The current Windows build layout expects a sibling directory named `Valhalla` with a configured CMake build directory:
+The maintained Valhalla fork is pinned as a Git submodule at `vendor/valhalla`:
+
+- Fork: [WalterLederer/valhalla](https://github.com/WalterLederer/valhalla)
+- Upstream: [valhalla/valhalla](https://github.com/valhalla/valhalla)
+- The submodule revision includes LumaScope's administrative-boundary and admin-builder changes.
+
+Initialize it after cloning or pulling LumaScope:
+
+```powershell
+git submodule sync -- vendor/valhalla
+git submodule update --init --recursive -- vendor/valhalla
+```
+
+The native build directory remains separate from the source checkout. The current Windows layout keeps it in the sibling `Valhalla` directory:
 
 ```text
-<workspace>  LumaScope  Valhalla    <Valhalla source files>
-    build-release      CMakeCache.txt
-      ...
+<workspace>\
+  LumaScope\
+    vendor\valhalla\       # pinned Valhalla source submodule
+  Valhalla\
+    build-release\         # CMake build directory and vcpkg build dependencies
+      CMakeCache.txt
 ```
 
 The helper staging script locates the build directory in this layout by default. To use another location, set `LUMASCOPE_VALHALLA_BUILD` to the absolute path of the Valhalla CMake build directory.
 
-Build and configure the upstream Valhalla project using its current Windows build instructions and the same Visual Studio/vcpkg toolchain used to create that build directory. The CMake cache must describe a valid Valhalla source tree. The LumaScope repository does not contain a second copy of the upstream Valhalla source and does not bootstrap its vcpkg dependencies.
+Configure the Valhalla CMake build directory from the submodule source at `LumaScope/vendor/valhalla`, using the Visual Studio/vcpkg toolchain required by the selected revision. **Do not reuse a CMake cache whose `CMAKE_HOME_DIRECTORY` points to the old external `valhalla-master` checkout**; CMake build directories are tied to the source directory used when they were created. Preserve the existing build directory until its configuration and vcpkg settings have been transferred or a replacement build has been verified.
 
-Once the upstream CMake build directory has been configured, compile the Valhalla libraries from the repository root (adjust the path if your checkout is elsewhere):
+Once the CMake build directory has been configured against `vendor/valhalla`, compile the Valhalla libraries from the repository root:
 
 ```powershell
 cmake --build .\..\Valhalla\build-release --config RelWithDebInfo --parallel 8
@@ -185,7 +201,7 @@ cmake --build .\..\Valhalla\build-release --config RelWithDebInfo --parallel 8
 
 This builds the default targets enabled by that upstream CMake configuration. The required Valhalla libraries and runtime DLLs must be present before building/staging the LumaScope helper in the next step. The exact first-time CMake configuration and dependency options belong to the selected Valhalla revision; follow its current Windows/vcpkg instructions rather than reusing a stale cache or guessed options.
 
-Upstream project and build documentation: [Valhalla on GitHub](https://github.com/valhalla/valhalla).
+Valhalla build documentation: [Valhalla on GitHub](https://github.com/valhalla/valhalla).
 
 ### 4.2 Compile the LumaScope routing helper
 
@@ -223,7 +239,7 @@ Valhalla routing tiles/graph data and JSON configuration files are runtime input
 
 The offline reverse-geocoding path uses a Valhalla **`admin.sqlite`** database in addition to the OsmAnd OBF address lookup. The administrative database contains polygon geometries and names for OSM administrative boundaries. The LumaScope Valhalla helper queries these polygons for the supplied coordinate; it does not derive these boundaries from the routing graph tiles.
 
-The upstream `lua/admin.lua` configuration must retain the administrative levels needed by LumaScope. The current local configuration accepts levels **2, 3, 4, 6 and 8**. After changing this Lua configuration, rebuild the admin builder target so the updated Lua logic is compiled into the generated Valhalla build:
+The fork's `lua/admin.lua` preserves administrative levels **2, 3, 4, 6 and 8** (country, state, district and municipality levels; level 3 is normalized to level 2). The fork also uses the SpatiaLite `SpatialIndex` to accelerate parent-boundary lookup in `src/mjolnir/adminbuilder.cc`. After changing the Lua configuration, rebuild the admin builder target so the updated Lua logic is compiled into the generated Valhalla build:
 
 ```powershell
 cmake --build .\build-release --config Release --target valhalla_build_admins
