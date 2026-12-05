@@ -2301,7 +2301,7 @@ export class CacheManager {
       )`;
     const supportedFilter = includeUnsupported ? '' : ` AND (${supportedFileExtensions.map((_, index) => `photos.file_name LIKE :extension${index}`).join(' OR ')})`;
     const terms = typeof nameFilter === 'string' ? nameFilter.trim().toLocaleLowerCase().split(/\s+/).filter(Boolean) : [];
-    const parameters: Record<string, string | number> = { folder, recursive: recursive ? 1 : 0, folderPrefix };
+    const parameters: Record<string, string | number> = { folder, ...(recursive ? { folderPrefix } : {}) };
     if (!includeUnsupported) supportedFileExtensions.forEach((extension, index) => { parameters[`extension${index}`] = `%.${extension.toLowerCase()}`; });
     const nameFilterSql = terms.map((term, index) => {
       parameters[`nameFilter${index}`] = term;
