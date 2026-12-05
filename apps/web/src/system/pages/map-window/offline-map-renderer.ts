@@ -3085,7 +3085,8 @@ export class OfflineMapRenderer {
         filter: ['!', ['has', 'point_count']],
         layout: {
           'icon-image': ['case', ['has', 'customIconImageId'], ['get', 'customIconImageId'],
-            ['case', ['==', defaultIconExpression, ''], ['get', 'fallbackIconImageId'], defaultIconExpression] ] as unknown as ExpressionSpecification,
+            ['case', ['==', config.key === 'pocketnavigation' ? '' : defaultIconExpression, ''],
+              ['get', 'fallbackIconImageId'], config.key === 'pocketnavigation' ? '' : defaultIconExpression] ] as unknown as ExpressionSpecification,
           // GeoNames SVGs are normalized to 24 logical pixels at pixelRatio 4.
           // Render them at native logical size; keep the existing smaller scale
           // for Pocketnavigation bitmap icons.
