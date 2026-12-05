@@ -1,6 +1,5 @@
 import { parentPort } from 'node:worker_threads';
 import { readdir, stat } from 'node:fs/promises';
-import { createRequire } from 'node:module';
 import { extname, join } from 'node:path';
 
 type FastDirectoryEntry = {
@@ -46,7 +45,12 @@ if (!port) throw new Error('Directory enumerator worker has no parent port.');
 const loadFastReaddir = (): FastReaddir | null => {
   if (process.platform !== 'win32') return null;
   try {
-    const nativeModule = createRequire(join(__dirname, 'package.json'))('node-windows-readdir-fast') as {
+    // Resolve createRequire dynamically, matching Exif's native-module loader.
+    // This avoids webpack trying to statically parse Node's module.createRequire call.
+    const nodeModule = process.getBuiltinModule('node:module') as typeof import('node:module') | undefined;
+    if (!nodeModule) throw new Error('Node.js module API is unavailable.');
+    const requireFromDesktop = nodeModule.createRequire(join(__dirname, 'package.json'));
+    const nativeModule = requireFromDesktop('node-windows-readdir-fast') as {
       readdirFast?: FastReaddir;
     };
     return typeof nativeModule.readdirFast === 'function' ? nativeModule.readdirFast : null;
