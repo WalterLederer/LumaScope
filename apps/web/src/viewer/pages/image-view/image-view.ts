@@ -189,8 +189,10 @@ export class ImageView {
     this.overlayMapWindowOpen.set(true);
   };
 
-  private readonly checkLocationPhotoDatabase = async (directory: string, recursive = false): Promise<{ total: number; missingCount: number }> =>
-    this.cacheManager.checkPhotoDatabaseCoverage(directory, recursive);
+  private readonly checkLocationPhotoDatabase = async (directory: string, recursive = false): Promise<{ total: number; missingCount: number }> => {
+    const sourceFiles = !recursive ? this.galleryState.getFilesystemFilesSnapshot(directory) ?? undefined : undefined;
+    return this.cacheManager.checkPhotoDatabaseCoverage(directory, recursive, sourceFiles);
+  };
 
   private readonly openLocationWindowAfterCache = async (directory: string): Promise<void> => {
     console.warn('[StartupTiming] Location window open flow started after database synchronization', {
