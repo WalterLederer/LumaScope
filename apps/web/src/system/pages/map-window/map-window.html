@@ -580,7 +580,7 @@
     </div>
     @if (activeRouteWaypointCount() > 50) { <span class="gpx-error">openrouteservice supports at most 50 active waypoints per request.</span> }
     @if (routeWaypoints().length > 0) {
-    <div class="routing-points-list" [style.--routingPointColumnWidths-0]="mapGridColumnWidth('routingPointColumnWidths', 0)" [style.--routingPointColumnWidths-1]="mapGridColumnWidth('routingPointColumnWidths', 1)" [style.--routingPointColumnWidths-2]="mapGridColumnWidth('routingPointColumnWidths', 2)" [style.--routingPointColumnWidths-3]="mapGridColumnWidth('routingPointColumnWidths', 3)">
+    <div class="routing-points-list" [style.--routingPointColumnWidths-0]="mapGridColumnWidth('routingPointColumnWidths', 0)" [style.--routingPointColumnWidths-1]="mapGridColumnWidth('routingPointColumnWidths', 1)" [style.--routingPointColumnWidths-2]="mapGridColumnWidth('routingPointColumnWidths', 2)">
       <div class="routing-points-header">
         <strong>Route points</strong>
       </div>
@@ -588,7 +588,7 @@
         <span class="routing-header-remove lumascope-table-column-header-cell"></span><span class="grid-column-resizer" (pointerdown)="startMapGridColumnResize($event, '.routing-points-list', 'routingPointColumnWidths', 0, 32)" title="Resize column"></span>
         <span class="routing-header-active lumascope-table-column-header-cell">Use</span><span class="grid-column-resizer" (pointerdown)="startMapGridColumnResize($event, '.routing-points-list', 'routingPointColumnWidths', 1, 38)" title="Resize column"></span>
         <span class="routing-header-endpoint lumascope-table-column-header-cell">Mark</span><span class="grid-column-resizer" (pointerdown)="startMapGridColumnResize($event, '.routing-points-list', 'routingPointColumnWidths', 2, 28)" title="Resize column"></span>
-        <strong class="routing-header-location lumascope-table-column-header-cell">Name</strong><span class="grid-column-resizer" (pointerdown)="startMapGridColumnResize($event, '.routing-points-list', 'routingPointColumnWidths', 3, 100)" title="Resize column"></span>
+        <strong class="routing-header-location lumascope-table-column-header-cell">Location</strong>
         <div class="routing-header-actions" [class.actions-left]="routePointActionsColumnPosition() === 'left'">
           <span class="table-header-row-count lumascope-table-row-number" [attr.aria-label]="routeWaypoints().length + ' route points'">{{ routeWaypoints().length }}</span>
           <button type="button" class="file-row-menu-trigger lumascope-table-icon-button" (click)="toggleRoutePointHeaderActionMenu($event)"
