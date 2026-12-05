@@ -2123,7 +2123,7 @@
             <header class="geonames-poi-icon-dialog-header">
               <div>
                 <h2 id="pocketnavigation-poi-icon-dialog-title">Pocketnavigation POI Icon</h2>
-                <div class="geonames-poi-icon-dialog-subtitle">BMP icon for all POIs in {{ pocketNavigationIconPickerCategory()?.categoryName }}</div>
+                <div class="geonames-poi-icon-dialog-subtitle">BMP icon for all POIs in {{ pocketNavigationIconPickerCategory()?.categoryName }}@if (pocketNavigationIconPickerCategory()?.poiName) { · {{ pocketNavigationIconPickerCategory()?.poiName }} }@if (pocketNavigationIconPickerCategory()?.latitude != null && pocketNavigationIconPickerCategory()?.longitude != null) { · {{ pocketNavigationIconPickerCategory()?.latitude?.toFixed(5) }}, {{ pocketNavigationIconPickerCategory()?.longitude?.toFixed(5) }} }</div>
               </div>
               <button type="button" class="geonames-poi-icon-dialog-close" (click)="if ($event.target === $event.currentTarget) pocketNavigationIconPickerOpen.set(false)" aria-label="Close">×</button>
             </header>
