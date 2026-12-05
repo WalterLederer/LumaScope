@@ -94,6 +94,7 @@ const api: Desktop = {
     writeJson: <T>(path: string, data: T) => ipcRenderer.invoke('FileSystem.writeJson', path, data),
     readGalleryLocation: (path: string) => ipcRenderer.invoke('FileSystem.readGalleryLocation', path),
     readDirectories: (path: string) => ipcRenderer.invoke('FileSystem.readDirectories', path),
+    createDirectory: (path: string) => ipcRenderer.invoke('FileSystem.createDirectory', path),
     prepareGalleryLocation: (path: string) => ipcRenderer.invoke('FileSystem.prepareGalleryLocation', path),
     readImages: (path: string, sortBy: SortType, sortDir: SortDirection, includeUnsupported = false, recursive = false) =>
       ipcRenderer.invoke('FileSystem.readImages', path, sortBy, sortDir, includeUnsupported, recursive),
