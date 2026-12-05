@@ -1696,6 +1696,7 @@ export class MapWindow implements OnInit, OnDestroy {
   protected readonly customPoiImportBusy = signal(false);
   protected readonly customPoiImportStatus = signal('');
   protected readonly customPoiPreviewIcons = signal<Record<string, string>>({});
+  protected readonly pocketNavigationPoiPreviewIcons = signal<Record<string, { fileName: string; dataUrl: string }>>({});
   protected readonly customPoiPreviewColors = signal<Record<string, string>>({});
   protected readonly selectedCustomPoiId = signal<number | null>(null);
   protected readonly customPoiActionMenuOpen = signal<number | null>(null);
@@ -5636,7 +5637,10 @@ export class MapWindow implements OnInit, OnDestroy {
         ...refreshedPoiSources
       ]);
       void this.desktop.OfflineMap.getPocketNavigationPoiIcons()
-        .then(icons => this.offlineRenderer?.setPocketNavigationPoiIcons(icons))
+        .then(icons => {
+          this.pocketNavigationPoiPreviewIcons.set(icons);
+          return this.offlineRenderer?.setPocketNavigationPoiIcons(icons);
+        })
         .catch(error => console.warn('[Pocketnavigation] Could not refresh BMP category icons:', error));
       const settings = await this.desktop.ProcessManager.getAppSettings();
       const offlineFileEntries = Array.isArray((settings['offline'] as Record<string, unknown> | undefined)?.['paths'])
@@ -7037,6 +7041,7 @@ export class MapWindow implements OnInit, OnDestroy {
     if (this.desktop) {
       void this.desktop.OfflineMap.getPocketNavigationPoiIcons()
         .then(icons => {
+          this.pocketNavigationPoiPreviewIcons.set(icons);
           if (this.offlineRenderer === renderer) return renderer.setPocketNavigationPoiIcons(icons);
           return undefined;
         })
@@ -8556,6 +8561,7 @@ export class MapWindow implements OnInit, OnDestroy {
       const renderer = this.offlineRenderer;
       if (renderer) this.applyGeoNamesPoiSettings(renderer);
       const icons = await desktop.OfflineMap.getPocketNavigationPoiIcons();
+      this.pocketNavigationPoiPreviewIcons.set(icons);
       this.offlineRenderer?.setPocketNavigationPoiIcons(icons);
       this.resourcePackageScanStatus.set('Importable POIs removed. Open the resource package to import them again. Custom POIs were kept.');
     } catch (error) {
