@@ -76,6 +76,8 @@ const api: Desktop = {
   },
 
   FileSystem: {
+    hasDirectoryEntries: (path: string) => ipcRenderer.invoke('FileSystem.hasDirectoryEntries', path),
+    directoryExists: (path: string) => ipcRenderer.invoke('FileSystem.directoryExists', path),
     join: (...paths: string[]) => ipcRenderer.invoke('FileSystem.join', ...paths),
     dirname: (fileName: string) => ipcRenderer.invoke('FileSystem.dirname', fileName),
     readDir: (path: string) => ipcRenderer.invoke('FileSystem.readDir', path),
