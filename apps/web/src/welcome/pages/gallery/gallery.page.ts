@@ -321,6 +321,7 @@ export class GalleryPage {
       parent.children = visibleChildren;
       parent.hasChildren = visibleChildren.length > 0;
       parent.isOpen = true;
+      this.checkChildDirectoriesInBackground(children);
 
       const nextPath = normalizePath(currentPath) + '/' + segment;
       const nextNode = children.find(node => normalizePath(node.id) === nextPath);
@@ -438,6 +439,22 @@ export class GalleryPage {
     }
 
     this.tree()?.updateNode(node);
+    if (result.success) this.checkChildDirectoriesInBackground(node.children ?? []);
+  };
+
+  /**
+   * Resolve optimistic expand arrows after the current tree update has rendered.
+   * Each probe stops at the first relevant entry and never delays folder loading.
+   */
+  private readonly checkChildDirectoriesInBackground = (children: TreeNode<string>[]): void => {
+    for (const child of children) {
+      if (child.lastUsedShortcut === true) continue;
+      void this.galleryState.hasDirEntries(child.id).then(result => {
+        if (!result.success) return;
+        child.hasChildren = result.data;
+        this.tree()?.updateNodeHasChildren(child.id, result.data);
+      }).catch(() => undefined);
+    }
   };
 
   protected readonly refreshSelectedFolder = (path: string): void => {
