@@ -2362,6 +2362,21 @@ export class MapWindow implements OnInit, OnDestroy {
 
   @HostListener('document:keydown', ['$event'])
   onDocumentKeydown(event: KeyboardEvent): void {
+    if (event.key === 'Escape') {
+      if (this.poiIconPickerOpen()) {
+        event.preventDefault();
+        event.stopPropagation();
+        this.closeGeoNamesPoiIconPicker();
+        return;
+      }
+      if (this.pocketNavigationIconPickerOpen()) {
+        event.preventDefault();
+        event.stopPropagation();
+        this.pocketNavigationIconPickerOpen.set(false);
+        this.pocketNavigationIconPickerCategory.set(null);
+        return;
+      }
+    }
     const trackSettingsOpen = !!document.querySelector('.gpx-track-settings-dialog');
     if (trackSettingsOpen && event.key === 'Escape') {
       event.preventDefault();
@@ -7365,6 +7380,20 @@ export class MapWindow implements OnInit, OnDestroy {
   protected readonly selectGeoNamesPoiIcon = (fileName: string): void => {
     this.poiIconPickerSelected.set(fileName);
     this.poiIconPickerIconChanged.set(true);
+    const selected = this.poiIconPickerItems().find(item => item.fileName === fileName);
+    if (selected) {
+      this.poiIconPickerCurrent.set(selected);
+      this.poiIconPickerCurrentIsCustom.set(true);
+    } else if (this.desktop) {
+      const featureCode = this.poiIconPickerPoi()?.featureCode;
+      void this.desktop.OsmAndAtlas.getGeoNamesPoiIconData([fileName]).then(async data => {
+        if (this.poiIconPickerPoi()?.featureCode === featureCode && this.poiIconPickerSelected() === fileName && data[fileName]) {
+          const dataUrl = await this.tintPoiPngDataUrl(data[fileName], this.poiIconPickerCurrentIconColor());
+          this.poiIconPickerCurrent.set({ fileName, dataUrl });
+          this.poiIconPickerCurrentIsCustom.set(true);
+        }
+      }).catch(error => console.warn('[GeoNames] Could not load selected POI icon preview:', error));
+    }
   };
 
   protected readonly changeGeoNamesPoiIconColor = (color: string): void => {
@@ -7377,6 +7406,26 @@ export class MapWindow implements OnInit, OnDestroy {
     });
     void Promise.all(this.poiIconPickerItems().map(async item => ({ ...item, dataUrl: await this.tintPoiPngDataUrl(item.dataUrl, color) })))
       .then(items => this.poiIconPickerItems.set(items));
+  };
+
+  protected readonly resetGeoNamesPoiIconTint = async (): Promise<void> => {
+    this.poiIconPickerIconColor.set('#f28c28');
+    this.poiIconPickerCurrentIconColor.set('');
+    this.poiIconPickerIconColorChanged.set(true);
+    if (!this.desktop) return;
+    const fileNames = [...new Set([
+      ...this.poiIconPickerItems().map(item => item.fileName),
+      ...(this.poiIconPickerCurrent() ? [this.poiIconPickerCurrent()!.fileName] : [])
+    ])];
+    if (!fileNames.length) return;
+    try {
+      const data = await this.desktop.OsmAndAtlas.getGeoNamesPoiIconData(fileNames);
+      this.poiIconPickerItems.update(items => items.map(item => ({ ...item, dataUrl: data[item.fileName] ?? item.dataUrl })));
+      const current = this.poiIconPickerCurrent();
+      if (current && data[current.fileName]) this.poiIconPickerCurrent.set({ ...current, dataUrl: data[current.fileName] });
+    } catch (error) {
+      console.warn('[GeoNames] Could not restore original POI icon colors:', error);
+    }
   };
 
   protected readonly changeGeoNamesPoiColor = (color: string): void => {
