@@ -391,6 +391,9 @@ export class OfflineMapManager {
     else if(!settled)finish(new Error('POI removal worker exited without a result.'));
    });
   });
+  // Drop category-to-BMP overrides as well: the imported category records and
+  // their source paths have just been removed from the POI database.
+  await updateAppSettingsSection('mapWindow', { pocketNavigationPoiCategoryIcons: {} });
  };
  @IpcHandler({name:'OfflineMap.setGeoNamesPoiSourceEnabled'})
  readonly setGeoNamesPoiSourceEnabled=async(_event:IpcMainInvokeEvent,sourceId:string,enabled:boolean):Promise<void>=>{
