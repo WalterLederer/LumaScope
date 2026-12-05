@@ -7209,8 +7209,8 @@ export class MapWindow implements OnInit, OnDestroy {
           }
           this.geoNamesPoiCustomIcons = Object.fromEntries(Object.entries(styles).flatMap(([code, value]) => {
             const style = value && typeof value === 'object' ? value as Record<string, unknown> : {};
-            return /^[A-Z0-9]{2,8}$/.test(code) && typeof style['icon'] === 'string' && /^[a-z0-9_.-]+\.svg$/i.test(style['icon'])
-              ? [[code, style['icon'] as string]] : [];
+            return /^[A-Z0-9]{2,8}$/.test(code) && typeof style['icon'] === 'string' && /^[a-z0-9_.-]+\.(?:svg|png)$/i.test(style['icon'])
+              ? [[code, (style['icon'] as string).replace(/\.svg$/i, '.png')]] : [];
           }));
           this.geoNamesPoiFeatureColors = Object.fromEntries(Object.entries(styles).flatMap(([code, value]) => {
             const style = value && typeof value === 'object' ? value as Record<string, unknown> : {};
