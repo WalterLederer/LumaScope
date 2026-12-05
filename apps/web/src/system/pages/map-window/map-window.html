@@ -733,7 +733,11 @@
             @for (poi of excludedPois(); track poi.key || (poi.sourceId + ':' + poi.id + ':' + poi.name)) {
               <div class="custom-poi-row" role="row">
                 <span class="custom-poi-index lumascope-table-row-number"></span>
-                <span class="custom-poi-preview"></span>
+                <span class="custom-poi-preview" [attr.aria-label]="'Map symbol preview for ' + poi.name" title="Map symbol preview">
+                  <span class="custom-poi-preview-circle">
+                    @if (poi.sourceId === 'pocketnavigation' && pocketNavigationPoiPreviewIcons()[poi.categoryId || '']; as icon) { <img [src]="icon.dataUrl" [alt]="icon.fileName" /> }
+                  </span>
+                </span>
                 <span class="custom-poi-name"><strong>{{ poi.name }}</strong></span>
                 <span class="custom-poi-feature-code"><strong>{{ poi.sourceId === 'geonames' ? 'GeoNames' : 'Pocketnavigation' }}</strong><small>{{ poi.categoryId || ('ID ' + poi.id) }}</small></span>
                 <span class="custom-poi-coordinates">{{ poi.latitude || poi.longitude ? formatGpsCoordinates(poi.latitude, poi.longitude) : 'Coordinates unavailable (legacy entry)' }}</span>
