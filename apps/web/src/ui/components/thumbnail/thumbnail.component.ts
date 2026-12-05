@@ -383,11 +383,23 @@ export class ThumbnailComponent implements OnDestroy {
           try {
           statusUrl = new URL(imageUrl);
           statusUrl.searchParams.set('status', '1');
-          preflightTimer = setTimeout(() => controller.abort(), 8000);
-          const response = await fetch(statusUrl.toString(), { cache: 'no-store', signal: controller.signal });
-          if (!response.ok) throw new Error(`Cache check failed: HTTP ${response.status} ${response.statusText}`.trim());
-          const status = await response.json() as { cached?: boolean; failed?: boolean };
-          if (status.failed) {
+          const statusResult = await Promise.race([
+            fetch(statusUrl.toString(), { cache: 'no-store', signal: controller.signal })
+              .then(async response => {
+                if (!response.ok) throw new Error(`Cache check failed: HTTP ${response.status} ${response.statusText}`.trim());
+                return await response.json() as { cached?: boolean; failed?: boolean };
+              }),
+            new Promise<null>(resolve => {
+              preflightTimer = setTimeout(() => {
+                controller.abort();
+                resolve(null);
+              }, 8000);
+            })
+          ]);
+          if (statusResult === null) {
+            throw new Error('Cache status check timed out after 8 seconds.');
+          }
+          if (statusResult.failed) {
             this.hasError.set(true);
             this.thumbnailError.set('Thumbnail decoding previously failed for this unchanged file. Use Re-Cache file to retry.');
             this.isCaching.set(false);
@@ -395,7 +407,7 @@ export class ThumbnailComponent implements OnDestroy {
             this.isCacheStatusReady.set(true);
             return;
           }
-          cached = status.cached === true;
+          cached = statusResult.cached === true;
         } catch (error) {
           // The cache-status preflight is only an optimization. A failed status
           // request must not be shown as an image error while the actual image
