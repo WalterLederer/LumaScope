@@ -1642,7 +1642,7 @@
                     @let hillshadeDuplicateSet = hillshadeDuplicateIds();
                     @for (map of sortedOffline().filter(map => map.type === 'obf' || map.type === 'garmin-img'); track map.id) {
                       @let inUse = isOfflineMapInUse(map);
-                      <tr [class.selected]="selectedOfflineRowKey() === map.filePath" (click)="selectOfflineRow(map.filePath)" [class.mbtiles-map-disabled]="!map.enabled" [class.obf-map-row]="map.type === 'obf'" [class.mbtiles-map-row]="map.type !== 'obf' && map.type !== 'garmin-img'" [class.resource-package-entry-row]="map.type === 'garmin-img'" [class.file-path-error]="offlineFilesChecked() && (offlineMapHasMissingFile(map) || duplicateIds.has(map.id))"><td class="offline-row-actions" [hidden]="offlineActionsColumnPosition() !== 'left'">
+                      <tr [class.selected]="selectedOfflineRowKey() === map.filePath" (click)="selectOfflineRow(map.filePath)" [class.mbtiles-map-disabled]="!map.enabled" [class.obf-map-row]="map.type === 'obf'" [class.mbtiles-map-row]="map.type === 'mbtiles' || !map.type" [class.mapsforge-map-row]="map.type === 'mapsforge'" [class.resource-package-entry-row]="map.type === 'garmin-img'" [class.file-path-error]="offlineFilesChecked() && (offlineMapHasMissingFile(map) || duplicateIds.has(map.id))"><td class="offline-row-actions" [hidden]="offlineActionsColumnPosition() !== 'left'">
                           @if (selectedOfflineRowKey() === map.filePath) { <button type="button" class="file-row-menu-trigger offline-row-menu-trigger" (click)="toggleOfflineRowActionMenu(map.filePath, $event); $event.stopPropagation()" [attr.aria-expanded]="offlineRowActionMenuOpen() === map.filePath" [attr.aria-label]="'Actions for ' + map.filePath" title="File actions">☰</button> }
                         </td>
                         <td class="mbtiles-inuse-column"><span class="mbtiles-inuse-symbol" [class.in-use]="inUse" [attr.title]="inUse ? 'Currently used by the selected map source' : 'Not in use'">{{ inUse ? '●' : '—' }}</span></td>
@@ -1679,7 +1679,7 @@
                     }
                     @for (map of sortedOffline().filter(map => map.type === 'mapsforge'); track map.id) {
                       @let inUse = isOfflineMapInUse(map);
-                      <tr [class.mbtiles-map-disabled]="!map.enabled" [class.obf-map-row]="map.type === 'obf'" [class.mbtiles-map-row]="map.type !== 'obf'" [class.file-path-error]="offlineFilesChecked() && (offlineMapHasMissingFile(map) || duplicateIds.has(map.id))" [class.selected]="selectedOfflineRowKey() === map.filePath" (click)="selectOfflineRow(map.filePath)"><td class="offline-row-actions" [hidden]="offlineActionsColumnPosition() !== 'left'">
+                      <tr [class.mbtiles-map-disabled]="!map.enabled" [class.obf-map-row]="map.type === 'obf'" [class.mbtiles-map-row]="map.type === 'mbtiles' || !map.type" [class.mapsforge-map-row]="map.type === 'mapsforge'" [class.file-path-error]="offlineFilesChecked() && (offlineMapHasMissingFile(map) || duplicateIds.has(map.id))" [class.selected]="selectedOfflineRowKey() === map.filePath" (click)="selectOfflineRow(map.filePath)"><td class="offline-row-actions" [hidden]="offlineActionsColumnPosition() !== 'left'">
                           @if (selectedOfflineRowKey() === map.filePath) { <button type="button" class="file-row-menu-trigger offline-row-menu-trigger" (click)="toggleOfflineRowActionMenu(map.filePath, $event); $event.stopPropagation()" [attr.aria-expanded]="offlineRowActionMenuOpen() === map.filePath" [attr.aria-label]="'Actions for ' + map.filePath" title="File actions">☰</button> }
                         </td>
                         <td class="mbtiles-inuse-column"><span class="mbtiles-inuse-symbol" [class.in-use]="inUse" [attr.title]="inUse ? 'Currently used by the selected map source' : 'Not in use'">{{ inUse ? '●' : '—' }}</span></td>
@@ -1750,11 +1750,11 @@
                         </td></tr>
                     }
                     @for (entry of filteredResourcePackageEntries().filter(entry => entry.type === 'poi-source'); track entry.sourceId) {
-                      <tr class="resource-package-entry-row" [class.selected]="selectedOfflineRowKey() === 'poi-source:' + entry.sourceId" (click)="selectOfflineRow('poi-source:' + entry.sourceId)">
+                      <tr class="resource-package-entry-row resource-poi-row" [class.selected]="selectedOfflineRowKey() === 'poi-source:' + entry.sourceId" (click)="selectOfflineRow('poi-source:' + entry.sourceId)">
                         <td class="offline-row-actions" [hidden]="offlineActionsColumnPosition() !== 'left'">—</td>
                         <td class="mbtiles-inuse-column"><span class="mbtiles-inuse-symbol">—</span></td>
                         <td class="mbtiles-enabled-column"><input type="checkbox" [checked]="resourcePackageEntryActive(entry)" [attr.aria-label]="'Active POI source ' + entry.fileName" (change)="setPoiSourceEnabled(entry.sourceId || '', $any($event.target).checked)"></td>
-                        <td class="mbtiles-type-column"><i class="offline-map-format-tag resource-package-format-tag">POI source</i></td>
+                        <td class="mbtiles-type-column"><i class="offline-map-format-tag poi-source-format-tag">POI source</i></td>
                         <td class="mbtiles-map-file" [title]="entry.fileName"><strong>{{ entry.fileName }}</strong><span>{{ entry.poiCount?.toLocaleString() }} places</span>@if (entry.sourceId === 'geonames') { <span>GeoNames · CC BY 4.0</span> }</td>
                         <td class="offline-map-path-cell" [title]="entry.sourcePath">{{ entry.sourcePath }}</td>
                         <td class="mbtiles-map-number">{{ formatOfflineMapSize(entry.fileSize) }}</td>
