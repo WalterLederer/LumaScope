@@ -279,6 +279,13 @@ export class GalleryState {
     if (path) this.navigateTo(path).subscribe();
   };
 
+  /** Update Last used only when a photo is explicitly selected in the gallery list. */
+  readonly rememberSelectedPhotoFolder = (photoPath: string): void => {
+    const separator = Math.max(photoPath.lastIndexOf('/'), photoPath.lastIndexOf('\\'));
+    if (separator <= 0) return;
+    this.rememberLastUsedFavoriteFolder(photoPath.slice(0, separator));
+  };
+
   /** Remember the most recently visited descendant independently for each favorite root. */
   private readonly rememberLastUsedFavoriteFolder = (path: string): void => {
     this.configuration.config().pipe(take(1)).subscribe(config => {
@@ -336,7 +343,6 @@ export class GalleryState {
     if (this.deferredGalleryCountTimer !== null) clearTimeout(this.deferredGalleryCountTimer);
     this.deferredGalleryCountTimer = null;
     this.selectedLocation$.next(path);
-    this.rememberLastUsedFavoriteFolder(path);
     this.galleryLoading$.next(true);
     this.galleryRefreshing$.next(false);
     this.galleryLoadedCount = 0;
