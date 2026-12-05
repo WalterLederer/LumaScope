@@ -168,6 +168,16 @@ export class GalleryState {
   readonly includeFilesRecursive = () => this.includeFilesRecursive$.asObservable();
   readonly includeFilesRecursiveValue = (): boolean => this.includeFilesRecursive$.value;
 
+  readonly getFilesystemFilesSnapshot = (directory: string): Array<{ path: string; size: number; modifiedAt: number }> | null => {
+    if (this.dataSource$.value !== 'filesystem'
+      || this.selectedLocation$.value?.toLocaleLowerCase() !== directory.toLocaleLowerCase()) return null;
+    return this.filesystemFiles.map(file => ({
+      path: file.path,
+      size: file.size,
+      modifiedAt: file.modifiedAt
+    }));
+  };
+
   readonly getGalleryFileByPath = async (sourcePath: string): Promise<FileInfo | null> => {
     if (this.dataSource$.value === 'filesystem') {
       return this.filesystemFiles.find(file => file.path.toLocaleLowerCase() === sourcePath.toLocaleLowerCase()) ?? null;
