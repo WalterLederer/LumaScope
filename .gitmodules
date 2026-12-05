@@ -1,3 +1,7 @@
 [submodule "vendor/gpxsee"]
 	path = vendor/gpxsee
 	url = https://github.com/WalterLederer/GPXSee.git
+
+[submodule "vendor/valhalla"]
+	path = vendor/valhalla
+	url = https://github.com/WalterLederer/valhalla.git
