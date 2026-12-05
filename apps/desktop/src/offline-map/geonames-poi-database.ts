@@ -61,6 +61,8 @@ const ensureEmptyPoiDatabase = (databasePath: string): void => {
         elevation INTEGER NOT NULL DEFAULT 0,
         timezone TEXT NOT NULL,
         modification_date TEXT NOT NULL,
+        category_id TEXT,
+        category_name TEXT,
         UNIQUE (source_id, geonameid)
       );
       CREATE INDEX pois_source_idx ON pois(source_id);
@@ -219,9 +221,9 @@ export const prepareGeoNamesPoiDatabase = async (
 
     const insertSource = db.prepare('INSERT INTO poi_sources (source_id, source_name, enabled) VALUES (?, ?, ?)');
     for (const source of previousSources) insertSource.run(...source);
-    const insertCustom = db.prepare('INSERT INTO pois (source_id, geonameid, name, ascii_name, latitude, longitude, feature_code, feature_class, country_code, admin1_code, admin2_code, population, elevation, timezone, modification_date) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)');
+    const insertCustom = db.prepare('INSERT INTO pois (source_id, geonameid, name, ascii_name, latitude, longitude, feature_code, feature_class, country_code, admin1_code, admin2_code, population, elevation, timezone, modification_date, category_id, category_name) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)');
     for (const poi of previousCustomPois) {
-      const inserted = insertCustom.run('custom', poi.id, poi.name, poi.asciiName, poi.latitude, poi.longitude, poi.featureCode, poi.featureClass, '', '', '', 0, 0, '', '');
+      const inserted = insertCustom.run('custom', poi.id, poi.name, poi.asciiName, poi.latitude, poi.longitude, poi.featureCode, poi.featureClass, '', '', '', 0, 0, '', '', poi.categoryId ?? null, poi.categoryName ?? null);
       insertSpatial.run(Number(inserted.lastInsertRowid), poi.longitude, poi.longitude, poi.latitude, poi.latitude);
     }
     preservePocketNavigationData(databasePath, db);
@@ -418,10 +420,12 @@ const readCustomPoisForImport = (databasePath: string): GeoNamesPoi[] => {
     if (!hasCustomSource) return [];
     const columns = new Set(db.prepare('PRAGMA table_info(pois)').all().map(row => String(row['name'] ?? '')));
     const featureClassExpression = columns.has('feature_class') ? 'feature_class' : "'S'";
+    const categoryIdExpression = columns.has('category_id') ? 'category_id' : 'NULL';
+    const categoryNameExpression = columns.has('category_name') ? 'category_name' : 'NULL';
     return db.prepare(`
       SELECT geonameid AS id, name, ascii_name AS asciiName, latitude, longitude,
              feature_code AS featureCode, ${featureClassExpression} AS featureClass,
-             category_id AS categoryId, category_name AS categoryName
+             ${categoryIdExpression} AS categoryId, ${categoryNameExpression} AS categoryName
       FROM pois WHERE source_id = 'custom' ORDER BY poi_id
     `).all().map(row => ({
       sourceId: 'custom', id: Number(row['id']), name: String(row['name'] ?? ''),
