@@ -1,5 +1,6 @@
 import { DOCUMENT } from '@angular/common';
 import { createGpxTrackRenderStyle } from './gpx-track-render-style';
+import { createPoiFallbackCircleDataUrl } from './poi-icon-renderer';
 import { findTimestampPrefixedGpxPath, readGpxFileMetadata, serializeGpxTracks, type GpxTrackFile } from './gpx-track-manager';
 import { calculateGpsDistanceMeters, formatCoordinateDms, formatManualGpsPosition, ReverseGeocodingManager, type ReverseGeocodingDisplay } from './gps-location-manager';
 import { PhotoDatabaseManager } from './photo-database-manager';
@@ -169,6 +170,7 @@ export class MapWindow implements OnInit, OnDestroy {
   protected readonly poiIconPickerColorChanged = signal(false);
   protected readonly poiIconPickerTotal = signal(0);
   protected readonly poiIconPickerLoading = signal(false);
+  protected readonly poiIconPickerFallbackPreview = (): string => createPoiFallbackCircleDataUrl(this.poiIconPickerColor());
   private readonly onExcludeImportedPoi = (event: Event): void => {
     const detail = (event as CustomEvent<{ sourceId?: string; id?: number; categoryId?: string; name?: string; latitude?: number; longitude?: number }>).detail;
     if (!detail || !this.desktop || !['geonames', 'pocketnavigation'].includes(detail.sourceId ?? '')
