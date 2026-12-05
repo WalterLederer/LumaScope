@@ -1991,7 +1991,7 @@
         <div class="overlay-resize-handle resize-nw" (pointerdown)="startOverlayResize($event, 'nw')"></div>
       }
       @if (customPoiDialogOpen()) {
-        <div class="geonames-poi-icon-dialog-backdrop" (click)="if ($event.target === $event.currentTarget) customPoiDialogOpen.set(false)">
+        <div class="geonames-poi-icon-dialog-backdrop" (pointerdown)="onPoiDialogBackdropPointerDown($event)" (click)="closePoiDialogFromBackdrop($event, 'custom')">
           <section class="geonames-poi-icon-dialog custom-poi-create-dialog" role="dialog" aria-modal="true" aria-labelledby="custom-poi-dialog-title" (click)="$event.stopPropagation()">
             <header class="geonames-poi-icon-dialog-header">
               <div>
@@ -2041,7 +2041,7 @@
         </div>
       }
       @if (poiIconPickerOpen()) {
-        <div class="geonames-poi-icon-dialog-backdrop" (click)="if ($event.target === $event.currentTarget) closeGeoNamesPoiIconPicker()">
+        <div class="geonames-poi-icon-dialog-backdrop" (pointerdown)="onPoiDialogBackdropPointerDown($event)" (click)="closePoiDialogFromBackdrop($event, 'geonames')">
           <section class="geonames-poi-icon-dialog poi-icon-picker-dialog" role="dialog" aria-modal="true" aria-labelledby="geonames-poi-icon-dialog-title" (click)="$event.stopPropagation()">
             <header class="geonames-poi-icon-dialog-header">
               <div>
@@ -2118,7 +2118,7 @@
         </div>
       }
       @if (pocketNavigationIconPickerOpen()) {
-        <div class="geonames-poi-icon-dialog-backdrop" (click)="if ($event.target === $event.currentTarget) pocketNavigationIconPickerOpen.set(false)">
+        <div class="geonames-poi-icon-dialog-backdrop" (pointerdown)="onPoiDialogBackdropPointerDown($event)" (click)="closePoiDialogFromBackdrop($event, 'pocketnavigation')">
           <section class="geonames-poi-icon-dialog poi-icon-picker-dialog" role="dialog" aria-modal="true" aria-labelledby="pocketnavigation-poi-icon-dialog-title" (click)="$event.stopPropagation()">
             <header class="geonames-poi-icon-dialog-header">
               <div>
