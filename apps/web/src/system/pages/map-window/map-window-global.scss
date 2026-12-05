@@ -153,6 +153,8 @@ app-map-window {
     .render-progress-always.is-inactive{opacity:.42;filter:grayscale(1)}
     .hillshade-active-progress{display:inline-block;width:112px;height:10px;margin-left:7px;vertical-align:middle;accent-color:#65a9ff}
     .view-rerender-section{display:flex;flex-direction:column;gap:7px;width:100%;min-width:0;padding:6px 10px;margin:0 0 6px;border:1px solid color-mix(in srgb,var(--color-content-default-low,#666) 72%,#dc4141 28%);border-radius:6px;background:color-mix(in srgb,var(--color-surface-default-low,#fff) 86%,#dc4141 14%);color:var(--color-content-default-highest,#202020);transition:background-color 140ms ease,border-color 140ms ease}
+    /* The Render tab has no outer disclosure card; keep its content full-width. */
+    .render-tab-content .render-tab-section{padding:0;margin:0 0 6px;border:0;border-radius:0;background:transparent}
     .view-rerender-section.is-rendering{background:rgba(220,165,35,.14);border-color:rgba(220,165,35,.48)}
     .view-rerender-section.is-render-complete{background:rgba(45,150,75,.10);border-color:rgba(65,165,95,.32)}
     .view-rerender-section.has-render-errors{background:rgba(180,55,55,.14);border-color:rgba(205,75,75,.42)}
