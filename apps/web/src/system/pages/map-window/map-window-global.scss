@@ -2227,9 +2227,9 @@ app-map-window .location-reverse-geocoding .fix-location-position-table tr.fix-l
 }
 .map-window .routing-point-endpoint-column,
 .map-window .routing-header-endpoint {
-  flex: 0 0 36px;
-  width: 36px;
-  min-width: 36px;
+  flex: 0 0 48px;
+  width: 48px;
+  min-width: 48px;
 }
 .map-window .routing-header-location,
 .map-window .routing-point-location {
@@ -2396,7 +2396,7 @@ app-map-window .location-reverse-geocoding .fix-location-position-table tr.fix-l
 .map-window .routing-points-column-header,
 .map-window .routing-point-row {
   display: grid !important;
-  grid-template-columns: 44px 54px 36px minmax(180px, 1fr) 60px;
+  grid-template-columns: 44px 54px 48px minmax(180px, 1fr) 60px;
   align-items: stretch;
   column-gap: 0 !important;
   gap: 0 !important;
