@@ -1739,11 +1739,13 @@ export class MapWindow implements OnInit, OnDestroy {
   protected readonly customPoiActionMenuOpen = signal<number | null>(null);
   protected readonly customPoiActionMenuPosition = signal({ top: 8, left: 8 });
   protected readonly customPoiDialogOpen = signal(false);
+  protected readonly customPoiEditingId = signal<number | null>(null);
   protected readonly customPoiDialogLatitude = signal(0);
   protected readonly customPoiDialogLongitude = signal(0);
   protected readonly customPoiName = signal('');
   protected readonly customPoiNameEdited = signal(false);
   protected readonly customPoiNameLookupLoading = signal(false);
+  protected readonly customPoiCoordinatesValid = (): boolean => Number.isFinite(this.customPoiDialogLatitude()) && this.customPoiDialogLatitude() >= -90 && this.customPoiDialogLatitude() <= 90 && Number.isFinite(this.customPoiDialogLongitude()) && this.customPoiDialogLongitude() >= -180 && this.customPoiDialogLongitude() <= 180;
   protected readonly customPoiSourceType = signal<'geonames' | 'pocketnavigation'>('geonames');
   protected readonly customPoiCategoryId = signal('');
   protected readonly pocketNavigationCategories = signal<Array<{ categoryId: string; categoryName: string; poiCount: number }>>([]);
@@ -1895,7 +1897,7 @@ export class MapWindow implements OnInit, OnDestroy {
     this.customPoiActionMenuOpen.set(id);
     this.customPoiActionMenuPosition.set(this.getRowActionMenuPosition(event, 190, 108));
   };
-  protected readonly runCustomPoiAction = async (id: number, action: 'center' | 'settings' | 'remove'): Promise<void> => {
+  protected readonly runCustomPoiAction = async (id: number, action: 'center' | 'settings' | 'icon' | 'remove'): Promise<void> => {
     this.customPoiActionMenuOpen.set(null);
     const poi = this.customMapPois().find(item => item.id === id);
     if (!poi) return;
@@ -1904,6 +1906,10 @@ export class MapWindow implements OnInit, OnDestroy {
       return;
     }
     if (action === 'settings') {
+      this.openCustomPoiDialog(poi.latitude, poi.longitude, poi);
+      return;
+    }
+    if (action === 'icon') {
       if (poi.categoryId) {
         void this.openPocketNavigationPoiIconPicker(poi.categoryId, poi.categoryName ?? poi.categoryId);
       } else {
@@ -1923,27 +1929,31 @@ export class MapWindow implements OnInit, OnDestroy {
       console.error('[POI] Could not remove custom POI:', error);
     }
   };
-  protected readonly openCustomPoiDialog = (latitude: number, longitude: number): void => {
+  protected readonly openCustomPoiDialog = (latitude: number, longitude: number, editingPoi?: CustomMapPoi): void => {
+    this.customPoiEditingId.set(editingPoi?.id ?? null);
     this.customPoiDialogLatitude.set(latitude);
     this.customPoiDialogLongitude.set(longitude);
-    this.customPoiName.set('');
-    this.customPoiNameEdited.set(false);
-    this.customPoiNameLookupLoading.set(true);
+    this.customPoiName.set(editingPoi?.name ?? '');
+    this.customPoiNameEdited.set(!!editingPoi);
+    this.customPoiNameLookupLoading.set(false);
     this.customPoiFeatureCode.set('');
-    this.customPoiSourceType.set('geonames');
-    this.customPoiCategoryId.set('');
+    this.customPoiSourceType.set(editingPoi?.categoryId ? 'pocketnavigation' : 'geonames');
+    this.customPoiCategoryId.set(editingPoi?.categoryId ?? '');
     this.customPoiFeatureCodesError.set('');
     this.customPoiDialogOpen.set(true);
-    void this.reverseGeocodingManager.lookupBothReverseGeocoders(
-      latitude, longitude, false, navigator.language || 'en'
-    ).then(result => {
-      if (!this.customPoiDialogOpen() || this.customPoiNameEdited()
-        || this.customPoiDialogLatitude() !== latitude || this.customPoiDialogLongitude() !== longitude) return;
-      const suggestion = this.reverseGeocodeSourceText(result.text, 'Offline');
-      this.customPoiName.set(suggestion && suggestion !== 'No result' && suggestion !== 'No address details available' ? suggestion : '');
-    }).catch(error => {
-      console.warn('[POI] Offline reverse geocoding failed:', error);
-    }).finally(() => this.customPoiNameLookupLoading.set(false));
+    if (!editingPoi) {
+      this.customPoiNameLookupLoading.set(true);
+      void this.reverseGeocodingManager.lookupBothReverseGeocoders(
+        latitude, longitude, false, navigator.language || 'en'
+      ).then(result => {
+        if (!this.customPoiDialogOpen() || this.customPoiNameEdited()
+          || this.customPoiDialogLatitude() !== latitude || this.customPoiDialogLongitude() !== longitude) return;
+        const suggestion = this.reverseGeocodeSourceText(result.text, 'Offline');
+        this.customPoiName.set(suggestion && suggestion !== 'No result' && suggestion !== 'No address details available' ? suggestion : '');
+      }).catch(error => {
+        console.warn('[POI] Offline reverse geocoding failed:', error);
+      }).finally(() => this.customPoiNameLookupLoading.set(false));
+    }
     if (this.desktop && !this.pocketNavigationCategories().length && !this.pocketNavigationCategoriesLoading()) {
       this.pocketNavigationCategoriesLoading.set(true);
       void this.desktop.OfflineMap.getPocketNavigationCategories()
@@ -1975,6 +1985,24 @@ export class MapWindow implements OnInit, OnDestroy {
     if (!name || !Number.isFinite(latitude) || !Number.isFinite(longitude) || !this.desktop
       || (sourceType === 'geonames' && !selected) || (sourceType === 'pocketnavigation' && !category)) return;
     try {
+      if (this.customPoiEditingId() !== null) {
+        const saved = await this.desktop.OfflineMap.updateCustomGeoNamesPoi({
+          id: this.customPoiEditingId()!, name, latitude, longitude
+        });
+        const previous = this.customMapPois().find(item => item.id === saved.id);
+        const updated: CustomMapPoi = {
+          id: saved.id, name: saved.name, featureClass: saved.featureClass, featureCode: saved.featureCode,
+          featureName: previous?.featureName ?? saved.categoryName ?? saved.featureCode,
+          latitude: saved.latitude, longitude: saved.longitude,
+          categoryId: saved.categoryId, categoryName: saved.categoryName
+        };
+        this.customMapPois.update(items => items.map(item => item.id === updated.id ? updated : item));
+        this.selectedCustomPoiId.set(updated.id);
+        this.updateCustomPoiMap();
+        this.customPoiDialogOpen.set(false);
+        this.customPoiEditingId.set(null);
+        return;
+      }
       const saved = await this.desktop.OfflineMap.addCustomGeoNamesPoi({
         name, latitude, longitude,
         featureClass: sourceType === 'pocketnavigation' ? 'P' : selected!.featureClass,
@@ -1992,6 +2020,7 @@ export class MapWindow implements OnInit, OnDestroy {
       this.selectedCustomPoiId.set(poi.id);
       this.updateCustomPoiMap();
       this.customPoiDialogOpen.set(false);
+      this.customPoiEditingId.set(null);
       this.selectSettingsTab('poi');
     } catch (error) {
       this.customPoiFeatureCodesError.set(error instanceof Error ? error.message : String(error));
