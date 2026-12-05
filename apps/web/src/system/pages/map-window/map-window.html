@@ -702,12 +702,12 @@
           <div class="custom-poi-row" role="row" [class.selected]="selectedCustomPoiId() === poi.id" [class.actions-left]="customPoiActionsColumnPosition() === 'left'" (click)="selectCustomPoi(poi.id)">
             <span class="custom-poi-index lumascope-table-row-number" [hidden]="customPoiActionsColumnPosition() === 'left'">{{ i + 1 }}</span>
             <span class="custom-poi-preview" [attr.aria-label]="'Map symbol preview for ' + poi.name" title="Map symbol preview">
-              <span class="custom-poi-preview-circle" [style.background-color]="customPoiPreviewColor(poi.featureCode)">
-                @if (customPoiPreviewIcon(poi.featureCode); as iconUrl) { <img [src]="iconUrl" alt="" /> }
+              <span class="custom-poi-preview-circle" [style.background-color]="customPoiPreviewColorForPoi(poi)">
+                @if (customPoiPreviewIconForPoi(poi); as iconUrl) { <img [src]="iconUrl" alt="" /> }
               </span>
             </span>
             <span class="custom-poi-name"><strong>{{ poi.name }}</strong></span>
-            <span class="custom-poi-feature-code"><strong>{{ poi.featureName }}</strong><small>{{ poi.featureClass }}.{{ poi.featureCode }}</small></span>
+            <span class="custom-poi-feature-code"><strong>{{ poi.categoryName || poi.featureName }}</strong><small>{{ poi.categoryId || (poi.featureClass + '.' + poi.featureCode) }}</small></span>
             <span class="custom-poi-coordinates">{{ formatGpsCoordinates(poi.latitude, poi.longitude) }}</span>
             <span class="custom-poi-row-actions">
               @if (customPoiActionsColumnPosition() === 'left') { <span class="custom-poi-index lumascope-table-row-number">{{ i + 1 }}</span> }
@@ -2004,20 +2004,37 @@
               <label for="custom-poi-name">Name</label>
               <input id="custom-poi-name" type="text" [value]="customPoiName()" (input)="customPoiName.set($any($event.target).value); customPoiNameEdited.set(true)" maxlength="160" required autofocus placeholder="Offline location name (editable)">
               @if (customPoiNameLookupLoading()) { <span class="offline-map-status" role="status">Looking up an offline place name…</span> }
-              <label for="custom-poi-feature-code">GeoNames feature code</label>
-              <select id="custom-poi-feature-code" [value]="customPoiFeatureCode()" (change)="customPoiFeatureCode.set($any($event.target).value)" required [disabled]="customPoiFeatureCodesLoading() || customPoiFeatureCodes().length === 0">
-                <option value="">Select a feature code…</option>
-                @for (code of customPoiFeatureCodes(); track code.fullCode) {
-                  <option [value]="code.fullCode">{{ code.featureName }} · {{ code.fullCode }}</option>
-                }
+              <label for="custom-poi-source">POI source</label>
+              <select id="custom-poi-source" [value]="customPoiSourceType()" (change)="customPoiSourceType.set($any($event.target).value); customPoiFeatureCodesError.set('')">
+                <option value="geonames">GeoNames</option>
+                <option value="pocketnavigation">Pocketnavigation</option>
               </select>
-              @if (customPoiFeatureCodesLoading()) { <span class="offline-map-status">Loading GeoNames feature codes…</span> }
+              @if (customPoiSourceType() === 'geonames') {
+                <label for="custom-poi-feature-code">GeoNames feature code</label>
+                <select id="custom-poi-feature-code" [value]="customPoiFeatureCode()" (change)="customPoiFeatureCode.set($any($event.target).value)" required [disabled]="customPoiFeatureCodesLoading() || customPoiFeatureCodes().length === 0">
+                  <option value="">Select a feature code…</option>
+                  @for (code of customPoiFeatureCodes(); track code.fullCode) {
+                    <option [value]="code.fullCode">{{ code.featureName }} · {{ code.fullCode }}</option>
+                  }
+                </select>
+                @if (customPoiFeatureCodesLoading()) { <span class="offline-map-status">Loading GeoNames feature codes…</span> }
+              } @else {
+                <label for="custom-poi-category">Pocketnavigation category</label>
+                <select id="custom-poi-category" [value]="customPoiCategoryId()" (change)="customPoiCategoryId.set($any($event.target).value)" required [disabled]="pocketNavigationCategoriesLoading() || pocketNavigationCategories().length === 0">
+                  <option value="">Select a category…</option>
+                  @for (category of pocketNavigationCategories(); track category.categoryId) {
+                    <option [value]="category.categoryId">{{ category.categoryName }} · {{ category.poiCount.toLocaleString() }}</option>
+                  }
+                </select>
+                @if (pocketNavigationCategoriesLoading()) { <span class="offline-map-status">Loading Pocketnavigation categories…</span> }
+                @if (!pocketNavigationCategoriesLoading() && pocketNavigationCategories().length === 0) { <span class="offline-map-status">No Pocketnavigation categories available. Import Pocketnavigation POIs first.</span> }
+              }
               @if (customPoiFeatureCodesError()) { <span class="offline-map-import-error" role="alert">{{ customPoiFeatureCodesError() }}</span> }
               <div class="custom-poi-create-coordinates">Latitude {{ customPoiDialogLatitude().toFixed(6) }} · Longitude {{ customPoiDialogLongitude().toFixed(6) }}</div>
               <footer class="geonames-poi-icon-dialog-footer">
                 <span class="geonames-poi-icon-dialog-spacer"></span>
                 <button type="button" (click)="customPoiDialogOpen.set(false)">Cancel</button>
-                <button type="submit" class="primary" [disabled]="!customPoiName().trim() || !customPoiFeatureCode() || customPoiFeatureCodesLoading()">Add POI</button>
+                <button type="submit" class="primary" [disabled]="!customPoiName().trim() || (customPoiSourceType() === 'geonames' ? (!customPoiFeatureCode() || customPoiFeatureCodesLoading()) : (!customPoiCategoryId() || pocketNavigationCategoriesLoading()))">Add POI</button>
               </footer>
             </form>
           </section>
@@ -2094,6 +2111,36 @@
               <button type="button" class="geonames-poi-icon-reset" (click)="applyGeoNamesPoiStyle(undefined, null)">Default color</button>
               <button type="button" (click)="closeGeoNamesPoiIconPicker()">Cancel</button>
               <button type="button" class="primary" (click)="applyGeoNamesPoiStyle(poiIconPickerIconChanged() ? (poiIconPickerSelected() || null) : undefined, poiIconPickerColorChanged() ? poiIconPickerColor() : undefined)" [disabled]="!poiIconPickerIconChanged() && !poiIconPickerColorChanged()">Apply</button>
+            </div>
+          </section>
+        </div>
+      }
+      @if (pocketNavigationIconPickerOpen()) {
+        <div class="geonames-poi-icon-dialog-backdrop" (click)="pocketNavigationIconPickerOpen.set(false)">
+          <section class="geonames-poi-icon-dialog" role="dialog" aria-modal="true" aria-labelledby="pocketnavigation-poi-icon-dialog-title" (click)="$event.stopPropagation()">
+            <header class="geonames-poi-icon-dialog-header">
+              <div>
+                <h2 id="pocketnavigation-poi-icon-dialog-title">Pocketnavigation POI Icon</h2>
+                <div class="geonames-poi-icon-dialog-subtitle">BMP icon for all POIs in {{ pocketNavigationIconPickerCategory()?.categoryName }}</div>
+              </div>
+              <button type="button" class="geonames-poi-icon-dialog-close" (click)="pocketNavigationIconPickerOpen.set(false)" aria-label="Close">×</button>
+            </header>
+            <div class="geonames-poi-icon-results" aria-label="Pocketnavigation BMP icon files">
+              @for (item of pocketNavigationIconPickerItems(); track item.fileName) {
+                <label class="geonames-poi-icon-item" [attr.data-file-name]="item.fileName" [class.selected]="pocketNavigationIconPickerSelected() === item.fileName">
+                  <input type="radio" name="pocketnavigation-poi-bmp-icon" [checked]="pocketNavigationIconPickerSelected() === item.fileName" (change)="pocketNavigationIconPickerSelected.set(item.fileName)" [attr.aria-label]="item.fileName">
+                  <span class="geonames-poi-icon-thumb"><img [src]="item.dataUrl" [alt]="item.fileName" loading="lazy" decoding="async"></span>
+                  <span class="geonames-poi-icon-filename" [title]="item.fileName">{{ item.fileName }}</span>
+                  @if (pocketNavigationIconPickerSelected() === item.fileName) { <span class="geonames-poi-icon-check">Selected</span> }
+                </label>
+              }
+            </div>
+            <div class="geonames-poi-icon-dialog-footer">
+              <span>{{ pocketNavigationIconPickerItems().length }} BMP files @if (pocketNavigationIconPickerLoading()) { · Loading… }</span>
+              <span class="geonames-poi-icon-dialog-spacer"></span>
+              <button type="button" class="geonames-poi-icon-reset" (click)="applyPocketNavigationPoiIcon(null)">Default icon</button>
+              <button type="button" (click)="pocketNavigationIconPickerOpen.set(false)">Cancel</button>
+              <button type="button" class="primary" (click)="applyPocketNavigationPoiIcon(pocketNavigationIconPickerSelected() || null)" [disabled]="!pocketNavigationIconPickerSelected()">Apply</button>
             </div>
           </section>
         </div>
