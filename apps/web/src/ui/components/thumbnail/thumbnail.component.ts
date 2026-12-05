@@ -321,6 +321,24 @@ export class ThumbnailComponent implements OnDestroy {
     return this.cacheEntryLabel(status.fullSize ?? null);
   });
 
+  readonly detailMissing = {
+    name: computed(() => !this.image().name.trim()),
+    date: computed(() => this.formatDetailDateTime(this.image().modifiedAt) === '—'),
+    gpsDate: computed(() => this.gpsDateLabel() === '—'),
+    dimensions: computed(() => this.imageDimensions() === '—'),
+    size: computed(() => !Number.isFinite(Number(this.image().size)) || Number(this.image().size) <= 0),
+    suffix: computed(() => this.imageSuffix() === '—'),
+    dynamicRange: computed(() => this.dynamicRange() === '—'),
+    thumbnail: computed(() => !this.isSvg() && !this.cacheStatusLoading()
+      && (this.thumbCacheLabel() === 'Missing' || this.thumbCacheLabel() === 'Invalid' || this.thumbCacheLabel() === 'Unknown')),
+    fullSize: computed(() => !this.isSvg() && !this.cacheStatusLoading()
+      && this.cacheStatus()?.fullSizeRequired === true
+      && ['Missing', 'Invalid', 'Unknown'].includes(this.fullSizeConversionLabel())),
+    gps: computed(() => this.gpsCoordinates() === '—'),
+    location: computed(() => !(this.locationDisplayName() ?? '').trim()),
+    path: computed(() => !this.detailPath().trim())
+  };
+
   readonly imageFileInfo = computed(() => {
     const dimensions = this.imageDimensions();
     return dimensions === '—'
