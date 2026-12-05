@@ -182,7 +182,7 @@ const api: Desktop = {
     selectDatabaseForDirectory: (directory: string) => ipcRenderer.invoke('CacheManager.selectDatabaseForDirectory', directory),
     getDirectoryPhotoLocations: (directory: string, recursive = false, reconcile = true) => ipcRenderer.invoke('CacheManager.getDirectoryPhotoLocations', directory, recursive, reconcile),
     getPhotoLocationsInBounds: (bounds: { west: number; south: number; east: number; north: number }, databaseKey: string) => ipcRenderer.invoke('CacheManager.getPhotoLocationsInBounds', bounds, databaseKey),
-    checkPhotoDatabaseCoverage: (directory: string, recursive = false) => ipcRenderer.invoke('CacheManager.checkPhotoDatabaseCoverage', directory, recursive),
+    checkPhotoDatabaseCoverage: (directory: string, recursive = false, sourceFiles?: Array<{ path: string; size: number; modifiedAt: number }>) => ipcRenderer.invoke('CacheManager.checkPhotoDatabaseCoverage', directory, recursive, sourceFiles),
     getPhotoDatabaseRecord: (sourceName: string) => ipcRenderer.invoke('CacheManager.getPhotoDatabaseRecord', sourceName),
     getPhotoDimensions: (sourceName: string) => ipcRenderer.invoke('CacheManager.getPhotoDimensions', sourceName),
     getMissingPhotoFileNames: (directory: string, fileNames: string[]) => ipcRenderer.invoke('CacheManager.getMissingPhotoFileNames', directory, fileNames),
