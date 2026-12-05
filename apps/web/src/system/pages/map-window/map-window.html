@@ -585,10 +585,10 @@
         <strong>Route points</strong>
       </div>
       <div class="routing-points-column-header lumascope-table-column-header">
-        <span class="routing-header-remove lumascope-table-column-header-cell"></span>
-        <span class="routing-header-active lumascope-table-column-header-cell">Use</span>
-        <span class="routing-header-endpoint lumascope-table-column-header-cell">Mark</span>
-        <strong class="routing-header-location lumascope-table-column-header-cell">Name</strong>
+        <span class="routing-header-remove lumascope-table-column-header-cell"></span><span class="grid-column-resizer" (pointerdown)="startMapGridColumnResize($event, '.routing-points-list', 'routingPointColumnWidths', 0, 32)" title="Resize column"></span>
+        <span class="routing-header-active lumascope-table-column-header-cell">Use</span><span class="grid-column-resizer" (pointerdown)="startMapGridColumnResize($event, '.routing-points-list', 'routingPointColumnWidths', 1, 38)" title="Resize column"></span>
+        <span class="routing-header-endpoint lumascope-table-column-header-cell">Mark</span><span class="grid-column-resizer" (pointerdown)="startMapGridColumnResize($event, '.routing-points-list', 'routingPointColumnWidths', 2, 28)" title="Resize column"></span>
+        <strong class="routing-header-location lumascope-table-column-header-cell">Name</strong><span class="grid-column-resizer" (pointerdown)="startMapGridColumnResize($event, '.routing-points-list', 'routingPointColumnWidths', 3, 100)" title="Resize column"></span>
         <div class="routing-header-actions" [class.actions-left]="routePointActionsColumnPosition() === 'left'">
           <span class="table-header-row-count lumascope-table-row-number" [attr.aria-label]="routeWaypoints().length + ' route points'">{{ routeWaypoints().length }}</span>
           <button type="button" class="file-row-menu-trigger lumascope-table-icon-button" (click)="toggleRoutePointHeaderActionMenu($event)"
@@ -684,10 +684,10 @@
                     aria-label="POI table options" title="POI table options">☰</button>
           }
         </span>
-          <span class="lumascope-table-column-header-cell">Preview</span>
-          <span class="lumascope-table-column-header-cell custom-poi-data-heading">Name</span>
-          <span class="lumascope-table-column-header-cell custom-poi-data-heading">GeoNames feature code</span>
-          <span class="lumascope-table-column-header-cell custom-poi-data-heading">Coordinates</span>
+          <span class="lumascope-table-column-header-cell">Preview</span><span class="grid-column-resizer" (pointerdown)="startMapGridColumnResize($event, '.custom-poi-list', 'customPoiColumnWidths', 1, 32)" title="Resize column"></span>
+          <span class="lumascope-table-column-header-cell custom-poi-data-heading">Name</span><span class="grid-column-resizer" (pointerdown)="startMapGridColumnResize($event, '.custom-poi-list', 'customPoiColumnWidths', 2, 80)" title="Resize column"></span>
+          <span class="lumascope-table-column-header-cell custom-poi-data-heading">GeoNames feature code</span><span class="grid-column-resizer" (pointerdown)="startMapGridColumnResize($event, '.custom-poi-list', 'customPoiColumnWidths', 3, 90)" title="Resize column"></span>
+          <span class="lumascope-table-column-header-cell custom-poi-data-heading">Coordinates</span><span class="grid-column-resizer" (pointerdown)="startMapGridColumnResize($event, '.custom-poi-list', 'customPoiColumnWidths', 4, 90)" title="Resize column"></span>
           <span class="lumascope-table-column-header-cell custom-poi-header-actions">
             @if (customPoiActionsColumnPosition() !== 'left') {
               <span class="table-header-row-count lumascope-table-row-number" [attr.aria-label]="customMapPois().length + ' POIs'">{{ customMapPois().length }}</span>
