@@ -126,7 +126,7 @@ const ensureSchema = (databasePath: string): void => {
     `);
     const columns = new Set(db.prepare('PRAGMA table_info(pocketnavigation_categories)').all()
       .map(row => String(row['name'] ?? '')));
-    if (!columns.has('import_version')) db.exec('ALTER TABLE pocketnavigation_categories ADD COLUMN import_version INTEGER NOT NULL DEFAULT 0');\n    if (!columns.has('import_version')) db.exec('ALTER TABLE pocketnavigation_categories ADD COLUMN import_version INTEGER NOT NULL DEFAULT 0');
+    if (!columns.has('import_version')) db.exec('ALTER TABLE pocketnavigation_categories ADD COLUMN import_version INTEGER NOT NULL DEFAULT 0');
     if (!columns.has('icon_modified')) db.exec('ALTER TABLE pocketnavigation_categories ADD COLUMN icon_modified REAL NOT NULL DEFAULT 0');
     if (!columns.has('icon_size')) db.exec('ALTER TABLE pocketnavigation_categories ADD COLUMN icon_size INTEGER NOT NULL DEFAULT 0');
   } finally {
