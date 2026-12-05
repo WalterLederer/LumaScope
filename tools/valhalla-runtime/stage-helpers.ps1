@@ -46,11 +46,11 @@ if ([string]::IsNullOrWhiteSpace($valhallaSource) -or -not (Test-Path -LiteralPa
 # The CMake build directory must have been configured from this repository's
 # exact Valhalla submodule revision.
 $repositoryRoot = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
-$forkSource = Join-Path $repositoryRoot 'vendor\\valhalla'
+$forkSource = Join-Path $repositoryRoot 'vendor\valhalla'
 if (-not (Test-Path -LiteralPath $forkSource -PathType Container)) {
     throw "Valhalla source submodule is missing: $forkSource. Run 'git submodule update --init --recursive -- vendor/valhalla'."
 }
-$expectedSource = (Resolve-Path -LiteralPath $forkSource).Path.TrimEnd('\\')
+$expectedSource = (Resolve-Path -LiteralPath $forkSource).Path.TrimEnd('\')
 $actualSource = (Resolve-Path -LiteralPath $valhallaSource).Path.TrimEnd('\\')
 if (-not [string]::Equals($actualSource, $expectedSource, [StringComparison]::OrdinalIgnoreCase)) {
     throw "Valhalla build directory '$buildRoot' is configured for '$actualSource', not the pinned LumaScope submodule '$expectedSource'. Reconfigure a build directory from vendor/valhalla before staging the helper."
