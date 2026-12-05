@@ -65,6 +65,7 @@ port.once('message', async (request: WorkerRequest) => {
   const nativeReadDirectory = loadFastReaddir();
   const pendingDirectories = [request.path];
   const files: WorkerFileInfo[] = [];
+  const supportedExtensions = new Set(request.supportedExtensions.map(value => value.toLowerCase().replace(/^\\./, '')));
   let directoriesRead = 0;
   let nativeDirectories = 0;
   let fallbackDirectories = 0;
@@ -103,23 +104,43 @@ port.once('message', async (request: WorkerRequest) => {
         const name = entry.name;
         if (usedNative) {
           const nativeEntry = entry as FastDirectoryEntry;
-          // Do not follow junctions, symbolic links or other Windows reparse points.
-          if ((nativeEntry.attributes & 0x400) !== 0) continue;
-          if (nativeEntry.isDirectory) {
+          // Match the native enumerator's Windows attributes and avoid following reparse points.
+          const attributes = Number(nativeEntry.attributes ?? 0);
+          if ((attributes & 0x400) !== 0) continue;
+          if (nativeEntry.isDirectory || (attributes & 0x10) !== 0) {
             if (request.recursive && !['.cache', '.thumbnails'].includes(name.toLowerCase())) {
               pendingDirectories.push(join(currentDirectory, name));
             }
             continue;
           }
-          if (!Number.isSafeInteger(nativeEntry.length) || nativeEntry.length < 0
-            || !Number.isFinite(nativeEntry.mtimeMs) || nativeEntry.mtimeMs < 0) continue;
-          const extension = extname(name).toLowerCase().replace('.', '');
-          if (!request.includeUnsupported && !request.supportedExtensions.includes(extension)) continue;
+          const extension = extname(name).toLowerCase().replace(/^\\./, '');
+          if (!request.includeUnsupported && !supportedExtensions.has(extension)) continue;
           const filePath = join(currentDirectory, name);
+          let size = Number(nativeEntry.length);
+          let createdAt = Number(nativeEntry.birthtimeMs);
+          let modifiedAt = Number(nativeEntry.mtimeMs);
+          // Never silently discard a file when a native metadata field is missing
+          // or represented differently by a package build. Stat only that entry
+          // as a compatibility fallback; the normal fast path remains stat-free.
+          if (!Number.isSafeInteger(size) || size < 0
+            || !Number.isFinite(createdAt) || createdAt < 0
+            || !Number.isFinite(modifiedAt) || modifiedAt < 0) {
+            const metadataStartedAt = performance.now();
+            try {
+              const stats = await stat(filePath);
+              metadataMs += performance.now() - metadataStartedAt;
+              if (!stats.isFile()) continue;
+              size = Number(stats.size);
+              createdAt = stats.birthtimeMs;
+              modifiedAt = stats.mtimeMs;
+            } catch {
+              metadataMs += performance.now() - metadataStartedAt;
+              continue;
+            }
+          }
           files.push({
             path: filePath, name, parent: currentDirectory, isDirectory: false,
-            ext: extname(name), createdAt: nativeEntry.birthtimeMs,
-            size: nativeEntry.length, modifiedAt: nativeEntry.mtimeMs
+            ext: extname(name), createdAt, size, modifiedAt
           });
           continue;
         }
@@ -133,8 +154,8 @@ port.once('message', async (request: WorkerRequest) => {
           continue;
         }
         if (!dirent.isFile()) continue;
-        const extension = extname(name).toLowerCase().replace('.', '');
-        if (!request.includeUnsupported && !request.supportedExtensions.includes(extension)) continue;
+        const extension = extname(name).toLowerCase().replace(/^\\./, '');
+        if (!request.includeUnsupported && !supportedExtensions.has(extension)) continue;
 
         const filePath = join(currentDirectory, name);
         const metadataStartedAt = performance.now();
