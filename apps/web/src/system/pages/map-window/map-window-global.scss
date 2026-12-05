@@ -2665,3 +2665,66 @@ app-map-window .location-reverse-geocoding .fix-location-position-table tr.fix-l
   flex: 0 0 auto !important;
   white-space: nowrap !important;
 }
+
+
+/* Routing table: fixed control columns stay compact; Location sizes to its
+   actual text content. Resize handles are overlays, not grid cells. */
+.map-window .routing-points-column-header,
+.map-window .routing-point-row {
+  grid-template-columns:
+    var(--routingPointColumnWidths-0, 32px)
+    var(--routingPointColumnWidths-1, 38px)
+    var(--routingPointColumnWidths-2, 32px)
+    max-content
+    60px !important;
+}
+.map-window .routing-points-column-header {
+  position: relative;
+}
+.map-window .routing-points-column-header > .grid-column-resizer {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  z-index: 2;
+  width: 5px;
+  min-height: 0;
+  padding: 0;
+  transform: translateX(-50%);
+}
+.map-window .routing-points-column-header > .grid-column-resizer:nth-of-type(2) {
+  left: var(--routingPointColumnWidths-0, 32px);
+}
+.map-window .routing-points-column-header > .grid-column-resizer:nth-of-type(4) {
+  left: calc(var(--routingPointColumnWidths-0, 32px) + var(--routingPointColumnWidths-1, 38px));
+}
+.map-window .routing-points-column-header > .grid-column-resizer:nth-of-type(6) {
+  left: calc(var(--routingPointColumnWidths-0, 32px) + var(--routingPointColumnWidths-1, 38px) + var(--routingPointColumnWidths-2, 32px));
+}
+.map-window .routing-point-row {
+  min-height: 30px !important;
+}
+.map-window .routing-points-column-header > *,
+.map-window .routing-point-row > * {
+  min-height: 30px !important;
+  padding: 2px 6px !important;
+}
+.map-window .routing-header-location,
+.map-window .routing-point-location {
+  width: max-content !important;
+  min-width: max-content !important;
+  max-width: none !important;
+}
+.map-window .routing-point-location {
+  display: inline-flex !important;
+  flex-direction: row !important;
+  align-items: center !important;
+  gap: 8px !important;
+  white-space: nowrap !important;
+  overflow: visible !important;
+}
+.map-window .routing-point-location > strong,
+.map-window .routing-point-location > small {
+  flex: 0 0 auto !important;
+  white-space: nowrap !important;
+  line-height: 1.15 !important;
+}
