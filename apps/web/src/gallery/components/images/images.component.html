@@ -175,10 +175,10 @@
           <th scope="col" [attr.title]="distinctSuffixTooltip()">
             <small class="column-count">{{ formatNumber(distinctSuffixCount()) }}</small>
           </th>
-          <th scope="col" [class.detail-missing-value]="cacheStatsLoaded() && cacheStats().hdr < cacheStats().total"><small class="column-count" [class.incomplete]="cacheStats().hdr < cacheStats().total">{{ cacheStatsLoaded() ? formatNumber(cacheStats().hdr) : '?' }}</small></th>
-          <th scope="col" [class.detail-missing-value]="cacheStatsLoaded() && cacheStats().thumbnails < cacheStats().total"><small class="column-count" [class.incomplete]="cacheStats().thumbnails < cacheStats().total">{{ cacheStatsLoaded() ? formatNumber(cacheStats().thumbnails) : '?' }}</small></th>
+          <th scope="col"><small class="column-count" [class.incomplete]="cacheStats().hdr < cacheStats().total">{{ cacheStatsLoaded() ? formatNumber(cacheStats().hdr) : '?' }}</small></th>
+          <th scope="col"><small class="column-count" [class.incomplete]="cacheStats().thumbnails < cacheStats().total">{{ cacheStatsLoaded() ? formatNumber(cacheStats().thumbnails) : '?' }}</small></th>
           <th scope="col"><small class="column-count" [class.incomplete]="!cacheStatusLoading() && cacheStats().fullSizeConversions < fullSizeConversionTotal()">{{ cacheStatsLoaded() ? formatNumber(cacheStats().fullSizeConversions) + ' / ' + formatNumber(fullSizeConversionTotal()) : '?' }}</small></th>
-          <th scope="col" [class.detail-missing-value]="cacheStatsLoaded() && cacheStats().gps < cacheStats().total"><small class="column-count" [class.incomplete]="cacheStats().gps < cacheStats().total">{{ cacheStatsLoaded() ? formatNumber(cacheStats().gps) : '?' }}</small></th>
+          <th scope="col"><small class="column-count" [class.incomplete]="cacheStats().gps < cacheStats().total">{{ cacheStatsLoaded() ? formatNumber(cacheStats().gps) : '?' }}</small></th>
           <th scope="col">
             <small class="column-count" [class.incomplete]="cacheStats().location < cacheStats().total">{{ cacheStatsLoaded() ? formatNumber(cacheStats().location) : '?' }}</small>
             @if (reverseGeocodingStatus().status === 'running' && !reverseGeocodingStatus().paused) {
