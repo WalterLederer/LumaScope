@@ -197,10 +197,10 @@ export class ImageView {
       timestamp: new Date().toISOString(),
       rendererElapsedMs: Math.round(performance.now()),
       directory,
-      recursive: this.galleryState.includeFilesRecursiveValue()
+      recursive: (this.galleryState.dataSourceValue() === 'database' && this.galleryState.includeFilesRecursiveValue())
     });
     try {
-      const recursive = this.galleryState.includeFilesRecursiveValue();
+      const recursive = (this.galleryState.dataSourceValue() === 'database' && this.galleryState.includeFilesRecursiveValue());
       const scan = await this.exif.scanMissingPhotoRecords([directory], false, recursive);
       if (!scan.success) {
         throw new Error(scan.errorMessage || 'The photo database synchronization failed.');
@@ -241,7 +241,7 @@ export class ImageView {
     const directory = this.gallerySelectedLocation() || (selectedImage ? await this.fileSystem.dirname(selectedImage.path) : '');
     if (directory) {
       try {
-        const completeness = await this.checkLocationPhotoDatabase(directory, this.galleryState.includeFilesRecursiveValue());
+        const completeness = await this.checkLocationPhotoDatabase(directory, (this.galleryState.dataSourceValue() === 'database' && this.galleryState.includeFilesRecursiveValue()));
         if (completeness.missingCount > 0) {
           ConfirmationDialogComponent.open(this.dialog, {
             title: 'Photo database incomplete',
@@ -275,7 +275,7 @@ export class ImageView {
         selectedLocation: this.gallerySelectedLocation() || null
       });
       this.selectedImage$.pipe(take(1)).subscribe(image => {
-        void api.open(coordinates?.latitude ?? null, coordinates?.longitude ?? null, coordinates?.direction ?? undefined, image?.path ?? null, this.gallerySelectedLocation() ?? null, this.galleryState.includeFilesRecursiveValue());
+        void api.open(coordinates?.latitude ?? null, coordinates?.longitude ?? null, coordinates?.direction ?? undefined, image?.path ?? null, this.gallerySelectedLocation() ?? null, (this.galleryState.dataSourceValue() === 'database' && this.galleryState.includeFilesRecursiveValue()));
       });
       this.detachedMapWindowOpen.set(true);
     } else {
@@ -3057,7 +3057,7 @@ export class ImageView {
       const coordinates = this.gpsCoordinates();
       const imagePath = this.debugSelectedImagePath === 'unknown' || this.debugSelectedImagePath === 'none' ? null : this.debugSelectedImagePath;
       if (this.detachedMapWindowOpen()) {
-        void this.desktopApi?.MapWindow.open(coordinates?.latitude ?? null, coordinates?.longitude ?? null, coordinates?.direction ?? undefined, imagePath, this.gallerySelectedLocation() ?? null, this.galleryState.includeFilesRecursiveValue(), false);
+        void this.desktopApi?.MapWindow.open(coordinates?.latitude ?? null, coordinates?.longitude ?? null, coordinates?.direction ?? undefined, imagePath, this.gallerySelectedLocation() ?? null, (this.galleryState.dataSourceValue() === 'database' && this.galleryState.includeFilesRecursiveValue()), false);
       }
     });
 
