@@ -46,6 +46,8 @@ interface CustomMapPoi {
   featureName: string;
   latitude: number;
   longitude: number;
+  categoryId?: string;
+  categoryName?: string;
 }
 type OfflineMapListFilter = 'all' | 'mbtiles' | 'obf' | 'map' | 'garminImg' | 'hillshade' | 'valhalla' | 'osmandResources' | 'mapsforgeTheme' | 'poi' | 'inUse' | 'active' | 'inactive' | 'missing' | 'updates' | 'current' | 'noMatch';
 type RouteProviderId = 'openrouteservice' | 'offline-valhalla';
@@ -222,6 +224,11 @@ export class MapWindow implements OnInit, OnDestroy {
         : null;
       this.poiIconPickerCurrent.set(currentIcon);
     });
+  };
+  private readonly onPocketNavigationPoiIconPicker = (event: Event): void => {
+    const detail = (event as CustomEvent<{ categoryId?: string; categoryName?: string; currentIconFileName?: string }>).detail;
+    if (!detail?.categoryId) return;
+    void this.openPocketNavigationPoiIconPicker(detail.categoryId, detail.categoryName ?? detail.categoryId, detail.currentIconFileName ?? '');
   };
   private mapsforgeWorkerOpened = false;
   private garminImgWorkerOpened = false;
@@ -1697,6 +1704,13 @@ export class MapWindow implements OnInit, OnDestroy {
   protected readonly customPoiImportStatus = signal('');
   protected readonly customPoiPreviewIcons = signal<Record<string, string>>({});
   protected readonly pocketNavigationPoiPreviewIcons = signal<Record<string, { fileName: string; dataUrl: string }>>({});
+  private pocketNavigationPoiIconCatalog: Record<string, { fileName: string; dataUrl: string }> = {};
+  private pocketNavigationPoiCustomIcons: Record<string, string> = {};
+  protected readonly pocketNavigationIconPickerOpen = signal(false);
+  protected readonly pocketNavigationIconPickerCategory = signal<{ categoryId: string; categoryName: string } | null>(null);
+  protected readonly pocketNavigationIconPickerItems = signal<Array<{ fileName: string; dataUrl: string }>>([]);
+  protected readonly pocketNavigationIconPickerSelected = signal('');
+  protected readonly pocketNavigationIconPickerLoading = signal(false);
   protected readonly customPoiPreviewColors = signal<Record<string, string>>({});
   protected readonly selectedCustomPoiId = signal<number | null>(null);
   protected readonly customPoiActionMenuOpen = signal<number | null>(null);
@@ -1707,6 +1721,10 @@ export class MapWindow implements OnInit, OnDestroy {
   protected readonly customPoiName = signal('');
   protected readonly customPoiNameEdited = signal(false);
   protected readonly customPoiNameLookupLoading = signal(false);
+  protected readonly customPoiSourceType = signal<'geonames' | 'pocketnavigation'>('geonames');
+  protected readonly customPoiCategoryId = signal('');
+  protected readonly pocketNavigationCategories = signal<Array<{ categoryId: string; categoryName: string; iconPath: string; poiCount: number }>>([]);
+  protected readonly pocketNavigationCategoriesLoading = signal(false);
   protected readonly customPoiFeatureCode = signal('');
   protected readonly customPoiFeatureCodes = signal<GeoNamesFeatureCode[]>([]);
   protected readonly customPoiFeatureCodesLoading = signal(false);
@@ -1863,9 +1881,13 @@ export class MapWindow implements OnInit, OnDestroy {
       return;
     }
     if (action === 'settings') {
-      window.dispatchEvent(new CustomEvent('lumascope-geonames-poi-icon-picker', {
-        detail: { featureClass: poi.featureClass, featureCode: poi.featureCode, name: poi.name }
-      }));
+      if (poi.categoryId) {
+        void this.openPocketNavigationPoiIconPicker(poi.categoryId, poi.categoryName ?? poi.categoryId);
+      } else {
+        window.dispatchEvent(new CustomEvent('lumascope-geonames-poi-icon-picker', {
+          detail: { featureClass: poi.featureClass, featureCode: poi.featureCode, name: poi.name }
+        }));
+      }
       return;
     }
     try {
@@ -1885,6 +1907,8 @@ export class MapWindow implements OnInit, OnDestroy {
     this.customPoiNameEdited.set(false);
     this.customPoiNameLookupLoading.set(true);
     this.customPoiFeatureCode.set('');
+    this.customPoiSourceType.set('geonames');
+    this.customPoiCategoryId.set('');
     this.customPoiFeatureCodesError.set('');
     this.customPoiDialogOpen.set(true);
     void this.reverseGeocodingManager.lookupBothReverseGeocoders(
@@ -1897,6 +1921,13 @@ export class MapWindow implements OnInit, OnDestroy {
     }).catch(error => {
       console.warn('[POI] Offline reverse geocoding failed:', error);
     }).finally(() => this.customPoiNameLookupLoading.set(false));
+    if (this.desktop && !this.pocketNavigationCategories().length && !this.pocketNavigationCategoriesLoading()) {
+      this.pocketNavigationCategoriesLoading.set(true);
+      void this.desktop.OfflineMap.getPocketNavigationCategories()
+        .then(categories => this.pocketNavigationCategories.set(categories))
+        .catch(error => this.customPoiFeatureCodesError.set(error instanceof Error ? error.message : String(error)))
+        .finally(() => this.pocketNavigationCategoriesLoading.set(false));
+    }
     if (!this.customPoiFeatureCodes().length && !this.customPoiFeatureCodesLoading()) {
       if (!this.desktop) {
         this.customPoiFeatureCodesError.set('The desktop database is unavailable.');
@@ -1914,16 +1945,25 @@ export class MapWindow implements OnInit, OnDestroy {
   };
   protected readonly saveCustomPoi = async (): Promise<void> => {
     const name = this.customPoiName().trim();
+    const sourceType = this.customPoiSourceType();
     const selected = this.customPoiFeatureCodes().find(code => code.fullCode === this.customPoiFeatureCode());
+    const category = this.pocketNavigationCategories().find(item => item.categoryId === this.customPoiCategoryId());
     const latitude = this.customPoiDialogLatitude(), longitude = this.customPoiDialogLongitude();
-    if (!name || !selected || !Number.isFinite(latitude) || !Number.isFinite(longitude) || !this.desktop) return;
+    if (!name || !Number.isFinite(latitude) || !Number.isFinite(longitude) || !this.desktop
+      || (sourceType === 'geonames' && !selected) || (sourceType === 'pocketnavigation' && !category)) return;
     try {
       const saved = await this.desktop.OfflineMap.addCustomGeoNamesPoi({
-        name, latitude, longitude, featureClass: selected.featureClass, featureCode: selected.featureCode
+        name, latitude, longitude,
+        featureClass: sourceType === 'pocketnavigation' ? 'P' : selected!.featureClass,
+        featureCode: sourceType === 'pocketnavigation' ? 'PN' : selected!.featureCode,
+        sourceType,
+        ...(category ? { categoryId: category.categoryId, categoryName: category.categoryName } : {})
       });
       const poi: CustomMapPoi = {
         id: saved.id, name: saved.name, featureClass: saved.featureClass, featureCode: saved.featureCode,
-        featureName: selected.featureName, latitude: saved.latitude, longitude: saved.longitude
+        featureName: category?.categoryName ?? selected?.featureName ?? saved.featureCode,
+        latitude: saved.latitude, longitude: saved.longitude,
+        categoryId: saved.categoryId, categoryName: saved.categoryName
       };
       this.customMapPois.update(items => [...items, poi]);
       this.selectedCustomPoiId.set(poi.id);
@@ -1935,7 +1975,11 @@ export class MapWindow implements OnInit, OnDestroy {
     }
   };
   protected readonly customPoiPreviewIcon = (featureCode: string): string => this.customPoiPreviewIcons()[featureCode] ?? '';
+  protected readonly customPoiPreviewIconForPoi = (poi: CustomMapPoi): string => poi.categoryId
+    ? (this.pocketNavigationPoiPreviewIcons()[poi.categoryId]?.dataUrl ?? '')
+    : this.customPoiPreviewIcon(poi.featureCode);
   protected readonly customPoiPreviewColor = (featureCode: string): string => this.customPoiPreviewColors()[featureCode] ?? '#8a8175';
+  protected readonly customPoiPreviewColorForPoi = (poi: CustomMapPoi): string => poi.categoryId ? '#8a8175' : this.customPoiPreviewColor(poi.featureCode);
 
   private updateCustomPoiMap(): void {
     const renderer = this.offlineRenderer;
@@ -2375,6 +2419,7 @@ export class MapWindow implements OnInit, OnDestroy {
 
   ngOnInit(): void {
     window.addEventListener('lumascope-geonames-poi-icon-picker', this.onGeoNamesPoiIconPicker);
+    window.addEventListener('lumascope-pocketnavigation-poi-icon-picker', this.onPocketNavigationPoiIconPicker);
     window.addEventListener('lumascope-exclude-imported-poi', this.onExcludeImportedPoi);
     // Native <details> toggle events do not bubble. Capture them at document level
     // so every disclosure section inside the settings panels is persisted uniformly.
@@ -2861,6 +2906,7 @@ export class MapWindow implements OnInit, OnDestroy {
 
   ngOnDestroy(): void {
     window.removeEventListener('lumascope-geonames-poi-icon-picker', this.onGeoNamesPoiIconPicker);
+    window.removeEventListener('lumascope-pocketnavigation-poi-icon-picker', this.onPocketNavigationPoiIconPicker);
     window.removeEventListener('lumascope-exclude-imported-poi', this.onExcludeImportedPoi);
     document.removeEventListener('toggle', this.onDisclosureStateToggle, true);
     this.offlineRenderStatusUnsubscribe?.();
@@ -7030,6 +7076,16 @@ export class MapWindow implements OnInit, OnDestroy {
     };
   }
 
+  private getPocketNavigationIconsWithOverrides(icons: Record<string, { fileName: string; dataUrl: string }>): Record<string, { fileName: string; dataUrl: string }> {
+    const result = { ...icons };
+    const byFileName = new Map(Object.values(icons).map(icon => [icon.fileName.toLowerCase(), icon]));
+    for (const [categoryId, fileName] of Object.entries(this.pocketNavigationPoiCustomIcons)) {
+      const selected = byFileName.get(fileName.toLowerCase());
+      if (selected && result[categoryId]) result[categoryId] = selected;
+    }
+    return result;
+  }
+
   private applyGeoNamesPoiSettings(renderer = this.offlineRenderer): void {
     if (!renderer) return;
     const customPoiSource = this.resourcePackageEntries().find(entry => entry.type === 'poi-source' && entry.sourceId === 'custom');
@@ -7040,9 +7096,19 @@ export class MapWindow implements OnInit, OnDestroy {
     );
     if (this.desktop) {
       void this.desktop.OfflineMap.getPocketNavigationPoiIcons()
-        .then(icons => {
-          this.pocketNavigationPoiPreviewIcons.set(icons);
-          if (this.offlineRenderer === renderer) return renderer.setPocketNavigationPoiIcons(icons);
+        .then(async icons => {
+          this.pocketNavigationPoiIconCatalog = icons;
+          const settings = await this.desktop!.ProcessManager.getAppSettings();
+          const mapWindow = settings['mapWindow'] && typeof settings['mapWindow'] === 'object'
+            ? settings['mapWindow'] as Record<string, unknown> : {};
+          const configured = mapWindow['pocketNavigationPoiCategoryIcons'];
+          this.pocketNavigationPoiCustomIcons = configured && typeof configured === 'object' && !Array.isArray(configured)
+            ? Object.fromEntries(Object.entries(configured).filter(([categoryId, fileName]) =>
+              /^pn-[a-z0-9-]{1,80}$/.test(categoryId) && typeof fileName === 'string' && /^[^\\/]+\.bmp$/i.test(fileName)
+            )) as Record<string, string> : {};
+          const mappedIcons = this.getPocketNavigationIconsWithOverrides(icons);
+          this.pocketNavigationPoiPreviewIcons.set(mappedIcons);
+          if (this.offlineRenderer === renderer) return renderer.setPocketNavigationPoiIcons(mappedIcons);
           return undefined;
         })
         .catch(error => console.warn('[Pocketnavigation] Could not load BMP category icons:', error));
@@ -7195,6 +7261,51 @@ export class MapWindow implements OnInit, OnDestroy {
       this.closeGeoNamesPoiIconPicker();
     } catch (error) {
       console.error('[GeoNames] Could not save GeoNames feature style:', error);
+    }
+  };
+
+  protected readonly openPocketNavigationPoiIconPicker = async (categoryId: string, categoryName: string, currentIconFileName = ''): Promise<void> => {
+    if (!this.desktop) return;
+    this.pocketNavigationIconPickerCategory.set({ categoryId, categoryName });
+    this.pocketNavigationIconPickerSelected.set(this.pocketNavigationPoiCustomIcons[categoryId] || currentIconFileName || this.pocketNavigationPoiIconCatalog[categoryId]?.fileName || '');
+    this.pocketNavigationIconPickerOpen.set(true);
+    this.pocketNavigationIconPickerLoading.set(true);
+    try {
+      if (!Object.keys(this.pocketNavigationPoiIconCatalog).length) {
+        this.pocketNavigationPoiIconCatalog = await this.desktop.OfflineMap.getPocketNavigationPoiIcons();
+      }
+      const unique = new Map<string, { fileName: string; dataUrl: string }>();
+      for (const icon of Object.values(this.pocketNavigationPoiIconCatalog)) {
+        if (icon?.fileName && icon?.dataUrl) unique.set(icon.fileName.toLowerCase(), icon);
+      }
+      this.pocketNavigationIconPickerItems.set([...unique.values()].sort((a, b) => a.fileName.localeCompare(b.fileName)));
+      const selected = this.pocketNavigationIconPickerSelected();
+      if (!selected && this.pocketNavigationPoiIconCatalog[categoryId]) {
+        this.pocketNavigationIconPickerSelected.set(this.pocketNavigationPoiIconCatalog[categoryId].fileName);
+      }
+    } catch (error) {
+      console.warn('[Pocketnavigation] Could not load BMP icon catalog:', error);
+    } finally {
+      this.pocketNavigationIconPickerLoading.set(false);
+    }
+  };
+
+  protected readonly applyPocketNavigationPoiIcon = async (fileName: string | null): Promise<void> => {
+    const category = this.pocketNavigationIconPickerCategory();
+    if (!category || !this.desktop) return;
+    const next = { ...this.pocketNavigationPoiCustomIcons };
+    if (fileName) next[category.categoryId] = fileName;
+    else delete next[category.categoryId];
+    try {
+      await this.desktop.ProcessManager.setAppSettingsSection('mapWindow', { pocketNavigationPoiCategoryIcons: next });
+      this.pocketNavigationPoiCustomIcons = next;
+      const mappedIcons = this.getPocketNavigationIconsWithOverrides(this.pocketNavigationPoiIconCatalog);
+      this.pocketNavigationPoiPreviewIcons.set(mappedIcons);
+      await this.offlineRenderer?.setPocketNavigationPoiIcons(mappedIcons);
+      this.pocketNavigationIconPickerOpen.set(false);
+      this.pocketNavigationIconPickerCategory.set(null);
+    } catch (error) {
+      console.error('[Pocketnavigation] Could not save category BMP icon:', error);
     }
   };
 
