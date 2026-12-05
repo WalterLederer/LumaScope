@@ -56,8 +56,8 @@ if (-not [string]::Equals($actualSource, $expectedSource, [StringComparison]::Or
     throw "Valhalla build directory '$buildRoot' is configured for '$actualSource', not the pinned LumaScope submodule '$expectedSource'. Reconfigure a build directory from vendor/valhalla before staging the helper."
 }
 
-$helperSource = Join-Path $PSScriptRoot 'src\lumascope_route_helper.cpp'
-$cmakeHook = Join-Path $PSScriptRoot 'cmake\LumaScopeValhallaHelper.cmake'
+$helperSource = (Join-Path $PSScriptRoot 'src\lumascope_route_helper.cpp').Replace('\', '/')
+$cmakeHook = (Join-Path $PSScriptRoot 'cmake\LumaScopeValhallaHelper.cmake').Replace('\', '/')
 if (-not (Test-Path -LiteralPath $helperSource -PathType Leaf)) {
     throw "LumaScope Valhalla helper source not found: $helperSource"
 }
