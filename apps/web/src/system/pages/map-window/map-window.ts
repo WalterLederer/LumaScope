@@ -7247,9 +7247,9 @@ export class MapWindow implements OnInit, OnDestroy {
             data[fileName] ? [[code, { fileName, dataUrl: data[fileName] }]] : []
           ));
           if (this.offlineRenderer === renderer) {
-            await renderer.setGeoNamesPoiCustomIcons(icons);
             renderer.setGeoNamesPoiFeatureColors(this.geoNamesPoiFeatureColors);
             await renderer.setGeoNamesPoiFeatureIconColors(this.geoNamesPoiFeatureIconColors);
+            await renderer.setGeoNamesPoiCustomIcons(icons);
           }
         })
         .catch(error => console.warn('[GeoNames] Could not restore custom POI icons:', error));
@@ -7319,6 +7319,12 @@ export class MapWindow implements OnInit, OnDestroy {
   protected readonly changeGeoNamesPoiIconColor = (color: string): void => {
     this.poiIconPickerIconColor.set(color);
     this.poiIconPickerIconColorChanged.set(true);
+    const current = this.poiIconPickerCurrent();
+    if (current) void this.tintPoiPngDataUrl(current.dataUrl, color).then(dataUrl => {
+      if (this.poiIconPickerCurrent()?.fileName === current.fileName) this.poiIconPickerCurrent.set({ ...current, dataUrl });
+    });
+    void Promise.all(this.poiIconPickerItems().map(async item => ({ ...item, dataUrl: await this.tintPoiPngDataUrl(item.dataUrl, color) })))
+      .then(items => this.poiIconPickerItems.set(items));
   };
 
   protected readonly changeGeoNamesPoiColor = (color: string): void => {
@@ -7367,9 +7373,9 @@ export class MapWindow implements OnInit, OnDestroy {
       const icons = Object.fromEntries(Object.entries(nextIcons).flatMap(([code, name]) =>
         data[name] ? [[code, { fileName: name, dataUrl: data[name] }]] : []
       ));
-      await this.offlineRenderer?.setGeoNamesPoiCustomIcons(icons);
       this.offlineRenderer?.setGeoNamesPoiFeatureColors(nextColors);
       await this.offlineRenderer?.setGeoNamesPoiFeatureIconColors(nextIconColors);
+      await this.offlineRenderer?.setGeoNamesPoiCustomIcons(icons);
       this.closeGeoNamesPoiIconPicker();
     } catch (error) {
       console.error('[GeoNames] Could not save GeoNames feature style:', error);
