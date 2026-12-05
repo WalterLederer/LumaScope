@@ -13,7 +13,7 @@
   </td>
   }
     @if (viewMode() === 'details') {
-    <td class="thumbnail-preview detail-thumb" [class.detail-missing-value]="hasError()" [title]="image().name" (click)="$event.stopPropagation(); clicked.emit(image())">
+    <td class="thumbnail-preview detail-thumb" [class.detail-missing-value]="hasError() || detailMissing.thumbnail()" [title]="image().name" (click)="$event.stopPropagation(); clicked.emit(image())">
       @if (!isSupportedThumbnail()) {
         <div class="message unsupported-thumbnail-placeholder">
           @if (fileTypeIcon(); as icon) {
