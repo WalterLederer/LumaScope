@@ -240,7 +240,7 @@ export class MapWindow implements OnInit, OnDestroy {
     this.poiIconPickerSearch.set('');
     this.poiIconPickerOpen.set(true);
     if (currentFileName && this.desktop) {
-      void this.desktop.OsmAndAtlas.getGeoNamesPoiIconData([currentFileName]).then(data => {
+      void this.desktop.OsmAndAtlas.getGeoNamesPoiIconData([currentFileName]).then(async data => {
         if (this.poiIconPickerPoi()?.featureCode === detail.featureCode && data[currentFileName]) {
           this.poiIconPickerCurrent.set({ fileName: currentFileName, dataUrl: await this.tintPoiPngDataUrl(data[currentFileName], this.poiIconPickerIconColor()) });
         }
@@ -7239,9 +7239,10 @@ export class MapWindow implements OnInit, OnDestroy {
           }));
           const previewFileNames = [...new Set(Object.values(previewFileByCode))];
           const data = previewFileNames.length ? await this.desktop!.OsmAndAtlas.getGeoNamesPoiIconData(previewFileNames) : {};
-          this.customPoiPreviewIcons.set(Object.fromEntries(Object.entries(previewFileByCode).flatMap(([code, fileName]) =>
-            data[fileName] ? [[code, await this.tintPoiPngDataUrl(data[fileName], this.geoNamesPoiFeatureIconColors[code] ?? '')]] : []
-          )));
+          const tintedPreviews = await Promise.all(Object.entries(previewFileByCode).map(async ([code, fileName]) =>
+            data[fileName] ? [code, await this.tintPoiPngDataUrl(data[fileName], this.geoNamesPoiFeatureIconColors[code] ?? '')] as const : null
+          ));
+          this.customPoiPreviewIcons.set(Object.fromEntries(tintedPreviews.filter((entry): entry is readonly [string, string] => entry !== null)));
           const icons = Object.fromEntries(Object.entries(this.geoNamesPoiCustomIcons).flatMap(([code, fileName]) =>
             data[fileName] ? [[code, { fileName, dataUrl: data[fileName] }]] : []
           ));
@@ -7359,7 +7360,10 @@ export class MapWindow implements OnInit, OnDestroy {
       this.customPoiPreviewColors.set({ ...nextColors });
       const fileNames = [...new Set(Object.values(nextIcons))];
       const data = fileNames.length ? await this.desktop.OsmAndAtlas.getGeoNamesPoiIconData(fileNames) : {};
-      this.customPoiPreviewIcons.set(Object.fromEntries(Object.entries(nextIcons).flatMap(([code, name]) => data[name] ? [[code, await this.tintPoiPngDataUrl(data[name], nextIconColors[code] ?? '')]] : [])));
+      const tintedPreviews = await Promise.all(Object.entries(nextIcons).map(async ([code, name]) =>
+        data[name] ? [code, await this.tintPoiPngDataUrl(data[name], nextIconColors[code] ?? '')] as const : null
+      ));
+      this.customPoiPreviewIcons.set(Object.fromEntries(tintedPreviews.filter((entry): entry is readonly [string, string] => entry !== null)));
       const icons = Object.fromEntries(Object.entries(nextIcons).flatMap(([code, name]) =>
         data[name] ? [[code, { fileName: name, dataUrl: data[name] }]] : []
       ));
