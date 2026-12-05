@@ -537,7 +537,7 @@ export class FileSystem {
             path,
             recursive,
             includeUnsupported,
-            supportedFileExtensions
+            supportedExtensions: supportedFileExtensions
           });
         });
       } catch (workerError) {
