@@ -240,9 +240,16 @@ export class MapWindow implements OnInit, OnDestroy {
     void this.loadGeoNamesPoiIconCatalog(true);
   };
   private readonly onPocketNavigationPoiIconPicker = (event: Event): void => {
-    const detail = (event as CustomEvent<{ categoryId?: string; categoryName?: string; currentIconFileName?: string }>).detail;
+    const detail = (event as CustomEvent<{ categoryId?: string; categoryName?: string; poiName?: string; latitude?: number; longitude?: number; currentIconFileName?: string }>).detail;
     if (!detail?.categoryId) return;
-    void this.openPocketNavigationPoiIconPicker(detail.categoryId, detail.categoryName ?? detail.categoryId, detail.currentIconFileName ?? '');
+    void this.openPocketNavigationPoiIconPicker(
+      detail.categoryId,
+      detail.categoryName ?? detail.categoryId,
+      detail.currentIconFileName ?? '',
+      detail.poiName ?? '',
+      Number.isFinite(detail.latitude) ? detail.latitude! : null,
+      Number.isFinite(detail.longitude) ? detail.longitude! : null
+    );
   };
   private mapsforgeWorkerOpened = false;
   private garminImgWorkerOpened = false;
@@ -1722,7 +1729,7 @@ export class MapWindow implements OnInit, OnDestroy {
   private pocketNavigationPoiCustomIcons: Record<string, string> = {};
   private pocketNavigationPoiIconSettingsLoaded = false;
   protected readonly pocketNavigationIconPickerOpen = signal(false);
-  protected readonly pocketNavigationIconPickerCategory = signal<{ categoryId: string; categoryName: string } | null>(null);
+  protected readonly pocketNavigationIconPickerCategory = signal<{ categoryId: string; categoryName: string; poiName: string; latitude: number | null; longitude: number | null } | null>(null);
   protected readonly pocketNavigationIconPickerItems = signal<Array<{ fileName: string; dataUrl: string }>>([]);
   protected readonly pocketNavigationIconPickerSelected = signal('');
   protected readonly pocketNavigationIconPickerLoading = signal(false);
@@ -7279,9 +7286,9 @@ export class MapWindow implements OnInit, OnDestroy {
     }
   };
 
-  protected readonly openPocketNavigationPoiIconPicker = async (categoryId: string, categoryName: string, currentIconFileName = ''): Promise<void> => {
+  protected readonly openPocketNavigationPoiIconPicker = async (categoryId: string, categoryName: string, currentIconFileName = '', poiName = '', latitude: number | null = null, longitude: number | null = null): Promise<void> => {
     if (!this.desktop) return;
-    this.pocketNavigationIconPickerCategory.set({ categoryId, categoryName });
+    this.pocketNavigationIconPickerCategory.set({ categoryId, categoryName, poiName, latitude, longitude });
     this.pocketNavigationIconPickerOpen.set(true);
     this.pocketNavigationIconPickerLoading.set(true);
     try {
