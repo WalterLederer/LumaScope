@@ -1,6 +1,7 @@
 import { createReadStream, existsSync, readdirSync, statSync } from 'node:fs';
 import { basename, extname, join, relative, resolve } from 'node:path';
 import { createInterface } from 'node:readline';
+import { TextDecoder } from 'node:util';
 import { DatabaseSync } from 'node:sqlite';
 
 export interface PocketNavigationPoi {
@@ -76,6 +77,22 @@ const parseCsvRow = (line: string): string[] => {
   return fields;
 };
 
+const detectCsvEncoding = async (csvPath: string): Promise<'utf8' | 'latin1'> => {
+  const decoder = new TextDecoder('utf-8', { fatal: true });
+  try {
+    for await (const chunk of createReadStream(csvPath)) {
+      decoder.decode(chunk, { stream: true });
+    }
+    decoder.decode();
+    return 'utf8';
+  } catch {
+    // Pocketnavigation's legacy CSV exports are commonly Windows-1252.
+    // Latin-1 preserves German umlauts (Ä/Ö/Ü/ä/ö/ü/ß) byte-for-byte and
+    // provides the same mappings for those characters.
+    return 'latin1';
+  }
+};
+
 const ensureSchema = (databasePath: string): void => {
   const db = new DatabaseSync(databasePath);
   try {
@@ -108,7 +125,7 @@ const ensureSchema = (databasePath: string): void => {
     `);
     const columns = new Set(db.prepare('PRAGMA table_info(pocketnavigation_categories)').all()
       .map(row => String(row['name'] ?? '')));
-    if (!columns.has('icon_modified')) db.exec('ALTER TABLE pocketnavigation_categories ADD COLUMN icon_modified REAL NOT NULL DEFAULT 0');
+    if (!columns.has('import_version')) db.exec('ALTER TABLE pocketnavigation_categories ADD COLUMN import_version INTEGER NOT NULL DEFAULT 0');\n    if (!columns.has('icon_modified')) db.exec('ALTER TABLE pocketnavigation_categories ADD COLUMN icon_modified REAL NOT NULL DEFAULT 0');
     if (!columns.has('icon_size')) db.exec('ALTER TABLE pocketnavigation_categories ADD COLUMN icon_size INTEGER NOT NULL DEFAULT 0');
   } finally {
     db.close();
@@ -195,7 +212,7 @@ export const importPocketNavigationPois = async (
       const bmpStats = statSync(bmpPath);
       const iconPath = relative(directory, bmpPath).split(/[\\/]/).join('/');
       const previous = readCategory.get(categoryId) as {
-        csvPath: string; csvModified: number; csvSize: number; iconPath: string; iconModified: number; iconSize: number; poiCount: number;
+        csvPath: string; csvModified: number; csvSize: number; importVersion: number; iconPath: string; iconModified: number; iconSize: number; poiCount: number;
       } | undefined;
       if (previous && previous.csvPath === csvPath && previous.csvModified === csvStats.mtimeMs
         && previous.csvSize === csvStats.size && previous.iconPath === iconPath
@@ -214,7 +231,7 @@ export const importPocketNavigationPois = async (
         deleteSpatial.run(categoryId);
         deletePois.run(categoryId);
         upsertCategory.run(categoryId, categoryName, directory, iconPath, csvPath, csvStats.mtimeMs, csvStats.size, bmpStats.mtimeMs, bmpStats.size);
-        const input = createInterface({ input: createReadStream(csvPath, { encoding: 'utf8' }), crlfDelay: Infinity });
+        const input = createInterface({ input: createReadStream(csvPath, { encoding: csvEncoding }), crlfDelay: Infinity });
         for await (const rawLine of input) {
           const line = rawLine.replace(/^\uFEFF/, '').trim();
           if (!line) continue;
