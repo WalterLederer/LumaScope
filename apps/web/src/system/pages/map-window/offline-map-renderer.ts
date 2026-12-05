@@ -3058,49 +3058,29 @@ export class OfflineMapRenderer {
       if (context) {
         context.drawImage(image, 0, 0);
         const pixels = context.getImageData(0, 0, canvas.width, canvas.height);
-        const hueBins = new Array<number>(24).fill(0);
-        let saturatedPixels = 0;
+        const tint = tintColor.match(/[0-9a-f]{2}/gi)!.map(value => parseInt(value, 16));
+        let luminanceTotal = 0;
+        let opaqueCount = 0;
         for (let i = 0; i < pixels.data.length; i += 4) {
           if (pixels.data[i + 3] < 24) continue;
-          const red = pixels.data[i] / 255;
-          const green = pixels.data[i + 1] / 255;
-          const blue = pixels.data[i + 2] / 255;
-          const max = Math.max(red, green, blue);
-          const min = Math.min(red, green, blue);
-          const delta = max - min;
-          if (delta < 0.12 || max === 0) continue;
-          let hue = max === red ? (green - blue) / delta : max === green ? 2 + (blue - red) / delta : 4 + (red - green) / delta;
-          hue = ((hue * 60) + 360) % 360;
-          hueBins[Math.floor(hue / 15) % 24]++;
-          saturatedPixels++;
+          luminanceTotal += 0.2126 * pixels.data[i] + 0.7152 * pixels.data[i + 1] + 0.0722 * pixels.data[i + 2];
+          opaqueCount++;
         }
-        const dominantHuePixels = Math.max(...hueBins);
-        const isMonochrome = saturatedPixels === 0 || dominantHuePixels / saturatedPixels >= 0.9;
-        if (isMonochrome) {
-          const tint = tintColor.match(/[0-9a-f]{2}/gi)!.map(value => parseInt(value, 16));
-          let luminanceTotal = 0;
-          let opaqueCount = 0;
-          for (let i = 0; i < pixels.data.length; i += 4) {
-            if (pixels.data[i + 3] < 24) continue;
-            luminanceTotal += 0.2126 * pixels.data[i] + 0.7152 * pixels.data[i + 1] + 0.0722 * pixels.data[i + 2];
-            opaqueCount++;
-          }
-          const averageLuminance = opaqueCount ? luminanceTotal / opaqueCount : 255;
-          for (let i = 0; i < pixels.data.length; i += 4) {
-            if (pixels.data[i + 3] < 24) continue;
-            const luminance = 0.2126 * pixels.data[i] + 0.7152 * pixels.data[i + 1] + 0.0722 * pixels.data[i + 2];
-            const shade = Math.max(0.2, Math.min(1.35, luminance / Math.max(1, averageLuminance)));
-            pixels.data[i] = Math.round(tint[0] * shade);
-            pixels.data[i + 1] = Math.round(tint[1] * shade);
-            pixels.data[i + 2] = Math.round(tint[2] * shade);
-          }
-          context.putImageData(pixels, 0, 0);
-          const tinted = new Image();
-          tinted.src = canvas.toDataURL('image/png');
-          await tinted.decode();
-          image.src = tinted.src;
-          await image.decode();
+        const averageLuminance = opaqueCount ? luminanceTotal / opaqueCount : 255;
+        for (let i = 0; i < pixels.data.length; i += 4) {
+          if (pixels.data[i + 3] < 24) continue;
+          const luminance = 0.2126 * pixels.data[i] + 0.7152 * pixels.data[i + 1] + 0.0722 * pixels.data[i + 2];
+          const shade = Math.max(0.2, Math.min(1.35, luminance / Math.max(1, averageLuminance)));
+          pixels.data[i] = Math.round(tint[0] * shade);
+          pixels.data[i + 1] = Math.round(tint[1] * shade);
+          pixels.data[i + 2] = Math.round(tint[2] * shade);
         }
+        context.putImageData(pixels, 0, 0);
+        const tinted = new Image();
+        tinted.src = canvas.toDataURL('image/png');
+        await tinted.decode();
+        image.src = tinted.src;
+        await image.decode();
       }
     }
     if (this.map.hasImage(imageId)) this.map.removeImage(imageId);
