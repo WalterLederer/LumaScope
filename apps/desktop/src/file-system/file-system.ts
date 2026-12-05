@@ -447,7 +447,19 @@ export class FileSystem {
     }
   };
 
-    @IpcHandler({ name: 'FileSystem.directoryExists' })
+    @IpcHandler({ name: 'FileSystem.createDirectory' })
+  readonly createDirectory = async (_: IpcMainInvokeEvent, path: string): Promise<ApiResponse<undefined>> => {
+    try {
+      if (!path || typeof path !== 'string') throw new Error('A valid directory path is required.');
+      await mkdir(path);
+      return { success: true, data: undefined };
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      return { success: false, errorMessage: `Failed to create directory: ${message}` };
+    }
+  };
+
+  @IpcHandler({ name: 'FileSystem.directoryExists' })
   readonly directoryExists = async (_: IpcMainInvokeEvent, path: string): Promise<ApiResponse<boolean>> => {
     try {
       return { success: true, data: (await stat(path)).isDirectory() };
