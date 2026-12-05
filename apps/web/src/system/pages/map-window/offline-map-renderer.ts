@@ -1471,6 +1471,8 @@ export class OfflineMapRenderer {
   private geoNamesPoiCustomIcons = new Map<string, { imageId: string; fileName: string }>();
   private pocketNavigationPoiIcons = new Map<string, { imageId: string; fileName: string }>();
   private geoNamesPoiFeatureColors: Record<string, string> = {};
+  private geoNamesPoiFeatureIconColors: Record<string, string> = {};
+  private geoNamesPoiDefaultIcons: Record<string, string> = {};
   private geoNamesPoiDefaultCircleColor: unknown = '#8a8175';
   private geoNamesPoiDefaultIconFiles: Record<string, string> = {};
   private geoNamesPoiDefaultIconIds = new Set<string>();
@@ -3044,10 +3046,27 @@ export class OfflineMapRenderer {
   }
 
   /** Decode and register every POI image with the same native-pixel rule. */
-  private async registerPoiIconImage(imageId: string, dataUrl: string): Promise<void> {
+  private async registerPoiIconImage(imageId: string, dataUrl: string, tintColor?: string): Promise<void> {
     const image = new Image();
     image.src = dataUrl;
     await image.decode();
+    if (tintColor && /^#[0-9a-f]{6}$/i.test(tintColor) && dataUrl.startsWith('data:image/png')) {
+      const canvas = document.createElement('canvas');
+      canvas.width = image.naturalWidth;
+      canvas.height = image.naturalHeight;
+      const context = canvas.getContext('2d');
+      if (context) {
+        context.drawImage(image, 0, 0);
+        context.globalCompositeOperation = 'source-in';
+        context.fillStyle = tintColor;
+        context.fillRect(0, 0, canvas.width, canvas.height);
+        const tinted = new Image();
+        tinted.src = canvas.toDataURL('image/png');
+        await tinted.decode();
+        image.src = tinted.src;
+        await image.decode();
+      }
+    }
     if (this.map.hasImage(imageId)) this.map.removeImage(imageId);
     // Keep SVG detail density separate from its logical display size. The
     // SVG catalogue supplies 4x raster assets; pixelRatio 4 maps them back to
@@ -3057,12 +3076,13 @@ export class OfflineMapRenderer {
   }
 
   async setGeoNamesPoiIcons(icons: Record<string, string>): Promise<void> {
+    this.geoNamesPoiDefaultIcons = { ...icons };
     const featureCodes = Object.keys(icons);
     const installed: string[] = [];
     await Promise.all(featureCodes.map(async featureCode => {
       const id = 'geonames-poi-icon-' + featureCode.toLowerCase();
       try {
-        await this.registerPoiIconImage(id, icons[featureCode]);
+        await this.registerPoiIconImage(id, icons[featureCode], this.geoNamesPoiFeatureIconColors[featureCode]);
         installed.push(featureCode, id);
       } catch {
         // Keep the colored POI dot for codes whose SVG cannot be decoded.
@@ -3099,6 +3119,21 @@ export class OfflineMapRenderer {
     console.info('[GeoNames][POI icons] Registered feature-specific icons.', {
       featureCodeCount: installed.length / 2
     });
+  }
+
+  async setGeoNamesPoiFeatureIconColors(colors: Record<string, string>): Promise<void> {
+    this.geoNamesPoiFeatureIconColors = Object.fromEntries(Object.entries(colors).filter(([code, color]) =>
+      /^[A-Z0-9]{2,8}$/.test(code) && /^#[0-9a-f]{6}$/i.test(color)
+    ));
+    await Promise.all(Object.entries(this.geoNamesPoiDefaultIcons).map(async ([featureCode, dataUrl]) => {
+      const imageId = 'geonames-poi-icon-' + featureCode.toLowerCase();
+      try {
+        await this.registerPoiIconImage(imageId, dataUrl, this.geoNamesPoiFeatureIconColors[featureCode]);
+      } catch (error) {
+        console.warn('[GeoNames][POI icons] Could not apply icon tint:', featureCode, error);
+      }
+    }));
+    void this.refreshGeoNamesPoisInViewport();
   }
 
   setGeoNamesPoiDefaultIconFiles(fileNames: Record<string, string>): void {
@@ -3144,7 +3179,7 @@ export class OfflineMapRenderer {
       if (!icon || typeof icon.fileName !== 'string' || typeof icon.dataUrl !== 'string') return;
       const imageId = 'geonames-poi-custom-' + encodeURIComponent(poiKey);
       try {
-        await this.registerPoiIconImage(imageId, icon.dataUrl);
+        await this.registerPoiIconImage(imageId, icon.dataUrl, this.geoNamesPoiFeatureIconColors[poiKey]);
         next.set(poiKey, { imageId, fileName: icon.fileName });
       } catch {
         // Keep the feature-code default icon if a custom PNG cannot be decoded.
