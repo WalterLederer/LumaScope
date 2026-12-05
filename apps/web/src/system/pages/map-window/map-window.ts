@@ -8817,6 +8817,45 @@ export class MapWindow implements OnInit, OnDestroy {
     document.addEventListener('pointerup', onUp);
     document.addEventListener('pointercancel', onUp);
   };
+  protected readonly startMapGridColumnResize = (event: PointerEvent, containerSelector: string, settingKey: string, columnIndex: number, minimum: number): void => {
+    if (event.button !== 0) return;
+    event.preventDefault();
+    event.stopPropagation();
+    const handle = event.currentTarget as HTMLElement;
+    const container = handle.closest(containerSelector) as HTMLElement | null;
+    const header = handle.parentElement;
+    if (!container || !header) return;
+    let widths: number[] = [];
+    try {
+      const saved = JSON.parse(this.readSetting(settingKey, '[]')) as number[];
+      if (Array.isArray(saved)) widths = saved;
+    } catch { /* Use the rendered grid widths. */ }
+    const tracks = getComputedStyle(header).gridTemplateColumns.split(' ').map(value => Number.parseFloat(value));
+    const startWidth = widths[columnIndex] > 0 ? widths[columnIndex] : tracks[columnIndex];
+    if (!Number.isFinite(startWidth)) return;
+    const startX = event.clientX;
+    const pointerId = event.pointerId;
+    const doc = container.ownerDocument;
+    const onMove = (moveEvent: PointerEvent): void => {
+      if (moveEvent.pointerId !== pointerId) return;
+      const width = Math.max(minimum, Math.min(1400, Math.round(startWidth + moveEvent.clientX - startX)));
+      widths[columnIndex] = width;
+      container.style.setProperty(`--${settingKey}-${columnIndex}`, `${width}px`);
+    };
+    const cleanup = (): void => {
+      doc.removeEventListener('pointermove', onMove);
+      doc.removeEventListener('pointerup', onUp);
+      doc.removeEventListener('pointercancel', onUp);
+    };
+    const onUp = (upEvent: PointerEvent): void => {
+      if (upEvent.pointerId !== pointerId) return;
+      this.saveSetting(settingKey, JSON.stringify(widths));
+      cleanup();
+    };
+    doc.addEventListener('pointermove', onMove);
+    doc.addEventListener('pointerup', onUp);
+    doc.addEventListener('pointercancel', onUp);
+  };
   protected readonly startGpxColumnResize = (event: PointerEvent, key: string): void => {
     event.preventDefault();
     event.stopPropagation();
