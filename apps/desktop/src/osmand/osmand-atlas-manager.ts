@@ -1138,7 +1138,6 @@ export class OsmAndAtlasManager {
     await this.retireWorkers();
     this.resourcesPath = resolvedPath;
     this.geoNamesPoiIconCatalogCache = null;
-    this.geoNamesPoiIconCatalogLoad = null;
     const { styleDirectory, fileNames } = await this.inspectRenderingStyles(resolvedPath);
     if (!fileNames.includes(this.styleFileName)) this.styleFileName = 'default.render.xml';
     this.stylePath = join(styleDirectory, this.styleFileName);
