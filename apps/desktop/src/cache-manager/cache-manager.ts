@@ -2054,12 +2054,11 @@ export class CacheManager {
     const folderPrefix = folder ? folder.replace(/[\\/]+$/, '') + String.fromCharCode(92) : '';
     const scope = `FROM photos JOIN paths ON paths.id = photos.path_id
       LEFT JOIN location_names ON location_names.id = photos.location_name_id AND photos.location_name_id <> 0
-      WHERE (
-        paths.relative_folder_path = :folder COLLATE NOCASE
-        OR (:recursive = 1
-          AND paths.relative_folder_path >= :folderPrefix COLLATE NOCASE
-          AND paths.relative_folder_path < (:folderPrefix || char(1114111)) COLLATE NOCASE)
-      )`;
+      WHERE ${recursive
+        ? `(paths.relative_folder_path = :folder COLLATE NOCASE
+            OR (paths.relative_folder_path >= :folderPrefix COLLATE NOCASE
+              AND paths.relative_folder_path < (:folderPrefix || char(1114111)) COLLATE NOCASE))`
+        : 'paths.relative_folder_path = :folder COLLATE NOCASE'}`;
     const supportedFilter = includeUnsupported ? '' : ` AND (${supportedFileExtensions.map((_, index) => `photos.file_name LIKE :extension${index}`).join(' OR ')})`;
     const normalizedNameFilter = typeof nameFilter === 'string' ? nameFilter.trim().toLocaleLowerCase() : '';
     const nameFilterTerms = normalizedNameFilter.split(/\s+/).filter(Boolean);
