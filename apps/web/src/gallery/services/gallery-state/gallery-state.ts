@@ -624,4 +624,6 @@ export class GalleryState {
 
   /* Misc */
   readonly getDirContents = async (path: string) => await this.fileSystem.readDirectories(path);
+
+  readonly hasDirEntries = async (path: string) => await this.fileSystem.hasDirectoryEntries(path);
 }
