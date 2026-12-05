@@ -542,8 +542,9 @@ export interface DesktopOfflineMap {
  readonly getGeoNamesPoiSources:()=>Promise<ResourcePackageEntry[]>;
  readonly removeImportablePoiData:()=>Promise<void>;
  readonly getPocketNavigationPoiIcons:()=>Promise<Record<string,{fileName:string;dataUrl:string}>>;
+ readonly getPocketNavigationCategories:()=>Promise<Array<{categoryId:string;categoryName:string;iconPath:string;poiCount:number}>>;
  readonly getCustomGeoNamesPois:()=>Promise<GeoNamesPoi[]>;
- readonly addCustomGeoNamesPoi:(input:{name:string;latitude:number;longitude:number;featureClass:string;featureCode:string})=>Promise<GeoNamesPoi>;
+ readonly addCustomGeoNamesPoi:(input:{name:string;latitude:number;longitude:number;featureClass:string;featureCode:string;sourceType?:'geonames'|'pocketnavigation';categoryId?:string;categoryName?:string})=>Promise<GeoNamesPoi>;
  readonly removeCustomGeoNamesPoi:(id:number)=>Promise<void>;
  readonly getGeoNamesPois:(bounds:[number,number,number,number],limit?:number)=>Promise<GeoNamesPoi[]>;
  readonly setGeoNamesPoiSourceEnabled:(sourceId:string,enabled:boolean)=>Promise<void>;
