@@ -22,12 +22,12 @@
   <button type="button" role="tab" class="settings-tab" [class.active]="activeSettingsTab() === 'timeSlider'" [attr.aria-selected]="activeSettingsTab() === 'timeSlider'" (click)="selectSettingsTab('timeSlider')">Time Slider</button>
   <button type="button" role="tab" class="settings-tab" [class.active]="activeSettingsTab() === 'marker'" [attr.aria-selected]="activeSettingsTab() === 'marker'" (click)="selectSettingsTab('marker')">Images</button>
   <button type="button" role="tab" class="settings-tab" [class.active]="activeSettingsTab() === 'view'" [attr.aria-selected]="activeSettingsTab() === 'view'" (click)="selectSettingsTab('view')">View</button>
-  <button type="button" role="tab" class="settings-tab" [class.active]="activeSettingsTab() === 'render'" [attr.aria-selected]="activeSettingsTab() === 'render'" (click)="selectSettingsTab('render')">Render</button>
   <button type="button" role="tab" class="settings-tab settings-tab-map-group settings-tab-right-start" [class.active]="activeSettingsTab() === 'offlineMaps'" [attr.aria-selected]="activeSettingsTab() === 'offlineMaps'" [class.has-errors]="offlineMapTabErrorCount() > 0" [class.has-warning]="offlineMapTabErrorCount() === 0 && offlineMapHasUnselectedFiles()" (click)="selectSettingsTab('offlineMaps')">Offline@if (offlineMapTabErrorCount() > 0) { <span class="settings-tab-error-count">{{ offlineMapTabErrorCount() }}</span> } @else if (offlineMapHasUnselectedFiles()) { <span class="settings-tab-warning-count">{{ offlineMapUnselectedCount() }}</span> }</button>
   <button type="button" role="tab" class="settings-tab settings-tab-map-group" [class.active]="activeSettingsTab() === 'cache'" [attr.aria-selected]="activeSettingsTab() === 'cache'" (click)="selectSettingsTab('cache')">Cache</button>
   <button type="button" role="tab" class="settings-tab settings-tab-map-group" [class.active]="activeSettingsTab() === 'memory'" [attr.aria-selected]="activeSettingsTab() === 'memory'" (click)="selectSettingsTab('memory')">Memory</button>
   <button type="button" role="tab" class="settings-tab settings-tab-map-group" [class.active]="activeSettingsTab() === 'download'" [attr.aria-selected]="activeSettingsTab() === 'download'" (click)="selectSettingsTab('download')">Download@if (downloadSources().length === 0) { <span class="settings-tab-error-count">EMPTY</span> }</button>
   <button type="button" role="tab" class="settings-tab settings-tab-map-group" [class.active]="activeSettingsTab() === 'errors'" [class.has-errors]="mapErrors().length > 0" [attr.aria-selected]="activeSettingsTab() === 'errors'" (click)="selectSettingsTab('errors')">Error @if (mapErrors().length > 0) { <span class="settings-tab-error-count">{{ mapErrors().length }}</span> }</button>
+  <button type="button" role="tab" class="settings-tab settings-tab-map-group" [class.active]="activeSettingsTab() === 'render'" [attr.aria-selected]="activeSettingsTab() === 'render'" (click)="selectSettingsTab('render')">Render</button>
 </nav>
 <div class="settings-tab-panels">
 <div class="settings-tab-panel" data-settings-tab="location" role="tabpanel" [hidden]="activeSettingsTab() !== 'location'">
@@ -598,9 +598,9 @@
       </div>
       @for (point of routeWaypoints(); track $index; let i = $index) {
         <div class="routing-point-row" [class.selected]="selectedRoutePointIndex() === i" (click)="selectRoutePoint(i)" [class.inactive]="point.active === false" [class.actions-left]="routePointActionsColumnPosition() === 'left'">
-          <button type="button" class="routing-point-remove-button lumascope-table-icon-button" (click)="removeRouteWaypoint(i)"
+          <button type="button" class="routing-point-remove-button zoom-step-button" (click)="removeRouteWaypoint(i)"
                   [disabled]="routeBusy()" [attr.aria-label]="'Remove route point ' + (i + 1)" title="Remove point">×</button>
-          <span class="routing-point-active-cell"><input class="routing-point-active" type="checkbox" [checked]="point.active !== false"
+          <span class="routing-point-active-cell gpx-active-toggle"><input type="checkbox" [checked]="point.active !== false"
                  (change)="changeRouteWaypointActive(i, $any($event.target).checked)"
                  [attr.aria-label]="'Use route point ' + (i + 1)" title="Include this point in route calculation"></span>
           <span class="routing-point-endpoint-column">@if (activeRouteWaypointCount() >= 2 && i === firstActiveRouteWaypointIndex()) { <span class="routing-point-endpoint start">▶</span> } @else if (activeRouteWaypointCount() >= 2 && i === lastActiveRouteWaypointIndex()) { <span class="routing-point-endpoint end">■</span> }</span>
@@ -685,9 +685,9 @@
           }
         </span>
           <span class="lumascope-table-column-header-cell">Preview</span>
-          <span class="lumascope-table-column-header-cell">Name</span>
-          <span class="lumascope-table-column-header-cell">GeoNames feature code</span>
-          <span class="lumascope-table-column-header-cell">Coordinates</span>
+          <span class="lumascope-table-column-header-cell custom-poi-data-heading">Name</span>
+          <span class="lumascope-table-column-header-cell custom-poi-data-heading">GeoNames feature code</span>
+          <span class="lumascope-table-column-header-cell custom-poi-data-heading">Coordinates</span>
           <span class="lumascope-table-column-header-cell custom-poi-header-actions">
             @if (customPoiActionsColumnPosition() !== 'left') {
               <span class="table-header-row-count lumascope-table-row-number" [attr.aria-label]="customMapPois().length + ' POIs'">{{ customMapPois().length }}</span>
@@ -941,14 +941,14 @@
               <thead><tr><th>Type</th><th>Suffix</th><th>Online/Offline</th></tr></thead>
               <tbody>
                 <tr role="option" tabindex="0" [attr.aria-selected]="mapSource() === 'online'" (click)="selectMapSource('online')" (keydown.enter)="selectMapSource('online')" (keydown.space)="$event.preventDefault(); selectMapSource('online')"><td>Online map</td><td>—</td><td>Online</td></tr>
-                <tr role="option" tabindex="0" [attr.aria-selected]="mapSource() === 'offline'" (click)="selectMapSource('offline')" (keydown.enter)="selectMapSource('offline')" (keydown.space)="$event.preventDefault(); selectMapSource('offline')"><td>MBTiles</td><td>.mbtiles</td><td>Offline</td></tr>
-                <tr class="map-source-debug-only" role="option" tabindex="0" [attr.aria-selected]="mapSource() === 'osmand'" (click)="selectMapSource('osmand')" (keydown.enter)="selectMapSource('osmand')" (keydown.space)="$event.preventDefault(); selectMapSource('osmand')"><td>OsmAnd (no labels) <span class="map-source-debug-hint">(Debug only)</span></td><td>.obf</td><td>Offline</td></tr>
-                <tr class="map-source-debug-only" role="option" tabindex="0" [attr.aria-selected]="mapSource() === 'osmand-atlas'" (click)="selectMapSource('osmand-atlas')" (keydown.enter)="selectMapSource('osmand-atlas')" (keydown.space)="$event.preventDefault(); selectMapSource('osmand-atlas')"><td>OsmAnd Atlas (tile 256) <span class="map-source-debug-hint">(Debug only)</span></td><td>.obf</td><td>Offline</td></tr>
-                <tr role="option" tabindex="0" [attr.aria-selected]="mapSource() === 'osmand-atlas-large'" (click)="selectMapSource('osmand-atlas-large')" (keydown.enter)="selectMapSource('osmand-atlas-large')" (keydown.space)="$event.preventDefault(); selectMapSource('osmand-atlas-large')"><td>OsmAnd Atlas (tile 1024)</td><td>.obf</td><td>Offline</td></tr>
-                <tr class="map-source-debug-only" role="option" tabindex="0" [attr.aria-selected]="mapSource() === 'mapsforge'" (click)="selectMapSource('mapsforge')" (keydown.enter)="selectMapSource('mapsforge')" (keydown.space)="$event.preventDefault(); selectMapSource('mapsforge')"><td>MapsForge (tile 256) <span class="map-source-debug-hint">(Debug only)</span></td><td>.map</td><td>Offline</td></tr>
-                <tr role="option" tabindex="0" [attr.aria-selected]="mapSource() === 'mapsforge-large'" (click)="selectMapSource('mapsforge-large')" (keydown.enter)="selectMapSource('mapsforge-large')" (keydown.space)="$event.preventDefault(); selectMapSource('mapsforge-large')"><td>MapsForge (tile 1024)</td><td>.map</td><td>Offline</td></tr>
-                <tr class="map-source-debug-only" role="option" tabindex="0" [attr.aria-selected]="mapSource() === 'garmin-img'" (click)="selectMapSource('garmin-img')" (keydown.enter)="selectMapSource('garmin-img')" (keydown.space)="$event.preventDefault(); selectMapSource('garmin-img')"><td>Garmin IMG (tile 256) <span class="map-source-debug-hint">(Debug only)</span></td><td>.img</td><td>Offline</td></tr>
-                <tr role="option" tabindex="0" [attr.aria-selected]="mapSource() === 'garmin-img-large'" (click)="selectMapSource('garmin-img-large')" (keydown.enter)="selectMapSource('garmin-img-large')" (keydown.space)="$event.preventDefault(); selectMapSource('garmin-img-large')"><td>Garmin IMG (tile 1024)</td><td>.img</td><td>Offline</td></tr>
+                <tr class="map-source-mbtiles-row" role="option" tabindex="0" [attr.aria-selected]="mapSource() === 'offline'" (click)="selectMapSource('offline')" (keydown.enter)="selectMapSource('offline')" (keydown.space)="$event.preventDefault(); selectMapSource('offline')"><td>MBTiles</td><td>.mbtiles</td><td>Offline</td></tr>
+                <tr class="map-source-debug-only map-source-obf-row" role="option" tabindex="0" [attr.aria-selected]="mapSource() === 'osmand'" (click)="selectMapSource('osmand')" (keydown.enter)="selectMapSource('osmand')" (keydown.space)="$event.preventDefault(); selectMapSource('osmand')"><td>OsmAnd (no labels) <span class="map-source-debug-hint">(Debug only)</span></td><td>.obf</td><td>Offline</td></tr>
+                <tr class="map-source-debug-only map-source-obf-row" role="option" tabindex="0" [attr.aria-selected]="mapSource() === 'osmand-atlas'" (click)="selectMapSource('osmand-atlas')" (keydown.enter)="selectMapSource('osmand-atlas')" (keydown.space)="$event.preventDefault(); selectMapSource('osmand-atlas')"><td>OsmAnd Atlas (tile 256) <span class="map-source-debug-hint">(Debug only)</span></td><td>.obf</td><td>Offline</td></tr>
+                <tr class="map-source-obf-row" role="option" tabindex="0" [attr.aria-selected]="mapSource() === 'osmand-atlas-large'" (click)="selectMapSource('osmand-atlas-large')" (keydown.enter)="selectMapSource('osmand-atlas-large')" (keydown.space)="$event.preventDefault(); selectMapSource('osmand-atlas-large')"><td>OsmAnd Atlas (tile 1024)</td><td>.obf</td><td>Offline</td></tr>
+                <tr class="map-source-debug-only map-source-mapsforge-row" role="option" tabindex="0" [attr.aria-selected]="mapSource() === 'mapsforge'" (click)="selectMapSource('mapsforge')" (keydown.enter)="selectMapSource('mapsforge')" (keydown.space)="$event.preventDefault(); selectMapSource('mapsforge')"><td>MapsForge (tile 256) <span class="map-source-debug-hint">(Debug only)</span></td><td>.map</td><td>Offline</td></tr>
+                <tr class="map-source-mapsforge-row" role="option" tabindex="0" [attr.aria-selected]="mapSource() === 'mapsforge-large'" (click)="selectMapSource('mapsforge-large')" (keydown.enter)="selectMapSource('mapsforge-large')" (keydown.space)="$event.preventDefault(); selectMapSource('mapsforge-large')"><td>MapsForge (tile 1024)</td><td>.map</td><td>Offline</td></tr>
+                <tr class="map-source-debug-only map-source-garmin-row" role="option" tabindex="0" [attr.aria-selected]="mapSource() === 'garmin-img'" (click)="selectMapSource('garmin-img')" (keydown.enter)="selectMapSource('garmin-img')" (keydown.space)="$event.preventDefault(); selectMapSource('garmin-img')"><td>Garmin IMG (tile 256) <span class="map-source-debug-hint">(Debug only)</span></td><td>.img</td><td>Offline</td></tr>
+                <tr class="map-source-garmin-row" role="option" tabindex="0" [attr.aria-selected]="mapSource() === 'garmin-img-large'" (click)="selectMapSource('garmin-img-large')" (keydown.enter)="selectMapSource('garmin-img-large')" (keydown.space)="$event.preventDefault(); selectMapSource('garmin-img-large')"><td>Garmin IMG (tile 1024)</td><td>.img</td><td>Offline</td></tr>
               </tbody>
             </table>
           </div>
