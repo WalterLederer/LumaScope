@@ -7,6 +7,86 @@ import { Worker } from 'node:worker_threads';
 import { IpcHandler } from '../app/decorators/ipc-handler';
 import { writeJsonAtomically } from './json-file';
 
+
+type NativeFastDirectoryEntry = {
+  name: string;
+  isDirectory: boolean;
+  attributes: number;
+  length: number;
+  birthtimeMs: number;
+  mtimeMs: number;
+};
+
+type NativeFastReaddir = (directory: string, recursive: boolean) => Promise<Iterable<NativeFastDirectoryEntry>>;
+
+const enumerateImagesWithoutWorker = async (
+  path: string,
+  recursive: boolean,
+  includeUnsupported: boolean
+): Promise<{
+  files: FileInfo[];
+  directoriesRead: number;
+  nativeDirectories: number;
+  fallbackDirectories: number;
+  fileEntries: number;
+  enumerationMs: number;
+  metadataMs: number;
+  durationMs: number;
+}> => {
+  const startedAt = performance.now();
+  const nodeModule = process.getBuiltinModule('node:module') as typeof import('node:module') | undefined;
+  if (!nodeModule) throw new Error('Node.js module API is unavailable.');
+  const requireFromDesktop = nodeModule.createRequire(join(__dirname, 'package.json'));
+  const nativeModule = requireFromDesktop('node-windows-readdir-fast') as { readdirFast?: NativeFastReaddir };
+  if (typeof nativeModule.readdirFast !== 'function') {
+    throw new Error('The native module does not export readdirFast.');
+  }
+
+  const pendingDirectories = [path];
+  const files: FileInfo[] = [];
+  let directoriesRead = 0;
+  let enumerationMs = 0;
+  const supported = new Set(supportedFileExtensions.map(extension => extension.toLowerCase().replace(/^\\./, '')));
+  while (pendingDirectories.length > 0) {
+    const directory = pendingDirectories.pop()!;
+    const enumerationStartedAt = performance.now();
+    const entries = await nativeModule.readdirFast(directory, false);
+    enumerationMs += performance.now() - enumerationStartedAt;
+    directoriesRead++;
+    for (const entry of entries) {
+      if ((Number(entry.attributes) & 0x400) !== 0) continue;
+      if (entry.isDirectory || (Number(entry.attributes) & 0x10) !== 0) {
+        if (recursive && !['.cache', '.thumbnails'].includes(entry.name.toLowerCase())) {
+          pendingDirectories.push(join(directory, entry.name));
+        }
+        continue;
+      }
+      const extension = extname(entry.name).toLowerCase().replace(/^\\./, '');
+      if (!includeUnsupported && !supported.has(extension)) continue;
+      if (!Number.isSafeInteger(entry.length) || entry.length < 0
+        || !Number.isFinite(entry.birthtimeMs) || entry.birthtimeMs < 0
+        || !Number.isFinite(entry.mtimeMs) || entry.mtimeMs < 0) {
+        throw new Error('Native directory entry is missing file metadata: ' + join(directory, entry.name));
+      }
+      files.push({
+        path: join(directory, entry.name),
+        name: entry.name,
+        parent: directory,
+        isDirectory: false,
+        ext: extname(entry.name),
+        createdAt: entry.birthtimeMs,
+        size: entry.length,
+        modifiedAt: entry.mtimeMs
+      });
+    }
+  }
+  return {
+    files, directoriesRead, nativeDirectories: directoriesRead, fallbackDirectories: 0,
+    fileEntries: files.length, enumerationMs, metadataMs: 0,
+    durationMs: performance.now() - startedAt
+  };
+};
+
 export class FileSystem {
   @IpcHandler({ name: 'FileSystem.join' })
   readonly join = async (_: IpcMainInvokeEvent, ...paths: string[]): Promise<string> => join(...paths);
@@ -430,33 +510,41 @@ export class FileSystem {
         metadataMs: number;
         durationMs: number;
       };
-      const enumeration = await new Promise<EnumerationResult>((resolve, reject) => {
-        let settled = false;
-        const finish = (error?: Error, result?: EnumerationResult): void => {
-          if (settled) return;
-          settled = true;
-          void worker.terminate();
-          if (error) reject(error);
-          else resolve(result!);
-        };
-        worker.once('message', (message: { success: boolean; result?: EnumerationResult; error?: string }) => {
-          if (!message.success || !message.result) {
-            finish(new Error(message.error || 'Directory enumeration worker failed.'));
-            return;
-          }
-          finish(undefined, message.result);
+      let enumeration: EnumerationResult;
+      try {
+        enumeration = await new Promise<EnumerationResult>((resolve, reject) => {
+          let settled = false;
+          const finish = (error?: Error, result?: EnumerationResult): void => {
+            if (settled) return;
+            settled = true;
+            void worker.terminate();
+            if (error) reject(error);
+            else resolve(result!);
+          };
+          worker.once('message', (message: { success: boolean; result?: EnumerationResult; error?: string }) => {
+            if (!message.success || !message.result) {
+              finish(new Error(message.error || 'Directory enumeration worker failed.'));
+              return;
+            }
+            finish(undefined, message.result);
+          });
+          worker.once('error', error => finish(error));
+          worker.once('exit', code => {
+            if (!settled) finish(new Error(`Directory enumeration worker exited unexpectedly (code ${code}).`));
+          });
+          worker.postMessage({
+            path,
+            recursive,
+            includeUnsupported,
+            supportedFileExtensions
+          });
         });
-        worker.once('error', error => finish(error));
-        worker.once('exit', code => {
-          if (!settled) finish(new Error(`Directory enumeration worker exited unexpectedly (code ${code}).`));
-        });
-        worker.postMessage({
-          path,
-          recursive,
-          includeUnsupported,
-          supportedFileExtensions
-        });
-      });
+      } catch (workerError) {
+        // Keep Browse usable if packaging omitted the worker entry point.
+        // The native enumerator still supplies metadata without per-file stat().
+        console.warn('[FileSystem.readImages] Worker unavailable; using native enumeration fallback:', workerError);
+        enumeration = await enumerateImagesWithoutWorker(path, recursive, includeUnsupported);
+      }
       const enumerationDurationMs = performance.now() - enumerationStartedAt;
       const sortStartedAt = performance.now();
       let data: FileInfo[];
