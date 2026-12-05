@@ -5683,11 +5683,7 @@ export class MapWindow implements OnInit, OnDestroy {
         ...entries.filter(entry => entry.type !== 'poi-source'),
         ...refreshedPoiSources
       ]);
-      void this.desktop.OfflineMap.getPocketNavigationPoiIcons()
-        .then(icons => {
-          this.pocketNavigationPoiPreviewIcons.set(icons);
-          return this.offlineRenderer?.setPocketNavigationPoiIcons(icons);
-        })
+      void this.refreshPocketNavigationPoiIconCatalog()
         .catch(error => console.warn('[Pocketnavigation] Could not refresh BMP category icons:', error));
       const settings = await this.desktop.ProcessManager.getAppSettings();
       const offlineFileEntries = Array.isArray((settings['offline'] as Record<string, unknown> | undefined)?.['paths'])
@@ -7079,12 +7075,29 @@ export class MapWindow implements OnInit, OnDestroy {
 
   private getPocketNavigationIconsWithOverrides(icons: Record<string, { fileName: string; dataUrl: string }>): Record<string, { fileName: string; dataUrl: string }> {
     const result = { ...icons };
-    const byFileName = new Map(Object.values(icons).map(icon => [icon.fileName.toLowerCase(), icon]));
+    const byFileName = new Map(Object.values(icons).map(icon => [icon.fileName.toLowerCase(), icon] as const));
     for (const [categoryId, fileName] of Object.entries(this.pocketNavigationPoiCustomIcons)) {
       const selected = byFileName.get(fileName.toLowerCase());
       if (selected && result[categoryId]) result[categoryId] = selected;
     }
     return result;
+  }
+
+  private async refreshPocketNavigationPoiIconCatalog(renderer = this.offlineRenderer): Promise<void> {
+    if (!this.desktop) return;
+    const icons = await this.desktop.OfflineMap.getPocketNavigationPoiIcons();
+    this.pocketNavigationPoiIconCatalog = icons;
+    const settings = await this.desktop.ProcessManager.getAppSettings();
+    const mapWindow = settings['mapWindow'] && typeof settings['mapWindow'] === 'object'
+      ? settings['mapWindow'] as Record<string, unknown> : {};
+    const configured = mapWindow['pocketNavigationPoiCategoryIcons'];
+    this.pocketNavigationPoiCustomIcons = configured && typeof configured === 'object' && !Array.isArray(configured)
+      ? Object.fromEntries(Object.entries(configured).filter(([categoryId, fileName]) =>
+        /^pn-[a-z0-9-]{1,80}$/.test(categoryId) && typeof fileName === 'string' && /^[^\\/]+\.bmp$/i.test(fileName)
+      )) as Record<string, string> : {};
+    const mappedIcons = this.getPocketNavigationIconsWithOverrides(icons);
+    this.pocketNavigationPoiPreviewIcons.set(mappedIcons);
+    if (renderer && this.offlineRenderer === renderer) await renderer.setPocketNavigationPoiIcons(mappedIcons);
   }
 
   private applyGeoNamesPoiSettings(renderer = this.offlineRenderer): void {
@@ -7096,22 +7109,7 @@ export class MapWindow implements OnInit, OnDestroy {
       this.getPoiSourceOpacities()
     );
     if (this.desktop) {
-      void this.desktop.OfflineMap.getPocketNavigationPoiIcons()
-        .then(async icons => {
-          this.pocketNavigationPoiIconCatalog = icons;
-          const settings = await this.desktop!.ProcessManager.getAppSettings();
-          const mapWindow = settings['mapWindow'] && typeof settings['mapWindow'] === 'object'
-            ? settings['mapWindow'] as Record<string, unknown> : {};
-          const configured = mapWindow['pocketNavigationPoiCategoryIcons'];
-          this.pocketNavigationPoiCustomIcons = configured && typeof configured === 'object' && !Array.isArray(configured)
-            ? Object.fromEntries(Object.entries(configured).filter(([categoryId, fileName]) =>
-              /^pn-[a-z0-9-]{1,80}$/.test(categoryId) && typeof fileName === 'string' && /^[^\\/]+\.bmp$/i.test(fileName)
-            )) as Record<string, string> : {};
-          const mappedIcons = this.getPocketNavigationIconsWithOverrides(icons);
-          this.pocketNavigationPoiPreviewIcons.set(mappedIcons);
-          if (this.offlineRenderer === renderer) return renderer.setPocketNavigationPoiIcons(mappedIcons);
-          return undefined;
-        })
+      void this.refreshPocketNavigationPoiIconCatalog(renderer)
         .catch(error => console.warn('[Pocketnavigation] Could not load BMP category icons:', error));
       void Promise.all([
         this.desktop.OsmAndAtlas.getGeoNamesPoiIcons(),
@@ -8672,9 +8670,7 @@ export class MapWindow implements OnInit, OnDestroy {
       ]);
       const renderer = this.offlineRenderer;
       if (renderer) this.applyGeoNamesPoiSettings(renderer);
-      const icons = await desktop.OfflineMap.getPocketNavigationPoiIcons();
-      this.pocketNavigationPoiPreviewIcons.set(icons);
-      this.offlineRenderer?.setPocketNavigationPoiIcons(icons);
+      await this.refreshPocketNavigationPoiIconCatalog();
       this.resourcePackageScanStatus.set('Importable POIs removed. Open the resource package to import them again. Custom POIs were kept.');
     } catch (error) {
       this.resourcePackageScanError.set(error instanceof Error ? error.message : String(error));
