@@ -1991,14 +1991,14 @@
         <div class="overlay-resize-handle resize-nw" (pointerdown)="startOverlayResize($event, 'nw')"></div>
       }
       @if (customPoiDialogOpen()) {
-        <div class="geonames-poi-icon-dialog-backdrop" (click)="customPoiDialogOpen.set(false)">
+        <div class="geonames-poi-icon-dialog-backdrop" (click)="if ($event.target === $event.currentTarget) customPoiDialogOpen.set(false)">
           <section class="geonames-poi-icon-dialog custom-poi-create-dialog" role="dialog" aria-modal="true" aria-labelledby="custom-poi-dialog-title" (click)="$event.stopPropagation()">
             <header class="geonames-poi-icon-dialog-header">
               <div>
                 <h2 id="custom-poi-dialog-title">Add POI</h2>
                 <div class="geonames-poi-icon-dialog-subtitle">{{ formatGpsCoordinates(customPoiDialogLatitude(), customPoiDialogLongitude()) }}</div>
               </div>
-              <button type="button" class="geonames-poi-icon-dialog-close" (click)="customPoiDialogOpen.set(false)" aria-label="Close">×</button>
+              <button type="button" class="geonames-poi-icon-dialog-close" (click)="if ($event.target === $event.currentTarget) customPoiDialogOpen.set(false)" aria-label="Close">×</button>
             </header>
             <form class="custom-poi-create-form" (submit)="$event.preventDefault(); saveCustomPoi()">
               <label for="custom-poi-name">Name</label>
@@ -2033,7 +2033,7 @@
               <div class="custom-poi-create-coordinates">Latitude {{ customPoiDialogLatitude().toFixed(6) }} · Longitude {{ customPoiDialogLongitude().toFixed(6) }}</div>
               <footer class="geonames-poi-icon-dialog-footer">
                 <span class="geonames-poi-icon-dialog-spacer"></span>
-                <button type="button" (click)="customPoiDialogOpen.set(false)">Cancel</button>
+                <button type="button" (click)="if ($event.target === $event.currentTarget) customPoiDialogOpen.set(false)">Cancel</button>
                 <button type="submit" class="primary" [disabled]="!customPoiName().trim() || (customPoiSourceType() === 'geonames' ? (!customPoiFeatureCode() || customPoiFeatureCodesLoading()) : (!customPoiCategoryId() || pocketNavigationCategoriesLoading()))">Add POI</button>
               </footer>
             </form>
@@ -2041,14 +2041,14 @@
         </div>
       }
       @if (poiIconPickerOpen()) {
-        <div class="geonames-poi-icon-dialog-backdrop" (click)="closeGeoNamesPoiIconPicker()">
+        <div class="geonames-poi-icon-dialog-backdrop" (click)="if ($event.target === $event.currentTarget) closeGeoNamesPoiIconPicker()">
           <section class="geonames-poi-icon-dialog poi-icon-picker-dialog" role="dialog" aria-modal="true" aria-labelledby="geonames-poi-icon-dialog-title" (click)="$event.stopPropagation()">
             <header class="geonames-poi-icon-dialog-header">
               <div>
                 <h2 id="geonames-poi-icon-dialog-title">POI Settings</h2>
                 <div class="geonames-poi-icon-dialog-subtitle">{{ poiIconPickerPoi()?.featureName || poiIconPickerPoi()?.name }} · {{ poiIconPickerPoi()?.featureCode }}</div>
               </div>
-              <button type="button" class="geonames-poi-icon-dialog-close" (click)="closeGeoNamesPoiIconPicker()" aria-label="Close">×</button>
+              <button type="button" class="geonames-poi-icon-dialog-close" (click)="if ($event.target === $event.currentTarget) closeGeoNamesPoiIconPicker()" aria-label="Close">×</button>
             </header>
             @if (poiIconPickerFeatureCodeDetails(); as featureDetails) {
               <div class="geonames-poi-feature-description">
@@ -2109,21 +2109,21 @@
               <span class="geonames-poi-icon-dialog-spacer"></span>
               <button type="button" class="geonames-poi-icon-reset" (click)="applyGeoNamesPoiStyle(null, undefined)">Default icon</button>
               <button type="button" class="geonames-poi-icon-reset" (click)="applyGeoNamesPoiStyle(undefined, null)">Default color</button>
-              <button type="button" (click)="closeGeoNamesPoiIconPicker()">Cancel</button>
+              <button type="button" (click)="if ($event.target === $event.currentTarget) closeGeoNamesPoiIconPicker()">Cancel</button>
               <button type="button" class="primary" (click)="applyGeoNamesPoiStyle(poiIconPickerIconChanged() ? (poiIconPickerSelected() || null) : undefined, poiIconPickerColorChanged() ? poiIconPickerColor() : undefined)" [disabled]="!poiIconPickerIconChanged() && !poiIconPickerColorChanged()">Apply</button>
             </div>
           </section>
         </div>
       }
       @if (pocketNavigationIconPickerOpen()) {
-        <div class="geonames-poi-icon-dialog-backdrop" (click)="pocketNavigationIconPickerOpen.set(false)">
+        <div class="geonames-poi-icon-dialog-backdrop" (click)="if ($event.target === $event.currentTarget) pocketNavigationIconPickerOpen.set(false)">
           <section class="geonames-poi-icon-dialog poi-icon-picker-dialog" role="dialog" aria-modal="true" aria-labelledby="pocketnavigation-poi-icon-dialog-title" (click)="$event.stopPropagation()">
             <header class="geonames-poi-icon-dialog-header">
               <div>
                 <h2 id="pocketnavigation-poi-icon-dialog-title">Pocketnavigation POI Icon</h2>
                 <div class="geonames-poi-icon-dialog-subtitle">BMP icon for all POIs in {{ pocketNavigationIconPickerCategory()?.categoryName }}</div>
               </div>
-              <button type="button" class="geonames-poi-icon-dialog-close" (click)="pocketNavigationIconPickerOpen.set(false)" aria-label="Close">×</button>
+              <button type="button" class="geonames-poi-icon-dialog-close" (click)="if ($event.target === $event.currentTarget) pocketNavigationIconPickerOpen.set(false)" aria-label="Close">×</button>
             </header>
             <div class="geonames-poi-icon-results" aria-label="Pocketnavigation BMP icon files">
               @for (item of pocketNavigationIconPickerItems(); track item.fileName) {
@@ -2139,7 +2139,7 @@
               <span>{{ pocketNavigationIconPickerItems().length }} BMP files @if (pocketNavigationIconPickerLoading()) { · Loading… }</span>
               <span class="geonames-poi-icon-dialog-spacer"></span>
               <button type="button" class="geonames-poi-icon-reset" (click)="applyPocketNavigationPoiIcon(null)">Default icon</button>
-              <button type="button" (click)="pocketNavigationIconPickerOpen.set(false)">Cancel</button>
+              <button type="button" (click)="if ($event.target === $event.currentTarget) pocketNavigationIconPickerOpen.set(false)">Cancel</button>
               <button type="button" class="primary" (click)="applyPocketNavigationPoiIcon(pocketNavigationIconPickerSelected() || null)" [disabled]="!pocketNavigationIconPickerSelected()">Apply</button>
             </div>
           </section>
