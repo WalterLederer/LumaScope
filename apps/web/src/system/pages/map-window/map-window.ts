@@ -1,3 +1,4 @@
+import { DOCUMENT } from '@angular/common';
 import { createGpxTrackRenderStyle } from './gpx-track-render-style';
 import { findTimestampPrefixedGpxPath, readGpxFileMetadata, serializeGpxTracks, type GpxTrackFile } from './gpx-track-manager';
 import { calculateGpsDistanceMeters, formatCoordinateDms, formatManualGpsPosition, ReverseGeocodingManager, type ReverseGeocodingDisplay } from './gps-location-manager';
@@ -106,11 +107,23 @@ interface MapErrorEntry {
   imports: [SliderComponent, GpxDatabaseImportComponent, GpxTrackPreviewComponent, RendererMemoryPanelComponent,
     ButtonTooltipDirective
   ],
-  host: { '[class.overlay-mode]': 'overlayMode' },
+  host: {
+    '[class.overlay-mode]': 'overlayMode',
+    '[style.--gallery-detail-font-size]': 'galleryDetailFontSize + "px"'
+  },
   templateUrl: './map-window.html',
   changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class MapWindow implements OnInit, OnDestroy {
+  private readonly document = inject(DOCUMENT);
+  readonly galleryDetailFontSize = (() => {
+    try {
+      const stored = Number(this.document.defaultView?.localStorage.getItem('galleryDetailFontSize'));
+      return Number.isFinite(stored) && stored >= 10 && stored <= 24 ? Math.round(stored) : 12;
+    } catch {
+      return 12;
+    }
+  })();
   readonly locale = navigator.language;
   protected readonly formatNumber = formatNumber;
   protected readonly offlineMapTypeLabels = {
