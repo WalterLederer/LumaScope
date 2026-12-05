@@ -10,43 +10,6 @@ import { getOfflineFileEntries, readAppSettings, updateAppSettingsSection } from
 
 interface HillshadeDatabaseInfo { id: string; path: string; enabled: boolean; available: boolean; lastModified: number | null; sizeBytes: number | null; }
 
-// Render one MapLibre 256px tile at native resolution. The helper derives
-// its zoom compensation from this width, preserving the same geographic extent.
-const GEO_NAMES_POI_SVG_RASTER_SCALE = 4;
-
-/** Prepare every GeoNames SVG identically for map rendering and UI previews.
- * MapLibre applies pixelRatio=4 to these assets, so every file must be rasterized
- * at the same 24 logical pixels. Previously only small viewBoxes were enlarged;
- * SVGs with large/missing viewBoxes kept their native dimensions and were then
- * divided by four by MapLibre, producing tiny or dot-sized map icons.
- */
-function createGeoNamesPoiSvgDataUrl(svg: string): string | null {
-  if (svg.length > 128 * 1024 || !/<svg(?:\s|>)/i.test(svg)) return null;
-  const rootMatch = svg.match(/<svg\b([^>]*)>/i);
-  if (!rootMatch) return null;
-  const rootAttributes = rootMatch[1] ?? '';
-  const viewBox = rootAttributes.match(/\bviewBox\s*=\s*(?:"([^"]*)"|'([^']*)')/i);
-  let normalizedViewBox = viewBox?.[1] ?? viewBox?.[2] ?? '';
-  if (!normalizedViewBox) {
-    const readDimension = (name: string, fallback: number): number => {
-      const match = rootAttributes.match(new RegExp('\\b' + name + '\\s*=\\s*["\']\\s*(\\d+(?:\\.\\d+)?)', 'i'));
-      const value = Number(match?.[1]);
-      return Number.isFinite(value) && value > 0 ? value : fallback;
-    };
-    normalizedViewBox = '0 0 ' + readDimension('width', 300) + ' ' + readDimension('height', 150);
-  }
-  const viewBoxValues = normalizedViewBox.trim().split(/[\s,]+/).map(Number);
-  if (viewBoxValues.length !== 4 || !viewBoxValues.every(Number.isFinite)
-    || viewBoxValues[2] <= 0 || viewBoxValues[3] <= 0) return null;
-  const normalizedRoot = '<svg width="' + (24 * GEO_NAMES_POI_SVG_RASTER_SCALE)
-    + '" height="' + (24 * GEO_NAMES_POI_SVG_RASTER_SCALE)
-    + '" viewBox="' + normalizedViewBox + '" preserveAspectRatio="xMidYMid meet"'
-    + rootAttributes.replace(/\s+(?:width|height|viewBox|preserveAspectRatio)\s*=\s*(?:"[^"]*"|'[^']*')/gi, '')
-    + '>';
-  svg = svg.replace(/<svg\b[^>]*>/i, normalizedRoot);
-  return 'data:image/svg+xml;base64,' + Buffer.from(svg, 'utf8').toString('base64');
-}
-
 const ATLAS_TILE_SIZE = 256;
 const LARGE_ATLAS_TILE_SIZE = 1024;
 const tileByteLength = (size: number): number => size * size * 4;
