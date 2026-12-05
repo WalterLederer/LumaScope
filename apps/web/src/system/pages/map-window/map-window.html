@@ -725,7 +725,11 @@
         }
       </div>
       @if (showExcludedPois()) {
-        <section class="custom-poi-disabled-list" aria-label="Disabled imported POIs">
+        <section class="custom-poi-list custom-poi-disabled-list" aria-label="Disabled imported POIs"
+          [style.--customPoiColumnWidths-1]="mapGridColumnWidth('customPoiColumnWidths', 1)"
+          [style.--customPoiColumnWidths-2]="mapGridColumnWidth('customPoiColumnWidths', 2)"
+          [style.--customPoiColumnWidths-3]="mapGridColumnWidth('customPoiColumnWidths', 3)"
+          [style.--customPoiColumnWidths-4]="mapGridColumnWidth('customPoiColumnWidths', 4)">
           <div class="offline-map-status">Hidden imported POIs · removing an entry restores it on the map</div>
           @if (excludedPois().length === 0) {
             <div class="routing-empty-message">No disabled POIs.</div>
