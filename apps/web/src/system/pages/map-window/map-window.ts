@@ -8817,6 +8817,13 @@ export class MapWindow implements OnInit, OnDestroy {
     document.addEventListener('pointerup', onUp);
     document.addEventListener('pointercancel', onUp);
   };
+  protected readonly mapGridColumnWidth = (settingKey: string, columnIndex: number): string | null => {
+    try {
+      const widths = JSON.parse(this.readSetting(settingKey, '[]')) as number[];
+      const width = widths?.[columnIndex];
+      return Number.isFinite(width) && width > 0 ? `${width}px` : null;
+    } catch { return null; }
+  };
   protected readonly startMapGridColumnResize = (event: PointerEvent, containerSelector: string, settingKey: string, columnIndex: number, minimum: number): void => {
     if (event.button !== 0) return;
     event.preventDefault();
