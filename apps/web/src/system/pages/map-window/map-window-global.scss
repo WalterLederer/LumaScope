@@ -2603,6 +2603,43 @@ app-map-window .location-reverse-geocoding .fix-location-position-table tr.fix-l
   filter: brightness(1.08);
 }
 
+/* Resizable columns for the Routing and User-defined POI grid tables. */
+.map-window .routing-points-column-header > *,
+.map-window .custom-poi-column-header > * { position: relative; }
+.map-window .grid-column-resizer {
+  position: absolute;
+  z-index: 8;
+  top: 0;
+  right: -4px;
+  bottom: 0;
+  width: 9px;
+  cursor: col-resize;
+  touch-action: none;
+}
+.map-window .grid-column-resizer:hover,
+.map-window .grid-column-resizer:active {
+  background: color-mix(in srgb, #2688e8 55%, transparent);
+}
+.map-window .routing-points-column-header,
+.map-window .routing-point-row {
+  grid-template-columns:
+    var(--routingPointColumnWidths-0, 44px)
+    var(--routingPointColumnWidths-1, 54px)
+    var(--routingPointColumnWidths-2, 32px)
+    var(--routingPointColumnWidths-3, minmax(180px, 1fr))
+    60px !important;
+}
+.map-window .custom-poi-column-header,
+.map-window .custom-poi-row {
+  grid-template-columns:
+    34px
+    var(--customPoiColumnWidths-1, 42px)
+    var(--customPoiColumnWidths-2, minmax(130px, 1.1fr))
+    var(--customPoiColumnWidths-3, minmax(150px, 1fr))
+    var(--customPoiColumnWidths-4, minmax(150px, 1fr))
+    34px !important;
+}
+
 /* Routing: keep the waypoint name and coordinates on one content-sized line. */
 .map-window .routing-point-location {
   display: inline-flex !important;
