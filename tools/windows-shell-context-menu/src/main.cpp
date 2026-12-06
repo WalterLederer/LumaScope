@@ -94,11 +94,14 @@ void CollectMenuEntries(HMENU menu, const std::wstring& parent, unsigned depth, 
         info.cbSize = sizeof(info);
         info.fMask = MIIM_ID | MIIM_SUBMENU | MIIM_FTYPE;
         if (!GetMenuItemInfoW(menu, static_cast<UINT>(position), TRUE, &info) || (info.fType & MFT_SEPARATOR)) continue;
+        // Submenus stay intact and are not exposed as individual choices in
+        // the editor. Only direct command entries of the current menu level
+        // can be selected.
+        if (info.hSubMenu) continue;
         const std::wstring label = MenuItemText(menu, static_cast<UINT>(position), info.wID);
         const unsigned duplicate = duplicates[label]++;
         const std::wstring key = MakeMenuKey(parent, label, duplicate);
-        if (info.hSubMenu) CollectMenuEntries(info.hSubMenu, key, depth + 1, entries);
-        else if (info.wID >= 1 && info.wID <= 0x7FFF) entries.push_back({key, label, depth});
+        if (info.wID >= 1 && info.wID <= 0x7FFF) entries.push_back({key, label, depth});
     }
 }
 
@@ -108,6 +111,9 @@ void ApplyMenuFilter(HMENU menu, const std::wstring& parent, const std::set<std:
         info.cbSize = sizeof(info);
         info.fMask = MIIM_ID | MIIM_SUBMENU | MIIM_FTYPE;
         if (!GetMenuItemInfoW(menu, static_cast<UINT>(position), TRUE, &info) || (info.fType & MFT_SEPARATOR)) continue;
+        // Keep submenu trees untouched; the editor only filters direct
+        // command entries and never offers submenu contents for selection.
+        if (info.hSubMenu) continue;
         const std::wstring label = MenuItemText(menu, static_cast<UINT>(position), info.wID);
         unsigned duplicate = 0;
         for (int previous = 0; previous < position; ++previous) {
@@ -211,9 +217,18 @@ void EditMenuFilter(const std::vector<MenuEntry>& entries, std::set<std::wstring
         }
         AppendMenuW(editor, MF_SEPARATOR, 0, nullptr);
         AppendMenuW(editor, MF_STRING, 0x8FFF, L"Done");
+        // Do not forward the editor popup's menu messages to the active
+        // Shell extension. Some handlers interpret unrelated popup messages
+        // as activity in their own context menu.
+        IContextMenu2* previousMenu2 = g_activeMenu2;
+        IContextMenu3* previousMenu3 = g_activeMenu3;
+        g_activeMenu2 = nullptr;
+        g_activeMenu3 = nullptr;
         const UINT choice = TrackPopupMenuEx(editor,
             TPM_RETURNCMD | TPM_RIGHTBUTTON | TPM_LEFTALIGN | TPM_TOPALIGN,
             x, y, g_hostWindow, nullptr);
+        g_activeMenu2 = previousMenu2;
+        g_activeMenu3 = previousMenu3;
         DestroyMenu(editor);
         if (choice == 0x8FFF || choice == 0) break;
         if (choice >= firstItem && choice < firstItem + count) {
