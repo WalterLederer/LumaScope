@@ -92,7 +92,12 @@ const reconcileDirectory = async (
     }>;
   const staleIds: number[] = [];
   for (const row of rows) {
-    const absolute = join(resolve(driveRoot, row.relative_folder_path), row.file_name);
+    const storedFolder = resolve(driveRoot, row.relative_folder_path);
+    const storedRelative = relative(driveRoot, storedFolder);
+    if (storedRelative === '..' || storedRelative.startsWith('..' + sep) || isAbsolute(storedRelative)) {
+      throw new Error(`Cache folder is outside its drive: ${row.relative_folder_path}`);
+    }
+    const absolute = join(storedFolder, row.file_name);
     if (!existingPaths.has(absolute.toLowerCase())) staleIds.push(row.id);
   }
   if (!staleIds.length) return 0;
