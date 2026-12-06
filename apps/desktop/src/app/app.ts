@@ -53,22 +53,11 @@ export default class App {
       const elapsedMs = App.memoryDiagnosticsStartedAt === null ? null : now - App.memoryDiagnosticsStartedAt;
       const toMb = (bytes: number): number => Math.round(bytes / 1024 / 1024);
       const mainMemory = process.memoryUsage();
-      const windows = BrowserWindow.getAllWindows().filter(window =>
-        !window.isDestroyed() && !window.webContents.isDestroyed()
-      );
-      const windowByPid = new Map<number, string>();
-      for (const window of windows) {
-        windowByPid.set(window.webContents.getOSProcessId(), window.getTitle().trim() || 'Untitled window');
-      }
-      const processes = App.application.getAppMetrics()
-        .map(metric => ({
-          pid: metric.pid,
-          type: String(metric.type ?? 'Unknown'),
-          window: windowByPid.get(metric.pid) ?? null,
-          workingSetMb: toMb(metric.memory.workingSetSize * 1024),
-          privateMb: toMb(metric.memory.privateBytes * 1024)
-        }))
-        .sort((a, b) => b.privateMb - a.privateMb);
+      // Electron's getAppMetrics() synchronously queries every Chromium
+      // process. On this machine that diagnostic call coincides with multi-second
+      // main-process stalls, so periodic memory sampling must stay local and cheap.
+      // Renderer/GPU process details remain available through the on-demand
+      // ProcessManager.getProcessMemoryUsage diagnostic action.
       console.info('[MemoryDiagnostics] Snapshot', {
         reason,
         elapsedMs,
@@ -79,8 +68,7 @@ export default class App {
           heapTotalMb: toMb(mainMemory.heapTotal),
           externalMb: toMb(mainMemory.external),
           arrayBuffersMb: toMb(mainMemory.arrayBuffers)
-        },
-        processes
+        }
       });
     } catch (error) {
       console.warn('[MemoryDiagnostics] Could not collect process memory snapshot:', error);
