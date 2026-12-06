@@ -18,6 +18,7 @@ export class TreeComponent<T> implements AfterViewInit, OnDestroy {
   private pathMutationObserver: MutationObserver | null = null;
   private pathResizeObserver: ResizeObserver | null = null;
   private pathUpdateFrame = 0;
+  private pathSurface?: HTMLElement;
   readonly root = input.required<TreeNode<T>>();
   readonly folderStatusColors = input<{ unverified: string; normal: string; cacheOnly: string; empty: string; noContent?: string }>({ unverified: '#999999', normal: '#e0b52f', cacheOnly: '#3697e8', empty: '#d9534f', noContent: '#000000' });
   readonly lastUsedRowColor = input('#b7791f');
@@ -136,8 +137,11 @@ export class TreeComponent<T> implements AfterViewInit, OnDestroy {
   ngAfterViewInit(): void {
     const surface = this.treeSurface?.nativeElement;
     if (!surface) return;
-    // The guide is a separate SVG layer. Coalesce tree mutations into one
-    // direct SVG attribute update instead of feeding geometry through Angular.
+    // The guide is a separate SVG layer. Coalesce tree mutations and the
+    // end of the expand/collapse animation into direct SVG geometry updates.
+    this.pathSurface = surface;
+    surface.addEventListener('animationend', this.scheduleSelectedPathGeometry);
+    surface.addEventListener('transitionend', this.scheduleSelectedPathGeometry);
     this.pathMutationObserver = new MutationObserver(() => this.scheduleSelectedPathGeometry());
     this.pathMutationObserver.observe(surface, { subtree: true, childList: true, attributes: true, attributeFilter: ['class'] });
     this.pathResizeObserver = new ResizeObserver(() => this.scheduleSelectedPathGeometry());
@@ -148,6 +152,8 @@ export class TreeComponent<T> implements AfterViewInit, OnDestroy {
   ngOnDestroy(): void {
     this.pathMutationObserver?.disconnect();
     this.pathResizeObserver?.disconnect();
+    this.pathSurface?.removeEventListener('animationend', this.scheduleSelectedPathGeometry);
+    this.pathSurface?.removeEventListener('transitionend', this.scheduleSelectedPathGeometry);
     if (this.pathUpdateFrame !== 0) cancelAnimationFrame(this.pathUpdateFrame);
   }
 
@@ -180,7 +186,9 @@ export class TreeComponent<T> implements AfterViewInit, OnDestroy {
           // independent of the expand-arrow/icon gap and row indentation.
           return {
             x: folderRect.left - surfaceRect.left - 8 + horizontalOffset,
-            y: rowRect.top + rowRect.height * 0.5 - surfaceRect.top
+            // Align the horizontal turn with the actual folder glyph center,
+            // not the row box; this remains correct while child rows animate in.
+            y: folderRect.top + folderRect.height * 0.5 - surfaceRect.top
           };
         })
         .filter((point): point is { x: number; y: number } => point !== null);
@@ -200,7 +208,6 @@ export class TreeComponent<T> implements AfterViewInit, OnDestroy {
     selectedPath.setAttribute('d', buildPath('.tree-branch.selected-path, .tree-branch.selected-node'));
     // Keep the last-used guide parallel but visibly distinct from the current path.
     lastUsedPath.setAttribute('d', buildPath('.tree-branch.last-used-path', 4));
-    lastUsedPath.setAttribute('stroke', this.lastUsedPathColor());
   };
 
   private readonly pendingExpandability = new Map<T, TreeNode<T>['expandabilityStatus']>();
