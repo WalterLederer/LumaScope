@@ -530,7 +530,10 @@ RemoveExecutableDirs
 & (Join-Path $projectDir "tools/osmand-runtime/stage-helpers.ps1")
 & (Join-Path $projectDir "tools/valhalla-runtime/stage-helpers.ps1")
 
-# Build the native Windows Shell preview host before electron-builder packages resources.
+# Build both native Windows Shell helpers before electron-builder packages resources.
+# The context-menu helper must be rebuilt here as well; build:all only builds
+# the Angular/Electron bundles and otherwise leaves the staged EXE unchanged.
+Invoke-CheckedCommand "npm" @("run", "build:windows-shell-context-menu")
 Invoke-CheckedCommand "npm" @("run", "build:windows-preview-handler")
 
 
@@ -578,6 +581,22 @@ if (-not (Test-Path -LiteralPath $previewHostPackagePath -PathType Leaf)) {
     throw "Windows preview host is missing from the packaged application: $previewHostPackagePath"
 }
 Write-Host "Windows preview host package copy verified" -ForegroundColor Green
+
+# Verify that the packaged context-menu helper is the freshly compiled staged binary.
+$contextMenuHelperStagePath = Join-Path $projectDir "tools\windows-shell-context-menu\stage\lumascope_windows_shell_context_menu.exe"
+$contextMenuHelperPackagePath = Join-Path $projectDir "dist\executables\win-unpacked\resources\windows-shell-context-menu\lumascope_windows_shell_context_menu.exe"
+if (-not (Test-Path -LiteralPath $contextMenuHelperStagePath -PathType Leaf)) {
+    throw "Windows Shell context-menu helper was not built: $contextMenuHelperStagePath"
+}
+if (-not (Test-Path -LiteralPath $contextMenuHelperPackagePath -PathType Leaf)) {
+    throw "Windows Shell context-menu helper is missing from the packaged application: $contextMenuHelperPackagePath"
+}
+$stagedContextMenuLength = (Get-Item -LiteralPath $contextMenuHelperStagePath).Length
+$packagedContextMenuLength = (Get-Item -LiteralPath $contextMenuHelperPackagePath).Length
+if ($stagedContextMenuLength -ne $packagedContextMenuLength) {
+    throw "Packaged Windows Shell context-menu helper differs from the staged build (staged=$stagedContextMenuLength, packaged=$packagedContextMenuLength)."
+}
+Write-Host "Windows Shell context-menu helper package copy verified" -ForegroundColor Green
 
 # Verify the native OsmAnd helper executable. OsmAnd resources are selected
 # from an external folder by the user and are intentionally not packaged.
