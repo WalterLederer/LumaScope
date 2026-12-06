@@ -391,7 +391,7 @@ ui-side-panel {
   padding: 3px 10px 1px;
   font-size: 11px;
   font-weight: 600;
-  color: var(--color-content-default-medium, currentColor);
+  color: #202124 !important;
 }
 :host ::ng-deep .gallery-location-menu-color {
   display: flex;
@@ -400,8 +400,12 @@ ui-side-panel {
   gap: 16px;
   min-height: 30px;
   padding: 3px 10px;
+  color: #202124 !important;
   white-space: nowrap;
   cursor: pointer;
+}
+:host ::ng-deep .gallery-location-menu-color ui-text {
+  color: #202124 !important;
 }
 :host ::ng-deep .gallery-location-menu-color input[type="color"] {
   flex: 0 0 34px;
