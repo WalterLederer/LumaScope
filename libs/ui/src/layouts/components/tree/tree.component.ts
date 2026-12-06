@@ -208,29 +208,35 @@ export class TreeComponent<T> implements AfterViewInit, OnDestroy {
     this.treeRoot.set(root);
   };
 
-  /** Update only a node's expandability without replacing its loaded children. */
-  readonly updateNodeExpandability = (id: T, status: 'normal' | 'cacheOnly' | 'empty'): void => {
-    const root = structuredClone(this.treeRoot());
+  /** Apply a complete probe batch with one tree clone and one signal update. */
+  readonly updateNodeExpandabilities = (
+    updates: Array<{ id: T; status: 'normal' | 'cacheOnly' | 'empty' }>
+  ): void => {
+    if (updates.length === 0) return;
+    const root = this.treeRoot();
     if (root === null) {
-      this.pendingExpandability.set(id, status);
+      for (const update of updates) this.pendingExpandability.set(update.id, update.status);
       return;
     }
-    const target = this.findTreeNode([root], id);
-    if (target === null) {
-      this.pendingExpandability.set(id, status);
-      console.debug('[Tree.updateNodeExpandability] Node not in current tree; queued', { id, status });
-      return;
+
+    const next = structuredClone(root);
+    for (const update of updates) {
+      const target = this.findTreeNode([next], update.id);
+      if (target === null) {
+        this.pendingExpandability.set(update.id, update.status);
+        continue;
+      }
+      this.pendingExpandability.delete(update.id);
+      target.expandabilityStatus = update.status;
+      target.hasChildren = update.status !== 'empty';
+      target.hasChildrenChecked = true;
     }
-    this.pendingExpandability.delete(id);
-    target.expandabilityStatus = status;
-    console.debug('[Tree.updateNodeExpandability] Applied', {
-      id,
-      status,
-      icon: target.isOpen === true ? target.openIcon : target.closedIcon
-    });
-    target.hasChildren = status !== 'empty';
-    target.hasChildrenChecked = true;
-    this.treeRoot.set(root);
+    this.treeRoot.set(next);
+  };
+
+  /** Update one node without replacing its loaded children. */
+  readonly updateNodeExpandability = (id: T, status: 'normal' | 'cacheOnly' | 'empty'): void => {
+    this.updateNodeExpandabilities([{ id, status }]);
   };
 
   readonly updateNode = (node: TreeNode<T>) => {
