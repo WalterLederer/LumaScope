@@ -206,14 +206,17 @@ export class GalleryPage {
   readonly thumbSize$ = this.galleryState.thumbSize();
 
   constructor() {
-    this.selectedLocation$.subscribe(location => {
-      if (!location) return;
-      const root = this.tree()?.getTreeSnapshot();
-      // The first location can be restored by galleryRoot$ if the tree has not
-      // rendered yet. Once mounted, navigation only mutates this live snapshot.
-      if (!root) return;
-      const restoreId = ++this.selectedTreeRestoreId;
-      void this.restoreTreePathForLocation(root, location, restoreId);
+    effect(onCleanup => {
+      const subscription = this.selectedLocation$.subscribe(location => {
+        if (!location) return;
+        const root = this.tree()?.getTreeSnapshot();
+        // The first location can be restored by galleryRoot$ if the tree has not
+        // rendered yet. Once mounted, navigation only mutates this live snapshot.
+        if (!root) return;
+        const restoreId = ++this.selectedTreeRestoreId;
+        void this.restoreTreePathForLocation(root, location, restoreId);
+      });
+      onCleanup(() => subscription.unsubscribe());
     });
 
     void this.processManager.getPlatform().then(platform => this.isWindows.set(platform === 'win32')).catch(() => this.isWindows.set(false));
@@ -315,6 +318,7 @@ export class GalleryPage {
     restoreId: number
   ): Promise<void> => {
     const config = await firstValueFrom(this.configuration.config().pipe(take(1)));
+    if (restoreId !== this.selectedTreeRestoreId) return;
     const normalizePath = (value: string): string =>
       value.replace(/[\\/]+/g, '/').replace(/\\/+$/, '').toLocaleLowerCase();
     const matchingFavorite = config.gallery.locations
@@ -348,6 +352,7 @@ export class GalleryPage {
     const normalizePath = (value: string): string =>
       value.split('\\').join('/').replace(/\/+$/, '').toLocaleLowerCase();
 
+    if (restoreId !== this.selectedTreeRestoreId) return;
     const normalizedSelection = normalizePath(selectedPath);
     const clearPreviousSelection = (nodes: TreeNode<string>[]): void => {
       for (const node of nodes) {
