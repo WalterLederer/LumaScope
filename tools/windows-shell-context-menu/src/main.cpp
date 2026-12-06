@@ -400,7 +400,7 @@ void EmitMenuFilter(const std::vector<MenuEntry>& entries, const std::set<std::w
         const std::wstring record = L"FILTER\t" + type + L"\t1\t" + EncodeMenuKey(entry.key)
             + L"\t" + EncodeMenuKey(entry.label) + L"\t" + EncodeMenuKey(entry.application)
             + L"\t" + (selected.find(entry.key) != selected.end() ? L"1" : L"0")
-            + L"\t" + (g_menuColors.count(entry.key) ? [&entry]() { wchar_t rgb[7]{}; std::swprintf(rgb, 7, L"%06X", static_cast<unsigned>(g_menuColors[entry.key])); return std::wstring(rgb); }() : L"") + L"\n";
+            + L"\t" + (g_menuColors.count(entry.key) ? [&entry]() { wchar_t rgb[7]{}; std::swprintf(rgb, 7, L"%06X", static_cast<unsigned>((GetRValue(g_menuColors[entry.key]) << 16) | (GetGValue(g_menuColors[entry.key]) << 8) | GetBValue(g_menuColors[entry.key]))); return std::wstring(rgb); }() : L"") + L"\n";
         std::string bytes;
         bytes.reserve(record.size());
         for (wchar_t ch : record) bytes.push_back(static_cast<char>(ch));
