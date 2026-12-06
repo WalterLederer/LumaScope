@@ -508,7 +508,7 @@ LRESULT CALLBACK HostWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
                             if (menu) {
                                 constexpr UINT firstCommand = 1;
                                 constexpr UINT lastCommand = 0x7FFF;
-                                hr = retained->menu->QueryContextMenu(menu, 0, firstCommand, lastCommand, CMF_NORMAL | CMF_EXTENDEDVERBS);
+                                hr = retained->menu->QueryContextMenu(menu, 0, firstCommand, lastCommand, CMF_NORMAL);
                                 if (FAILED(hr)) {
                                     fwprintf(stderr, L"[LumaScopeShellHost] QueryContextMenu failed: 0x%08lX\n", static_cast<unsigned long>(hr));
                                 }
