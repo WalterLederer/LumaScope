@@ -33,6 +33,7 @@ type DirectoryWorkerResponse<T> = {
 
 type DirectoryWorkerTask = {
   requestId: number;
+  priority: number;
   payload: DirectoryWorkerPayload;
   resolve: (value: unknown) => void;
   reject: (error: Error) => void;
@@ -51,12 +52,18 @@ class DirectoryWorkerPool {
   run<T>(payload: DirectoryWorkerPayload): Promise<T> {
     if (this.closed) return Promise.reject(new Error('Directory worker pool is shutting down.'));
     return new Promise<T>((resolve, reject) => {
-      this.queue.push({
+      const isBackgroundProbe = 'mode' in payload && payload.mode === 'directoryProbe';
+      const task: DirectoryWorkerTask = {
         requestId: this.nextRequestId++,
+        priority: isBackgroundProbe ? 1 : 0,
         payload,
         resolve: value => resolve(value as T),
         reject
-      });
+      };
+      // Foreground image enumeration must pass queued favorite-status probes.
+      const insertionIndex = this.queue.findIndex(queued => queued.priority > task.priority);
+      if (insertionIndex < 0) this.queue.push(task);
+      else this.queue.splice(insertionIndex, 0, task);
       this.dispatch();
     });
   }
