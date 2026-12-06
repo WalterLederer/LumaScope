@@ -2458,54 +2458,11 @@ export class CacheManager {
     return true;
   };
 
-  private readonly reconcilePhotoRecordsInScope = (directory: string, sourceNames: string[], recursive: boolean): number => {
-    const root = resolve(directory);
-    const databaseKey = this.databaseKeyForPath(root);
-    const db = this.databaseForPath(root);
-    const folder = this.toRelativeFolderPath(root, databaseKey);
-    if (folder === null) throw new Error(`Directory is outside its photo database drive: ${root}`);
-    const folderPrefix = folder ? folder.replace(/[\\/]+$/, '') + String.fromCharCode(92) : '';
-    const existingPaths = new Set<string>();
-    for (const sourceName of sourceNames) {
-      const absolute = resolve(sourceName);
-      const relativePath = relative(root, absolute);
-      if (relativePath === '..' || relativePath.startsWith('..' + sep) || isAbsolute(relativePath)) {
-        throw new Error(`A verified image path is outside the selected folder: ${sourceName}`);
-      }
-      existingPaths.add(absolute.toLowerCase());
-    }
-
-    // Restrict reconciliation in SQLite before materializing rows. Reading every
-    // photo record on the drive made a single-folder refresh scale with the entire
-    // photo database and caused large synchronous path-normalization workloads.
-    const rows = db.prepare(`SELECT photos.id, photos.file_name, paths.relative_folder_path
-      FROM photos JOIN paths ON paths.id = photos.path_id
-      WHERE paths.relative_folder_path = :folder COLLATE NOCASE
-        OR (:recursive = 1
-          AND paths.relative_folder_path >= :folderPrefix COLLATE NOCASE
-          AND paths.relative_folder_path < (:folderPrefix || char(1114111)) COLLATE NOCASE)`)
-      .all({ folder, recursive: recursive ? 1 : 0, folderPrefix }) as Array<{
-        id: number; file_name: string; relative_folder_path: string
-      }>;
-    const staleIds: number[] = [];
-    for (const row of rows) {
-      const absolute = join(this.resolveStoredFolderPath(row.relative_folder_path, databaseKey), row.file_name);
-      if (!existingPaths.has(absolute.toLowerCase())) staleIds.push(row.id);
-    }
-
-    if (!staleIds.length) return 0;
-    const deletePhoto = db.prepare('DELETE FROM photos WHERE id = :id');
-    db.exec('BEGIN IMMEDIATE;');
-    try {
-      for (const id of staleIds) deletePhoto.run({ id });
-      db.exec('DELETE FROM paths WHERE id NOT IN (SELECT DISTINCT path_id FROM photos);');
-      db.exec('COMMIT;');
-    } catch (error) {
-      try { db.exec('ROLLBACK;'); } catch { /* Preserve the database error. */ }
-      throw error;
-    }
-    return staleIds.length;
-  };
+  private readonly reconcilePhotoRecordsInScope = (
+    directory: string,
+    sourceNames: string[],
+    recursive: boolean
+  ): Promise<number> => this.photoDbWorker.reconcileDirectory(directory, sourceNames, recursive);
 
   @IpcHandler({ name: 'CacheManager.reconcilePhotoRecordsFromDisk' })
   readonly reconcilePhotoRecordsFromDisk = async (
@@ -2574,14 +2531,12 @@ export class CacheManager {
   @IpcHandler({ name: 'CacheManager.getDirectoryPhotoLocations' })
   readonly getDirectoryPhotoLocations = async (_event: IpcMainInvokeEvent, directory: string, recursive = false, reconcile = true): Promise<PhotoLocation[]> => {
     if (typeof directory !== 'string' || !directory.trim()) throw new Error('A valid image folder path is required.');
-    if (!recursive && reconcile) {
-      const entries = await readdir(directory, { withFileTypes: true });
-      const sourceNames = entries
-        .filter(entry => entry.isFile() || entry.isSymbolicLink())
-        .map(entry => join(directory, entry.name));
-      this.reconcilePhotoRecordsInScope(directory, sourceNames, false);
-    }
     const db = this.databaseForPath(directory);
+    if (!recursive && reconcile) {
+      // Reconciliation scans the selected folder and compares its indexed
+      // records on the persistent photo DB worker, never on Electron's main thread.
+      await this.photoDbWorker.reconcileDirectory(directory, undefined, false);
+    }
     const databaseKey = this.databaseKeyForPath(directory);
     this.activeDatabaseKey = databaseKey;
     const folder = this.toRelativeFolderPath(directory, databaseKey) ?? '';
