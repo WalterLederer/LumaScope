@@ -13,9 +13,10 @@ import { TreeLoadRequest } from './tree.component.types';
 })
 export class TreeComponent<T> implements AfterViewInit, OnDestroy {
   @ViewChild('treeSurface', { static: false }) private treeSurface?: ElementRef<HTMLElement>;
-  protected readonly selectedPathGeometry = signal('');
+  @ViewChild('selectedPath', { static: false }) private selectedPath?: ElementRef<SVGPathElement>;
   private pathMutationObserver: MutationObserver | null = null;
   private pathResizeObserver: ResizeObserver | null = null;
+  private pathUpdateFrame = 0;
   readonly root = input.required<TreeNode<T>>();
   readonly folderStatusColors = input<{ unverified: string; normal: string; cacheOnly: string; empty: string }>({ unverified: '#999999', normal: '#e0b52f', cacheOnly: '#3697e8', empty: '#d9534f' });
   readonly enableLoading = input(false);
@@ -86,21 +87,33 @@ export class TreeComponent<T> implements AfterViewInit, OnDestroy {
   ngAfterViewInit(): void {
     const surface = this.treeSurface?.nativeElement;
     if (!surface) return;
-    this.pathMutationObserver = new MutationObserver(() => this.updateSelectedPathGeometry());
-    this.pathMutationObserver.observe(surface, { subtree: true, childList: true, attributes: true, attributeFilter: ['class', 'style'] });
-    this.pathResizeObserver = new ResizeObserver(() => this.updateSelectedPathGeometry());
+    // The guide is a separate SVG layer. Coalesce tree mutations into one
+    // direct SVG attribute update instead of feeding geometry through Angular.
+    this.pathMutationObserver = new MutationObserver(() => this.scheduleSelectedPathGeometry());
+    this.pathMutationObserver.observe(surface, { subtree: true, childList: true, attributes: true, attributeFilter: ['class'] });
+    this.pathResizeObserver = new ResizeObserver(() => this.scheduleSelectedPathGeometry());
     this.pathResizeObserver.observe(surface);
-    this.updateSelectedPathGeometry();
+    this.scheduleSelectedPathGeometry();
   }
 
   ngOnDestroy(): void {
     this.pathMutationObserver?.disconnect();
     this.pathResizeObserver?.disconnect();
+    if (this.pathUpdateFrame !== 0) cancelAnimationFrame(this.pathUpdateFrame);
   }
+
+  private readonly scheduleSelectedPathGeometry = (): void => {
+    if (this.pathUpdateFrame !== 0) return;
+    this.pathUpdateFrame = requestAnimationFrame(() => {
+      this.pathUpdateFrame = 0;
+      this.updateSelectedPathGeometry();
+    });
+  };
 
   private readonly updateSelectedPathGeometry = (): void => {
     const surface = this.treeSurface?.nativeElement;
-    if (!surface) return;
+    const pathElement = this.selectedPath?.nativeElement;
+    if (!surface || !pathElement) return;
     const surfaceRect = surface.getBoundingClientRect();
     const points = Array.from(surface.querySelectorAll<HTMLElement>('.tree-branch.selected-path'))
       .map(branch => {
@@ -109,14 +122,16 @@ export class TreeComponent<T> implements AfterViewInit, OnDestroy {
         if (!row || !anchor) return null;
         const rowRect = row.getBoundingClientRect();
         const anchorRect = anchor.getBoundingClientRect();
+        // Keep the complete guide one row lower and inset it a little further
+        // from the folder glyphs. Row height is the tree's actual line height.
         return {
-          x: anchorRect.left - surfaceRect.left,
-          y: rowRect.top + rowRect.height / 2 - surfaceRect.top
+          x: anchorRect.left - surfaceRect.left + rowRect.height / 2,
+          y: rowRect.top + rowRect.height * 1.5 - surfaceRect.top
         };
       })
       .filter((point): point is { x: number; y: number } => point !== null);
     if (points.length < 2) {
-      this.selectedPathGeometry.set('');
+      pathElement.setAttribute('d', '');
       return;
     }
     let path = `M ${points[0].x} ${points[0].y}`;
@@ -125,7 +140,7 @@ export class TreeComponent<T> implements AfterViewInit, OnDestroy {
       const current = points[index];
       path += ` L ${previous.x} ${current.y} L ${current.x} ${current.y}`;
     }
-    this.selectedPathGeometry.set(path);
+    pathElement.setAttribute('d', path);
   };
 
   private readonly pendingExpandability = new Map<T, TreeNode<T>['expandabilityStatus']>();
