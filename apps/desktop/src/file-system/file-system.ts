@@ -830,7 +830,7 @@ export class FileSystem {
         path, count: data.length, directoriesRead: enumeration.directoriesRead,
         fileEntries: enumeration.fileEntries, enumerationMs: Number(enumeration.enumerationMs.toFixed(1)),
         metadataMs: Number(enumeration.metadataMs.toFixed(1)), workerDurationMs: Number(enumeration.durationMs.toFixed(1)),
-        workerStartupMs: Number(Math.max(0, enumerationDurationMs - enumeration.durationMs).toFixed(1)),
+        workerWaitMs: Number(Math.max(0, enumerationDurationMs - enumeration.durationMs).toFixed(1)),
         nativeDirectories: enumeration.nativeDirectories, fallbackDirectories: enumeration.fallbackDirectories,
         sortMs: Number(sortDurationMs.toFixed(1)), durationMs: Date.now() - startedAt
       }));
