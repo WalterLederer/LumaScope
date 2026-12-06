@@ -1,5 +1,5 @@
 import { NgTemplateOutlet } from '@angular/common';
-import { ChangeDetectionStrategy, Component, effect, input, output, signal, TemplateRef, untracked } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, input, output, signal, TemplateRef, untracked } from '@angular/core';
 import { TreeNodeComponent } from '../tree-node/tree-node.component';
 import { TreeNode } from '../tree-node/tree-node.component.types';
 import { TreeLoadRequest } from './tree.component.types';
@@ -25,6 +25,24 @@ export class TreeComponent<T> {
   readonly move = output<{ node: TreeNode<T>; direction: 'up' | 'down' }>();
   readonly contextMenuRequested = output<{ node: TreeNode<T>; event: MouseEvent }>();
   protected readonly treeRoot = signal<TreeNode<T> | null>(null);
+  protected readonly selectedPathColor = computed(() => {
+    const findSelected = (nodes: TreeNode<T>[]): TreeNode<T> | null => {
+      for (const node of nodes) {
+        if (node.isSelected === true) return node;
+        const child = node.children === undefined ? null : findSelected(node.children);
+        if (child !== null) return child;
+      }
+      return null;
+    };
+    const selected = this.treeRoot();
+    const status = selected === null ? null : findSelected([selected])?.expandabilityStatus;
+    switch (status) {
+      case 'normal': return '#e0b52f';
+      case 'cacheOnly': return '#3697e8';
+      case 'empty': return '#d9534f';
+      default: return '#999';
+    }
+  });
   private readonly pendingExpandability = new Map<T, TreeNode<T>['expandabilityStatus']>();
 
   constructor() {
