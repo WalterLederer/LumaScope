@@ -18,7 +18,7 @@
             <ui-tree #tree
                      [root]="galleryRoot"
                      [folderStatusColors]="folderStatusColors()"
-                     [lastUsedColor]="lastUsedColor()"
+                     [lastUsedColor]="lastUsedColor()" [rowHeight]="favoriteFolderRowHeight()"
                      [menu]="galleryMenu"
                      [inlineActions]="true"
                      [actionsColumnPosition]="actionsColumnPosition()"
@@ -58,7 +58,7 @@
             <ui-tree #tree
                      [root]="galleryRoot"
                      [folderStatusColors]="folderStatusColors()"
-                     [lastUsedColor]="lastUsedColor()"
+                     [lastUsedColor]="lastUsedColor()" [rowHeight]="favoriteFolderRowHeight()"
                      [menu]="galleryMenu"
                      [inlineActions]="true"
                      [actionsColumnPosition]="actionsColumnPosition()"
@@ -112,6 +112,15 @@
       <label class="gallery-location-menu-checkbox">
         <input type="checkbox" [checked]="autoSortFavorites ?? true" (change)="onAutoSortFavoritesChange($event)" />
         <ui-text [inherit]="true">Auto sort</ui-text>
+      </label>
+      <label class="gallery-location-menu-color">
+        <ui-text [inherit]="true">Favorite folder row height: {{ favoriteFolderRowHeight() }} px</ui-text>
+        <input type="range"
+               min="24"
+               max="36"
+               step="1"
+               [value]="favoriteFolderRowHeight()"
+               (input)="onFavoriteFolderRowHeightChange($event)" />
       </label>
       <label class="gallery-location-menu-checkbox">
         <input type="checkbox"
