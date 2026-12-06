@@ -137,6 +137,7 @@ export class Configuration {
         locations: [ paths.pictures ],
         dataSource: 'filesystem',
         autoSortFavorites: true,
+        folderStatusColors: { unverified: '#999999', normal: '#e0b52f', cacheOnly: '#3697e8', empty: '#d9534f' },
         thumbWidth: defaultThumbWidth,
         thumbHeight: defaultThumbHeight
       },
