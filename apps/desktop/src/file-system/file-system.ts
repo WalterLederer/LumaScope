@@ -723,7 +723,7 @@ export class FileSystem {
         }
       } catch (workerError) {
         const workerMessage = workerError instanceof Error ? workerError.message : String(workerError);
-        if (/\\bENOENT\\b|no such file or directory/i.test(workerMessage)) throw workerError;
+        if (/\bENOENT\b|no such file or directory/i.test(workerMessage)) throw workerError;
         console.warn('[FileSystem.readImages] Persistent worker unavailable; using native enumeration fallback:', workerError);
         enumeration = await enumerateImagesWithoutWorker(path, recursive, includeUnsupported);
       }
