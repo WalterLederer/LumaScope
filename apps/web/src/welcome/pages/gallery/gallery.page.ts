@@ -27,6 +27,13 @@ import { DefaultPipe } from '../../../system/pipes/default/default.pipe';
 import { ViewNavigator } from '../../../viewer/services/view-navigator/view-navigator';
 import { Keyboard } from '../../../system/services/keyboard/keyboard';
 
+const defaultFavoriteFolderStatusColors = {
+  unverified: '#999999',
+  normal: '#e0b52f',
+  cacheOnly: '#3697e8',
+  empty: '#d9534f'
+} as const;
+
 @Component({
   selector: 'app-gallery',
   imports: [
@@ -148,6 +155,7 @@ export class GalleryPage {
   readonly autoSortFavorites$ = this.galleryLocations.autoSortFavorites();
 
   protected readonly showLastUsedPath = signal(false);
+  protected readonly folderStatusColors = signal({ ...defaultFavoriteFolderStatusColors });
   protected readonly hasLastUsedPath = signal(false);
 
   private selectedTreeRestoreId = 0;
@@ -223,6 +231,10 @@ export class GalleryPage {
     void this.processManager.getPlatform().then(platform => this.isWindows.set(platform === 'win32')).catch(() => this.isWindows.set(false));
     this.configuration.config().pipe(take(1)).subscribe(config => {
       this.actionsColumnPosition.set(config.system.galleryFavoritesActionsColumnPosition === 'right' ? 'right' : 'left');
+      this.folderStatusColors.set({
+        ...defaultFavoriteFolderStatusColors,
+        ...config.gallery.folderStatusColors
+      });
     });
 
     // Only the image-grid instance owns window-title and automatic cache-build side effects.
@@ -424,6 +436,14 @@ export class GalleryPage {
 
   protected readonly onAutoSortFavoritesChange = (event: Event): void => {
     this.galleryLocations.setAutoSortFavorites((event.target as HTMLInputElement).checked);
+  };
+
+  protected readonly onFolderStatusColorChange = (status: keyof typeof defaultFavoriteFolderStatusColors, event: Event): void => {
+    const color = (event.target as HTMLInputElement).value;
+    if (!/^#[0-9A-Fa-f]{6}$/.test(color)) return;
+    const colors = { ...this.folderStatusColors(), [status]: color };
+    this.folderStatusColors.set(colors);
+    this.configuration.updateGalleryConfig({ folderStatusColors: colors });
   };
 
   protected readonly onShowLastUsedPathChange = async (event: Event): Promise<void> => {
