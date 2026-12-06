@@ -93,16 +93,49 @@ export class TreeNodeComponent<T> implements OnInit, OnDestroy {
     this.revision();
     return this.node().expandabilityStatus ?? 'unverified';
   });
-  // Folder status icons use the exact configured colour. The icon component
-  // disables its multicolour gradient when this override is present, avoiding
-  // hue/filter approximations that leave orange artwork visible on grey.
-  protected readonly folderColorOverride = computed(() => {
+  // Keep the original multicolour folder artwork for every chromatic status.
+  // Only neutral greys use a solid override, because hue rotation cannot
+  // reliably remove the orange/yellow tones from a multicolour gradient.
+  protected readonly folderStatusColor = computed(() => {
     this.revision();
     const currentIcon = this.icon();
     if (currentIcon !== 'folderFilled' && currentIcon !== 'folderOpenFilled') return null;
     const colors = this.folderStatusColors();
     const status = this.expandabilityStatus();
     return colors[status] ?? colors.unverified;
+  });
+
+  protected readonly folderColorOverride = computed(() => {
+    const color = this.folderStatusColor();
+    if (!color) return null;
+    const hex = color.replace('#', '');
+    if (!/^[0-9a-f]{6}$/i.test(hex)) return null;
+    const red = parseInt(hex.slice(0, 2), 16);
+    const green = parseInt(hex.slice(2, 4), 16);
+    const blue = parseInt(hex.slice(4, 6), 16);
+    return Math.max(red, green, blue) - Math.min(red, green, blue) < 7 ? color : null;
+  });
+
+  protected readonly folderIconFilter = computed(() => {
+    const color = this.folderStatusColor();
+    if (!color) return 'none';
+    const hex = color.replace('#', '');
+    if (!/^[0-9a-f]{6}$/i.test(hex)) return 'none';
+    const red = parseInt(hex.slice(0, 2), 16) / 255;
+    const green = parseInt(hex.slice(2, 4), 16) / 255;
+    const blue = parseInt(hex.slice(4, 6), 16) / 255;
+    const max = Math.max(red, green, blue);
+    const min = Math.min(red, green, blue);
+    const delta = max - min;
+    if (delta < 0.025) return 'none';
+
+    let hue = 0;
+    if (max === red) hue = 60 * (((green - blue) / delta) % 6);
+    else if (max === green) hue = 60 * ((blue - red) / delta + 2);
+    else hue = 60 * ((red - green) / delta + 4);
+    if (hue < 0) hue += 360;
+    const rotation = ((hue - 45 + 540) % 360) - 180;
+    return `hue-rotate(${rotation}deg) saturate(1.35)`;
   });
 
   protected readonly isRootNode = (): boolean => String(this.node().id) === ''; 
