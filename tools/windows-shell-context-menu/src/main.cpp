@@ -208,7 +208,7 @@ void CollectMenuEntries(HMENU menu, IContextMenu* shellMenu, const std::wstring&
         // Only direct, top-level leaf commands are editable. Submenus and
         // their contents are deliberately ignored, but logged for diagnosis.
         if (info.hSubMenu) {
-            std::wstring submenuLabel = menuText;
+            const std::wstring submenuLabel = MenuItemText(menu, static_cast<UINT>(position), info.wID);
             fwprintf(stderr, L"[LumaScopeShellHost] Ignoring top-level submenu: position=%d id=%u type=0x%X label='%ls'.\\n",
                 position, info.wID, info.fType, submenuLabel.c_str());
             continue;
