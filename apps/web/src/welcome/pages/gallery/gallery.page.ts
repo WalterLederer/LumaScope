@@ -733,7 +733,7 @@ export class GalleryPage {
     // Probe one directory at a time. These checks use asynchronous directory
     // iteration; serial background work avoids competing with foreground image
     // enumeration while the second persistent worker remains available.
-    const batchSize = 1;
+    const batchSize = 8;
     const concurrency = 1;
     const checkBatch = async (batch: TreeNode<string>[]): Promise<void> => {
       try {
