@@ -62,7 +62,9 @@ export interface AppConfigV1Gallery {
   autoSortFavorites?: boolean;
   /** Configurable folder status colours used by the favorites tree. */
   folderStatusColors?: { unverified: string; normal: string; cacheOnly: string; empty: string; noContent?: string };
-  /** Colors for the Last used shortcut row and its independent path guide. */
+  /** Shared color for the Last used shortcut row and its path guide. */
+  lastUsedColor?: string;
+  /** Legacy colors retained for older configuration files. */
   lastUsedRowColor?: string;
   lastUsedPathColor?: string;
   thumbWidth?: number;
@@ -193,6 +195,7 @@ export const isAppConfig: (input: unknown) => input is AppConfigV1 = (() => {
   const _io1 = (input: any): boolean =>
     Array.isArray(input.locations) && input.locations.every((elem: any) => 'string' === typeof elem)
     && (undefined === input.autoSortFavorites || 'boolean' === typeof input.autoSortFavorites)
+    && (undefined === input.lastUsedColor || typeof input.lastUsedColor === 'string' && /^#[0-9A-Fa-f]{6}$/.test(input.lastUsedColor))
     && (undefined === input.lastUsedRowColor || typeof input.lastUsedRowColor === 'string' && /^#[0-9A-Fa-f]{6}$/.test(input.lastUsedRowColor))
     && (undefined === input.lastUsedPathColor || typeof input.lastUsedPathColor === 'string' && /^#[0-9A-Fa-f]{6}$/.test(input.lastUsedPathColor))
     && (undefined === input.folderStatusColors || 'object' === typeof input.folderStatusColors && null !== input.folderStatusColors && !Array.isArray(input.folderStatusColors) && ['unverified', 'normal', 'cacheOnly', 'empty'].every((key: string) => typeof input.folderStatusColors[key] === 'string' && /^#[0-9A-Fa-f]{6}$/.test(input.folderStatusColors[key])) && (undefined === input.folderStatusColors.noContent || typeof input.folderStatusColors.noContent === 'string' && /^#[0-9A-Fa-f]{6}$/.test(input.folderStatusColors.noContent)))
