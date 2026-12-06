@@ -377,12 +377,14 @@ export class GalleryPage {
 
     // Always retain the actual current-folder path. The optional Last used
     // guide is restored alongside it and published together in one tree update.
+    const changedPathNodeIds = new Set<string>();
     const childrenToCheck = await this.restoreSelectedTreePath(
       restoreRoot,
       selectedLocation,
       restoreId,
       'selected',
-      !showLastUsed
+      !showLastUsed,
+      changedPathNodeIds
     );
     if (showLastUsed && validLastUsedPath) {
       const lastUsedChildren = await this.restoreSelectedTreePath(
@@ -390,7 +392,8 @@ export class GalleryPage {
         validLastUsedPath,
         restoreId,
         'lastUsed',
-        true
+        true,
+        changedPathNodeIds
       );
       childrenToCheck.push(...lastUsedChildren);
     }
@@ -404,13 +407,13 @@ export class GalleryPage {
     selectedPath: string,
     restoreId: number,
     pathKind: 'selected' | 'lastUsed' = 'selected',
-    publishTree = true
+    publishTree = true,
+    changedIds = new Set<string>()
   ): Promise<TreeNode<string>[]> => {
     // Prepare the complete restored state locally. Publish it only once after
     // all required directory levels for both paths have been resolved.
     const normalizePath = (value: string): string =>
       value.split('\\').join('/').replace(/\/+$/, '').toLocaleLowerCase();
-    const changedIds = new Set<string>();
     const publish = (): void => {
       if (publishTree && restoreId === this.selectedTreeRestoreId) {
         this.tree()?.updateTreeSnapshot(root, changedIds);
