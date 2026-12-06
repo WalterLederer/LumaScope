@@ -208,7 +208,7 @@ const loadFastReaddir = (): FastReaddir | null => {
 };
 
 port.once('message', async (request: WorkerRequest | DirectoryProbeRequest) => {
-  if ('mode' in request && request.mode === 'directoryProbe') {
+  if (!('path' in request)) {
     try {
       const data = await probeDirectories(request.paths);
       port!.postMessage({ success: true, data });
