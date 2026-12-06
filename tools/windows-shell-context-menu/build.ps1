@@ -23,4 +23,4 @@ $executable = Join-Path $destination 'lumascope_windows_shell_context_menu.exe'
 if (-not (Test-Path -LiteralPath $executable -PathType Leaf)) {
     throw "Windows Shell context-menu helper was not created: $executable"
 }
-Write-Host "Windows Shell context-menu helper ready: $executable"
+Write-Host "Persistent Windows Shell context-menu host ready: $executable"
