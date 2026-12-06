@@ -483,9 +483,11 @@ ui-side-panel {
   color: var(--last-used-color, #b7791f) !important;
 }
 :host ::ng-deep .gallery-folder-tree ui-tree-node.last-used-shortcut .last-used-label,
-:host ::ng-deep .gallery-folder-tree ui-tree-node.last-used-shortcut ui-text,
-:host ::ng-deep .gallery-folder-tree ui-tree-node.last-used-shortcut .prefix {
+:host ::ng-deep .gallery-folder-tree ui-tree-node.last-used-shortcut ui-text {
   color: var(--last-used-color, #b7791f) !important;
+}
+:host ::ng-deep .gallery-folder-tree ui-tree-node.last-used-shortcut ui-icon.prefix {
+  color: color-mix(in srgb, var(--last-used-color, #b7791f) 72%, black) !important;
 }
 :host ::ng-deep .gallery-folder-tree ui-tree-node.last-used-shortcut:hover {
   background-color: color-mix(in srgb, var(--last-used-color, #b7791f) 28%, transparent) !important;
