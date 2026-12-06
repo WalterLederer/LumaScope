@@ -1,5 +1,5 @@
 import { NgTemplateOutlet } from '@angular/common';
-import { AfterViewInit, ChangeDetectionStrategy, Component, computed, effect, ElementRef, input, OnDestroy, output, signal, TemplateRef, untracked, ViewChild } from '@angular/core';
+import { AfterViewInit, ChangeDetectionStrategy, Component, computed, effect, ElementRef, input, OnDestroy, output, signal, TemplateRef, untracked, ViewChild, WritableSignal } from '@angular/core';
 import { TreeNodeComponent } from '../tree-node/tree-node.component';
 import { TreeNode } from '../tree-node/tree-node.component.types';
 import { TreeLoadRequest } from './tree.component.types';
@@ -32,8 +32,16 @@ export class TreeComponent<T> implements AfterViewInit, OnDestroy {
   readonly contextMenuRequested = output<{ node: TreeNode<T>; event: MouseEvent }>();
   protected readonly treeRoot = signal<TreeNode<T> | null>(null);
   protected readonly treeRevision = signal(0);
-  private readonly nodeRevisions = signal(new Map<T, number>());
-  protected readonly nodeRevision = (id: T): number => this.nodeRevisions().get(id) ?? 0;
+  private readonly nodeRevisions = new Map<T, WritableSignal<number>>();
+  protected readonly nodeRevision = (id: T): number => this.getNodeRevisionSignal(id)();
+  private readonly getNodeRevisionSignal = (id: T): WritableSignal<number> => {
+    let revision = this.nodeRevisions.get(id);
+    if (revision === undefined) {
+      revision = signal(0);
+      this.nodeRevisions.set(id, revision);
+    }
+    return revision;
+  };
   protected readonly isNodeOnSelectedPath = (node: TreeNode<T>): boolean => {
     this.nodeRevision(node.id);
     return node.isOnSelectedPath === true;
@@ -48,18 +56,20 @@ export class TreeComponent<T> implements AfterViewInit, OnDestroy {
     if (root === null) return;
     const ids = changedIds === undefined ? [] : Array.from(changedIds);
     if (changedIds === undefined) {
+      const activeIds = new Set<T>();
       const collect = (nodes: TreeNode<T>[]): void => {
         for (const node of nodes) {
           ids.push(node.id);
+          activeIds.add(node.id);
           if (node.children?.length) collect(node.children);
         }
       };
       collect([root]);
+      for (const id of this.nodeRevisions.keys()) {
+        if (!activeIds.has(id)) this.nodeRevisions.delete(id);
+      }
     }
-    if (ids.length === 0) return;
-    const next = new Map(this.nodeRevisions());
-    for (const id of ids) next.set(id, (next.get(id) ?? 0) + 1);
-    this.nodeRevisions.set(next);
+    for (const id of ids) this.getNodeRevisionSignal(id).update(value => value + 1);
   };
   protected readonly folderStatusIconFilter = (status: 'unverified' | 'normal' | 'cacheOnly' | 'empty'): string => {
     const color = this.folderStatusColors()[status].toLocaleLowerCase();
@@ -326,7 +336,6 @@ export class TreeComponent<T> implements AfterViewInit, OnDestroy {
       return previous === undefined ? child : this.mergeTreeState(child, previous);
     });
     this.notifyTreeChanged([target.id]);
-
   };
 
   /** Insert or replace the synthetic Last used row without reloading real directory children. */
