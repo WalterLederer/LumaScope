@@ -4,6 +4,8 @@ import { TreeNodeComponent } from '../tree-node/tree-node.component';
 import { TreeNode } from '../tree-node/tree-node.component.types';
 import { TreeLoadRequest } from './tree.component.types';
 
+let treeComponentSequence = 0;
+
 @Component({
   selector: 'ui-tree',
   imports: [TreeNodeComponent, NgTemplateOutlet],
@@ -12,6 +14,7 @@ import { TreeLoadRequest } from './tree.component.types';
   changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class TreeComponent<T> implements AfterViewInit, OnDestroy {
+  private readonly diagnosticInstanceId = ++treeComponentSequence;
   @ViewChild('treeSurface', { static: false }) private treeSurface?: ElementRef<HTMLElement>;
   @ViewChild('selectedPath', { static: false }) private selectedPath?: ElementRef<SVGPathElement>;
   @ViewChild('lastUsedPath', { static: false }) private lastUsedPath?: ElementRef<SVGPathElement>;
@@ -61,6 +64,10 @@ export class TreeComponent<T> implements AfterViewInit, OnDestroy {
   };
   private readonly notifyTreeChanged = (changedIds?: Iterable<T>): void => {
     this.treeRevision.update(value => value + 1);
+    const revision = this.treeRevision();
+    if (revision <= 20 || revision % 25 === 0) {
+      console.info('[TreeDiagnostics] TREE UPDATED', JSON.stringify({ instanceId: this.diagnosticInstanceId, revision, changedNodes: changedIds === undefined ? 'all' : Array.from(changedIds).length, totalNodes: this.countNodes(this.treeRoot()) }));
+    }
     const root = this.treeRoot();
     if (root === null) return;
     const ids = changedIds === undefined ? [] : Array.from(changedIds);
@@ -135,6 +142,7 @@ export class TreeComponent<T> implements AfterViewInit, OnDestroy {
   };
 
   ngAfterViewInit(): void {
+    console.info('[TreeDiagnostics] TREE MOUNTED', JSON.stringify({ instanceId: this.diagnosticInstanceId, rootNodes: this.countNodes(this.treeRoot()) }));
     const surface = this.treeSurface?.nativeElement;
     if (!surface) return;
     // The guide is a separate SVG layer. Coalesce tree mutations and the
@@ -150,12 +158,26 @@ export class TreeComponent<T> implements AfterViewInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
+    console.info('[TreeDiagnostics] TREE DESTROYED', JSON.stringify({ instanceId: this.diagnosticInstanceId, rootNodes: this.countNodes(this.treeRoot()) }));
     this.pathMutationObserver?.disconnect();
     this.pathResizeObserver?.disconnect();
     this.pathSurface?.removeEventListener('animationend', this.scheduleSelectedPathGeometry);
     this.pathSurface?.removeEventListener('transitionend', this.scheduleSelectedPathGeometry);
     if (this.pathUpdateFrame !== 0) cancelAnimationFrame(this.pathUpdateFrame);
   }
+
+  private readonly countNodes = (root: TreeNode<T> | null): number => {
+    if (root === null) return 0;
+    let count = 0;
+    const visit = (nodes: TreeNode<T>[]): void => {
+      for (const node of nodes) {
+        count++;
+        if (node.children?.length) visit(node.children);
+      }
+    };
+    visit([root]);
+    return count;
+  };
 
   private readonly scheduleSelectedPathGeometry = (): void => {
     if (this.pathUpdateFrame !== 0) return;
@@ -211,6 +233,7 @@ export class TreeComponent<T> implements AfterViewInit, OnDestroy {
   private readonly pendingExpandability = new Map<T, TreeNode<T>['expandabilityStatus']>();
 
   constructor() {
+    console.info('[TreeDiagnostics] TREE CONSTRUCTED', JSON.stringify({ instanceId: this.diagnosticInstanceId }));
     effect(() => {
       const incoming = this.root();
       const current = untracked(() => this.treeRoot());
