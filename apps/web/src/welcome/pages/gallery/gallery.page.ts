@@ -481,40 +481,53 @@ export class GalleryPage {
     const pending = children.filter(child => child.lastUsedShortcut !== true && child.hasChildrenChecked !== true);
     if (pending.length === 0) return;
 
-    // Resolve small batches independently so completed folders receive their
-    // final icon and disclosure state without waiting for every sibling.
+    // Probe several small batches concurrently. The native Windows check is
+    // synchronous inside each worker, so a single worker would otherwise scan
+    // every batch serially and leave later rows grey for too long.
     const batchSize = 8;
-    const checkBatch = async (): Promise<void> => {
-      for (let offset = 0; offset < pending.length; offset += batchSize) {
-        const batch = pending.slice(offset, offset + batchSize);
-        try {
-          const result = await this.galleryState.hasDirEntries(batch.map(child => child.id));
-          if (!result.success) {
-            console.warn('[Gallery.folderProbe] Batch failed', {
-              paths: batch.map(child => child.id),
-              error: result.errorMessage
-            });
-            continue;
-          }
-          const resolved = result.data.map((status, index) => ({
-            path: batch[index].id,
-            status
-          }));
-          console.info('[Gallery.folderProbe] Batch resolved', resolved);
-          result.data.forEach((hasChildren, index) => {
-            if (hasChildren === null) return;
-            const child = batch[index];
-            child.expandabilityStatus = hasChildren;
-            child.hasChildren = hasChildren === 'normal' || hasChildren === 'cacheOnly';
-            child.hasChildrenChecked = true;
-            this.tree()?.updateNodeExpandability(child.id, hasChildren);
+    const concurrency = 4;
+    const checkBatch = async (batch: TreeNode<string>[]): Promise<void> => {
+      try {
+        const result = await this.galleryState.hasDirEntries(batch.map(child => child.id));
+        if (!result.success) {
+          console.warn('[Gallery.folderProbe] Batch failed', {
+            paths: batch.map(child => child.id),
+            error: result.errorMessage
           });
-        } catch {
-          // Keep unresolved folders expandable; a later visit can retry them.
+          return;
         }
+        const resolved = result.data.map((status, index) => ({
+          path: batch[index].id,
+          status
+        }));
+        console.info('[Gallery.folderProbe] Batch resolved', resolved);
+        result.data.forEach((hasChildren, index) => {
+          if (hasChildren === null) return;
+          const child = batch[index];
+          child.expandabilityStatus = hasChildren;
+          child.hasChildren = hasChildren === 'normal' || hasChildren === 'cacheOnly';
+          child.hasChildrenChecked = true;
+          this.tree()?.updateNodeExpandability(child.id, hasChildren);
+        });
+      } catch (error) {
+        console.warn('[Gallery.folderProbe] Batch threw', {
+          paths: batch.map(child => child.id),
+          error: error instanceof Error ? error.message : String(error)
+        });
+        // Keep unresolved folders expandable; a later visit can retry them.
       }
     };
-    void checkBatch();
+
+    const batches = Array.from(
+      { length: Math.ceil(pending.length / batchSize) },
+      (_, index) => pending.slice(index * batchSize, (index + 1) * batchSize)
+    );
+    const workers = Array.from({ length: Math.min(concurrency, batches.length) }, async (_, workerIndex) => {
+      for (let batchIndex = workerIndex; batchIndex < batches.length; batchIndex += concurrency) {
+        await checkBatch(batches[batchIndex]);
+      }
+    });
+    void Promise.all(workers);
   };
 
   protected readonly refreshSelectedFolder = (path: string): void => {
