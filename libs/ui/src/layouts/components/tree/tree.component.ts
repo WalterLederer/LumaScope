@@ -30,6 +30,27 @@ export class TreeComponent<T> implements AfterViewInit, OnDestroy {
   readonly move = output<{ node: TreeNode<T>; direction: 'up' | 'down' }>();
   readonly contextMenuRequested = output<{ node: TreeNode<T>; event: MouseEvent }>();
   protected readonly treeRoot = signal<TreeNode<T> | null>(null);
+  protected readonly folderStatusIconFilter = (status: 'unverified' | 'normal' | 'cacheOnly' | 'empty'): string => {
+    const color = this.folderStatusColors()[status];
+    if (status === 'unverified') return 'grayscale(1) opacity(.72)';
+    const hex = color.replace('#', '');
+    const red = parseInt(hex.slice(0, 2), 16) / 255;
+    const green = parseInt(hex.slice(2, 4), 16) / 255;
+    const blue = parseInt(hex.slice(4, 6), 16) / 255;
+    const max = Math.max(red, green, blue);
+    const min = Math.min(red, green, blue);
+    const delta = max - min;
+    let hue = 0;
+    if (delta !== 0) {
+      if (max === red) hue = 60 * (((green - blue) / delta) % 6);
+      else if (max === green) hue = 60 * ((blue - red) / delta + 2);
+      else hue = 60 * ((red - green) / delta + 4);
+    }
+    if (hue < 0) hue += 360;
+    const rotation = ((hue - 45 + 540) % 360) - 180;
+    return `hue-rotate(${rotation}deg) saturate(1.35)`;
+  };
+
   protected readonly selectedPathColor = computed(() => {
     type PathStatus = 'normal' | 'cacheOnly' | 'empty';
     const isKnownStatus = (status: TreeNode<T>['expandabilityStatus']): status is PathStatus =>
