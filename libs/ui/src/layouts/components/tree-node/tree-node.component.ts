@@ -107,12 +107,13 @@ export class TreeNodeComponent<T> implements OnInit, OnDestroy {
 
   protected readonly folderColorOverride = computed(() => {
     const color = this.folderStatusColor();
-    if (!color || !/^#[0-9a-f]{6}$/i.test(color)) return null;
-
-    // Apply the configured status color through the same SVG fill path for
-    // every folder status. Do not rely on hue rotation of multicolour artwork:
-    // it cannot reproduce the configured color consistently.
-    return color;
+    if (!color) return null;
+    const hex = color.replace('#', '');
+    if (!/^[0-9a-f]{6}$/i.test(hex)) return null;
+    const red = parseInt(hex.slice(0, 2), 16);
+    const green = parseInt(hex.slice(2, 4), 16);
+    const blue = parseInt(hex.slice(4, 2 + 4), 16);
+    return Math.max(red, green, blue) - Math.min(red, green, blue) < 7 ? color : null;
   });
 
   protected readonly folderIconFilter = computed(() => {
