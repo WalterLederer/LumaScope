@@ -155,7 +155,7 @@ export class GalleryPage {
   readonly autoSortFavorites$ = this.galleryLocations.autoSortFavorites();
 
   protected readonly showLastUsedPath = signal(false);
-  protected readonly folderStatusColors = signal({ ...defaultFavoriteFolderStatusColors });
+  protected readonly folderStatusColors = signal<{ unverified: string; normal: string; cacheOnly: string; empty: string }>({ ...defaultFavoriteFolderStatusColors });
   protected readonly hasLastUsedPath = signal(false);
 
   private selectedTreeRestoreId = 0;
