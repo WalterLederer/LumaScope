@@ -3,13 +3,23 @@
   max-width: 500px;
 }
 
+/* The action-button host draws the visible button frame. Put the keyboard
+   focus ring on that same outer element instead of drawing another frame on
+   the nested native button (which made the focus state look double-bordered). */
+:host ::ng-deep ui-action-button:focus-visible {
+  outline: none !important;
+}
+
+:host ::ng-deep ui-action-button:focus-within {
+  outline: 3px solid #e58b32 !important;
+  outline-offset: 3px !important;
+  border-radius: 8px;
+}
+
 :host ::ng-deep ui-action-button button:focus,
 :host ::ng-deep ui-action-button button:focus-visible {
-  outline: 3px solid #e58b32;
-  outline-offset: 3px;
-  border-radius: 5px;
-  background: rgb(229 139 50 / 18%);
-  box-shadow: 0 0 0 2px rgb(229 139 50 / 18%);
+  outline: none !important;
+  box-shadow: none !important;
 }
 
 // Keep confirmation actions clearly separated from the bottom edge of the dialog.
