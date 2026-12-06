@@ -1,7 +1,7 @@
 import { inject, Injectable, signal } from '@angular/core';
 import { TreeNode, updateSubject } from '@light-matter/ui';
 import { FileInfo, getThumbnailSize, thumbnailDimensions, ThumbnailSize } from 'internal-api';
-import { BehaviorSubject, defer, filter, map, Observable, distinctUntilChanged, finalize, of, shareReplay, startWith, switchMap, take, tap } from 'rxjs';
+import { BehaviorSubject, defer, filter, firstValueFrom, map, Observable, distinctUntilChanged, finalize, of, shareReplay, startWith, switchMap, take, tap } from 'rxjs';
 import { FileSystem } from '../../../ipc/file-system';
 import { CacheManager } from '../../../ipc/cache-manager';
 import { Configuration } from '../../../system/services/configuration/configuration';
