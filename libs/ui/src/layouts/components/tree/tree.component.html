@@ -4,7 +4,7 @@
 @if (rootNode !== null) {
   <div #treeSurface class="tree-surface" [style.--folder-status-unverified]="folderStatusColors().unverified" [style.--folder-status-normal]="folderStatusColors().normal" [style.--folder-status-cache-only]="folderStatusColors().cacheOnly" [style.--folder-status-empty]="folderStatusColors().empty" [style.--folder-icon-filter-unverified]="folderStatusIconFilter('unverified')" [style.--folder-icon-filter-normal]="folderStatusIconFilter('normal')" [style.--folder-icon-filter-cache-only]="folderStatusIconFilter('cacheOnly')" [style.--folder-icon-filter-empty]="folderStatusIconFilter('empty')">
   <svg class="selected-path-overlay" aria-hidden="true">
-    <path [attr.d]="selectedPathGeometry()" [attr.stroke]="selectedPathColor()" />
+    <path #selectedPath [attr.stroke]="selectedPathColor()" />
   </svg>
   <ng-template #nodeTemplate let-node="node" let-level="level" let-rowNumber="rowNumber">
     <div class="tree-branch" [class.root-folder]="level === 1" [class.selected-path]="node.isOnSelectedPath === true" [style.--selected-path-color]="selectedPathColor()" [style.--path-line-left]="'calc(' + (level - 1) + ' * var(--dim-medium) * 3 + var(--dim-medium) + 6px)'">
