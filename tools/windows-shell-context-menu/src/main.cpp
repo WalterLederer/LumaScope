@@ -14,6 +14,10 @@
 #include <thread>
 #include <iostream>
 #include <new>
+#include <set>
+#include <map>
+#include <vector>
+#include <algorithm>
 
 namespace {
 constexpr UINT kShowCommand = WM_APP + 10;
@@ -46,6 +50,171 @@ void Reply(bool success, HRESULT error = S_OK) {
     else std::snprintf(line, sizeof(line), "RESULT\t0x%08lX\n", static_cast<unsigned long>(error));
     WritePipeLine(STD_OUTPUT_HANDLE, line);
 }
+
+
+constexpr UINT kEditContextMenuCommand = 0x8000;
+struct MenuEntry {
+    std::wstring key;
+    std::wstring label;
+    unsigned depth = 0;
+};
+
+std::wstring MenuItemText(HMENU menu, UINT position, UINT id) {
+    wchar_t buffer[1024]{};
+    MENUITEMINFOW info{};
+    info.cbSize = sizeof(info);
+    info.fMask = MIIM_STRING;
+    info.dwTypeData = buffer;
+    info.cch = static_cast<UINT>(std::size(buffer) - 1);
+    if (GetMenuItemInfoW(menu, position, TRUE, &info) && buffer[0]) return buffer;
+    wchar_t fallback[64]{};
+    std::swprintf(fallback, std::size(fallback), L"(Shell command %u)", id);
+    return fallback;
+}
+
+std::wstring MakeMenuKey(const std::wstring& parent, const std::wstring& label, unsigned duplicate) {
+    std::wstring key = parent;
+    key += L"\x1f";
+    key += label;
+    key += L"#";
+    key += std::to_wstring(duplicate);
+    return key;
+}
+
+void CollectMenuEntries(HMENU menu, const std::wstring& parent, unsigned depth, std::vector<MenuEntry>& entries) {
+    std::map<std::wstring, unsigned> duplicates;
+    for (int position = 0; position < GetMenuItemCount(menu); ++position) {
+        MENUITEMINFOW info{};
+        info.cbSize = sizeof(info);
+        info.fMask = MIIM_ID | MIIM_SUBMENU | MIIM_FTYPE;
+        if (!GetMenuItemInfoW(menu, static_cast<UINT>(position), TRUE, &info) || (info.fType & MFT_SEPARATOR)) continue;
+        const std::wstring label = MenuItemText(menu, static_cast<UINT>(position), info.wID);
+        const unsigned duplicate = duplicates[label]++;
+        const std::wstring key = MakeMenuKey(parent, label, duplicate);
+        if (info.hSubMenu) CollectMenuEntries(info.hSubMenu, key, depth + 1, entries);
+        else if (info.wID >= 1 && info.wID <= 0x7FFF) entries.push_back({key, label, depth});
+    }
+}
+
+void ApplyMenuFilter(HMENU menu, const std::wstring& parent, const std::set<std::wstring>& allowed) {
+    for (int position = GetMenuItemCount(menu) - 1; position >= 0; --position) {
+        MENUITEMINFOW info{};
+        info.cbSize = sizeof(info);
+        info.fMask = MIIM_ID | MIIM_SUBMENU | MIIM_FTYPE;
+        if (!GetMenuItemInfoW(menu, static_cast<UINT>(position), TRUE, &info) || (info.fType & MFT_SEPARATOR)) continue;
+        const std::wstring label = MenuItemText(menu, static_cast<UINT>(position), info.wID);
+        unsigned duplicate = 0;
+        for (int previous = 0; previous < position; ++previous) {
+            MENUITEMINFOW prior{};
+            prior.cbSize = sizeof(prior);
+            prior.fMask = MIIM_ID | MIIM_FTYPE;
+            if (GetMenuItemInfoW(menu, static_cast<UINT>(previous), TRUE, &prior)
+                && !(prior.fType & MFT_SEPARATOR)
+                && MenuItemText(menu, static_cast<UINT>(previous), prior.wID) == label) ++duplicate;
+        }
+        const std::wstring key = MakeMenuKey(parent, label, duplicate);
+        if (info.hSubMenu) {
+            ApplyMenuFilter(info.hSubMenu, key, allowed);
+            if (GetMenuItemCount(info.hSubMenu) == 0) DeleteMenu(menu, static_cast<UINT>(position), MF_BYPOSITION);
+        } else if (info.wID >= 1 && info.wID <= 0x7FFF && !allowed.contains(key)) {
+            DeleteMenu(menu, static_cast<UINT>(position), MF_BYPOSITION);
+        }
+    }
+}
+
+std::wstring MenuFilterPath() {
+    PWSTR appData = nullptr;
+    if (FAILED(SHGetKnownFolderPath(FOLDERID_RoamingAppData, KF_FLAG_CREATE, nullptr, &appData)) || !appData) return {};
+    std::wstring folder = appData;
+    CoTaskMemFree(appData);
+    folder += L"\LumaScope";
+    CreateDirectoryW(folder.c_str(), nullptr);
+    return folder + L"\windows-context-menu-filter.txt";
+}
+
+std::wstring EncodeMenuKey(const std::wstring& value) {
+    static constexpr wchar_t digits[] = L"0123456789ABCDEF";
+    std::wstring encoded;
+    for (wchar_t ch : value) {
+        const unsigned int v = static_cast<unsigned int>(ch);
+        for (int shift = 12; shift >= 0; shift -= 4) encoded.push_back(digits[(v >> shift) & 0xF]);
+    }
+    return encoded;
+}
+
+std::set<std::wstring> LoadMenuFilter() {
+    std::set<std::wstring> result;
+    const std::wstring path = MenuFilterPath();
+    if (path.empty()) return result;
+    FILE* file = nullptr;
+    _wfopen_s(&file, path.c_str(), L"rt, ccs=UTF-8");
+    if (!file) return result;
+    wchar_t line[8192]{};
+    while (fgetws(line, static_cast<int>(std::size(line)), file)) {
+        std::wstring value(line);
+        while (!value.empty() && (value.back() == L'\r' || value.back() == L'\n')) value.pop_back();
+        if (value.empty() || value.size() % 4 != 0) continue;
+        std::wstring decoded;
+        bool valid = true;
+        for (size_t i = 0; valid && i < value.size(); i += 4) {
+            unsigned int code = 0;
+            for (size_t j = 0; j < 4; ++j) {
+                const wchar_t ch = value[i + j];
+                const int digit = ch >= L'0' && ch <= L'9' ? ch - L'0'
+                    : ch >= L'A' && ch <= L'F' ? ch - L'A' + 10
+                    : ch >= L'a' && ch <= L'f' ? ch - L'a' + 10 : -1;
+                if (digit < 0) { valid = false; break; }
+                code = (code << 4) | static_cast<unsigned int>(digit);
+            }
+            if (valid) decoded.push_back(static_cast<wchar_t>(code));
+        }
+        if (valid && !decoded.empty()) result.insert(std::move(decoded));
+    }
+    fclose(file);
+    return result;
+}
+
+void SaveMenuFilter(const std::set<std::wstring>& selected) {
+    const std::wstring path = MenuFilterPath();
+    if (path.empty()) return;
+    FILE* file = nullptr;
+    _wfopen_s(&file, path.c_str(), L"wt, ccs=UTF-8");
+    if (!file) return;
+    for (const auto& key : selected) fwprintf(file, L"%ls\n", EncodeMenuKey(key).c_str());
+    fclose(file);
+}
+
+void EditMenuFilter(const std::vector<MenuEntry>& entries, std::set<std::wstring>& selected) {
+    if (entries.empty()) return;
+    if (selected.empty()) for (const auto& entry : entries) selected.insert(entry.key);
+    for (;;) {
+        HMENU editor = CreatePopupMenu();
+        if (!editor) return;
+        constexpr UINT firstItem = 0x8100;
+        const size_t count = std::min<size_t>(entries.size(), 0x0EFF);
+        for (size_t i = 0; i < count; ++i) {
+            std::wstring label(entries[i].depth * 2, L' ');
+            label += entries[i].label;
+            AppendMenuW(editor, MF_STRING | (selected.contains(entries[i].key) ? MF_CHECKED : MF_UNCHECKED),
+                firstItem + static_cast<UINT>(i), label.c_str());
+        }
+        AppendMenuW(editor, MF_SEPARATOR, 0, nullptr);
+        AppendMenuW(editor, MF_STRING, 0x8FFF, L"Done");
+        const UINT choice = TrackPopupMenuEx(editor,
+            TPM_RETURNCMD | TPM_RIGHTBUTTON | TPM_LEFTALIGN | TPM_TOPALIGN,
+            GetSystemMetrics(SM_CXSCREEN) / 2, GetSystemMetrics(SM_CYSCREEN) / 2,
+            g_hostWindow, nullptr);
+        DestroyMenu(editor);
+        if (choice == 0x8FFF || choice == 0) break;
+        if (choice >= firstItem && choice < firstItem + count) {
+            const auto& key = entries[choice - firstItem].key;
+            if (!selected.erase(key)) selected.insert(key);
+            SaveMenuFilter(selected);
+        }
+    }
+    SaveMenuFilter(selected);
+}
+
 
 HWND g_hostWindow = nullptr;
 HWND g_invocationOwner = nullptr;
@@ -164,11 +333,20 @@ LRESULT CALLBACK HostWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
                                         SWP_NOACTIVATE | SWP_SHOWWINDOW);
                                     SetForegroundWindow(window);
                                     fwprintf(stderr, L"[LumaScopeShellHost] Displaying context menu at %d,%d.\n", x, y);
+                                    std::vector<MenuEntry> menuEntries;
+                                    CollectMenuEntries(menu, L"", 0, menuEntries);
+                                    auto selectedFilter = LoadMenuFilter();
+                                    if (!selectedFilter.empty()) ApplyMenuFilter(menu, L"", selectedFilter);
+                                    AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
+                                    AppendMenuW(menu, MF_STRING, kEditContextMenuCommand, L"Edit context menu...");
                                     const UINT selected = TrackPopupMenuEx(menu,
                                         TPM_RETURNCMD | TPM_RIGHTBUTTON | TPM_LEFTALIGN | TPM_TOPALIGN,
                                         x, y, window, nullptr);
                                     fwprintf(stderr, L"[LumaScopeShellHost] TrackPopupMenuEx returned command=%u.\n", selected);
-                                    if (selected >= firstCommand && selected <= lastCommand) {
+                                    if (selected == kEditContextMenuCommand) {
+                                        EditMenuFilter(menuEntries, selectedFilter);
+                                        Log("[LumaScopeShellHost] Global context-menu selection saved.\n");
+                                    } else if (selected >= firstCommand && selected <= lastCommand) {
                                         Log("[LumaScopeShellHost] User selected a shell command; invoking it.\n");
                                         const UINT offset = selected - firstCommand;
                                         CMINVOKECOMMANDINFOEX invoke{};
