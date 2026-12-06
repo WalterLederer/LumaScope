@@ -150,12 +150,12 @@ int Run(const std::wstring& filePath, int x, int y) {
             HRESULT invokeResult =
                 contextMenu->InvokeCommand(reinterpret_cast<LPCMINVOKECOMMANDINFO>(&invoke));
             fwprintf(stderr,
-                L"[LumaScope] IContextMenu::InvokeCommand: HRESULT=0x%08lX, commandOffset=%u, ownerHWND=%p\\n",
+                L"[LumaScope] IContextMenu::InvokeCommand: HRESULT=0x%08lX, commandOffset=%u, ownerHWND=%p\n",
                 static_cast<unsigned long>(invokeResult), commandOffset, static_cast<void*>(owner));
             if (FAILED(invokeResult)) {
                 // Retry with the classic structure used by Explorer for shell
                 // handlers that do not support CMINVOKECOMMANDINFOEX.
-                fwprintf(stderr, L"[LumaScope] Extended InvokeCommand failed; retrying ordinal %u\\n",
+                fwprintf(stderr, L"[LumaScope] Extended InvokeCommand failed; retrying ordinal %u\n",
                     commandOffset);
                 CMINVOKECOMMANDINFO retry{};
                 retry.cbSize = sizeof(retry);
@@ -164,7 +164,7 @@ int Run(const std::wstring& filePath, int x, int y) {
                 retry.nShow = SW_SHOWNORMAL;
                 invokeResult = contextMenu->InvokeCommand(&retry);
                 fwprintf(stderr,
-                    L"[LumaScope] Classic InvokeCommand: HRESULT=0x%08lX, commandOffset=%u, ownerHWND=%p\\n",
+                    L"[LumaScope] Classic InvokeCommand: HRESULT=0x%08lX, commandOffset=%u, ownerHWND=%p\n",
                     static_cast<unsigned long>(invokeResult), commandOffset, static_cast<void*>(owner));
             }
             if (FAILED(invokeResult)) {
