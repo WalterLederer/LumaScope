@@ -173,7 +173,7 @@ const updateBatch = (updates: PhotoMetadataScanUpdate[]): void => {
   }
 };
 
-parentPort.on('message', (message: PhotoMetadataScanWorkerRequest | { type: 'shutdown' }) => {
+parentPort.on('message', async (message: PhotoMetadataScanWorkerRequest | { type: 'shutdown' }) => {
   if (message.type === 'shutdown') {
     for (const { db } of databases.values()) {
       try { db.close(); } catch { /* Ignore shutdown races. */ }
