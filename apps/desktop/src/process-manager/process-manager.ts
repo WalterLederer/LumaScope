@@ -588,14 +588,22 @@ export class ProcessManager {
     const request = this.windowsShellRequestQueue.then(async () => {
       await this.ensureWindowsShellHost();
       return new Promise<void>((resolve, reject) => {
+        const timeout = setTimeout(() => {
+          this.windowsShellResponse = null;
+          console.error('[WindowsShellContextMenu] No response from the persistent Shell host within 30 seconds.');
+          reject(new Error('The Windows Shell context-menu host did not respond within 30 seconds. Check the Windows Shell host log.'));
+        }, 30000);
         this.windowsShellResponse = error => {
+          clearTimeout(timeout);
           this.windowsShellResponse = null;
           if (error) reject(error);
           else resolve();
         };
         try {
+          console.info(`[WindowsShellContextMenu] Sending context-menu request for: ${filePath}`);
           this.writeWindowsShellCommand(`SHOW\t${point.x}\t${point.y}\t${pathHex}`);
         } catch (error) {
+          clearTimeout(timeout);
           this.windowsShellResponse = null;
           reject(error);
         }
