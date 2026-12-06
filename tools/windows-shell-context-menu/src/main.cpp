@@ -100,12 +100,13 @@ LRESULT CALLBACK HostWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
                         value = static_cast<wchar_t>((value << 4) | digit);
                     }
                     if (valid) {
-                        // Buffer.from(path, 'utf16le').toString('hex') emits
-                        // each UTF-16 code unit as low byte then high byte.
-                        // Reassemble the pair in little-endian order.
-                        const unsigned int lowByte = static_cast<unsigned int>(value) & 0x00FFu;
-                        const unsigned int highByte = (static_cast<unsigned int>(value) >> 8) & 0x00FFu;
-                        path.push_back(static_cast<wchar_t>(lowByte | (highByte << 8)));
+                        // The hex string preserves the byte order (e.g. "4400"
+                        // for UTF-16LE 'D'). Convert the two bytes into the
+                        // corresponding Windows wchar_t code unit (0x0044).
+                        const unsigned int codeUnit =
+                            ((static_cast<unsigned int>(value) & 0x00FFu) << 8)
+                            | ((static_cast<unsigned int>(value) >> 8) & 0x00FFu);
+                        path.push_back(static_cast<wchar_t>(codeUnit));
                     }
                 }
                 if (valid && !path.empty()) {
