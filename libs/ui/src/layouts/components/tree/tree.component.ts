@@ -220,7 +220,7 @@ export class TreeComponent<T> implements AfterViewInit, OnDestroy {
           // and sits exactly 4px further left. A level change therefore follows
           // the disclosure position of the same row, never the preceding row.
           return {
-            x: disclosureRect.left - surfaceRect.left - 4 + (lastUsed ? -4 : 0),
+            x: disclosureRect.left - surfaceRect.left - 4 + (lastUsed ? -24 : 0),
             y: rowRect.top + rowRect.height * 0.5 - surfaceRect.top
           };
         })
