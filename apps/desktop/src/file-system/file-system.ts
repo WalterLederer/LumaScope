@@ -462,7 +462,7 @@ export class FileSystem {
   };
 
   @IpcHandler({ name: 'FileSystem.hasDirectoriesEntries' })
-  readonly hasDirectoriesEntries = async (_: IpcMainInvokeEvent, paths: string[]): Promise<ApiResponse<boolean[]>> => {
+  readonly hasDirectoriesEntries = async (_: IpcMainInvokeEvent, paths: string[]): Promise<ApiResponse<Array<boolean | null>>> => {
     if (!Array.isArray(paths) || paths.some(path => typeof path !== 'string' || !path)) {
       return { success: false, errorMessage: 'A list of valid directory paths is required.' };
     }
@@ -472,16 +472,16 @@ export class FileSystem {
     try {
       if (!existsSync(workerPath)) throw new Error('Directory probe worker file is missing: ' + workerPath);
       const worker = new Worker(workerPath);
-      const data = await new Promise<boolean[]>((resolve, reject) => {
+      const data = await new Promise<Array<boolean | null>>((resolve, reject) => {
         let settled = false;
-        const finish = (error?: Error, result?: boolean[]): void => {
+        const finish = (error?: Error, result?: Array<boolean | null>): void => {
           if (settled) return;
           settled = true;
           void worker.terminate();
           if (error) reject(error);
           else resolve(result ?? []);
         };
-        worker.once('message', (message: { success: boolean; data?: boolean[]; error?: string }) => {
+        worker.once('message', (message: { success: boolean; data?: Array<boolean | null>; error?: string }) => {
           if (!message.success || !Array.isArray(message.data) || message.data.length !== paths.length) {
             finish(new Error(message.error || 'Directory probe worker returned an invalid result.'));
             return;
