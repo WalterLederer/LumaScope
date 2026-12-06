@@ -529,7 +529,7 @@ export class FileSystem {
         // The folder tree expands only into subdirectories. Files alone must
         // not keep an expand arrow visible; generated cache folders are hidden
         // by readDirectories() and must be ignored here as well.
-        if (!entry.isDirectory() || ['.cache', '.thumbnails'].includes(entry.name.toLowerCase())) continue;
+        if (!entry.isDirectory()) continue;
         return { success: true, data: true };
       }
       return { success: true, data: false };
