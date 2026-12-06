@@ -1,6 +1,10 @@
 import { contextBridge, ipcRenderer, webUtils } from 'electron';
 import { Desktop, ExternalProcessCall, GeoNamesPoiImportProgress, PocketNavigationImportProgress, SortDirection, SortType } from 'internal-api';
 
+ipcRenderer.on('ProcessManager.windowsContextMenuLog', (_event, line: string) => {
+  if (typeof line === 'string' && line.trim()) console.info('[WindowsShellContextMenu]', line);
+});
+
 const openFilesListeners = new Set<(paths: string[]) => void>();
 const pendingOpenFileBatches: string[][] = [];
 ipcRenderer.on('App.openFiles', (_event, paths: string[]) => {
