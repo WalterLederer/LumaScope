@@ -410,9 +410,10 @@ export class GalleryPage {
     // all required directory levels for both paths have been resolved.
     const normalizePath = (value: string): string =>
       value.split('\\').join('/').replace(/\/+$/, '').toLocaleLowerCase();
+    const changedIds = new Set<string>();
     const publish = (): void => {
       if (publishTree && restoreId === this.selectedTreeRestoreId) {
-        this.tree()?.updateTreeSnapshot(root);
+        this.tree()?.updateTreeSnapshot(root, changedIds);
       }
     };
 
@@ -421,10 +422,14 @@ export class GalleryPage {
     const clearPreviousMarkers = (nodes: TreeNode<string>[]): void => {
       for (const node of nodes) {
         if (pathKind === 'selected') {
+          if (node.isSelected === true || node.isOnSelectedPath === true || node.isOnLastUsedPath === true) {
+            changedIds.add(node.id);
+          }
           node.isSelected = false;
           node.isOnSelectedPath = false;
           node.isOnLastUsedPath = false;
         } else {
+          if (node.isOnLastUsedPath === true) changedIds.add(node.id);
           node.isOnLastUsedPath = false;
         }
         if (node.children?.length) clearPreviousMarkers(node.children);
@@ -447,9 +452,13 @@ export class GalleryPage {
 
     const selectedRootIsTarget = normalizePath(selectedRoot.id) === normalizedSelection;
     if (pathKind === 'selected') {
+      if (selectedRoot.isSelected !== selectedRootIsTarget || selectedRoot.isOnSelectedPath !== !selectedRootIsTarget) {
+        changedIds.add(selectedRoot.id);
+      }
       selectedRoot.isSelected = selectedRootIsTarget;
       selectedRoot.isOnSelectedPath = !selectedRootIsTarget;
     } else {
+      if (selectedRoot.isOnLastUsedPath !== !selectedRootIsTarget) changedIds.add(selectedRoot.id);
       selectedRoot.isOnLastUsedPath = !selectedRootIsTarget;
     }
     if (selectedRootIsTarget) {
@@ -499,6 +508,7 @@ export class GalleryPage {
           hasChildrenChecked: false
         }));
         parent.children = children;
+        changedIds.add(parent.id);
         parent.expandabilityStatus = this.getDirectoryExpandability(children);
         parent.hasChildren = parent.expandabilityStatus !== 'empty';
         parent.hasChildrenChecked = true;
@@ -514,17 +524,25 @@ export class GalleryPage {
         );
         if (restoreId !== this.selectedTreeRestoreId) return [];
         parent.children = children;
+        changedIds.add(parent.id);
       }
 
       const nextPath = normalizePath(selectedRoot.id) + '/' + segments.slice(0, index + 1).join('/');
       const nextNode = children.find(node => normalizePath(node.id) === nextPath);
       if (!nextNode) break;
 
-      parent.isOpen = true;
+      if (parent.isOpen !== true) {
+        parent.isOpen = true;
+        changedIds.add(parent.id);
+      }
       if (pathKind === 'selected') {
+        if (nextNode.isOnSelectedPath !== true || nextNode.isSelected !== (index === segments.length - 1)) {
+          changedIds.add(nextNode.id);
+        }
         nextNode.isOnSelectedPath = true;
         nextNode.isSelected = index === segments.length - 1;
       } else {
+        if (nextNode.isOnLastUsedPath !== true) changedIds.add(nextNode.id);
         nextNode.isOnLastUsedPath = true;
       }
       parent = nextNode;
