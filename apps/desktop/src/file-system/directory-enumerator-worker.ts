@@ -1,6 +1,7 @@
 import { parentPort } from 'node:worker_threads';
 import { readdir, stat } from 'node:fs/promises';
 import { extname, join } from 'node:path';
+import koffi from 'koffi';
 
 type FastDirectoryEntry = {
   name: string;
@@ -12,6 +13,7 @@ type FastDirectoryEntry = {
   mtimeMs: number;
 };
 type FastReaddir = (directory: string, recursive: boolean) => Promise<Iterable<FastDirectoryEntry>>;
+type DirectoryProbeRequest = { mode: 'directoryProbe'; paths: string[] };
 type WorkerRequest = {
   path: string;
   recursive: boolean;
@@ -42,6 +44,85 @@ type WorkerResult = {
 const port = parentPort;
 if (!port) throw new Error('Directory enumerator worker has no parent port.');
 
+type NativeHandle = number | bigint;
+
+const probeDirectoryForSubdirectories = (directory: string): boolean => {
+  const kernel32 = koffi.load('kernel32.dll');
+  const FileTime = koffi.struct('LumaScopeProbeFileTime', {
+    low: 'uint32_t',
+    high: 'uint32_t'
+  });
+  const FindData = koffi.struct('LumaScopeProbeFindDataW', {
+    attributes: 'uint32_t',
+    creationTime: FileTime,
+    lastAccessTime: FileTime,
+    lastWriteTime: FileTime,
+    fileSizeHigh: 'uint32_t',
+    fileSizeLow: 'uint32_t',
+    reserved0: 'uint32_t',
+    reserved1: 'uint32_t',
+    fileName: koffi.array('char16_t', 260, 'String'),
+    alternateFileName: koffi.array('char16_t', 14, 'String')
+  });
+  const findFirst = kernel32.func('uintptr_t __stdcall FindFirstFileExW(const char16_t *fileName, int32_t infoLevel, _Out_ LumaScopeProbeFindDataW *findData, int32_t searchOperation, void *searchFilter, uint32_t flags)');
+  const findNext = kernel32.func('int32_t __stdcall FindNextFileW(uintptr_t findHandle, _Out_ LumaScopeProbeFindDataW *findData)');
+  const findClose = kernel32.func('int32_t __stdcall FindClose(uintptr_t findHandle)');
+  const getLastError = kernel32.func('uint32_t __stdcall GetLastError()');
+
+  const findData = {
+    attributes: 0,
+    creationTime: { low: 0, high: 0 },
+    lastAccessTime: { low: 0, high: 0 },
+    lastWriteTime: { low: 0, high: 0 },
+    fileSizeHigh: 0,
+    fileSizeLow: 0,
+    reserved0: 0,
+    reserved1: 0,
+    fileName: '',
+    alternateFileName: ''
+  };
+  const handle = findFirst(join(directory, '*'), 1, findData, 1, null, 2) as NativeHandle;
+  const invalidHandle = handle === 0 || handle === -1 || handle === -1n || handle === 0xffffffffffffffffn;
+  if (invalidHandle) {
+    const error = Number(getLastError());
+    if (error === 2 || error === 18) return false;
+    throw new Error('FindFirstFileExW failed with Windows error ' + error + '.');
+  }
+
+  try {
+    do {
+      const name = String((findData as { fileName?: string }).fileName ?? '');
+      const attributes = Number((findData as { attributes?: number }).attributes ?? 0);
+      if ((attributes & 0x10) !== 0
+        && name !== '.' && name !== '..'
+        && name.toLocaleLowerCase() !== '.cache'
+        && name.toLocaleLowerCase() !== '.thumbnails') {
+        return true;
+      }
+    } while (Number(findNext(handle, findData)) !== 0);
+
+    const error = Number(getLastError());
+    if (error !== 18) {
+      throw new Error('FindNextFileW failed with Windows error ' + error + '.');
+    }
+    return false;
+  } finally {
+    findClose(handle);
+  }
+};
+
+const probeDirectories = async (paths: string[]): Promise<boolean[]> => {
+  if (process.platform === 'win32') {
+    return paths.map(path => probeDirectoryForSubdirectories(path));
+  }
+  return Promise.all(paths.map(async path => {
+    const entries = await readdir(path, { withFileTypes: true });
+    return entries.some(entry => entry.isDirectory()
+      && !['.cache', '.thumbnails'].includes(entry.name.toLocaleLowerCase()));
+  }));
+};
+
+
 const loadFastReaddir = (): FastReaddir | null => {
   if (process.platform !== 'win32') return null;
   try {
@@ -60,7 +141,16 @@ const loadFastReaddir = (): FastReaddir | null => {
   }
 };
 
-port.once('message', async (request: WorkerRequest) => {
+port.once('message', async (request: WorkerRequest | DirectoryProbeRequest) => {
+  if ('mode' in request && request.mode === 'directoryProbe') {
+    try {
+      const data = await probeDirectories(request.paths);
+      port!.postMessage({ success: true, data });
+    } catch (error) {
+      port!.postMessage({ success: false, error: error instanceof Error ? error.message : String(error) });
+    }
+    return;
+  }
   const startedAt = performance.now();
   const nativeReadDirectory = loadFastReaddir();
   const pendingDirectories = [request.path];
