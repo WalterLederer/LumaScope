@@ -660,11 +660,9 @@ export class GalleryPage {
     const pending = children.filter(child => child.lastUsedShortcut !== true && child.hasChildrenChecked !== true);
     if (pending.length === 0) return;
 
-    // Probe several small batches concurrently. The native Windows check is
-    // synchronous inside each worker, so a single worker would otherwise scan
-    // every batch serially and leave later rows grey for too long.
-    // Keep background probes to one directory at a time. The second
-    // persistent worker remains available for foreground image enumeration.
+    // Probe one directory at a time. These checks use asynchronous directory
+    // iteration; serial background work avoids competing with foreground image
+    // enumeration while the second persistent worker remains available.
     const batchSize = 1;
     const concurrency = 1;
     const checkBatch = async (batch: TreeNode<string>[]): Promise<void> => {
