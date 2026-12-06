@@ -220,9 +220,11 @@ export class TreeComponent<T> implements AfterViewInit, OnDestroy {
     if (target === null) return;
     const wasSelected = target.isSelected === true;
     this.resetNodeSelection([root]);
-    // The My PC root is a navigation container, not a selectable favourite.
+    // Rebuild the complete guide from the current tree. Keeping the old
+    // isOnSelectedPath flags would leave stale SVG segments after navigation.
     const isRootNode = String(target.id) === '';
     if (!isRootNode) {
+      this.markSelectedPath([root], target.id);
       // Clicking an already-selected row only expands/collapses it. Emitting
       // selection again would redundantly navigate and refresh the gallery.
       target.isSelected = target.lastUsedShortcut !== true;
@@ -259,8 +261,28 @@ export class TreeComponent<T> implements AfterViewInit, OnDestroy {
   private readonly resetNodeSelection = (nodes: TreeNode<T>[]) => {
     for (const node of nodes) {
       node.isSelected = false;
+      node.isOnSelectedPath = false;
       if (node.children !== undefined && node.children.length > 0) this.resetNodeSelection(node.children);
     }
+  };
+
+  /** Mark only the ancestors of the newly selected node as its path. */
+  private readonly markSelectedPath = (nodes: TreeNode<T>[], selectedId: T): boolean => {
+    for (const node of nodes) {
+      if (node.id === selectedId) {
+        node.isSelected = true;
+        return true;
+      }
+      const hasSelectedDescendant = node.children !== undefined
+        && this.markSelectedPath(node.children, selectedId);
+      if (hasSelectedDescendant) {
+        // The synthetic My PC root is only a container; the visible guide
+        // starts at the favourite root below it.
+        node.isOnSelectedPath = String(node.id) !== '';
+        return true;
+      }
+    }
+    return false;
   };
 
   private readonly toggleNode = (node: TreeNode<T>, root: TreeNode<T>) => {
