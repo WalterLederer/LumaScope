@@ -24,8 +24,7 @@ export class TreeComponent<T> implements AfterViewInit, OnDestroy {
   private pathSurface?: HTMLElement;
   readonly root = input.required<TreeNode<T>>();
   readonly folderStatusColors = input<{ unverified: string; normal: string; cacheOnly: string; empty: string; noContent?: string }>({ unverified: '#999999', normal: '#e0b52f', cacheOnly: '#3697e8', empty: '#d9534f', noContent: '#000000' });
-  readonly lastUsedRowColor = input('#b7791f');
-  readonly lastUsedPathColor = input('#a56de2');
+  readonly lastUsedColor = input('#b7791f');
   readonly enableLoading = input(false);
   readonly menu = input<TemplateRef<unknown> | null>(null);
   readonly inlineActions = input(false);
