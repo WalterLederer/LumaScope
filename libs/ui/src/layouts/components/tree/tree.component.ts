@@ -1,5 +1,5 @@
 import { NgTemplateOutlet } from '@angular/common';
-import { ChangeDetectionStrategy, Component, computed, effect, input, output, signal, TemplateRef, untracked } from '@angular/core';
+import { AfterViewInit, ChangeDetectionStrategy, Component, computed, effect, ElementRef, input, OnDestroy, output, signal, TemplateRef, untracked, ViewChild } from '@angular/core';
 import { TreeNodeComponent } from '../tree-node/tree-node.component';
 import { TreeNode } from '../tree-node/tree-node.component.types';
 import { TreeLoadRequest } from './tree.component.types';
@@ -11,7 +11,11 @@ import { TreeLoadRequest } from './tree.component.types';
   styleUrl: './tree.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush
 })
-export class TreeComponent<T> {
+export class TreeComponent<T> implements AfterViewInit, OnDestroy {
+  @ViewChild('treeSurface', { static: false }) private treeSurface?: ElementRef<HTMLElement>;
+  protected readonly selectedPathGeometry = signal('');
+  private pathMutationObserver: MutationObserver | null = null;
+  private pathResizeObserver: ResizeObserver | null = null;
   readonly root = input.required<TreeNode<T>>();
   readonly enableLoading = input(false);
   readonly menu = input<TemplateRef<unknown> | null>(null);
@@ -54,6 +58,51 @@ export class TreeComponent<T> {
       default: return '#e0b52f';
     }
   });
+  ngAfterViewInit(): void {
+    const surface = this.treeSurface?.nativeElement;
+    if (!surface) return;
+    this.pathMutationObserver = new MutationObserver(() => this.updateSelectedPathGeometry());
+    this.pathMutationObserver.observe(surface, { subtree: true, childList: true, attributes: true, attributeFilter: ['class', 'style'] });
+    this.pathResizeObserver = new ResizeObserver(() => this.updateSelectedPathGeometry());
+    this.pathResizeObserver.observe(surface);
+    this.updateSelectedPathGeometry();
+  }
+
+  ngOnDestroy(): void {
+    this.pathMutationObserver?.disconnect();
+    this.pathResizeObserver?.disconnect();
+  }
+
+  private readonly updateSelectedPathGeometry = (): void => {
+    const surface = this.treeSurface?.nativeElement;
+    if (!surface) return;
+    const surfaceRect = surface.getBoundingClientRect();
+    const points = Array.from(surface.querySelectorAll<HTMLElement>('.tree-branch.selected-path'))
+      .map(branch => {
+        const row = branch.querySelector<HTMLElement>(':scope > ui-tree-node');
+        const anchor = branch.querySelector<HTMLElement>(':scope > .selected-path-anchor');
+        if (!row || !anchor) return null;
+        const rowRect = row.getBoundingClientRect();
+        const anchorRect = anchor.getBoundingClientRect();
+        return {
+          x: anchorRect.left - surfaceRect.left,
+          y: rowRect.top + rowRect.height / 2 - surfaceRect.top
+        };
+      })
+      .filter((point): point is { x: number; y: number } => point !== null);
+    if (points.length < 2) {
+      this.selectedPathGeometry.set('');
+      return;
+    }
+    let path = `M ${points[0].x} ${points[0].y}`;
+    for (let index = 1; index < points.length; index++) {
+      const previous = points[index - 1];
+      const current = points[index];
+      path += ` L ${previous.x} ${current.y} L ${current.x} ${current.y}`;
+    }
+    this.selectedPathGeometry.set(path);
+  };
+
   private readonly pendingExpandability = new Map<T, TreeNode<T>['expandabilityStatus']>();
 
   constructor() {
