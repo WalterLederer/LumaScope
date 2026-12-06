@@ -13,6 +13,7 @@
 #include <cwchar>
 #include <thread>
 #include <iostream>
+#include <new>
 
 namespace {
 constexpr UINT kShowCommand = WM_APP + 10;
@@ -151,7 +152,8 @@ LRESULT CALLBACK HostWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
                     if (absoluteItem) CoTaskMemFree(absoluteItem);
                 }
             }
-            std::wcout << L"RESULT\t0" << std::endl;
+            std::printf("RESULT\\t0\n");
+            std::fflush(stdout);
         }
         return 0;
     }
@@ -202,7 +204,8 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     g_invocationOwner = GetAncestor(owner, GA_ROOTOWNER);
     if (!g_invocationOwner) g_invocationOwner = owner;
 
-    std::wcout << L"READY" << std::endl;
+    std::printf("READY\n");
+    std::fflush(stdout);
     std::thread inputThread([] {
         std::wstring line;
         while (std::getline(std::wcin, line)) {
@@ -227,8 +230,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
         DispatchMessageW(&message);
     }
     if (inputThread.joinable()) {
-        // stdin is closed by the parent during shutdown; detach only if it is still blocked.
-        inputThread.detach();
+        inputThread.join();
     }
     g_activeMenu2 = nullptr;
     g_activeMenu3 = nullptr;
