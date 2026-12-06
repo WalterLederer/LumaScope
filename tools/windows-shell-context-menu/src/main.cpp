@@ -115,7 +115,7 @@ LRESULT CALLBACK HostWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
                     requestError = hr;
                     if (FAILED(hr)) {
                         char message[160]{};
-                        std::snprintf(message, sizeof(message), "[LumaScopeShellHost] SHParseDisplayName failed for decoded path (HRESULT=0x%08lX).\\n", static_cast<unsigned long>(hr));
+                        std::snprintf(message, sizeof(message), "[LumaScopeShellHost] SHParseDisplayName failed for decoded path (HRESULT=0x%08lX).\n", static_cast<unsigned long>(hr));
                         Log(message);
                     }
                     IShellFolder* parentFolder = nullptr;
@@ -125,7 +125,7 @@ LRESULT CALLBACK HostWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
                         requestError = hr;
                         if (FAILED(hr)) {
                             char message[160]{};
-                            std::snprintf(message, sizeof(message), "[LumaScopeShellHost] SHBindToParent failed (HRESULT=0x%08lX).\\n", static_cast<unsigned long>(hr));
+                            std::snprintf(message, sizeof(message), "[LumaScopeShellHost] SHBindToParent failed (HRESULT=0x%08lX).\n", static_cast<unsigned long>(hr));
                             Log(message);
                         }
                     }
