@@ -1376,3 +1376,24 @@ html[data-theme][data-button-style] body ui-action-button > button:not([role="ta
   text-shadow: none !important;
   transform: none !important;
 }
+
+/* Shared action buttons draw exactly one frame: the host border. Remove the
+   inset highlight/shade lines here because they read as a second inner border
+   in compact confirmation dialogs. Keep the external depth shadow. */
+html body ui-action-button {
+  box-shadow: 0 2px 0 var(--button-shadow), 0 4px 8px rgb(0 0 0 / 22%) !important;
+}
+
+/* Put the strong keyboard-focus indicator around that same host frame.
+   The nested native button remains visually transparent and unframed. */
+html body ui-action-button:focus-within {
+  outline: 3px solid #e58b32 !important;
+  outline-offset: 3px !important;
+  border-radius: 8px !important;
+}
+html body ui-action-button > button:focus-visible {
+  outline: none !important;
+  outline-offset: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
