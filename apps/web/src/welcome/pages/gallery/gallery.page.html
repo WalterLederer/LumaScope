@@ -17,6 +17,7 @@
           @if (galleryRoot !== null) {
             <ui-tree #tree
                      [root]="galleryRoot"
+                     [folderStatusColors]="folderStatusColors()"
                      [menu]="galleryMenu"
                      [inlineActions]="true"
                      [actionsColumnPosition]="actionsColumnPosition()"
@@ -55,6 +56,7 @@
           @if (galleryRoot !== null) {
             <ui-tree #tree
                      [root]="galleryRoot"
+                     [folderStatusColors]="folderStatusColors()"
                      [menu]="galleryMenu"
                      [inlineActions]="true"
                      [actionsColumnPosition]="actionsColumnPosition()"
@@ -115,6 +117,24 @@
                [disabled]="!hasLastUsedPath()"
                (change)="onShowLastUsedPathChange($event)" />
         <ui-text [inherit]="true">Show path to last used folder</ui-text>
+      </label>
+      <div class="gallery-location-menu-separator" role="separator"></div>
+      <div class="gallery-location-menu-color-heading">Favorite folder colors</div>
+      <label class="gallery-location-menu-color">
+        <ui-text [inherit]="true">Unchecked / unknown</ui-text>
+        <input type="color" [value]="folderStatusColors().unverified" (input)="onFolderStatusColorChange('unverified', $event)" />
+      </label>
+      <label class="gallery-location-menu-color">
+        <ui-text [inherit]="true">Normal (yellow)</ui-text>
+        <input type="color" [value]="folderStatusColors().normal" (input)="onFolderStatusColorChange('normal', $event)" />
+      </label>
+      <label class="gallery-location-menu-color">
+        <ui-text [inherit]="true">Cache only (blue)</ui-text>
+        <input type="color" [value]="folderStatusColors().cacheOnly" (input)="onFolderStatusColorChange('cacheOnly', $event)" />
+      </label>
+      <label class="gallery-location-menu-color">
+        <ui-text [inherit]="true">Empty (red)</ui-text>
+        <input type="color" [value]="folderStatusColors().empty" (input)="onFolderStatusColorChange('empty', $event)" />
       </label>
     } @else {
       @if (data.hideMenu !== true) {
