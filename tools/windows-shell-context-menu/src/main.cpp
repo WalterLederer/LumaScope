@@ -212,24 +212,18 @@ void CollectMenuEntries(HMENU menu, IContextMenu* shellMenu, const std::wstring&
             continue;
         }
 
-        // Only direct, top-level leaf commands are editable. Submenus and
-        // their contents are deliberately ignored, but logged for diagnosis.
+        // A top-level submenu is itself a context-menu command and must be
+        // editable like a leaf command. Keep its child entries out of the
+        // editor; selecting the parent retains or removes the whole submenu.
         if (info.hSubMenu) {
             const std::wstring submenuLabel = MenuItemText(menu, static_cast<UINT>(position), info.wID);
-            std::wstring normalized = submenuLabel;
-            std::transform(normalized.begin(), normalized.end(), normalized.begin(), towlower);
-            // The Windows "In Bibliothek aufnehmen" parent command is itself
-            // filterable; its child library destinations remain hidden.
-            if (normalized.find(L"bibliothek") != std::wstring::npos
-                || normalized.find(L"include in library") != std::wstring::npos) {
-                const unsigned duplicate = duplicates[submenuLabel]++;
-                const std::wstring key = MakeMenuKey(parent, submenuLabel, duplicate);
-                entries.push_back({key, submenuLabel, L"Windows", depth});
-                fwprintf(stderr, L"[LumaScopeShellHost] Editor candidate library submenu: label='%ls'.\\n", submenuLabel.c_str());
-            } else {
-                fwprintf(stderr, L"[LumaScopeShellHost] Ignoring top-level submenu: position=%d id=%u type=0x%X label='%ls'.\\n",
-                    position, info.wID, info.fType, submenuLabel.c_str());
-            }
+            const unsigned duplicate = duplicates[submenuLabel]++;
+            const std::wstring key = MakeMenuKey(parent, submenuLabel, duplicate);
+            const std::wstring application = GetMenuCommandApplication(
+                shellMenu, info.wID, itemPath, fallbackApplication);
+            entries.push_back({key, submenuLabel, application, depth});
+            fwprintf(stderr, L"[LumaScopeShellHost] Editor candidate top-level submenu: position=%d id=%u label='%ls' app='%ls'.\\n",
+                position, info.wID, submenuLabel.c_str(), application.c_str());
             continue;
         }
 
@@ -264,11 +258,8 @@ void ApplyMenuFilter(HMENU menu, const std::wstring& parent, const std::set<std:
         if (!GetMenuItemInfoW(menu, static_cast<UINT>(position), TRUE, &info)
             || (info.fType & MFT_SEPARATOR)) continue;
         if (info.hSubMenu) {
+            // The parent item is the filter unit; never recurse into its children.
             const std::wstring submenuLabel = MenuItemText(menu, static_cast<UINT>(position), info.wID);
-            std::wstring normalized = submenuLabel;
-            std::transform(normalized.begin(), normalized.end(), normalized.begin(), towlower);
-            if (normalized.find(L"bibliothek") == std::wstring::npos
-                && normalized.find(L"include in library") == std::wstring::npos) continue;
             unsigned duplicate = 0;
             for (int previous = 0; previous < position; ++previous) {
                 MENUITEMINFOW prior{}; prior.cbSize = sizeof(prior); prior.fMask = MIIM_FTYPE | MIIM_SUBMENU | MIIM_ID;
