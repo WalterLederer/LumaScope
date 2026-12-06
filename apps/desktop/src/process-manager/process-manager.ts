@@ -16,6 +16,10 @@ import { migrateOfflineFileSettings, readAppSettings, updateAppSettingsSection }
 
 const execFileAsync = promisify(execFile);
 
+type WindowsShellFilterType = 'files' | 'folders';
+interface WindowsShellFilterEntry { key: string; label: string; application: string; selected: boolean; }
+interface WindowsShellFilterState { configured: boolean; entries: WindowsShellFilterEntry[]; }
+
 export class ProcessManager {
   private windowsPreviewProcess: ChildProcessWithoutNullStreams | null = null;
   private windowsPreviewLines: Interface | null = null;
@@ -28,6 +32,8 @@ export class ProcessManager {
   private windowsShellErrorLines: Interface | null = null;
   private windowsShellReady: Promise<void> | null = null;
   private windowsShellResponse: ((error?: Error) => void) | null = null;
+  private windowsShellInteractive: (() => void) | null = null;
+  private windowsShellFilterUpdates = new Map<WindowsShellFilterType, WindowsShellFilterState>();
   private windowsShellRequestQueue: Promise<void> = Promise.resolve();
 
   constructor() {
@@ -465,7 +471,42 @@ export class ProcessManager {
   @IpcHandler({ name: 'ProcessManager.openPath' })
   readonly openPath = async (_: IpcMainInvokeEvent, filePath: string): Promise<string> => shell.openPath(filePath);
 
-  private async ensureWindowsShellHost(): Promise<void> {
+  private decodeWindowsShellHex(value: string): string {
+    if (!value || value.length % 4 !== 0 || !/^[0-9a-f]+$/i.test(value)) return '';
+    let decoded = '';
+    for (let index = 0; index < value.length; index += 4) decoded += String.fromCharCode(Number.parseInt(value.slice(index, index + 4), 16));
+    return decoded;
+  }
+
+  private encodeWindowsShellHex(value: string): string {
+    let encoded = '';
+    for (let index = 0; index < value.length; index++) encoded += value.charCodeAt(index).toString(16).padStart(4, '0');
+    return encoded;
+  }
+
+  private async getWindowsShellFilter(type: WindowsShellFilterType): Promise<{ configured: boolean; selectedKeys: string[] }> {
+    const settings = readAppSettings();
+    const contextMenu = settings['windowsContextMenu'] as Record<string, unknown> | undefined;
+    const stored = contextMenu?.[type] as WindowsShellFilterState | undefined;
+    if (stored && typeof stored.configured === 'boolean' && Array.isArray(stored.entries)) {
+      return {
+        configured: stored.configured,
+        selectedKeys: stored.entries.filter(entry => entry?.selected === true && typeof entry.key === 'string').map(entry => entry.key)
+      };
+    }
+    const legacyPath = join(app.getPath('appData'), 'LumaScope',
+      type === 'folders' ? 'windows-folder-context-menu-filter.txt' : 'windows-file-context-menu-filter.txt');
+    try {
+      const content = await fs.readFile(legacyPath, 'utf8');
+      const selectedKeys = content.split(/\r?\n/).map(line => this.decodeWindowsShellHex(line.trim())).filter(Boolean);
+      return { configured: true, selectedKeys };
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== 'ENOENT') console.warn('[WindowsShellContextMenu] Could not read legacy filter:', error);
+      return { configured: false, selectedKeys: [] };
+    }
+  }
+
+  private async ensureWindowsShellHost(): Promise<void>
     if (process.platform !== 'win32') throw new Error('Windows Shell context menus are only available on Windows.');
     if (this.windowsShellProcess && this.windowsShellProcess.exitCode === null && this.windowsShellReady) {
       await this.windowsShellReady;
@@ -495,6 +536,36 @@ export class ProcessManager {
           ready = true;
           clearTimeout(timeout);
           resolve();
+        } else if (line === 'INTERACTIVE') {
+          this.windowsShellInteractive?.();
+        } else if (line.startsWith('FILTER\t')) {
+          const fields = line.split('\t');
+          const type = fields[1] as WindowsShellFilterType;
+          if ((type === 'files' || type === 'folders') && fields.length >= 7) {
+            const state = this.windowsShellFilterUpdates.get(type) ?? { configured: fields[2] === '1', entries: [] };
+            state.configured = fields[2] === '1';
+            state.entries.push({
+              key: this.decodeWindowsShellHex(fields[3]),
+              label: this.decodeWindowsShellHex(fields[4]),
+              application: this.decodeWindowsShellHex(fields[5]),
+              selected: fields[6] === '1'
+            });
+            this.windowsShellFilterUpdates.set(type, state);
+          }
+        } else if (line.startsWith('FILTER_DONE\t')) {
+          const type = line.slice('FILTER_DONE\t'.length) as WindowsShellFilterType;
+          if (type === 'files' || type === 'folders') {
+            const state = this.windowsShellFilterUpdates.get(type) ?? { configured: true, entries: [] };
+            this.windowsShellFilterUpdates.delete(type);
+            void updateAppSettingsSection('windowsContextMenu', { [type]: state })
+              .then(async () => {
+                const legacyPath = join(app.getPath('appData'), 'LumaScope',
+                  type === 'folders' ? 'windows-folder-context-menu-filter.txt' : 'windows-file-context-menu-filter.txt');
+                await fs.unlink(legacyPath).catch(() => undefined);
+                console.info('[WindowsShellContextMenu] Saved ' + state.entries.length + ' ' + type + ' filter entries to LumaScope.config.json.');
+              })
+              .catch(error => console.error('[WindowsShellContextMenu] Could not save context-menu filter to config:', error));
+          }
         } else if (line === 'RESULT\t0') {
           this.windowsShellResponse?.();
           this.windowsShellResponse = null;
@@ -511,8 +582,10 @@ export class ProcessManager {
       child.once('exit', (code, signal) => {
         clearTimeout(timeout);
         if (!ready) fail(new Error(`The Windows Shell host exited before becoming ready (code ${code ?? 'unknown'}, signal ${signal ?? 'none'}).`));
-        this.windowsShellResponse?.(new Error(`The Windows Shell host exited (code ${code ?? 'unknown'}, signal ${signal ?? 'none'}).`));
+        this.windowsShellResponse?.(new Error('The Windows Shell host exited (code ' + (code ?? 'unknown') + ', signal ' + (signal ?? 'none') + ').'));
         this.windowsShellResponse = null;
+        this.windowsShellInteractive?.();
+        this.windowsShellInteractive = null;
         if (this.windowsShellProcess === child) {
           this.windowsShellProcess = null;
           this.windowsShellLines?.close();
@@ -553,6 +626,8 @@ export class ProcessManager {
     if (!child) return;
     this.windowsShellResponse?.(new Error('The Windows Shell host is shutting down.'));
     this.windowsShellResponse = null;
+    this.windowsShellInteractive?.();
+    this.windowsShellInteractive = null;
     try {
       if (child.exitCode === null && child.stdin.writable) child.stdin.write('STOP\n', 'utf8');
     } catch { /* The host may already be exiting. */ }
@@ -585,25 +660,34 @@ export class ProcessManager {
     if (!mainWindow || mainWindow.isDestroyed()) throw new Error('The main application window is not available.');
     const point = screen.dipToScreenPoint({ x: Math.round(screenX), y: Math.round(screenY) });
     const pathHex = Buffer.from(filePath, 'utf16le').toString('hex');
+    const filterType: WindowsShellFilterType = file.isDirectory() ? 'folders' : 'files';
     const request = this.windowsShellRequestQueue.then(async () => {
       await this.ensureWindowsShellHost();
+      const filter = await this.getWindowsShellFilter(filterType);
+      const selectedKeysHex = filter.selectedKeys.map(key => this.encodeWindowsShellHex(key)).join(',');
       return new Promise<void>((resolve, reject) => {
+        // Keep the watchdog only until the native popup is ready. User selection
+        // may legitimately take longer than 30 seconds.
         const timeout = setTimeout(() => {
           this.windowsShellResponse = null;
-          console.error('[WindowsShellContextMenu] No response from the persistent Shell host within 30 seconds.');
-          reject(new Error('The Windows Shell context-menu host did not respond within 30 seconds. Check the Windows Shell host log.'));
+          this.windowsShellInteractive = null;
+          console.error('[WindowsShellContextMenu] Shell host did not reach its interactive menu within 30 seconds.');
+          reject(new Error('The Windows Shell context-menu host did not open its menu within 30 seconds. Check the Windows Shell host log.'));
         }, 30000);
+        this.windowsShellInteractive = () => clearTimeout(timeout);
         this.windowsShellResponse = error => {
           clearTimeout(timeout);
+          this.windowsShellInteractive = null;
           this.windowsShellResponse = null;
           if (error) reject(error);
           else resolve();
         };
         try {
-          console.info(`[WindowsShellContextMenu] Sending context-menu request for: ${filePath}`);
-          this.writeWindowsShellCommand(`SHOW\t${point.x}\t${point.y}\t${pathHex}`);
+          console.info('[WindowsShellContextMenu] Sending context-menu request for: ' + filePath);
+          this.writeWindowsShellCommand('SHOW\t' + point.x + '\t' + point.y + '\t' + pathHex + '\t' + (filter.configured ? '1' : '0') + '\t' + selectedKeysHex);
         } catch (error) {
           clearTimeout(timeout);
+          this.windowsShellInteractive = null;
           this.windowsShellResponse = null;
           reject(error);
         }
