@@ -45,7 +45,7 @@ type WorkerResult = {
 const port = parentPort;
 if (!port) throw new Error('Directory enumerator worker has no parent port.');
 
-const probeDirectoryForSubdirectories = async (directoryPath: string): Promise<DirectoryProbeStatus> => {
+const probeDirectoryContents = async (directoryPath: string): Promise<DirectoryProbeStatus> => {
   const directory = await opendir(directoryPath);
   let hasCacheDirectory = false;
   let hasOtherEntry = false;
