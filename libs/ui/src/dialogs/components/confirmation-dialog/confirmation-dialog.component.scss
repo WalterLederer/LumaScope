@@ -3,22 +3,11 @@
   max-width: 500px;
 }
 
-/* The action-button host draws the visible button frame. Put the keyboard
-   focus ring on that same outer element instead of drawing another frame on
-   the nested native button (which made the focus state look double-bordered). */
-:host ::ng-deep ui-action-button:focus-visible {
-  outline: none !important;
-}
-
-:host ::ng-deep ui-action-button:focus-within {
-  outline: 3px solid #e58b32 !important;
-  outline-offset: 3px !important;
-  border-radius: 8px;
-}
-
+/* Keep focus indication on the actual native button only. The shared
+   action-button host already has its own frame; adding a host focus ring
+   creates a second outline around confirmation actions. */
 :host ::ng-deep ui-action-button button:focus,
 :host ::ng-deep ui-action-button button:focus-visible {
-  outline: none !important;
   box-shadow: none !important;
 }
 
