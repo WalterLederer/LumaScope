@@ -195,6 +195,9 @@ void EditMenuFilter(const std::vector<MenuEntry>& entries, std::set<std::wstring
         if (!editor) return;
         constexpr UINT firstItem = 0x8100;
         const size_t count = std::min<size_t>(entries.size(), 0x0EFF);
+        AppendMenuW(editor, MF_STRING | MF_DISABLED | MF_GRAYED, 0,
+            folderMenu ? L"Folder context menu" : L"File context menu");
+        AppendMenuW(editor, MF_SEPARATOR, 0, nullptr);
         for (size_t i = 0; i < count; ++i) {
             std::wstring label(entries[i].depth * 2, L' ');
             label += entries[i].label;
