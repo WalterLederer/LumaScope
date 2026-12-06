@@ -468,6 +468,7 @@ export class FileSystem {
     }
     if (paths.length === 0) return { success: true, data: [] };
 
+    const startedAt = performance.now();
     const workerPath = join(__dirname, 'directory-enumerator-worker.js');
     try {
       if (!existsSync(workerPath)) throw new Error('Directory probe worker file is missing: ' + workerPath);
@@ -494,10 +495,17 @@ export class FileSystem {
         });
         worker.postMessage({ mode: 'directoryProbe', paths });
       });
+      console.info('[FileSystem.hasDirectoriesEntries] DONE', JSON.stringify({
+        count: paths.length,
+        expandable: data.filter(value => value === true).length,
+        empty: data.filter(value => value === false).length,
+        unchecked: data.filter(value => value === null).length,
+        durationMs: Number((performance.now() - startedAt).toFixed(1))
+      }));
       return { success: true, data };
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
-      console.warn('[FileSystem.hasDirectoriesEntries] Failed', JSON.stringify({ count: paths.length, error: message }));
+      console.warn('[FileSystem.hasDirectoriesEntries] Failed', JSON.stringify({ count: paths.length, durationMs: Number((performance.now() - startedAt).toFixed(1)), error: message }));
       return { success: false, errorMessage: 'Failed to inspect child directories: ' + message };
     }
   };
