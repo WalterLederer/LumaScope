@@ -209,8 +209,20 @@ void CollectMenuEntries(HMENU menu, IContextMenu* shellMenu, const std::wstring&
         // their contents are deliberately ignored, but logged for diagnosis.
         if (info.hSubMenu) {
             const std::wstring submenuLabel = MenuItemText(menu, static_cast<UINT>(position), info.wID);
-            fwprintf(stderr, L"[LumaScopeShellHost] Ignoring top-level submenu: position=%d id=%u type=0x%X label='%ls'.\\n",
-                position, info.wID, info.fType, submenuLabel.c_str());
+            std::wstring normalized = submenuLabel;
+            std::transform(normalized.begin(), normalized.end(), normalized.begin(), towlower);
+            // The Windows "In Bibliothek aufnehmen" parent command is itself
+            // filterable; its child library destinations remain hidden.
+            if (normalized.find(L"bibliothek") != std::wstring::npos
+                || normalized.find(L"include in library") != std::wstring::npos) {
+                const unsigned duplicate = duplicates[submenuLabel]++;
+                const std::wstring key = MakeMenuKey(parent, submenuLabel, duplicate);
+                entries.push_back({key, submenuLabel, L"Windows", depth});
+                fwprintf(stderr, L"[LumaScopeShellHost] Editor candidate library submenu: label='%ls'.\\n", submenuLabel.c_str());
+            } else {
+                fwprintf(stderr, L"[LumaScopeShellHost] Ignoring top-level submenu: position=%d id=%u type=0x%X label='%ls'.\\n",
+                    position, info.wID, info.fType, submenuLabel.c_str());
+            }
             continue;
         }
 
@@ -243,7 +255,24 @@ void ApplyMenuFilter(HMENU menu, const std::wstring& parent, const std::set<std:
         info.cbSize = sizeof(info);
         info.fMask = MIIM_ID | MIIM_SUBMENU | MIIM_FTYPE;
         if (!GetMenuItemInfoW(menu, static_cast<UINT>(position), TRUE, &info)
-            || (info.fType & MFT_SEPARATOR) || info.hSubMenu) continue;
+            || (info.fType & MFT_SEPARATOR)) continue;
+        if (info.hSubMenu) {
+            const std::wstring submenuLabel = MenuItemText(menu, static_cast<UINT>(position), info.wID);
+            std::wstring normalized = submenuLabel;
+            std::transform(normalized.begin(), normalized.end(), normalized.begin(), towlower);
+            if (normalized.find(L"bibliothek") == std::wstring::npos
+                && normalized.find(L"include in library") == std::wstring::npos) continue;
+            unsigned duplicate = 0;
+            for (int previous = 0; previous < position; ++previous) {
+                MENUITEMINFOW prior{}; prior.cbSize = sizeof(prior); prior.fMask = MIIM_FTYPE | MIIM_SUBMENU | MIIM_ID;
+                if (!GetMenuItemInfoW(menu, static_cast<UINT>(previous), TRUE, &prior) || (prior.fType & MFT_SEPARATOR)) continue;
+                const std::wstring priorLabel = MenuItemText(menu, static_cast<UINT>(previous), prior.wID);
+                if (priorLabel == submenuLabel) ++duplicate;
+            }
+            const std::wstring key = MakeMenuKey(parent, submenuLabel, duplicate);
+            if (allowed.find(key) == allowed.end()) DeleteMenu(menu, static_cast<UINT>(position), MF_BYPOSITION);
+            continue;
+        }
 
         // Use the same fallback label as CollectMenuEntries for owner-drawn
         // commands whose shell extension does not expose MIIM_STRING.
