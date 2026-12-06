@@ -1,0 +1,2 @@
+export const starFilled =
+  '<svg width="16" height="16" viewBox="0 0 16 16" xmlns="http://www.w3.org/2000/svg"><path d="M7.27 1.72a.8.8 0 0 1 1.46 0l1.57 3.2 3.53.51a.8.8 0 0 1 .44 1.37l-2.55 2.49.6 3.51a.8.8 0 0 1-1.16.84L8 11.98l-3.16 1.66a.8.8 0 0 1-1.16-.84l.6-3.51L1.73 6.8a.8.8 0 0 1 .44-1.37l3.53-.51 1.57-3.2Z" fill="currentColor"/></svg>';
