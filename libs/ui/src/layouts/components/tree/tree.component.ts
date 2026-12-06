@@ -31,8 +31,11 @@ export class TreeComponent<T> implements AfterViewInit, OnDestroy {
   readonly contextMenuRequested = output<{ node: TreeNode<T>; event: MouseEvent }>();
   protected readonly treeRoot = signal<TreeNode<T> | null>(null);
   protected readonly folderStatusIconFilter = (status: 'unverified' | 'normal' | 'cacheOnly' | 'empty'): string => {
-    const color = this.folderStatusColors()[status];
+    const color = this.folderStatusColors()[status].toLocaleLowerCase();
     if (status === 'unverified') return 'grayscale(1) opacity(.72)';
+    if (status === 'normal' && color === '#e0b52f') return 'sepia(1) saturate(2.2) hue-rotate(2deg)';
+    if (status === 'cacheOnly' && color === '#3697e8') return 'hue-rotate(165deg) saturate(1.35)';
+    if (status === 'empty' && color === '#d9534f') return 'sepia(1) saturate(5) hue-rotate(315deg)';
     const hex = color.replace('#', '');
     const red = parseInt(hex.slice(0, 2), 16) / 255;
     const green = parseInt(hex.slice(2, 4), 16) / 255;
