@@ -3,7 +3,7 @@
 
 @if (rootNode !== null) {
   <ng-template #nodeTemplate let-node="node" let-level="level" let-rowNumber="rowNumber">
-    <div class="tree-branch" [class.root-folder]="level === 1" [class.selected-path]="node.isOnSelectedPath === true" [style.--path-line-left]="'calc(' + (level - 1) + ' * var(--dim-medium) * 3 + var(--dim-medium) + 6px)'>
+    <div class="tree-branch" [class.root-folder]="level === 1" [class.selected-path]="node.isOnSelectedPath === true" [style.--path-line-left]="'calc(' + (level - 1) + ' * var(--dim-medium) * 3 + var(--dim-medium) + 6px)'">
       <ui-tree-node [node]="node"
                     [level]="level"
                     [rowNumber]="rowNumber ?? null"
