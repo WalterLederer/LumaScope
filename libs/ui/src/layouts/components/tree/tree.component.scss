@@ -33,6 +33,7 @@
 
   path:last-child {
     stroke-width: 2;
+    stroke-dasharray: 4 3;
     stroke-linecap: round;
     pointer-events: none;
   }
