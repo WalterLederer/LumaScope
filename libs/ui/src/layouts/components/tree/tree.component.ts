@@ -20,6 +20,8 @@ export class TreeComponent<T> implements AfterViewInit, OnDestroy {
   private pathUpdateFrame = 0;
   readonly root = input.required<TreeNode<T>>();
   readonly folderStatusColors = input<{ unverified: string; normal: string; cacheOnly: string; empty: string; noContent?: string }>({ unverified: '#999999', normal: '#e0b52f', cacheOnly: '#3697e8', empty: '#d9534f', noContent: '#000000' });
+  readonly lastUsedRowColor = input('#b7791f');
+  readonly lastUsedPathColor = input('#a56de2');
   readonly enableLoading = input(false);
   readonly menu = input<TemplateRef<unknown> | null>(null);
   readonly inlineActions = input(false);
@@ -198,6 +200,7 @@ export class TreeComponent<T> implements AfterViewInit, OnDestroy {
     selectedPath.setAttribute('d', buildPath('.tree-branch.selected-path, .tree-branch.selected-node'));
     // Keep the last-used guide parallel but visibly distinct from the current path.
     lastUsedPath.setAttribute('d', buildPath('.tree-branch.last-used-path', 4));
+    lastUsedPath.setAttribute('stroke', this.lastUsedPathColor());
   };
 
   private readonly pendingExpandability = new Map<T, TreeNode<T>['expandabilityStatus']>();
