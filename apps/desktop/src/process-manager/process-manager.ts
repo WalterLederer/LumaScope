@@ -672,8 +672,24 @@ export class ProcessManager {
         const timeout = setTimeout(() => {
           this.windowsShellResponse = null;
           this.windowsShellInteractive = null;
-          console.error('[WindowsShellContextMenu] Shell host did not reach its interactive menu within 30 seconds.');
-          reject(new Error('The Windows Shell context-menu host did not open its menu within 30 seconds. Check the Windows Shell host log.'));
+          const stalledHost = this.windowsShellProcess;
+          console.error('[WindowsShellContextMenu] Shell host did not reach its interactive menu within 30 seconds; terminating the stalled host so the next request can start a fresh STA process.');
+          if (stalledHost) {
+            // QueryContextMenu and shell-extension COM calls are synchronous.
+            // If an extension hangs there, the STA thread cannot process another
+            // request; discard the process rather than leaving a permanently
+            // wedged persistent host behind.
+            if (this.windowsShellProcess === stalledHost) {
+              this.windowsShellProcess = null;
+              this.windowsShellLines?.close();
+              this.windowsShellLines = null;
+              this.windowsShellErrorLines?.close();
+              this.windowsShellErrorLines = null;
+              this.windowsShellReady = null;
+            }
+            try { stalledHost.kill(); } catch { /* It may already have exited. */ }
+          }
+          reject(new Error('A Windows Shell extension did not open its context menu within 30 seconds. The stalled host was restarted; try again.'));
         }, 30000);
         this.windowsShellInteractive = () => clearTimeout(timeout);
         this.windowsShellResponse = error => {
