@@ -148,8 +148,10 @@
 }
 
 .last-used-label {
+  position: absolute;
+  left: 0;
   flex: 0 0 auto;
-  margin-left: calc(-1 * var(--level-offset, 0px));
+  margin: 0;
   font-weight: 600;
   white-space: nowrap;
 }
