@@ -465,8 +465,11 @@ export class GalleryPage {
       selectedRoot.isSelected = selectedRootIsTarget;
       selectedRoot.isOnSelectedPath = !selectedRootIsTarget;
     } else {
-      if (selectedRoot.isOnLastUsedPath !== !selectedRootIsTarget) changedIds.add(selectedRoot.id);
-      selectedRoot.isOnLastUsedPath = !selectedRootIsTarget;
+      // The Last used guide starts at the synthetic "Last used" shortcut row,
+      // not at the favourite root. Marking the favourite itself would make the
+      // second guide overlap the current-folder guide at its starting point.
+      if (selectedRoot.isOnLastUsedPath) changedIds.add(selectedRoot.id);
+      selectedRoot.isOnLastUsedPath = false;
     }
     if (selectedRootIsTarget) {
       publish();
@@ -541,6 +544,13 @@ export class GalleryPage {
         if (restoreId !== this.selectedTreeRestoreId) return [];
         parent.children = children;
         changedIds.add(parent.id);
+        if (pathKind === 'lastUsed') {
+          const shortcut = children.find(child => child.lastUsedShortcut === true);
+          if (shortcut && !shortcut.isOnLastUsedPath) {
+            shortcut.isOnLastUsedPath = true;
+            changedIds.add(shortcut.id);
+          }
+        }
       }
 
       const nextPath = normalizePath(selectedRoot.id) + '/' + segments.slice(0, index + 1).join('/');
