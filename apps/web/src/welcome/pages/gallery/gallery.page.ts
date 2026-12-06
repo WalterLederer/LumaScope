@@ -433,11 +433,15 @@ export class GalleryPage {
     // Update the existing tree in place: do not emit a new gallery root, which
     // would recreate favorite rows and collapse folders.
     const tree = this.tree();
-    const root = tree?.getTreeSnapshot();
-    if (!tree || !root) return;
+    if (!tree) return;
+    const restoreId = ++this.selectedTreeRestoreId;
+    tree.clearSelectedPathGuide();
+    const root = tree.getTreeSnapshot();
+    if (!root) return;
 
     const selectedLocation = await firstValueFrom(this.selectedLocation$.pipe(take(1)));
     const config = await firstValueFrom(this.configuration.config().pipe(take(1)));
+    if (restoreId !== this.selectedTreeRestoreId) return;
     const normalizePath = (value: string): string =>
       value.replace(/[\\/]+/g, '/').replace(/\\/+$/, '').toLocaleLowerCase();
     const matchingFavorite = selectedLocation
@@ -459,8 +463,6 @@ export class GalleryPage {
     this.hasLastUsedPath.set(validLastUsedPath !== undefined);
 
     const pathToRestore = enabled && validLastUsedPath ? validLastUsedPath : selectedLocation;
-    const restoreId = ++this.selectedTreeRestoreId;
-    tree.clearSelectedPathGuide();
     if (pathToRestore) {
       const currentRoot = tree.getTreeSnapshot();
       if (currentRoot) void this.restoreSelectedTreePath(currentRoot, pathToRestore, restoreId);
