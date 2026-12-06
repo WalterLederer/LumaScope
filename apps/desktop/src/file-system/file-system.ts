@@ -649,11 +649,17 @@ export class FileSystem {
       const readdirMs = performance.now() - readdirStartedAt;
       if (readdirMs >= 100) diagnoseSlowDirectoryRead(path, 'readDirectories');
       const processingStartedAt = performance.now();
-      // Application-managed folders are implementation details, not browse
-      // locations. Do not expose them to the tree or schedule expandability
-      // probes for their contents.
-      const entries = rawEntries.filter(file =>
-        file.isDirectory() && !['.cache', '.thumbnails'].includes(file.name.toLocaleLowerCase())
+      // Keep generated cache folders hidden when normal subfolders exist.
+      // If they are the only subfolders, expose them so a cache-only parent
+      // remains genuinely expandable and the user can inspect its contents.
+      const directoryEntries = rawEntries.filter(file => file.isDirectory());
+      const hasRegularSubfolders = directoryEntries.some(file =>
+        !['.cache', '.thumbnails'].includes(file.name.toLocaleLowerCase())
+      );
+      const entries = directoryEntries.filter(file =>
+        hasRegularSubfolders || !['.cache', '.thumbnails'].includes(file.name.toLocaleLowerCase())
+          ? !['.cache', '.thumbnails'].includes(file.name.toLocaleLowerCase())
+          : true
       );
 
       // This endpoint feeds the folder tree and only needs directory names
