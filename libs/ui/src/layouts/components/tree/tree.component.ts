@@ -237,7 +237,7 @@ export class TreeComponent<T> implements AfterViewInit, OnDestroy {
 
     selectedPath.setAttribute('d', buildPath('.tree-branch.selected-path, .tree-branch.selected-node'));
     // Keep the last-used guide parallel but visibly distinct from the current path.
-    lastUsedPath.setAttribute('d', buildPath('.tree-branch.last-used-path', 4));
+    lastUsedPath.setAttribute('d', buildPath('.tree-branch.last-used-path', -4));
   };
 
   private readonly pendingExpandability = new Map<T, TreeNode<T>['expandabilityStatus']>();
