@@ -62,6 +62,9 @@ export interface AppConfigV1Gallery {
   autoSortFavorites?: boolean;
   /** Configurable folder status colours used by the favorites tree. */
   folderStatusColors?: { unverified: string; normal: string; cacheOnly: string; empty: string; noContent?: string };
+  /** Colors for the Last used shortcut row and its independent path guide. */
+  lastUsedRowColor?: string;
+  lastUsedPathColor?: string;
   thumbWidth?: number;
   thumbHeight?: number;
   sortBy?: SortType;
