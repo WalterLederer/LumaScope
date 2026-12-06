@@ -142,12 +142,8 @@
         <input type="color" [value]="folderStatusColors().noContent" (change)="onFolderStatusColorChange('noContent', $event)" />
       </label>
       <label class="gallery-location-menu-color">
-        <ui-text [inherit]="true">Last used file</ui-text>
-        <input type="color" [value]="lastUsedRowColor()" (change)="onLastUsedColorChange('row', $event)" />
-      </label>
-      <label class="gallery-location-menu-color">
-        <ui-text [inherit]="true">Last used path</ui-text>
-        <input type="color" [value]="lastUsedPathColor()" (change)="onLastUsedColorChange('path', $event)" />
+        <ui-text [inherit]="true">Last used</ui-text>
+        <input type="color" [value]="lastUsedColor()" (change)="onLastUsedColorChange($event)" />
       </label>
     } @else {
       @if (data.hideMenu !== true) {
