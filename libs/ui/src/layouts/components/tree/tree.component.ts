@@ -356,9 +356,9 @@ export class TreeComponent<T> implements AfterViewInit, OnDestroy {
       // Clicking an already-selected row only expands/collapses it. Emitting
       // selection again would redundantly navigate and refresh the gallery.
       target.isSelected = target.lastUsedShortcut !== true;
-      changed.add(target.id);
       if (!wasSelected) this.selected.emit(target);
     }
+    changed.add(target.id);
     this.toggleNode(target, root);
     this.notifyTreeChanged(changed);
   };
