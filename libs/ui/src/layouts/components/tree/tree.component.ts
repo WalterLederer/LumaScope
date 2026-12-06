@@ -203,29 +203,52 @@ export class TreeComponent<T> implements AfterViewInit, OnDestroy {
     const surfaceRect = surface.getBoundingClientRect();
 
     const buildPath = (selector: string, lastUsed = false): string => {
-      const points = Array.from(surface.querySelectorAll<HTMLElement>(selector))
+      const branches = Array.from(surface.querySelectorAll<HTMLElement>(selector));
+      const points = branches
         .map(branch => {
           const row = branch.querySelector<HTMLElement>(':scope > ui-tree-node');
           if (!row) return null;
           const prefixIcon = row.querySelector<HTMLElement>('.prefix');
           if (!prefixIcon) return null;
+
           const iconRect = prefixIcon.getBoundingClientRect();
-          // Anchor each level to the actual folder/star icon in that same row.
-          // This keeps a constant gap even when disclosure placeholders differ.
-          // The Last used guide shares the anchor and is offset only 4px left.
+          const rowRect = row.getBoundingClientRect();
+          if (rowRect.height === 0 || iconRect.width === 0) return null;
+
+          // X comes from the icon in THIS row; Y comes from that row's centre.
+          // Therefore a level change can only happen at the row where its icon
+          // is actually further right, never one row above or below it.
+          let depth = 0;
+          let ancestor = branch.parentElement?.closest<HTMLElement>('.tree-branch');
+          while (ancestor !== null && ancestor !== undefined) {
+            depth++;
+            ancestor = ancestor.parentElement?.closest<HTMLElement>('.tree-branch');
+          }
+
           return {
+            depth,
             x: iconRect.left - surfaceRect.left - 4 + (lastUsed ? -4 : 0),
-            y: iconRect.top + iconRect.height * 0.5 - surfaceRect.top
+            y: rowRect.top + rowRect.height * 0.5 - surfaceRect.top
           };
         })
-        .filter((point): point is { x: number; y: number } => point !== null);
+        .filter((point): point is { depth: number; x: number; y: number } => point !== null)
+        .sort((a, b) => a.depth - b.depth || a.y - b.y);
 
       if (points.length < 2) return '';
       let path = `M ${points[0].x} ${points[0].y}`;
       for (let index = 1; index < points.length; index++) {
         const previous = points[index - 1];
         const current = points[index];
-        path += ` L ${previous.x} ${current.y} L ${current.x} ${current.y}`;
+
+        // First reach the centre of the current row on the previous level.
+        // Move right only when this row's own icon is further right.
+        path += ` L ${previous.x} ${current.y}`;
+        if (current.x > previous.x + 0.5) {
+          path += ` L ${current.x} ${current.y}`;
+        } else if (current.x < previous.x - 0.5) {
+          // Keep the guide aligned if the actual row geometry moves left.
+          path += ` L ${current.x} ${current.y}`;
+        }
       }
       return path;
     };
