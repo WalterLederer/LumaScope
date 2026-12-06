@@ -1147,14 +1147,14 @@ ui-tree-node .prefix.folder-cache-only { color: var(--folder-status-cache-only, 
 ui-tree-node .prefix.folder-empty { color: var(--folder-status-empty, #d9534f) !important; }
 ui-tree-node .prefix.folder-no-content { color: var(--folder-status-no-content, #000000) !important; }
 ui-tree-node.last-used-shortcut ui-icon.prefix { color: color-mix(in srgb, var(--last-used-color, #b7791f) 72%, black) !important; }
-ui-tree-node ui-icon.prefix.folder-unverified svg { filter: var(--folder-icon-filter-unverified, grayscale(1) opacity(.72)) !important; }
-ui-tree-node ui-icon.prefix.folder-normal svg { filter: var(--folder-icon-filter-normal, hue-rotate(0deg) saturate(1.35)) !important; }
-ui-tree-node ui-icon.prefix.folder-cache-only svg { filter: var(--folder-icon-filter-cache-only, hue-rotate(165deg) saturate(1.35)) !important; }
-ui-tree-node ui-icon.prefix.folder-empty svg { filter: var(--folder-icon-filter-empty, hue-rotate(-45deg) saturate(1.35)) !important; }
-ui-tree-node ui-icon.prefix.folder-no-content svg { filter: var(--folder-icon-filter-no-content, brightness(0)) !important; }
-
-/* Keep the folder SVG's original multi-stop gradient intact.
-   Status colours are applied with the per-status SVG filter above. */
+/* Apply status filters to the ui-icon host, not the nested SVG.
+   Some folder artwork contains its own multi-stop gradient/fill styling;
+   filtering the host guarantees that even those SVGs receive the status tint. */
+ui-tree-node ui-icon.prefix.folder-unverified { filter: var(--folder-icon-filter-unverified, grayscale(1) opacity(.72)) !important; }
+ui-tree-node ui-icon.prefix.folder-normal { filter: var(--folder-icon-filter-normal, hue-rotate(0deg) saturate(1.35)) !important; }
+ui-tree-node ui-icon.prefix.folder-cache-only { filter: var(--folder-icon-filter-cache-only, hue-rotate(165deg) saturate(1.35)) !important; }
+ui-tree-node ui-icon.prefix.folder-empty { filter: var(--folder-icon-filter-empty, hue-rotate(-45deg) saturate(1.35)) !important; }
+ui-tree-node ui-icon.prefix.folder-no-content { filter: var(--folder-icon-filter-no-content, brightness(0)) !important; }
 
 ui-tree-node .expand-indicator::before {
   border-left-color: #999 !important;
