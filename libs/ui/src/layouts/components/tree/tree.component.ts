@@ -398,8 +398,16 @@ export class TreeComponent<T> implements AfterViewInit, OnDestroy {
       if (!wasSelected) this.selected.emit(target);
     }
     changed.add(target.id);
-    this.toggleNode(target, root);
     this.notifyTreeChanged(changed);
+  };
+
+  protected readonly nodeToggleRequested = (node: TreeNode<T>): void => {
+    const root = this.treeRoot();
+    if (root === null) return;
+    const target = this.findTreeNode([root], node.id);
+    if (target === null) return;
+    this.toggleNode(target, root);
+    this.notifyTreeChanged([target.id]);
   };
 
   protected readonly nodeContextMenu = (request: { node: TreeNode<T>; event: MouseEvent }): void => {
