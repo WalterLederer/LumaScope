@@ -28,6 +28,8 @@ import { TreeNode } from './tree-node.component.types';
 })
 export class TreeNodeComponent<T> {
   readonly node = input.required<TreeNode<T>>();
+  /** Invalidates this OnPush row when its mutable tree node changes. */
+  readonly revision = input(0);
 
   readonly level = input.required<number>();
 
@@ -49,6 +51,7 @@ export class TreeNodeComponent<T> {
   protected readonly offset = computed(() => `calc(${this.level()} * var(--dim-medium) * 3 + var(--dim-medium))`);
 
   protected readonly icon = computed(() => {
+    this.revision();
     const node = this.node();
 
     if (node.isLoading) {
@@ -58,7 +61,10 @@ export class TreeNodeComponent<T> {
     return node.isOpen === true ? node.openIcon : node.closedIcon;
   });
 
-  protected readonly isSelected = computed(() => this.node().isSelected === true);
+  protected readonly isSelected = computed(() => {
+    this.revision();
+    return this.node().isSelected === true;
+  });
 
   protected readonly isRootNode = (): boolean => String(this.node().id) === ''; 
 
