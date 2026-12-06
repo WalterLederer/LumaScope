@@ -325,6 +325,7 @@ export class ImagesComponent {
   readonly selectedImagePath = input<string | null>(null);
   readonly selectionVisibilityActive = input(false);
   readonly selectedImagePathChanged = output<string | null>();
+  readonly lastUsedPhotoPathSelected = output<string>();
   readonly cacheStats = input<CacheDirectoryStats>({ total: 0, thumbnails: 0, fullSizeConversions: 0, fullSizeConversionTotal: 0, gps: 0, hdr: 0, location: 0, thumbnailPaths: [], fullSizePaths: [] });
   readonly cacheStatsLoaded = input(false);
   readonly folderPath = input<string | null>(null);
@@ -693,7 +694,10 @@ export class ImagesComponent {
 
   protected readonly onDetailRowSelected = (image: FileInfo): void => {
     // Keep the Image tab's explicit-open target in sync with row selection.
+    // Last-used folder tracking is deliberately limited to explicit detail-row
+    // selection, not folder navigation or thumbnail selection.
     this.selectedImagePathChanged.emit(image.path);
+    this.lastUsedPhotoPathSelected.emit(image.path);
     (this.elementRef.nativeElement as HTMLElement).focus({ preventScroll: true });
     this.selected.emit(image);
   };
