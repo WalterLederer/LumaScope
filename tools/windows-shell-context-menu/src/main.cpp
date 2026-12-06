@@ -33,18 +33,6 @@ LRESULT CALLBACK MenuOwnerProc(HWND window, UINT message, WPARAM wParam, LPARAM 
     return DefWindowProcW(window, message, wParam, lParam);
 }
 
-void DispatchPendingMessages() {
-    MSG message{};
-    while (PeekMessageW(&message, nullptr, 0, 0, PM_REMOVE)) {
-        if (message.message == WM_QUIT) {
-            PostQuitMessage(static_cast<int>(message.wParam));
-            return;
-        }
-        TranslateMessage(&message);
-        DispatchMessageW(&message);
-    }
-}
-
 bool ParseInteger(const wchar_t* value, int& result) {
     if (!value || !*value) return false;
     wchar_t* end = nullptr;
@@ -165,7 +153,7 @@ int Run(const std::wstring& filePath, int x, int y, HWND invocationOwner) {
                 contextMenu->InvokeCommand(reinterpret_cast<LPCMINVOKECOMMANDINFO>(&invoke));
             fwprintf(stderr,
                 L"[LumaScope] IContextMenu::InvokeCommand: HRESULT=0x%08lX, commandOffset=%u, ownerHWND=%p\n",
-                static_cast<unsigned long>(invokeResult), commandOffset, static_cast<void*>(invocationOwner));
+                static_cast<unsigned long>(invokeResult), commandOffset, static_cast<void*>(shellOwner));
             if (FAILED(invokeResult)) {
                 // Retry with the classic structure used by Explorer for shell
                 // handlers that do not support CMINVOKECOMMANDINFOEX.
