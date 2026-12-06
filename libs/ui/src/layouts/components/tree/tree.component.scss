@@ -6,43 +6,34 @@
   border-top: 1px solid color-mix(in srgb, currentColor 18%, transparent);
 }
 
-.tree-branch.selected-path {
+.tree-surface {
   position: relative;
 }
 
-.tree-branch.selected-path::before {
-  content: '';
+.selected-path-overlay {
   position: absolute;
   z-index: 1;
-  top: 0;
+  inset: 0;
+  width: 100%;
   height: 100%;
-  left: calc(var(--path-line-left) - 1px);
-  width: 2px;
-  background: repeating-linear-gradient(
-    to bottom,
-    var(--selected-path-color, #e0b52f) 0 2px,
-    transparent 2px 5px
-  );
-  /* Keep the status color itself dominant; no shadow that can mute yellow into grey. */
+  overflow: visible;
   pointer-events: none;
+
+  path {
+    fill: none;
+    stroke-width: 2;
+    stroke-dasharray: 2 3;
+    stroke-linecap: round;
+    pointer-events: none;
+  }
 }
 
-/* Join each ancestor's vertical segment to the next level with a horizontal elbow. */
-.tree-branch.selected-path:has(> .children-container > .wrapper > .tree-branch.selected-path)::after {
-  content: '';
+.selected-path-anchor {
   position: absolute;
-  z-index: 1;
-  /* Connect the vertical run through the expanded branch to the next
-     indentation level. The child branch continues the path at its own offset. */
-  top: calc(var(--dim-medium) * 4 - 1px);
+  top: 0;
+  bottom: 0;
   left: var(--path-line-left);
-  width: calc(var(--dim-medium) * 3);
-  height: 2px;
-  background: repeating-linear-gradient(
-    to right,
-    var(--selected-path-color, #e0b52f) 0 2px,
-    transparent 2px 5px
-  );
+  width: 0;
   pointer-events: none;
 }
 
