@@ -1,6 +1,7 @@
 import { mkdirSync } from 'node:fs';
+import { readdir } from 'node:fs/promises';
 import { DatabaseSync } from 'node:sqlite';
-import { basename, dirname, relative, resolve } from 'node:path';
+import { basename, dirname, join, relative, resolve, sep, isAbsolute } from 'node:path';
 import { parentPort } from 'node:worker_threads';
 import type {
   PhotoMetadataScanUpdate,
@@ -51,6 +52,62 @@ const databaseForPath = (sourcePath: string): { db: DatabaseSync; statement: Ret
     try { db.close(); } catch { /* Preserve initialization failure. */ }
     throw error;
   }
+};
+
+const reconcileDirectory = async (
+  directory: string,
+  sourceNames: string[] | undefined,
+  recursive: boolean
+): Promise<number> => {
+  const root = resolve(directory);
+  const database = databaseForPath(root);
+  const databaseKey = root.slice(0, 2).toUpperCase();
+  const driveRoot = resolve(databaseKey + '\\');
+  const folder = relative(driveRoot, root).replace(/[\\/]+/g, '\\').replace(/\\+$/, '');
+  if (folder === '..' || folder.startsWith('..\\') || isAbsolute(folder)) {
+    throw new Error(`Directory is outside its photo database drive: ${root}`);
+  }
+  const names = sourceNames ?? (await readdir(root, { withFileTypes: true }))
+    .filter(entry => entry.isFile() || entry.isSymbolicLink())
+    .map(entry => join(root, entry.name));
+  const existingPaths = new Set<string>();
+  for (const sourceName of names) {
+    const absolute = resolve(sourceName);
+    const relativePath = relative(root, absolute);
+    if (relativePath === '..' || relativePath.startsWith('..' + sep) || isAbsolute(relativePath)) {
+      throw new Error(`A verified image path is outside the selected folder: ${sourceName}`);
+    }
+    existingPaths.add(absolute.toLowerCase());
+  }
+
+  const folderPrefix = folder ? folder.replace(/[\\/]+$/, '') + '\\' : '';
+  const rows = database.db.prepare(`SELECT photos.id, photos.file_name, paths.relative_folder_path
+    FROM photos JOIN paths ON paths.id = photos.path_id
+    WHERE paths.relative_folder_path = :folder COLLATE NOCASE
+      OR (:recursive = 1
+        AND paths.relative_folder_path >= :folderPrefix COLLATE NOCASE
+        AND paths.relative_folder_path < (:folderPrefix || char(1114111)) COLLATE NOCASE)`)
+    .all({ folder, recursive: recursive ? 1 : 0, folderPrefix }) as Array<{
+      id: number; file_name: string; relative_folder_path: string
+    }>;
+  const staleIds: number[] = [];
+  for (const row of rows) {
+    const absolute = join(resolve(driveRoot, row.relative_folder_path), row.file_name);
+    if (!existingPaths.has(absolute.toLowerCase())) staleIds.push(row.id);
+  }
+  if (!staleIds.length) return 0;
+
+  const deletePhoto = database.db.prepare('DELETE FROM photos WHERE id = :id');
+  database.db.exec('BEGIN IMMEDIATE;');
+  try {
+    for (const id of staleIds) deletePhoto.run({ id });
+    database.db.exec('DELETE FROM paths WHERE id NOT IN (SELECT DISTINCT path_id FROM photos);');
+    database.db.exec('COMMIT;');
+  } catch (error) {
+    try { database.db.exec('ROLLBACK;'); } catch { /* Preserve the database error. */ }
+    throw error;
+  }
+  return staleIds.length;
 };
 
 const updateBatch = (updates: PhotoMetadataScanUpdate[]): void => {
@@ -128,7 +185,8 @@ parentPort.on('message', (message: PhotoMetadataScanWorkerRequest | { type: 'shu
 
   const response: PhotoMetadataScanWorkerResponse = { id: message.id, success: false };
   try {
-    updateBatch(message.updates);
+    if (message.type === 'reconcile') response.result = await reconcileDirectory(message.directory, message.sourceNames, message.recursive);
+    else updateBatch(message.updates);
     response.success = true;
   } catch (error) {
     response.error = error instanceof Error ? error.message : String(error);
