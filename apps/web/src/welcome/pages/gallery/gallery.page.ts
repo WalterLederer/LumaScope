@@ -480,7 +480,7 @@ export class GalleryPage {
     void this.galleryState.hasDirEntries(pending.map(child => child.id)).then(result => {
       if (!result.success) return;
       result.data.forEach((hasChildren, index) => {
-        if (typeof hasChildren !== 'boolean') return;
+        if (hasChildren === null) return;
         const child = pending[index];
         child.expandabilityStatus = hasChildren;
         child.hasChildren = hasChildren === 'normal' || hasChildren === 'cacheOnly';
