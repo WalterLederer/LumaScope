@@ -239,6 +239,29 @@ export class GalleryPage {
       }
     });
 
+    // The persisted checkbox may be restored before or after the tree is
+    // mounted. Re-run the guide restoration when either becomes available.
+    effect(() => {
+      if (!this.showLastUsedPath()) return;
+      const tree = this.tree();
+      const root = tree?.getTreeSnapshot();
+      if (!root) return;
+      this.selectedLocation$.pipe(take(1)).subscribe(location => {
+        if (!location) return;
+        const findSelected = (nodes: TreeNode<string>[]): TreeNode<string> | undefined => {
+          for (const node of nodes) {
+            if (node.isSelected === true) return node;
+            const nested = node.children ? findSelected(node.children) : undefined;
+            if (nested) return nested;
+          }
+          return undefined;
+        };
+        const guidePath = findSelected([root])?.id ?? location;
+        const restoreId = ++this.selectedTreeRestoreId;
+        void this.restoreTreePathForLocation(root, guidePath, restoreId, true);
+      });
+    });
+
     effect(onCleanup => {
       const subscription = this.selectedLocation$.subscribe(location => {
         if (!location) return;
