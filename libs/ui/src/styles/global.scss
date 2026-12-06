@@ -1355,3 +1355,24 @@ html body .cdk-overlay-container .gallery-location-menu-color {
 html body .cdk-overlay-container .gallery-location-menu-color {
   border-radius: 3px;
 }
+
+/* ui-action-button owns the shared visual frame on its host element.
+   Exclude its internal native button from every global button skin, including
+   high-specificity theme variants, so confirmation dialogs and other shared
+   action buttons never get a second border/background/shadow inside. */
+html body ui-action-button > button:not([role="tab"]):not(.app-disclosure-heading):not(.capture-ocr-button):not(.image-ocr-button):not([aria-expanded]):not([role="option"]):not(.detail-header > th > button:not(.file-row-menu-trigger):not(.detail-actions-column-toggle)),
+html[data-button-style] body ui-action-button > button:not([role="tab"]):not(.app-disclosure-heading):not(.capture-ocr-button):not(.image-ocr-button):not([aria-expanded]):not([role="option"]):not(.detail-header > th > button:not(.file-row-menu-trigger):not(.detail-actions-column-toggle)),
+html[data-theme][data-button-style] body ui-action-button > button:not([role="tab"]):not(.app-disclosure-heading):not(.capture-ocr-button):not(.image-ocr-button):not([aria-expanded]):not([role="option"]):not(.detail-header > th > button:not(.file-row-menu-trigger):not(.detail-actions-column-toggle)) {
+  appearance: none !important;
+  -webkit-appearance: none !important;
+  border: 0 !important;
+  border-color: transparent !important;
+  border-radius: 0 !important;
+  margin: 0 !important;
+  background: transparent !important;
+  background-color: transparent !important;
+  background-image: none !important;
+  box-shadow: none !important;
+  text-shadow: none !important;
+  transform: none !important;
+}
