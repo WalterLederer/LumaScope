@@ -10,6 +10,10 @@
   position: relative;
 }
 
+.tree-branch.selected-path {
+  position: relative;
+}
+
 .selected-path-overlay {
   position: absolute;
   z-index: 1;
