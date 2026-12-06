@@ -143,6 +143,26 @@ export class TreeComponent<T> implements AfterViewInit, OnDestroy {
     };
   };
 
+  /** Return the currently rendered tree state without changing expansion or selection. */
+  readonly getTreeSnapshot = (): TreeNode<T> | null => {
+    const root = this.treeRoot();
+    return root === null ? null : structuredClone(root);
+  };
+
+  /** Clear only the guide markers; preserve selection and every expanded/loaded node. */
+  readonly clearSelectedPathGuide = (): void => {
+    const root = structuredClone(this.treeRoot());
+    if (root === null) return;
+    const clear = (nodes: TreeNode<T>[]): void => {
+      for (const node of nodes) {
+        node.isOnSelectedPath = false;
+        if (node.children?.length) clear(node.children);
+      }
+    };
+    clear([root]);
+    this.treeRoot.set(root);
+  };
+
   /** Update only a node's expandability without replacing its loaded children. */
   readonly updateNodeExpandability = (id: T, status: 'normal' | 'cacheOnly' | 'empty'): void => {
     const root = structuredClone(this.treeRoot());
