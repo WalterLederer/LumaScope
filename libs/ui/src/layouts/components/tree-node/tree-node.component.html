@@ -25,7 +25,7 @@
 }
 
 @if (currentNode.hasChildren === true) {
-  <span class="expand-indicator" [class.expanded]="currentNode.isOpen === true" aria-hidden="true"></span>
+  <span class="expand-indicator" [class.expanded]="currentNode.isOpen === true" [class.unverified]="currentNode.hasChildrenChecked !== true" aria-hidden="true"></span>
 } @else {
   <span class="expand-placeholder"></span>
 }
