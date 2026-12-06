@@ -6,6 +6,21 @@
   border-top: 1px solid color-mix(in srgb, currentColor 18%, transparent);
 }
 
+.tree-branch.selected-path {
+  position: relative;
+}
+
+.tree-branch.selected-path::before {
+  content: '';
+  position: absolute;
+  z-index: 1;
+  top: 0;
+  bottom: 0;
+  left: var(--path-line-left);
+  border-left: 1px dotted color-mix(in srgb, var(--color-content-default-medium, #aaa) 78%, transparent);
+  pointer-events: none;
+}
+
 .children-container {
   display: grid;
   grid-template-rows: 1fr;
