@@ -135,43 +135,37 @@ int Run(const std::wstring& filePath, int x, int y) {
             TPM_RETURNCMD | TPM_RIGHTBUTTON | TPM_LEFTALIGN | TPM_TOPALIGN,
             x, y, owner, nullptr);
         if (selected >= firstCommand && selected <= lastCommand) {
-            // Resolve the canonical verb from this exact handler and invoke
-            // it on the same IContextMenu instance. Fall back to its command
-            // offset only for extensions that do not expose a canonical verb.
-            wchar_t canonicalVerb[256]{};
-            const bool hasCanonicalVerb =
-                SUCCEEDED(contextMenu->GetCommandString(selected - firstCommand, GCS_VERBW,
-                    nullptr, reinterpret_cast<LPSTR>(canonicalVerb),
-                    static_cast<UINT>(sizeof(canonicalVerb) / sizeof(canonicalVerb[0]))))
-                && canonicalVerb[0] != L'\0';
-
+            // Match the invocation pattern used by Explorer++: pass the
+            // selected command offset in both ANSI and Unicode verb fields.
+            // Some shell handlers inspect lpVerb even when CMIC_MASK_UNICODE
+            // is set, so neither field may be null.
+            const UINT commandOffset = selected - firstCommand;
             CMINVOKECOMMANDINFOEX invoke{};
             invoke.cbSize = sizeof(invoke);
-            invoke.fMask = CMIC_MASK_UNICODE | CMIC_MASK_PTINVOKE;
+            invoke.fMask = CMIC_MASK_UNICODE;
             invoke.hwnd = owner;
-            invoke.lpVerb = hasCanonicalVerb
-                ? nullptr
-                : MAKEINTRESOURCEA(selected - firstCommand);
-            invoke.lpVerbW = hasCanonicalVerb
-                ? canonicalVerb
-                : MAKEINTRESOURCEW(selected - firstCommand);
+            invoke.lpVerb = MAKEINTRESOURCEA(commandOffset);
+            invoke.lpVerbW = MAKEINTRESOURCEW(commandOffset);
             invoke.nShow = SW_SHOWNORMAL;
-            invoke.ptInvoke = POINT{ x, y };
             HRESULT invokeResult =
                 contextMenu->InvokeCommand(reinterpret_cast<LPCMINVOKECOMMANDINFO>(&invoke));
+            fwprintf(stderr,
+                L"[LumaScope] IContextMenu::InvokeCommand: HRESULT=0x%08lX, commandOffset=%u, ownerHWND=%p\\n",
+                static_cast<unsigned long>(invokeResult), commandOffset, static_cast<void*>(owner));
             if (FAILED(invokeResult)) {
-                // Some third-party shell extensions reject the extended Unicode /
-                // point-invocation structure even when the verb is valid. Retry
-                // with the classic, ordinal-based structure used by Explorer.
-                fwprintf(stderr, L"[LumaScope] Extended InvokeCommand failed: HRESULT=0x%08lX, verb=%ls; retrying ordinal %u\n",
-                    static_cast<unsigned long>(invokeResult), hasCanonicalVerb ? canonicalVerb : L"<numeric-command>",
-                    selected - firstCommand);
+                // Retry with the classic structure used by Explorer for shell
+                // handlers that do not support CMINVOKECOMMANDINFOEX.
+                fwprintf(stderr, L"[LumaScope] Extended InvokeCommand failed; retrying ordinal %u\\n",
+                    commandOffset);
                 CMINVOKECOMMANDINFO retry{};
                 retry.cbSize = sizeof(retry);
                 retry.hwnd = owner;
-                retry.lpVerb = MAKEINTRESOURCEA(selected - firstCommand);
+                retry.lpVerb = MAKEINTRESOURCEA(commandOffset);
                 retry.nShow = SW_SHOWNORMAL;
                 invokeResult = contextMenu->InvokeCommand(&retry);
+                fwprintf(stderr,
+                    L"[LumaScope] Classic InvokeCommand: HRESULT=0x%08lX, commandOffset=%u, ownerHWND=%p\\n",
+                    static_cast<unsigned long>(invokeResult), commandOffset, static_cast<void*>(owner));
             }
             if (FAILED(invokeResult)) {
                 fwprintf(stderr, L"[LumaScope] IContextMenu::InvokeCommand retry failed: HRESULT=0x%08lX\n",
