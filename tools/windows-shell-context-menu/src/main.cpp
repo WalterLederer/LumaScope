@@ -136,6 +136,7 @@ int Run(const std::wstring& filePath, int x, int y, HWND invocationOwner) {
             TPM_RETURNCMD | TPM_RIGHTBUTTON | TPM_LEFTALIGN | TPM_TOPALIGN,
             x, y, owner, nullptr);
         if (selected >= firstCommand && selected <= lastCommand) {
+            fwprintf(stderr, L"[LumaScope] Selected shell command: id=%u, offset=%u, menuOwnerHWND=%p, invocationOwnerHWND=%p\\n", selected, selected - firstCommand, static_cast<void*>(owner), static_cast<void*>(invocationOwner));
             // Match the invocation pattern used by Explorer++: pass the
             // selected command offset in both ANSI and Unicode verb fields.
             // Some shell handlers inspect lpVerb even when CMIC_MASK_UNICODE
@@ -152,7 +153,7 @@ int Run(const std::wstring& filePath, int x, int y, HWND invocationOwner) {
                 contextMenu->InvokeCommand(reinterpret_cast<LPCMINVOKECOMMANDINFO>(&invoke));
             fwprintf(stderr,
                 L"[LumaScope] IContextMenu::InvokeCommand: HRESULT=0x%08lX, commandOffset=%u, ownerHWND=%p\n",
-                static_cast<unsigned long>(invokeResult), commandOffset, static_cast<void*>(owner));
+                static_cast<unsigned long>(invokeResult), commandOffset, static_cast<void*>(invocationOwner));
             if (FAILED(invokeResult)) {
                 // Retry with the classic structure used by Explorer for shell
                 // handlers that do not support CMINVOKECOMMANDINFOEX.
@@ -182,7 +183,7 @@ int Run(const std::wstring& filePath, int x, int y, HWND invocationOwner) {
 
             // This covers native dialogs opened by shell verbs such as
             // Advanced Security, as well as the Properties dialog above.
-            PumpForegroundOwnedDialogMessages(owner);
+            PumpForegroundOwnedDialogMessages(invocationOwner);
             PostMessageW(owner, WM_NULL, 0, 0);
         } else {
             PostMessageW(owner, WM_NULL, 0, 0);
