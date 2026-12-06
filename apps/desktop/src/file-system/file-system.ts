@@ -575,8 +575,11 @@ export class FileSystem {
     console.log('[FileSystem.readDirectories] START', JSON.stringify({ path, startedAt: formatOsDateTime(startedAt) }));
 
     try {
-      const entries = (await readdir(path, { withFileTypes: true }))
-        .filter(file => file.isDirectory());
+      const readdirStartedAt = performance.now();
+      const rawEntries = await readdir(path, { withFileTypes: true });
+      const readdirMs = performance.now() - readdirStartedAt;
+      const processingStartedAt = performance.now();
+      const entries = rawEntries.filter(file => file.isDirectory());
 
       // This endpoint feeds the folder tree and only needs directory names
       // and paths. Dirent already identifies directories, so avoid an extra
@@ -598,9 +601,12 @@ export class FileSystem {
       });
 
       const data = directories.sort(this.sortByNameAsc);
+      const processingMs = performance.now() - processingStartedAt;
       console.log('[FileSystem.readDirectories] DONE', JSON.stringify({
         path,
         count: data.length,
+        readdirMs: Number(readdirMs.toFixed(1)),
+        processingMs: Number(processingMs.toFixed(1)),
         durationMs: Date.now() - startedAt
       }));
 
@@ -641,24 +647,41 @@ export class FileSystem {
       // them out of the shared image-enumeration worker pool: a queued probe
       // must never delay foreground image enumeration or wait behind it.
       const data = await Promise.all(paths.map(async path => {
+        const pathStartedAt = performance.now();
+        let entryCount = 0;
         try {
           const entries = await readdir(path, { withFileTypes: true });
+          entryCount = entries.length;
           let hasCacheDirectory = false;
           let hasOtherEntry = false;
+          let status: 'normal' | 'cacheOnly' | 'empty' | 'noContent';
           for (const entry of entries) {
             if (entry.isDirectory()) {
               const name = entry.name.toLocaleLowerCase();
               if (name === '.cache' || name === '.thumbnails') hasCacheDirectory = true;
-              else return 'normal' as const;
+              else {
+                status = 'normal';
+                const durationMs = performance.now() - pathStartedAt;
+                if (durationMs >= 100) console.warn('[FileSystem.hasDirectoriesEntries] SLOW PATH', {
+                  path, entryCount, status, durationMs: Number(durationMs.toFixed(1))
+                });
+                return status;
+              }
             } else {
               hasOtherEntry = true;
             }
           }
-          if (hasCacheDirectory) return 'cacheOnly' as const;
-          return hasOtherEntry ? 'empty' as const : 'noContent' as const;
+          status = hasCacheDirectory ? 'cacheOnly' : hasOtherEntry ? 'empty' : 'noContent';
+          const durationMs = performance.now() - pathStartedAt;
+          if (durationMs >= 100) console.warn('[FileSystem.hasDirectoriesEntries] SLOW PATH', {
+            path, entryCount, status, durationMs: Number(durationMs.toFixed(1))
+          });
+          return status;
         } catch (error) {
+          const durationMs = performance.now() - pathStartedAt;
           console.warn('[FileSystem.hasDirectoriesEntries] Directory probe failed:', {
             path,
+            durationMs: Number(durationMs.toFixed(1)),
             error: error instanceof Error ? error.message : String(error)
           });
           return null;
