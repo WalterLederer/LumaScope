@@ -116,24 +116,20 @@ input[type="checkbox"] {
     brightness(var(--theme-total-brightness, 100%));
 }
 button:not([role='option']):not(.detail-header > th > button:not(.file-row-menu-trigger):not(.detail-actions-column-toggle)),
-ui-action-button,
 button[role='tab'] {
   filter: saturate(var(--theme-color-saturation, 100%)) brightness(var(--theme-total-brightness, 100%));
 }
-button:not([role='option']):not(.detail-header > th > button:not(.file-row-menu-trigger):not(.detail-actions-column-toggle)):hover:not(:disabled),
-ui-action-button:hover:not(:disabled) {
+button:not([role='option']):not(.detail-header > th > button:not(.file-row-menu-trigger):not(.detail-actions-column-toggle)):hover:not(:disabled)
   filter: saturate(var(--theme-color-saturation, 100%)) brightness(calc(var(--theme-total-brightness, 100%) * 1.18)) !important;
 }
 
 button:not([role='option']):not(.detail-header > th > button:not(.file-row-menu-trigger):not(.detail-actions-column-toggle)),
-ui-action-button,
 button[role='tab'] {
   position: relative;
   isolation: isolate;
 }
 
 button:not([role='option']):not(.detail-header > th > button:not(.file-row-menu-trigger):not(.detail-actions-column-toggle)):not(.app-disclosure-heading)::before,
-ui-action-button::before,
 button[role='tab']::before {
   content: '';
   position: absolute;
@@ -218,8 +214,7 @@ html[data-tab-bar-style='rounded'] [role='tablist'] button[role='tab'][aria-sele
 }
 
 /* Shared action-button appearance across the application. Disclosure headings are excluded. */
-button:not([role="tab"]):not(.app-disclosure-heading):not(.capture-ocr-button):not(.image-ocr-button):not([aria-expanded]):not([role="option"]):not(.detail-header > th > button:not(.file-row-menu-trigger):not(.detail-actions-column-toggle)):not(.detail-header > th > button:not(.file-row-menu-trigger):not(.detail-actions-column-toggle)),
-ui-action-button {
+button:not([role="tab"]):not(.app-disclosure-heading):not(.capture-ocr-button):not(.image-ocr-button):not([aria-expanded]):not([role="option"]):not(.detail-header > th > button:not(.file-row-menu-trigger):not(.detail-actions-column-toggle)):not(.detail-header > th > button:not(.file-row-menu-trigger):not(.detail-actions-column-toggle))
   appearance: none !important;
   -webkit-appearance: none !important;
   border: 1px solid var(--button-border) !important;
@@ -233,27 +228,23 @@ ui-action-button {
   transition: filter 100ms ease, transform 100ms ease, box-shadow 100ms ease;
 }
 
-button:not([role="tab"]):not(.app-disclosure-heading):not(.capture-ocr-button):not(.image-ocr-button):not([aria-expanded]):not([role="option"]):not(.detail-header > th > button:not(.file-row-menu-trigger):not(.detail-actions-column-toggle)):hover:not(:disabled),
-ui-action-button:hover:not(:disabled) {
+button:not([role="tab"]):not(.app-disclosure-heading):not(.capture-ocr-button):not(.image-ocr-button):not([aria-expanded]):not([role="option"]):not(.detail-header > th > button:not(.file-row-menu-trigger):not(.detail-actions-column-toggle)):hover:not(:disabled)
   filter: brightness(1.18) !important;
   transform: translateY(-1px) !important;
 }
 
-button:not([role="tab"]):not(.app-disclosure-heading):not(.capture-ocr-button):not(.image-ocr-button):not([aria-expanded]):not([role="option"]):not(.detail-header > th > button:not(.file-row-menu-trigger):not(.detail-actions-column-toggle)):active:not(:disabled),
-ui-action-button:active:not(:disabled) {
+button:not([role="tab"]):not(.app-disclosure-heading):not(.capture-ocr-button):not(.image-ocr-button):not([aria-expanded]):not([role="option"]):not(.detail-header > th > button:not(.file-row-menu-trigger):not(.detail-actions-column-toggle)):active:not(:disabled)
   transform: translateY(1px) !important;
   box-shadow: inset 0 2px 3px rgb(0 0 0 / 25%), 0 1px 0 #174b7d !important;
 }
 
-button:not([role="tab"]):not(.app-disclosure-heading):not(.capture-ocr-button):not(.image-ocr-button):not([aria-expanded]):not([role="option"]):not(.detail-header > th > button:not(.file-row-menu-trigger):not(.detail-actions-column-toggle)):disabled,
-ui-action-button:disabled {
+button:not([role="tab"]):not(.app-disclosure-heading):not(.capture-ocr-button):not(.image-ocr-button):not([aria-expanded]):not([role="option"]):not(.detail-header > th > button:not(.file-row-menu-trigger):not(.detail-actions-column-toggle)):disabled
   cursor: not-allowed !important;
   filter: grayscale(.55) brightness(.72) !important;
   opacity: .6;
 }
 
-button:not([role="tab"]):not(.app-disclosure-heading):not(.capture-ocr-button):not(.image-ocr-button):not([aria-expanded]):not([role="option"]):not(.detail-header > th > button:not(.file-row-menu-trigger):not(.detail-actions-column-toggle)):focus-visible,
-ui-action-button:focus-visible {
+button:not([role="tab"]):not(.app-disclosure-heading):not(.capture-ocr-button):not(.image-ocr-button):not([aria-expanded]):not([role="option"]):not(.detail-header > th > button:not(.file-row-menu-trigger):not(.detail-actions-column-toggle)):focus-visible
   outline: 2px solid var(--button-focus) !important;
   outline-offset: 2px !important;
 }
@@ -674,8 +665,7 @@ details .app-disclosure,
 
 
 /* Optional neutral, flat action-button appearance. The default remains the blue gradient. */
-html[data-button-style='flat'] button:not([role="tab"]):not(.app-disclosure-heading):not(.capture-ocr-button):not(.image-ocr-button):not([aria-expanded]):not([role="option"]):not(.detail-header > th > button:not(.file-row-menu-trigger):not(.detail-actions-column-toggle)),
-html[data-button-style='flat'] ui-action-button {
+html[data-button-style='flat'] button:not([role="tab"]):not(.app-disclosure-heading):not(.capture-ocr-button):not(.image-ocr-button):not([aria-expanded]):not([role="option"]):not(.detail-header > th > button:not(.file-row-menu-trigger):not(.detail-actions-column-toggle))
   appearance: none !important;
   -webkit-appearance: none !important;
   background: #e8edf2 !important;
@@ -688,40 +678,34 @@ html[data-button-style='flat'] ui-action-button {
   transform: none !important;
 }
 
-html[data-button-style='flat'] button:not([role="tab"]):not(.app-disclosure-heading):not(.capture-ocr-button):not(.image-ocr-button):not([aria-expanded]):not([role="option"]):not(.detail-header > th > button:not(.file-row-menu-trigger):not(.detail-actions-column-toggle)):hover:not(:disabled),
-html[data-button-style='flat'] ui-action-button:hover:not(:disabled) {
+html[data-button-style='flat'] button:not([role="tab"]):not(.app-disclosure-heading):not(.capture-ocr-button):not(.image-ocr-button):not([aria-expanded]):not([role="option"]):not(.detail-header > th > button:not(.file-row-menu-trigger):not(.detail-actions-column-toggle)):hover:not(:disabled)
   background: #dce4ec !important;
   filter: none !important;
   transform: none !important;
 }
 
-html[data-button-style='flat'] button:not([role="tab"]):not(.app-disclosure-heading):not(.capture-ocr-button):not(.image-ocr-button):not([aria-expanded]):not([role="option"]):not(.detail-header > th > button:not(.file-row-menu-trigger):not(.detail-actions-column-toggle)):active:not(:disabled),
-html[data-button-style='flat'] ui-action-button:active:not(:disabled) {
+html[data-button-style='flat'] button:not([role="tab"]):not(.app-disclosure-heading):not(.capture-ocr-button):not(.image-ocr-button):not([aria-expanded]):not([role="option"]):not(.detail-header > th > button:not(.file-row-menu-trigger):not(.detail-actions-column-toggle)):active:not(:disabled)
   background: #d1dbe5 !important;
   box-shadow: inset 0 1px 2px rgb(0 0 0 / 12%) !important;
   transform: none !important;
 }
 
-html[data-theme='dark'][data-button-style='flat'] button:not([role="tab"]):not(.app-disclosure-heading):not(.capture-ocr-button):not(.image-ocr-button):not([aria-expanded]):not([role="option"]):not(.detail-header > th > button:not(.file-row-menu-trigger):not(.detail-actions-column-toggle)),
-html[data-theme='dark'][data-button-style='flat'] ui-action-button {
+html[data-theme='dark'][data-button-style='flat'] button:not([role="tab"]):not(.app-disclosure-heading):not(.capture-ocr-button):not(.image-ocr-button):not([aria-expanded]):not([role="option"]):not(.detail-header > th > button:not(.file-row-menu-trigger):not(.detail-actions-column-toggle))
   background: #343d48 !important;
   color: #edf2f7 !important;
   border-color: var(--button-border-strong) !important;
 }
 
-html[data-theme='dark'][data-button-style='flat'] button:not([role="tab"]):not(.app-disclosure-heading):not(.capture-ocr-button):not(.image-ocr-button):not([aria-expanded]):not([role="option"]):not(.detail-header > th > button:not(.file-row-menu-trigger):not(.detail-actions-column-toggle)):hover:not(:disabled),
-html[data-theme='dark'][data-button-style='flat'] ui-action-button:hover:not(:disabled) {
+html[data-theme='dark'][data-button-style='flat'] button:not([role="tab"]):not(.app-disclosure-heading):not(.capture-ocr-button):not(.image-ocr-button):not([aria-expanded]):not([role="option"]):not(.detail-header > th > button:not(.file-row-menu-trigger):not(.detail-actions-column-toggle)):hover:not(:disabled)
   background: #414d5b !important;
 }
 
-html[data-theme='dark'][data-button-style='flat'] button:not([role="tab"]):not(.app-disclosure-heading):not(.capture-ocr-button):not(.image-ocr-button):not([aria-expanded]):not([role="option"]):not(.detail-header > th > button:not(.file-row-menu-trigger):not(.detail-actions-column-toggle)):active:not(:disabled),
-html[data-theme='dark'][data-button-style='flat'] ui-action-button:active:not(:disabled) {
+html[data-theme='dark'][data-button-style='flat'] button:not([role="tab"]):not(.app-disclosure-heading):not(.capture-ocr-button):not(.image-ocr-button):not([aria-expanded]):not([role="option"]):not(.detail-header > th > button:not(.file-row-menu-trigger):not(.detail-actions-column-toggle)):active:not(:disabled)
   background: #2b333d !important;
 }
 
 /* Alternative action-button styles. Blue keeps the original application styling. */
-html[data-button-style='outlined'] button:not([role="tab"]):not(.app-disclosure-heading):not(.capture-ocr-button):not(.image-ocr-button):not([aria-expanded]):not([role="option"]):not(.detail-header > th > button:not(.file-row-menu-trigger):not(.detail-actions-column-toggle)),
-html[data-button-style='outlined'] ui-action-button {
+html[data-button-style='outlined'] button:not([role="tab"]):not(.app-disclosure-heading):not(.capture-ocr-button):not(.image-ocr-button):not([aria-expanded]):not([role="option"]):not(.detail-header > th > button:not(.file-row-menu-trigger):not(.detail-actions-column-toggle))
   appearance: none !important;
   background: transparent !important;
   color: var(--button-text) !important;
@@ -730,26 +714,21 @@ html[data-button-style='outlined'] ui-action-button {
   box-shadow: none !important;
   text-shadow: none !important;
 }
-html[data-button-style='outlined'] button:not([role="tab"]):not(.app-disclosure-heading):not(.capture-ocr-button):not(.image-ocr-button):not([aria-expanded]):not([role="option"]):not(.detail-header > th > button:not(.file-row-menu-trigger):not(.detail-actions-column-toggle)):hover:not(:disabled),
-html[data-button-style='outlined'] ui-action-button:hover:not(:disabled) {
+html[data-button-style='outlined'] button:not([role="tab"]):not(.app-disclosure-heading):not(.capture-ocr-button):not(.image-ocr-button):not([aria-expanded]):not([role="option"]):not(.detail-header > th > button:not(.file-row-menu-trigger):not(.detail-actions-column-toggle)):hover:not(:disabled)
   background: color-mix(in srgb, var(--button-text) 10%, transparent) !important;
 }
-html[data-button-style='outlined'] button:not([role="tab"]):not(.app-disclosure-heading):not(.capture-ocr-button):not(.image-ocr-button):not([aria-expanded]):not([role="option"]):not(.detail-header > th > button:not(.file-row-menu-trigger):not(.detail-actions-column-toggle)):active:not(:disabled),
-html[data-button-style='outlined'] ui-action-button:active:not(:disabled) {
+html[data-button-style='outlined'] button:not([role="tab"]):not(.app-disclosure-heading):not(.capture-ocr-button):not(.image-ocr-button):not([aria-expanded]):not([role="option"]):not(.detail-header > th > button:not(.file-row-menu-trigger):not(.detail-actions-column-toggle)):active:not(:disabled)
   background: color-mix(in srgb, var(--button-text) 19%, transparent) !important;
 }
-html[data-theme='dark'][data-button-style='outlined'] button:not([role="tab"]):not(.app-disclosure-heading):not(.capture-ocr-button):not(.image-ocr-button):not([aria-expanded]):not([role="option"]):not(.detail-header > th > button:not(.file-row-menu-trigger):not(.detail-actions-column-toggle)),
-html[data-theme='dark'][data-button-style='outlined'] ui-action-button {
+html[data-theme='dark'][data-button-style='outlined'] button:not([role="tab"]):not(.app-disclosure-heading):not(.capture-ocr-button):not(.image-ocr-button):not([aria-expanded]):not([role="option"]):not(.detail-header > th > button:not(.file-row-menu-trigger):not(.detail-actions-column-toggle))
   color: color-mix(in srgb, var(--button-text) 65%, white) !important;
   border-color: var(--button-border-strong) !important;
 }
-html[data-theme='dark'][data-button-style='outlined'] button:not([role="tab"]):not(.app-disclosure-heading):not(.capture-ocr-button):not(.image-ocr-button):not([aria-expanded]):not([role="option"]):not(.detail-header > th > button:not(.file-row-menu-trigger):not(.detail-actions-column-toggle)):hover:not(:disabled),
-html[data-theme='dark'][data-button-style='outlined'] ui-action-button:hover:not(:disabled) {
+html[data-theme='dark'][data-button-style='outlined'] button:not([role="tab"]):not(.app-disclosure-heading):not(.capture-ocr-button):not(.image-ocr-button):not([aria-expanded]):not([role="option"]):not(.detail-header > th > button:not(.file-row-menu-trigger):not(.detail-actions-column-toggle)):hover:not(:disabled)
   background: color-mix(in srgb, var(--button-text) 15%, transparent) !important;
 }
 
-html[data-button-style='soft'] button:not([role="tab"]):not(.app-disclosure-heading):not(.capture-ocr-button):not(.image-ocr-button):not([aria-expanded]):not([role="option"]):not(.detail-header > th > button:not(.file-row-menu-trigger):not(.detail-actions-column-toggle)),
-html[data-button-style='soft'] ui-action-button {
+html[data-button-style='soft'] button:not([role="tab"]):not(.app-disclosure-heading):not(.capture-ocr-button):not(.image-ocr-button):not([aria-expanded]):not([role="option"]):not(.detail-header > th > button:not(.file-row-menu-trigger):not(.detail-actions-column-toggle))
   appearance: none !important;
   background: var(--button-soft-bg) !important;
   color: var(--button-soft-text) !important;
@@ -758,27 +737,22 @@ html[data-button-style='soft'] ui-action-button {
   box-shadow: none !important;
   text-shadow: none !important;
 }
-html[data-button-style='soft'] button:not([role="tab"]):not(.app-disclosure-heading):not(.capture-ocr-button):not(.image-ocr-button):not([aria-expanded]):not([role="option"]):not(.detail-header > th > button:not(.file-row-menu-trigger):not(.detail-actions-column-toggle)):hover:not(:disabled),
-html[data-button-style='soft'] ui-action-button:hover:not(:disabled) {
+html[data-button-style='soft'] button:not([role="tab"]):not(.app-disclosure-heading):not(.capture-ocr-button):not(.image-ocr-button):not([aria-expanded]):not([role="option"]):not(.detail-header > th > button:not(.file-row-menu-trigger):not(.detail-actions-column-toggle)):hover:not(:disabled)
   background: color-mix(in srgb, var(--button-soft-bg) 90%, black) !important;
 }
-html[data-button-style='soft'] button:not([role="tab"]):not(.app-disclosure-heading):not(.capture-ocr-button):not(.image-ocr-button):not([aria-expanded]):not([role="option"]):not(.detail-header > th > button:not(.file-row-menu-trigger):not(.detail-actions-column-toggle)):active:not(:disabled),
-html[data-button-style='soft'] ui-action-button:active:not(:disabled) {
+html[data-button-style='soft'] button:not([role="tab"]):not(.app-disclosure-heading):not(.capture-ocr-button):not(.image-ocr-button):not([aria-expanded]):not([role="option"]):not(.detail-header > th > button:not(.file-row-menu-trigger):not(.detail-actions-column-toggle)):active:not(:disabled)
   background: color-mix(in srgb, var(--button-soft-bg) 82%, black) !important;
 }
-html[data-theme='dark'][data-button-style='soft'] button:not([role="tab"]):not(.app-disclosure-heading):not(.capture-ocr-button):not(.image-ocr-button):not([aria-expanded]):not([role="option"]):not(.detail-header > th > button:not(.file-row-menu-trigger):not(.detail-actions-column-toggle)),
-html[data-theme='dark'][data-button-style='soft'] ui-action-button {
+html[data-theme='dark'][data-button-style='soft'] button:not([role="tab"]):not(.app-disclosure-heading):not(.capture-ocr-button):not(.image-ocr-button):not([aria-expanded]):not([role="option"]):not(.detail-header > th > button:not(.file-row-menu-trigger):not(.detail-actions-column-toggle))
   background: color-mix(in srgb, var(--button-rounded-bg) 22%, #202a34) !important;
   color: color-mix(in srgb, var(--button-text) 30%, white) !important;
   border-color: var(--button-border-strong) !important;
 }
-html[data-theme='dark'][data-button-style='soft'] button:not([role="tab"]):not(.app-disclosure-heading):not(.capture-ocr-button):not(.image-ocr-button):not([aria-expanded]):not([role="option"]):not(.detail-header > th > button:not(.file-row-menu-trigger):not(.detail-actions-column-toggle)):hover:not(:disabled),
-html[data-theme='dark'][data-button-style='soft'] ui-action-button:hover:not(:disabled) {
+html[data-theme='dark'][data-button-style='soft'] button:not([role="tab"]):not(.app-disclosure-heading):not(.capture-ocr-button):not(.image-ocr-button):not([aria-expanded]):not([role="option"]):not(.detail-header > th > button:not(.file-row-menu-trigger):not(.detail-actions-column-toggle)):hover:not(:disabled)
   background: color-mix(in srgb, var(--button-rounded-bg) 30%, #202a34) !important;
 }
 
-html[data-button-style='rounded'] button:not([role="tab"]):not(.app-disclosure-heading):not(.capture-ocr-button):not(.image-ocr-button):not([aria-expanded]):not([role="option"]):not(.detail-header > th > button:not(.file-row-menu-trigger):not(.detail-actions-column-toggle)),
-html[data-button-style='rounded'] ui-action-button {
+html[data-button-style='rounded'] button:not([role="tab"]):not(.app-disclosure-heading):not(.capture-ocr-button):not(.image-ocr-button):not([aria-expanded]):not([role="option"]):not(.detail-header > th > button:not(.file-row-menu-trigger):not(.detail-actions-column-toggle))
   appearance: none !important;
   background: var(--button-rounded-bg) !important;
   color: #fff !important;
@@ -787,22 +761,18 @@ html[data-button-style='rounded'] ui-action-button {
   box-shadow: none !important;
   text-shadow: none !important;
 }
-html[data-button-style='rounded'] button:not([role="tab"]):not(.app-disclosure-heading):not(.capture-ocr-button):not(.image-ocr-button):not([aria-expanded]):not([role="option"]):not(.detail-header > th > button:not(.file-row-menu-trigger):not(.detail-actions-column-toggle)):hover:not(:disabled),
-html[data-button-style='rounded'] ui-action-button:hover:not(:disabled) {
+html[data-button-style='rounded'] button:not([role="tab"]):not(.app-disclosure-heading):not(.capture-ocr-button):not(.image-ocr-button):not([aria-expanded]):not([role="option"]):not(.detail-header > th > button:not(.file-row-menu-trigger):not(.detail-actions-column-toggle)):hover:not(:disabled)
   background: var(--button-rounded-hover) !important;
 }
-html[data-button-style='rounded'] button:not([role="tab"]):not(.app-disclosure-heading):not(.capture-ocr-button):not(.image-ocr-button):not([aria-expanded]):not([role="option"]):not(.detail-header > th > button:not(.file-row-menu-trigger):not(.detail-actions-column-toggle)):active:not(:disabled),
-html[data-button-style='rounded'] ui-action-button:active:not(:disabled) {
+html[data-button-style='rounded'] button:not([role="tab"]):not(.app-disclosure-heading):not(.capture-ocr-button):not(.image-ocr-button):not([aria-expanded]):not([role="option"]):not(.detail-header > th > button:not(.file-row-menu-trigger):not(.detail-actions-column-toggle)):active:not(:disabled)
   background: var(--button-rounded-active) !important;
 }
-html[data-theme='dark'][data-button-style='rounded'] button:not([role="tab"]):not(.app-disclosure-heading):not(.capture-ocr-button):not(.image-ocr-button):not([aria-expanded]):not([role="option"]):not(.detail-header > th > button:not(.file-row-menu-trigger):not(.detail-actions-column-toggle)),
-html[data-theme='dark'][data-button-style='rounded'] ui-action-button {
+html[data-theme='dark'][data-button-style='rounded'] button:not([role="tab"]):not(.app-disclosure-heading):not(.capture-ocr-button):not(.image-ocr-button):not([aria-expanded]):not([role="option"]):not(.detail-header > th > button:not(.file-row-menu-trigger):not(.detail-actions-column-toggle))
   background: var(--button-rounded-bg) !important;
   color: #fff !important;
   border-color: var(--button-border-strong) !important;
 }
-html[data-theme='dark'][data-button-style='rounded'] button:not([role="tab"]):not(.app-disclosure-heading):not(.capture-ocr-button):not(.image-ocr-button):not([aria-expanded]):not([role="option"]):not(.detail-header > th > button:not(.file-row-menu-trigger):not(.detail-actions-column-toggle)):hover:not(:disabled),
-html[data-theme='dark'][data-button-style='rounded'] ui-action-button:hover:not(:disabled) {
+html[data-theme='dark'][data-button-style='rounded'] button:not([role="tab"]):not(.app-disclosure-heading):not(.capture-ocr-button):not(.image-ocr-button):not([aria-expanded]):not([role="option"]):not(.detail-header > th > button:not(.file-row-menu-trigger):not(.detail-actions-column-toggle)):hover:not(:disabled)
   background: var(--button-rounded-hover) !important;
 }
 
@@ -923,16 +893,12 @@ html[data-disclosure-style='none'] .app-disclosure-heading::before {
 
 /* Browse sort and view dropdowns sit directly on the gallery surface. Keep them
    visually unboxed regardless of the globally selected button style. */
-.gallery-controls ui-action-button,
-.gallery-controls ui-action-button button {
   background: transparent !important;
   background-image: none !important;
   border-color: transparent !important;
   box-shadow: none !important;
 }
 
-.gallery-controls ui-action-button:hover,
-.gallery-controls ui-action-button:hover button {
   background: rgb(128 128 128 / 12%) !important;
   background-image: none !important;
   border-color: transparent !important;
@@ -1299,37 +1265,6 @@ html[data-theme='dark'][data-tab-bar-style] body .image-controls-sidebar .mode-r
 }
 
 
-/* ui-action-button draws its shared frame on the custom-element host.
-   Its nested native button must remain visually unframed; otherwise the global
-   button theme paints a second border and shadow inside the host frame.
-   Keep the native button focus outline so keyboard focus remains visible. */
-html body ui-action-button > button,
-html[data-button-style] body ui-action-button > button,
-html[data-theme][data-button-style] body ui-action-button > button {
-  appearance: none !important;
-  -webkit-appearance: none !important;
-  border: 0 !important;
-  border-color: transparent !important;
-  border-radius: 0 !important;
-  margin: 0 !important;
-  background: transparent !important;
-  background-color: transparent !important;
-  background-image: none !important;
-  box-shadow: none !important;
-  text-shadow: none !important;
-  transform: none !important;
-}
-
-/* The confirmation-dialog focus accent belongs to the inner focus target,
-   without adding another frame around the action-button host. */
-html body ui-action-button > button:focus-visible {
-  outline: 3px solid #e58b32 !important;
-  outline-offset: 2px !important;
-  border-radius: 4px !important;
-  background: rgb(229 139 50 / 18%) !important;
-  box-shadow: none !important;
-}
-
 /* Subtle violet tint to visually group the two independent label-opacity controls. */
 html body .label-opacity-surface-box {
   padding: 8px 10px;
@@ -1356,13 +1291,9 @@ html body .cdk-overlay-container .gallery-location-menu-color {
   border-radius: 3px;
 }
 
-/* ui-action-button owns the shared visual frame on its host element.
    Exclude its internal native button from every global button skin, including
    high-specificity theme variants, so confirmation dialogs and other shared
    action buttons never get a second border/background/shadow inside. */
-html body ui-action-button > button:not([role="tab"]):not(.app-disclosure-heading):not(.capture-ocr-button):not(.image-ocr-button):not([aria-expanded]):not([role="option"]):not(.detail-header > th > button:not(.file-row-menu-trigger):not(.detail-actions-column-toggle)),
-html[data-button-style] body ui-action-button > button:not([role="tab"]):not(.app-disclosure-heading):not(.capture-ocr-button):not(.image-ocr-button):not([aria-expanded]):not([role="option"]):not(.detail-header > th > button:not(.file-row-menu-trigger):not(.detail-actions-column-toggle)),
-html[data-theme][data-button-style] body ui-action-button > button:not([role="tab"]):not(.app-disclosure-heading):not(.capture-ocr-button):not(.image-ocr-button):not([aria-expanded]):not([role="option"]):not(.detail-header > th > button:not(.file-row-menu-trigger):not(.detail-actions-column-toggle)) {
   appearance: none !important;
   -webkit-appearance: none !important;
   border: 0 !important;
@@ -1380,18 +1311,15 @@ html[data-theme][data-button-style] body ui-action-button > button:not([role="ta
 /* Shared action buttons draw exactly one frame: the host border. Remove the
    inset highlight/shade lines here because they read as a second inner border
    in compact confirmation dialogs. Keep the external depth shadow. */
-html body ui-action-button {
   box-shadow: 0 2px 0 var(--button-shadow), 0 4px 8px rgb(0 0 0 / 22%) !important;
 }
 
 /* Put the strong keyboard-focus indicator around that same host frame.
    The nested native button remains visually transparent and unframed. */
-html body ui-action-button:focus-within {
   outline: 3px solid #e58b32 !important;
   outline-offset: 3px !important;
   border-radius: 8px !important;
 }
-html body ui-action-button > button:focus-visible {
   outline: none !important;
   outline-offset: 0 !important;
   background: transparent !important;
