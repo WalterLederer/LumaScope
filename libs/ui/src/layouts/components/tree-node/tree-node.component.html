@@ -25,7 +25,7 @@
 }
 
 @if (currentNode.hasChildren === true) {
-  <span class="expand-indicator" [class.expanded]="currentNode.isOpen === true" [class.unverified]="currentNode.expandabilityStatus === 'unverified' || currentNode.expandabilityStatus == null" [class.cache-only]="currentNode.expandabilityStatus === 'cacheOnly'" [class.normal]="currentNode.expandabilityStatus === 'normal'" [attr.title]="currentNode.expandabilityStatus === 'unverified' || currentNode.expandabilityStatus == null ? 'Subfolders not checked yet' : currentNode.expandabilityStatus === 'cacheOnly' ? 'Only .cache and .thumbnails subfolders' : null" aria-hidden="true"></span>
+  <span class="expand-indicator" [class.expanded]="currentNode.isOpen === true" [class.unverified]="expandabilityStatus() === 'unverified'" [class.cache-only]="expandabilityStatus() === 'cacheOnly'" [class.normal]="expandabilityStatus() === 'normal'" [attr.title]="expandabilityStatus() === 'unverified' ? 'Subfolders not checked yet' : expandabilityStatus() === 'cacheOnly' ? 'Only .cache and .thumbnails subfolders' : null" aria-hidden="true"></span>
 } @else {
   <span class="expand-placeholder"></span>
 }
@@ -34,7 +34,7 @@
   <span class="last-used-label">Last used:</span>
 }
 
-<ui-icon [icon]="icon()" class="prefix" [class.folder-unverified]="(icon() === 'folderFilled' || icon() === 'folderOpenFilled') && (currentNode.expandabilityStatus === 'unverified' || currentNode.expandabilityStatus == null)" [class.folder-normal]="(icon() === 'folderFilled' || icon() === 'folderOpenFilled') && currentNode.expandabilityStatus === 'normal'" [class.folder-cache-only]="(icon() === 'folderFilled' || icon() === 'folderOpenFilled') && currentNode.expandabilityStatus === 'cacheOnly'" [class.folder-empty]="(icon() === 'folderFilled' || icon() === 'folderOpenFilled') && currentNode.expandabilityStatus === 'empty'" />
+<ui-icon [icon]="icon()" class="prefix" [class.folder-unverified]="(icon() === 'folderFilled' || icon() === 'folderOpenFilled') && (expandabilityStatus() === 'unverified')" [class.folder-normal]="(icon() === 'folderFilled' || icon() === 'folderOpenFilled') && expandabilityStatus() === 'normal'" [class.folder-cache-only]="(icon() === 'folderFilled' || icon() === 'folderOpenFilled') && expandabilityStatus() === 'cacheOnly'" [class.folder-empty]="(icon() === 'folderFilled' || icon() === 'folderOpenFilled') && expandabilityStatus() === 'empty'" />
 
 <ui-text [attr.title]="currentNode.title ?? currentNode.label">{{ currentNode.label }}</ui-text>
 
