@@ -64,6 +64,7 @@ export class TreeNodeComponent<T> implements OnInit, OnDestroy {
   readonly actionsColumnPosition = input<'left' | 'right'>('left');
 
   readonly pressed = output<TreeNode<T>>();
+  readonly toggleRequested = output<TreeNode<T>>();
 
   readonly hovered = output<TreeNode<T> | null>();
 
@@ -137,6 +138,13 @@ export class TreeNodeComponent<T> implements OnInit, OnDestroy {
   protected readonly isRootNode = (): boolean => String(this.node().id) === ''; 
 
   protected readonly onClick = () => this.pressed.emit(this.node());
+
+  protected readonly onToggle = (event: Event): void => {
+    event.stopPropagation();
+    if (this.node().hasChildren === true || this.node().isOpen === true) {
+      this.toggleRequested.emit(this.node());
+    }
+  };
 
   protected readonly onContextMenu = (event: MouseEvent): void => {
     if (this.isRootNode()) return;
