@@ -19,9 +19,12 @@ type NativeFastDirectoryEntry = {
 
 type NativeFastReaddir = (directory: string, recursive: boolean) => Promise<Iterable<NativeFastDirectoryEntry>>;
 
-type DirectoryWorkerPayload =
-  | { mode: 'directoryProbe'; paths: string[] }
-  | { path: string; recursive: boolean; includeUnsupported: boolean; supportedExtensions: string[] };
+type DirectoryWorkerPayload = {
+  path: string;
+  recursive: boolean;
+  includeUnsupported: boolean;
+  supportedExtensions: string[];
+};
 
 type DirectoryWorkerResponse<T> = {
   requestId: number;
@@ -52,10 +55,9 @@ class DirectoryWorkerPool {
   run<T>(payload: DirectoryWorkerPayload): Promise<T> {
     if (this.closed) return Promise.reject(new Error('Directory worker pool is shutting down.'));
     return new Promise<T>((resolve, reject) => {
-      const isBackgroundProbe = 'mode' in payload && payload.mode === 'directoryProbe';
       const task: DirectoryWorkerTask = {
         requestId: this.nextRequestId++,
-        priority: isBackgroundProbe ? 1 : 0,
+        priority: 0,
         payload,
         resolve: value => resolve(value as T),
         reject
@@ -609,21 +611,34 @@ export class FileSystem {
     if (paths.length === 0) return { success: true, data: [] };
 
     const startedAt = performance.now();
-    const workerPath = join(__dirname, 'directory-enumerator-worker.js');
-    let workerPathCheckMs = 0;
-    let workerDurationMs = 0;
     try {
-      const pathCheckStartedAt = performance.now();
-      const workerExists = existsSync(workerPath);
-      workerPathCheckMs = performance.now() - pathCheckStartedAt;
-      if (!workerExists) throw new Error('Directory probe worker file is missing: ' + workerPath);
-      const workerStartedAt = performance.now();
-      const data = await getDirectoryWorkerPool(workerPath)
-        .run<Array<'normal' | 'cacheOnly' | 'empty' | 'noContent' | null>>({ mode: 'directoryProbe', paths });
-      workerDurationMs = performance.now() - workerStartedAt;
-      if (!Array.isArray(data) || data.length !== paths.length) {
-        throw new Error('Directory probe worker returned an invalid result.');
-      }
+      // Folder-status checks are tiny asynchronous filesystem reads. Keep
+      // them out of the shared image-enumeration worker pool: a queued probe
+      // must never delay foreground image enumeration or wait behind it.
+      const data = await Promise.all(paths.map(async path => {
+        try {
+          const entries = await readdir(path, { withFileTypes: true });
+          let hasCacheDirectory = false;
+          let hasOtherEntry = false;
+          for (const entry of entries) {
+            if (entry.isDirectory()) {
+              const name = entry.name.toLocaleLowerCase();
+              if (name === '.cache' || name === '.thumbnails') hasCacheDirectory = true;
+              else return 'normal' as const;
+            } else {
+              hasOtherEntry = true;
+            }
+          }
+          if (hasCacheDirectory) return 'cacheOnly' as const;
+          return hasOtherEntry ? 'empty' as const : 'noContent' as const;
+        } catch (error) {
+          console.warn('[FileSystem.hasDirectoriesEntries] Directory probe failed:', {
+            path,
+            error: error instanceof Error ? error.message : String(error)
+          });
+          return null;
+        }
+      }));
       console.info('[FileSystem.hasDirectoriesEntries] DONE', JSON.stringify({
         count: paths.length,
         expandable: data.filter(value => value === 'normal' || value === 'cacheOnly').length,
@@ -632,14 +647,16 @@ export class FileSystem {
         emptyWithFiles: data.filter(value => value === 'empty').length,
         noContent: data.filter(value => value === 'noContent').length,
         unchecked: data.filter(value => value === null).length,
-        workerPathCheckMs: Number(workerPathCheckMs.toFixed(1)),
-        workerDurationMs: Number(workerDurationMs.toFixed(1)),
         durationMs: Number((performance.now() - startedAt).toFixed(1))
       }));
       return { success: true, data };
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
-      console.warn('[FileSystem.hasDirectoriesEntries] Failed', JSON.stringify({ count: paths.length, durationMs: Number((performance.now() - startedAt).toFixed(1)), error: message }));
+      console.warn('[FileSystem.hasDirectoriesEntries] Failed', JSON.stringify({
+        count: paths.length,
+        durationMs: Number((performance.now() - startedAt).toFixed(1)),
+        error: message
+      }));
       return { success: false, errorMessage: 'Failed to inspect child directories: ' + message };
     }
   };
