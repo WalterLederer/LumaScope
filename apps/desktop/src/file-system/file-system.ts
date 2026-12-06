@@ -579,7 +579,12 @@ export class FileSystem {
       const rawEntries = await readdir(path, { withFileTypes: true });
       const readdirMs = performance.now() - readdirStartedAt;
       const processingStartedAt = performance.now();
-      const entries = rawEntries.filter(file => file.isDirectory());
+      // Application-managed folders are implementation details, not browse
+      // locations. Do not expose them to the tree or schedule expandability
+      // probes for their contents.
+      const entries = rawEntries.filter(file =>
+        file.isDirectory() && !['.cache', '.thumbnails'].includes(file.name.toLocaleLowerCase())
+      );
 
       // This endpoint feeds the folder tree and only needs directory names
       // and paths. Dirent already identifies directories, so avoid an extra
@@ -650,6 +655,12 @@ export class FileSystem {
         const pathStartedAt = performance.now();
         let entryCount = 0;
         try {
+          // These generated folders are never expandable gallery locations.
+          // Avoid touching them: on some Windows volumes even a tiny cache
+          // directory enumeration can take several seconds.
+          const leafName = path.replace(/[\\/]+$/, '').split(/[\\/]/).pop()?.toLocaleLowerCase();
+          if (leafName === '.cache' || leafName === '.thumbnails') return 'noContent' as const;
+
           const entries = await readdir(path, { withFileTypes: true });
           entryCount = entries.length;
           let hasCacheDirectory = false;
