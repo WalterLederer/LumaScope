@@ -25,7 +25,7 @@
 }
 
 @if (currentNode.hasChildren === true) {
-  <span class="expand-indicator" [class.expanded]="currentNode.isOpen === true" [class.unverified]="currentNode.hasChildrenChecked !== true" [attr.title]="currentNode.hasChildrenChecked === true ? null : 'Subfolders not checked yet'" aria-hidden="true"></span>
+  <span class="expand-indicator" [class.expanded]="currentNode.isOpen === true" [class.unverified]="currentNode.expandabilityStatus === 'unverified' || currentNode.expandabilityStatus == null" [class.cache-only]="currentNode.expandabilityStatus === 'cacheOnly'" [class.normal]="currentNode.expandabilityStatus === 'normal'" [attr.title]="currentNode.expandabilityStatus === 'unverified' || currentNode.expandabilityStatus == null ? 'Subfolders not checked yet' : currentNode.expandabilityStatus === 'cacheOnly' ? 'Only .cache and .thumbnails subfolders' : null" aria-hidden="true"></span>
 } @else {
   <span class="expand-placeholder"></span>
 }
@@ -34,7 +34,7 @@
   <span class="last-used-label">Last used:</span>
 }
 
-<ui-icon [icon]="icon()" class="prefix" />
+<ui-icon [icon]="icon()" class="prefix" [class.folder-unverified]="currentNode.expandabilityStatus === 'unverified' || currentNode.expandabilityStatus == null" [class.folder-normal]="currentNode.expandabilityStatus === 'normal'" [class.folder-cache-only]="currentNode.expandabilityStatus === 'cacheOnly'" [class.folder-empty]="currentNode.expandabilityStatus === 'empty'" />
 
 <ui-text [attr.title]="currentNode.title ?? currentNode.label">{{ currentNode.label }}</ui-text>
 
