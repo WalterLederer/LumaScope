@@ -200,17 +200,16 @@ export class TreeComponent<T> implements AfterViewInit, OnDestroy {
           if (!row) return null;
           const expandIndicator = row.querySelector<HTMLElement>('.expand-indicator, .expand-placeholder');
           const folderIcon = row.querySelector<HTMLElement>('.prefix');
-          const lastUsedLabel = lastUsed ? row.querySelector<HTMLElement>('.last-used-label') : null;
-          if (!expandIndicator || !folderIcon || (lastUsed && !lastUsedLabel)) return null;
+          if (!expandIndicator || !folderIcon) return null;
           const indicatorRect = expandIndicator.getBoundingClientRect();
-          const anchorRect = lastUsedLabel?.getBoundingClientRect() ?? folderIcon.getBoundingClientRect();
+          const anchorRect = folderIcon.getBoundingClientRect();
           const rowRect = row.getBoundingClientRect();
-          // Keep the normal guide anchored to the folder icon. The Last used
-          // shortcut has its own leading label, so anchor its guide before
-          // that label instead of letting the label push the guide right.
+          // Both guides share the exact same anchor between the disclosure
+          // indicator and icon. Only the Last used guide gets a small horizontal
+          // offset so the two lines remain adjacent; its label is out of flow.
           // Expanding a folder must never move the guide to a child row.
           return {
-            x: (indicatorRect.right + anchorRect.left) * 0.5 - surfaceRect.left + (lastUsed ? -3 : 0),
+            x: (indicatorRect.right + anchorRect.left) * 0.5 - surfaceRect.left + (lastUsed ? -8 : 0),
             y: rowRect.top + rowRect.height * 0.5 - surfaceRect.top
           };
         })
