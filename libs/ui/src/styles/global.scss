@@ -1335,3 +1335,23 @@ html body .label-opacity-surface-box {
   padding: 8px 10px;
   background: rgb(167 139 250 / 5%);
 }
+
+
+/* My PC popup color controls live in the CDK overlay, outside component
+   encapsulation. Force readable foreground and surface colors on the actual
+   overlay content, including the ui-text custom-element hosts. */
+html body .cdk-overlay-container .gallery-location-menu-color-heading,
+html body .cdk-overlay-container .gallery-location-menu-color,
+html body .cdk-overlay-container .gallery-location-menu-color ui-text,
+html body .cdk-overlay-container .gallery-location-menu-color ui-text *,
+html body .cdk-overlay-container .gallery-location-menu-color span {
+  color: #202124 !important;
+  -webkit-text-fill-color: #202124 !important;
+}
+html body .cdk-overlay-container .gallery-location-menu-color-heading,
+html body .cdk-overlay-container .gallery-location-menu-color {
+  background-color: #f5f5f5 !important;
+}
+html body .cdk-overlay-container .gallery-location-menu-color {
+  border-radius: 3px;
+}
