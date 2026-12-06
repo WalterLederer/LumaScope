@@ -168,6 +168,9 @@ export class GalleryPage {
       if (selectedLocation) {
         await this.restoreSelectedTreePath(restoredRoot, selectedLocation);
       }
+      // Probe favourite roots immediately in the background as well. Their
+      // initial grey state must not persist until the user expands them.
+      this.checkChildDirectoriesInBackground(children);
       return restoredRoot;
     }),
     shareReplay({ bufferSize: 1, refCount: true })
@@ -296,6 +299,7 @@ export class GalleryPage {
     if (!selectedRoot) return;
 
     selectedRoot.isSelected = normalizePath(selectedRoot.id) === normalizedSelection;
+    selectedRoot.isOnSelectedPath = !selectedRoot.isSelected;
     if (selectedRoot.isSelected) return;
 
     const normalizedRootPath = normalizePath(selectedRoot.id);
@@ -340,6 +344,7 @@ export class GalleryPage {
       }
 
       nextNode.isSelected = normalizePath(nextNode.id) === normalizedSelection;
+      nextNode.isOnSelectedPath = true;
       parent = nextNode;
       currentPath = nextNode.id;
       if (nextNode.isSelected) {
