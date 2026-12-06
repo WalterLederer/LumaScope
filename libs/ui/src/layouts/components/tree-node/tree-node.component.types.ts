@@ -15,6 +15,8 @@ export interface TreeNode<T> {
   hasChildrenChecked?: boolean;
   /** Result of the asynchronous directory probe; cacheOnly means only generated cache folders exist. */
   expandabilityStatus?: 'unverified' | 'normal' | 'cacheOnly' | 'empty';
+  /** Marks a directory on the expanded path to the selected descendant. */
+  isOnSelectedPath?: boolean;
   hideMenu?: boolean;
   title?: string;
   canMoveUp?: boolean;
