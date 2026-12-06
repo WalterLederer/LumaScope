@@ -464,6 +464,14 @@ void EditMenuFilter(const std::vector<MenuEntry>& entries, std::set<std::wstring
 
 
 LRESULT CALLBACK HostWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM lParam) {
+    // Only mark the request interactive once Windows has actually entered
+    // the popup menu loop. Sending this before TrackPopupMenuEx disables the
+    // parent's startup watchdog while shell extensions may still be blocking
+    // in WM_INITMENUPOPUP or other pre-display callbacks.
+    if (message == WM_ENTERMENULOOP) {
+        Log("[LumaScopeShellHost] Popup entered the Windows menu loop; request is interactive.\n");
+        WritePipeLine(STD_OUTPUT_HANDLE, "INTERACTIVE\n");
+    }
     if (message == WM_MEASUREITEM) {
         auto* measure = reinterpret_cast<MEASUREITEMSTRUCT*>(lParam);
         if (measure && measure->CtlType == ODT_MENU && measure->itemData
@@ -708,7 +716,6 @@ LRESULT CALLBACK HostWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
                                     editItem.wID = kEditContextMenuCommand;
                                     editItem.dwItemData = reinterpret_cast<ULONG_PTR>(L"Edit context menu...");
                                     InsertMenuItemW(menu, GetMenuItemCount(menu), TRUE, &editItem);
-                                    WritePipeLine(STD_OUTPUT_HANDLE, "INTERACTIVE\n");
                                     std::vector<std::unique_ptr<ColoredMenuItem>> coloredItems;
                                     std::map<std::wstring, unsigned> colorDuplicates;
                                     for (int menuPosition = 0; menuPosition < GetMenuItemCount(menu); ++menuPosition) {
