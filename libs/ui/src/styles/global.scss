@@ -1139,13 +1139,28 @@ html[data-disclosure-style='bracket'] ui-tree-node .expand-indicator.expanded::b
 html[data-disclosure-style='none'] ui-tree-node .expand-indicator { flex-basis: 0; width: 0; }
 html[data-disclosure-style='none'] ui-tree-node .expand-indicator::before { content: none; }
 
-/* Amber means the folder's expandability has not been verified yet. */
-html[data-disclosure-style] ui-tree-node .expand-indicator.unverified::before,
-html[data-disclosure-style] ui-tree-node .expand-indicator.expanded.unverified::before,
-ui-tree-node .expand-indicator.unverified::before,
-ui-tree-node .expand-indicator.expanded.unverified::before {
-  border-left-color: #e0a13a !important;
-  color: #e0a13a !important;
+/* Folder status colours are shared by the folder glyph and disclosure arrow. */
+ui-tree-node .prefix.folder-unverified { color: #999 !important; }
+ui-tree-node .prefix.folder-normal { color: #e0b52f !important; }
+ui-tree-node .prefix.folder-cache-only { color: #3697e8 !important; }
+ui-tree-node .prefix.folder-empty { color: #d9534f !important; }
+
+ui-tree-node .expand-indicator::before {
+  border-left-color: #999 !important;
+  color: #999 !important;
+}
+ui-tree-node .expand-indicator.normal:not(.expanded)::before {
+  border-left-color: #e0b52f !important;
+  color: #e0b52f !important;
+}
+ui-tree-node .expand-indicator.cache-only:not(.expanded)::before {
+  border-left-color: #3697e8 !important;
+  color: #3697e8 !important;
+}
+/* An opened disclosure arrow is always green, regardless of folder status. */
+ui-tree-node .expand-indicator.expanded::before {
+  border-left-color: rgb(105 170 125 / 78%) !important;
+  color: rgb(105 170 125 / 78%) !important;
 }
 
 /* The My PC popup is rendered in the CDK overlay, outside the gallery component tree. */
