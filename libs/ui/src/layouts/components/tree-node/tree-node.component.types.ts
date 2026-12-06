@@ -13,6 +13,8 @@ export interface TreeNode<T> {
   hasChildren?: boolean;
   /** False until the asynchronous directory-only probe has completed. */
   hasChildrenChecked?: boolean;
+  /** Result of the asynchronous directory probe; cacheOnly means only generated cache folders exist. */
+  expandabilityStatus?: 'unverified' | 'normal' | 'cacheOnly' | 'empty';
   hideMenu?: boolean;
   title?: string;
   canMoveUp?: boolean;
