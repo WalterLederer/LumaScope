@@ -11,6 +11,8 @@ export interface TreeNode<T> {
   isSelected?: boolean;
   isLoading?: boolean;
   hasChildren?: boolean;
+  /** False until the asynchronous directory-only probe has completed. */
+  hasChildrenChecked?: boolean;
   hideMenu?: boolean;
   title?: string;
   canMoveUp?: boolean;
