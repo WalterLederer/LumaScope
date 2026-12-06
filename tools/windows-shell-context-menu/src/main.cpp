@@ -123,14 +123,14 @@ void ApplyMenuFilter(HMENU menu, const std::wstring& parent, const std::set<std:
     }
 }
 
-std::wstring MenuFilterPath() {
+std::wstring MenuFilterPath(bool folderMenu) {
     PWSTR appData = nullptr;
     if (FAILED(SHGetKnownFolderPath(FOLDERID_RoamingAppData, KF_FLAG_CREATE, nullptr, &appData)) || !appData) return {};
     std::wstring folder = appData;
     CoTaskMemFree(appData);
     folder += L"\\LumaScope";
     CreateDirectoryW(folder.c_str(), nullptr);
-    return folder + L"\\windows-context-menu-filter.txt";
+    return folder + (folderMenu ? L"\\windows-folder-context-menu-filter.txt" : L"\\windows-file-context-menu-filter.txt");
 }
 
 std::wstring EncodeMenuKey(const std::wstring& value) {
@@ -143,13 +143,15 @@ std::wstring EncodeMenuKey(const std::wstring& value) {
     return encoded;
 }
 
-std::set<std::wstring> LoadMenuFilter() {
+std::set<std::wstring> LoadMenuFilter(bool folderMenu, bool& configured) {
     std::set<std::wstring> result;
-    const std::wstring path = MenuFilterPath();
+    const std::wstring path = MenuFilterPath(folderMenu);
+    configured = false;
     if (path.empty()) return result;
     FILE* file = nullptr;
     _wfopen_s(&file, path.c_str(), L"rt, ccs=UTF-8");
     if (!file) return result;
+    configured = true;
     wchar_t line[8192]{};
     while (fgetws(line, static_cast<int>(std::size(line)), file)) {
         std::wstring value(line);
@@ -175,8 +177,8 @@ std::set<std::wstring> LoadMenuFilter() {
     return result;
 }
 
-void SaveMenuFilter(const std::set<std::wstring>& selected) {
-    const std::wstring path = MenuFilterPath();
+void SaveMenuFilter(const std::set<std::wstring>& selected, bool folderMenu) {
+    const std::wstring path = MenuFilterPath(folderMenu);
     if (path.empty()) return;
     FILE* file = nullptr;
     _wfopen_s(&file, path.c_str(), L"wt, ccs=UTF-8");
@@ -185,9 +187,9 @@ void SaveMenuFilter(const std::set<std::wstring>& selected) {
     fclose(file);
 }
 
-void EditMenuFilter(const std::vector<MenuEntry>& entries, std::set<std::wstring>& selected, int x, int y) {
+void EditMenuFilter(const std::vector<MenuEntry>& entries, std::set<std::wstring>& selected, bool& configured, bool folderMenu, int x, int y) {
     if (entries.empty()) return;
-    if (selected.empty()) for (const auto& entry : entries) selected.insert(entry.key);
+    if (!configured) for (const auto& entry : entries) selected.insert(entry.key);
     for (;;) {
         HMENU editor = CreatePopupMenu();
         if (!editor) return;
@@ -209,10 +211,12 @@ void EditMenuFilter(const std::vector<MenuEntry>& entries, std::set<std::wstring
         if (choice >= firstItem && choice < firstItem + count) {
             const auto& key = entries[choice - firstItem].key;
             if (!selected.erase(key)) selected.insert(key);
-            SaveMenuFilter(selected);
+            SaveMenuFilter(selected, folderMenu);
+            configured = true;
         }
     }
-    SaveMenuFilter(selected);
+    SaveMenuFilter(selected, folderMenu);
+    configured = true;
 }
 
 
@@ -299,6 +303,10 @@ LRESULT CALLBACK HostWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
                     }
                     if (SUCCEEDED(hr) && parentFolder && childItem) {
                         Log("[LumaScopeShellHost] Bound to parent shell folder.\n");
+                        SFGAOF itemAttributes = SFGAO_FOLDER;
+                        const HRESULT attributesResult = parentFolder->GetAttributesOf(1, &childItem, &itemAttributes);
+                        const bool folderMenu = SUCCEEDED(attributesResult) && (itemAttributes & SFGAO_FOLDER) != 0;
+                        fwprintf(stderr, L"[LumaScopeShellHost] Context target type=%ls.\n", folderMenu ? L"folder" : L"file");
                         auto retained = std::make_unique<RetainedContextMenu>();
                         hr = parentFolder->GetUIObjectOf(g_invocationOwner, 1, &childItem,
                             IID_IContextMenu, nullptr, reinterpret_cast<void**>(&retained->menu));
@@ -335,8 +343,9 @@ LRESULT CALLBACK HostWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
                                     fwprintf(stderr, L"[LumaScopeShellHost] Displaying context menu at %d,%d.\n", x, y);
                                     std::vector<MenuEntry> menuEntries;
                                     CollectMenuEntries(menu, L"", 0, menuEntries);
-                                    auto selectedFilter = LoadMenuFilter();
-                                    if (!selectedFilter.empty()) ApplyMenuFilter(menu, L"", selectedFilter);
+                                    bool filterConfigured = false;
+                                    auto selectedFilter = LoadMenuFilter(folderMenu, filterConfigured);
+                                    if (filterConfigured) ApplyMenuFilter(menu, L"", selectedFilter);
                                     AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
                                     AppendMenuW(menu, MF_STRING, kEditContextMenuCommand, L"Edit context menu...");
                                     const UINT selected = TrackPopupMenuEx(menu,
@@ -344,8 +353,10 @@ LRESULT CALLBACK HostWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
                                         x, y, window, nullptr);
                                     fwprintf(stderr, L"[LumaScopeShellHost] TrackPopupMenuEx returned command=%u.\n", selected);
                                     if (selected == kEditContextMenuCommand) {
-                                        EditMenuFilter(menuEntries, selectedFilter, x, y);
-                                        Log("[LumaScopeShellHost] Global context-menu selection saved.\n");
+                                        EditMenuFilter(menuEntries, selectedFilter, filterConfigured, folderMenu, x, y);
+                                        Log(folderMenu
+                                            ? "[LumaScopeShellHost] Folder context-menu selection saved.\n"
+                                            : "[LumaScopeShellHost] File context-menu selection saved.\n");
                                     } else if (selected >= firstCommand && selected <= lastCommand) {
                                         Log("[LumaScopeShellHost] User selected a shell command; invoking it.\n");
                                         const UINT offset = selected - firstCommand;
