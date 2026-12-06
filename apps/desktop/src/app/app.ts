@@ -343,7 +343,13 @@ export default class App {
       App.loupeGeometryTimer = setTimeout(() => {
         App.loupeGeometryTimer = null;
         if (App.mainWindow && !App.mainWindow.isDestroyed() && !App.mainWindow.webContents.isDestroyed()) {
-          App.mainWindow.webContents.send('Loupe.windowGeometryChanged');
+          try {
+            App.mainWindow.webContents.send('Loupe.windowGeometryChanged');
+          } catch (error) {
+            // The renderer's main frame can be disposed during a crash/reload
+            // while its BrowserWindow and webContents are still alive.
+            console.debug('[Loupe] Skipped geometry notification for a disposed renderer frame:', error);
+          }
         }
       }, 180);
     };
