@@ -177,10 +177,8 @@ export class TreeComponent<T> implements AfterViewInit, OnDestroy {
         .map(branch => {
           const row = branch.querySelector<HTMLElement>(':scope > ui-tree-node');
           if (!row) return null;
-          const arrow = row.querySelector<HTMLElement>('.expand-indicator, .expand-placeholder');
           const folder = row.querySelector<HTMLElement>('.prefix');
-          if (!arrow || !folder) return null;
-          const rowRect = row.getBoundingClientRect();
+          if (!folder) return null;
           const folderRect = folder.getBoundingClientRect();
           // Keep the guide a constant distance left of the folder symbol,
           // independent of the expand-arrow/icon gap and row indentation.
