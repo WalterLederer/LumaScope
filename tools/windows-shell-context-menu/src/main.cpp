@@ -4,6 +4,8 @@
 #include <shellapi.h>
 #include <shlobj.h>
 #include <shobjidl.h>
+#include <commdlg.h>
+#pragma comment(lib, "Comdlg32.lib")
 #include <objbase.h>
 #include <string>
 #include <memory>
@@ -65,6 +67,8 @@ struct MenuEntry {
     std::wstring application;
     unsigned depth = 0;
 };
+struct ColoredMenuItem { std::wstring label; COLORREF color; };
+std::map<std::wstring, COLORREF> g_menuColors;
 
 std::wstring ReadRegistryString(HKEY root, const std::wstring& subKey, const wchar_t* valueName) {
     HKEY key = nullptr;
@@ -393,7 +397,8 @@ void EmitMenuFilter(const std::vector<MenuEntry>& entries, const std::set<std::w
     for (const auto& entry : entries) {
         const std::wstring record = L"FILTER\t" + type + L"\t1\t" + EncodeMenuKey(entry.key)
             + L"\t" + EncodeMenuKey(entry.label) + L"\t" + EncodeMenuKey(entry.application)
-            + L"\t" + (selected.find(entry.key) != selected.end() ? L"1" : L"0") + L"\n";
+            + L"\t" + (selected.find(entry.key) != selected.end() ? L"1" : L"0")
+            + L"\t" + (g_menuColors.count(entry.key) ? [&entry]() { wchar_t rgb[7]{}; std::swprintf(rgb, 7, L"%06X", static_cast<unsigned>(g_menuColors[entry.key])); return std::wstring(rgb); }() : L"") + L"\n";
         std::string bytes;
         bytes.reserve(record.size());
         for (wchar_t ch : record) bytes.push_back(static_cast<char>(ch));
@@ -406,6 +411,7 @@ void EmitMenuFilter(const std::vector<MenuEntry>& entries, const std::set<std::w
 void EditMenuFilter(const std::vector<MenuEntry>& entries, std::set<std::wstring>& selected, bool& configured, bool folderMenu, int x, int y) {
     if (entries.empty()) return;
     if (!configured) for (const auto& entry : entries) selected.insert(entry.key);
+    std::wstring lastChangedKey;
     for (;;) {
         HMENU editor = CreatePopupMenu();
         if (!editor) return;
@@ -424,6 +430,9 @@ void EditMenuFilter(const std::vector<MenuEntry>& entries, std::set<std::wstring
                 firstItem + static_cast<UINT>(i), label.c_str());
         }
         AppendMenuW(editor, MF_SEPARATOR, 0, nullptr);
+        AppendMenuW(editor, MF_STRING | (lastChangedKey.empty() ? MF_GRAYED : MF_ENABLED), 0x8FFE, L"Choose background color for last changed entry...");
+        AppendMenuW(editor, MF_STRING | (lastChangedKey.empty() || !g_menuColors.count(lastChangedKey) ? MF_GRAYED : MF_ENABLED), 0x8FFD, L"Clear background color for last changed entry");
+        AppendMenuW(editor, MF_SEPARATOR, 0, nullptr);
         AppendMenuW(editor, MF_STRING, 0x8FFF, L"Done");
         // Do not forward the editor popup's menu messages to the active
         // Shell extension. Some handlers interpret unrelated popup messages
@@ -439,9 +448,21 @@ void EditMenuFilter(const std::vector<MenuEntry>& entries, std::set<std::wstring
         g_activeMenu3 = previousMenu3;
         DestroyMenu(editor);
         if (choice == 0x8FFF || choice == 0) break;
-        if (choice >= firstItem && choice < firstItem + count) {
+        if (choice == 0x8FFE && !lastChangedKey.empty()) {
+            static COLORREF customColors[16]{};
+            CHOOSECOLORW chooser{};
+            chooser.lStructSize = sizeof(chooser);
+            chooser.hwndOwner = g_hostWindow;
+            chooser.rgbResult = g_menuColors.count(lastChangedKey) ? g_menuColors[lastChangedKey] : RGB(80, 80, 80);
+            chooser.lpCustColors = customColors;
+            chooser.Flags = CC_FULLOPEN | CC_RGBINIT;
+            if (ChooseColorW(&chooser)) g_menuColors[lastChangedKey] = chooser.rgbResult;
+        } else if (choice == 0x8FFD && !lastChangedKey.empty()) {
+            g_menuColors.erase(lastChangedKey);
+        } else if (choice >= firstItem && choice < firstItem + count) {
             const auto& key = entries[choice - firstItem].key;
             if (!selected.erase(key)) selected.insert(key);
+            lastChangedKey = key;
             configured = true;
         }
     }
@@ -467,6 +488,24 @@ LRESULT CALLBACK HostWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
     }
     if (message == WM_DRAWITEM) {
         auto* draw = reinterpret_cast<DRAWITEMSTRUCT*>(lParam);
+        if (draw && draw->CtlType == ODT_MENU && draw->itemID != kEditContextMenuCommand && draw->itemData) {
+            auto* colored = reinterpret_cast<ColoredMenuItem*>(draw->itemData);
+            const bool hot = (draw->itemState & ODS_SELECTED) != 0;
+            COLORREF background = colored->color;
+            if (hot) background = RGB((GetRValue(background) + 255) / 2, (GetGValue(background) + 255) / 2, (GetBValue(background) + 255) / 2);
+            HBRUSH brush = CreateSolidBrush(background);
+            FillRect(draw->hDC, &draw->rcItem, brush);
+            DeleteObject(brush);
+            SetBkMode(draw->hDC, TRANSPARENT);
+            SetTextColor(draw->hDC, RGB(255, 255, 255));
+            RECT textRect = draw->rcItem; textRect.left += 28; textRect.right -= 18;
+            DrawTextW(draw->hDC, colored->label.c_str(), -1, &textRect, DT_SINGLELINE | DT_VCENTER | DT_LEFT | DT_END_ELLIPSIS);
+            if (draw->itemState & ODS_CHECKED) {
+                RECT checkRect = draw->rcItem; checkRect.left += 6; checkRect.right = checkRect.left + 16;
+                DrawFrameControl(draw->hDC, &checkRect, DFC_MENU, DFCS_MENUCHECK);
+            }
+            return TRUE;
+        }
         if (draw && draw->CtlType == ODT_MENU && draw->itemID == kEditContextMenuCommand) {
             const bool hot = (draw->itemState & ODS_SELECTED) != 0;
             const COLORREF background = hot ? RGB(104, 76, 145) : RGB(77, 55, 111);
@@ -513,13 +552,33 @@ LRESULT CALLBACK HostWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
             const size_t second = first == std::wstring::npos ? first : request.find(L'\t', first + 1);
             const size_t third = second == std::wstring::npos ? second : request.find(L'\t', second + 1);
             const size_t fourth = third == std::wstring::npos ? third : request.find(L'\t', third + 1);
+            const size_t fifth = fourth == std::wstring::npos ? fourth : request.find(L'\t', fourth + 1);
             if (first != std::wstring::npos && second != std::wstring::npos
-                && third != std::wstring::npos && fourth != std::wstring::npos) {
+                && third != std::wstring::npos && fourth != std::wstring::npos && fifth != std::wstring::npos) {
                 const int x = _wtoi(request.substr(0, first).c_str());
                 const int y = _wtoi(request.substr(first + 1, second - first - 1).c_str());
                 const std::wstring hex = request.substr(second + 1, third - second - 1);
                 bool filterConfigured = request.substr(third + 1, fourth - third - 1) == L"1";
-                auto selectedFilter = DecodeMenuKeys(request.substr(fourth + 1));
+                auto selectedFilter = DecodeMenuKeys(request.substr(fourth + 1, fifth - fourth - 1));
+                g_menuColors.clear();
+                const std::wstring encodedColors = request.substr(fifth + 1);
+                size_t colorStart = 0;
+                while (colorStart < encodedColors.size()) {
+                    const size_t colorEnd = encodedColors.find(L',', colorStart);
+                    const std::wstring pair = encodedColors.substr(colorStart, colorEnd == std::wstring::npos ? colorEnd : colorEnd - colorStart);
+                    const size_t colon = pair.find(L':');
+                    if (colon != std::wstring::npos && pair.size() == colon + 7) {
+                        const std::wstring encodedKey = pair.substr(0, colon);
+                        const std::wstring rgbText = pair.substr(colon + 1);
+                        wchar_t* end = nullptr;
+                        const unsigned long rgb = std::wcstoul(rgbText.c_str(), &end, 16);
+                        auto decoded = DecodeMenuKeys(encodedKey);
+                        if (!decoded.empty() && end && *end == L'\0' && rgb <= 0xFFFFFF)
+                            g_menuColors[*decoded.begin()] = RGB((rgb >> 16) & 255, (rgb >> 8) & 255, rgb & 255);
+                    }
+                    if (colorEnd == std::wstring::npos) break;
+                    colorStart = colorEnd + 1;
+                }
                 std::wstring path;
                 path.reserve(hex.size() / 4);
                 bool valid = (hex.size() % 4) == 0;
@@ -619,6 +678,24 @@ LRESULT CALLBACK HostWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
                                     editItem.dwItemData = reinterpret_cast<ULONG_PTR>(L"Edit context menu...");
                                     InsertMenuItemW(menu, GetMenuItemCount(menu), TRUE, &editItem);
                                     WritePipeLine(STD_OUTPUT_HANDLE, "INTERACTIVE\n");
+                                    std::vector<std::unique_ptr<ColoredMenuItem>> coloredItems;
+                                    std::map<std::wstring, unsigned> colorDuplicates;
+                                    for (int menuPosition = 0; menuPosition < GetMenuItemCount(menu); ++menuPosition) {
+                                        MENUITEMINFOW item{}; item.cbSize = sizeof(item); item.fMask = MIIM_ID | MIIM_FTYPE;
+                                        if (!GetMenuItemInfoW(menu, static_cast<UINT>(menuPosition), TRUE, &item) || (item.fType & MFT_SEPARATOR) || (item.fType & MFT_OWNERDRAW)) continue;
+                                        const std::wstring label = MenuItemText(menu, static_cast<UINT>(menuPosition), item.wID);
+                                        const unsigned duplicate = colorDuplicates[label]++;
+                                        const std::wstring key = MakeMenuKey(L"", label, duplicate);
+                                        const auto color = g_menuColors.find(key);
+                                        if (color == g_menuColors.end()) continue;
+                                        auto ownerDraw = std::make_unique<ColoredMenuItem>();
+                                        ownerDraw->label = label;
+                                        ownerDraw->color = color->second;
+                                        MENUITEMINFOW update{}; update.cbSize = sizeof(update); update.fMask = MIIM_FTYPE | MIIM_DATA;
+                                        update.fType = item.fType | MFT_OWNERDRAW;
+                                        update.dwItemData = reinterpret_cast<ULONG_PTR>(ownerDraw.get());
+                                        if (SetMenuItemInfoW(menu, static_cast<UINT>(menuPosition), TRUE, &update)) coloredItems.push_back(std::move(ownerDraw));
+                                    }
                                     const UINT selected = TrackPopupMenuEx(menu,
                                         TPM_RETURNCMD | TPM_RIGHTBUTTON | TPM_LEFTALIGN | TPM_TOPALIGN,
                                         x, y, window, nullptr);
