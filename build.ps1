@@ -591,10 +591,10 @@ if (-not (Test-Path -LiteralPath $contextMenuHelperStagePath -PathType Leaf)) {
 if (-not (Test-Path -LiteralPath $contextMenuHelperPackagePath -PathType Leaf)) {
     throw "Windows Shell context-menu helper is missing from the packaged application: $contextMenuHelperPackagePath"
 }
-$stagedContextMenuLength = (Get-Item -LiteralPath $contextMenuHelperStagePath).Length
-$packagedContextMenuLength = (Get-Item -LiteralPath $contextMenuHelperPackagePath).Length
-if ($stagedContextMenuLength -ne $packagedContextMenuLength) {
-    throw "Packaged Windows Shell context-menu helper differs from the staged build (staged=$stagedContextMenuLength, packaged=$packagedContextMenuLength)."
+$stagedContextMenuHash = (Get-FileHash -LiteralPath $contextMenuHelperStagePath -Algorithm SHA256).Hash
+$packagedContextMenuHash = (Get-FileHash -LiteralPath $contextMenuHelperPackagePath -Algorithm SHA256).Hash
+if ($stagedContextMenuHash -ne $packagedContextMenuHash) {
+    throw "Packaged Windows Shell context-menu helper differs from the staged build (staged SHA256=$stagedContextMenuHash, packaged SHA256=$packagedContextMenuHash)."
 }
 Write-Host "Windows Shell context-menu helper package copy verified" -ForegroundColor Green
 
