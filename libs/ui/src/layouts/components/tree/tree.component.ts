@@ -218,17 +218,15 @@ export class TreeComponent<T> implements AfterViewInit, OnDestroy {
 
           // Both guides use the disclosure indicator (or its placeholder)
           // as their horizontal anchor. The Last used guide is 28px left of
-          // that anchor: 24px from the previous adjustment plus 4px requested.
-          // Use the disclosure's own vertical centre so each bend is tied to
-          // the actual row containing that indicator.
+          // that anchor. Crucially, Y is the centre of the complete ui-tree-node
+          // row, not the disclosure element: the step belongs to the indented
+          // child row, one row BELOW the expanded parent.
           return {
             x: disclosureRect.left - surfaceRect.left - 4 + (lastUsed ? -28 : 0),
-            y: disclosureRect.top + disclosureRect.height * 0.5 - surfaceRect.top
+            y: rowRect.top + rowRect.height * 0.5 - surfaceRect.top
           };
         })
-        // Order points by their rendered screen position, not tree depth or
-        // model traversal order. This guarantees each horizontal step lands
-        // on the next visible row in the path.
+        // Process only visible path rows, in their actual top-to-bottom order.
         .filter((point): point is { x: number; y: number } => point !== null)
         .sort((a, b) => a.y - b.y);
 
@@ -238,13 +236,10 @@ export class TreeComponent<T> implements AfterViewInit, OnDestroy {
         const previous = points[index - 1];
         const current = points[index];
 
-        // First reach the centre of the current row on the previous level.
-        // Move right only when this row's own icon is further right.
+        // Travel vertically to the centre of the NEXT row first. Only there,
+        // on the indented child's own row, make the horizontal level change.
         path += ` L ${previous.x} ${current.y}`;
-        if (current.x > previous.x + 0.5) {
-          path += ` L ${current.x} ${current.y}`;
-        } else if (current.x < previous.x - 0.5) {
-          // Keep the guide aligned if the actual row geometry moves left.
+        if (Math.abs(current.x - previous.x) > 0.5) {
           path += ` L ${current.x} ${current.y}`;
         }
       }
