@@ -237,16 +237,6 @@ void ApplyMenuFilter(HMENU menu, const std::wstring& parent, const std::set<std:
     }
 }
 
-std::wstring MenuFilterPath(bool folderMenu) {
-    PWSTR appData = nullptr;
-    if (FAILED(SHGetKnownFolderPath(FOLDERID_RoamingAppData, KF_FLAG_CREATE, nullptr, &appData)) || !appData) return {};
-    std::wstring folder = appData;
-    CoTaskMemFree(appData);
-    folder += L"\\LumaScope";
-    CreateDirectoryW(folder.c_str(), nullptr);
-    return folder + (folderMenu ? L"\\windows-folder-context-menu-filter.txt" : L"\\windows-file-context-menu-filter.txt");
-}
-
 std::wstring EncodeMenuKey(const std::wstring& value) {
     static constexpr wchar_t digits[] = L"0123456789ABCDEF";
     std::wstring encoded;
@@ -257,48 +247,48 @@ std::wstring EncodeMenuKey(const std::wstring& value) {
     return encoded;
 }
 
-std::set<std::wstring> LoadMenuFilter(bool folderMenu, bool& configured) {
+std::set<std::wstring> DecodeMenuKeys(const std::wstring& encoded) {
     std::set<std::wstring> result;
-    const std::wstring path = MenuFilterPath(folderMenu);
-    configured = false;
-    if (path.empty()) return result;
-    FILE* file = nullptr;
-    _wfopen_s(&file, path.c_str(), L"rt, ccs=UTF-8");
-    if (!file) return result;
-    configured = true;
-    wchar_t line[8192]{};
-    while (fgetws(line, static_cast<int>(std::size(line)), file)) {
-        std::wstring value(line);
-        while (!value.empty() && (value.back() == L'\r' || value.back() == L'\n')) value.pop_back();
-        if (value.empty() || value.size() % 4 != 0) continue;
-        std::wstring decoded;
-        bool valid = true;
-        for (size_t i = 0; valid && i < value.size(); i += 4) {
-            unsigned int code = 0;
-            for (size_t j = 0; j < 4; ++j) {
-                const wchar_t ch = value[i + j];
-                const int digit = ch >= L'0' && ch <= L'9' ? ch - L'0'
-                    : ch >= L'A' && ch <= L'F' ? ch - L'A' + 10
-                    : ch >= L'a' && ch <= L'f' ? ch - L'a' + 10 : -1;
-                if (digit < 0) { valid = false; break; }
-                code = (code << 4) | static_cast<unsigned int>(digit);
+    size_t start = 0;
+    while (start < encoded.size()) {
+        const size_t end = encoded.find(L',', start);
+        const std::wstring value = encoded.substr(start, end == std::wstring::npos ? end : end - start);
+        if (!value.empty() && value.size() % 4 == 0) {
+            std::wstring decoded;
+            bool valid = true;
+            for (size_t i = 0; valid && i < value.size(); i += 4) {
+                unsigned int code = 0;
+                for (size_t j = 0; j < 4; ++j) {
+                    const wchar_t ch = value[i + j];
+                    const int digit = ch >= L'0' && ch <= L'9' ? ch - L'0'
+                        : ch >= L'A' && ch <= L'F' ? ch - L'A' + 10
+                        : ch >= L'a' && ch <= L'f' ? ch - L'a' + 10 : -1;
+                    if (digit < 0) { valid = false; break; }
+                    code = (code << 4) | static_cast<unsigned int>(digit);
+                }
+                if (valid) decoded.push_back(static_cast<wchar_t>(code));
             }
-            if (valid) decoded.push_back(static_cast<wchar_t>(code));
+            if (valid && !decoded.empty()) result.insert(std::move(decoded));
         }
-        if (valid && !decoded.empty()) result.insert(std::move(decoded));
+        if (end == std::wstring::npos) break;
+        start = end + 1;
     }
-    fclose(file);
     return result;
 }
 
-void SaveMenuFilter(const std::set<std::wstring>& selected, bool folderMenu) {
-    const std::wstring path = MenuFilterPath(folderMenu);
-    if (path.empty()) return;
-    FILE* file = nullptr;
-    _wfopen_s(&file, path.c_str(), L"wt, ccs=UTF-8");
-    if (!file) return;
-    for (const auto& key : selected) fwprintf(file, L"%ls\n", EncodeMenuKey(key).c_str());
-    fclose(file);
+void EmitMenuFilter(const std::vector<MenuEntry>& entries, const std::set<std::wstring>& selected, bool folderMenu) {
+    const std::wstring type = folderMenu ? L"folders" : L"files";
+    for (const auto& entry : entries) {
+        const std::wstring record = L"FILTER\\t" + type + L"\\t1\\t" + EncodeMenuKey(entry.key)
+            + L"\\t" + EncodeMenuKey(entry.label) + L"\\t" + EncodeMenuKey(entry.application)
+            + L"\\t" + (selected.find(entry.key) != selected.end() ? L"1" : L"0") + L"\\n";
+        std::string bytes;
+        bytes.reserve(record.size());
+        for (wchar_t ch : record) bytes.push_back(static_cast<char>(ch));
+        WritePipeLine(STD_OUTPUT_HANDLE, bytes.c_str());
+    }
+    const char* done = folderMenu ? "FILTER_DONE\\tfolders\\n" : "FILTER_DONE\\tfiles\\n";
+    WritePipeLine(STD_OUTPUT_HANDLE, done);
 }
 
 void EditMenuFilter(const std::vector<MenuEntry>& entries, std::set<std::wstring>& selected, bool& configured, bool folderMenu, int x, int y) {
@@ -340,11 +330,9 @@ void EditMenuFilter(const std::vector<MenuEntry>& entries, std::set<std::wstring
         if (choice >= firstItem && choice < firstItem + count) {
             const auto& key = entries[choice - firstItem].key;
             if (!selected.erase(key)) selected.insert(key);
-            SaveMenuFilter(selected, folderMenu);
             configured = true;
         }
     }
-    SaveMenuFilter(selected, folderMenu);
     configured = true;
 }
 
@@ -408,13 +396,18 @@ LRESULT CALLBACK HostWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
             // Processing on this STA thread keeps all shell COM calls serialized.
             std::wstring request = std::move(*command);
             delete command;
-            // Request format: x<TAB>y<TAB>UTF-16LE path encoded as hexadecimal.
-            const size_t first = request.find(L'\t');
-            const size_t second = first == std::wstring::npos ? first : request.find(L'\t', first + 1);
-            if (first != std::wstring::npos && second != std::wstring::npos) {
+            // Request format: x<TAB>y<TAB>pathHex<TAB>filterConfigured<TAB>selectedKeysHex.
+            const size_t first = request.find(L'\\t');
+            const size_t second = first == std::wstring::npos ? first : request.find(L'\\t', first + 1);
+            const size_t third = second == std::wstring::npos ? second : request.find(L'\\t', second + 1);
+            const size_t fourth = third == std::wstring::npos ? third : request.find(L'\\t', third + 1);
+            if (first != std::wstring::npos && second != std::wstring::npos
+                && third != std::wstring::npos && fourth != std::wstring::npos) {
                 const int x = _wtoi(request.substr(0, first).c_str());
                 const int y = _wtoi(request.substr(first + 1, second - first - 1).c_str());
-                const std::wstring hex = request.substr(second + 1);
+                const std::wstring hex = request.substr(second + 1, third - second - 1);
+                const bool filterConfigured = request.substr(third + 1, fourth - third - 1) == L"1";
+                auto selectedFilter = DecodeMenuKeys(request.substr(fourth + 1));
                 std::wstring path;
                 path.reserve(hex.size() / 4);
                 bool valid = (hex.size() % 4) == 0;
@@ -502,8 +495,6 @@ LRESULT CALLBACK HostWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
                                     std::vector<MenuEntry> menuEntries;
                                     const std::wstring contextApplication = GetContextMenuApplication(retained->menu);
                                     CollectMenuEntries(menu, retained->menu, path, L"", 0, contextApplication, menuEntries);
-                                    bool filterConfigured = false;
-                                    auto selectedFilter = LoadMenuFilter(folderMenu, filterConfigured);
                                     if (filterConfigured) ApplyMenuFilter(menu, L"", selectedFilter);
                                     AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
                                     MENUITEMINFOW editItem{};
@@ -513,12 +504,14 @@ LRESULT CALLBACK HostWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
                                     editItem.wID = kEditContextMenuCommand;
                                     editItem.dwItemData = reinterpret_cast<ULONG_PTR>(L"Edit context menu...");
                                     InsertMenuItemW(menu, GetMenuItemCount(menu), TRUE, &editItem);
+                                    WritePipeLine(STD_OUTPUT_HANDLE, "INTERACTIVE\\n");
                                     const UINT selected = TrackPopupMenuEx(menu,
                                         TPM_RETURNCMD | TPM_RIGHTBUTTON | TPM_LEFTALIGN | TPM_TOPALIGN,
                                         x, y, window, nullptr);
                                     fwprintf(stderr, L"[LumaScopeShellHost] TrackPopupMenuEx returned command=%u.\n", selected);
                                     if (selected == kEditContextMenuCommand) {
                                         EditMenuFilter(menuEntries, selectedFilter, filterConfigured, folderMenu, x, y);
+                                        EmitMenuFilter(menuEntries, selectedFilter, folderMenu);
                                         Log(folderMenu
                                             ? "[LumaScopeShellHost] Folder context-menu selection saved.\n"
                                             : "[LumaScopeShellHost] File context-menu selection saved.\n");
