@@ -147,11 +147,13 @@ export class GalleryPage {
 
   readonly autoSortFavorites$ = this.galleryLocations.autoSortFavorites();
 
+  private selectedTreeRestoreId = 0;
+
   readonly galleryRoot$ = combineLatest([
     this.galleryState.galleryRoot(),
     this.selectedLocation$
   ]).pipe(
-    switchMap(async ([root, selectedLocation]) => {
+    map(([root, selectedLocation]) => {
       // Do not enumerate every favourite folder while the application starts.
       // The tree loads a folder's children only when that node is expanded. Mark
       // favourites as expandable optimistically; loadTreeNode corrects this to
@@ -165,8 +167,12 @@ export class GalleryPage {
       }));
 
       const restoredRoot = { ...root, children };
+      const restoreId = ++this.selectedTreeRestoreId;
       if (selectedLocation) {
-        await this.restoreSelectedTreePath(restoredRoot, selectedLocation);
+        // Emit the favourite tree immediately. Restore the selected path in
+        // the background and publish each completed level to the tree instead
+        // of holding the whole tree until every directory has been enumerated.
+        void this.restoreSelectedTreePath(restoredRoot, selectedLocation, restoreId);
       }
       // Probe favourite roots immediately in the background as well. Their
       // initial grey state must not persist until the user expands them.
@@ -280,7 +286,8 @@ export class GalleryPage {
    */
   private readonly restoreSelectedTreePath = async (
     root: TreeNode<string>,
-    selectedPath: string
+    selectedPath: string,
+    restoreId: number
   ): Promise<void> => {
     // Normalize both Windows and POSIX separators for path comparisons.
     const normalizePath = (value: string): string =>
@@ -311,6 +318,7 @@ export class GalleryPage {
 
     for (const segment of segments) {
       const response = await this.galleryState.getDirContents(currentPath);
+      if (restoreId !== this.selectedTreeRestoreId) return;
       if (!response.success) {
         this.checkChildDirectoriesInBackground(childrenToCheck);
         return;
@@ -345,6 +353,9 @@ export class GalleryPage {
 
       nextNode.isSelected = normalizePath(nextNode.id) === normalizedSelection;
       nextNode.isOnSelectedPath = true;
+      // Publish this level immediately so the path guide can be drawn while
+      // deeper directories are still being enumerated.
+      this.tree()?.updateNode(parent);
       parent = nextNode;
       currentPath = nextNode.id;
       if (nextNode.isSelected) {
