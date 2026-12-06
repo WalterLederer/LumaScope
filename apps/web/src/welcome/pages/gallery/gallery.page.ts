@@ -352,19 +352,15 @@ export class GalleryPage {
       return undefined;
     };
     const parentPaths = segments.map((_, index) =>
-      [selectedRoot.id, ...segments.slice(0, index).map((_, partIndex) =>
-        segments.slice(0, partIndex + 1).join('/')
-      )].join('/')
+      `${selectedRoot.id}/${segments.slice(0, index).join('/')}`
     );
     const levelResults = await Promise.all(parentPaths.map(async parentPath => {
       const existing = findNode([root], parentPath);
       if (existing?.children !== undefined) {
-        return { parentPath, existing, directories: null as string[] | null };
+        return { directories: null as string[] | null };
       }
       const response = await this.galleryState.getDirContents(parentPath);
       return {
-        parentPath,
-        existing,
         directories: response.success ? response.data.map(directory => directory.path) : null
       };
     }));
