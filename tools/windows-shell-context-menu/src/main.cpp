@@ -43,8 +43,8 @@ void Log(const char* message) {
 }
 void Reply(bool success, HRESULT error = S_OK) {
     char line[64]{};
-    if (success) std::snprintf(line, sizeof(line), "RESULT\\t0\\n");
-    else std::snprintf(line, sizeof(line), "RESULT\\t0x%08lX\\n", static_cast<unsigned long>(error));
+    if (success) std::snprintf(line, sizeof(line), "RESULT\t0\n");
+    else std::snprintf(line, sizeof(line), "RESULT\t0x%08lX\n", static_cast<unsigned long>(error));
     WritePipeLine(STD_OUTPUT_HANDLE, line);
 }
 
@@ -71,7 +71,7 @@ LRESULT CALLBACK HostWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
         }
     }
     if (message == kShowCommand) {
-        Log("[LumaScopeShellHost] SHOW dispatched to STA window procedure.\\n");
+        Log("[LumaScopeShellHost] SHOW dispatched to STA window procedure.\n");
         HRESULT requestError = E_INVALIDARG;
         auto* command = reinterpret_cast<std::wstring*>(lParam);
         if (command) {
@@ -103,7 +103,7 @@ LRESULT CALLBACK HostWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
                 }
                 if (valid && !path.empty()) {
                     PIDLIST_ABSOLUTE absoluteItem = nullptr;
-                    Log("[LumaScopeShellHost] Parsing shell item path.\\n");
+                    Log("[LumaScopeShellHost] Parsing shell item path.\n");
                     HRESULT hr = SHParseDisplayName(path.c_str(), nullptr, &absoluteItem, 0, nullptr);
                     requestError = hr;
                     IShellFolder* parentFolder = nullptr;
@@ -112,7 +112,7 @@ LRESULT CALLBACK HostWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
                         hr = SHBindToParent(absoluteItem, IID_PPV_ARGS(&parentFolder), &childItem);
                     }
                     if (SUCCEEDED(hr) && parentFolder && childItem) {
-                        Log("[LumaScopeShellHost] Bound to parent shell folder.\\n");
+                        Log("[LumaScopeShellHost] Bound to parent shell folder.\n");
                         auto retained = std::make_unique<RetainedContextMenu>();
                         hr = parentFolder->GetUIObjectOf(g_invocationOwner, 1, &childItem,
                             IID_IContextMenu, nullptr, reinterpret_cast<void**>(&retained->menu));
@@ -123,11 +123,11 @@ LRESULT CALLBACK HostWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
                         requestError = hr;
                         if (FAILED(hr)) {
                             char message[96]{};
-                            std::snprintf(message, sizeof(message), "[LumaScopeShellHost] GetUIObjectOf failed: 0x%08lX\\n", static_cast<unsigned long>(hr));
+                            std::snprintf(message, sizeof(message), "[LumaScopeShellHost] GetUIObjectOf failed: 0x%08lX\n", static_cast<unsigned long>(hr));
                             Log(message);
                         }
                         if (SUCCEEDED(hr) && retained->menu) {
-                            Log("[LumaScopeShellHost] IContextMenu acquired.\\n");
+                            Log("[LumaScopeShellHost] IContextMenu acquired.\n");
                             retained->menu->QueryInterface(IID_PPV_ARGS(&retained->menu2));
                             retained->menu->QueryInterface(IID_PPV_ARGS(&retained->menu3));
                             g_activeMenu2 = retained->menu2;
@@ -139,21 +139,21 @@ LRESULT CALLBACK HostWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
                                 constexpr UINT lastCommand = 0x7FFF;
                                 hr = retained->menu->QueryContextMenu(menu, 0, firstCommand, lastCommand, CMF_NORMAL);
                                 if (FAILED(hr)) {
-                                    fwprintf(stderr, L"[LumaScopeShellHost] QueryContextMenu failed: 0x%08lX\\n", static_cast<unsigned long>(hr));
+                                    fwprintf(stderr, L"[LumaScopeShellHost] QueryContextMenu failed: 0x%08lX\n", static_cast<unsigned long>(hr));
                                 }
                                 requestError = hr;
                                 if (SUCCEEDED(hr)) {
-                                    Log("[LumaScopeShellHost] QueryContextMenu succeeded; opening popup.\\n");
+                                    Log("[LumaScopeShellHost] QueryContextMenu succeeded; opening popup.\n");
                                     SetWindowPos(window, HWND_TOPMOST, x, y, 1, 1,
                                         SWP_NOACTIVATE | SWP_SHOWWINDOW);
                                     SetForegroundWindow(window);
-                                    fwprintf(stderr, L"[LumaScopeShellHost] Displaying context menu at %d,%d.\\n", x, y);
+                                    fwprintf(stderr, L"[LumaScopeShellHost] Displaying context menu at %d,%d.\n", x, y);
                                     const UINT selected = TrackPopupMenuEx(menu,
                                         TPM_RETURNCMD | TPM_RIGHTBUTTON | TPM_LEFTALIGN | TPM_TOPALIGN,
                                         x, y, window, nullptr);
-                                    fwprintf(stderr, L"[LumaScopeShellHost] TrackPopupMenuEx returned command=%u.\\n", selected);
+                                    fwprintf(stderr, L"[LumaScopeShellHost] TrackPopupMenuEx returned command=%u.\n", selected);
                                     if (selected >= firstCommand && selected <= lastCommand) {
-                                        Log("[LumaScopeShellHost] User selected a shell command; invoking it.\\n");
+                                        Log("[LumaScopeShellHost] User selected a shell command; invoking it.\n");
                                         retainForLifetime = true;
                                         const UINT offset = selected - firstCommand;
                                         CMINVOKECOMMANDINFOEX invoke{};
@@ -246,8 +246,8 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     g_invocationOwner = GetAncestor(owner, GA_ROOTOWNER);
     if (!g_invocationOwner) g_invocationOwner = owner;
 
-    WritePipeLine(STD_OUTPUT_HANDLE, "READY\\n");
-    Log("[LumaScopeShellHost] Persistent STA host ready; waiting for commands.\\n");
+    WritePipeLine(STD_OUTPUT_HANDLE, "READY\n");
+    Log("[LumaScopeShellHost] Persistent STA host ready; waiting for commands.\n");
     std::thread inputThread([] {
         // Use Win32 pipe I/O directly; this avoids CRT stream-orientation issues
         // in a GUI-subsystem process with redirected standard handles.
@@ -258,29 +258,29 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
         while (input && input != INVALID_HANDLE_VALUE && ReadFile(input, buffer, sizeof(buffer), &bytesRead, nullptr) && bytesRead > 0) {
             pending.append(buffer, bytesRead);
             size_t newline = std::string::npos;
-            while ((newline = pending.find('\\n')) != std::string::npos) {
+            while ((newline = pending.find('\n')) != std::string::npos) {
                 std::string line = pending.substr(0, newline);
                 pending.erase(0, newline + 1);
-                if (!line.empty() && line.back() == '\\r') line.pop_back();
+                if (!line.empty() && line.back() == '\r') line.pop_back();
                 if (line == "STOP") {
-                    Log("[LumaScopeShellHost] STOP received.\\n");
+                    Log("[LumaScopeShellHost] STOP received.\n");
                     PostMessageW(g_hostWindow, kStopCommand, 0, 0);
                     return;
                 }
-                if (line.rfind("SHOW\\t", 0) == 0) {
-                    Log("[LumaScopeShellHost] SHOW command received from parent pipe.\\n");
+                if (line.rfind("SHOW\t", 0) == 0) {
+                    Log("[LumaScopeShellHost] SHOW command received from parent pipe.\n");
                     auto* request = new (std::nothrow) std::wstring(line.begin() + 5, line.end());
                     if (!request || !PostMessageW(g_hostWindow, kShowCommand, 0, reinterpret_cast<LPARAM>(request))) {
                         delete request;
-                        Log("[LumaScopeShellHost] ERROR: Could not queue shell request.\\n");
+                        Log("[LumaScopeShellHost] ERROR: Could not queue shell request.\n");
                         Reply(false, HRESULT_FROM_WIN32(GetLastError()));
                     }
                 } else {
-                    Log("[LumaScopeShellHost] ERROR: Unknown command received.\\n");
+                    Log("[LumaScopeShellHost] ERROR: Unknown command received.\n");
                 }
             }
         }
-        Log("[LumaScopeShellHost] Input pipe closed; stopping host.\\n");
+        Log("[LumaScopeShellHost] Input pipe closed; stopping host.\n");
         PostMessageW(g_hostWindow, kStopCommand, 0, 0);
     });
 
