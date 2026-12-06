@@ -321,7 +321,7 @@ export class GalleryPage {
     const config = await firstValueFrom(this.configuration.config().pipe(take(1)));
     if (restoreId !== this.selectedTreeRestoreId) return;
     const normalizePath = (value: string): string =>
-      value.replace(/[\\/]+/g, '/').replace(/\\/+$/, '').toLocaleLowerCase();
+      value.replace(/[\\/]+/g, '/').replace(/\/+$/, '').toLocaleLowerCase();
     const matchingFavorite = config.gallery.locations
       .filter(path => {
         const favorite = normalizePath(path);
