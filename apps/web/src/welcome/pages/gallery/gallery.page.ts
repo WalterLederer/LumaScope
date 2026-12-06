@@ -625,43 +625,17 @@ export class GalleryPage {
     const enabled = (event.target as HTMLInputElement).checked;
     this.showLastUsedPath.set(enabled);
 
-    // Update the existing tree in place: do not emit a new gallery root, which
-    // would recreate favorite rows and collapse folders.
+    // Rebuild both guides from the same live tree snapshot. The normal guide
+    // always follows the current folder; the checkbox only adds/removes the
+    // independent Last used guide.
     const tree = this.tree();
-    if (!tree) return;
-    const restoreId = ++this.selectedTreeRestoreId;
-    tree.clearSelectedPathGuide();
-    const root = tree.getTreeSnapshot();
+    const root = tree?.getTreeSnapshot();
     if (!root) return;
-
     const selectedLocation = await firstValueFrom(this.selectedLocation$.pipe(take(1)));
-    const config = await firstValueFrom(this.configuration.config().pipe(take(1)));
-    if (restoreId !== this.selectedTreeRestoreId) return;
-    const normalizePath = (value: string): string =>
-      value.replace(/[\\/]+/g, '/').replace(/\/+$/, '').toLocaleLowerCase();
-    const matchingFavorite = selectedLocation
-      ? config.gallery.locations
-        .filter(path => {
-          const favorite = normalizePath(path);
-          const selected = normalizePath(selectedLocation);
-          return selected === favorite || selected.startsWith(favorite + '/');
-        })
-        .sort((a, b) => normalizePath(b).length - normalizePath(a).length)[0]
-      : undefined;
-    const lastUsedPath = matchingFavorite
-      ? config.gallery.lastUsedFoldersByFavorite?.[matchingFavorite]
-      : undefined;
-    const validLastUsedPath = lastUsedPath && matchingFavorite
-      && normalizePath(lastUsedPath).startsWith(normalizePath(matchingFavorite) + '/')
-      ? lastUsedPath
-      : undefined;
-    this.hasLastUsedPath.set(validLastUsedPath !== undefined);
+    if (!selectedLocation) return;
 
-    const pathToRestore = enabled && validLastUsedPath ? validLastUsedPath : selectedLocation;
-    if (pathToRestore) {
-      const currentRoot = tree.getTreeSnapshot();
-      if (currentRoot) void this.restoreSelectedTreePath(currentRoot, pathToRestore, restoreId);
-    }
+    const restoreId = ++this.selectedTreeRestoreId;
+    await this.restoreTreePathForLocation(root, selectedLocation, restoreId, true);
   };
 
   protected readonly onAddLocation = async () => {
