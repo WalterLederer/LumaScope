@@ -1139,18 +1139,12 @@ html[data-disclosure-style='bracket'] ui-tree-node .expand-indicator.expanded::b
 html[data-disclosure-style='none'] ui-tree-node .expand-indicator { flex-basis: 0; width: 0; }
 html[data-disclosure-style='none'] ui-tree-node .expand-indicator::before { content: none; }
 
-/* Folder status colours are shared by the folder glyph and disclosure arrow. */
-ui-tree-node .prefix.folder-unverified { color: #999 !important; }
-ui-tree-node .prefix.folder-normal { color: #e0b52f !important; }
-ui-tree-node .prefix.folder-cache-only { color: #3697e8 !important; }
-ui-tree-node .prefix.folder-empty { color: #d9534f !important; }
-/* The folder glyphs are multicolour inline SVGs, so host colour alone does
-   not tint them. Apply the status tint to the complete rendered icon. */
-ui-tree-node ui-icon.prefix.folder-unverified { filter: grayscale(1) opacity(.72); }
-ui-tree-node ui-icon.prefix.folder-normal { filter: sepia(1) saturate(2.2) hue-rotate(2deg); }
-/* Cache-only folders use the same blue status as their disclosure arrow. */
-ui-tree-node ui-icon.prefix.folder-cache-only { filter: hue-rotate(165deg) saturate(1.35); }
-ui-tree-node ui-icon.prefix.folder-empty { filter: sepia(1) saturate(5) hue-rotate(315deg); }
+/* Folder status colours are configurable per gallery tree and shared by
+   the folder glyph and disclosure arrow. */
+ui-tree-node .prefix.folder-unverified { color: var(--folder-status-unverified, #999999) !important; }
+ui-tree-node .prefix.folder-normal { color: var(--folder-status-normal, #e0b52f) !important; }
+ui-tree-node .prefix.folder-cache-only { color: var(--folder-status-cache-only, #3697e8) !important; }
+ui-tree-node .prefix.folder-empty { color: var(--folder-status-empty, #d9534f) !important; }
 
 ui-tree-node ui-icon.prefix.folder-unverified svg stop { stop-color: #999 !important; }
 ui-tree-node ui-icon.prefix.folder-normal svg stop { stop-color: #e0b52f !important; }
