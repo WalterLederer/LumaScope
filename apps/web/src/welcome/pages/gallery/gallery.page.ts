@@ -375,7 +375,10 @@ export class GalleryPage {
       .sort((a, b) => normalizePath(b.id).length - normalizePath(a.id).length);
 
     const selectedRoot = matchingRoots[0];
-    if (!selectedRoot) return;
+    if (!selectedRoot) {
+      this.tree()?.updateNode(root);
+      return;
+    }
 
     const selectedRootIsTarget = normalizePath(selectedRoot.id) === normalizedSelection;
     selectedRoot.isSelected = selectedRootIsTarget;
