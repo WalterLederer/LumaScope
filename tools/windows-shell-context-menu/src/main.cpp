@@ -74,7 +74,7 @@ void PumpForegroundOwnedDialogMessages(HWND owner) {
     fwprintf(stderr, L"[LumaScope] Pumping owned property dialog: HWND=%p, ownerHWND=%p\\n",
         static_cast<void*>(dialog), static_cast<void*>(owner));
     while (IsWindow(dialog)) {
-        const DWORD wait = MsgWaitForMultipleObjects(0, nullptr, FALSE, INFINITE, QS_ALLINPUT);
+        const DWORD wait = MsgWaitForMultipleObjects(0, nullptr, FALSE, 100, QS_ALLINPUT);
         if (wait == WAIT_OBJECT_0) {
             MSG message{};
             while (PeekMessageW(&message, nullptr, 0, 0, PM_REMOVE)) {
@@ -184,7 +184,7 @@ int Run(const std::wstring& filePath, int x, int y, HWND invocationOwner) {
             wchar_t canonicalVerb[256]{};
             const HRESULT verbResult = contextMenu->GetCommandString(commandOffset, GCS_VERBW,
                 nullptr, reinterpret_cast<LPSTR>(canonicalVerb),
-                static_cast<UINT>(std::size(canonicalVerb)));
+                256);
             fwprintf(stderr,
                 L"[LumaScope] Selected shell verb: %ls (GetCommandString HRESULT=0x%08lX)\\n",
                 SUCCEEDED(verbResult) ? canonicalVerb : L"<unavailable>",
