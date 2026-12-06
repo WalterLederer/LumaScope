@@ -7,6 +7,7 @@
 #include <objbase.h>
 #include <string>
 #include <cstdio>
+#include <cstdint>
 
 namespace {
 IContextMenu2* g_contextMenu2 = nullptr;
@@ -58,7 +59,7 @@ bool ParseInteger(const wchar_t* value, int& result) {
     return true;
 }
 
-int Run(const std::wstring& filePath, int x, int y) {
+int Run(const std::wstring& filePath, int x, int y, HWND invocationOwner) {
     const HRESULT initialized = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
     if (FAILED(initialized)) return 10;
 
@@ -98,7 +99,7 @@ int Run(const std::wstring& filePath, int x, int y) {
     }
 
     IContextMenu* contextMenu = nullptr;
-    result = parentFolder->GetUIObjectOf(owner, 1, &childItem, IID_IContextMenu, nullptr,
+    result = parentFolder->GetUIObjectOf(invocationOwner, 1, &childItem, IID_IContextMenu, nullptr,
         reinterpret_cast<void**>(&contextMenu));
     parentFolder->Release();
     CoTaskMemFree(absoluteItem);
@@ -143,7 +144,7 @@ int Run(const std::wstring& filePath, int x, int y) {
             CMINVOKECOMMANDINFOEX invoke{};
             invoke.cbSize = sizeof(invoke);
             invoke.fMask = CMIC_MASK_UNICODE;
-            invoke.hwnd = owner;
+            invoke.hwnd = invocationOwner;
             invoke.lpVerb = MAKEINTRESOURCEA(commandOffset);
             invoke.lpVerbW = MAKEINTRESOURCEW(commandOffset);
             invoke.nShow = SW_SHOWNORMAL;
@@ -159,7 +160,7 @@ int Run(const std::wstring& filePath, int x, int y) {
                     commandOffset);
                 CMINVOKECOMMANDINFO retry{};
                 retry.cbSize = sizeof(retry);
-                retry.hwnd = owner;
+                retry.hwnd = invocationOwner;
                 retry.lpVerb = MAKEINTRESOURCEA(commandOffset);
                 retry.nShow = SW_SHOWNORMAL;
                 invokeResult = contextMenu->InvokeCommand(&retry);
@@ -203,16 +204,19 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
     int argumentCount = 0;
     LPWSTR* arguments = CommandLineToArgvW(GetCommandLineW(), &argumentCount);
     if (!arguments) return 2;
-    if (argumentCount != 4) {
+    if (argumentCount != 5) {
         LocalFree(arguments);
         return 3;
     }
 
     int x = 0;
     int y = 0;
-    const bool valid = ParseInteger(arguments[2], x) && ParseInteger(arguments[3], y);
+    const bool validPosition = ParseInteger(arguments[2], x) && ParseInteger(arguments[3], y);
+    wchar_t* ownerEnd = nullptr;
+    const unsigned long long ownerValue = wcstoull(arguments[4], &ownerEnd, 10);
+    const bool validOwner = ownerEnd && *ownerEnd == L'\\0' && ownerValue != 0;
     const std::wstring path = arguments[1];
     LocalFree(arguments);
-    if (!valid || path.empty()) return 4;
-    return Run(path, x, y);
+    if (!validPosition || !validOwner || path.empty()) return 4;
+    return Run(path, x, y, reinterpret_cast<HWND>(static_cast<std::uintptr_t>(ownerValue)));
 }
