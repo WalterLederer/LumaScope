@@ -1113,6 +1113,15 @@ details,
 ui-tree-node .expand-indicator { font-size: 0 !important; line-height: 1 !important; transform: none !important; }
 ui-tree-node .expand-indicator::before { content: ''; display: block; width: 0; height: 0; border-top: 5px solid transparent; border-bottom: 5px solid transparent; border-left: 6px solid rgb(190 105 105 / 78%); transform-origin: 2px 5px; }
 ui-tree-node .expand-indicator.expanded::before { border-left-color: rgb(105 170 125 / 78%); transform: rotate(90deg); }
+ui-tree-node .expand-indicator.unverified::before {
+  border-left-color: #e0a13a !important;
+  color: #e0a13a !important;
+}
+ui-tree-node .expand-indicator.expanded.unverified::before {
+  border-left-color: #e0a13a !important;
+  color: #e0a13a !important;
+}
+
 html[data-disclosure-style='plain-triangle'] ui-tree-node .expand-indicator::before,
 html[data-disclosure-style='plain-triangle'] ui-tree-node .expand-indicator.expanded::before { border-left-color: currentColor; }
 html[data-disclosure-style='chevron'] ui-tree-node .expand-indicator::before { content: '›'; width: 12px; height: 14px; border: 0; font: 600 21px/14px Arial,sans-serif; color: currentColor; transform: none; }
