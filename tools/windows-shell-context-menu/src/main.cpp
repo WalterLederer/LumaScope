@@ -54,6 +54,11 @@ void Reply(bool success, HRESULT error = S_OK) {
 
 
 constexpr UINT kEditContextMenuCommand = 0x8000;
+HWND g_hostWindow = nullptr;
+HWND g_invocationOwner = nullptr;
+IContextMenu2* g_activeMenu2 = nullptr;
+IContextMenu3* g_activeMenu3 = nullptr;
+
 struct MenuEntry {
     std::wstring key;
     std::wstring label;
@@ -222,11 +227,6 @@ void EditMenuFilter(const std::vector<MenuEntry>& entries, std::set<std::wstring
     configured = true;
 }
 
-
-HWND g_hostWindow = nullptr;
-HWND g_invocationOwner = nullptr;
-IContextMenu2* g_activeMenu2 = nullptr;
-IContextMenu3* g_activeMenu3 = nullptr;
 
 LRESULT CALLBACK HostWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM lParam) {
     if (message == WM_MEASUREITEM) {
