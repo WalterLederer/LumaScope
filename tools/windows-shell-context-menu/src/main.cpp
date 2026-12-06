@@ -116,7 +116,7 @@ void ApplyMenuFilter(HMENU menu, const std::wstring& parent, const std::set<std:
         if (info.hSubMenu) {
             ApplyMenuFilter(info.hSubMenu, key, allowed);
             if (GetMenuItemCount(info.hSubMenu) == 0) DeleteMenu(menu, static_cast<UINT>(position), MF_BYPOSITION);
-        } else if (info.wID >= 1 && info.wID <= 0x7FFF && !allowed.contains(key)) {
+        } else if (info.wID >= 1 && info.wID <= 0x7FFF && allowed.find(key) == allowed.end()) {
             DeleteMenu(menu, static_cast<UINT>(position), MF_BYPOSITION);
         }
     }
@@ -127,9 +127,9 @@ std::wstring MenuFilterPath() {
     if (FAILED(SHGetKnownFolderPath(FOLDERID_RoamingAppData, KF_FLAG_CREATE, nullptr, &appData)) || !appData) return {};
     std::wstring folder = appData;
     CoTaskMemFree(appData);
-    folder += L"\LumaScope";
+    folder += L"\\LumaScope";
     CreateDirectoryW(folder.c_str(), nullptr);
-    return folder + L"\windows-context-menu-filter.txt";
+    return folder + L"\\windows-context-menu-filter.txt";
 }
 
 std::wstring EncodeMenuKey(const std::wstring& value) {
@@ -195,7 +195,7 @@ void EditMenuFilter(const std::vector<MenuEntry>& entries, std::set<std::wstring
         for (size_t i = 0; i < count; ++i) {
             std::wstring label(entries[i].depth * 2, L' ');
             label += entries[i].label;
-            AppendMenuW(editor, MF_STRING | (selected.contains(entries[i].key) ? MF_CHECKED : MF_UNCHECKED),
+            AppendMenuW(editor, MF_STRING | (selected.find(entries[i].key) != selected.end() ? MF_CHECKED : MF_UNCHECKED),
                 firstItem + static_cast<UINT>(i), label.c_str());
         }
         AppendMenuW(editor, MF_SEPARATOR, 0, nullptr);
