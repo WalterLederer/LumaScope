@@ -18,6 +18,8 @@
   height: calc(var(--dim-medium) * 4);
   left: var(--path-line-left);
   border-left: 2px dotted var(--selected-path-color, #999);
+  /* Keep every path color readable on both light and dark tree backgrounds. */
+  filter: drop-shadow(0 0 1px #171717) drop-shadow(0 0 1px #171717);
   pointer-events: none;
 }
 
@@ -33,6 +35,7 @@
   left: var(--path-line-left);
   width: calc(var(--dim-medium) * 3);
   border-top: 2px dotted var(--selected-path-color, #999);
+  filter: drop-shadow(0 0 1px #171717) drop-shadow(0 0 1px #171717);
   pointer-events: none;
 }
 
