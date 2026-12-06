@@ -476,19 +476,29 @@ export class GalleryPage {
     const pending = children.filter(child => child.lastUsedShortcut !== true && child.hasChildrenChecked !== true);
     if (pending.length === 0) return;
 
-    // One worker handles the whole sibling batch. Windows can restrict the
-    // native search to directories and stop at the first valid subdirectory.
-    void this.galleryState.hasDirEntries(pending.map(child => child.id)).then(result => {
-      if (!result.success) return;
-      result.data.forEach((hasChildren, index) => {
-        if (hasChildren === null) return;
-        const child = pending[index];
-        child.expandabilityStatus = hasChildren;
-        child.hasChildren = hasChildren === 'normal' || hasChildren === 'cacheOnly';
-        child.hasChildrenChecked = true;
-        this.tree()?.updateNodeExpandability(child.id, hasChildren);
-      });
-    }).catch(() => undefined);
+    // Resolve small batches independently so completed folders receive their
+    // final icon and disclosure state without waiting for every sibling.
+    const batchSize = 8;
+    const checkBatch = async (): Promise<void> => {
+      for (let offset = 0; offset < pending.length; offset += batchSize) {
+        const batch = pending.slice(offset, offset + batchSize);
+        try {
+          const result = await this.galleryState.hasDirEntries(batch.map(child => child.id));
+          if (!result.success) continue;
+          result.data.forEach((hasChildren, index) => {
+            if (hasChildren === null) return;
+            const child = batch[index];
+            child.expandabilityStatus = hasChildren;
+            child.hasChildren = hasChildren === 'normal' || hasChildren === 'cacheOnly';
+            child.hasChildrenChecked = true;
+            this.tree()?.updateNodeExpandability(child.id, hasChildren);
+          });
+        } catch {
+          // Keep unresolved folders expandable; a later visit can retry them.
+        }
+      }
+    };
+    void checkBatch();
   };
 
   protected readonly refreshSelectedFolder = (path: string): void => {
