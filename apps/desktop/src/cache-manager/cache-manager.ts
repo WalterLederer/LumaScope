@@ -2462,6 +2462,9 @@ export class CacheManager {
     const root = resolve(directory);
     const databaseKey = this.databaseKeyForPath(root);
     const db = this.databaseForPath(root);
+    const folder = this.toRelativeFolderPath(root, databaseKey);
+    if (folder === null) throw new Error(`Directory is outside its photo database drive: ${root}`);
+    const folderPrefix = folder ? folder.replace(/[\\/]+$/, '') + String.fromCharCode(92) : '';
     const existingPaths = new Set<string>();
     for (const sourceName of sourceNames) {
       const absolute = resolve(sourceName);
@@ -2472,16 +2475,23 @@ export class CacheManager {
       existingPaths.add(absolute.toLowerCase());
     }
 
+    // Restrict reconciliation in SQLite before materializing rows. Reading every
+    // photo record on the drive made a single-folder refresh scale with the entire
+    // photo database and caused large synchronous path-normalization workloads.
     const rows = db.prepare(`SELECT photos.id, photos.file_name, paths.relative_folder_path
-      FROM photos JOIN paths ON paths.id = photos.path_id`)
-      .all() as Array<{ id: number; file_name: string; relative_folder_path: string }>;
-    const staleIds = rows.filter(row => {
-      const folder = resolve(this.resolveStoredFolderPath(row.relative_folder_path, databaseKey));
-      const relativeFolder = relative(root, folder);
-      const inScope = relativeFolder === ''
-        || (recursive && relativeFolder !== '..' && !relativeFolder.startsWith('..' + sep) && !isAbsolute(relativeFolder));
-      return inScope && !existingPaths.has(resolve(folder, row.file_name).toLowerCase());
-    }).map(row => row.id);
+      FROM photos JOIN paths ON paths.id = photos.path_id
+      WHERE paths.relative_folder_path = :folder COLLATE NOCASE
+        OR (:recursive = 1
+          AND paths.relative_folder_path >= :folderPrefix COLLATE NOCASE
+          AND paths.relative_folder_path < (:folderPrefix || char(1114111)) COLLATE NOCASE)`)
+      .all({ folder, recursive: recursive ? 1 : 0, folderPrefix }) as Array<{
+        id: number; file_name: string; relative_folder_path: string
+      }>;
+    const staleIds: number[] = [];
+    for (const row of rows) {
+      const absolute = join(this.resolveStoredFolderPath(row.relative_folder_path, databaseKey), row.file_name);
+      if (!existingPaths.has(absolute.toLowerCase())) staleIds.push(row.id);
+    }
 
     if (!staleIds.length) return 0;
     const deletePhoto = db.prepare('DELETE FROM photos WHERE id = :id');
