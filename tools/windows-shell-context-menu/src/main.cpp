@@ -82,27 +82,13 @@ void PumpMessagesForShellDialog(HWND owner, const std::vector<HWND>& previousWin
     const ULONGLONG started = GetTickCount64();
     bool dialogSeen = false;
     MSG message{};
+
     while (true) {
         OwnedWindowSearch search{ owner, &previousWindows, false };
         EnumWindows(FindNewOwnedWindow, reinterpret_cast<LPARAM>(&search));
-        if (search.found) dialogSeen = true;
+        dialogSeen = dialogSeen || search.found;
+
         if (dialogSeen) {
-            bool stillOpen = false;
-            EnumWindows([](HWND window, LPARAM parameter) -> BOOL {
-                auto* ownerHandle = reinterpret_cast<HWND*>(parameter);
-                if (!IsWindowVisible(window) || window == *ownerHandle) return TRUE;
-                HWND currentOwner = GetWindow(window, GW_OWNER);
-                for (int depth = 0; currentOwner && depth < 8; ++depth) {
-                    if (currentOwner == *ownerHandle) {
-                        *reinterpret_cast<bool*>(ownerHandle + 1) = true;
-                        return FALSE;
-                    }
-                    currentOwner = GetWindow(currentOwner, GW_OWNER);
-                }
-                return TRUE;
-            }, reinterpret_cast<LPARAM>(&owner));
-            // Use a dedicated query below; the dialog may have been destroyed
-            // between enumeration and message dispatch.
             struct OpenContext { HWND owner; bool open; } context{ owner, false };
             EnumWindows([](HWND window, LPARAM parameter) -> BOOL {
                 auto* context = reinterpret_cast<OpenContext*>(parameter);
@@ -117,11 +103,11 @@ void PumpMessagesForShellDialog(HWND owner, const std::vector<HWND>& previousWin
                 }
                 return TRUE;
             }, reinterpret_cast<LPARAM>(&context));
-            stillOpen = context.open;
-            if (!stillOpen) break;
+            if (!context.open) break;
         } else if (GetTickCount64() - started >= appearanceTimeoutMs) {
             break;
         }
+
         const DWORD wait = MsgWaitForMultipleObjectsEx(0, nullptr, 100, QS_ALLINPUT, MWMO_INPUTAVAILABLE);
         if (wait == WAIT_OBJECT_0) {
             while (PeekMessageW(&message, nullptr, 0, 0, PM_REMOVE)) {
@@ -131,6 +117,7 @@ void PumpMessagesForShellDialog(HWND owner, const std::vector<HWND>& previousWin
             }
         }
     }
+}
 }
 
 bool ParseInteger(const wchar_t* value, int& result) {
