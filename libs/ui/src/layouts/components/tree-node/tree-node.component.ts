@@ -66,6 +66,11 @@ export class TreeNodeComponent<T> {
     return this.node().isSelected === true;
   });
 
+  protected readonly expandabilityStatus = computed(() => {
+    this.revision();
+    return this.node().expandabilityStatus ?? 'unverified';
+  });
+
   protected readonly isRootNode = (): boolean => String(this.node().id) === ''; 
 
   protected readonly onClick = () => this.pressed.emit(this.node());
