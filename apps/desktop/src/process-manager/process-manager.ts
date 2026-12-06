@@ -17,7 +17,7 @@ import { migrateOfflineFileSettings, readAppSettings, updateAppSettingsSection }
 const execFileAsync = promisify(execFile);
 
 type WindowsShellFilterType = 'files' | 'folders';
-interface WindowsShellFilterEntry { key: string; label: string; application: string; selected: boolean; }
+interface WindowsShellFilterEntry { key: string; label: string; application: string; selected: boolean; color?: string; }
 interface WindowsShellFilterState { configured: boolean; entries: WindowsShellFilterEntry[]; }
 
 export class ProcessManager {
@@ -485,14 +485,15 @@ export class ProcessManager {
     return encoded;
   }
 
-  private async getWindowsShellFilter(type: WindowsShellFilterType): Promise<{ configured: boolean; selectedKeys: string[] }> {
+  private async getWindowsShellFilter(type: WindowsShellFilterType): Promise<{ configured: boolean; selectedKeys: string[]; colors: Record<string, string> }> {
     const settings = readAppSettings();
     const contextMenu = settings['windowsContextMenu'] as Record<string, unknown> | undefined;
     const stored = contextMenu?.[type] as WindowsShellFilterState | undefined;
     if (stored && typeof stored.configured === 'boolean' && Array.isArray(stored.entries)) {
       return {
         configured: stored.configured,
-        selectedKeys: stored.entries.filter(entry => entry?.selected === true && typeof entry.key === 'string').map(entry => entry.key)
+        selectedKeys: stored.entries.filter(entry => entry?.selected === true && typeof entry.key === 'string').map(entry => entry.key),
+        colors: Object.fromEntries(stored.entries.filter(entry => typeof entry?.color === 'string' && /^#[0-9a-f]{6}$/i.test(entry.color)).map(entry => [entry.key, entry.color!.slice(1)]))
       };
     }
     const legacyPath = join(app.getPath('appData'), 'LumaScope',
@@ -500,10 +501,10 @@ export class ProcessManager {
     try {
       const content = await fs.readFile(legacyPath, 'utf8');
       const selectedKeys = content.split(/\r?\n/).map(line => this.decodeWindowsShellHex(line.trim())).filter(Boolean);
-      return { configured: true, selectedKeys };
+      return { configured: true, selectedKeys, colors: {} };
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code !== 'ENOENT') console.warn('[WindowsShellContextMenu] Could not read legacy filter:', error);
-      return { configured: false, selectedKeys: [] };
+      return { configured: false, selectedKeys: [], colors: {} };
     }
   }
 
@@ -549,7 +550,8 @@ export class ProcessManager {
               key: this.decodeWindowsShellHex(fields[3]),
               label: this.decodeWindowsShellHex(fields[4]),
               application: this.decodeWindowsShellHex(fields[5]),
-              selected: fields[6] === '1'
+              selected: fields[6] === '1',
+              ...(fields[7] && /^([0-9a-f]{6})$/i.test(fields[7]) ? { color: '#' + fields[7] } : {})
             });
             this.windowsShellFilterUpdates.set(type, state);
           }
@@ -676,6 +678,7 @@ export class ProcessManager {
       const filter = await this.getWindowsShellFilter(filterType);
       this.windowsShellFilterUpdates.delete(filterType);
       const selectedKeysHex = filter.selectedKeys.map(key => this.encodeWindowsShellHex(key)).join(',');
+      const colorsHex = Object.entries(filter.colors).map(([key, color]) => this.encodeWindowsShellHex(key) + ':' + color).join(',');
       return new Promise<void>((resolve, reject) => {
         // Keep the watchdog only until the native popup is ready. User selection
         // may legitimately take longer than 30 seconds.
@@ -711,7 +714,7 @@ export class ProcessManager {
         };
         try {
           console.info('[WindowsShellContextMenu] Sending context-menu request for: ' + filePath);
-          this.writeWindowsShellCommand('SHOW\t' + point.x + '\t' + point.y + '\t' + pathHex + '\t' + (filter.configured ? '1' : '0') + '\t' + selectedKeysHex);
+          this.writeWindowsShellCommand('SHOW\t' + point.x + '\t' + point.y + '\t' + pathHex + '\t' + (filter.configured ? '1' : '0') + '\t' + selectedKeysHex + '\t' + colorsHex);
         } catch (error) {
           clearTimeout(timeout);
           this.windowsShellInteractive = null;
