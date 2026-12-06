@@ -32,15 +32,35 @@ export class TreeComponent<T> implements AfterViewInit, OnDestroy {
   readonly contextMenuRequested = output<{ node: TreeNode<T>; event: MouseEvent }>();
   protected readonly treeRoot = signal<TreeNode<T> | null>(null);
   protected readonly treeRevision = signal(0);
+  private readonly nodeRevisions = signal(new Map<T, number>());
+  protected readonly nodeRevision = (id: T): number => this.nodeRevisions().get(id) ?? 0;
   protected readonly isNodeOnSelectedPath = (node: TreeNode<T>): boolean => {
-    this.treeRevision();
+    this.nodeRevision(node.id);
     return node.isOnSelectedPath === true;
   };
   protected readonly hasOpenChildren = (node: TreeNode<T>): boolean => {
-    this.treeRevision();
+    this.nodeRevision(node.id);
     return node.children !== undefined && node.children.length > 0 && node.isOpen === true;
   };
-  private readonly notifyTreeChanged = (): void => this.treeRevision.update(value => value + 1);
+  private readonly notifyTreeChanged = (changedIds?: Iterable<T>): void => {
+    this.treeRevision.update(value => value + 1);
+    const root = this.treeRoot();
+    if (root === null) return;
+    const ids = changedIds === undefined ? [] : Array.from(changedIds);
+    if (changedIds === undefined) {
+      const collect = (nodes: TreeNode<T>[]): void => {
+        for (const node of nodes) {
+          ids.push(node.id);
+          if (node.children?.length) collect(node.children);
+        }
+      };
+      collect([root]);
+    }
+    if (ids.length === 0) return;
+    const next = new Map(this.nodeRevisions());
+    for (const id of ids) next.set(id, (next.get(id) ?? 0) + 1);
+    this.nodeRevisions.set(next);
+  };
   protected readonly folderStatusIconFilter = (status: 'unverified' | 'normal' | 'cacheOnly' | 'empty'): string => {
     const color = this.folderStatusColors()[status].toLocaleLowerCase();
     if (status === 'unverified') return 'grayscale(1) opacity(.72)';
@@ -217,14 +237,18 @@ export class TreeComponent<T> implements AfterViewInit, OnDestroy {
   readonly clearSelectedPathGuide = (): void => {
     const root = this.treeRoot();
     if (root === null) return;
+    const changed: T[] = [];
     const clear = (nodes: TreeNode<T>[]): void => {
       for (const node of nodes) {
-        node.isOnSelectedPath = false;
+        if (node.isOnSelectedPath === true) {
+          node.isOnSelectedPath = false;
+          changed.push(node.id);
+        }
         if (node.children?.length) clear(node.children);
       }
     };
     clear([root]);
-    this.notifyTreeChanged();
+    if (changed.length > 0) this.notifyTreeChanged(changed);
   };
 
   /** Apply a complete probe batch directly to the affected node objects. */
@@ -239,14 +263,18 @@ export class TreeComponent<T> implements AfterViewInit, OnDestroy {
     }
 
     const remaining = new Map<T, 'normal' | 'cacheOnly' | 'empty'>();
+    const changed: T[] = [];
     for (const update of updates) remaining.set(update.id, update.status);
     const apply = (nodes: TreeNode<T>[]): void => {
       for (const node of nodes) {
         const status = remaining.get(node.id);
         if (status !== undefined) {
-          node.expandabilityStatus = status;
-          node.hasChildren = status !== 'empty';
-          node.hasChildrenChecked = true;
+          if (node.expandabilityStatus !== status || node.hasChildren !== (status !== 'empty') || node.hasChildrenChecked !== true) {
+            node.expandabilityStatus = status;
+            node.hasChildren = status !== 'empty';
+            node.hasChildrenChecked = true;
+            changed.push(node.id);
+          }
           remaining.delete(node.id);
         }
         if (node.children?.length) apply(node.children);
@@ -259,7 +287,7 @@ export class TreeComponent<T> implements AfterViewInit, OnDestroy {
       if (status !== undefined) this.pendingExpandability.set(update.id, status);
       else this.pendingExpandability.delete(update.id);
     }
-    this.notifyTreeChanged();
+    if (changed.length > 0) this.notifyTreeChanged(changed);
   };
 
   /** Update one node without replacing its loaded children. */
@@ -283,7 +311,7 @@ export class TreeComponent<T> implements AfterViewInit, OnDestroy {
     target.hasChildren = node.hasChildren;
     target.hasChildrenChecked = node.hasChildrenChecked;
     target.expandabilityStatus = node.expandabilityStatus;
-    this.notifyTreeChanged();
+    this.notifyTreeChanged([target.id]);
   };
 
   /** Replace the loaded children of one node while preserving their current UI state. */
@@ -297,7 +325,8 @@ export class TreeComponent<T> implements AfterViewInit, OnDestroy {
       const previous = previousById.get(child.id);
       return previous === undefined ? child : this.mergeTreeState(child, previous);
     });
-    this.notifyTreeChanged();
+    this.notifyTreeChanged([target.id]);
+
   };
 
   /** Insert or replace the synthetic Last used row without reloading real directory children. */
@@ -309,7 +338,7 @@ export class TreeComponent<T> implements AfterViewInit, OnDestroy {
     const index = parent.children.findIndex(item => item.lastUsedShortcut === true);
     if (index >= 0) parent.children[index] = this.mergeTreeState(child, parent.children[index]);
     else parent.children.unshift(child);
-    this.notifyTreeChanged();
+    this.notifyTreeChanged([parent.id]);
   };
 
   protected readonly nodeSelected = (node: TreeNode<T>) => {
@@ -318,19 +347,20 @@ export class TreeComponent<T> implements AfterViewInit, OnDestroy {
     const target = this.findTreeNode([root], node.id);
     if (target === null) return;
     const wasSelected = target.isSelected === true;
-    this.resetNodeSelection([root]);
+    const changed = this.resetNodeSelection([root]);
     // Rebuild the complete guide from the current tree. Keeping the old
     // isOnSelectedPath flags would leave stale SVG segments after navigation.
     const isRootNode = String(target.id) === '';
     if (!isRootNode) {
-      this.markSelectedPath([root], target.id);
+      this.markSelectedPath([root], target.id, changed);
       // Clicking an already-selected row only expands/collapses it. Emitting
       // selection again would redundantly navigate and refresh the gallery.
       target.isSelected = target.lastUsedShortcut !== true;
+      changed.add(target.id);
       if (!wasSelected) this.selected.emit(target);
     }
     this.toggleNode(target, root);
-    this.notifyTreeChanged();
+    this.notifyTreeChanged(changed);
   };
 
   protected readonly nodeContextMenu = (request: { node: TreeNode<T>; event: MouseEvent }): void => {
@@ -338,9 +368,10 @@ export class TreeComponent<T> implements AfterViewInit, OnDestroy {
     if (root === null) return;
     const target = this.findTreeNode([root], request.node.id);
     if (target === null || String(target.id) === '') return;
-    this.resetNodeSelection([root]);
+    const changed = this.resetNodeSelection([root]);
     target.isSelected = true;
-    this.notifyTreeChanged();
+    changed.add(target.id);
+    this.notifyTreeChanged(changed);
     // Context-menu selection must not trigger the normal folder-navigation
     // output; it only updates the visual selection before opening the menu.
     this.contextMenuRequested.emit({ node: target, event: request.event });
@@ -357,27 +388,33 @@ export class TreeComponent<T> implements AfterViewInit, OnDestroy {
     return null;
   };
 
-  private readonly resetNodeSelection = (nodes: TreeNode<T>[]) => {
+  private readonly resetNodeSelection = (nodes: TreeNode<T>[], changed = new Set<T>()): Set<T> => {
     for (const node of nodes) {
-      node.isSelected = false;
-      node.isOnSelectedPath = false;
-      if (node.children !== undefined && node.children.length > 0) this.resetNodeSelection(node.children);
+      if (node.isSelected === true || node.isOnSelectedPath === true) {
+        node.isSelected = false;
+        node.isOnSelectedPath = false;
+        changed.add(node.id);
+      }
+      if (node.children !== undefined && node.children.length > 0) this.resetNodeSelection(node.children, changed);
     }
+    return changed;
   };
 
   /** Mark only the ancestors of the newly selected node as its path. */
-  private readonly markSelectedPath = (nodes: TreeNode<T>[], selectedId: T): boolean => {
+  private readonly markSelectedPath = (nodes: TreeNode<T>[], selectedId: T, changed: Set<T>): boolean => {
     for (const node of nodes) {
       if (node.id === selectedId) {
         node.isSelected = true;
+        changed.add(node.id);
         return true;
       }
       const hasSelectedDescendant = node.children !== undefined
-        && this.markSelectedPath(node.children, selectedId);
+        && this.markSelectedPath(node.children, selectedId, changed);
       if (hasSelectedDescendant) {
         // The synthetic My PC root is only a container; the visible guide
         // starts at the favourite root below it.
         node.isOnSelectedPath = String(node.id) !== '';
+        changed.add(node.id);
         return true;
       }
     }
