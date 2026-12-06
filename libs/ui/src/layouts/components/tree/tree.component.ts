@@ -205,32 +205,24 @@ export class TreeComponent<T> implements AfterViewInit, OnDestroy {
           const indicatorRect = expandIndicator.getBoundingClientRect();
           const folderRect = folderIcon.getBoundingClientRect();
           const rowRect = row.getBoundingClientRect();
-          // The guide stays at this row's indentation. The indentation step
-          // belongs to the first visible child row, not to the parent row:
-          // the folder icon itself is still at the parent's indentation.
-          const firstChildRow = branch.querySelector<HTMLElement>(
-            ':scope > .children-container .tree-branch > ui-tree-node'
-          );
-          const firstChildRect = firstChildRow?.getBoundingClientRect();
+          // Anchor the guide to the actual folder row. Expanding this row may
+          // reveal children below it, but must never move the path to one of
+          // those newly visible, unselected rows.
           return {
             x: (indicatorRect.right + folderRect.left) * 0.5 - surfaceRect.left + horizontalOffset,
-            y: rowRect.top + rowRect.height * 0.5 - surfaceRect.top,
-            childY: firstChildRect
-              ? firstChildRect.top + firstChildRect.height * 0.5 - surfaceRect.top
-              : rowRect.top + rowRect.height * 0.5 - surfaceRect.top
+            y: rowRect.top + rowRect.height * 0.5 - surfaceRect.top
           };
         })
-        .filter((point): point is { x: number; y: number; childY: number } => point !== null);
+        .filter((point): point is { x: number; y: number } => point !== null);
 
       if (points.length < 2) return '';
       let path = `M ${points[0].x} ${points[0].y}`;
       for (let index = 1; index < points.length; index++) {
         const previous = points[index - 1];
         const current = points[index];
-        // Move the elbow down to the first child row. This avoids shifting
-        // the guide beside the parent folder before its children are indented.
-        const transitionY = current.childY;
-        path += ` L ${previous.x} ${transitionY} L ${current.x} ${transitionY}`;
+        // The elbow is at the next path node's row center, never at the
+        // first child row revealed by expanding the previous folder.
+        path += ` L ${previous.x} ${current.y} L ${current.x} ${current.y}`;
       }
       return path;
     };
