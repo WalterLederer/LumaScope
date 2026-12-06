@@ -660,6 +660,13 @@ export class SettingsPanelComponent {
     }
   };
 
+  protected readonly onDebugSectionToggle = (open: boolean): void => {
+    this.debugSectionOpen.set(open);
+    // Reconcile the live IPC stream with the main-process snapshot whenever
+    // Debug is opened. Events can be delayed while Electron's main loop is busy.
+    if (open) void this.loadExternalProcessCalls();
+  };
+
   private readonly loadExternalProcessCalls = async (): Promise<void> => {
     try {
       const snapshot = await window.desktop.Profiling.getExternalProcessCalls();
