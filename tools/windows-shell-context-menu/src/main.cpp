@@ -229,6 +229,40 @@ IContextMenu2* g_activeMenu2 = nullptr;
 IContextMenu3* g_activeMenu3 = nullptr;
 
 LRESULT CALLBACK HostWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM lParam) {
+    if (message == WM_MEASUREITEM) {
+        auto* measure = reinterpret_cast<MEASUREITEMSTRUCT*>(lParam);
+        if (measure && measure->CtlType == ODT_MENU && measure->itemID == kEditContextMenuCommand) {
+            HDC dc = GetDC(window);
+            HFONT font = static_cast<HFONT>(GetStockObject(DEFAULT_GUI_FONT));
+            HGDIOBJ previousFont = dc ? SelectObject(dc, font) : nullptr;
+            SIZE size{};
+            if (dc) GetTextExtentPoint32W(dc, L"Edit context menu...", 20, &size);
+            if (dc && previousFont) SelectObject(dc, previousFont);
+            if (dc) ReleaseDC(window, dc);
+            measure->itemWidth = static_cast<UINT>(size.cx + 36);
+            measure->itemHeight = static_cast<UINT>(std::max<LONG>(size.cy + 12, 30));
+            return TRUE;
+        }
+    }
+    if (message == WM_DRAWITEM) {
+        auto* draw = reinterpret_cast<DRAWITEMSTRUCT*>(lParam);
+        if (draw && draw->CtlType == ODT_MENU && draw->itemID == kEditContextMenuCommand) {
+            const bool hot = (draw->itemState & ODS_SELECTED) != 0;
+            const COLORREF background = hot ? RGB(104, 76, 145) : RGB(77, 55, 111);
+            HBRUSH brush = CreateSolidBrush(background);
+            FillRect(draw->hDC, &draw->rcItem, brush);
+            DeleteObject(brush);
+            SetBkMode(draw->hDC, TRANSPARENT);
+            SetTextColor(draw->hDC, RGB(255, 255, 255));
+            HFONT font = static_cast<HFONT>(GetStockObject(DEFAULT_GUI_FONT));
+            HGDIOBJ previousFont = SelectObject(draw->hDC, font);
+            RECT textRect = draw->rcItem;
+            textRect.left += 16;
+            DrawTextW(draw->hDC, L"Edit context menu...", -1, &textRect, DT_SINGLELINE | DT_VCENTER | DT_LEFT);
+            if (previousFont) SelectObject(draw->hDC, previousFont);
+            return TRUE;
+        }
+    }
     if (g_activeMenu3) {
         LRESULT result = 0;
         if (g_activeMenu3->HandleMenuMsg2(message, wParam, lParam, &result) == S_OK) return result;
@@ -350,7 +384,13 @@ LRESULT CALLBACK HostWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
                                     auto selectedFilter = LoadMenuFilter(folderMenu, filterConfigured);
                                     if (filterConfigured) ApplyMenuFilter(menu, L"", selectedFilter);
                                     AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
-                                    AppendMenuW(menu, MF_STRING, kEditContextMenuCommand, L"Edit context menu...");
+                                    MENUITEMINFOW editItem{};
+                                    editItem.cbSize = sizeof(editItem);
+                                    editItem.fMask = MIIM_FTYPE | MIIM_ID | MIIM_DATA;
+                                    editItem.fType = MFT_OWNERDRAW;
+                                    editItem.wID = kEditContextMenuCommand;
+                                    editItem.dwItemData = reinterpret_cast<ULONG_PTR>(L"Edit context menu...");
+                                    InsertMenuItemW(menu, GetMenuItemCount(menu), TRUE, &editItem);
                                     const UINT selected = TrackPopupMenuEx(menu,
                                         TPM_RETURNCMD | TPM_RIGHTBUTTON | TPM_LEFTALIGN | TPM_TOPALIGN,
                                         x, y, window, nullptr);
