@@ -136,16 +136,19 @@
 .tree-row-actions-column[hidden] { display: none !important; }
 
 
+:host(.last-used-shortcut) {
+  background-color: color-mix(in srgb, var(--last-used-color, #b7791f) 18%, transparent);
+  color: var(--last-used-color, #b7791f);
+}
+
+:host(.last-used-shortcut) .last-used-label,
+:host(.last-used-shortcut) .prefix,
+:host(.last-used-shortcut) ui-text {
+  color: var(--last-used-color, #b7791f) !important;
+}
+
 .last-used-label {
   flex: 0 0 auto;
-  color: var(--last-used-row-color, #b7791f);
   font-weight: 600;
   white-space: nowrap;
-}
-:host(.last-used-shortcut) .prefix {
-  color: var(--last-used-row-color, #b7791f);
-}
-:host-context(html[data-theme='dark']).last-used-shortcut .last-used-label,
-:host-context(html[data-theme='dark']).last-used-shortcut .prefix {
-  color: var(--last-used-row-color, #e2b45d);
 }
