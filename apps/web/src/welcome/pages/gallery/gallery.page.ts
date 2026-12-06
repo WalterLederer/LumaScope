@@ -516,9 +516,18 @@ export class GalleryPage {
         }));
         parent.children = children;
         changedIds.add(parent.id);
-        parent.expandabilityStatus = this.getDirectoryExpandability(children);
-        parent.hasChildren = parent.expandabilityStatus !== 'empty';
-        parent.hasChildrenChecked = true;
+        if (children.length > 0) {
+          parent.expandabilityStatus = 'normal';
+          parent.hasChildren = true;
+          parent.hasChildrenChecked = true;
+        } else {
+          // .cache/.thumbnails are intentionally hidden from the tree. Probe
+          // the parent itself so a cache-only folder keeps its cacheOnly color.
+          parent.expandabilityStatus = 'unverified';
+          parent.hasChildren = false;
+          parent.hasChildrenChecked = false;
+          childrenToCheck.push(parent);
+        }
         childrenToCheck.push(...children);
       }
 
@@ -726,13 +735,26 @@ export class GalleryPage {
         expandabilityStatus: 'unverified' as const
       }));
       node.children = await this.withLastUsedShortcut(state.node.id, children);
-      node.expandabilityStatus = this.getDirectoryExpandability(node.children);
-      node.hasChildren = node.expandabilityStatus !== 'empty';
-      node.hasChildrenChecked = true;
+      if (children.length > 0) {
+        node.expandabilityStatus = 'normal';
+        node.hasChildren = true;
+        node.hasChildrenChecked = true;
+      } else {
+        // The visible child list excludes generated folders, so it cannot
+        // distinguish a truly empty folder from one containing only .cache.
+        node.expandabilityStatus = 'unverified';
+        node.hasChildren = false;
+        node.hasChildrenChecked = false;
+      }
     }
 
     this.tree()?.updateNode(node);
-    if (result.success) this.checkChildDirectoriesInBackground(node.children ?? []);
+    if (result.success) {
+      if ((node.children ?? []).filter(child => child.lastUsedShortcut !== true).length === 0) {
+        this.checkChildDirectoriesInBackground([node]);
+      }
+      this.checkChildDirectoriesInBackground(node.children ?? []);
+    }
   };
 
   private readonly getDirectoryExpandability = (children: TreeNode<string>[]): 'normal' | 'cacheOnly' | 'empty' => {
