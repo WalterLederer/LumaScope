@@ -109,6 +109,13 @@
         <input type="checkbox" [checked]="autoSortFavorites ?? true" (change)="onAutoSortFavoritesChange($event)" />
         <ui-text [inherit]="true">Auto sort</ui-text>
       </label>
+      <label class="gallery-location-menu-checkbox">
+        <input type="checkbox"
+               [checked]="showLastUsedPath()"
+               [disabled]="!hasLastUsedPath()"
+               (change)="onShowLastUsedPathChange($event)" />
+        <ui-text [inherit]="true">Show path to last used folder</ui-text>
+      </label>
     } @else {
       @if (data.hideMenu !== true) {
         <button type="button" class="gallery-location-menu-action" cdkMenuItem (click)="onRemoveLocation(data)">
