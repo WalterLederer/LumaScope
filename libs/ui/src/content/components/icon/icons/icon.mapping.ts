@@ -47,6 +47,7 @@ import { scaleFill } from './scale_fill_20_regular';
 import { scaleFit } from './scale_fit_16_regular';
 import { scanCamera } from './scan_camera_16_regular';
 import { settings } from './settings_16_regular';
+import { starFilled } from './star_16_filled';
 import { text } from './text_16_regular';
 import { zoomFitFilled } from './zoom_fit_16_filled';
 import { zoomFit } from './zoom_fit_16_regular';
@@ -105,6 +106,7 @@ export const allIcons = [
   'scaleFit',
   'scanCamera',
   'settings',
+  'starFilled',
   'text',
   'zoomFitFilled',
   'zoomFit',
@@ -166,6 +168,7 @@ export const iconMapping: Record<IconName, string> = {
   scaleFit,
   scanCamera,
   settings,
+  starFilled,
   text,
   zoomFitFilled,
   zoomFit,
