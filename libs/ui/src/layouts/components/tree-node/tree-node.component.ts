@@ -32,6 +32,9 @@ let treeNodeLive = 0;
 })
 export class TreeNodeComponent<T> implements OnInit, OnDestroy {
   readonly node = input.required<TreeNode<T>>();
+  readonly folderStatusColors = input<{ unverified: string; normal: string; cacheOnly: string; empty: string; noContent?: string }>({
+    unverified: '#999999', normal: '#e0b52f', cacheOnly: '#3697e8', empty: '#d9534f', noContent: '#000000'
+  });
 
   ngOnInit(): void {
     treeNodeCreated++;
@@ -89,6 +92,17 @@ export class TreeNodeComponent<T> implements OnInit, OnDestroy {
   protected readonly expandabilityStatus = computed(() => {
     this.revision();
     return this.node().expandabilityStatus ?? 'unverified';
+  });
+  // Folder status icons use the exact configured colour. The icon component
+  // disables its multicolour gradient when this override is present, avoiding
+  // hue/filter approximations that leave orange artwork visible on grey.
+  protected readonly folderColorOverride = computed(() => {
+    this.revision();
+    const currentIcon = this.icon();
+    if (currentIcon !== 'folderFilled' && currentIcon !== 'folderOpenFilled') return null;
+    const colors = this.folderStatusColors();
+    const status = this.expandabilityStatus();
+    return colors[status] ?? colors.unverified;
   });
 
   protected readonly isRootNode = (): boolean => String(this.node().id) === ''; 
