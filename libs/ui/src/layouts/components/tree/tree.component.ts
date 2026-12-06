@@ -127,6 +127,20 @@ export class TreeComponent<T> {
     this.treeRoot.set(root);
   };
 
+  /** Replace the loaded children of one node while preserving their current UI state. */
+  readonly updateNodeChildren = (id: T, children: TreeNode<T>[]): void => {
+    const root = structuredClone(this.treeRoot());
+    if (root === null) return;
+    const target = this.findTreeNode([root], id);
+    if (target === null || target.children === undefined) return;
+    const previousChildren = target.children;
+    target.children = children.map(child => {
+      const previous = previousChildren.find(item => item.id === child.id);
+      return previous === undefined ? child : this.mergeTreeState(child, previous);
+    });
+    this.treeRoot.set(root);
+  };
+
   protected readonly nodeSelected = (node: TreeNode<T>) => {
     const root = structuredClone(this.treeRoot());
     if (root === null) return;
