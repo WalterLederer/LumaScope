@@ -25,6 +25,7 @@ export class TreeComponent<T> implements AfterViewInit, OnDestroy {
   readonly root = input.required<TreeNode<T>>();
   readonly folderStatusColors = input<{ unverified: string; normal: string; cacheOnly: string; empty: string; noContent?: string }>({ unverified: '#999999', normal: '#e0b52f', cacheOnly: '#3697e8', empty: '#d9534f', noContent: '#000000' });
   readonly lastUsedColor = input('#b7791f');
+  readonly rowHeight = input<number | null>(null);
   readonly enableLoading = input(false);
   readonly menu = input<TemplateRef<unknown> | null>(null);
   readonly inlineActions = input(false);
