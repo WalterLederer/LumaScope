@@ -242,12 +242,13 @@ export class ProcessManager {
   @IpcHandler({ name: 'ProcessManager.getProcessMemoryUsage' })
   readonly getProcessMemoryUsage = async (): Promise<ProcessMemorySnapshot> => {
     const processes: ProcessMemorySnapshot['processes'] = [];
-    const knownHelpers = new Map([
+    const knownHelpers = new Map<string, string>([
       ['osmand_render_helper', 'OsmAnd Helper'],
       ['osmand_render_helper.exe', 'OsmAnd Helper'],
       ['osmand_atlas_render_helper', 'OsmAnd Atlas Helper'],
       ['osmand_atlas_render_helper.exe', 'OsmAnd Atlas Helper'],
-      ['lumascope_windows_preview_handler.exe', 'Windows Preview Host'],\n      ['lumascope_windows_shell_context_menu.exe', 'Windows Shell Host']
+      ['lumascope_windows_preview_handler.exe', 'Windows Preview Host'],
+      ['lumascope_windows_shell_context_menu.exe', 'Windows Shell Host']
     ]);
     try {
       if (process.platform === 'win32') {
