@@ -369,35 +369,63 @@ export class GalleryPage {
       : undefined;
     this.hasLastUsedPath.set(validLastUsedPath !== undefined);
 
-    const pathToRestore = this.showLastUsedPath() && validLastUsedPath
-      ? validLastUsedPath
-      : selectedLocation;
     const restoreRoot = preferCurrentTree
       ? this.tree()?.getTreeSnapshot() ?? root
       : root;
-    await this.restoreSelectedTreePath(restoreRoot, pathToRestore, restoreId);
+    const showLastUsed = this.showLastUsedPath() && validLastUsedPath !== undefined;
+
+    // Always retain the actual current-folder path. The optional Last used
+    // guide is restored alongside it and published together in one tree update.
+    await this.restoreSelectedTreePath(
+      restoreRoot,
+      selectedLocation,
+      restoreId,
+      'selected',
+      !showLastUsed
+    );
+    if (showLastUsed && validLastUsedPath) {
+      await this.restoreSelectedTreePath(
+        restoreRoot,
+        validLastUsedPath,
+        restoreId,
+        'lastUsed',
+        true
+      );
+    }
   };
 
   private readonly restoreSelectedTreePath = async (
     root: TreeNode<string>,
     selectedPath: string,
-    restoreId: number
+    restoreId: number,
+    pathKind: 'selected' | 'lastUsed' = 'selected',
+    publishTree = true
   ): Promise<void> => {
     // Prepare the complete restored state locally. Publish it only once after
-    // all required directory levels have been resolved.
+    // all required directory levels for both paths have been resolved.
     const normalizePath = (value: string): string =>
       value.split('\\').join('/').replace(/\/+$/, '').toLocaleLowerCase();
+    const publish = (): void => {
+      if (publishTree && restoreId === this.selectedTreeRestoreId) {
+        this.tree()?.updateTreeSnapshot(root);
+      }
+    };
 
     if (restoreId !== this.selectedTreeRestoreId) return;
     const normalizedSelection = normalizePath(selectedPath);
-    const clearPreviousSelection = (nodes: TreeNode<string>[]): void => {
+    const clearPreviousMarkers = (nodes: TreeNode<string>[]): void => {
       for (const node of nodes) {
-        node.isSelected = false;
-        node.isOnSelectedPath = false;
-        if (node.children?.length) clearPreviousSelection(node.children);
+        if (pathKind === 'selected') {
+          node.isSelected = false;
+          node.isOnSelectedPath = false;
+          node.isOnLastUsedPath = false;
+        } else {
+          node.isOnLastUsedPath = false;
+        }
+        if (node.children?.length) clearPreviousMarkers(node.children);
       }
     };
-    clearPreviousSelection([root]);
+    clearPreviousMarkers([root]);
     const matchingRoots = (root.children ?? [])
       .filter(node => {
         const normalizedRoot = normalizePath(node.id);
@@ -408,15 +436,19 @@ export class GalleryPage {
 
     const selectedRoot = matchingRoots[0];
     if (!selectedRoot) {
-      if (restoreId === this.selectedTreeRestoreId) this.tree()?.updateTreeSnapshot(root);
+      publish();
       return;
     }
 
     const selectedRootIsTarget = normalizePath(selectedRoot.id) === normalizedSelection;
-    selectedRoot.isSelected = selectedRootIsTarget;
-    selectedRoot.isOnSelectedPath = !selectedRootIsTarget;
+    if (pathKind === 'selected') {
+      selectedRoot.isSelected = selectedRootIsTarget;
+      selectedRoot.isOnSelectedPath = !selectedRootIsTarget;
+    } else {
+      selectedRoot.isOnLastUsedPath = !selectedRootIsTarget;
+    }
     if (selectedRootIsTarget) {
-      if (restoreId === this.selectedTreeRestoreId) this.tree()?.updateTreeSnapshot(root);
+      publish();
       return;
     }
 
@@ -468,9 +500,8 @@ export class GalleryPage {
         childrenToCheck.push(...children);
       }
 
-      // Path restoration bypasses the normal expand handler. Reinsert the
-      // synthetic shortcut on the favorite root here as well, otherwise the
-      // Last used row disappears after startup or every location change.
+      // The synthetic shortcut is a sibling of the real first-level folders;
+      // keep it present while restoring either path.
       if (index === 0) {
         children = await this.withLastUsedShortcut(
           selectedRoot.id,
@@ -485,14 +516,18 @@ export class GalleryPage {
       if (!nextNode) break;
 
       parent.isOpen = true;
-      nextNode.isOnSelectedPath = true;
-      nextNode.isSelected = index === segments.length - 1;
+      if (pathKind === 'selected') {
+        nextNode.isOnSelectedPath = true;
+        nextNode.isSelected = index === segments.length - 1;
+      } else {
+        nextNode.isOnLastUsedPath = true;
+      }
       parent = nextNode;
     }
 
     if (restoreId !== this.selectedTreeRestoreId) return;
-    this.tree()?.updateTreeSnapshot(root);
-    this.checkChildDirectoriesInBackground(childrenToCheck);
+    publish();
+    if (publishTree) this.checkChildDirectoriesInBackground(childrenToCheck);
   };
 
   /* Event handlers */
