@@ -355,7 +355,7 @@ export class GalleryPage {
     // Prepare the complete restored state locally. Publish it only once after
     // all required directory levels have been resolved.
     const normalizePath = (value: string): string =>
-      value.split('\\\\').join('/').replace(/\\/+$/, '').toLocaleLowerCase();
+      value.split('\\').join('/').replace(/\/+$/, '').toLocaleLowerCase();
 
     if (restoreId !== this.selectedTreeRestoreId) return;
     const normalizedSelection = normalizePath(selectedPath);
@@ -390,7 +390,7 @@ export class GalleryPage {
     }
 
     const normalizedRootPath = normalizePath(selectedRoot.id);
-    const relativePath = normalizedSelection.slice(normalizedRootPath.length).replace(/^\\//, '');
+    const relativePath = normalizedSelection.slice(normalizedRootPath.length).replace(/^\//, '');
     const segments = relativePath.split('/').filter(Boolean);
     const childrenToCheck: TreeNode<string>[] = [];
 
