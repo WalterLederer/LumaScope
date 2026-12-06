@@ -116,6 +116,53 @@ std::wstring GetContextMenuApplication(IContextMenu* menu) {
     return L"Windows / Unknown";
 }
 
+std::wstring GetRegisteredVerbApplication(const std::wstring& verb, const std::wstring& itemPath) {
+    if (verb.empty()) return {};
+    std::vector<std::wstring> classKeys;
+    const size_t slash = itemPath.find_last_of(L"\\/");
+    const size_t dot = itemPath.find_last_of(L'.');
+    if (dot != std::wstring::npos && (slash == std::wstring::npos || dot > slash)) {
+        const std::wstring extension = itemPath.substr(dot);
+        const std::wstring progId = ReadRegistryString(HKEY_CLASSES_ROOT, extension, nullptr);
+        if (!progId.empty()) classKeys.push_back(progId);
+        classKeys.push_back(extension);
+    }
+    classKeys.push_back(L"*");
+    classKeys.push_back(L"AllFilesystemObjects");
+    classKeys.push_back(L"Directory");
+    classKeys.push_back(L"Folder");
+
+    for (const auto& classKey : classKeys) {
+        const std::wstring command = ReadRegistryString(HKEY_CLASSES_ROOT,
+            classKey + L"\\shell\\" + verb + L"\\command", nullptr);
+        if (command.empty()) continue;
+        std::wstring executable;
+        if (command.front() == L'"') {
+            const size_t end = command.find(L'"', 1);
+            if (end != std::wstring::npos) executable = command.substr(1, end - 1);
+        } else {
+            const size_t end = command.find_first_of(L" \t");
+            executable = command.substr(0, end);
+        }
+        const std::wstring application = FileNameWithoutExtension(executable);
+        if (!application.empty() && application != L"rundll32" && application != L"regsvr32") return application;
+    }
+    return {};
+}
+
+std::wstring GetMenuCommandApplication(IContextMenu* menu, UINT commandId,
+    const std::wstring& itemPath, const std::wstring& fallback) {
+    if (!menu || commandId < 1 || commandId > 0x7FFF) return fallback;
+    wchar_t verb[512]{};
+    const HRESULT verbResult = menu->GetCommandString(commandId - 1, GCS_VERBW, nullptr,
+        reinterpret_cast<LPSTR>(verb), static_cast<UINT>(std::size(verb)));
+    if (SUCCEEDED(verbResult) && verb[0]) {
+        const std::wstring registered = GetRegisteredVerbApplication(verb, itemPath);
+        if (!registered.empty()) return registered;
+    }
+    return fallback.empty() ? L"Windows / Unknown" : fallback;
+}
+
 std::wstring MenuItemText(HMENU menu, UINT position, UINT id) {
     wchar_t buffer[1024]{};
     MENUITEMINFOW info{};
@@ -138,8 +185,9 @@ std::wstring MakeMenuKey(const std::wstring& parent, const std::wstring& label, 
     return key;
 }
 
-void CollectMenuEntries(HMENU menu, const std::wstring& parent, unsigned depth,
-    const std::wstring& application, std::vector<MenuEntry>& entries) {
+void CollectMenuEntries(HMENU menu, IContextMenu* shellMenu, const std::wstring& itemPath,
+    const std::wstring& parent, unsigned depth, const std::wstring& fallbackApplication,
+    std::vector<MenuEntry>& entries) {
     std::map<std::wstring, unsigned> duplicates;
     for (int position = 0; position < GetMenuItemCount(menu); ++position) {
         MENUITEMINFOW info{};
@@ -153,7 +201,10 @@ void CollectMenuEntries(HMENU menu, const std::wstring& parent, unsigned depth,
         const std::wstring label = MenuItemText(menu, static_cast<UINT>(position), info.wID);
         const unsigned duplicate = duplicates[label]++;
         const std::wstring key = MakeMenuKey(parent, label, duplicate);
-        if (info.wID >= 1 && info.wID <= 0x7FFF) entries.push_back({key, label, application, depth});
+        if (info.wID >= 1 && info.wID <= 0x7FFF) {
+            const std::wstring application = GetMenuCommandApplication(shellMenu, info.wID, itemPath, fallbackApplication);
+            entries.push_back({key, label, application, depth});
+        }
     }
 }
 
@@ -450,7 +501,7 @@ LRESULT CALLBACK HostWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
                                     fwprintf(stderr, L"[LumaScopeShellHost] Displaying context menu at %d,%d.\n", x, y);
                                     std::vector<MenuEntry> menuEntries;
                                     const std::wstring contextApplication = GetContextMenuApplication(retained->menu);
-                                    CollectMenuEntries(menu, L"", 0, contextApplication, menuEntries);
+                                    CollectMenuEntries(menu, retained->menu, path, L"", 0, contextApplication, menuEntries);
                                     bool filterConfigured = false;
                                     auto selectedFilter = LoadMenuFilter(folderMenu, filterConfigured);
                                     if (filterConfigured) ApplyMenuFilter(menu, L"", selectedFilter);
