@@ -23,9 +23,18 @@ export class ProcessManager {
   private windowsPreviewReady: Promise<void> | null = null;
   private windowsPreviewResponse: ((available: boolean, restartRequired?: boolean) => void) | null = null;
   private windowsPreviewRequestQueue: Promise<void> = Promise.resolve();
+  private windowsShellProcess: ChildProcessWithoutNullStreams | null = null;
+  private windowsShellLines: Interface | null = null;
+  private windowsShellErrorLines: Interface | null = null;
+  private windowsShellReady: Promise<void> | null = null;
+  private windowsShellResponse: ((error?: Error) => void) | null = null;
+  private windowsShellRequestQueue: Promise<void> = Promise.resolve();
 
   constructor() {
-    app.on('will-quit', () => { void this.stopWindowsPreviewHost(); });
+    app.on('will-quit', () => {
+      void this.stopWindowsPreviewHost();
+      void this.stopWindowsShellHost();
+    });
   }
 
   private async ensureWindowsPreviewHost(): Promise<void> {
@@ -238,7 +247,7 @@ export class ProcessManager {
       ['osmand_render_helper.exe', 'OsmAnd Helper'],
       ['osmand_atlas_render_helper', 'OsmAnd Atlas Helper'],
       ['osmand_atlas_render_helper.exe', 'OsmAnd Atlas Helper'],
-      ['lumascope_windows_preview_handler.exe', 'Windows Preview Host']
+      ['lumascope_windows_preview_handler.exe', 'Windows Preview Host'],\n      ['lumascope_windows_shell_context_menu.exe', 'Windows Shell Host']
     ]);
     try {
       if (process.platform === 'win32') {
@@ -455,56 +464,150 @@ export class ProcessManager {
   @IpcHandler({ name: 'ProcessManager.openPath' })
   readonly openPath = async (_: IpcMainInvokeEvent, filePath: string): Promise<string> => shell.openPath(filePath);
 
-  @IpcHandler({ name: 'ProcessManager.showWindowsContextMenu' })
-  readonly showWindowsContextMenu = async (_: IpcMainInvokeEvent, filePath: string, screenX: number, screenY: number): Promise<void> => {
-    if (process.platform !== 'win32') throw new Error('The Windows Shell context menu is only available on Windows.');
-    if (typeof filePath !== 'string' || !filePath.trim()) throw new Error('A file path is required.');
-    if (!Number.isFinite(screenX) || !Number.isFinite(screenY)) throw new Error('A valid screen position is required.');
-
-    const file = await stat(filePath);
-    if (!file.isFile() && !file.isDirectory()) throw new Error('The Windows Shell context menu requires a file or folder.');
-
+  private async ensureWindowsShellHost(): Promise<void> {
+    if (process.platform !== 'win32') throw new Error('Windows Shell context menus are only available on Windows.');
+    if (this.windowsShellProcess && this.windowsShellProcess.exitCode === null && this.windowsShellReady) {
+      await this.windowsShellReady;
+      return;
+    }
     const helperName = 'lumascope_windows_shell_context_menu.exe';
     const helperPath = app.isPackaged
       ? join(process.resourcesPath, 'windows-shell-context-menu', helperName)
       : join(process.cwd(), 'tools', 'windows-shell-context-menu', 'stage', helperName);
     if (!existsSync(helperPath)) {
-      throw new Error('The Windows Shell context-menu helper is missing. Run tools/windows-shell-context-menu/build.ps1 first.');
+      throw new Error('The Windows Shell context-menu host is missing. Run tools/windows-shell-context-menu/build.ps1 first.');
     }
-
     const mainWindow = App.mainWindow;
     if (!mainWindow || mainWindow.isDestroyed()) throw new Error('The main application window is not available.');
     const ownerHandle = mainWindow.getNativeWindowHandle().readBigUInt64LE(0).toString();
-    const point = screen.dipToScreenPoint({ x: Math.round(screenX), y: Math.round(screenY) });
-    try {
-      const result = await execFileAsync(helperPath, [filePath, String(point.x), String(point.y), ownerHandle], {
-        windowsHide: true,
-        maxBuffer: 1024 * 1024
-      });
-      const diagnostics = [result.stdout, result.stderr].filter(Boolean).join('\n').trim();
-      if (diagnostics) {
-        for (const line of diagnostics.split(/\r?\n/)) {
-          console.info(`[WindowsShellContextMenu] ${line}`);
-          if (!mainWindow.webContents.isDestroyed()) {
-            mainWindow.webContents.send('ProcessManager.windowsContextMenuLog', line);
-          }
+    const child = spawn(helperPath, [ownerHandle], { stdio: 'pipe', windowsHide: true });
+    this.windowsShellProcess = child;
+    const lines = createInterface({ input: child.stdout });
+    const errorLines = createInterface({ input: child.stderr });
+    this.windowsShellLines = lines;
+    this.windowsShellErrorLines = errorLines;
+    this.windowsShellReady = new Promise<void>((resolve, reject) => {
+      let ready = false;
+      const timeout = setTimeout(() => reject(new Error('The Windows Shell host did not become ready within 10 seconds.')), 10000);
+      lines.on('line', line => {
+        if (line === 'READY') {
+          ready = true;
+          clearTimeout(timeout);
+          resolve();
+        } else if (line === 'RESULT\\t0') {
+          this.windowsShellResponse?.();
+          this.windowsShellResponse = null;
+        } else if (line.startsWith('RESULT\\t')) {
+          this.windowsShellResponse?.(new Error(line.slice(7) || 'The Shell host request failed.'));
+          this.windowsShellResponse = null;
         }
-      } else {
-        console.info('[WindowsShellContextMenu] Helper exited successfully without diagnostic output.', {
-          filePath, ownerHandle
-        });
-      }
+      });
+      const fail = (error: Error): void => {
+        clearTimeout(timeout);
+        reject(error);
+      };
+      child.once('error', fail);
+      child.once('exit', (code, signal) => {
+        clearTimeout(timeout);
+        if (!ready) fail(new Error(`The Windows Shell host exited before becoming ready (code ${code ?? 'unknown'}, signal ${signal ?? 'none'}).`));
+        this.windowsShellResponse?.(new Error(`The Windows Shell host exited (code ${code ?? 'unknown'}, signal ${signal ?? 'none'}).`));
+        this.windowsShellResponse = null;
+        if (this.windowsShellProcess === child) {
+          this.windowsShellProcess = null;
+          this.windowsShellLines?.close();
+          this.windowsShellLines = null;
+          this.windowsShellErrorLines?.close();
+          this.windowsShellErrorLines = null;
+          this.windowsShellReady = null;
+        }
+      });
+      errorLines.on('line', line => {
+        const message = line.trim();
+        if (!message) return;
+        console.info(`[WindowsShellContextMenu] ${message}`);
+        const window = App.mainWindow;
+        if (window && !window.isDestroyed() && !window.webContents.isDestroyed()) {
+          window.webContents.send('ProcessManager.windowsContextMenuLog', message);
+        }
+      });
+    });
+    try {
+      await this.windowsShellReady;
     } catch (error) {
-      const failure = error as { code?: number | string; stdout?: string; stderr?: string; message?: string };
-      const exitCode = failure.code === undefined ? 'unknown' : String(failure.code);
-      const diagnostic = [failure.stdout, failure.stderr].filter(Boolean).join('\n').trim().slice(-4000);
-      if (diagnostic) console.error('[WindowsShellContextMenu] Helper diagnostics:', diagnostic);
-      throw new Error([
-        `Windows Shell context-menu helper failed (exit code: ${exitCode}).`,
-        diagnostic,
-        failure.message
-      ].filter(Boolean).join('\n'));
+      child.kill();
+      throw error;
     }
+  }
+
+  private writeWindowsShellCommand(command: string): void {
+    const child = this.windowsShellProcess;
+    if (!child || child.exitCode !== null || !child.stdin.writable) {
+      throw new Error('The Windows Shell host is not running.');
+    }
+    child.stdin.write(command + '\\n', 'utf8');
+  }
+
+  private async stopWindowsShellHost(): Promise<void> {
+    const child = this.windowsShellProcess;
+    if (!child) return;
+    this.windowsShellResponse?.(new Error('The Windows Shell host is shutting down.'));
+    this.windowsShellResponse = null;
+    try {
+      if (child.exitCode === null && child.stdin.writable) child.stdin.write('STOP\\n', 'utf8');
+    } catch { /* The host may already be exiting. */ }
+    await new Promise<void>(resolve => {
+      if (child.exitCode !== null) return resolve();
+      const timeout = setTimeout(() => {
+        if (child.exitCode === null) child.kill();
+        resolve();
+      }, 1500);
+      child.once('exit', () => { clearTimeout(timeout); resolve(); });
+    });
+    if (this.windowsShellProcess === child) {
+      this.windowsShellProcess = null;
+      this.windowsShellLines?.close();
+      this.windowsShellLines = null;
+      this.windowsShellErrorLines?.close();
+      this.windowsShellErrorLines = null;
+      this.windowsShellReady = null;
+    }
+  }
+
+  @IpcHandler({ name: 'ProcessManager.showWindowsContextMenu' })
+  readonly showWindowsContextMenu = async (_: IpcMainInvokeEvent, filePath: string, screenX: number, screenY: number): Promise<void> => {
+    if (process.platform !== 'win32') throw new Error('The Windows Shell context menu is only available on Windows.');
+    if (typeof filePath !== 'string' || !filePath.trim()) throw new Error('A file path is required.');
+    if (!Number.isFinite(screenX) || !Number.isFinite(screenY)) throw new Error('A valid screen position is required.');
+    const file = await stat(filePath);
+    if (!file.isFile() && !file.isDirectory()) throw new Error('The Windows Shell context menu requires a file or folder.');
+    const mainWindow = App.mainWindow;
+    if (!mainWindow || mainWindow.isDestroyed()) throw new Error('The main application window is not available.');
+    const point = screen.dipToScreenPoint({ x: Math.round(screenX), y: Math.round(screenY) });
+    const pathHex = Buffer.from(filePath, 'utf16le').toString('hex');
+    const request = this.windowsShellRequestQueue.then(async () => {
+      await this.ensureWindowsShellHost();
+      return new Promise<void>((resolve, reject) => {
+        const timeout = setTimeout(() => {
+          this.windowsShellResponse = null;
+          reject(new Error('The Windows Shell host did not complete the context-menu command within 60 seconds.'));
+        }, 60000);
+        this.windowsShellResponse = error => {
+          clearTimeout(timeout);
+          this.windowsShellResponse = null;
+          if (error) reject(error);
+          else resolve();
+        };
+        try {
+          this.writeWindowsShellCommand(`SHOW\\t${point.x}\\t${point.y}\\t${pathHex}`);
+        } catch (error) {
+          clearTimeout(timeout);
+          this.windowsShellResponse = null;
+          reject(error);
+        }
+      });
+    });
+    this.windowsShellRequestQueue = request.then(() => undefined, () => undefined);
+    await request;
   };
 
   @IpcHandler({ name: 'ProcessManager.openWith' })
