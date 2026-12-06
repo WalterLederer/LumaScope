@@ -6,7 +6,6 @@
 #include <shobjidl.h>
 #include <objbase.h>
 #include <string>
-#include <vector>
 #include <memory>
 #include <cstdio>
 #include <cstring>
