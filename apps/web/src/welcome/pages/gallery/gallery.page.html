@@ -18,6 +18,8 @@
             <ui-tree #tree
                      [root]="galleryRoot"
                      [folderStatusColors]="folderStatusColors()"
+                     [lastUsedRowColor]="lastUsedRowColor()"
+                     [lastUsedPathColor]="lastUsedPathColor()"
                      [menu]="galleryMenu"
                      [inlineActions]="true"
                      [actionsColumnPosition]="actionsColumnPosition()"
@@ -125,20 +127,28 @@
         <input type="color" [value]="folderStatusColors().unverified" (change)="onFolderStatusColorChange('unverified', $event)" />
       </label>
       <label class="gallery-location-menu-color">
-        <ui-text [inherit]="true">Normal (yellow)</ui-text>
+        <ui-text [inherit]="true">Normal</ui-text>
         <input type="color" [value]="folderStatusColors().normal" (change)="onFolderStatusColorChange('normal', $event)" />
       </label>
       <label class="gallery-location-menu-color">
-        <ui-text [inherit]="true">Cache only (blue)</ui-text>
+        <ui-text [inherit]="true">Cache only</ui-text>
         <input type="color" [value]="folderStatusColors().cacheOnly" (change)="onFolderStatusColorChange('cacheOnly', $event)" />
       </label>
       <label class="gallery-location-menu-color">
-        <ui-text [inherit]="true">Empty (red)</ui-text>
+        <ui-text [inherit]="true">No subfolders</ui-text>
         <input type="color" [value]="folderStatusColors().empty" (change)="onFolderStatusColorChange('empty', $event)" />
       </label>
       <label class="gallery-location-menu-color">
-        <ui-text [inherit]="true">No files or subfolders (black)</ui-text>
+        <ui-text [inherit]="true">No files or subfolders</ui-text>
         <input type="color" [value]="folderStatusColors().noContent" (change)="onFolderStatusColorChange('noContent', $event)" />
+      </label>
+      <label class="gallery-location-menu-color">
+        <ui-text [inherit]="true">Last used row</ui-text>
+        <input type="color" [value]="lastUsedRowColor()" (change)="onLastUsedColorChange('row', $event)" />
+      </label>
+      <label class="gallery-location-menu-color">
+        <ui-text [inherit]="true">Last used path</ui-text>
+        <input type="color" [value]="lastUsedPathColor()" (change)="onLastUsedColorChange('path', $event)" />
       </label>
     } @else {
       @if (data.hideMenu !== true) {
