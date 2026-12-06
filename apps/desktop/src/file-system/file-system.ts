@@ -602,7 +602,7 @@ export class FileSystem {
   };
 
   @IpcHandler({ name: 'FileSystem.hasDirectoriesEntries' })
-  readonly hasDirectoriesEntries = async (_: IpcMainInvokeEvent, paths: string[]): Promise<ApiResponse<Array<'normal' | 'cacheOnly' | 'empty' | null>>> => {
+  readonly hasDirectoriesEntries = async (_: IpcMainInvokeEvent, paths: string[]): Promise<ApiResponse<Array<'normal' | 'cacheOnly' | 'empty' | 'noContent' | null>>> => {
     if (!Array.isArray(paths) || paths.some(path => typeof path !== 'string' || !path)) {
       return { success: false, errorMessage: 'A list of valid directory paths is required.' };
     }
@@ -613,7 +613,7 @@ export class FileSystem {
     try {
       if (!existsSync(workerPath)) throw new Error('Directory probe worker file is missing: ' + workerPath);
       const data = await getDirectoryWorkerPool(workerPath)
-        .run<Array<'normal' | 'cacheOnly' | 'empty' | null>>({ mode: 'directoryProbe', paths });
+        .run<Array<'normal' | 'cacheOnly' | 'empty' | 'noContent' | null>>({ mode: 'directoryProbe', paths });
       if (!Array.isArray(data) || data.length !== paths.length) {
         throw new Error('Directory probe worker returned an invalid result.');
       }
