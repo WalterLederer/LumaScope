@@ -304,7 +304,7 @@ export class GalleryState {
       updated[favorite] = path;
       changed = true;
     }
-    if (changed) await firstValueFrom(this.configuration.updateGalleryConfig({ lastUsedFoldersByFavorite: updated }));
+    if (changed) this.configuration.updateGalleryConfig({ lastUsedFoldersByFavorite: updated });
   };
 
   readonly galleryRoot = () => this.galleryRoot$;
