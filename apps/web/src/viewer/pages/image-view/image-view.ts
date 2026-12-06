@@ -4863,8 +4863,11 @@ export class ImageView {
 
         if (event.key === 'Escape') {
           if (this.dialog.openDialogs.length > 0) {
-            // The dialog owns Escape. Remember the keydown so its keyup cannot
-            // trigger the main-window Browse shortcut after the dialog closes.
+            // Prevent the browser/Electron fullscreen default action while
+            // allowing the event to continue to the CDK overlay, which closes
+            // the topmost dialog. The matching keyup must not trigger the
+            // main-window Browse shortcut after the dialog closes.
+            event.preventDefault();
             this.escapePressedWhileDialogOpen = true;
             return;
           }
