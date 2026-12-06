@@ -1144,6 +1144,18 @@ ui-tree-node .prefix.folder-unverified { color: #999 !important; }
 ui-tree-node .prefix.folder-normal { color: #e0b52f !important; }
 ui-tree-node .prefix.folder-cache-only { color: #3697e8 !important; }
 ui-tree-node .prefix.folder-empty { color: #d9534f !important; }
+ui-tree-node ui-icon.prefix.folder-unverified svg stop { stop-color: #999 !important; }
+ui-tree-node ui-icon.prefix.folder-normal svg stop { stop-color: #e0b52f !important; }
+ui-tree-node ui-icon.prefix.folder-cache-only svg stop { stop-color: #3697e8 !important; }
+ui-tree-node ui-icon.prefix.folder-empty svg stop { stop-color: #d9534f !important; }
+ui-tree-node ui-icon.prefix.folder-unverified svg path[fill="#D88920"],
+ui-tree-node ui-icon.prefix.folder-unverified svg path[fill="#D88920" i] { fill: #999 !important; }
+ui-tree-node ui-icon.prefix.folder-normal svg path[fill="#D88920"],
+ui-tree-node ui-icon.prefix.folder-normal svg path[fill="#D88920" i] { fill: #e0b52f !important; }
+ui-tree-node ui-icon.prefix.folder-cache-only svg path[fill="#D88920"],
+ui-tree-node ui-icon.prefix.folder-cache-only svg path[fill="#D88920" i] { fill: #3697e8 !important; }
+ui-tree-node ui-icon.prefix.folder-empty svg path[fill="#D88920"],
+ui-tree-node ui-icon.prefix.folder-empty svg path[fill="#D88920" i] { fill: #d9534f !important; }
 
 ui-tree-node .expand-indicator::before {
   border-left-color: #999 !important;
