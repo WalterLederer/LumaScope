@@ -352,9 +352,10 @@ export class GalleryPage {
     selectedPath: string,
     restoreId: number
   ): Promise<void> => {
-    // Normalize both Windows and POSIX separators for path comparisons.
+    // Prepare the complete restored state locally. Publish it only once after
+    // all required directory levels have been resolved.
     const normalizePath = (value: string): string =>
-      value.split('\\').join('/').replace(/\/+$/, '').toLocaleLowerCase();
+      value.split('\\\\').join('/').replace(/\\/+$/, '').toLocaleLowerCase();
 
     if (restoreId !== this.selectedTreeRestoreId) return;
     const normalizedSelection = normalizePath(selectedPath);
@@ -376,24 +377,23 @@ export class GalleryPage {
 
     const selectedRoot = matchingRoots[0];
     if (!selectedRoot) {
-      this.tree()?.updateNode(root);
+      if (restoreId === this.selectedTreeRestoreId) this.tree()?.updateTreeSnapshot(root);
       return;
     }
 
     const selectedRootIsTarget = normalizePath(selectedRoot.id) === normalizedSelection;
     selectedRoot.isSelected = selectedRootIsTarget;
     selectedRoot.isOnSelectedPath = !selectedRootIsTarget;
-    this.tree()?.updateNode(selectedRoot);
-    if (selectedRootIsTarget) return;
+    if (selectedRootIsTarget) {
+      if (restoreId === this.selectedTreeRestoreId) this.tree()?.updateTreeSnapshot(root);
+      return;
+    }
 
     const normalizedRootPath = normalizePath(selectedRoot.id);
-    const relativePath = normalizedSelection.slice(normalizedRootPath.length).replace(/^\//, '');
+    const relativePath = normalizedSelection.slice(normalizedRootPath.length).replace(/^\\//, '');
     const segments = relativePath.split('/').filter(Boolean);
     const childrenToCheck: TreeNode<string>[] = [];
 
-    // Resolve every missing directory level concurrently. The full path is
-    // already known, so serially waiting for each parent directory only adds
-    // avoidable round-trip latency.
     const findNode = (nodes: TreeNode<string>[], id: string): TreeNode<string> | undefined => {
       for (const node of nodes) {
         if (normalizePath(node.id) === normalizePath(id)) return node;
@@ -402,7 +402,7 @@ export class GalleryPage {
       }
       return undefined;
     };
-    const separator = selectedRoot.id.includes('\\') ? '\\' : '/';
+    const separator = selectedRoot.id.includes('\\\\') ? '\\\\' : '/';
     const parentPaths = segments.map((_, index) =>
       [selectedRoot.id, ...segments.slice(0, index)].join(separator)
     );
@@ -423,10 +423,7 @@ export class GalleryPage {
       const level = levelResults[index];
       let children = (parent.children ?? []).filter(child => child.lastUsedShortcut !== true);
       if (parent.children === undefined) {
-        if (level.directories === null) {
-          this.checkChildDirectoriesInBackground(childrenToCheck);
-          return;
-        }
+        if (level.directories === null) break;
         children = level.directories.map(directoryPath => ({
           ...treeNode(directoryPath, true),
           isSelected: false,
@@ -442,17 +439,16 @@ export class GalleryPage {
 
       const nextPath = normalizePath(selectedRoot.id) + '/' + segments.slice(0, index + 1).join('/');
       const nextNode = children.find(node => normalizePath(node.id) === nextPath);
-      if (!nextNode) {
-        this.checkChildDirectoriesInBackground(childrenToCheck);
-        return;
-      }
+      if (!nextNode) break;
 
       parent.isOpen = true;
       nextNode.isOnSelectedPath = true;
       nextNode.isSelected = index === segments.length - 1;
-      this.tree()?.updateNode(parent);
       parent = nextNode;
     }
+
+    if (restoreId !== this.selectedTreeRestoreId) return;
+    this.tree()?.updateTreeSnapshot(root);
     this.checkChildDirectoriesInBackground(childrenToCheck);
   };
 
