@@ -460,6 +460,7 @@ export class GalleryPage {
     void this.galleryState.hasDirEntries(pending.map(child => child.id)).then(result => {
       if (!result.success) return;
       result.data.forEach((hasChildren, index) => {
+        if (typeof hasChildren !== 'boolean') return;
         const child = pending[index];
         child.hasChildren = hasChildren;
         child.hasChildrenChecked = true;
