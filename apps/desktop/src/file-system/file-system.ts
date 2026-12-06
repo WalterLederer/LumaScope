@@ -610,10 +610,17 @@ export class FileSystem {
 
     const startedAt = performance.now();
     const workerPath = join(__dirname, 'directory-enumerator-worker.js');
+    let workerPathCheckMs = 0;
+    let workerDurationMs = 0;
     try {
-      if (!existsSync(workerPath)) throw new Error('Directory probe worker file is missing: ' + workerPath);
+      const pathCheckStartedAt = performance.now();
+      const workerExists = existsSync(workerPath);
+      workerPathCheckMs = performance.now() - pathCheckStartedAt;
+      if (!workerExists) throw new Error('Directory probe worker file is missing: ' + workerPath);
+      const workerStartedAt = performance.now();
       const data = await getDirectoryWorkerPool(workerPath)
         .run<Array<'normal' | 'cacheOnly' | 'empty' | 'noContent' | null>>({ mode: 'directoryProbe', paths });
+      workerDurationMs = performance.now() - workerStartedAt;
       if (!Array.isArray(data) || data.length !== paths.length) {
         throw new Error('Directory probe worker returned an invalid result.');
       }
@@ -625,6 +632,8 @@ export class FileSystem {
         emptyWithFiles: data.filter(value => value === 'empty').length,
         noContent: data.filter(value => value === 'noContent').length,
         unchecked: data.filter(value => value === null).length,
+        workerPathCheckMs: Number(workerPathCheckMs.toFixed(1)),
+        workerDurationMs: Number(workerDurationMs.toFixed(1)),
         durationMs: Number((performance.now() - startedAt).toFixed(1))
       }));
       return { success: true, data };
