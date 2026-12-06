@@ -70,6 +70,7 @@ struct MenuEntry {
 };
 struct ColoredMenuItem { std::wstring label; COLORREF color; bool submenu = false; };
 std::map<std::wstring, COLORREF> g_menuColors;
+std::set<ULONG_PTR> g_coloredMenuData;
 
 std::wstring ReadRegistryString(HKEY root, const std::wstring& subKey, const wchar_t* valueName) {
     HKEY key = nullptr;
@@ -475,7 +476,7 @@ LRESULT CALLBACK HostWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
     if (message == WM_MEASUREITEM) {
         auto* measure = reinterpret_cast<MEASUREITEMSTRUCT*>(lParam);
         if (measure && measure->CtlType == ODT_MENU && measure->itemData
-            && measure->itemID != kEditContextMenuCommand) {
+            && g_coloredMenuData.count(measure->itemData) != 0) {
             auto* colored = reinterpret_cast<ColoredMenuItem*>(measure->itemData);
             HDC dc = GetDC(window);
             HFONT font = static_cast<HFONT>(GetStockObject(DEFAULT_GUI_FONT));
@@ -503,7 +504,8 @@ LRESULT CALLBACK HostWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
     }
     if (message == WM_DRAWITEM) {
         auto* draw = reinterpret_cast<DRAWITEMSTRUCT*>(lParam);
-        if (draw && draw->CtlType == ODT_MENU && draw->itemID != kEditContextMenuCommand && draw->itemData) {
+        if (draw && draw->CtlType == ODT_MENU && draw->itemData
+            && g_coloredMenuData.count(draw->itemData) != 0) {
             auto* colored = reinterpret_cast<ColoredMenuItem*>(draw->itemData);
             const bool hot = (draw->itemState & ODS_SELECTED) != 0;
             COLORREF background = colored->color;
@@ -714,11 +716,15 @@ LRESULT CALLBACK HostWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
                                         MENUITEMINFOW update{}; update.cbSize = sizeof(update); update.fMask = MIIM_FTYPE | MIIM_DATA;
                                         update.fType = item.fType | MFT_OWNERDRAW;
                                         update.dwItemData = reinterpret_cast<ULONG_PTR>(ownerDraw.get());
-                                        if (SetMenuItemInfoW(menu, static_cast<UINT>(menuPosition), TRUE, &update)) coloredItems.push_back(std::move(ownerDraw));
+                                        if (SetMenuItemInfoW(menu, static_cast<UINT>(menuPosition), TRUE, &update)) {
+                                            g_coloredMenuData.insert(reinterpret_cast<ULONG_PTR>(ownerDraw.get()));
+                                            coloredItems.push_back(std::move(ownerDraw));
+                                        }
                                     }
                                     const UINT selected = TrackPopupMenuEx(menu,
                                         TPM_RETURNCMD | TPM_RIGHTBUTTON | TPM_LEFTALIGN | TPM_TOPALIGN,
                                         x, y, window, nullptr);
+                                    g_coloredMenuData.clear();
                                     fwprintf(stderr, L"[LumaScopeShellHost] TrackPopupMenuEx returned command=%u.\n", selected);
                                     if (selected == kEditContextMenuCommand) {
                                         EditMenuFilter(menuEntries, selectedFilter, filterConfigured, folderMenu, x, y);
