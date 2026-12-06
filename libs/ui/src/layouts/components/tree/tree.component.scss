@@ -15,7 +15,7 @@
   position: absolute;
   z-index: 1;
   top: 0;
-  height: calc(var(--dim-medium) * 4);
+  height: 100%;
   left: calc(var(--path-line-left) - 1px);
   width: 2px;
   background: repeating-linear-gradient(
@@ -32,9 +32,8 @@
   content: '';
   position: absolute;
   z-index: 1;
-  /* The elbow belongs at the bottom of this folder's own row, not at the
-     bottom of its entire expanded subtree. The next level's vertical segment
-     then continues from the same point at the deeper indentation. */
+  /* Connect the vertical run through the expanded branch to the next
+     indentation level. The child branch continues the path at its own offset. */
   top: calc(var(--dim-medium) * 4 - 1px);
   left: var(--path-line-left);
   width: calc(var(--dim-medium) * 3);
