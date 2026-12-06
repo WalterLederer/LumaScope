@@ -88,25 +88,10 @@ void PumpMessagesForShellDialog(HWND owner, const std::vector<HWND>& previousWin
         EnumWindows(FindNewOwnedWindow, reinterpret_cast<LPARAM>(&search));
         dialogSeen = dialogSeen || search.found;
 
-        if (dialogSeen) {
-            struct OpenContext { HWND owner; bool open; } context{ owner, false };
-            EnumWindows([](HWND window, LPARAM parameter) -> BOOL {
-                auto* context = reinterpret_cast<OpenContext*>(parameter);
-                if (!IsWindowVisible(window) || window == context->owner) return TRUE;
-                HWND currentOwner = GetWindow(window, GW_OWNER);
-                for (int depth = 0; currentOwner && depth < 8; ++depth) {
-                    if (currentOwner == context->owner) {
-                        context->open = true;
-                        return FALSE;
-                    }
-                    currentOwner = GetWindow(currentOwner, GW_OWNER);
-                }
-                return TRUE;
-            }, reinterpret_cast<LPARAM>(&context));
-            if (!context.open) break;
-        } else if (GetTickCount64() - started >= appearanceTimeoutMs) {
-            break;
-        }
+        // Once a new visible window owned by the invocation HWND has appeared,
+        // keep the COM apartment alive until all such newly-created windows close.
+        if (dialogSeen && !search.found) break;
+        if (!dialogSeen && GetTickCount64() - started >= appearanceTimeoutMs) break;
 
         const DWORD wait = MsgWaitForMultipleObjectsEx(0, nullptr, 100, QS_ALLINPUT, MWMO_INPUTAVAILABLE);
         if (wait == WAIT_OBJECT_0) {
@@ -117,6 +102,7 @@ void PumpMessagesForShellDialog(HWND owner, const std::vector<HWND>& previousWin
             }
         }
     }
+}
 }
 }
 
