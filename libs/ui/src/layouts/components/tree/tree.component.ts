@@ -19,7 +19,7 @@ export class TreeComponent<T> implements AfterViewInit, OnDestroy {
   private pathResizeObserver: ResizeObserver | null = null;
   private pathUpdateFrame = 0;
   readonly root = input.required<TreeNode<T>>();
-  readonly folderStatusColors = input<{ unverified: string; normal: string; cacheOnly: string; empty: string }>({ unverified: '#999999', normal: '#e0b52f', cacheOnly: '#3697e8', empty: '#d9534f' });
+  readonly folderStatusColors = input<{ unverified: string; normal: string; cacheOnly: string; empty: string; noContent?: string }>({ unverified: '#999999', normal: '#e0b52f', cacheOnly: '#3697e8', empty: '#d9534f', noContent: '#000000' });
   readonly enableLoading = input(false);
   readonly menu = input<TemplateRef<unknown> | null>(null);
   readonly inlineActions = input(false);
@@ -72,12 +72,13 @@ export class TreeComponent<T> implements AfterViewInit, OnDestroy {
     }
     for (const id of ids) this.getNodeRevisionSignal(id).update(value => value + 1);
   };
-  protected readonly folderStatusIconFilter = (status: 'unverified' | 'normal' | 'cacheOnly' | 'empty'): string => {
-    const color = this.folderStatusColors()[status].toLocaleLowerCase();
+  protected readonly folderStatusIconFilter = (status: 'unverified' | 'normal' | 'cacheOnly' | 'empty' | 'noContent'): string => {
+    const color = (this.folderStatusColors()[status] ?? '#000000').toLocaleLowerCase();
     if (status === 'unverified') return 'grayscale(1) opacity(.72)';
     if (status === 'normal' && color === '#e0b52f') return 'sepia(1) saturate(2.2) hue-rotate(2deg)';
     if (status === 'cacheOnly' && color === '#3697e8') return 'hue-rotate(165deg) saturate(1.35)';
     if (status === 'empty' && color === '#d9534f') return 'sepia(1) saturate(5) hue-rotate(315deg)';
+    if (status === 'noContent' && color === '#000000') return 'brightness(0)';
     const hex = color.replace('#', '');
     const red = parseInt(hex.slice(0, 2), 16) / 255;
     const green = parseInt(hex.slice(2, 4), 16) / 255;
@@ -114,6 +115,7 @@ export class TreeComponent<T> implements AfterViewInit, OnDestroy {
     switch (status) {
       case 'cacheOnly': return this.folderStatusColors().cacheOnly;
       case 'empty': return this.folderStatusColors().empty;
+      case 'noContent': return this.folderStatusColors().noContent ?? '#000000';
       case 'normal': return this.folderStatusColors().normal;
       default: return this.folderStatusColors().normal;
     }
@@ -268,7 +270,7 @@ export class TreeComponent<T> implements AfterViewInit, OnDestroy {
 
   /** Apply a complete probe batch directly to the affected node objects. */
   readonly updateNodeExpandabilities = (
-    updates: Array<{ id: T; status: 'normal' | 'cacheOnly' | 'empty' }>
+    updates: Array<{ id: T; status: 'normal' | 'cacheOnly' | 'empty' | 'noContent' }>
   ): void => {
     if (updates.length === 0) return;
     const root = this.treeRoot();
@@ -277,16 +279,16 @@ export class TreeComponent<T> implements AfterViewInit, OnDestroy {
       return;
     }
 
-    const remaining = new Map<T, 'normal' | 'cacheOnly' | 'empty'>();
+    const remaining = new Map<T, 'normal' | 'cacheOnly' | 'empty' | 'noContent'>();
     const changed: T[] = [];
     for (const update of updates) remaining.set(update.id, update.status);
     const apply = (nodes: TreeNode<T>[]): void => {
       for (const node of nodes) {
         const status = remaining.get(node.id);
         if (status !== undefined) {
-          if (node.expandabilityStatus !== status || node.hasChildren !== (status !== 'empty') || node.hasChildrenChecked !== true) {
+          if (node.expandabilityStatus !== status || node.hasChildren !== (status === 'normal' || status === 'cacheOnly') || node.hasChildrenChecked !== true) {
             node.expandabilityStatus = status;
-            node.hasChildren = status !== 'empty';
+            node.hasChildren = status === 'normal' || status === 'cacheOnly';
             node.hasChildrenChecked = true;
             changed.push(node.id);
           }
@@ -306,7 +308,7 @@ export class TreeComponent<T> implements AfterViewInit, OnDestroy {
   };
 
   /** Update one node without replacing its loaded children. */
-  readonly updateNodeExpandability = (id: T, status: 'normal' | 'cacheOnly' | 'empty'): void => {
+  readonly updateNodeExpandability = (id: T, status: 'normal' | 'cacheOnly' | 'empty' | 'noContent'): void => {
     this.updateNodeExpandabilities([{ id, status }]);
   };
 
