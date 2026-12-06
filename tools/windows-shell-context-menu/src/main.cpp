@@ -34,19 +34,58 @@ LRESULT CALLBACK MenuOwnerProc(HWND window, UINT message, WPARAM wParam, LPARAM 
 }
 
 void PumpForegroundOwnedDialogMessages(HWND owner) {
-    // Keep the COM context-menu handler alive only when the selected verb has
-    // actually activated a dialog owned by the Electron window. Do not wait for hidden
-    // or unrelated shell windows: they can otherwise hold focus in the helper
-    // for several seconds without displaying any useful UI.
-    HWND dialog = GetForegroundWindow();
-    if (!dialog || dialog == owner || GetAncestor(dialog, GA_ROOTOWNER) != owner) return;
+    // Some shell property handlers return from InvokeCommand before their
+    // property sheet becomes the foreground window. Keep the STA helper alive
+    // briefly while the shell creates that window, then pump messages until
+    // the owned dialog is closed.
+    const ULONGLONG deadline = GetTickCount64() + 3000;
+    HWND dialog = nullptr;
+    while (GetTickCount64() < deadline) {
+        HWND foreground = GetForegroundWindow();
+        if (foreground && foreground != owner
+            && GetAncestor(foreground, GA_ROOTOWNER) == owner) {
+            dialog = foreground;
+            break;
+        }
 
+        DWORD wait = MsgWaitForMultipleObjects(0, nullptr, FALSE, 50, QS_ALLINPUT);
+        if (wait == WAIT_OBJECT_0) {
+            MSG message{};
+            while (PeekMessageW(&message, nullptr, 0, 0, PM_REMOVE)) {
+                if (message.message == WM_QUIT) {
+                    PostQuitMessage(static_cast<int>(message.wParam));
+                    return;
+                }
+                TranslateMessage(&message);
+                DispatchMessageW(&message);
+            }
+        }
+    }
+
+    if (!dialog) {
+        HWND foreground = GetForegroundWindow();
+        fwprintf(stderr,
+            L"[LumaScope] No foreground dialog detected for ownerHWND=%p; foregroundHWND=%p, foregroundRootOwner=%p\\n",
+            static_cast<void*>(owner), static_cast<void*>(foreground),
+            static_cast<void*>(foreground ? GetAncestor(foreground, GA_ROOTOWNER) : nullptr));
+        return;
+    }
+
+    fwprintf(stderr, L"[LumaScope] Pumping owned property dialog: HWND=%p, ownerHWND=%p\\n",
+        static_cast<void*>(dialog), static_cast<void*>(owner));
     while (IsWindow(dialog)) {
-        MSG message{};
-        const BOOL result = GetMessageW(&message, nullptr, 0, 0);
-        if (result <= 0) break;
-        TranslateMessage(&message);
-        DispatchMessageW(&message);
+        const DWORD wait = MsgWaitForMultipleObjects(0, nullptr, FALSE, INFINITE, QS_ALLINPUT);
+        if (wait == WAIT_OBJECT_0) {
+            MSG message{};
+            while (PeekMessageW(&message, nullptr, 0, 0, PM_REMOVE)) {
+                if (message.message == WM_QUIT) {
+                    PostQuitMessage(static_cast<int>(message.wParam));
+                    return;
+                }
+                TranslateMessage(&message);
+                DispatchMessageW(&message);
+            }
+        }
     }
 }
 
@@ -142,6 +181,14 @@ int Run(const std::wstring& filePath, int x, int y, HWND invocationOwner) {
             // Some shell handlers inspect lpVerb even when CMIC_MASK_UNICODE
             // is set, so neither field may be null.
             const UINT commandOffset = selected - firstCommand;
+            wchar_t canonicalVerb[256]{};
+            const HRESULT verbResult = contextMenu->GetCommandString(commandOffset, GCS_VERBW,
+                nullptr, reinterpret_cast<LPSTR>(canonicalVerb),
+                static_cast<UINT>(std::size(canonicalVerb)));
+            fwprintf(stderr,
+                L"[LumaScope] Selected shell verb: %ls (GetCommandString HRESULT=0x%08lX)\\n",
+                SUCCEEDED(verbResult) ? canonicalVerb : L"<unavailable>",
+                static_cast<unsigned long>(verbResult));
             CMINVOKECOMMANDINFOEX invoke{};
             invoke.cbSize = sizeof(invoke);
             invoke.fMask = CMIC_MASK_UNICODE;
@@ -181,9 +228,12 @@ int Run(const std::wstring& filePath, int x, int y, HWND invocationOwner) {
                 return 17;
             }
 
-            // This covers native dialogs opened by shell verbs such as
-            // Advanced Security, as well as the Properties dialog above.
-            PumpForegroundOwnedDialogMessages(invocationOwner);
+            // Properties handlers may return S_OK before their dialog is
+            // created. Wait for and service that window only for the canonical
+            // Properties verb; other shell commands retain their normal return.
+            if (SUCCEEDED(verbResult) && _wcsicmp(canonicalVerb, L"properties") == 0) {
+                PumpForegroundOwnedDialogMessages(invocationOwner);
+            }
             PostMessageW(owner, WM_NULL, 0, 0);
         } else {
             PostMessageW(owner, WM_NULL, 0, 0);
