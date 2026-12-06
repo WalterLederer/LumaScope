@@ -514,7 +514,8 @@ LRESULT CALLBACK HostWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
             FillRect(draw->hDC, &draw->rcItem, brush);
             DeleteObject(brush);
             SetBkMode(draw->hDC, TRANSPARENT);
-            SetTextColor(draw->hDC, RGB(255, 255, 255));
+            const int luminance = (GetRValue(background) * 299 + GetGValue(background) * 587 + GetBValue(background) * 114) / 1000;
+            SetTextColor(draw->hDC, luminance > 155 ? RGB(24, 24, 24) : RGB(255, 255, 255));
             RECT textRect = draw->rcItem; textRect.left += 28; textRect.right -= 18;
             DrawTextW(draw->hDC, colored->label.c_str(), -1, &textRect, DT_SINGLELINE | DT_VCENTER | DT_LEFT | DT_END_ELLIPSIS);
             if (draw->itemState & ODS_CHECKED) {
