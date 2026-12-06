@@ -653,14 +653,16 @@ export class GalleryPage {
           status
         }));
         console.info('[Gallery.folderProbe] Batch resolved', resolved);
+        const updates: Array<{ id: string; status: 'normal' | 'cacheOnly' | 'empty' }> = [];
         result.data.forEach((hasChildren, index) => {
           if (hasChildren === null) return;
           const child = batch[index];
           child.expandabilityStatus = hasChildren;
           child.hasChildren = hasChildren === 'normal' || hasChildren === 'cacheOnly';
           child.hasChildrenChecked = true;
-          this.tree()?.updateNodeExpandability(child.id, hasChildren);
+          updates.push({ id: child.id, status: hasChildren });
         });
+        this.tree()?.updateNodeExpandabilities(updates);
       } catch (error) {
         console.warn('[Gallery.folderProbe] Batch threw', {
           paths: batch.map(child => child.id),
