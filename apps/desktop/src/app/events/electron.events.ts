@@ -8,6 +8,7 @@ import { encodeExr, init as initExr } from 'exrs';
 import { CaptureFormat, CapturePreview, CaptureResult, CaptureSources, CaptureTarget, FileListing, supportedFileExtensions, formatOsDateTime } from 'internal-api';
 import Vips from 'wasm-vips';
 import { execFile } from 'node:child_process';
+import * as inspector from 'node:inspector';
 import koffi from 'koffi';
 import * as fsSync from 'node:fs';
 import * as fs from 'node:fs/promises';
@@ -910,6 +911,84 @@ export default class ElectronEvents {
       }
     }, 250);
     eventLoopMonitor.unref();
+
+    // Capture a short startup CPU profile in the main process. Event-loop lag
+    // and process CPU usage show that the main thread is busy, but do not
+    // identify which synchronous function is consuming the time.
+    const cpuProfileSession = new inspector.Session();
+    try {
+      cpuProfileSession.connect();
+      cpuProfileSession.post('Profiler.enable', enableError => {
+        if (enableError) {
+          console.warn('[Performance] Could not enable startup CPU profiler:', enableError.message);
+          cpuProfileSession.disconnect();
+          return;
+        }
+        cpuProfileSession.post('Profiler.start', startError => {
+          if (startError) {
+            console.warn('[Performance] Could not start startup CPU profiler:', startError.message);
+            cpuProfileSession.disconnect();
+            return;
+          }
+          const profileTimer = setTimeout(() => {
+            cpuProfileSession.post('Profiler.stop', (stopError, response) => {
+              try {
+                if (stopError) {
+                  console.warn('[Performance] Could not stop startup CPU profiler:', stopError.message);
+                  return;
+                }
+                const profile = (response as unknown as {
+                  profile?: {
+                    nodes: Array<{
+                      id: number;
+                      callFrame: { functionName?: string; url?: string; lineNumber?: number; columnNumber?: number };
+                    }>;
+                    samples?: number[];
+                    timeDeltas?: number[];
+                  };
+                } | undefined)?.profile;
+                if (!profile) return;
+                const nodes = new Map(profile.nodes.map(node => [node.id, node]));
+                const totals = new Map<number, { samples: number; sampledUs: number }>();
+                for (let index = 0; index < (profile.samples?.length ?? 0); index++) {
+                  const id = profile.samples![index];
+                  const current = totals.get(id) ?? { samples: 0, sampledUs: 0 };
+                  current.samples++;
+                  current.sampledUs += profile.timeDeltas?.[index] ?? 1000;
+                  totals.set(id, current);
+                }
+                const hottest = [...totals.entries()]
+                  .map(([id, total]) => {
+                    const frame = nodes.get(id)?.callFrame;
+                    return {
+                      function: frame?.functionName || '(anonymous)',
+                      url: frame?.url || '',
+                      line: frame?.lineNumber === undefined ? null : frame.lineNumber + 1,
+                      samples: total.samples,
+                      sampledMs: Number((total.sampledUs / 1000).toFixed(1))
+                    };
+                  })
+                  .sort((left, right) => right.sampledMs - left.sampledMs)
+                  .slice(0, 25);
+                console.info('[Performance] STARTUP MAIN CPU PROFILE', JSON.stringify({
+                  durationMs: profile.timeDeltas?.reduce((sum, value) => sum + value, 0)
+                    ? Number((profile.timeDeltas.reduce((sum, value) => sum + value, 0) / 1000).toFixed(1))
+                    : 15000,
+                  samples: profile.samples?.length ?? 0,
+                  hottest
+                }));
+              } finally {
+                cpuProfileSession.disconnect();
+              }
+            });
+          }, 15000);
+          profileTimer.unref();
+        });
+      });
+    } catch (error) {
+      console.warn('[Performance] Startup CPU profiler unavailable:', error);
+      cpuProfileSession.disconnect();
+    }
 
     ipcMain.handle('Diagnostics.ping', (event): { receivedAt: number; windowRole: string } => {
       const senderWindow = BrowserWindow.fromWebContents(event.sender);
