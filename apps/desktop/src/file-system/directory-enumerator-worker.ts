@@ -47,6 +47,8 @@ if (!port) throw new Error('Directory enumerator worker has no parent port.');
 type NativeHandle = number | bigint;
 
 type NativeDirectoryProbeApi = {
+  fileTimeType: ReturnType<typeof koffi.struct>;
+  findDataType: ReturnType<typeof koffi.struct>;
   findFirst: (pattern: string, infoLevel: number, data: Record<string, unknown>, searchOperation: number, filter: null, flags: number) => NativeHandle;
   findNext: (handle: NativeHandle, data: Record<string, unknown>) => number;
   findClose: (handle: NativeHandle) => number;
@@ -65,7 +67,7 @@ const getNativeDirectoryProbe = (): NativeDirectoryProbeApi => {
     low: 'uint32_t',
     high: 'uint32_t'
   });
-  koffi.struct(findDataTypeName, {
+  const FindData = koffi.struct(findDataTypeName, {
     attributes: 'uint32_t',
     creationTime: FileTime,
     lastAccessTime: FileTime,
@@ -79,6 +81,8 @@ const getNativeDirectoryProbe = (): NativeDirectoryProbeApi => {
   });
 
   cachedNativeDirectoryProbe = {
+    fileTimeType: FileTime,
+    findDataType: FindData,
     findFirst: kernel32.func(`uintptr_t __stdcall FindFirstFileExW(const char16_t *fileName, int32_t infoLevel, _Out_ ${findDataTypeName} *findData, int32_t searchOperation, void *searchFilter, uint32_t flags)`),
     findNext: kernel32.func(`int32_t __stdcall FindNextFileW(uintptr_t findHandle, _Out_ ${findDataTypeName} *findData)`),
     findClose: kernel32.func('int32_t __stdcall FindClose(uintptr_t findHandle)'),
