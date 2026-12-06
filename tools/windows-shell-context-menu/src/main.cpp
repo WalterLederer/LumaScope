@@ -68,7 +68,7 @@ struct MenuEntry {
     std::wstring application;
     unsigned depth = 0;
 };
-struct ColoredMenuItem { std::wstring label; COLORREF color; };
+struct ColoredMenuItem { std::wstring label; COLORREF color; bool submenu = false; };
 std::map<std::wstring, COLORREF> g_menuColors;
 
 std::wstring ReadRegistryString(HKEY root, const std::wstring& subKey, const wchar_t* valueName) {
@@ -519,6 +519,10 @@ LRESULT CALLBACK HostWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
                 RECT checkRect = draw->rcItem; checkRect.left += 6; checkRect.right = checkRect.left + 16;
                 DrawFrameControl(draw->hDC, &checkRect, DFC_MENU, DFCS_MENUCHECK);
             }
+            if (colored->submenu) {
+                RECT arrowRect = draw->rcItem; arrowRect.left = arrowRect.right - 18; arrowRect.right -= 4;
+                DrawFrameControl(draw->hDC, &arrowRect, DFC_MENU, DFCS_MENUARROWRIGHT);
+            }
             return TRUE;
         }
         if (draw && draw->CtlType == ODT_MENU && draw->itemID == kEditContextMenuCommand) {
@@ -696,7 +700,7 @@ LRESULT CALLBACK HostWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
                                     std::vector<std::unique_ptr<ColoredMenuItem>> coloredItems;
                                     std::map<std::wstring, unsigned> colorDuplicates;
                                     for (int menuPosition = 0; menuPosition < GetMenuItemCount(menu); ++menuPosition) {
-                                        MENUITEMINFOW item{}; item.cbSize = sizeof(item); item.fMask = MIIM_ID | MIIM_FTYPE;
+                                        MENUITEMINFOW item{}; item.cbSize = sizeof(item); item.fMask = MIIM_ID | MIIM_FTYPE | MIIM_SUBMENU;
                                         if (!GetMenuItemInfoW(menu, static_cast<UINT>(menuPosition), TRUE, &item) || (item.fType & MFT_SEPARATOR) || (item.fType & MFT_OWNERDRAW)) continue;
                                         const std::wstring label = MenuItemText(menu, static_cast<UINT>(menuPosition), item.wID);
                                         const unsigned duplicate = colorDuplicates[label]++;
@@ -706,6 +710,7 @@ LRESULT CALLBACK HostWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
                                         auto ownerDraw = std::make_unique<ColoredMenuItem>();
                                         ownerDraw->label = label;
                                         ownerDraw->color = color->second;
+                                        ownerDraw->submenu = item.hSubMenu != nullptr;
                                         MENUITEMINFOW update{}; update.cbSize = sizeof(update); update.fMask = MIIM_FTYPE | MIIM_DATA;
                                         update.fType = item.fType | MFT_OWNERDRAW;
                                         update.dwItemData = reinterpret_cast<ULONG_PTR>(ownerDraw.get());
