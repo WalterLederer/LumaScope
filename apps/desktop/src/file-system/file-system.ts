@@ -78,7 +78,15 @@ class DirectoryWorkerPool {
     if (this.closed) return;
     while (this.queue.length > 0) {
       let slot = this.slots.find(candidate => candidate.task === undefined);
-      if (!slot && this.slots.length < this.size) slot = this.createSlot();
+      if (!slot && this.slots.length < this.size) {
+        try {
+          slot = this.createSlot();
+        } catch (error) {
+          const failedTask = this.queue.shift()!;
+          failedTask.reject(error instanceof Error ? error : new Error(String(error)));
+          continue;
+        }
+      }
       if (!slot) return;
 
       const task = this.queue.shift()!;
