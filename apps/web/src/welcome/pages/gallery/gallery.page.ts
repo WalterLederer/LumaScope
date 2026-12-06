@@ -160,7 +160,8 @@ export class GalleryPage {
         ...node,
         isSelected: false,
         hasChildren: true,
-        hasChildrenChecked: false
+        hasChildrenChecked: false,
+        expandabilityStatus: 'unverified'
       }));
 
       const restoredRoot = { ...root, children };
@@ -325,7 +326,8 @@ export class GalleryPage {
         ? await this.withLastUsedShortcut(selectedRoot.id, children)
         : children;
       parent.children = visibleChildren;
-      parent.hasChildren = visibleChildren.length > 0;
+      parent.expandabilityStatus = this.getDirectoryExpandability(visibleChildren);
+      parent.hasChildren = parent.expandabilityStatus !== 'empty';
       parent.hasChildrenChecked = true;
       parent.isOpen = true;
       childrenToCheck.push(...children);
@@ -450,12 +452,19 @@ export class GalleryPage {
         hasChildrenChecked: false
       }));
       node.children = await this.withLastUsedShortcut(state.node.id, children);
-      node.hasChildren = node.children.length > 0;
+      node.expandabilityStatus = this.getDirectoryExpandability(node.children);
+      node.hasChildren = node.expandabilityStatus !== 'empty';
       node.hasChildrenChecked = true;
     }
 
     this.tree()?.updateNode(node);
     if (result.success) this.checkChildDirectoriesInBackground(node.children ?? []);
+  };
+
+  private readonly getDirectoryExpandability = (children: TreeNode<string>[]): 'normal' | 'cacheOnly' | 'empty' => {
+    const directories = children.filter(child => child.lastUsedShortcut !== true);
+    if (directories.some(child => !['.cache', '.thumbnails'].includes((child.label ?? '').toLocaleLowerCase()))) return 'normal';
+    return directories.length > 0 ? 'cacheOnly' : 'empty';
   };
 
   /**
@@ -473,9 +482,10 @@ export class GalleryPage {
       result.data.forEach((hasChildren, index) => {
         if (typeof hasChildren !== 'boolean') return;
         const child = pending[index];
-        child.hasChildren = hasChildren;
+        child.expandabilityStatus = hasChildren;
+        child.hasChildren = hasChildren === 'normal' || hasChildren === 'cacheOnly';
         child.hasChildrenChecked = true;
-        this.tree()?.updateNodeHasChildren(child.id, hasChildren, true);
+        this.tree()?.updateNodeExpandability(child.id, hasChildren);
       });
     }).catch(() => undefined);
   };
