@@ -11,9 +11,9 @@ export interface TreeNode<T> {
   isSelected?: boolean;
   isLoading?: boolean;
   hasChildren?: boolean;
-  /** False until the asynchronous directory-only probe has completed. */
+  /** False until the asynchronous directory-content probe has completed. */
   hasChildrenChecked?: boolean;
-  /** Result of the asynchronous directory probe; cacheOnly means only generated cache folders exist. */
+  /** Result of the asynchronous directory-content probe; noContent means there are no files or subfolders. */
   expandabilityStatus?: 'unverified' | 'normal' | 'cacheOnly' | 'empty' | 'noContent';
   /** Marks a directory on the expanded path to the selected descendant. */
   isOnSelectedPath?: boolean;
