@@ -599,6 +599,9 @@ export class FileSystem {
       if (!existsSync(workerPath)) throw new Error('Directory probe worker file is missing: ' + workerPath);
       const data = await getDirectoryWorkerPool(workerPath)
         .run<Array<'normal' | 'cacheOnly' | 'empty' | null>>({ mode: 'directoryProbe', paths });
+      if (!Array.isArray(data) || data.length !== paths.length) {
+        throw new Error('Directory probe worker returned an invalid result.');
+      }
       console.info('[FileSystem.hasDirectoriesEntries] DONE', JSON.stringify({
         count: paths.length,
         expandable: data.filter(value => value === 'normal' || value === 'cacheOnly').length,
@@ -715,6 +718,9 @@ export class FileSystem {
           includeUnsupported,
           supportedExtensions: supportedFileExtensions
         });
+        if (!enumeration || !Array.isArray(enumeration.files)) {
+          throw new Error('Directory enumeration worker returned an invalid result.');
+        }
       } catch (workerError) {
         const workerMessage = workerError instanceof Error ? workerError.message : String(workerError);
         if (/\\bENOENT\\b|no such file or directory/i.test(workerMessage)) throw workerError;
