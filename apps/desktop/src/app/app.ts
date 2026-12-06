@@ -36,63 +36,10 @@ export default class App {
   private static shutdownStartedAt: number | null = null;
   private static startupStartedAt: number | null = null;
   private static systemNumberLocaleLogged = false;
-  private static memoryDiagnosticsTimer: ReturnType<typeof setInterval> | null = null;
-  private static memoryDiagnosticsStartedAt: number | null = null;
-  private static memoryDiagnosticsInProgress = false;
-
   private static logStartup(event: string, details: Record<string, unknown> = {}): void {
     console.warn(`[Startup] ${event}`, {
       elapsedMs: App.startupStartedAt === null ? null : Date.now() - App.startupStartedAt,
       ...details
-    });
-  }
-
-  private static logMemorySnapshot(reason: string): void {
-    try {
-      const now = Date.now();
-      const elapsedMs = App.memoryDiagnosticsStartedAt === null ? null : now - App.memoryDiagnosticsStartedAt;
-      const toMb = (bytes: number): number => Math.round(bytes / 1024 / 1024);
-      const mainMemory = process.memoryUsage();
-      // Electron's getAppMetrics() synchronously queries every Chromium
-      // process. On this machine that diagnostic call coincides with multi-second
-      // main-process stalls, so periodic memory sampling must stay local and cheap.
-      // Renderer/GPU process details remain available through the on-demand
-      // ProcessManager.getProcessMemoryUsage diagnostic action.
-      console.info('[MemoryDiagnostics] Snapshot', {
-        reason,
-        elapsedMs,
-        main: {
-          pid: process.pid,
-          rssMb: toMb(mainMemory.rss),
-          heapUsedMb: toMb(mainMemory.heapUsed),
-          heapTotalMb: toMb(mainMemory.heapTotal),
-          externalMb: toMb(mainMemory.external),
-          arrayBuffersMb: toMb(mainMemory.arrayBuffers)
-        }
-      });
-    } catch (error) {
-      console.warn('[MemoryDiagnostics] Could not collect process memory snapshot:', error);
-    }
-  }
-
-  private static startMemoryDiagnostics(): void {
-    if (App.memoryDiagnosticsTimer !== null) return;
-    App.memoryDiagnosticsStartedAt = Date.now();
-    App.logMemorySnapshot('startup');
-    let sampleCount = 0;
-    App.memoryDiagnosticsTimer = setInterval(() => {
-      sampleCount++;
-      App.logMemorySnapshot('interval');
-      // Capture startup growth densely, then reduce log volume while keeping
-      // the monitor active for long-running sessions.
-      if (sampleCount === 60 && App.memoryDiagnosticsTimer !== null) {
-        clearInterval(App.memoryDiagnosticsTimer);
-        App.memoryDiagnosticsTimer = setInterval(() => App.logMemorySnapshot('interval'), 30000);
-      }
-    }, 5000);
-    App.application.once('will-quit', () => {
-      if (App.memoryDiagnosticsTimer !== null) clearInterval(App.memoryDiagnosticsTimer);
-      App.memoryDiagnosticsTimer = null;
     });
   }
 
@@ -198,7 +145,6 @@ export default class App {
   }
 
   private static onReady() {
-    App.startMemoryDiagnostics();
     // This method will be called when Electron has finished
     // initialization and is ready to create browser windows.
     // Some APIs can only be used after this event occurs.
@@ -372,7 +318,6 @@ export default class App {
     });
     App.mainWindow.webContents.on('render-process-gone', (_event, details) => {
       App.logShutdown('main-render-process-gone', { details });
-      App.logMemorySnapshot('renderer-process-gone');
       console.error('[Startup] Renderer process exited unexpectedly:', details);
     });
     App.mainWindow.webContents.on('unresponsive', () => {
