@@ -204,18 +204,13 @@ export class TreeComponent<T> implements AfterViewInit, OnDestroy {
           const indicatorRect = expandIndicator.getBoundingClientRect();
           const folderRect = folderIcon.getBoundingClientRect();
           const rowRect = row.getBoundingClientRect();
-          // The Last used row inserts a text label between the disclosure
-          // control and folder icon. Anchor its guide before that label rather
-          // than halfway to the folder icon, which would place it beside/over
-          // the folder name. Keep the ordinary guide in the icon gap.
-          const lastUsedLabel = row.querySelector<HTMLElement>('.last-used-label');
-          const anchorX = lastUsedLabel
-            ? indicatorRect.right + 2
-            : (indicatorRect.right + folderRect.left) * 0.5;
+          // Both guides use exactly the same anchor. The Last used guide
+          // receives a negative horizontal offset, so it is always to the
+          // left of the normal guide, independent of the shortcut row label.
           // Expanding a folder may reveal children below it, but must never
           // move the path to those newly visible, unselected rows.
           return {
-            x: anchorX - surfaceRect.left + horizontalOffset,
+            x: (indicatorRect.right + folderRect.left) * 0.5 - surfaceRect.left + horizontalOffset,
             y: rowRect.top + rowRect.height * 0.5 - surfaceRect.top
           };
         })
