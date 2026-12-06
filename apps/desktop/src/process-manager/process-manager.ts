@@ -587,12 +587,7 @@ export class ProcessManager {
     const request = this.windowsShellRequestQueue.then(async () => {
       await this.ensureWindowsShellHost();
       return new Promise<void>((resolve, reject) => {
-        const timeout = setTimeout(() => {
-          this.windowsShellResponse = null;
-          reject(new Error('The Windows Shell host did not complete the context-menu command within 60 seconds.'));
-        }, 60000);
         this.windowsShellResponse = error => {
-          clearTimeout(timeout);
           this.windowsShellResponse = null;
           if (error) reject(error);
           else resolve();
@@ -600,7 +595,6 @@ export class ProcessManager {
         try {
           this.writeWindowsShellCommand(`SHOW\t${point.x}\t${point.y}\t${pathHex}`);
         } catch (error) {
-          clearTimeout(timeout);
           this.windowsShellResponse = null;
           reject(error);
         }
