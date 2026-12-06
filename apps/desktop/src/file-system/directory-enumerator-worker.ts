@@ -73,7 +73,7 @@ const probeDirectoryContents = async (directoryPath: string): Promise<DirectoryP
 const probeDirectories = async (paths: string[]): Promise<Array<DirectoryProbeStatus | null>> =>
   Promise.all(paths.map(async path => {
     try {
-      return await probeDirectoryForSubdirectories(path);
+      return await probeDirectoryContents(path);
     } catch (error) {
       console.warn('[FileSystem.hasDirectoriesEntries] Directory probe failed:', {
         path, error: error instanceof Error ? error.message : String(error)
