@@ -36,11 +36,76 @@ export default class App {
   private static shutdownStartedAt: number | null = null;
   private static startupStartedAt: number | null = null;
   private static systemNumberLocaleLogged = false;
+  private static memoryDiagnosticsTimer: ReturnType<typeof setInterval> | null = null;
+  private static memoryDiagnosticsStartedAt: number | null = null;
+  private static memoryDiagnosticsInProgress = false;
 
   private static logStartup(event: string, details: Record<string, unknown> = {}): void {
     console.warn(`[Startup] ${event}`, {
       elapsedMs: App.startupStartedAt === null ? null : Date.now() - App.startupStartedAt,
       ...details
+    });
+  }
+
+  private static logMemorySnapshot(reason: string): void {
+    try {
+      const now = Date.now();
+      const elapsedMs = App.memoryDiagnosticsStartedAt === null ? null : now - App.memoryDiagnosticsStartedAt;
+      const toMb = (bytes: number): number => Math.round(bytes / 1024 / 1024);
+      const mainMemory = process.memoryUsage();
+      const windows = BrowserWindow.getAllWindows().filter(window =>
+        !window.isDestroyed() && !window.webContents.isDestroyed()
+      );
+      const windowByPid = new Map<number, string>();
+      for (const window of windows) {
+        windowByPid.set(window.webContents.getOSProcessId(), window.getTitle().trim() || 'Untitled window');
+      }
+      const processes = App.application.getAppMetrics()
+        .map(metric => ({
+          pid: metric.pid,
+          type: String(metric.type ?? 'Unknown'),
+          window: windowByPid.get(metric.pid) ?? null,
+          workingSetMb: toMb(metric.memory.workingSetSize * 1024),
+          privateMb: toMb(metric.memory.privateBytes * 1024),
+          sharedMb: toMb(metric.memory.sharedBytes * 1024)
+        }))
+        .sort((a, b) => b.privateMb - a.privateMb);
+      console.info('[MemoryDiagnostics] Snapshot', {
+        reason,
+        elapsedMs,
+        main: {
+          pid: process.pid,
+          rssMb: toMb(mainMemory.rss),
+          heapUsedMb: toMb(mainMemory.heapUsed),
+          heapTotalMb: toMb(mainMemory.heapTotal),
+          externalMb: toMb(mainMemory.external),
+          arrayBuffersMb: toMb(mainMemory.arrayBuffers)
+        },
+        processes
+      });
+    } catch (error) {
+      console.warn('[MemoryDiagnostics] Could not collect process memory snapshot:', error);
+    }
+  }
+
+  private static startMemoryDiagnostics(): void {
+    if (App.memoryDiagnosticsTimer !== null) return;
+    App.memoryDiagnosticsStartedAt = Date.now();
+    App.logMemorySnapshot('startup');
+    let sampleCount = 0;
+    App.memoryDiagnosticsTimer = setInterval(() => {
+      sampleCount++;
+      App.logMemorySnapshot('interval');
+      // Capture startup growth densely, then reduce log volume while keeping
+      // the monitor active for long-running sessions.
+      if (sampleCount === 60 && App.memoryDiagnosticsTimer !== null) {
+        clearInterval(App.memoryDiagnosticsTimer);
+        App.memoryDiagnosticsTimer = setInterval(() => App.logMemorySnapshot('interval'), 30000);
+      }
+    }, 5000);
+    App.application.once('will-quit', () => {
+      if (App.memoryDiagnosticsTimer !== null) clearInterval(App.memoryDiagnosticsTimer);
+      App.memoryDiagnosticsTimer = null;
     });
   }
 
@@ -146,6 +211,7 @@ export default class App {
   }
 
   private static onReady() {
+    App.startMemoryDiagnostics();
     // This method will be called when Electron has finished
     // initialization and is ready to create browser windows.
     // Some APIs can only be used after this event occurs.
@@ -319,6 +385,7 @@ export default class App {
     });
     App.mainWindow.webContents.on('render-process-gone', (_event, details) => {
       App.logShutdown('main-render-process-gone', { details });
+      App.logMemorySnapshot('renderer-process-gone');
       console.error('[Startup] Renderer process exited unexpectedly:', details);
     });
     App.mainWindow.webContents.on('unresponsive', () => {
