@@ -6,310 +6,234 @@
 #include <shobjidl.h>
 #include <objbase.h>
 #include <string>
+#include <vector>
+#include <memory>
 #include <cstdio>
 #include <cstdint>
-#include <vector>
-#include <algorithm>
+#include <cwchar>
+#include <thread>
+#include <iostream>
 
 namespace {
-IContextMenu2* g_contextMenu2 = nullptr;
-IContextMenu3* g_contextMenu3 = nullptr;
+constexpr UINT kShowCommand = WM_APP + 10;
+constexpr UINT kStopCommand = WM_APP + 11;
+constexpr wchar_t kWindowClass[] = L"LumaScopePersistentShellHost";
 
-LRESULT CALLBACK MenuOwnerProc(HWND window, UINT message, WPARAM wParam, LPARAM lParam) {
-    if (g_contextMenu3) {
-        LRESULT result = 0;
-        if (g_contextMenu3->HandleMenuMsg2(message, wParam, lParam, &result) == S_OK) return result;
+struct RetainedContextMenu {
+    IContextMenu* menu = nullptr;
+    IContextMenu2* menu2 = nullptr;
+    IContextMenu3* menu3 = nullptr;
+    ~RetainedContextMenu() {
+        if (menu3) menu3->Release();
+        if (menu2) menu2->Release();
+        if (menu) menu->Release();
     }
-    if (g_contextMenu2) {
+};
+
+HWND g_hostWindow = nullptr;
+HWND g_invocationOwner = nullptr;
+IContextMenu2* g_activeMenu2 = nullptr;
+IContextMenu3* g_activeMenu3 = nullptr;
+std::vector<std::unique_ptr<RetainedContextMenu>> g_retainedMenus;
+
+LRESULT CALLBACK HostWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM lParam) {
+    if (g_activeMenu3) {
+        LRESULT result = 0;
+        if (g_activeMenu3->HandleMenuMsg2(message, wParam, lParam, &result) == S_OK) return result;
+    }
+    if (g_activeMenu2) {
         switch (message) {
         case WM_INITMENUPOPUP:
         case WM_DRAWITEM:
         case WM_MEASUREITEM:
         case WM_MENUCHAR:
-            if (g_contextMenu2->HandleMenuMsg(message, wParam, lParam) == S_OK) return 0;
+            if (g_activeMenu2->HandleMenuMsg(message, wParam, lParam) == S_OK) return 0;
             break;
-        default:
-            break;
+        default: break;
         }
+    }
+    if (message == kShowCommand) {
+        auto* command = reinterpret_cast<std::wstring*>(lParam);
+        if (command) {
+            // The request is owned by this message handler and is deleted here.
+            // Processing on this STA thread keeps all shell COM calls serialized.
+            std::wstring request = std::move(*command);
+            delete command;
+            // Request format: x<TAB>y<TAB>UTF-16LE path encoded as hexadecimal.
+            const size_t first = request.find(L'\t');
+            const size_t second = first == std::wstring::npos ? first : request.find(L'\t', first + 1);
+            if (first != std::wstring::npos && second != std::wstring::npos) {
+                const int x = _wtoi(request.substr(0, first).c_str());
+                const int y = _wtoi(request.substr(first + 1, second - first - 1).c_str());
+                const std::wstring hex = request.substr(second + 1);
+                std::wstring path;
+                path.reserve(hex.size() / 4);
+                bool valid = (hex.size() % 4) == 0;
+                for (size_t i = 0; valid && i < hex.size(); i += 4) {
+                    wchar_t value = 0;
+                    for (size_t j = 0; j < 4; ++j) {
+                        const wchar_t c = hex[i + j];
+                        int digit = c >= L'0' && c <= L'9' ? c - L'0'
+                            : c >= L'a' && c <= L'f' ? c - L'a' + 10
+                            : c >= L'A' && c <= L'F' ? c - L'A' + 10 : -1;
+                        if (digit < 0) { valid = false; break; }
+                        value = static_cast<wchar_t>((value << 4) | digit);
+                    }
+                    if (valid) path.push_back(value);
+                }
+                if (valid && !path.empty()) {
+                    PIDLIST_ABSOLUTE absoluteItem = nullptr;
+                    HRESULT hr = SHParseDisplayName(path.c_str(), nullptr, &absoluteItem, 0, nullptr);
+                    IShellFolder* parentFolder = nullptr;
+                    PCUITEMID_CHILD childItem = nullptr;
+                    if (SUCCEEDED(hr) && absoluteItem) {
+                        hr = SHBindToParent(absoluteItem, IID_PPV_ARGS(&parentFolder), &childItem);
+                    }
+                    if (SUCCEEDED(hr) && parentFolder && childItem) {
+                        auto retained = std::make_unique<RetainedContextMenu>();
+                        hr = parentFolder->GetUIObjectOf(g_invocationOwner, 1, &childItem,
+                            IID_IContextMenu, nullptr, reinterpret_cast<void**>(&retained->menu));
+                        parentFolder->Release();
+                        parentFolder = nullptr;
+                        CoTaskMemFree(absoluteItem);
+                        absoluteItem = nullptr;
+                        if (SUCCEEDED(hr) && retained->menu) {
+                            retained->menu->QueryInterface(IID_PPV_ARGS(&retained->menu2));
+                            retained->menu->QueryInterface(IID_PPV_ARGS(&retained->menu3));
+                            g_activeMenu2 = retained->menu2;
+                            g_activeMenu3 = retained->menu3;
+                            HMENU menu = CreatePopupMenu();
+                            if (menu) {
+                                constexpr UINT firstCommand = 1;
+                                constexpr UINT lastCommand = 0x7FFF;
+                                hr = retained->menu->QueryContextMenu(menu, 0, firstCommand, lastCommand, CMF_NORMAL);
+                                if (SUCCEEDED(hr)) {
+                                    SetForegroundWindow(window);
+                                    const UINT selected = TrackPopupMenuEx(menu,
+                                        TPM_RETURNCMD | TPM_RIGHTBUTTON | TPM_LEFTALIGN | TPM_TOPALIGN,
+                                        x, y, window, nullptr);
+                                    if (selected >= firstCommand && selected <= lastCommand) {
+                                        const UINT offset = selected - firstCommand;
+                                        CMINVOKECOMMANDINFOEX invoke{};
+                                        invoke.cbSize = sizeof(invoke);
+                                        invoke.fMask = CMIC_MASK_UNICODE | CMIC_MASK_NOASYNC;
+                                        invoke.hwnd = g_invocationOwner;
+                                        invoke.lpVerb = MAKEINTRESOURCEA(offset);
+                                        invoke.lpVerbW = MAKEINTRESOURCEW(offset);
+                                        invoke.nShow = SW_SHOWNORMAL;
+                                        hr = retained->menu->InvokeCommand(reinterpret_cast<LPCMINVOKECOMMANDINFO>(&invoke));
+                                        fwprintf(stderr, L"[LumaScopeShellHost] InvokeCommand HRESULT=0x%08lX, offset=%u, owner=%p\n",
+                                            static_cast<unsigned long>(hr), offset, static_cast<void*>(g_invocationOwner));
+                                        if (FAILED(hr)) {
+                                            CMINVOKECOMMANDINFO retry{};
+                                            retry.cbSize = sizeof(retry);
+                                            retry.fMask = CMIC_MASK_NOASYNC;
+                                            retry.hwnd = g_invocationOwner;
+                                            retry.lpVerb = MAKEINTRESOURCEA(offset);
+                                            retry.nShow = SW_SHOWNORMAL;
+                                            hr = retained->menu->InvokeCommand(&retry);
+                                            fwprintf(stderr, L"[LumaScopeShellHost] Classic InvokeCommand HRESULT=0x%08lX\n",
+                                                static_cast<unsigned long>(hr));
+                                        }
+                                    }
+                                }
+                                DestroyMenu(menu);
+                            }
+                            // Keep the COM context-menu object (and its shell extension module)
+                            // alive for the lifetime of the host. No dialog-window heuristics:
+                            // shell handlers may create UI asynchronously or use nonstandard owners.
+                            g_retainedMenus.push_back(std::move(retained));
+                            g_activeMenu2 = nullptr;
+                            g_activeMenu3 = nullptr;
+                        }
+                    }
+                    if (parentFolder) parentFolder->Release();
+                    if (absoluteItem) CoTaskMemFree(absoluteItem);
+                }
+            }
+            std::wcout << L"RESULT\t0" << std::endl;
+        }
+        return 0;
+    }
+    if (message == kStopCommand) {
+        PostQuitMessage(0);
+        return 0;
     }
     return DefWindowProcW(window, message, wParam, lParam);
 }
 
-struct OwnedWindowSearch {
-    HWND owner;
-    const std::vector<HWND>* previous;
-    bool found;
-};
-
-BOOL CALLBACK FindNewOwnedWindow(HWND window, LPARAM parameter) {
-    auto* search = reinterpret_cast<OwnedWindowSearch*>(parameter);
-    if (!IsWindowVisible(window) || window == search->owner) return TRUE;
-    HWND currentOwner = GetWindow(window, GW_OWNER);
-    for (int depth = 0; currentOwner && depth < 8; ++depth) {
-        if (currentOwner == search->owner) {
-            if (std::find(search->previous->begin(), search->previous->end(), window) == search->previous->end()) {
-                search->found = true;
-                return FALSE;
-            }
-            return TRUE;
-        }
-        currentOwner = GetWindow(currentOwner, GW_OWNER);
-    }
-    return TRUE;
-}
-
-std::vector<HWND> SnapshotOwnedWindows(HWND owner) {
-    std::vector<HWND> windows;
-    struct SnapshotContext { HWND owner; std::vector<HWND>* windows; } context{ owner, &windows };
-    EnumWindows([](HWND window, LPARAM parameter) -> BOOL {
-        auto* context = reinterpret_cast<SnapshotContext*>(parameter);
-        if (!IsWindowVisible(window) || window == context->owner) return TRUE;
-        HWND currentOwner = GetWindow(window, GW_OWNER);
-        for (int depth = 0; currentOwner && depth < 8; ++depth) {
-            if (currentOwner == context->owner) {
-                context->windows->push_back(window);
-                break;
-            }
-            currentOwner = GetWindow(currentOwner, GW_OWNER);
-        }
-        return TRUE;
-    }, reinterpret_cast<LPARAM>(&context));
-    return windows;
-}
-
-void PumpMessagesForShellDialog(HWND owner, const std::vector<HWND>& previousWindows) {
-    constexpr DWORD appearanceTimeoutMs = 2000;
-    const ULONGLONG started = GetTickCount64();
-    bool dialogSeen = false;
-    MSG message{};
-
-    while (true) {
-        OwnedWindowSearch search{ owner, &previousWindows, false };
-        EnumWindows(FindNewOwnedWindow, reinterpret_cast<LPARAM>(&search));
-        dialogSeen = dialogSeen || search.found;
-
-        // Once a new visible window owned by the invocation HWND has appeared,
-        // keep the COM apartment alive until all such newly-created windows close.
-        if (dialogSeen && !search.found) break;
-        if (!dialogSeen && GetTickCount64() - started >= appearanceTimeoutMs) break;
-
-        const DWORD wait = MsgWaitForMultipleObjectsEx(0, nullptr, 100, QS_ALLINPUT, MWMO_INPUTAVAILABLE);
-        if (wait == WAIT_OBJECT_0) {
-            while (PeekMessageW(&message, nullptr, 0, 0, PM_REMOVE)) {
-                if (message.message == WM_QUIT) return;
-                TranslateMessage(&message);
-                DispatchMessageW(&message);
-            }
-        }
-    }
-}
-}
-}
-
-bool ParseInteger(const wchar_t* value, int& result) {
+bool DecodeOwner(const wchar_t* value, HWND& owner) {
     if (!value || !*value) return false;
     wchar_t* end = nullptr;
-    const long parsed = wcstol(value, &end, 10);
-    if (!end || *end != L'\0' || parsed < -100000 || parsed > 100000) return false;
-    result = static_cast<int>(parsed);
-    return true;
-}
-
-int Run(const std::wstring& filePath, int x, int y, HWND invocationOwner) {
-    const HRESULT initialized = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
-    if (FAILED(initialized)) return 10;
-
-    HWND shellOwner = invocationOwner;
-    if (IsWindow(invocationOwner)) {
-        HWND rootOwner = GetAncestor(invocationOwner, GA_ROOTOWNER);
-        if (rootOwner) shellOwner = rootOwner;
-    }
-
-    const wchar_t* className = L"LumaScopeShellContextMenuOwner";
-    WNDCLASSW windowClass{};
-    windowClass.lpfnWndProc = MenuOwnerProc;
-    windowClass.hInstance = GetModuleHandleW(nullptr);
-    windowClass.lpszClassName = className;
-    RegisterClassW(&windowClass);
-
-    // A tiny helper-owned window receives IContextMenu2/3 owner-draw and
-    // submenu messages. It is separate from Electron so the native shell
-    // extension message protocol remains intact.
-    HWND owner = CreateWindowExW(WS_EX_TOOLWINDOW | WS_EX_TOPMOST, className, L"",
-        WS_POPUP, x, y, 1, 1, nullptr, nullptr, windowClass.hInstance, nullptr);
-    if (!owner) {
-        CoUninitialize();
-        return 11;
-    }
-
-    PIDLIST_ABSOLUTE absoluteItem = nullptr;
-    HRESULT result = SHParseDisplayName(filePath.c_str(), nullptr, &absoluteItem, 0, nullptr);
-    if (FAILED(result) || !absoluteItem) {
-        DestroyWindow(owner);
-        CoUninitialize();
-        return 12;
-    }
-
-    IShellFolder* parentFolder = nullptr;
-    PCUITEMID_CHILD childItem = nullptr;
-    result = SHBindToParent(absoluteItem, IID_PPV_ARGS(&parentFolder), &childItem);
-    if (FAILED(result) || !parentFolder || !childItem) {
-        CoTaskMemFree(absoluteItem);
-        DestroyWindow(owner);
-        CoUninitialize();
-        return 13;
-    }
-
-    IContextMenu* contextMenu = nullptr;
-    result = parentFolder->GetUIObjectOf(shellOwner, 1, &childItem, IID_IContextMenu, nullptr,
-        reinterpret_cast<void**>(&contextMenu));
-    parentFolder->Release();
-    CoTaskMemFree(absoluteItem);
-    if (FAILED(result) || !contextMenu) {
-        DestroyWindow(owner);
-        CoUninitialize();
-        return 14;
-    }
-
-    contextMenu->QueryInterface(IID_PPV_ARGS(&g_contextMenu2));
-    contextMenu->QueryInterface(IID_PPV_ARGS(&g_contextMenu3));
-
-    HMENU menu = CreatePopupMenu();
-    if (!menu) {
-        if (g_contextMenu3) { g_contextMenu3->Release(); g_contextMenu3 = nullptr; }
-        if (g_contextMenu2) { g_contextMenu2->Release(); g_contextMenu2 = nullptr; }
-        contextMenu->Release();
-        DestroyWindow(owner);
-        CoUninitialize();
-        return 15;
-    }
-
-    constexpr UINT firstCommand = 1;
-    constexpr UINT lastCommand = 0x7FFF;
-    result = contextMenu->QueryContextMenu(menu, 0, firstCommand, lastCommand, CMF_NORMAL);
-    if (FAILED(result)) {
-        fwprintf(stderr, L"[LumaScope] IContextMenu::QueryContextMenu failed: HRESULT=0x%08lX\n",
-            static_cast<unsigned long>(result));
-    }
-    if (SUCCEEDED(result)) {
-        ShowWindow(owner, SW_SHOWNOACTIVATE);
-        SetForegroundWindow(owner);
-        const UINT selected = TrackPopupMenuEx(menu,
-            TPM_RETURNCMD | TPM_RIGHTBUTTON | TPM_LEFTALIGN | TPM_TOPALIGN,
-            x, y, owner, nullptr);
-        if (selected >= firstCommand && selected <= lastCommand) {
-            fwprintf(stderr, L"[LumaScope] Selected shell command: id=%u, offset=%u, menuOwnerHWND=%p, invocationOwnerHWND=%p\n", selected, selected - firstCommand, static_cast<void*>(owner), static_cast<void*>(shellOwner));
-            // Match the invocation pattern used by Explorer++: pass the
-            // selected command offset in both ANSI and Unicode verb fields.
-            // Some shell handlers inspect lpVerb even when CMIC_MASK_UNICODE
-            // is set, so neither field may be null.
-            const UINT commandOffset = selected - firstCommand;
-            wchar_t canonicalVerb[256]{};
-            const HRESULT verbResult = contextMenu->GetCommandString(commandOffset, GCS_VERBW,
-                nullptr, reinterpret_cast<LPSTR>(canonicalVerb),
-                256);
-            fwprintf(stderr,
-                L"[LumaScope] Selected shell verb: %ls (GetCommandString HRESULT=0x%08lX)\\n",
-                SUCCEEDED(verbResult) ? canonicalVerb : L"<unavailable>",
-                static_cast<unsigned long>(verbResult));
-            const std::vector<HWND> previousOwnedWindows = SnapshotOwnedWindows(shellOwner);
-            CMINVOKECOMMANDINFOEX invoke{};
-            invoke.cbSize = sizeof(invoke);
-            // Keep shell command execution synchronous. This is important for
-            // dialog-producing verbs: the COM context-menu object and its STA
-            // must remain alive until the handler has finished its UI work.
-            invoke.fMask = CMIC_MASK_UNICODE | CMIC_MASK_NOASYNC;
-            invoke.hwnd = shellOwner;
-            invoke.lpVerb = MAKEINTRESOURCEA(commandOffset);
-            invoke.lpVerbW = MAKEINTRESOURCEW(commandOffset);
-            invoke.nShow = SW_SHOWNORMAL;
-            HRESULT invokeResult =
-                contextMenu->InvokeCommand(reinterpret_cast<LPCMINVOKECOMMANDINFO>(&invoke));
-            fwprintf(stderr,
-                L"[LumaScope] IContextMenu::InvokeCommand: HRESULT=0x%08lX, commandOffset=%u, ownerHWND=%p\n",
-                static_cast<unsigned long>(invokeResult), commandOffset, static_cast<void*>(shellOwner));
-            if (FAILED(invokeResult)) {
-                // Retry with the classic structure used by Explorer for shell
-                // handlers that do not support CMINVOKECOMMANDINFOEX.
-                fwprintf(stderr, L"[LumaScope] Extended InvokeCommand failed; retrying ordinal %u\n",
-                    commandOffset);
-                CMINVOKECOMMANDINFO retry{};
-                retry.cbSize = sizeof(retry);
-                retry.fMask = CMIC_MASK_NOASYNC;
-                retry.hwnd = shellOwner;
-                retry.lpVerb = MAKEINTRESOURCEA(commandOffset);
-                retry.nShow = SW_SHOWNORMAL;
-                invokeResult = contextMenu->InvokeCommand(&retry);
-                fwprintf(stderr,
-                    L"[LumaScope] Classic InvokeCommand: HRESULT=0x%08lX, commandOffset=%u, ownerHWND=%p\n",
-                    static_cast<unsigned long>(invokeResult), commandOffset, static_cast<void*>(shellOwner));
-            }
-            if (FAILED(invokeResult)) {
-                fwprintf(stderr, L"[LumaScope] IContextMenu::InvokeCommand retry failed: HRESULT=0x%08lX\n",
-                    static_cast<unsigned long>(invokeResult));
-                DestroyMenu(menu);
-                if (g_contextMenu3) { g_contextMenu3->Release(); g_contextMenu3 = nullptr; }
-                if (g_contextMenu2) { g_contextMenu2->Release(); g_contextMenu2 = nullptr; }
-                contextMenu->Release();
-                DestroyWindow(owner);
-                CoUninitialize();
-                return 17;
-            }
-
-            PostMessageW(owner, WM_NULL, 0, 0);
-            if (SUCCEEDED(invokeResult)) {
-                // Keep the COM context, STA and helper process alive while a
-                // newly-created shell dialog owned by the invocation HWND exists.
-                PumpMessagesForShellDialog(shellOwner, previousOwnedWindows);
-            }
-        } else {
-            PostMessageW(owner, WM_NULL, 0, 0);
-        }
-    }
-
-    DestroyMenu(menu);
-    if (g_contextMenu3) { g_contextMenu3->Release(); g_contextMenu3 = nullptr; }
-    if (g_contextMenu2) { g_contextMenu2->Release(); g_contextMenu2 = nullptr; }
-    contextMenu->Release();
-    DestroyWindow(owner);
-    CoUninitialize();
-    return SUCCEEDED(result) ? 0 : 16;
+    const unsigned long long parsed = std::wcstoull(value, &end, 10);
+    if (!end || *end != L'\0' || parsed == 0) return false;
+    owner = reinterpret_cast<HWND>(static_cast<std::uintptr_t>(parsed));
+    return IsWindow(owner) != FALSE;
 }
 }
 
-int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
+int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
-    int argumentCount = 0;
-    LPWSTR* arguments = CommandLineToArgvW(GetCommandLineW(), &argumentCount);
-    if (!arguments) return 2;
-    // The final three arguments are always screen X, screen Y and the owner
-    // HWND. Reassemble everything between the executable and those values so
-    // file paths containing spaces remain valid even if Windows quoting differs.
-    if (argumentCount < 5) {
-        fwprintf(stderr, L"[LumaScope] Invalid argument count: %d (expected at least 5)\n", argumentCount);
-        LocalFree(arguments);
-        return 3;
+    int argc = 0;
+    LPWSTR* argv = CommandLineToArgvW(GetCommandLineW(), &argc);
+    if (!argv || argc != 2) {
+        if (argv) LocalFree(argv);
+        return 2;
     }
+    HWND owner = nullptr;
+    const bool validOwner = DecodeOwner(argv[1], owner);
+    LocalFree(argv);
+    if (!validOwner) return 3;
 
-    const int xIndex = argumentCount - 3;
-    const int yIndex = argumentCount - 2;
-    const int ownerIndex = argumentCount - 1;
-    int x = 0;
-    int y = 0;
-    const bool validPosition = ParseInteger(arguments[xIndex], x) && ParseInteger(arguments[yIndex], y);
-    wchar_t* ownerEnd = nullptr;
-    const unsigned long long ownerValue = wcstoull(arguments[ownerIndex], &ownerEnd, 10);
-    const bool validOwner = ownerEnd && *ownerEnd == L'\0' && ownerValue != 0;
-    std::wstring path;
-    for (int i = 1; i < xIndex; ++i) {
-        if (!path.empty()) path += L' ';
-        path += arguments[i];
+    const HRESULT initialized = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
+    if (FAILED(initialized)) return 4;
+
+    WNDCLASSW windowClass{};
+    windowClass.lpfnWndProc = HostWindowProc;
+    windowClass.hInstance = instance;
+    windowClass.lpszClassName = kWindowClass;
+    RegisterClassW(&windowClass);
+    g_hostWindow = CreateWindowExW(WS_EX_TOOLWINDOW, kWindowClass, L"LumaScope Shell Host",
+        WS_POPUP, 0, 0, 1, 1, nullptr, nullptr, instance, nullptr);
+    if (!g_hostWindow) {
+        CoUninitialize();
+        return 5;
     }
-    LocalFree(arguments);
-    if (!validPosition || !validOwner || path.empty()) {
-        fwprintf(stderr, L"[LumaScope] Invalid arguments: x/y valid=%d, owner valid=%d, path length=%zu\n",
-            validPosition ? 1 : 0, validOwner ? 1 : 0, path.size());
-        return 4;
+    g_invocationOwner = GetAncestor(owner, GA_ROOTOWNER);
+    if (!g_invocationOwner) g_invocationOwner = owner;
+
+    std::wcout << L"READY" << std::endl;
+    std::thread inputThread([] {
+        std::wstring line;
+        while (std::getline(std::wcin, line)) {
+            if (line == L"STOP") {
+                PostMessageW(g_hostWindow, kStopCommand, 0, 0);
+                return;
+            }
+            if (line.rfind(L"SHOW\t", 0) == 0) {
+                auto* request = new (std::nothrow) std::wstring(line.substr(5));
+                if (!request || !PostMessageW(g_hostWindow, kShowCommand, 0, reinterpret_cast<LPARAM>(request))) {
+                    delete request;
+                    std::wcerr << L"[LumaScopeShellHost] Could not queue shell request." << std::endl;
+                }
+            }
+        }
+        PostMessageW(g_hostWindow, kStopCommand, 0, 0);
+    });
+
+    MSG message{};
+    while (GetMessageW(&message, nullptr, 0, 0) > 0) {
+        TranslateMessage(&message);
+        DispatchMessageW(&message);
     }
-    return Run(path, x, y, reinterpret_cast<HWND>(static_cast<std::uintptr_t>(ownerValue)));
+    if (inputThread.joinable()) {
+        // stdin is closed by the parent during shutdown; detach only if it is still blocked.
+        inputThread.detach();
+    }
+    g_activeMenu2 = nullptr;
+    g_activeMenu3 = nullptr;
+    g_retainedMenus.clear();
+    DestroyWindow(g_hostWindow);
+    CoUninitialize();
+    return 0;
 }
