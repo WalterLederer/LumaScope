@@ -757,12 +757,6 @@ export class GalleryPage {
     }
   };
 
-  private readonly getDirectoryExpandability = (children: TreeNode<string>[]): 'normal' | 'cacheOnly' | 'empty' => {
-    const directories = children.filter(child => child.lastUsedShortcut !== true);
-    if (directories.some(child => !['.cache', '.thumbnails'].includes((child.label ?? '').toLocaleLowerCase()))) return 'normal';
-    return directories.length > 0 ? 'cacheOnly' : 'empty';
-  };
-
   /**
    * Resolve optimistic expand arrows after the current tree update has rendered.
    * Each probe stops at the first relevant entry and never delays folder loading.
