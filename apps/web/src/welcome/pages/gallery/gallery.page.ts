@@ -157,6 +157,8 @@ export class GalleryPage {
 
   protected readonly showLastUsedPath = signal(false);
   protected readonly folderStatusColors = signal<{ unverified: string; normal: string; cacheOnly: string; empty: string; noContent: string }>({ ...defaultFavoriteFolderStatusColors });
+  protected readonly lastUsedRowColor = signal('#b7791f');
+  protected readonly lastUsedPathColor = signal('#a56de2');
   protected readonly hasLastUsedPath = signal(false);
 
   private selectedTreeRestoreId = 0;
@@ -258,6 +260,8 @@ export class GalleryPage {
         ...defaultFavoriteFolderStatusColors,
         ...config.gallery.folderStatusColors
       });
+      this.lastUsedRowColor.set(config.gallery.lastUsedRowColor ?? '#b7791f');
+      this.lastUsedPathColor.set(config.gallery.lastUsedPathColor ?? '#a56de2');
     });
 
     // Only the image-grid instance owns window-title and automatic cache-build side effects.
@@ -584,6 +588,18 @@ export class GalleryPage {
     const colors = { ...this.folderStatusColors(), [status]: color };
     this.folderStatusColors.set(colors);
     this.configuration.updateGalleryConfig({ folderStatusColors: colors });
+  };
+
+  protected readonly onLastUsedColorChange = (kind: 'row' | 'path', event: Event): void => {
+    const color = (event.target as HTMLInputElement).value;
+    if (!/^#[0-9A-Fa-f]{6}$/.test(color)) return;
+    if (kind === 'row') {
+      this.lastUsedRowColor.set(color);
+      this.configuration.updateGalleryConfig({ lastUsedRowColor: color });
+    } else {
+      this.lastUsedPathColor.set(color);
+      this.configuration.updateGalleryConfig({ lastUsedPathColor: color });
+    }
   };
 
   protected readonly onShowLastUsedPathChange = async (event: Event): Promise<void> => {
