@@ -15,7 +15,7 @@
   position: absolute;
   z-index: 1;
   top: 0;
-  bottom: 0;
+  height: calc(var(--dim-medium) * 4);
   left: var(--path-line-left);
   border-left: 2px dotted var(--selected-path-color, #999);
   pointer-events: none;
