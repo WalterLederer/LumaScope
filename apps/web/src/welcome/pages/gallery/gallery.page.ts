@@ -351,8 +351,9 @@ export class GalleryPage {
       }
       return undefined;
     };
+    const separator = selectedRoot.id.includes('\\') ? '\\' : '/';
     const parentPaths = segments.map((_, index) =>
-      `${selectedRoot.id}/${segments.slice(0, index).join('/')}`
+      [selectedRoot.id, ...segments.slice(0, index)].join(separator)
     );
     const levelResults = await Promise.all(parentPaths.map(async parentPath => {
       const existing = findNode([root], parentPath);
