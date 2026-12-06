@@ -237,7 +237,7 @@ export class TreeComponent<T> implements AfterViewInit, OnDestroy {
   /** Publish in-place mutations, or replace the root if a new one was prepared. */
   readonly updateTreeSnapshot = (root: TreeNode<T>): void => {
     if (this.treeRoot() !== root) this.treeRoot.set(root);
-    else this.notifyTreeChanged();
+    this.notifyTreeChanged();
   };
 
   /** Return the live tree state; callers must publish mutations with updateTreeSnapshot. */
