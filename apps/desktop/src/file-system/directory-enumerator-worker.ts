@@ -13,6 +13,7 @@ type FastDirectoryEntry = {
   mtimeMs: number;
 };
 type FastReaddir = (directory: string, recursive: boolean) => Promise<Iterable<FastDirectoryEntry>>;
+type DirectoryProbeStatus = 'normal' | 'cacheOnly' | 'empty';
 type DirectoryProbeRequest = { mode: 'directoryProbe'; paths: string[] };
 type WorkerRequest = {
   path: string;
@@ -104,7 +105,7 @@ const createFindData = (): Record<string, unknown> => ({
   alternateFileName: ''
 });
 
-const probeDirectoryForSubdirectories = (directory: string): boolean => {
+const probeDirectoryForSubdirectories = (directory: string): DirectoryProbeStatus => {
   const api = getNativeDirectoryProbe();
   const findData = createFindData();
   const rawPattern = join(directory, '*');
@@ -127,26 +128,29 @@ const probeDirectoryForSubdirectories = (directory: string): boolean => {
       handle = api.findFirst(pattern, 1, findData, 0, null, 0);
       invalidHandle = handle === 0 || handle === -1 || handle === -1n || handle === 0xffffffffffffffffn;
     } else if (error === 2 || error === 18) {
-      return false;
+      return 'empty';
     } else {
       throw new Error('FindFirstFileExW failed with Windows error ' + error + '.');
     }
   }
   if (invalidHandle) {
     const error = Number(api.getLastError());
-    if (error === 2 || error === 18) return false;
+    if (error === 2 || error === 18) return 'empty';
     throw new Error('FindFirstFileExW failed with Windows error ' + error + '.');
   }
 
+  let hasCacheDirectory = false;
   try {
     do {
       const name = String(findData.fileName ?? '');
       const attributes = Number(findData.attributes ?? 0);
-      if ((attributes & 0x10) !== 0
-        && name !== '.' && name !== '..'
-        && name.toLocaleLowerCase() !== '.cache'
-        && name.toLocaleLowerCase() !== '.thumbnails') {
-        return true;
+      if ((attributes & 0x10) !== 0 && name !== '.' && name !== '..') {
+        const normalizedName = name.toLocaleLowerCase();
+        if (normalizedName === '.cache' || normalizedName === '.thumbnails') {
+          hasCacheDirectory = true;
+        } else {
+          return 'normal';
+        }
       }
     } while (Number(api.findNext(handle, findData)) !== 0);
 
@@ -154,13 +158,13 @@ const probeDirectoryForSubdirectories = (directory: string): boolean => {
     if (error !== 18) {
       throw new Error('FindNextFileW failed with Windows error ' + error + '.');
     }
-    return false;
+    return hasCacheDirectory ? 'cacheOnly' : 'empty';
   } finally {
     api.findClose(handle);
   }
 };
 
-const probeDirectories = async (paths: string[]): Promise<Array<boolean | null>> => {
+const probeDirectories = async (paths: string[]): Promise<Array<DirectoryProbeStatus | null>> => {
   if (process.platform === 'win32') {
     return paths.map(path => {
       try {
@@ -176,8 +180,9 @@ const probeDirectories = async (paths: string[]): Promise<Array<boolean | null>>
   return Promise.all(paths.map(async path => {
     try {
       const entries = await readdir(path, { withFileTypes: true });
-      return entries.some(entry => entry.isDirectory()
-        && !['.cache', '.thumbnails'].includes(entry.name.toLocaleLowerCase()));
+      const directories = entries.filter(entry => entry.isDirectory());
+      if (directories.some(entry => !['.cache', '.thumbnails'].includes(entry.name.toLocaleLowerCase()))) return 'normal';
+      return directories.length > 0 ? 'cacheOnly' : 'empty';
     } catch {
       return null;
     }
