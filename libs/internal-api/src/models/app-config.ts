@@ -55,6 +55,15 @@ export interface AppConfigV1 {
   gallery: AppConfigV1Gallery;
   system: AppConfigV1System;
   preferences?: AppConfigV1Preferences;
+  /** Separate Windows Shell context-menu filters for files and folders. */
+  windowsContextMenu?: {
+    files?: AppConfigV1WindowsContextMenuFilter;
+    folders?: AppConfigV1WindowsContextMenuFilter;
+  };
+}
+export interface AppConfigV1WindowsContextMenuFilter {
+  configured: boolean;
+  entries: Array<{ key: string; label: string; application: string; selected: boolean }>;
 }
 export interface AppConfigV1Gallery {
   locations: string[];
@@ -195,7 +204,10 @@ export const isAppConfig: (input: unknown) => input is AppConfigV1 = (() => {
   const _io0 = (input: any): boolean =>
     1 === input.version && ('object' === typeof input.gallery && null !== input.gallery && _io1(input.gallery))
     && ('object' === typeof input.system && null !== input.system && _io2(input.system))
-    && (undefined === input.preferences || 'object' === typeof input.preferences && null !== input.preferences && _io4(input.preferences));
+    && (undefined === input.preferences || 'object' === typeof input.preferences && null !== input.preferences && _io4(input.preferences))
+    && (undefined === input.windowsContextMenu || 'object' === typeof input.windowsContextMenu && null !== input.windowsContextMenu && !Array.isArray(input.windowsContextMenu)
+      && (undefined === input.windowsContextMenu.files || _io5(input.windowsContextMenu.files))
+      && (undefined === input.windowsContextMenu.folders || _io5(input.windowsContextMenu.folders)));
   const _io1 = (input: any): boolean =>
     Array.isArray(input.locations) && input.locations.every((elem: any) => 'string' === typeof elem)
     && (undefined === input.autoSortFavorites || 'boolean' === typeof input.autoSortFavorites)
@@ -241,6 +253,12 @@ export const isAppConfig: (input: unknown) => input is AppConfigV1 = (() => {
   const _io3 = (input: any): boolean =>
     'number' === typeof input.x && 'number' === typeof input.y && 'number' === typeof input.width
     && 'number' === typeof input.height;
+  const _io5 = (input: any): boolean =>
+    typeof input.configured === 'boolean'
+    && Array.isArray(input.entries)
+    && input.entries.every((entry: any) => entry !== null && typeof entry === 'object' && !Array.isArray(entry)
+      && typeof entry.key === 'string' && typeof entry.label === 'string'
+      && typeof entry.application === 'string' && typeof entry.selected === 'boolean');
   const _io4 = (input: any): boolean =>
     (undefined === input.theme || 'dark' === input.theme || 'light' === input.theme)
     && (undefined === input.buttonStyle || 'blue' === input.buttonStyle || 'flat' === input.buttonStyle || 'outlined' === input.buttonStyle || 'soft' === input.buttonStyle || 'rounded' === input.buttonStyle)
