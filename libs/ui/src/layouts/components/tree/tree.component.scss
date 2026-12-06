@@ -23,8 +23,7 @@
     var(--selected-path-color, #e0b52f) 0 2px,
     transparent 2px 5px
   );
-  /* A restrained dark edge keeps yellow, blue and red visible on either theme. */
-  filter: drop-shadow(0 0 1px rgba(0, 0, 0, 0.72));
+  /* Keep the status color itself dominant; no shadow that can mute yellow into grey. */
   pointer-events: none;
 }
 
@@ -39,8 +38,12 @@
   top: calc(var(--dim-medium) * 4 - 1px);
   left: var(--path-line-left);
   width: calc(var(--dim-medium) * 3);
-  border-top: 2px dotted var(--selected-path-color, #999);
-  filter: drop-shadow(0 0 1px rgba(0, 0, 0, 0.72));
+  height: 2px;
+  background: repeating-linear-gradient(
+    to right,
+    var(--selected-path-color, #e0b52f) 0 2px,
+    transparent 2px 5px
+  );
   pointer-events: none;
 }
 
