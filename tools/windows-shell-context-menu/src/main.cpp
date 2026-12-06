@@ -514,8 +514,25 @@ LRESULT CALLBACK HostWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
                 DrawFrameControl(draw->hDC, &checkRect, DFC_MENU, DFCS_MENUCHECK);
             }
             if (colored->submenu) {
-                RECT arrowRect = draw->rcItem; arrowRect.left = arrowRect.right - 18; arrowRect.right -= 4;
-                DrawFrameControl(draw->hDC, &arrowRect, DFC_MENU, DFCS_MENUARROWRIGHT);
+                // Draw the same simple right-pointing submenu chevron used by
+                // the standard menu renderer. DrawFrameControl's themed menu
+                // arrow can disappear against custom owner-draw backgrounds.
+                const int centerY = (draw->rcItem.top + draw->rcItem.bottom) / 2;
+                const int tipX = draw->rcItem.right - 9;
+                POINT arrow[] = {
+                    { tipX - 4, centerY - 5 },
+                    { tipX + 1, centerY },
+                    { tipX - 4, centerY + 5 }
+                };
+                HBRUSH arrowBrush = CreateSolidBrush(GetTextColor(draw->hDC));
+                HPEN arrowPen = CreatePen(PS_SOLID, 1, GetTextColor(draw->hDC));
+                HGDIOBJ previousBrush = SelectObject(draw->hDC, arrowBrush);
+                HGDIOBJ previousPen = SelectObject(draw->hDC, arrowPen);
+                Polygon(draw->hDC, arrow, static_cast<int>(std::size(arrow)));
+                if (previousPen) SelectObject(draw->hDC, previousPen);
+                if (previousBrush) SelectObject(draw->hDC, previousBrush);
+                DeleteObject(arrowPen);
+                DeleteObject(arrowBrush);
             }
             return TRUE;
         }
