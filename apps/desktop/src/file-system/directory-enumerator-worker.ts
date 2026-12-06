@@ -1,7 +1,6 @@
 import { parentPort, threadId } from 'node:worker_threads';
-import { readdir, stat } from 'node:fs/promises';
+import { opendir, readdir, stat } from 'node:fs/promises';
 import { extname, join } from 'node:path';
-import koffi from 'koffi';
 
 type FastDirectoryEntry = {
   name: string;
@@ -46,149 +45,36 @@ type WorkerResult = {
 const port = parentPort;
 if (!port) throw new Error('Directory enumerator worker has no parent port.');
 
-type NativeHandle = number | bigint;
-
-type NativeDirectoryProbeApi = {
-  fileTimeType: ReturnType<typeof koffi.struct>;
-  findDataType: ReturnType<typeof koffi.struct>;
-  findFirst: (pattern: string, infoLevel: number, data: Record<string, unknown>, searchOperation: number, filter: null, flags: number) => NativeHandle;
-  findNext: (handle: NativeHandle, data: Record<string, unknown>) => number;
-  findClose: (handle: NativeHandle) => number;
-  getLastError: () => number;
-};
-
-let cachedNativeDirectoryProbe: NativeDirectoryProbeApi | null = null;
-
-const getNativeDirectoryProbe = (): NativeDirectoryProbeApi => {
-  if (cachedNativeDirectoryProbe) return cachedNativeDirectoryProbe;
-
-  const kernel32 = koffi.load('kernel32.dll');
-  const fileTimeTypeName = 'LumaScopeProbeFileTime_' + threadId;
-  const findDataTypeName = 'LumaScopeProbeFindDataW_' + threadId;
-  const FileTime = koffi.struct(fileTimeTypeName, {
-    low: 'uint32_t',
-    high: 'uint32_t'
-  });
-  const FindData = koffi.struct(findDataTypeName, {
-    attributes: 'uint32_t',
-    creationTime: FileTime,
-    lastAccessTime: FileTime,
-    lastWriteTime: FileTime,
-    fileSizeHigh: 'uint32_t',
-    fileSizeLow: 'uint32_t',
-    reserved0: 'uint32_t',
-    reserved1: 'uint32_t',
-    fileName: koffi.array('char16_t', 260, 'String'),
-    alternateFileName: koffi.array('char16_t', 14, 'String')
-  });
-
-  cachedNativeDirectoryProbe = {
-    fileTimeType: FileTime,
-    findDataType: FindData,
-    findFirst: kernel32.func(`uintptr_t __stdcall FindFirstFileExW(const char16_t *fileName, int32_t infoLevel, _Out_ ${findDataTypeName} *findData, int32_t searchOperation, void *searchFilter, uint32_t flags)`),
-    findNext: kernel32.func(`int32_t __stdcall FindNextFileW(uintptr_t findHandle, _Out_ ${findDataTypeName} *findData)`),
-    findClose: kernel32.func('int32_t __stdcall FindClose(uintptr_t findHandle)'),
-    getLastError: kernel32.func('uint32_t __stdcall GetLastError()')
-  };
-  return cachedNativeDirectoryProbe;
-};
-
-const createFindData = (): Record<string, unknown> => ({
-  attributes: 0,
-  creationTime: { low: 0, high: 0 },
-  lastAccessTime: { low: 0, high: 0 },
-  lastWriteTime: { low: 0, high: 0 },
-  fileSizeHigh: 0,
-  fileSizeLow: 0,
-  reserved0: 0,
-  reserved1: 0,
-  fileName: '',
-  alternateFileName: ''
-});
-
-const probeDirectoryForSubdirectories = (directory: string): DirectoryProbeStatus => {
-  const api = getNativeDirectoryProbe();
-  const findData = createFindData();
-  const rawPattern = join(directory, '*');
-  // Use the Win32 extended-length namespace so long photo paths remain valid.
-  const pattern = rawPattern.startsWith('\\\\?\\')
-    ? rawPattern
-    : rawPattern.startsWith('\\\\')
-      ? '\\\\?\\UNC\\' + rawPattern.slice(2)
-      : '\\\\?\\' + rawPattern;
-
-  // FindExSearchLimitToDirectories lets Windows skip ordinary files. It is
-  // advisory on some filesystems, so the returned attributes are still checked.
-  let handle = api.findFirst(pattern, 1, findData, 1, null, 0);
-  let invalidHandle = handle === 0 || handle === -1 || handle === -1n || handle === 0xffffffffffffffffn;
-  if (invalidHandle) {
-    const error = Number(api.getLastError());
-    // Some filesystems reject the directory-only hint. Retry with name matching
-    // and retain the explicit directory-attribute check below.
-    if (error === 87 || error === 50) {
-      handle = api.findFirst(pattern, 1, findData, 0, null, 0);
-      invalidHandle = handle === 0 || handle === -1 || handle === -1n || handle === 0xffffffffffffffffn;
-    } else if (error === 2 || error === 18) {
-      return 'empty';
-    } else {
-      throw new Error('FindFirstFileExW failed with Windows error ' + error + '.');
-    }
-  }
-  if (invalidHandle) {
-    const error = Number(api.getLastError());
-    if (error === 2 || error === 18) return 'empty';
-    throw new Error('FindFirstFileExW failed with Windows error ' + error + '.');
-  }
-
+const probeDirectoryForSubdirectories = async (directoryPath: string): Promise<DirectoryProbeStatus> => {
+  const directory = await opendir(directoryPath);
   let hasCacheDirectory = false;
-  try {
-    do {
-      const name = String(findData.fileName ?? '');
-      const attributes = Number(findData.attributes ?? 0);
-      if ((attributes & 0x10) !== 0 && name !== '.' && name !== '..') {
-        const normalizedName = name.toLocaleLowerCase();
-        if (normalizedName === '.cache' || normalizedName === '.thumbnails') {
-          hasCacheDirectory = true;
-        } else {
-          return 'normal';
-        }
-      }
-    } while (Number(api.findNext(handle, findData)) !== 0);
 
-    const error = Number(api.getLastError());
-    if (error !== 18) {
-      throw new Error('FindNextFileW failed with Windows error ' + error + '.');
+  // Node's asynchronous directory iterator keeps slow filesystem enumeration
+  // off the Electron main event loop. Stop as soon as a real child folder is found.
+  for await (const entry of directory) {
+    if (!entry.isDirectory()) continue;
+    const normalizedName = entry.name.toLocaleLowerCase();
+    if (normalizedName === '.cache' || normalizedName === '.thumbnails') {
+      hasCacheDirectory = true;
+    } else {
+      return 'normal';
     }
-    return hasCacheDirectory ? 'cacheOnly' : 'empty';
-  } finally {
-    api.findClose(handle);
   }
+
+  return hasCacheDirectory ? 'cacheOnly' : 'empty';
 };
 
-const probeDirectories = async (paths: string[]): Promise<Array<DirectoryProbeStatus | null>> => {
-  if (process.platform === 'win32') {
-    return paths.map(path => {
-      try {
-        return probeDirectoryForSubdirectories(path);
-      } catch (error) {
-        console.warn('[FileSystem.hasDirectoriesEntries] Directory probe failed:', {
-          path, error: error instanceof Error ? error.message : String(error)
-        });
-        return null;
-      }
-    });
-  }
-  return Promise.all(paths.map(async path => {
+const probeDirectories = async (paths: string[]): Promise<Array<DirectoryProbeStatus | null>> =>
+  Promise.all(paths.map(async path => {
     try {
-      const entries = await readdir(path, { withFileTypes: true });
-      const directories = entries.filter(entry => entry.isDirectory());
-      if (directories.some(entry => !['.cache', '.thumbnails'].includes(entry.name.toLocaleLowerCase()))) return 'normal';
-      return directories.length > 0 ? 'cacheOnly' : 'empty';
-    } catch {
+      return await probeDirectoryForSubdirectories(path);
+    } catch (error) {
+      console.warn('[FileSystem.hasDirectoriesEntries] Directory probe failed:', {
+        path, error: error instanceof Error ? error.message : String(error)
+      });
       return null;
     }
   }));
-};
 
 let fastReaddirLoaded = false;
 let cachedFastReaddir: FastReaddir | null = null;
