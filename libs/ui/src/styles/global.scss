@@ -1148,6 +1148,8 @@ ui-tree-node .prefix.folder-empty { color: #d9534f !important; }
    not tint them. Apply the status tint to the complete rendered icon. */
 ui-tree-node ui-icon.prefix.folder-unverified { filter: grayscale(1) opacity(.72); }
 ui-tree-node ui-icon.prefix.folder-normal { filter: sepia(1) saturate(2.2) hue-rotate(2deg); }
+/* Cache-only folders use the same blue status as their disclosure arrow. */
+ui-tree-node ui-icon.prefix.folder-cache-only { filter: hue-rotate(165deg) saturate(1.35); }
 ui-tree-node ui-icon.prefix.folder-empty { filter: sepia(1) saturate(5) hue-rotate(315deg); }
 
 ui-tree-node ui-icon.prefix.folder-unverified svg stop { stop-color: #999 !important; }
