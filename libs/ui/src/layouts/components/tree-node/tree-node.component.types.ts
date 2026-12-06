@@ -17,6 +17,8 @@ export interface TreeNode<T> {
   expandabilityStatus?: 'unverified' | 'normal' | 'cacheOnly' | 'empty';
   /** Marks a directory on the expanded path to the selected descendant. */
   isOnSelectedPath?: boolean;
+  /** Marks a directory on the independent path to the last-used folder. */
+  isOnLastUsedPath?: boolean;
   hideMenu?: boolean;
   title?: string;
   canMoveUp?: boolean;
