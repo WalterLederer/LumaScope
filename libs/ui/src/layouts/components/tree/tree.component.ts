@@ -207,16 +207,15 @@ export class TreeComponent<T> implements AfterViewInit, OnDestroy {
         .map(branch => {
           const row = branch.querySelector<HTMLElement>(':scope > ui-tree-node');
           if (!row) return null;
-          const expandIndicator = row.querySelector<HTMLElement>('.expand-indicator, .expand-placeholder');
-          if (!expandIndicator) return null;
-          const indicatorRect = expandIndicator.getBoundingClientRect();
-          const rowRect = row.getBoundingClientRect();
-          // Both guides use the same anchor just to the left of the disclosure
-          // indicator. The Last used guide is offset only 4px further left.
-          // Expanding a folder must never move the guide to a child row.
+          const prefixIcon = row.querySelector<HTMLElement>('.prefix');
+          if (!prefixIcon) return null;
+          const iconRect = prefixIcon.getBoundingClientRect();
+          // Anchor each level to the actual folder/star icon in that same row.
+          // This keeps a constant gap even when disclosure placeholders differ.
+          // The Last used guide shares the anchor and is offset only 4px left.
           return {
-            x: indicatorRect.left - surfaceRect.left - 4 + (lastUsed ? -4 : 0),
-            y: rowRect.top + rowRect.height * 0.5 - surfaceRect.top
+            x: iconRect.left - surfaceRect.left - 4 + (lastUsed ? -4 : 0),
+            y: iconRect.top + iconRect.height * 0.5 - surfaceRect.top
           };
         })
         .filter((point): point is { x: number; y: number } => point !== null);
