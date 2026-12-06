@@ -31,7 +31,8 @@ const defaultFavoriteFolderStatusColors = {
   unverified: '#999999',
   normal: '#e0b52f',
   cacheOnly: '#3697e8',
-  empty: '#d9534f'
+  empty: '#d9534f',
+  noContent: '#000000'
 } as const;
 
 @Component({
@@ -155,11 +156,11 @@ export class GalleryPage {
   readonly autoSortFavorites$ = this.galleryLocations.autoSortFavorites();
 
   protected readonly showLastUsedPath = signal(false);
-  protected readonly folderStatusColors = signal<{ unverified: string; normal: string; cacheOnly: string; empty: string }>({ ...defaultFavoriteFolderStatusColors });
+  protected readonly folderStatusColors = signal<{ unverified: string; normal: string; cacheOnly: string; empty: string; noContent: string }>({ ...defaultFavoriteFolderStatusColors });
   protected readonly hasLastUsedPath = signal(false);
 
   private selectedTreeRestoreId = 0;
-  private readonly pendingFolderProbeUpdates = new Map<string, 'normal' | 'cacheOnly' | 'empty'>();
+  private readonly pendingFolderProbeUpdates = new Map<string, 'normal' | 'cacheOnly' | 'empty' | 'noContent'>();
   private folderProbeUpdateFrame = 0;
 
   /** Keep completed probe results until the tree view is actually available. */
@@ -177,7 +178,7 @@ export class GalleryPage {
   };
 
   private readonly queueFolderProbeTreeUpdates = (
-    updates: Array<{ id: string; status: 'normal' | 'cacheOnly' | 'empty' }>
+    updates: Array<{ id: string; status: 'normal' | 'cacheOnly' | 'empty' | 'noContent' }>
   ): void => {
     for (const update of updates) this.pendingFolderProbeUpdates.set(update.id, update.status);
     this.flushFolderProbeTreeUpdates();
@@ -731,7 +732,7 @@ export class GalleryPage {
           status
         }));
         console.info('[Gallery.folderProbe] Batch resolved', resolved);
-        const updates: Array<{ id: string; status: 'normal' | 'cacheOnly' | 'empty' }> = [];
+        const updates: Array<{ id: string; status: 'normal' | 'cacheOnly' | 'empty' | 'noContent' }> = [];
         result.data.forEach((hasChildren, index) => {
           if (hasChildren === null) return;
           const child = batch[index];
