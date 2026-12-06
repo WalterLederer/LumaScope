@@ -164,27 +164,30 @@ const probeDirectoryForSubdirectories = (directory: string): DirectoryProbeStatu
   }
 };
 
-const probeDirectories = async (paths: string[]): Promise<Array<DirectoryProbeStatus | null>> => {
-  if (process.platform === 'win32') {
-    return paths.map(path => {
-      try {
-        return probeDirectoryForSubdirectories(path);
-      } catch (error) {
-        console.warn('[FileSystem.hasDirectoriesEntries] Directory probe failed:', {
-          path, error: error instanceof Error ? error.message : String(error)
-        });
-        return null;
-      }
-    });
+const probeDirectoryWithReaddir = async (path: string): Promise<DirectoryProbeStatus | null> => {
+  try {
+    const entries = await readdir(path, { withFileTypes: true });
+    const directories = entries.filter(entry => entry.isDirectory());
+    if (directories.some(entry => !['.cache', '.thumbnails'].includes(entry.name.toLocaleLowerCase()))) return 'normal';
+    return directories.length > 0 ? 'cacheOnly' : 'empty';
+  } catch {
+    return null;
   }
+};
+
+const probeDirectories = async (paths: string[]): Promise<Array<DirectoryProbeStatus | null>> => {
   return Promise.all(paths.map(async path => {
+    if (process.platform !== 'win32') return probeDirectoryWithReaddir(path);
     try {
-      const entries = await readdir(path, { withFileTypes: true });
-      const directories = entries.filter(entry => entry.isDirectory());
-      if (directories.some(entry => !['.cache', '.thumbnails'].includes(entry.name.toLocaleLowerCase()))) return 'normal';
-      return directories.length > 0 ? 'cacheOnly' : 'empty';
-    } catch {
-      return null;
+      return probeDirectoryForSubdirectories(path);
+    } catch (error) {
+      // Keep a failed native probe from leaving a folder permanently grey.
+      // Readdir is a single directory enumeration fallback; no per-entry
+      // attribute/stat calls are introduced.
+      console.warn('[FileSystem.hasDirectoriesEntries] Native directory probe failed; using readdir fallback:', {
+        path, error: error instanceof Error ? error.message : String(error)
+      });
+      return probeDirectoryWithReaddir(path);
     }
   }));
 };
