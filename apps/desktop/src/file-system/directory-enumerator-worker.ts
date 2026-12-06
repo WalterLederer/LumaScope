@@ -1,4 +1,4 @@
-import { parentPort } from 'node:worker_threads';
+import { parentPort, threadId } from 'node:worker_threads';
 import { readdir, stat } from 'node:fs/promises';
 import { extname, join } from 'node:path';
 import koffi from 'koffi';
@@ -59,11 +59,13 @@ const getNativeDirectoryProbe = (): NativeDirectoryProbeApi => {
   if (cachedNativeDirectoryProbe) return cachedNativeDirectoryProbe;
 
   const kernel32 = koffi.load('kernel32.dll');
-  const FileTime = koffi.struct('LumaScopeProbeFileTime', {
+  const fileTimeTypeName = 'LumaScopeProbeFileTime_' + threadId;
+  const findDataTypeName = 'LumaScopeProbeFindDataW_' + threadId;
+  const FileTime = koffi.struct(fileTimeTypeName, {
     low: 'uint32_t',
     high: 'uint32_t'
   });
-  koffi.struct('LumaScopeProbeFindDataW', {
+  koffi.struct(findDataTypeName, {
     attributes: 'uint32_t',
     creationTime: FileTime,
     lastAccessTime: FileTime,
@@ -77,7 +79,7 @@ const getNativeDirectoryProbe = (): NativeDirectoryProbeApi => {
   });
 
   cachedNativeDirectoryProbe = {
-    findFirst: kernel32.func('uintptr_t __stdcall FindFirstFileExW(const char16_t *fileName, int32_t infoLevel, _Out_ LumaScopeProbeFindDataW *findData, int32_t searchOperation, void *searchFilter, uint32_t flags)'),
+    findFirst: kernel32.func(`uintptr_t __stdcall FindFirstFileExW(const char16_t *fileName, int32_t infoLevel, _Out_ ${findDataTypeName} *findData, int32_t searchOperation, void *searchFilter, uint32_t flags)`),
     findNext: kernel32.func('int32_t __stdcall FindNextFileW(uintptr_t findHandle, _Out_ LumaScopeProbeFindDataW *findData)'),
     findClose: kernel32.func('int32_t __stdcall FindClose(uintptr_t findHandle)'),
     getLastError: kernel32.func('uint32_t __stdcall GetLastError()')
