@@ -99,7 +99,7 @@ export interface DesktopFileSystem {
   readonly readDirectories: (path: string) => Promise<ApiResponse<FileInfo[]>>;
   readonly createDirectory: (path: string) => Promise<ApiResponse<undefined>>;
   readonly hasDirectoryEntries: (path: string) => Promise<ApiResponse<boolean>>;
-  readonly hasDirectoriesEntries: (paths: string[]) => Promise<ApiResponse<boolean[]>>;
+  readonly hasDirectoriesEntries: (paths: string[]) => Promise<ApiResponse<Array<boolean | null>>>;
   readonly directoryExists: (path: string) => Promise<ApiResponse<boolean>>;
   readonly prepareGalleryLocation: (path: string) => Promise<ApiResponse<undefined>>;
   readonly readImages: (path: string, sortBy: SortType, sortDir: SortDirection, includeUnsupported?: boolean, recursive?: boolean) => Promise<ApiResponse<FileInfo[]>>;
