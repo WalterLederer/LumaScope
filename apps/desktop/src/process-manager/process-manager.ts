@@ -506,7 +506,7 @@ export class ProcessManager {
     }
   }
 
-  private async ensureWindowsShellHost(): Promise<void>
+  private async ensureWindowsShellHost(): Promise<void> {
     if (process.platform !== 'win32') throw new Error('Windows Shell context menus are only available on Windows.');
     if (this.windowsShellProcess && this.windowsShellProcess.exitCode === null && this.windowsShellReady) {
       await this.windowsShellReady;
