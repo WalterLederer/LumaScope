@@ -87,40 +87,6 @@ export class TreeComponent<T> implements AfterViewInit, OnDestroy {
     }
     for (const id of ids) this.getNodeRevisionSignal(id).update(value => value + 1);
   };
-  protected readonly folderStatusIconFilter = (status: 'unverified' | 'normal' | 'cacheOnly' | 'empty' | 'noContent'): string => {
-    const color = (this.folderStatusColors()[status] ?? '#000000').toLocaleLowerCase();
-    if (status === 'unverified') return 'grayscale(1) opacity(.72)';
-    if (status === 'normal' && color === '#e0b52f') return 'sepia(1) saturate(2.2) hue-rotate(2deg)';
-    if (status === 'cacheOnly' && color === '#3697e8') return 'hue-rotate(165deg) saturate(1.35)';
-    if (status === 'empty' && color === '#d9534f') return 'sepia(1) saturate(5) hue-rotate(315deg)';
-    if (status === 'noContent' && color === '#000000') return 'brightness(0)';
-    const hex = color.replace('#', '');
-    const red = parseInt(hex.slice(0, 2), 16) / 255;
-    const green = parseInt(hex.slice(2, 4), 16) / 255;
-    const blue = parseInt(hex.slice(4, 6), 16) / 255;
-    const max = Math.max(red, green, blue);
-    const min = Math.min(red, green, blue);
-    const delta = max - min;
-
-    // Hue rotation cannot turn the yellow folder artwork neutral: a grey
-    // target has no meaningful hue, so explicitly remove the artwork's
-    // saturation and scale its brightness to the selected grey level.
-    if (delta < 0.025) {
-      if (max === 0) return 'brightness(0)';
-      return `grayscale(1) brightness(${Math.max(0.12, max / 0.75)})`;
-    }
-
-    let hue = 0;
-    if (delta !== 0) {
-      if (max === red) hue = 60 * (((green - blue) / delta) % 6);
-      else if (max === green) hue = 60 * ((blue - red) / delta + 2);
-      else hue = 60 * ((red - green) / delta + 4);
-    }
-    if (hue < 0) hue += 360;
-    const rotation = ((hue - 45 + 540) % 360) - 180;
-    return `hue-rotate(${rotation}deg) saturate(1.35)`;
-  };
-
   protected readonly selectedPathColor = computed(() => {
     this.treeRevision();
     this.folderStatusColors();
