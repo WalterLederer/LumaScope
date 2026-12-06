@@ -14,7 +14,7 @@ import {
   TreeNode,
   VerticalStackComponent, ButtonTooltipDirective} from '@light-matter/ui';
 import { defaultThumbnailSize, Desktop, FileInfo, SortDirection, SortType, supportedFileExtensions } from 'internal-api';
-import { combineLatest, firstValueFrom, map, shareReplay, switchMap, take } from 'rxjs';
+import { BehaviorSubject, combineLatest, firstValueFrom, map, shareReplay, switchMap, take } from 'rxjs';
 import { ImageGridComponent } from '../../../gallery/components/image-grid/image-grid.component';
 import { GalleryLocations } from '../../../gallery/services/gallery-locations/gallery-locations';
 import { GalleryState } from '../../../gallery/services/gallery-state/gallery-state';
@@ -147,13 +147,19 @@ export class GalleryPage {
 
   readonly autoSortFavorites$ = this.galleryLocations.autoSortFavorites();
 
+  protected readonly showLastUsedPath = signal(false);
+  protected readonly hasLastUsedPath = signal(false);
+  private readonly showLastUsedPathChanges = new BehaviorSubject(false);
+
   private selectedTreeRestoreId = 0;
 
   readonly galleryRoot$ = combineLatest([
     this.galleryState.galleryRoot(),
-    this.selectedLocation$
+    this.selectedLocation$,
+    this.configuration.config(),
+    this.showLastUsedPathChanges
   ]).pipe(
-    map(([root, selectedLocation]) => {
+    map(([root, selectedLocation, config, showLastUsedPath]) => {
       // Do not enumerate every favourite folder while the application starts.
       // The tree loads a folder's children only when that node is expanded. Mark
       // favourites as expandable optimistically; loadTreeNode corrects this to
@@ -167,12 +173,33 @@ export class GalleryPage {
       }));
 
       const restoredRoot = { ...root, children };
+      const normalizePath = (value: string): string =>
+        value.replace(/[\\/]+/g, '/').replace(/\\/+$/, '').toLocaleLowerCase();
+      const matchingFavorite = selectedLocation
+        ? config.gallery.locations
+          .filter(path => {
+            const favorite = normalizePath(path);
+            const selected = normalizePath(selectedLocation);
+            return selected === favorite || selected.startsWith(favorite + '/');
+          })
+          .sort((a, b) => normalizePath(b).length - normalizePath(a).length)[0]
+        : undefined;
+      const lastUsedPath = matchingFavorite
+        ? config.gallery.lastUsedFoldersByFavorite?.[matchingFavorite]
+        : undefined;
+      const validLastUsedPath = lastUsedPath && matchingFavorite
+        && normalizePath(lastUsedPath).startsWith(normalizePath(matchingFavorite) + '/')
+        ? lastUsedPath
+        : undefined;
+      this.hasLastUsedPath.set(validLastUsedPath !== undefined);
+      const pathToRestore = showLastUsedPath && validLastUsedPath
+        ? validLastUsedPath
+        : selectedLocation;
       const restoreId = ++this.selectedTreeRestoreId;
-      if (selectedLocation) {
-        // Emit the favourite tree immediately. Restore the selected path in
-        // the background and publish each completed level to the tree instead
-        // of holding the whole tree until every directory has been enumerated.
-        void this.restoreSelectedTreePath(restoredRoot, selectedLocation, restoreId);
+      if (pathToRestore) {
+        // Emit the favourite tree immediately. Restore the selected or last-used
+        // path in the background and publish each completed level as it loads.
+        void this.restoreSelectedTreePath(restoredRoot, pathToRestore, restoreId);
       }
       // Probe favourite roots immediately in the background as well. Their
       // initial grey state must not persist until the user expands them.
@@ -386,6 +413,12 @@ export class GalleryPage {
 
   protected readonly onAutoSortFavoritesChange = (event: Event): void => {
     this.galleryLocations.setAutoSortFavorites((event.target as HTMLInputElement).checked);
+  };
+
+  protected readonly onShowLastUsedPathChange = (event: Event): void => {
+    const enabled = (event.target as HTMLInputElement).checked;
+    this.showLastUsedPath.set(enabled);
+    this.showLastUsedPathChanges.next(enabled);
   };
 
   protected readonly onAddLocation = async () => {
