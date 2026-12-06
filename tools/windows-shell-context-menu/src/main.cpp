@@ -52,7 +52,6 @@ HWND g_hostWindow = nullptr;
 HWND g_invocationOwner = nullptr;
 IContextMenu2* g_activeMenu2 = nullptr;
 IContextMenu3* g_activeMenu3 = nullptr;
-std::vector<std::unique_ptr<RetainedContextMenu>> g_retainedMenus;
 
 LRESULT CALLBACK HostWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM lParam) {
     if (g_activeMenu3) {
@@ -151,7 +150,6 @@ LRESULT CALLBACK HostWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
                             retained->menu->QueryInterface(IID_PPV_ARGS(&retained->menu3));
                             g_activeMenu2 = retained->menu2;
                             g_activeMenu3 = retained->menu3;
-                            bool retainForLifetime = false;
                             HMENU menu = CreatePopupMenu();
                             if (menu) {
                                 constexpr UINT firstCommand = 1;
@@ -173,7 +171,6 @@ LRESULT CALLBACK HostWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
                                     fwprintf(stderr, L"[LumaScopeShellHost] TrackPopupMenuEx returned command=%u.\n", selected);
                                     if (selected >= firstCommand && selected <= lastCommand) {
                                         Log("[LumaScopeShellHost] User selected a shell command; invoking it.\n");
-                                        retainForLifetime = true;
                                         const UINT offset = selected - firstCommand;
                                         CMINVOKECOMMANDINFOEX invoke{};
                                         invoke.cbSize = sizeof(invoke);
@@ -202,10 +199,10 @@ LRESULT CALLBACK HostWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
                                 DestroyMenu(menu);
                                 ShowWindow(window, SW_HIDE);
                             }
-                            // Keep invoked COM context-menu objects (and their shell extension
-                            // modules) alive for the host lifetime. This deliberately avoids
-                            // inferring dialog lifetime from HWND ownership or visibility.
-                            if (retainForLifetime) g_retainedMenus.push_back(std::move(retained));
+                            // Keep the persistent STA host and owner window alive, but
+                            // release this invocation's Shell COM interfaces immediately
+                            // after InvokeCommand returns. Dialog lifetime is owned by the
+                            // invoked Shell extension, not by retaining IContextMenu here.
                             g_activeMenu2 = nullptr;
                             g_activeMenu3 = nullptr;
                         }
@@ -313,7 +310,6 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     }
     g_activeMenu2 = nullptr;
     g_activeMenu3 = nullptr;
-    g_retainedMenus.clear();
     DestroyWindow(g_hostWindow);
     CoUninitialize();
     return 0;
