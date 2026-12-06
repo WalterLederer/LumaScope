@@ -25,7 +25,7 @@ export class TreeComponent<T> {
   readonly move = output<{ node: TreeNode<T>; direction: 'up' | 'down' }>();
   readonly contextMenuRequested = output<{ node: TreeNode<T>; event: MouseEvent }>();
   protected readonly treeRoot = signal<TreeNode<T> | null>(null);
-  private readonly pendingExpandability = new Map<T, { hasChildren: boolean; checked: boolean }>();
+  private readonly pendingExpandability = new Map<T, TreeNode<T>['expandabilityStatus']>();
 
   constructor() {
     effect(() => {
@@ -37,8 +37,9 @@ export class TreeComponent<T> {
       for (const [id, state] of this.pendingExpandability) {
         const target = this.findTreeNode([merged], id);
         if (target === null) continue;
-        target.hasChildren = state.hasChildren;
-        target.hasChildrenChecked = state.checked;
+        target.expandabilityStatus = state;
+        target.hasChildren = state === 'normal' || state === 'cacheOnly';
+        target.hasChildrenChecked = state !== 'unverified';
         this.pendingExpandability.delete(id);
       }
       this.treeRoot.set(merged);
@@ -59,25 +60,27 @@ export class TreeComponent<T> {
       isSelected: incoming.isSelected ?? current.isSelected,
       children,
       hasChildren: current.hasChildrenChecked === true ? current.hasChildren : incoming.hasChildren ?? current.hasChildren,
-      hasChildrenChecked: current.hasChildrenChecked ?? incoming.hasChildrenChecked
+      hasChildrenChecked: current.hasChildrenChecked ?? incoming.hasChildrenChecked,
+      expandabilityStatus: current.hasChildrenChecked === true ? current.expandabilityStatus : incoming.expandabilityStatus ?? current.expandabilityStatus
     };
   };
 
   /** Update only a node's expandability without replacing its loaded children. */
-  readonly updateNodeHasChildren = (id: T, hasChildren: boolean, checked = true): void => {
+  readonly updateNodeExpandability = (id: T, status: 'normal' | 'cacheOnly' | 'empty'): void => {
     const root = structuredClone(this.treeRoot());
     if (root === null) {
-      this.pendingExpandability.set(id, { hasChildren, checked });
+      this.pendingExpandability.set(id, status);
       return;
     }
     const target = this.findTreeNode([root], id);
     if (target === null) {
-      this.pendingExpandability.set(id, { hasChildren, checked });
+      this.pendingExpandability.set(id, status);
       return;
     }
     this.pendingExpandability.delete(id);
-    target.hasChildren = hasChildren;
-    target.hasChildrenChecked = checked;
+    target.expandabilityStatus = status;
+    target.hasChildren = status !== 'empty';
+    target.hasChildrenChecked = true;
     this.treeRoot.set(root);
   };
 
@@ -95,6 +98,7 @@ export class TreeComponent<T> {
     target.children = node.children;
     target.hasChildren = node.hasChildren;
     target.hasChildrenChecked = node.hasChildrenChecked;
+    target.expandabilityStatus = node.expandabilityStatus;
     this.treeRoot.set(root);
   };
 
