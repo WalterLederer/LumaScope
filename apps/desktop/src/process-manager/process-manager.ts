@@ -34,6 +34,7 @@ export class ProcessManager {
   private windowsShellResponse: ((error?: Error) => void) | null = null;
   private windowsShellInteractive: (() => void) | null = null;
   private windowsShellFilterUpdates = new Map<WindowsShellFilterType, WindowsShellFilterState>();
+  private windowsShellFilterSave: Promise<void> = Promise.resolve();
   private windowsShellRequestQueue: Promise<void> = Promise.resolve();
 
   constructor() {
@@ -557,14 +558,21 @@ export class ProcessManager {
           if (type === 'files' || type === 'folders') {
             const state = this.windowsShellFilterUpdates.get(type) ?? { configured: true, entries: [] };
             this.windowsShellFilterUpdates.delete(type);
-            void updateAppSettingsSection('windowsContextMenu', { [type]: state })
-              .then(async () => {
-                const legacyPath = join(app.getPath('appData'), 'LumaScope',
-                  type === 'folders' ? 'windows-folder-context-menu-filter.txt' : 'windows-file-context-menu-filter.txt');
-                await fs.unlink(legacyPath).catch(() => undefined);
-                console.info('[WindowsShellContextMenu] Saved ' + state.entries.length + ' ' + type + ' filter entries to LumaScope.config.json.');
-              })
-              .catch(error => console.error('[WindowsShellContextMenu] Could not save context-menu filter to config:', error));
+            this.windowsShellFilterSave = this.windowsShellFilterSave.then(async () => {
+              const settings = readAppSettings();
+              const current = settings['windowsContextMenu'] && typeof settings['windowsContextMenu'] === 'object'
+                ? settings['windowsContextMenu'] as Record<string, unknown> : {};
+              await updateAppSettingsSection('root', {
+                windowsContextMenu: { ...current, [type]: state }
+              });
+              const legacyPath = join(app.getPath('appData'), 'LumaScope',
+                type === 'folders' ? 'windows-folder-context-menu-filter.txt' : 'windows-file-context-menu-filter.txt');
+              await fs.unlink(legacyPath).catch(() => undefined);
+              console.info('[WindowsShellContextMenu] Saved ' + state.entries.length + ' ' + type + ' filter entries to LumaScope.config.json.');
+            }).catch(error => {
+              console.error('[WindowsShellContextMenu] Could not save context-menu filter to config:', error);
+              throw error;
+            });
           }
         } else if (line === 'RESULT\t0') {
           this.windowsShellResponse?.();
@@ -663,6 +671,9 @@ export class ProcessManager {
     const filterType: WindowsShellFilterType = file.isDirectory() ? 'folders' : 'files';
     const request = this.windowsShellRequestQueue.then(async () => {
       await this.ensureWindowsShellHost();
+      // A filter edit is acknowledged by the native host before its asynchronous
+      // config write necessarily completes. Serialize the next menu read after that write.
+      await this.windowsShellFilterSave;
       const filter = await this.getWindowsShellFilter(filterType);
       this.windowsShellFilterUpdates.delete(filterType);
       const selectedKeysHex = filter.selectedKeys.map(key => this.encodeWindowsShellHex(key)).join(',');
