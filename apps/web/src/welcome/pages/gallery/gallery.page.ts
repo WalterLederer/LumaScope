@@ -656,9 +656,17 @@ export class GalleryPage {
     if (!root) return;
     const selectedLocation = await firstValueFrom(this.selectedLocation$.pipe(take(1)));
     if (!selectedLocation) return;
-
+    const findSelected = (nodes: TreeNode<string>[]): TreeNode<string> | undefined => {
+      for (const node of nodes) {
+        if (node.isSelected === true) return node;
+        const nested = node.children ? findSelected(node.children) : undefined;
+        if (nested) return nested;
+      }
+      return undefined;
+    };
+    const guidePath = findSelected([root])?.id ?? selectedLocation;
     const restoreId = ++this.selectedTreeRestoreId;
-    await this.restoreTreePathForLocation(root, selectedLocation, restoreId, true);
+    await this.restoreTreePathForLocation(root, guidePath, restoreId, true);
   };
 
   protected readonly onAddLocation = async () => {
