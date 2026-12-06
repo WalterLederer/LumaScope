@@ -1,6 +1,6 @@
 import { inject, Injectable, signal } from '@angular/core';
 import { TreeNode, updateSubject } from '@light-matter/ui';
-import { FileInfo, getThumbnailSize, thumbnailDimensions, ThumbnailSize } from 'internal-api';
+import { ApiResponse, FileInfo, getThumbnailSize, thumbnailDimensions, ThumbnailSize } from 'internal-api';
 import { BehaviorSubject, defer, filter, firstValueFrom, map, Observable, distinctUntilChanged, finalize, of, shareReplay, startWith, switchMap, take, tap } from 'rxjs';
 import { FileSystem } from '../../../ipc/file-system';
 import { CacheManager } from '../../../ipc/cache-manager';
@@ -16,6 +16,7 @@ export class GalleryState {
   private readonly configuration = inject(Configuration);
 
   private readonly fileSystem = inject(FileSystem);
+  private readonly directoryReadsInFlight = new Map<string, Promise<ApiResponse<FileInfo[]>>>();
   private readonly cacheManager = inject(CacheManager);
 
   /* State */
@@ -637,7 +638,20 @@ export class GalleryState {
   };
 
   /* Misc */
-  readonly getDirContents = async (path: string) => await this.fileSystem.readDirectories(path);
+  /** Share concurrent reads of the same directory across tree restores and expansions. */
+  readonly getDirContents = (path: string): Promise<ApiResponse<FileInfo[]>> => {
+    const key = path.replace(/[\\/]+/g, '\\\\');
+    const pending = this.directoryReadsInFlight.get(key);
+    if (pending) return pending;
+
+    const request = this.fileSystem.readDirectories(path).finally(() => {
+      if (this.directoryReadsInFlight.get(key) === request) {
+        this.directoryReadsInFlight.delete(key);
+      }
+    });
+    this.directoryReadsInFlight.set(key, request);
+    return request;
+  };
 
   readonly hasDirEntries = async (paths: string[]) => await this.fileSystem.hasDirectoriesEntries(paths);
 
