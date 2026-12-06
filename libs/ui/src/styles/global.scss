@@ -1147,6 +1147,7 @@ ui-tree-node .prefix.folder-empty { color: #d9534f !important; }
 ui-tree-node ui-icon.prefix.folder-unverified svg stop { stop-color: #999 !important; }
 ui-tree-node ui-icon.prefix.folder-normal svg stop { stop-color: #e0b52f !important; }
 ui-tree-node ui-icon.prefix.folder-cache-only svg stop { stop-color: #3697e8 !important; }
+ui-tree-node ui-icon.prefix.folder-cache-only svg { filter: hue-rotate(160deg) saturate(1.45); }
 ui-tree-node ui-icon.prefix.folder-empty svg stop { stop-color: #d9534f !important; }
 ui-tree-node ui-icon.prefix.folder-unverified svg path[fill="#D88920"],
 ui-tree-node ui-icon.prefix.folder-unverified svg path[fill="#D88920" i] { fill: #999 !important; }
