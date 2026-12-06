@@ -16,9 +16,14 @@
   z-index: 1;
   top: 0;
   height: calc(var(--dim-medium) * 4);
-  left: var(--path-line-left);
-  border-left: 2px dotted var(--selected-path-color, #999);
-  /* Keep every path color readable on both light and dark tree backgrounds. */
+  left: calc(var(--path-line-left) - 1px);
+  width: 2px;
+  background: repeating-linear-gradient(
+    to bottom,
+    var(--selected-path-color, #e0b52f) 0 2px,
+    transparent 2px 5px
+  );
+  /* A restrained dark edge keeps yellow, blue and red visible on either theme. */
   filter: drop-shadow(0 0 1px rgba(0, 0, 0, 0.72));
   pointer-events: none;
 }
