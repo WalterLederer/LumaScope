@@ -280,14 +280,14 @@ export class GalleryState {
   };
 
   /** Update Last used only when a photo is explicitly selected in the gallery list. */
-  readonly rememberSelectedPhotoFolder = async (photoPath: string): Promise<void> => {
+  readonly rememberSelectedPhotoFolder = async (photoPath: string): Promise<string[]> => {
     const separator = Math.max(photoPath.lastIndexOf('/'), photoPath.lastIndexOf('\\'));
-    if (separator <= 0) return;
-    await this.rememberLastUsedFavoriteFolder(photoPath.slice(0, separator));
+    if (separator <= 0) return [];
+    return this.rememberLastUsedFavoriteFolder(photoPath.slice(0, separator));
   };
 
-  /** Remember the most recently visited descendant independently for each favorite root. */
-  private readonly rememberLastUsedFavoriteFolder = async (path: string): Promise<void> => {
+  /** Persist the selected folder and return only favorite roots whose value changed. */
+  private readonly rememberLastUsedFavoriteFolder = async (path: string): Promise<string[]> => {
     const config = await firstValueFrom(this.configuration.config().pipe(take(1)));
     const normalize = (value: string): string =>
       value.replace(/[\\/]+/g, '/').replace(/\/+$/, '').toLocaleLowerCase();
@@ -295,16 +295,14 @@ export class GalleryState {
     const favorites = config.gallery.locations.filter(root =>
       normalizedPath.startsWith(normalize(root) + '/')
     );
-    if (favorites.length === 0) return;
+    if (favorites.length === 0) return [];
 
     const updated = { ...(config.gallery.lastUsedFoldersByFavorite ?? {}) };
-    let changed = false;
-    for (const favorite of favorites) {
-      if (updated[favorite] === path) continue;
-      updated[favorite] = path;
-      changed = true;
-    }
-    if (changed) this.configuration.updateGalleryConfig({ lastUsedFoldersByFavorite: updated });
+    const changedFavorites = favorites.filter(favorite => updated[favorite] !== path);
+    if (changedFavorites.length === 0) return [];
+    for (const favorite of changedFavorites) updated[favorite] = path;
+    this.configuration.updateGalleryConfig({ lastUsedFoldersByFavorite: updated });
+    return changedFavorites;
   };
 
   readonly galleryRoot = () => this.galleryRoot$;
