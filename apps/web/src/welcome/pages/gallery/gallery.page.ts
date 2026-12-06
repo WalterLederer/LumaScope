@@ -214,7 +214,7 @@ export class GalleryPage {
         // rendered yet. Once mounted, navigation only mutates this live snapshot.
         if (!root) return;
         const restoreId = ++this.selectedTreeRestoreId;
-        void this.restoreTreePathForLocation(root, location, restoreId);
+        void this.restoreTreePathForLocation(root, location, restoreId, true);
       });
       onCleanup(() => subscription.unsubscribe());
     });
@@ -315,7 +315,8 @@ export class GalleryPage {
   private readonly restoreTreePathForLocation = async (
     root: TreeNode<string>,
     selectedLocation: string,
-    restoreId: number
+    restoreId: number,
+    preferCurrentTree = false
   ): Promise<void> => {
     const config = await firstValueFrom(this.configuration.config().pipe(take(1)));
     if (restoreId !== this.selectedTreeRestoreId) return;
@@ -340,7 +341,10 @@ export class GalleryPage {
     const pathToRestore = this.showLastUsedPath() && validLastUsedPath
       ? validLastUsedPath
       : selectedLocation;
-    await this.restoreSelectedTreePath(root, pathToRestore, restoreId);
+    const restoreRoot = preferCurrentTree
+      ? this.tree()?.getTreeSnapshot() ?? root
+      : root;
+    await this.restoreSelectedTreePath(restoreRoot, pathToRestore, restoreId);
   };
 
   private readonly restoreSelectedTreePath = async (
