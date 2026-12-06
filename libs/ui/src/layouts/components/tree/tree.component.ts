@@ -95,6 +95,7 @@ export class TreeComponent<T> {
     target.closedIcon = node.closedIcon;
     target.openIcon = node.openIcon;
     target.isSelected = node.isSelected;
+    target.isOnSelectedPath = node.isOnSelectedPath;
     target.children = node.children;
     target.hasChildren = node.hasChildren;
     target.hasChildrenChecked = node.hasChildrenChecked;
