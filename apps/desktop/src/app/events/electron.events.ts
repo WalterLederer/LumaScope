@@ -7,7 +7,7 @@ import { app, BrowserWindow, clipboard, ClipboardItem, dialog, ipcMain, IpcMainI
 import { encodeExr, init as initExr } from 'exrs';
 import { CaptureFormat, CapturePreview, CaptureResult, CaptureSources, CaptureTarget, FileListing, supportedFileExtensions, formatOsDateTime } from 'internal-api';
 import Vips from 'wasm-vips';
-import { execFileSync } from 'node:child_process';
+import { execFile } from 'node:child_process';
 import koffi from 'koffi';
 import * as fsSync from 'node:fs';
 import * as fs from 'node:fs/promises';
@@ -44,46 +44,47 @@ const publishExternalProcessCall = (call: ExternalProcessCall): void => {
   }
 };
 
-const runExternalProcessSync = (
+const runExternalProcess = async (
   command: string,
   args: readonly string[],
-  options: { encoding?: BufferEncoding; windowsHide?: boolean; timeout?: number; env?: NodeJS.ProcessEnv; stdio?: 'pipe' | 'inherit' }
-): Buffer | string => {
+  options: { encoding?: BufferEncoding; windowsHide?: boolean; timeout?: number; env?: NodeJS.ProcessEnv; maxBuffer?: number }
+): Promise<void> => {
   const commandLine = [command, ...args].map(value => JSON.stringify(value)).join(' ');
   const startedAt = Date.now();
   const timestamp = startedAt;
   const programName = path.basename(command);
-  try {
-    const result = execFileSync(command, [...args], options);
-    const durationMs = Date.now() - startedAt;
-    const call: ExternalProcessCall = {
-      id: nextExternalProcessCallId++,
-      timestamp,
-      programName,
-      commandLine,
-      durationMs,
-      exitCode: 0,
-      signal: null
-    };
-    publishExternalProcessCall(call);
-    return result;
-  } catch (error) {
-    const processError = error as NodeJS.ErrnoException & { status?: number | null; signal?: string | null };
-    const durationMs = Date.now() - startedAt;
-    const call: ExternalProcessCall = {
-      id: nextExternalProcessCallId++,
-      timestamp,
-      programName,
-      commandLine,
-      durationMs,
-      exitCode: processError.status ?? null,
-      signal: processError.signal ?? null
-    };
-    publishExternalProcessCall(call);
-    const errorMessage = error instanceof Error ? error.message : String(error);
-    console.error(`[ExternalProcess] EXIT ${programName} code=${processError.status ?? 'unknown'} signal=${processError.signal ?? 'none'} duration=${durationMs}ms: ${errorMessage}`);
-    throw error;
-  }
+
+  await new Promise<void>((resolve, reject) => {
+    execFile(command, [...args], { ...options, encoding: 'utf8' }, (error, stdout, stderr) => {
+      const processError = error as (NodeJS.ErrnoException & {
+        code?: string | number;
+        signal?: NodeJS.Signals | null;
+        status?: number | null;
+        killed?: boolean;
+      }) | null;
+      const durationMs = Date.now() - startedAt;
+      const call: ExternalProcessCall = {
+        id: nextExternalProcessCallId++,
+        timestamp,
+        programName,
+        commandLine,
+        durationMs,
+        exitCode: processError
+          ? (typeof processError.code === 'number' ? processError.code : processError.status ?? null)
+          : 0,
+        signal: processError?.signal ?? null
+      };
+      publishExternalProcessCall(call);
+      if (error) {
+        Object.assign(error, { stdout, stderr });
+        const errorMessage = error instanceof Error ? error.message : String(error);
+        console.error(`[ExternalProcess] EXIT ${programName} code=${call.exitCode ?? 'unknown'} signal=${call.signal ?? 'none'} duration=${durationMs}ms: ${errorMessage}`);
+        reject(error);
+      } else {
+        resolve();
+      }
+    });
+  });
 };
 
 const halfToFloat = (half: number): number => {
@@ -1625,10 +1626,10 @@ ipcMain.handle(
             await fs.writeFile(inputPath, rgba);
             logPhase(`encode FP16 JPEG XR with WIC (quality ${encoderQuality}%)`);
             try {
-              runExternalProcessSync(
+              await runExternalProcess(
                 encoderPath,
                 [inputPath, encodedPath, String(frame.width), String(frame.height), String(encoderQuality)],
-                { windowsHide: true, timeout: 120000, stdio: 'pipe' }
+                { windowsHide: true, timeout: 120000 }
               );
             } catch (error) {
               retainTemporaryFiles = true;
