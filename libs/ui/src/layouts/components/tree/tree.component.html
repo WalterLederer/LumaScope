@@ -1,3 +1,4 @@
+@let treeVersion = treeRevision();
 @let rootNode = treeRoot();
 @let menuRef = menu();
 
@@ -7,8 +8,9 @@
     <path #selectedPath [attr.stroke]="selectedPathColor()" />
   </svg>
   <ng-template #nodeTemplate let-node="node" let-level="level" let-rowNumber="rowNumber">
-    <div class="tree-branch" [class.root-folder]="level === 1" [class.selected-path]="node.isOnSelectedPath === true" [style.--selected-path-color]="selectedPathColor()">
+    <div class="tree-branch" [class.root-folder]="level === 1" [class.selected-path]="isNodeOnSelectedPath(node)" [style.--selected-path-color]="selectedPathColor()">
       <ui-tree-node [node]="node"
+                    [revision]="treeVersion"
                     [level]="level"
                     [rowNumber]="rowNumber ?? null"
                     [menu]="menuRef"
@@ -20,7 +22,7 @@
                     (move)="move.emit($event)"
                     (hovered)="hovered.emit($event)"
                     (contextMenuRequested)="nodeContextMenu($event)" />
-      @if (node.children !== undefined && node.children.length > 0 && node.isOpen) {
+      @if (hasOpenChildren(node)) {
         <div class="children-container" animate.enter="enter-animation" animate.leave="leave-animation">
           <div class="wrapper">
             @for (child of node.children; track child.id) {
