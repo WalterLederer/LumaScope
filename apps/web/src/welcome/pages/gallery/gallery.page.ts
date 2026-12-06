@@ -302,10 +302,14 @@ export class GalleryPage {
     const segments = relativePath.split('/').filter(Boolean);
     let parent = selectedRoot;
     let currentPath = selectedRoot.id;
+    const childrenToCheck: TreeNode<string>[] = [];
 
     for (const segment of segments) {
       const response = await this.galleryState.getDirContents(currentPath);
-      if (!response.success) return;
+      if (!response.success) {
+        this.checkChildDirectoriesInBackground(childrenToCheck);
+        return;
+      }
 
       // Do not probe every child directory here. The tree loads its contents
       // only when that child is expanded, so an optimistic expand affordance
@@ -324,17 +328,24 @@ export class GalleryPage {
       parent.hasChildren = visibleChildren.length > 0;
       parent.hasChildrenChecked = true;
       parent.isOpen = true;
-      this.checkChildDirectoriesInBackground(children);
+      childrenToCheck.push(...children);
 
       const nextPath = normalizePath(currentPath) + '/' + segment;
       const nextNode = children.find(node => normalizePath(node.id) === nextPath);
-      if (!nextNode) return;
+      if (!nextNode) {
+        this.checkChildDirectoriesInBackground(childrenToCheck);
+        return;
+      }
 
       nextNode.isSelected = normalizePath(nextNode.id) === normalizedSelection;
       parent = nextNode;
       currentPath = nextNode.id;
-      if (nextNode.isSelected) return;
+      if (nextNode.isSelected) {
+        this.checkChildDirectoriesInBackground(childrenToCheck);
+        return;
+      }
     }
+    this.checkChildDirectoriesInBackground(childrenToCheck);
   };
 
   /* Event handlers */
