@@ -703,8 +703,8 @@ LRESULT CALLBACK HostWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
                                     std::vector<std::unique_ptr<ColoredMenuItem>> coloredItems;
                                     std::map<std::wstring, unsigned> colorDuplicates;
                                     for (int menuPosition = 0; menuPosition < GetMenuItemCount(menu); ++menuPosition) {
-                                        MENUITEMINFOW item{}; item.cbSize = sizeof(item); item.fMask = MIIM_ID | MIIM_FTYPE | MIIM_SUBMENU;
-                                        if (!GetMenuItemInfoW(menu, static_cast<UINT>(menuPosition), TRUE, &item) || (item.fType & MFT_SEPARATOR) || (item.fType & MFT_OWNERDRAW)) continue;
+                                        MENUITEMINFOW item{}; item.cbSize = sizeof(item); item.fMask = MIIM_ID | MIIM_FTYPE | MIIM_SUBMENU | MIIM_BITMAP;
+                                        if (!GetMenuItemInfoW(menu, static_cast<UINT>(menuPosition), TRUE, &item) || (item.fType & MFT_SEPARATOR) || (item.fType & MFT_OWNERDRAW) || item.hbmpItem) continue;
                                         const std::wstring label = MenuItemText(menu, static_cast<UINT>(menuPosition), item.wID);
                                         const unsigned duplicate = colorDuplicates[label]++;
                                         const std::wstring key = MakeMenuKey(L"", label, duplicate);
