@@ -6,15 +6,14 @@ export interface PhotoMetadataScanUpdate {
   gps: Awaited<ReturnType<Exif['readPhotoMetadata']>>;
 }
 
-export interface PhotoMetadataScanWorkerRequest {
-  id: string;
-  type: 'update';
-  updates: PhotoMetadataScanUpdate[];
-}
+export type PhotoMetadataScanWorkerRequest =
+  | { id: string; type: 'update'; updates: PhotoMetadataScanUpdate[] }
+  | { id: string; type: 'reconcile'; directory: string; sourceNames?: string[]; recursive: boolean };
 
 export interface PhotoMetadataScanWorkerResponse {
   id: string;
   success: boolean;
+  result?: number;
   error?: string;
 }
 
