@@ -100,6 +100,15 @@ export class TreeComponent<T> implements AfterViewInit, OnDestroy {
     const max = Math.max(red, green, blue);
     const min = Math.min(red, green, blue);
     const delta = max - min;
+
+    // Hue rotation cannot turn the yellow folder artwork neutral: a grey
+    // target has no meaningful hue, so explicitly remove the artwork's
+    // saturation and scale its brightness to the selected grey level.
+    if (delta < 0.025) {
+      if (max === 0) return 'brightness(0)';
+      return `grayscale(1) brightness(${Math.max(0.12, max / 0.75)})`;
+    }
+
     let hue = 0;
     if (delta !== 0) {
       if (max === red) hue = 60 * (((green - blue) / delta) % 6);
