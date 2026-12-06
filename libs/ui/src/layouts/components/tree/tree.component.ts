@@ -141,20 +141,32 @@ export class TreeComponent<T> {
     this.treeRoot.set(root);
   };
 
+  /** Insert or replace the synthetic Last used row without reloading real directory children. */
+  readonly upsertNodeChild = (parentId: T, child: TreeNode<T>): void => {
+    const root = structuredClone(this.treeRoot());
+    if (root === null) return;
+    const parent = this.findTreeNode([root], parentId);
+    if (parent === null || parent.children === undefined) return;
+    const index = parent.children.findIndex(item => item.lastUsedShortcut === true);
+    if (index >= 0) parent.children[index] = this.mergeTreeState(child, parent.children[index]);
+    else parent.children.unshift(child);
+    this.treeRoot.set(root);
+  };
+
   protected readonly nodeSelected = (node: TreeNode<T>) => {
     const root = structuredClone(this.treeRoot());
     if (root === null) return;
     const target = this.findTreeNode([root], node.id);
     if (target === null) return;
+    const wasSelected = target.isSelected === true;
     this.resetNodeSelection([root]);
     // The My PC root is a navigation container, not a selectable favourite.
     const isRootNode = String(target.id) === '';
     if (!isRootNode) {
-      // A synthetic Last used row is only a navigation shortcut. The actual
-      // directory node should become selected when the gallery rebuilds the
-      // expanded path for the newly selected location.
+      // Clicking an already-selected row only expands/collapses it. Emitting
+      // selection again would redundantly navigate and refresh the gallery.
       target.isSelected = target.lastUsedShortcut !== true;
-      this.selected.emit(target);
+      if (!wasSelected) this.selected.emit(target);
     }
     this.toggleNode(target, root);
     this.treeRoot.set(root);
