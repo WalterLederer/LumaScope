@@ -1139,7 +1139,7 @@ html[data-disclosure-style='bracket'] ui-tree-node .expand-indicator.expanded::b
 html[data-disclosure-style='none'] ui-tree-node .expand-indicator { flex-basis: 0; width: 0; }
 html[data-disclosure-style='none'] ui-tree-node .expand-indicator::before { content: none; }
 
-/* Amber means the directory-only expandability check is still pending. */
+/* Amber means the folder's expandability has not been verified yet. */
 html[data-disclosure-style] ui-tree-node .expand-indicator.unverified::before,
 html[data-disclosure-style] ui-tree-node .expand-indicator.expanded.unverified::before,
 ui-tree-node .expand-indicator.unverified::before,
