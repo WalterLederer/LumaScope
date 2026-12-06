@@ -449,7 +449,8 @@ export class GalleryPage {
       const children = result.data.map(location => ({
         ...treeNode(location.path, true),
         hasChildren: true,
-        hasChildrenChecked: false
+        hasChildrenChecked: false,
+        expandabilityStatus: 'unverified'
       }));
       node.children = await this.withLastUsedShortcut(state.node.id, children);
       node.expandabilityStatus = this.getDirectoryExpandability(node.children);
