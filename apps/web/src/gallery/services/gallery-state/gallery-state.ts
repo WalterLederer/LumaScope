@@ -640,7 +640,10 @@ export class GalleryState {
   /* Misc */
   /** Share concurrent reads of the same directory across tree restores and expansions. */
   readonly getDirContents = (path: string): Promise<ApiResponse<FileInfo[]>> => {
-    const key = path.replace(/[\\/]+/g, '\\\\');
+    const normalizedPath = path.replace(/\\/g, '/');
+    const key = /^[a-z]:\\//i.test(normalizedPath) || normalizedPath.startsWith('//')
+      ? normalizedPath.toLocaleLowerCase()
+      : normalizedPath;
     const pending = this.directoryReadsInFlight.get(key);
     if (pending) return pending;
 
