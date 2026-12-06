@@ -571,7 +571,6 @@ export class ProcessManager {
               console.info('[WindowsShellContextMenu] Saved ' + state.entries.length + ' ' + type + ' filter entries to LumaScope.config.json.');
             }).catch(error => {
               console.error('[WindowsShellContextMenu] Could not save context-menu filter to config:', error);
-              throw error;
             });
           }
         } else if (line === 'RESULT\t0') {
