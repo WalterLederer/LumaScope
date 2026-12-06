@@ -19,6 +19,7 @@
                     [reorderActions]="reorderActions()"
                     [actionsColumnPosition]="actionsColumnPosition()"
                     (pressed)="nodeSelected($event)"
+                    (toggleRequested)="nodeToggleRequested($event)"
                     (action)="action.emit($event)"
                     (move)="move.emit($event)"
                     (hovered)="hovered.emit($event)"
