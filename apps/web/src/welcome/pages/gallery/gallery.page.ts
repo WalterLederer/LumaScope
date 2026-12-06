@@ -161,7 +161,7 @@ export class GalleryPage {
         isSelected: false,
         hasChildren: true,
         hasChildrenChecked: false,
-        expandabilityStatus: 'unverified'
+        expandabilityStatus: 'unverified' as const
       }));
 
       const restoredRoot = { ...root, children };
@@ -450,7 +450,7 @@ export class GalleryPage {
         ...treeNode(location.path, true),
         hasChildren: true,
         hasChildrenChecked: false,
-        expandabilityStatus: 'unverified'
+        expandabilityStatus: 'unverified' as const
       }));
       node.children = await this.withLastUsedShortcut(state.node.id, children);
       node.expandabilityStatus = this.getDirectoryExpandability(node.children);
