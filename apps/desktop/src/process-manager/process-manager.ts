@@ -542,7 +542,7 @@ export class ProcessManager {
           const fields = line.split('\t');
           const type = fields[1] as WindowsShellFilterType;
           if ((type === 'files' || type === 'folders') && fields.length >= 7) {
-            const state = this.windowsShellFilterUpdates.get(type) ?? { configured: fields[2] === '1', entries: [] };
+            const state: WindowsShellFilterState = this.windowsShellFilterUpdates.get(type) ?? { configured: fields[2] === '1', entries: [] };
             state.configured = fields[2] === '1';
             state.entries.push({
               key: this.decodeWindowsShellHex(fields[3]),
@@ -664,6 +664,7 @@ export class ProcessManager {
     const request = this.windowsShellRequestQueue.then(async () => {
       await this.ensureWindowsShellHost();
       const filter = await this.getWindowsShellFilter(filterType);
+      this.windowsShellFilterUpdates.delete(filterType);
       const selectedKeysHex = filter.selectedKeys.map(key => this.encodeWindowsShellHex(key)).join(',');
       return new Promise<void>((resolve, reject) => {
         // Keep the watchdog only until the native popup is ready. User selection
