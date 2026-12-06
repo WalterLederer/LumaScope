@@ -199,16 +199,18 @@ export class TreeComponent<T> implements AfterViewInit, OnDestroy {
         .map(branch => {
           const row = branch.querySelector<HTMLElement>(':scope > ui-tree-node');
           if (!row) return null;
-          const folder = row.querySelector<HTMLElement>('.prefix');
-          if (!folder) return null;
-          const folderRect = folder.getBoundingClientRect();
-          // Keep the guide a constant distance left of the folder symbol,
-          // independent of the expand-arrow/icon gap and row indentation.
+          const expandIndicator = row.querySelector<HTMLElement>('.expand-indicator, .expand-placeholder');
+          if (!expandIndicator) return null;
+          const indicatorRect = expandIndicator.getBoundingClientRect();
+          const rowRect = row.getBoundingClientRect();
+          // Keep the guide in the indentation channel immediately before the
+          // expand control. The previous folder-relative offset landed on the
+          // arrow's right edge and could cover its open/close glyph.
           return {
-            x: folderRect.left - surfaceRect.left - 8 + horizontalOffset,
-            // Align the horizontal turn with the actual folder glyph center,
-            // not the row box; this remains correct while child rows animate in.
-            y: folderRect.top + folderRect.height * 0.5 - surfaceRect.top
+            x: indicatorRect.left - surfaceRect.left - 4 + horizontalOffset,
+            // Turn on the actual row center so the elbow belongs to the row
+            // whose indentation is being entered, not the preceding row.
+            y: rowRect.top + rowRect.height * 0.5 - surfaceRect.top
           };
         })
         .filter((point): point is { x: number; y: number } => point !== null);
