@@ -103,17 +103,21 @@ LRESULT CALLBACK HostWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
                             retained->menu->QueryInterface(IID_PPV_ARGS(&retained->menu3));
                             g_activeMenu2 = retained->menu2;
                             g_activeMenu3 = retained->menu3;
+                            bool retainForLifetime = false;
                             HMENU menu = CreatePopupMenu();
                             if (menu) {
                                 constexpr UINT firstCommand = 1;
                                 constexpr UINT lastCommand = 0x7FFF;
                                 hr = retained->menu->QueryContextMenu(menu, 0, firstCommand, lastCommand, CMF_NORMAL);
                                 if (SUCCEEDED(hr)) {
+                                    SetWindowPos(window, HWND_TOPMOST, x, y, 1, 1,
+                                        SWP_NOACTIVATE | SWP_SHOWWINDOW);
                                     SetForegroundWindow(window);
                                     const UINT selected = TrackPopupMenuEx(menu,
                                         TPM_RETURNCMD | TPM_RIGHTBUTTON | TPM_LEFTALIGN | TPM_TOPALIGN,
                                         x, y, window, nullptr);
                                     if (selected >= firstCommand && selected <= lastCommand) {
+                                        retainForLifetime = true;
                                         const UINT offset = selected - firstCommand;
                                         CMINVOKECOMMANDINFOEX invoke{};
                                         invoke.cbSize = sizeof(invoke);
@@ -139,11 +143,12 @@ LRESULT CALLBACK HostWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
                                     }
                                 }
                                 DestroyMenu(menu);
+                                ShowWindow(window, SW_HIDE);
                             }
-                            // Keep the COM context-menu object (and its shell extension module)
-                            // alive for the lifetime of the host. No dialog-window heuristics:
-                            // shell handlers may create UI asynchronously or use nonstandard owners.
-                            g_retainedMenus.push_back(std::move(retained));
+                            // Keep invoked COM context-menu objects (and their shell extension
+                            // modules) alive for the host lifetime. This deliberately avoids
+                            // inferring dialog lifetime from HWND ownership or visibility.
+                            if (retainForLifetime) g_retainedMenus.push_back(std::move(retained));
                             g_activeMenu2 = nullptr;
                             g_activeMenu3 = nullptr;
                         }
