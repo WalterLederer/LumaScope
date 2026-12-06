@@ -17,6 +17,7 @@ export class TreeComponent<T> implements AfterViewInit, OnDestroy {
   private pathMutationObserver: MutationObserver | null = null;
   private pathResizeObserver: ResizeObserver | null = null;
   readonly root = input.required<TreeNode<T>>();
+  readonly folderStatusColors = input<{ unverified: string; normal: string; cacheOnly: string; empty: string }>({ unverified: '#999999', normal: '#e0b52f', cacheOnly: '#3697e8', empty: '#d9534f' });
   readonly enableLoading = input(false);
   readonly menu = input<TemplateRef<unknown> | null>(null);
   readonly inlineActions = input(false);
@@ -52,10 +53,10 @@ export class TreeComponent<T> implements AfterViewInit, OnDestroy {
     const root = this.treeRoot();
     const status = root === null ? undefined : findSelectedStatus([root]);
     switch (status) {
-      case 'normal': return '#e0b52f';
-      case 'cacheOnly': return '#3697e8';
-      case 'empty': return '#d9534f';
-      default: return '#e0b52f';
+      case 'normal': return this.folderStatusColors().normal;
+      case 'cacheOnly': return this.folderStatusColors().cacheOnly;
+      case 'empty': return this.folderStatusColors().empty;
+      default: return this.folderStatusColors().normal;
     }
   });
   ngAfterViewInit(): void {
