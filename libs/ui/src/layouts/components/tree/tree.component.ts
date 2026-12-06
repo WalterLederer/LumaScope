@@ -172,7 +172,7 @@ export class TreeComponent<T> implements AfterViewInit, OnDestroy {
         const arrowToFolderGap = Math.max(0, folderRect.left - arrowRect.right);
         return {
           x: arrowRect.left - surfaceRect.left - arrowToFolderGap,
-          y: rowRect.top + rowRect.height * 1.5 - surfaceRect.top
+          y: rowRect.top + rowRect.height * 0.5 - surfaceRect.top
         };
       })
       .filter((point): point is { x: number; y: number } => point !== null);
