@@ -66,8 +66,7 @@ export default class App {
           type: String(metric.type ?? 'Unknown'),
           window: windowByPid.get(metric.pid) ?? null,
           workingSetMb: toMb(metric.memory.workingSetSize * 1024),
-          privateMb: toMb(metric.memory.privateBytes * 1024),
-          sharedMb: toMb(metric.memory.sharedBytes * 1024)
+          privateMb: toMb(metric.memory.privateBytes * 1024)
         }))
         .sort((a, b) => b.privateMb - a.privateMb);
       console.info('[MemoryDiagnostics] Snapshot', {
