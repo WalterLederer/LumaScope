@@ -497,8 +497,9 @@
       </details>
     </section>
   <section class="debug-settings">
-    <details class="app-disclosure">
+    <details class="app-disclosure" (toggle)="debugSectionOpen.set($any($event.target).open)">
       <summary>Debug</summary>
+      @if (debugSectionOpen()) {
       <div class="debug-settings-content">
         <details class="profiling-section app-disclosure">
           <summary>Application environment variables · {{ appEnvironmentVariables().length }}</summary>
@@ -559,6 +560,9 @@
     }
         <details class="profiling-section app-disclosure">
           <summary>Profiling · {{ externalProcessCalls().length }} external calls</summary>
+          @if (externalProcessCalls().length > 200) {
+            <p class="format-note">Showing the latest 200 calls to keep the diagnostic view responsive.</p>
+          }
           @if (profilingError() !== null) {
             <p class="cache-status error" role="alert">Could not load profiling data: {{ profilingError() }}</p>
           }
@@ -588,6 +592,7 @@
           </div>
         </details>
       </div>
+      }
     </details>
   </section>
   }
