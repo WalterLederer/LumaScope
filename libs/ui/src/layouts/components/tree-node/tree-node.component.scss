@@ -149,6 +149,7 @@
 
 .last-used-label {
   flex: 0 0 auto;
+  margin-left: calc(-1 * var(--level-offset, 0px));
   font-weight: 600;
   white-space: nowrap;
 }
