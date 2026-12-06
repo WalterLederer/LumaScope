@@ -245,10 +245,20 @@ export class GalleryPage {
         if (!location) return;
         const root = this.tree()?.getTreeSnapshot();
         // The first location can be restored by galleryRoot$ if the tree has not
-        // rendered yet. Once mounted, navigation only mutates this live snapshot.
+        // rendered yet. Once mounted, keep the guide tied to the selected tree
+        // row: opening that folder changes the gallery location, not the selection.
         if (!root) return;
+        const findSelected = (nodes: TreeNode<string>[]): TreeNode<string> | undefined => {
+          for (const node of nodes) {
+            if (node.isSelected === true) return node;
+            const nested = node.children ? findSelected(node.children) : undefined;
+            if (nested) return nested;
+          }
+          return undefined;
+        };
+        const guidePath = findSelected([root])?.id ?? location;
         const restoreId = ++this.selectedTreeRestoreId;
-        void this.restoreTreePathForLocation(root, location, restoreId, true);
+        void this.restoreTreePathForLocation(root, guidePath, restoreId, true);
       });
       onCleanup(() => subscription.unsubscribe());
     });
@@ -365,18 +375,31 @@ export class GalleryPage {
         return selected === favorite || selected.startsWith(favorite + '/');
       })
       .sort((a, b) => normalizePath(b).length - normalizePath(a).length)[0];
-    const lastUsedPath = matchingFavorite
-      ? config.gallery.lastUsedFoldersByFavorite?.[matchingFavorite]
+    const restoreRoot = preferCurrentTree
+      ? this.tree()?.getTreeSnapshot() ?? root
+      : root;
+    const findLastUsedShortcut = (nodes: TreeNode<string>[]): TreeNode<string> | undefined => {
+      for (const node of nodes) {
+        if (node.lastUsedShortcut === true) return node;
+        const nested = node.children ? findLastUsedShortcut(node.children) : undefined;
+        if (nested) return nested;
+      }
+      return undefined;
+    };
+    const favoriteNode = matchingFavorite
+      ? (restoreRoot.children ?? []).find(node => normalizePath(node.id) === normalizePath(matchingFavorite))
       : undefined;
+    const existingShortcut = favoriteNode?.children
+      ? findLastUsedShortcut(favoriteNode.children)
+      : undefined;
+    const lastUsedPath = (matchingFavorite
+      ? config.gallery.lastUsedFoldersByFavorite?.[matchingFavorite]
+      : undefined) ?? existingShortcut?.navigationPath;
     const validLastUsedPath = lastUsedPath && matchingFavorite
       && normalizePath(lastUsedPath).startsWith(normalizePath(matchingFavorite) + '/')
       ? lastUsedPath
       : undefined;
-    this.hasLastUsedPath.set(validLastUsedPath !== undefined);
-
-    const restoreRoot = preferCurrentTree
-      ? this.tree()?.getTreeSnapshot() ?? root
-      : root;
+    this.hasLastUsedPath.set(validLastUsedPath !== undefined || existingShortcut !== undefined);
     const showLastUsed = this.showLastUsedPath() && validLastUsedPath !== undefined;
 
     // Always retain the actual current-folder path. The optional Last used
