@@ -2,7 +2,7 @@
 @let menuRef = menu();
 
 @if (rootNode !== null) {
-  <div #treeSurface class="tree-surface" [style.--folder-status-unverified]="folderStatusColors().unverified" [style.--folder-status-normal]="folderStatusColors().normal" [style.--folder-status-cache-only]="folderStatusColors().cacheOnly" [style.--folder-status-empty]="folderStatusColors().empty" [style.--folder-status-no-content]="folderStatusColors().noContent ?? '#000000'" [style.--folder-icon-filter-unverified]="folderStatusIconFilter('unverified')" [style.--folder-icon-filter-normal]="folderStatusIconFilter('normal')" [style.--folder-icon-filter-cache-only]="folderStatusIconFilter('cacheOnly')" [style.--folder-icon-filter-empty]="folderStatusIconFilter('empty')" [style.--folder-icon-filter-no-content]="folderStatusIconFilter('noContent')" [style.--last-used-color]="lastUsedColor()" [style.--tree-row-height.px]="rowHeight() ?? null">
+  <div #treeSurface class="tree-surface" [style.--last-used-color]="lastUsedColor()" [style.--tree-row-height.px]="rowHeight() ?? null">
   <svg class="selected-path-overlay" aria-hidden="true">
     <path #selectedPath [attr.stroke]="selectedPathColor()" />
     <path #lastUsedPath [attr.stroke]="lastUsedColor()" stroke-dasharray="4 3" />
@@ -10,6 +10,7 @@
   <ng-template #nodeTemplate let-node="node" let-level="level" let-rowNumber="rowNumber">
     <div class="tree-branch" [class.root-folder]="level === 1" [class.selected-path]="isNodeOnSelectedPath(node)" [class.selected-node]="isNodeSelected(node)" [class.last-used-path]="isNodeOnLastUsedPath(node)" [style.--selected-path-color]="selectedPathColor()">
       <ui-tree-node [node]="node"
+                    [folderStatusColors]="folderStatusColors()"
                     [revision]="nodeRevision(node.id)"
                     [level]="level"
                     [rowNumber]="rowNumber ?? null"
