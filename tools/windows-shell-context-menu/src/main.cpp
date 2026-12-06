@@ -136,7 +136,7 @@ int Run(const std::wstring& filePath, int x, int y, HWND invocationOwner) {
             TPM_RETURNCMD | TPM_RIGHTBUTTON | TPM_LEFTALIGN | TPM_TOPALIGN,
             x, y, owner, nullptr);
         if (selected >= firstCommand && selected <= lastCommand) {
-            fwprintf(stderr, L"[LumaScope] Selected shell command: id=%u, offset=%u, menuOwnerHWND=%p, invocationOwnerHWND=%p\\n", selected, selected - firstCommand, static_cast<void*>(owner), static_cast<void*>(invocationOwner));
+            fwprintf(stderr, L"[LumaScope] Selected shell command: id=%u, offset=%u, menuOwnerHWND=%p, invocationOwnerHWND=%p\n", selected, selected - firstCommand, static_cast<void*>(owner), static_cast<void*>(invocationOwner));
             // Match the invocation pattern used by Explorer++: pass the
             // selected command offset in both ANSI and Unicode verb fields.
             // Some shell handlers inspect lpVerb even when CMIC_MASK_UNICODE
@@ -209,7 +209,7 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
     // HWND. Reassemble everything between the executable and those values so
     // file paths containing spaces remain valid even if Windows quoting differs.
     if (argumentCount < 5) {
-        fwprintf(stderr, L"[LumaScope] Invalid argument count: %d (expected at least 5)\\n", argumentCount);
+        fwprintf(stderr, L"[LumaScope] Invalid argument count: %d (expected at least 5)\n", argumentCount);
         LocalFree(arguments);
         return 3;
     }
@@ -222,7 +222,7 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
     const bool validPosition = ParseInteger(arguments[xIndex], x) && ParseInteger(arguments[yIndex], y);
     wchar_t* ownerEnd = nullptr;
     const unsigned long long ownerValue = wcstoull(arguments[ownerIndex], &ownerEnd, 10);
-    const bool validOwner = ownerEnd && *ownerEnd == L'\\0' && ownerValue != 0;
+    const bool validOwner = ownerEnd && *ownerEnd == L'\0' && ownerValue != 0;
     std::wstring path;
     for (int i = 1; i < xIndex; ++i) {
         if (!path.empty()) path += L' ';
@@ -230,7 +230,7 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
     }
     LocalFree(arguments);
     if (!validPosition || !validOwner || path.empty()) {
-        fwprintf(stderr, L"[LumaScope] Invalid arguments: x/y valid=%d, owner valid=%d, path length=%zu\\n",
+        fwprintf(stderr, L"[LumaScope] Invalid arguments: x/y valid=%d, owner valid=%d, path length=%zu\n",
             validPosition ? 1 : 0, validOwner ? 1 : 0, path.size());
         return 4;
     }
