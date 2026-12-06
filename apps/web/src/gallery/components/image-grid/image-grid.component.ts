@@ -341,6 +341,7 @@ export class ImageGridComponent {
   readonly selected = output<FileInfo>();
   readonly openRequested = output<FileInfo>();
   readonly selectedImagePathChanged = output<string | null>();
+  readonly lastUsedPhotoPathSelected = output<string>();
   readonly folderRefreshRequested = output<string>();
 
   readonly sortByChanged = output<SortType>();
