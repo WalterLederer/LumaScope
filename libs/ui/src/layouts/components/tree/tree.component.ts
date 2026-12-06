@@ -75,10 +75,16 @@ export class TreeComponent<T> {
     const target = this.findTreeNode([root], id);
     if (target === null) {
       this.pendingExpandability.set(id, status);
+      console.debug('[Tree.updateNodeExpandability] Node not in current tree; queued', { id, status });
       return;
     }
     this.pendingExpandability.delete(id);
     target.expandabilityStatus = status;
+    console.debug('[Tree.updateNodeExpandability] Applied', {
+      id,
+      status,
+      icon: target.isOpen === true ? target.openIcon : target.closedIcon
+    });
     target.hasChildren = status !== 'empty';
     target.hasChildrenChecked = true;
     this.treeRoot.set(root);
