@@ -71,6 +71,7 @@ struct MenuEntry {
 struct ColoredMenuItem { std::wstring label; COLORREF color; bool submenu = false; };
 std::map<std::wstring, COLORREF> g_menuColors;
 std::set<ULONG_PTR> g_coloredMenuData;
+std::wstring g_lastChangedColorKey;
 
 std::wstring ReadRegistryString(HKEY root, const std::wstring& subKey, const wchar_t* valueName) {
     HKEY key = nullptr;
@@ -413,7 +414,6 @@ void EmitMenuFilter(const std::vector<MenuEntry>& entries, const std::set<std::w
 void EditMenuFilter(const std::vector<MenuEntry>& entries, std::set<std::wstring>& selected, bool& configured, bool folderMenu, int x, int y) {
     if (entries.empty()) return;
     if (!configured) for (const auto& entry : entries) selected.insert(entry.key);
-    std::wstring lastChangedKey;
     for (;;) {
         HMENU editor = CreatePopupMenu();
         if (!editor) return;
@@ -432,7 +432,7 @@ void EditMenuFilter(const std::vector<MenuEntry>& entries, std::set<std::wstring
                 firstItem + static_cast<UINT>(i), label.c_str());
         }
         AppendMenuW(editor, MF_SEPARATOR, 0, nullptr);
-        AppendMenuW(editor, MF_STRING | (lastChangedKey.empty() ? MF_GRAYED : MF_ENABLED), 0x8FFE, L"Choose background color for last changed entry...");
+        AppendMenuW(editor, MF_STRING | (g_lastChangedColorKey.empty() ? MF_GRAYED : MF_ENABLED), 0x8FFE, L"Choose background color for last changed entry...");
         AppendMenuW(editor, MF_STRING | (lastChangedKey.empty() || !g_menuColors.count(lastChangedKey) ? MF_GRAYED : MF_ENABLED), 0x8FFD, L"Clear background color for last changed entry");
         AppendMenuW(editor, MF_SEPARATOR, 0, nullptr);
         AppendMenuW(editor, MF_STRING, 0x8FFF, L"Done");
@@ -569,7 +569,7 @@ LRESULT CALLBACK HostWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
             // Processing on this STA thread keeps all shell COM calls serialized.
             std::wstring request = std::move(*command);
             delete command;
-            // Request format: x<TAB>y<TAB>pathHex<TAB>filterConfigured<TAB>selectedKeysHex.
+            // Request format: x<TAB>y<TAB>pathHex<TAB>filterConfigured<TAB>selectedKeysHex<TAB>colorsHex.
             const size_t first = request.find(L'\t');
             const size_t second = first == std::wstring::npos ? first : request.find(L'\t', first + 1);
             const size_t third = second == std::wstring::npos ? second : request.find(L'\t', second + 1);
