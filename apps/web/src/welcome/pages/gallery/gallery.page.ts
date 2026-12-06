@@ -402,7 +402,7 @@ export class GalleryPage {
       }
       return undefined;
     };
-    const separator = selectedRoot.id.includes('\\\\') ? '\\\\' : '/';
+    const separator = selectedRoot.id.includes('\\') ? '\\' : '/';
     const parentPaths = segments.map((_, index) =>
       [selectedRoot.id, ...segments.slice(0, index)].join(separator)
     );
