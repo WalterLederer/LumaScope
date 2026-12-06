@@ -404,8 +404,11 @@ ui-side-panel {
   white-space: nowrap;
   cursor: pointer;
 }
-:host ::ng-deep .gallery-location-menu-color ui-text {
+:host ::ng-deep .gallery-location-menu-color ui-text,
+:host ::ng-deep .gallery-location-menu-color ui-text *,
+:host ::ng-deep .gallery-location-menu-color span {
   color: #202124 !important;
+  -webkit-text-fill-color: #202124 !important;
 }
 :host ::ng-deep .gallery-location-menu-color input[type="color"] {
   flex: 0 0 34px;
