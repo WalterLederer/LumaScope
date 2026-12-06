@@ -136,6 +136,10 @@
         <ui-text [inherit]="true">Empty (red)</ui-text>
         <input type="color" [value]="folderStatusColors().empty" (change)="onFolderStatusColorChange('empty', $event)" />
       </label>
+      <label class="gallery-location-menu-color">
+        <ui-text [inherit]="true">No files or subfolders (black)</ui-text>
+        <input type="color" [value]="folderStatusColors().noContent" (change)="onFolderStatusColorChange('noContent', $event)" />
+      </label>
     } @else {
       @if (data.hideMenu !== true) {
         <button type="button" class="gallery-location-menu-action" cdkMenuItem (click)="onRemoveLocation(data)">
