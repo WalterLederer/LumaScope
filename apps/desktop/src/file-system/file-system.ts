@@ -40,6 +40,8 @@ type DirectoryWorkerTask = {
   payload: DirectoryWorkerPayload;
   resolve: (value: unknown) => void;
   reject: (error: Error) => void;
+  queuedAt: number;
+  startedAt?: number;
 };
 
 type DirectoryWorkerSlot = { worker: Worker; task?: DirectoryWorkerTask };
@@ -59,6 +61,7 @@ class DirectoryWorkerPool {
         requestId: this.nextRequestId++,
         priority: 0,
         payload,
+        queuedAt: performance.now(),
         resolve: value => resolve(value as T),
         reject
       };
@@ -99,7 +102,17 @@ class DirectoryWorkerPool {
       if (!slot) return;
 
       const task = this.queue.shift()!;
+      task.startedAt = performance.now();
       slot.task = task;
+      const queueWaitMs = task.startedAt - task.queuedAt;
+      if (queueWaitMs >= 100) {
+        console.warn('[DirectoryWorkerPool] TASK STARTED AFTER QUEUE WAIT', JSON.stringify({
+          path: task.payload.path,
+          queueWaitMs: Number(queueWaitMs.toFixed(1)),
+          queuedTasks: this.queue.length,
+          activeTasks: this.slots.filter(candidate => candidate.task).map(candidate => candidate.task!.payload.path)
+        }));
+      }
       try {
         slot.worker.postMessage({ ...task.payload, requestId: task.requestId });
       } catch (error) {
@@ -115,6 +128,18 @@ class DirectoryWorkerPool {
     worker.on('message', (message: DirectoryWorkerResponse<unknown>) => {
       const task = slot.task;
       if (!task || message.requestId !== task.requestId) return;
+      const completedAt = performance.now();
+      const queueWaitMs = (task.startedAt ?? task.queuedAt) - task.queuedAt;
+      const workerDurationMs = Number((message.result as { durationMs?: number } | undefined)?.durationMs ?? 0);
+      if (queueWaitMs >= 100 || workerDurationMs >= 100) {
+        console.warn('[DirectoryWorkerPool] TASK COMPLETED', JSON.stringify({
+          path: task.payload.path,
+          queueWaitMs: Number(queueWaitMs.toFixed(1)),
+          workerDurationMs: Number(workerDurationMs.toFixed(1)),
+          totalMs: Number((completedAt - task.queuedAt).toFixed(1)),
+          queuedTasks: this.queue.length
+        }));
+      }
       slot.task = undefined;
       if (!message.success) {
         task.reject(new Error(message.error || 'Directory worker request failed.'));
