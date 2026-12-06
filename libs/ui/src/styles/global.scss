@@ -114,23 +114,21 @@ ui-slider,
 input[type="checkbox"] {
   filter: saturate(var(--theme-color-saturation, 100%))
     brightness(var(--theme-total-brightness, 100%));
-}
-button:not([role='option']):not(.detail-header > th > button:not(.file-row-menu-trigger):not(.detail-actions-column-toggle)),
-button[role='tab'] {
+}button:not([role='option']):not(.detail-header > th > button:not(.file-row-menu-trigger):not(.detail-actions-column-toggle)),
+button[role='tab']
+{
   filter: saturate(var(--theme-color-saturation, 100%)) brightness(var(--theme-total-brightness, 100%));
-}
-button:not([role='option']):not(.detail-header > th > button:not(.file-row-menu-trigger):not(.detail-actions-column-toggle)):hover:not(:disabled)
+}button:not([role='option']):not(.detail-header > th > button:not(.file-row-menu-trigger):not(.detail-actions-column-toggle)):hover:not(:disabled)
+{
   filter: saturate(var(--theme-color-saturation, 100%)) brightness(calc(var(--theme-total-brightness, 100%) * 1.18)) !important;
-}
-
-button:not([role='option']):not(.detail-header > th > button:not(.file-row-menu-trigger):not(.detail-actions-column-toggle)),
-button[role='tab'] {
+}button:not([role='option']):not(.detail-header > th > button:not(.file-row-menu-trigger):not(.detail-actions-column-toggle)),
+button[role='tab']
+{
   position: relative;
   isolation: isolate;
-}
-
-button:not([role='option']):not(.detail-header > th > button:not(.file-row-menu-trigger):not(.detail-actions-column-toggle)):not(.app-disclosure-heading)::before,
-button[role='tab']::before {
+}button:not([role='option']):not(.detail-header > th > button:not(.file-row-menu-trigger):not(.detail-actions-column-toggle)):not(.app-disclosure-heading)::before,
+button[role='tab']::before
+{
   content: '';
   position: absolute;
   inset: 0;
@@ -211,10 +209,9 @@ html[data-tab-bar-style='rounded'] [role='tablist'] button[role='tab'][aria-sele
 
 .block-icon {
   display: block;
-}
-
-/* Shared action-button appearance across the application. Disclosure headings are excluded. */
+}/* Shared action-button appearance across the application. Disclosure headings are excluded. */
 button:not([role="tab"]):not(.app-disclosure-heading):not(.capture-ocr-button):not(.image-ocr-button):not([aria-expanded]):not([role="option"]):not(.detail-header > th > button:not(.file-row-menu-trigger):not(.detail-actions-column-toggle)):not(.detail-header > th > button:not(.file-row-menu-trigger):not(.detail-actions-column-toggle))
+{
   appearance: none !important;
   -webkit-appearance: none !important;
   border: 1px solid var(--button-border) !important;
@@ -226,25 +223,21 @@ button:not([role="tab"]):not(.app-disclosure-heading):not(.capture-ocr-button):n
   box-shadow: inset 0 2px 2px rgb(255 255 255 / 55%), inset 0 -2px 3px rgb(0 0 0 / 28%), 0 2px 0 var(--button-shadow), 0 4px 8px rgb(0 0 0 / 22%) !important;
   cursor: pointer !important;
   transition: filter 100ms ease, transform 100ms ease, box-shadow 100ms ease;
-}
-
-button:not([role="tab"]):not(.app-disclosure-heading):not(.capture-ocr-button):not(.image-ocr-button):not([aria-expanded]):not([role="option"]):not(.detail-header > th > button:not(.file-row-menu-trigger):not(.detail-actions-column-toggle)):hover:not(:disabled)
+}button:not([role="tab"]):not(.app-disclosure-heading):not(.capture-ocr-button):not(.image-ocr-button):not([aria-expanded]):not([role="option"]):not(.detail-header > th > button:not(.file-row-menu-trigger):not(.detail-actions-column-toggle)):hover:not(:disabled)
+{
   filter: brightness(1.18) !important;
   transform: translateY(-1px) !important;
-}
-
-button:not([role="tab"]):not(.app-disclosure-heading):not(.capture-ocr-button):not(.image-ocr-button):not([aria-expanded]):not([role="option"]):not(.detail-header > th > button:not(.file-row-menu-trigger):not(.detail-actions-column-toggle)):active:not(:disabled)
+}button:not([role="tab"]):not(.app-disclosure-heading):not(.capture-ocr-button):not(.image-ocr-button):not([aria-expanded]):not([role="option"]):not(.detail-header > th > button:not(.file-row-menu-trigger):not(.detail-actions-column-toggle)):active:not(:disabled)
+{
   transform: translateY(1px) !important;
   box-shadow: inset 0 2px 3px rgb(0 0 0 / 25%), 0 1px 0 #174b7d !important;
-}
-
-button:not([role="tab"]):not(.app-disclosure-heading):not(.capture-ocr-button):not(.image-ocr-button):not([aria-expanded]):not([role="option"]):not(.detail-header > th > button:not(.file-row-menu-trigger):not(.detail-actions-column-toggle)):disabled
+}button:not([role="tab"]):not(.app-disclosure-heading):not(.capture-ocr-button):not(.image-ocr-button):not([aria-expanded]):not([role="option"]):not(.detail-header > th > button:not(.file-row-menu-trigger):not(.detail-actions-column-toggle)):disabled
+{
   cursor: not-allowed !important;
   filter: grayscale(.55) brightness(.72) !important;
   opacity: .6;
-}
-
-button:not([role="tab"]):not(.app-disclosure-heading):not(.capture-ocr-button):not(.image-ocr-button):not([aria-expanded]):not([role="option"]):not(.detail-header > th > button:not(.file-row-menu-trigger):not(.detail-actions-column-toggle)):focus-visible
+}button:not([role="tab"]):not(.app-disclosure-heading):not(.capture-ocr-button):not(.image-ocr-button):not([aria-expanded]):not([role="option"]):not(.detail-header > th > button:not(.file-row-menu-trigger):not(.detail-actions-column-toggle)):focus-visible
+{
   outline: 2px solid var(--button-focus) !important;
   outline-offset: 2px !important;
 }
@@ -658,14 +651,14 @@ details .app-disclosure,
 .app-disclosure .app-disclosure {
   width: calc(100% - 16px);
   margin: 8px 0 0 16px !important;
-}
-
-/* Deeper levels inherit the same rule and step inward again. */
+}/* Deeper levels inherit the same rule and step inward again. */
 
 
 
-/* Optional neutral, flat action-button appearance. The default remains the blue gradient. */
+/* Optional neutral,
+flat action-button appearance. The default remains the blue gradient. */
 html[data-button-style='flat'] button:not([role="tab"]):not(.app-disclosure-heading):not(.capture-ocr-button):not(.image-ocr-button):not([aria-expanded]):not([role="option"]):not(.detail-header > th > button:not(.file-row-menu-trigger):not(.detail-actions-column-toggle))
+{
   appearance: none !important;
   -webkit-appearance: none !important;
   background: #e8edf2 !important;
@@ -676,36 +669,30 @@ html[data-button-style='flat'] button:not([role="tab"]):not(.app-disclosure-head
   text-shadow: none !important;
   filter: none !important;
   transform: none !important;
-}
-
-html[data-button-style='flat'] button:not([role="tab"]):not(.app-disclosure-heading):not(.capture-ocr-button):not(.image-ocr-button):not([aria-expanded]):not([role="option"]):not(.detail-header > th > button:not(.file-row-menu-trigger):not(.detail-actions-column-toggle)):hover:not(:disabled)
+}html[data-button-style='flat'] button:not([role="tab"]):not(.app-disclosure-heading):not(.capture-ocr-button):not(.image-ocr-button):not([aria-expanded]):not([role="option"]):not(.detail-header > th > button:not(.file-row-menu-trigger):not(.detail-actions-column-toggle)):hover:not(:disabled)
+{
   background: #dce4ec !important;
   filter: none !important;
   transform: none !important;
-}
-
-html[data-button-style='flat'] button:not([role="tab"]):not(.app-disclosure-heading):not(.capture-ocr-button):not(.image-ocr-button):not([aria-expanded]):not([role="option"]):not(.detail-header > th > button:not(.file-row-menu-trigger):not(.detail-actions-column-toggle)):active:not(:disabled)
+}html[data-button-style='flat'] button:not([role="tab"]):not(.app-disclosure-heading):not(.capture-ocr-button):not(.image-ocr-button):not([aria-expanded]):not([role="option"]):not(.detail-header > th > button:not(.file-row-menu-trigger):not(.detail-actions-column-toggle)):active:not(:disabled)
+{
   background: #d1dbe5 !important;
   box-shadow: inset 0 1px 2px rgb(0 0 0 / 12%) !important;
   transform: none !important;
-}
-
-html[data-theme='dark'][data-button-style='flat'] button:not([role="tab"]):not(.app-disclosure-heading):not(.capture-ocr-button):not(.image-ocr-button):not([aria-expanded]):not([role="option"]):not(.detail-header > th > button:not(.file-row-menu-trigger):not(.detail-actions-column-toggle))
+}html[data-theme='dark'][data-button-style='flat'] button:not([role="tab"]):not(.app-disclosure-heading):not(.capture-ocr-button):not(.image-ocr-button):not([aria-expanded]):not([role="option"]):not(.detail-header > th > button:not(.file-row-menu-trigger):not(.detail-actions-column-toggle))
+{
   background: #343d48 !important;
   color: #edf2f7 !important;
   border-color: var(--button-border-strong) !important;
-}
-
-html[data-theme='dark'][data-button-style='flat'] button:not([role="tab"]):not(.app-disclosure-heading):not(.capture-ocr-button):not(.image-ocr-button):not([aria-expanded]):not([role="option"]):not(.detail-header > th > button:not(.file-row-menu-trigger):not(.detail-actions-column-toggle)):hover:not(:disabled)
+}html[data-theme='dark'][data-button-style='flat'] button:not([role="tab"]):not(.app-disclosure-heading):not(.capture-ocr-button):not(.image-ocr-button):not([aria-expanded]):not([role="option"]):not(.detail-header > th > button:not(.file-row-menu-trigger):not(.detail-actions-column-toggle)):hover:not(:disabled)
+{
   background: #414d5b !important;
-}
-
-html[data-theme='dark'][data-button-style='flat'] button:not([role="tab"]):not(.app-disclosure-heading):not(.capture-ocr-button):not(.image-ocr-button):not([aria-expanded]):not([role="option"]):not(.detail-header > th > button:not(.file-row-menu-trigger):not(.detail-actions-column-toggle)):active:not(:disabled)
+}html[data-theme='dark'][data-button-style='flat'] button:not([role="tab"]):not(.app-disclosure-heading):not(.capture-ocr-button):not(.image-ocr-button):not([aria-expanded]):not([role="option"]):not(.detail-header > th > button:not(.file-row-menu-trigger):not(.detail-actions-column-toggle)):active:not(:disabled)
+{
   background: #2b333d !important;
-}
-
-/* Alternative action-button styles. Blue keeps the original application styling. */
+}/* Alternative action-button styles. Blue keeps the original application styling. */
 html[data-button-style='outlined'] button:not([role="tab"]):not(.app-disclosure-heading):not(.capture-ocr-button):not(.image-ocr-button):not([aria-expanded]):not([role="option"]):not(.detail-header > th > button:not(.file-row-menu-trigger):not(.detail-actions-column-toggle))
+{
   appearance: none !important;
   background: transparent !important;
   color: var(--button-text) !important;
@@ -713,22 +700,21 @@ html[data-button-style='outlined'] button:not([role="tab"]):not(.app-disclosure-
   border-radius: 5px !important;
   box-shadow: none !important;
   text-shadow: none !important;
-}
-html[data-button-style='outlined'] button:not([role="tab"]):not(.app-disclosure-heading):not(.capture-ocr-button):not(.image-ocr-button):not([aria-expanded]):not([role="option"]):not(.detail-header > th > button:not(.file-row-menu-trigger):not(.detail-actions-column-toggle)):hover:not(:disabled)
+}html[data-button-style='outlined'] button:not([role="tab"]):not(.app-disclosure-heading):not(.capture-ocr-button):not(.image-ocr-button):not([aria-expanded]):not([role="option"]):not(.detail-header > th > button:not(.file-row-menu-trigger):not(.detail-actions-column-toggle)):hover:not(:disabled)
+{
   background: color-mix(in srgb, var(--button-text) 10%, transparent) !important;
-}
-html[data-button-style='outlined'] button:not([role="tab"]):not(.app-disclosure-heading):not(.capture-ocr-button):not(.image-ocr-button):not([aria-expanded]):not([role="option"]):not(.detail-header > th > button:not(.file-row-menu-trigger):not(.detail-actions-column-toggle)):active:not(:disabled)
+}html[data-button-style='outlined'] button:not([role="tab"]):not(.app-disclosure-heading):not(.capture-ocr-button):not(.image-ocr-button):not([aria-expanded]):not([role="option"]):not(.detail-header > th > button:not(.file-row-menu-trigger):not(.detail-actions-column-toggle)):active:not(:disabled)
+{
   background: color-mix(in srgb, var(--button-text) 19%, transparent) !important;
-}
-html[data-theme='dark'][data-button-style='outlined'] button:not([role="tab"]):not(.app-disclosure-heading):not(.capture-ocr-button):not(.image-ocr-button):not([aria-expanded]):not([role="option"]):not(.detail-header > th > button:not(.file-row-menu-trigger):not(.detail-actions-column-toggle))
+}html[data-theme='dark'][data-button-style='outlined'] button:not([role="tab"]):not(.app-disclosure-heading):not(.capture-ocr-button):not(.image-ocr-button):not([aria-expanded]):not([role="option"]):not(.detail-header > th > button:not(.file-row-menu-trigger):not(.detail-actions-column-toggle))
+{
   color: color-mix(in srgb, var(--button-text) 65%, white) !important;
   border-color: var(--button-border-strong) !important;
-}
-html[data-theme='dark'][data-button-style='outlined'] button:not([role="tab"]):not(.app-disclosure-heading):not(.capture-ocr-button):not(.image-ocr-button):not([aria-expanded]):not([role="option"]):not(.detail-header > th > button:not(.file-row-menu-trigger):not(.detail-actions-column-toggle)):hover:not(:disabled)
+}html[data-theme='dark'][data-button-style='outlined'] button:not([role="tab"]):not(.app-disclosure-heading):not(.capture-ocr-button):not(.image-ocr-button):not([aria-expanded]):not([role="option"]):not(.detail-header > th > button:not(.file-row-menu-trigger):not(.detail-actions-column-toggle)):hover:not(:disabled)
+{
   background: color-mix(in srgb, var(--button-text) 15%, transparent) !important;
-}
-
-html[data-button-style='soft'] button:not([role="tab"]):not(.app-disclosure-heading):not(.capture-ocr-button):not(.image-ocr-button):not([aria-expanded]):not([role="option"]):not(.detail-header > th > button:not(.file-row-menu-trigger):not(.detail-actions-column-toggle))
+}html[data-button-style='soft'] button:not([role="tab"]):not(.app-disclosure-heading):not(.capture-ocr-button):not(.image-ocr-button):not([aria-expanded]):not([role="option"]):not(.detail-header > th > button:not(.file-row-menu-trigger):not(.detail-actions-column-toggle))
+{
   appearance: none !important;
   background: var(--button-soft-bg) !important;
   color: var(--button-soft-text) !important;
@@ -736,23 +722,22 @@ html[data-button-style='soft'] button:not([role="tab"]):not(.app-disclosure-head
   border-radius: 8px !important;
   box-shadow: none !important;
   text-shadow: none !important;
-}
-html[data-button-style='soft'] button:not([role="tab"]):not(.app-disclosure-heading):not(.capture-ocr-button):not(.image-ocr-button):not([aria-expanded]):not([role="option"]):not(.detail-header > th > button:not(.file-row-menu-trigger):not(.detail-actions-column-toggle)):hover:not(:disabled)
+}html[data-button-style='soft'] button:not([role="tab"]):not(.app-disclosure-heading):not(.capture-ocr-button):not(.image-ocr-button):not([aria-expanded]):not([role="option"]):not(.detail-header > th > button:not(.file-row-menu-trigger):not(.detail-actions-column-toggle)):hover:not(:disabled)
+{
   background: color-mix(in srgb, var(--button-soft-bg) 90%, black) !important;
-}
-html[data-button-style='soft'] button:not([role="tab"]):not(.app-disclosure-heading):not(.capture-ocr-button):not(.image-ocr-button):not([aria-expanded]):not([role="option"]):not(.detail-header > th > button:not(.file-row-menu-trigger):not(.detail-actions-column-toggle)):active:not(:disabled)
+}html[data-button-style='soft'] button:not([role="tab"]):not(.app-disclosure-heading):not(.capture-ocr-button):not(.image-ocr-button):not([aria-expanded]):not([role="option"]):not(.detail-header > th > button:not(.file-row-menu-trigger):not(.detail-actions-column-toggle)):active:not(:disabled)
+{
   background: color-mix(in srgb, var(--button-soft-bg) 82%, black) !important;
-}
-html[data-theme='dark'][data-button-style='soft'] button:not([role="tab"]):not(.app-disclosure-heading):not(.capture-ocr-button):not(.image-ocr-button):not([aria-expanded]):not([role="option"]):not(.detail-header > th > button:not(.file-row-menu-trigger):not(.detail-actions-column-toggle))
+}html[data-theme='dark'][data-button-style='soft'] button:not([role="tab"]):not(.app-disclosure-heading):not(.capture-ocr-button):not(.image-ocr-button):not([aria-expanded]):not([role="option"]):not(.detail-header > th > button:not(.file-row-menu-trigger):not(.detail-actions-column-toggle))
+{
   background: color-mix(in srgb, var(--button-rounded-bg) 22%, #202a34) !important;
   color: color-mix(in srgb, var(--button-text) 30%, white) !important;
   border-color: var(--button-border-strong) !important;
-}
-html[data-theme='dark'][data-button-style='soft'] button:not([role="tab"]):not(.app-disclosure-heading):not(.capture-ocr-button):not(.image-ocr-button):not([aria-expanded]):not([role="option"]):not(.detail-header > th > button:not(.file-row-menu-trigger):not(.detail-actions-column-toggle)):hover:not(:disabled)
+}html[data-theme='dark'][data-button-style='soft'] button:not([role="tab"]):not(.app-disclosure-heading):not(.capture-ocr-button):not(.image-ocr-button):not([aria-expanded]):not([role="option"]):not(.detail-header > th > button:not(.file-row-menu-trigger):not(.detail-actions-column-toggle)):hover:not(:disabled)
+{
   background: color-mix(in srgb, var(--button-rounded-bg) 30%, #202a34) !important;
-}
-
-html[data-button-style='rounded'] button:not([role="tab"]):not(.app-disclosure-heading):not(.capture-ocr-button):not(.image-ocr-button):not([aria-expanded]):not([role="option"]):not(.detail-header > th > button:not(.file-row-menu-trigger):not(.detail-actions-column-toggle))
+}html[data-button-style='rounded'] button:not([role="tab"]):not(.app-disclosure-heading):not(.capture-ocr-button):not(.image-ocr-button):not([aria-expanded]):not([role="option"]):not(.detail-header > th > button:not(.file-row-menu-trigger):not(.detail-actions-column-toggle))
+{
   appearance: none !important;
   background: var(--button-rounded-bg) !important;
   color: #fff !important;
@@ -760,19 +745,19 @@ html[data-button-style='rounded'] button:not([role="tab"]):not(.app-disclosure-h
   border-radius: 999px !important;
   box-shadow: none !important;
   text-shadow: none !important;
-}
-html[data-button-style='rounded'] button:not([role="tab"]):not(.app-disclosure-heading):not(.capture-ocr-button):not(.image-ocr-button):not([aria-expanded]):not([role="option"]):not(.detail-header > th > button:not(.file-row-menu-trigger):not(.detail-actions-column-toggle)):hover:not(:disabled)
+}html[data-button-style='rounded'] button:not([role="tab"]):not(.app-disclosure-heading):not(.capture-ocr-button):not(.image-ocr-button):not([aria-expanded]):not([role="option"]):not(.detail-header > th > button:not(.file-row-menu-trigger):not(.detail-actions-column-toggle)):hover:not(:disabled)
+{
   background: var(--button-rounded-hover) !important;
-}
-html[data-button-style='rounded'] button:not([role="tab"]):not(.app-disclosure-heading):not(.capture-ocr-button):not(.image-ocr-button):not([aria-expanded]):not([role="option"]):not(.detail-header > th > button:not(.file-row-menu-trigger):not(.detail-actions-column-toggle)):active:not(:disabled)
+}html[data-button-style='rounded'] button:not([role="tab"]):not(.app-disclosure-heading):not(.capture-ocr-button):not(.image-ocr-button):not([aria-expanded]):not([role="option"]):not(.detail-header > th > button:not(.file-row-menu-trigger):not(.detail-actions-column-toggle)):active:not(:disabled)
+{
   background: var(--button-rounded-active) !important;
-}
-html[data-theme='dark'][data-button-style='rounded'] button:not([role="tab"]):not(.app-disclosure-heading):not(.capture-ocr-button):not(.image-ocr-button):not([aria-expanded]):not([role="option"]):not(.detail-header > th > button:not(.file-row-menu-trigger):not(.detail-actions-column-toggle))
+}html[data-theme='dark'][data-button-style='rounded'] button:not([role="tab"]):not(.app-disclosure-heading):not(.capture-ocr-button):not(.image-ocr-button):not([aria-expanded]):not([role="option"]):not(.detail-header > th > button:not(.file-row-menu-trigger):not(.detail-actions-column-toggle))
+{
   background: var(--button-rounded-bg) !important;
   color: #fff !important;
   border-color: var(--button-border-strong) !important;
-}
-html[data-theme='dark'][data-button-style='rounded'] button:not([role="tab"]):not(.app-disclosure-heading):not(.capture-ocr-button):not(.image-ocr-button):not([aria-expanded]):not([role="option"]):not(.detail-header > th > button:not(.file-row-menu-trigger):not(.detail-actions-column-toggle)):hover:not(:disabled)
+}html[data-theme='dark'][data-button-style='rounded'] button:not([role="tab"]):not(.app-disclosure-heading):not(.capture-ocr-button):not(.image-ocr-button):not([aria-expanded]):not([role="option"]):not(.detail-header > th > button:not(.file-row-menu-trigger):not(.detail-actions-column-toggle)):hover:not(:disabled)
+{
   background: var(--button-rounded-hover) !important;
 }
 
@@ -889,20 +874,6 @@ html[data-disclosure-style='none'] .app-disclosure-heading::before {
 .gallery-folder-tree button:not([role="tab"]):not(.app-disclosure-heading):not(.capture-ocr-button):not(.image-ocr-button):not([aria-expanded]):not([role="option"]):not(.detail-header > th > button:not(.file-row-menu-trigger):not(.detail-actions-column-toggle)).gallery-location-menu-action:hover,
 .gallery-folder-tree button:not([role="tab"]):not(.app-disclosure-heading):not(.capture-ocr-button):not(.image-ocr-button):not([aria-expanded]):not([role="option"]):not(.detail-header > th > button:not(.file-row-menu-trigger):not(.detail-actions-column-toggle)).gallery-location-menu-action:focus-visible {
   background: rgb(128 128 128 / 14%) !important;
-}
-
-/* Browse sort and view dropdowns sit directly on the gallery surface. Keep them
-   visually unboxed regardless of the globally selected button style. */
-  background: transparent !important;
-  background-image: none !important;
-  border-color: transparent !important;
-  box-shadow: none !important;
-}
-
-  background: rgb(128 128 128 / 12%) !important;
-  background-image: none !important;
-  border-color: transparent !important;
-  box-shadow: none !important;
 }
 
 
@@ -1289,11 +1260,9 @@ html body .cdk-overlay-container .gallery-location-menu-color {
 }
 html body .cdk-overlay-container .gallery-location-menu-color {
   border-radius: 3px;
-}
-
-   Exclude its internal native button from every global button skin, including
-   high-specificity theme variants, so confirmation dialogs and other shared
-   action buttons never get a second border/background/shadow inside. */
+}including
+   high-specificity theme variants
+{
   appearance: none !important;
   -webkit-appearance: none !important;
   border: 0 !important;
@@ -1306,22 +1275,4 @@ html body .cdk-overlay-container .gallery-location-menu-color {
   box-shadow: none !important;
   text-shadow: none !important;
   transform: none !important;
-}
-
-/* Shared action buttons draw exactly one frame: the host border. Remove the
-   inset highlight/shade lines here because they read as a second inner border
-   in compact confirmation dialogs. Keep the external depth shadow. */
-  box-shadow: 0 2px 0 var(--button-shadow), 0 4px 8px rgb(0 0 0 / 22%) !important;
-}
-
-/* Put the strong keyboard-focus indicator around that same host frame.
-   The nested native button remains visually transparent and unframed. */
-  outline: 3px solid #e58b32 !important;
-  outline-offset: 3px !important;
-  border-radius: 8px !important;
-}
-  outline: none !important;
-  outline-offset: 0 !important;
-  background: transparent !important;
-  box-shadow: none !important;
 }
