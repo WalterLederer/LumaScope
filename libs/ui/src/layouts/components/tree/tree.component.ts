@@ -219,21 +219,15 @@ export class TreeComponent<T> implements AfterViewInit, OnDestroy {
           // placeholder) in THIS row. The Last used guide shares that anchor
           // and sits exactly 4px further left. A level change therefore follows
           // the disclosure position of the same row, never the preceding row.
-          let depth = 0;
-          let ancestor = branch.parentElement?.closest<HTMLElement>('.tree-branch');
-          while (ancestor !== null && ancestor !== undefined) {
-            depth++;
-            ancestor = ancestor.parentElement?.closest<HTMLElement>('.tree-branch');
-          }
-
           return {
-            depth,
             x: disclosureRect.left - surfaceRect.left - 4 + (lastUsed ? -4 : 0),
             y: rowRect.top + rowRect.height * 0.5 - surfaceRect.top
           };
         })
-        .filter((point): point is { depth: number; x: number; y: number } => point !== null)
-        .sort((a, b) => a.depth - b.depth || a.y - b.y);
+        // querySelectorAll returns the nested tree branches in DOM preorder:
+        // ancestor row first, followed by its visible descendants. Keep that
+        // order; sorting by depth/y can move a bend onto the preceding row.
+        .filter((point): point is { x: number; y: number } => point !== null);
 
       if (points.length < 2) return '';
       let path = `M ${points[0].x} ${points[0].y}`;
