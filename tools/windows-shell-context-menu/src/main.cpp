@@ -99,17 +99,35 @@ LRESULT CALLBACK HostWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
                         if (digit < 0) { valid = false; break; }
                         value = static_cast<wchar_t>((value << 4) | digit);
                     }
-                    if (valid) path.push_back(value);
+                    if (valid) {
+                        // Buffer.from(path, 'utf16le').toString('hex') emits
+                        // each UTF-16 code unit as low byte then high byte.
+                        // Reassemble the pair in little-endian order.
+                        const unsigned int lowByte = static_cast<unsigned int>(value) & 0x00FFu;
+                        const unsigned int highByte = (static_cast<unsigned int>(value) >> 8) & 0x00FFu;
+                        path.push_back(static_cast<wchar_t>(lowByte | (highByte << 8)));
+                    }
                 }
                 if (valid && !path.empty()) {
                     PIDLIST_ABSOLUTE absoluteItem = nullptr;
                     Log("[LumaScopeShellHost] Parsing shell item path.\n");
                     HRESULT hr = SHParseDisplayName(path.c_str(), nullptr, &absoluteItem, 0, nullptr);
                     requestError = hr;
+                    if (FAILED(hr)) {
+                        char message[160]{};
+                        std::snprintf(message, sizeof(message), "[LumaScopeShellHost] SHParseDisplayName failed for decoded path (HRESULT=0x%08lX).\\n", static_cast<unsigned long>(hr));
+                        Log(message);
+                    }
                     IShellFolder* parentFolder = nullptr;
                     PCUITEMID_CHILD childItem = nullptr;
                     if (SUCCEEDED(hr) && absoluteItem) {
                         hr = SHBindToParent(absoluteItem, IID_PPV_ARGS(&parentFolder), &childItem);
+                        requestError = hr;
+                        if (FAILED(hr)) {
+                            char message[160]{};
+                            std::snprintf(message, sizeof(message), "[LumaScopeShellHost] SHBindToParent failed (HRESULT=0x%08lX).\\n", static_cast<unsigned long>(hr));
+                            Log(message);
+                        }
                     }
                     if (SUCCEEDED(hr) && parentFolder && childItem) {
                         Log("[LumaScopeShellHost] Bound to parent shell folder.\n");
