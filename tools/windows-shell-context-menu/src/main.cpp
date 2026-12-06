@@ -33,59 +33,65 @@ LRESULT CALLBACK MenuOwnerProc(HWND window, UINT message, WPARAM wParam, LPARAM 
     return DefWindowProcW(window, message, wParam, lParam);
 }
 
-void PumpForegroundOwnedDialogMessages(HWND owner) {
-    // Some shell property handlers return from InvokeCommand before their
-    // property sheet becomes the foreground window. Keep the STA helper alive
-    // briefly while the shell creates that window, then pump messages until
-    // the owned dialog is closed.
-    const ULONGLONG deadline = GetTickCount64() + 3000;
+void DispatchPendingMessages() {
+    MSG message{};
+    while (PeekMessageW(&message, nullptr, 0, 0, PM_REMOVE)) {
+        if (message.message == WM_QUIT) {
+            PostQuitMessage(static_cast<int>(message.wParam));
+            return;
+        }
+        TranslateMessage(&message);
+        DispatchMessageW(&message);
+    }
+}
+
+void PumpPropertyDialogMessages(HWND previousForeground) {
+    // Shell property handlers may create their property sheet in a separate
+    // shell window hierarchy. Its root owner is therefore not necessarily the
+    // Electron HWND passed to InvokeCommand. Identify the newly activated
+    // standard property sheet instead of requiring a particular owner HWND.
+    const ULONGLONG deadline = GetTickCount64() + 5000;
     HWND dialog = nullptr;
     while (GetTickCount64() < deadline) {
         HWND foreground = GetForegroundWindow();
-        if (foreground && foreground != owner
-            && GetAncestor(foreground, GA_ROOTOWNER) == owner) {
-            dialog = foreground;
+        HWND root = foreground ? GetAncestor(foreground, GA_ROOT) : nullptr;
+        wchar_t className[128]{};
+        if (root && root != previousForeground && IsWindowVisible(root)
+            && GetClassNameW(root, className, static_cast<int>(std::size(className)))
+            && wcscmp(className, L"#32770") == 0) {
+            dialog = root;
             break;
         }
 
-        DWORD wait = MsgWaitForMultipleObjects(0, nullptr, FALSE, 50, QS_ALLINPUT);
-        if (wait == WAIT_OBJECT_0) {
-            MSG message{};
-            while (PeekMessageW(&message, nullptr, 0, 0, PM_REMOVE)) {
-                if (message.message == WM_QUIT) {
-                    PostQuitMessage(static_cast<int>(message.wParam));
-                    return;
-                }
-                TranslateMessage(&message);
-                DispatchMessageW(&message);
-            }
-        }
+        const DWORD wait = MsgWaitForMultipleObjects(0, nullptr, FALSE, 50, QS_ALLINPUT);
+        if (wait == WAIT_OBJECT_0) DispatchPendingMessages();
     }
 
     if (!dialog) {
         HWND foreground = GetForegroundWindow();
+        HWND root = foreground ? GetAncestor(foreground, GA_ROOT) : nullptr;
+        wchar_t className[128]{};
+        wchar_t title[256]{};
+        if (root) {
+            GetClassNameW(root, className, static_cast<int>(std::size(className)));
+            GetWindowTextW(root, title, static_cast<int>(std::size(title)));
+        }
+        DWORD processId = 0;
+        if (root) GetWindowThreadProcessId(root, &processId);
         fwprintf(stderr,
-            L"[LumaScope] No foreground dialog detected for ownerHWND=%p; foregroundHWND=%p, foregroundRootOwner=%p\\n",
-            static_cast<void*>(owner), static_cast<void*>(foreground),
-            static_cast<void*>(foreground ? GetAncestor(foreground, GA_ROOTOWNER) : nullptr));
+            L"[LumaScope] No new property sheet detected; previousForegroundHWND=%p, foregroundHWND=%p, rootHWND=%p, class=%ls, title=%ls, processId=%lu\\n",
+            static_cast<void*>(previousForeground), static_cast<void*>(foreground),
+            static_cast<void*>(root), className, title, static_cast<unsigned long>(processId));
         return;
     }
 
-    fwprintf(stderr, L"[LumaScope] Pumping owned property dialog: HWND=%p, ownerHWND=%p\\n",
-        static_cast<void*>(dialog), static_cast<void*>(owner));
+    wchar_t title[256]{};
+    GetWindowTextW(dialog, title, static_cast<int>(std::size(title)));
+    fwprintf(stderr, L"[LumaScope] Pumping property sheet: HWND=%p, title=%ls\\n",
+        static_cast<void*>(dialog), title);
     while (IsWindow(dialog)) {
         const DWORD wait = MsgWaitForMultipleObjects(0, nullptr, FALSE, 100, QS_ALLINPUT);
-        if (wait == WAIT_OBJECT_0) {
-            MSG message{};
-            while (PeekMessageW(&message, nullptr, 0, 0, PM_REMOVE)) {
-                if (message.message == WM_QUIT) {
-                    PostQuitMessage(static_cast<int>(message.wParam));
-                    return;
-                }
-                TranslateMessage(&message);
-                DispatchMessageW(&message);
-            }
-        }
+        if (wait == WAIT_OBJECT_0) DispatchPendingMessages();
     }
 }
 
@@ -189,6 +195,7 @@ int Run(const std::wstring& filePath, int x, int y, HWND invocationOwner) {
                 L"[LumaScope] Selected shell verb: %ls (GetCommandString HRESULT=0x%08lX)\\n",
                 SUCCEEDED(verbResult) ? canonicalVerb : L"<unavailable>",
                 static_cast<unsigned long>(verbResult));
+            const HWND previousForeground = GetForegroundWindow();
             CMINVOKECOMMANDINFOEX invoke{};
             invoke.cbSize = sizeof(invoke);
             invoke.fMask = CMIC_MASK_UNICODE;
@@ -232,7 +239,7 @@ int Run(const std::wstring& filePath, int x, int y, HWND invocationOwner) {
             // created. Wait for and service that window only for the canonical
             // Properties verb; other shell commands retain their normal return.
             if (SUCCEEDED(verbResult) && _wcsicmp(canonicalVerb, L"properties") == 0) {
-                PumpForegroundOwnedDialogMessages(invocationOwner);
+                PumpPropertyDialogMessages(previousForeground);
             }
             PostMessageW(owner, WM_NULL, 0, 0);
         } else {
