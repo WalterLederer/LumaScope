@@ -142,9 +142,13 @@
 }
 
 :host(.last-used-shortcut) .last-used-label,
-:host(.last-used-shortcut) .prefix,
 :host(.last-used-shortcut) ui-text {
   color: var(--last-used-color, #b7791f) !important;
+}
+
+/* Keep the star in the same Last used hue, but darker than the row and guide. */
+:host(.last-used-shortcut) .prefix {
+  color: color-mix(in srgb, var(--last-used-color, #b7791f) 72%, black) !important;
 }
 
 .last-used-label {
