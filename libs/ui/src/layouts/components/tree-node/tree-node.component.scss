@@ -146,8 +146,11 @@
   color: var(--last-used-color, #b7791f) !important;
 }
 
-/* Keep the star in the same Last used hue, but darker than the row and guide. */
-:host(.last-used-shortcut) .prefix {
+/* ui-icon paints its SVG paths from its own --color variable.
+   Setting only the host's CSS color leaves that variable at the default theme
+   colour (black in some themes), so override the actual SVG paint value. */
+:host(.last-used-shortcut) ui-icon.prefix {
+  --color: color-mix(in srgb, var(--last-used-color, #b7791f) 72%, black) !important;
   color: color-mix(in srgb, var(--last-used-color, #b7791f) 72%, black) !important;
 }
 
