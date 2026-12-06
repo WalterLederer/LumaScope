@@ -8,6 +8,75 @@ import { IpcHandler } from '../app/decorators/ipc-handler';
 import { writeJsonAtomically } from './json-file';
 
 
+const slowDirectoryDiagnostics = new Set<string>();
+
+// Re-run only unusually slow directory reads through Dir.read() so we can
+// distinguish opening the directory handle from fetching its entries.
+const diagnoseSlowDirectoryRead = (path: string, source: string): void => {
+  const key = path.toLocaleLowerCase();
+  if (slowDirectoryDiagnostics.has(key)) return;
+  slowDirectoryDiagnostics.add(key);
+
+  void (async () => {
+    const startedAt = performance.now();
+    const cpuStartedAt = process.cpuUsage();
+    let directory: Awaited<ReturnType<typeof opendir>> | null = null;
+    let openMs = 0;
+    let firstReadMs = 0;
+    let readTotalMs = 0;
+    let readCount = 0;
+    let maxReadMs = 0;
+    const slowReads: Array<{ index: number; durationMs: number }> = [];
+    const firstEntries: Array<{ name: string; directory: boolean }> = [];
+
+    try {
+      const openStartedAt = performance.now();
+      directory = await opendir(path);
+      openMs = performance.now() - openStartedAt;
+
+      while (true) {
+        const readStartedAt = performance.now();
+        const entry = await directory.read();
+        const readMs = performance.now() - readStartedAt;
+        readCount++;
+        readTotalMs += readMs;
+        maxReadMs = Math.max(maxReadMs, readMs);
+        if (readCount === 1) firstReadMs = readMs;
+        if (readMs >= 25) slowReads.push({ index: readCount, durationMs: Number(readMs.toFixed(1)) });
+        if (!entry) {
+          readCount--;
+          break;
+        }
+        if (firstEntries.length < 8) {
+          firstEntries.push({ name: entry.name, directory: entry.isDirectory() });
+        }
+      }
+    } catch (error) {
+      console.warn('[FileSystem.DirectoryReadDiagnostic] ERROR', JSON.stringify({
+        source, path, error: error instanceof Error ? error.message : String(error)
+      }));
+    } finally {
+      if (directory) await directory.close().catch(() => undefined);
+      const cpu = process.cpuUsage(cpuStartedAt);
+      console.warn('[FileSystem.DirectoryReadDiagnostic] RESULT', JSON.stringify({
+        source,
+        path,
+        openMs: Number(openMs.toFixed(1)),
+        firstReadMs: Number(firstReadMs.toFixed(1)),
+        readTotalMs: Number(readTotalMs.toFixed(1)),
+        maxReadMs: Number(maxReadMs.toFixed(1)),
+        readCalls: readCount,
+        slowReads,
+        firstEntries,
+        cpuUserMs: Number((cpu.user / 1000).toFixed(1)),
+        cpuSystemMs: Number((cpu.system / 1000).toFixed(1)),
+        totalMs: Number((performance.now() - startedAt).toFixed(1))
+      }));
+      slowDirectoryDiagnostics.delete(key);
+    }
+  })();
+};
+
 type NativeFastDirectoryEntry = {
   name: string;
   isDirectory: boolean;
@@ -578,6 +647,7 @@ export class FileSystem {
       const readdirStartedAt = performance.now();
       const rawEntries = await readdir(path, { withFileTypes: true });
       const readdirMs = performance.now() - readdirStartedAt;
+      if (readdirMs >= 100) diagnoseSlowDirectoryRead(path, 'readDirectories');
       const processingStartedAt = performance.now();
       // Application-managed folders are implementation details, not browse
       // locations. Do not expose them to the tree or schedule expandability
@@ -661,7 +731,10 @@ export class FileSystem {
           const leafName = path.replace(/[\\/]+$/, '').split(/[\\/]/).pop()?.toLocaleLowerCase();
           if (leafName === '.cache' || leafName === '.thumbnails') return 'noContent' as const;
 
+          const readdirStartedAt = performance.now();
           const entries = await readdir(path, { withFileTypes: true });
+          const readdirMs = performance.now() - readdirStartedAt;
+          if (readdirMs >= 100) diagnoseSlowDirectoryRead(path, 'hasDirectoriesEntries');
           entryCount = entries.length;
           let hasCacheDirectory = false;
           let hasOtherEntry = false;
