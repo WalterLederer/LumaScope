@@ -1,4 +1,3 @@
-@let treeVersion = treeRevision();
 @let rootNode = treeRoot();
 @let menuRef = menu();
 
@@ -10,7 +9,7 @@
   <ng-template #nodeTemplate let-node="node" let-level="level" let-rowNumber="rowNumber">
     <div class="tree-branch" [class.root-folder]="level === 1" [class.selected-path]="isNodeOnSelectedPath(node)" [style.--selected-path-color]="selectedPathColor()">
       <ui-tree-node [node]="node"
-                    [revision]="treeVersion"
+                    [revision]="nodeRevision(node.id)"
                     [level]="level"
                     [rowNumber]="rowNumber ?? null"
                     [menu]="menuRef"
