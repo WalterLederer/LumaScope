@@ -63,7 +63,7 @@ export interface AppConfigV1 {
 }
 export interface AppConfigV1WindowsContextMenuFilter {
   configured: boolean;
-  entries: Array<{ key: string; label: string; application: string; selected: boolean }>;
+  entries: Array<{ key: string; label: string; application: string; selected: boolean; color?: string }>;
 }
 export interface AppConfigV1Gallery {
   locations: string[];
@@ -258,7 +258,8 @@ export const isAppConfig: (input: unknown) => input is AppConfigV1 = (() => {
     && Array.isArray(input.entries)
     && input.entries.every((entry: any) => entry !== null && typeof entry === 'object' && !Array.isArray(entry)
       && typeof entry.key === 'string' && typeof entry.label === 'string'
-      && typeof entry.application === 'string' && typeof entry.selected === 'boolean');
+      && typeof entry.application === 'string' && typeof entry.selected === 'boolean'
+      && (undefined === entry.color || typeof entry.color === 'string' && /^#[0-9a-fA-F]{6}$/.test(entry.color)));
   const _io4 = (input: any): boolean =>
     (undefined === input.theme || 'dark' === input.theme || 'light' === input.theme)
     && (undefined === input.buttonStyle || 'blue' === input.buttonStyle || 'flat' === input.buttonStyle || 'outlined' === input.buttonStyle || 'soft' === input.buttonStyle || 'rounded' === input.buttonStyle)
