@@ -35,7 +35,7 @@ LRESULT CALLBACK MenuOwnerProc(HWND window, UINT message, WPARAM wParam, LPARAM 
 
 void PumpForegroundOwnedDialogMessages(HWND owner) {
     // Keep the COM context-menu handler alive only when the selected verb has
-    // actually activated a dialog owned by this helper. Do not wait for hidden
+    // actually activated a dialog owned by the Electron window. Do not wait for hidden
     // or unrelated shell windows: they can otherwise hold focus in the helper
     // for several seconds without displaying any useful UI.
     HWND dialog = GetForegroundWindow();
