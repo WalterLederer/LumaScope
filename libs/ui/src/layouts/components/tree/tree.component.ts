@@ -208,16 +208,17 @@ export class TreeComponent<T> implements AfterViewInit, OnDestroy {
         .map(branch => {
           const row = branch.querySelector<HTMLElement>(':scope > ui-tree-node');
           if (!row) return null;
-          const prefixIcon = row.querySelector<HTMLElement>('.prefix');
-          if (!prefixIcon) return null;
+          const disclosure = row.querySelector<HTMLElement>('.expand-indicator, .expand-placeholder');
+          if (!disclosure) return null;
 
-          const iconRect = prefixIcon.getBoundingClientRect();
+          const disclosureRect = disclosure.getBoundingClientRect();
           const rowRect = row.getBoundingClientRect();
-          if (rowRect.height === 0 || iconRect.width === 0) return null;
+          if (rowRect.height === 0 || disclosureRect.width === 0) return null;
 
-          // X comes from the icon in THIS row; Y comes from that row's centre.
-          // Therefore a level change can only happen at the row where its icon
-          // is actually further right, never one row above or below it.
+          // The normal guide is anchored to the open/close indicator (or its
+          // placeholder) in THIS row. The Last used guide shares that anchor
+          // and sits exactly 4px further left. A level change therefore follows
+          // the disclosure position of the same row, never the preceding row.
           let depth = 0;
           let ancestor = branch.parentElement?.closest<HTMLElement>('.tree-branch');
           while (ancestor !== null && ancestor !== undefined) {
@@ -227,7 +228,7 @@ export class TreeComponent<T> implements AfterViewInit, OnDestroy {
 
           return {
             depth,
-            x: iconRect.left - surfaceRect.left - 4 + (lastUsed ? -4 : 0),
+            x: disclosureRect.left - surfaceRect.left - 4 + (lastUsed ? -4 : 0),
             y: rowRect.top + rowRect.height * 0.5 - surfaceRect.top
           };
         })
