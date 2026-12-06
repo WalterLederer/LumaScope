@@ -14,6 +14,7 @@ import { TreeLoadRequest } from './tree.component.types';
 export class TreeComponent<T> implements AfterViewInit, OnDestroy {
   @ViewChild('treeSurface', { static: false }) private treeSurface?: ElementRef<HTMLElement>;
   @ViewChild('selectedPath', { static: false }) private selectedPath?: ElementRef<SVGPathElement>;
+  @ViewChild('lastUsedPath', { static: false }) private lastUsedPath?: ElementRef<SVGPathElement>;
   private pathMutationObserver: MutationObserver | null = null;
   private pathResizeObserver: ResizeObserver | null = null;
   private pathUpdateFrame = 0;
@@ -96,35 +97,33 @@ export class TreeComponent<T> implements AfterViewInit, OnDestroy {
   };
 
   protected readonly selectedPathColor = computed(() => {
-    type PathStatus = 'normal' | 'cacheOnly' | 'empty';
-    const isKnownStatus = (status: TreeNode<T>['expandabilityStatus']): status is PathStatus =>
-      status === 'normal' || status === 'cacheOnly' || status === 'empty';
-    const findSelectedStatus = (
-      nodes: TreeNode<T>[],
-      inheritedStatus?: PathStatus
-    ): PathStatus | undefined => {
+    this.treeRevision();
+    this.folderStatusColors();
+    const findSelected = (nodes: TreeNode<T>[]): TreeNode<T> | undefined => {
       for (const node of nodes) {
-        const nodeStatus = isKnownStatus(node.expandabilityStatus)
-          ? node.expandabilityStatus
-          : inheritedStatus;
-        if (node.isSelected === true) return nodeStatus;
+        if (node.isSelected === true) return node;
         if (node.children !== undefined) {
-          const status = findSelectedStatus(node.children, node.isOnSelectedPath === true ? nodeStatus : inheritedStatus);
-          if (status !== undefined) return status;
+          const selected = findSelected(node.children);
+          if (selected) return selected;
         }
       }
       return undefined;
     };
-    this.treeRevision();
     const root = this.treeRoot();
-    const status = root === null ? undefined : findSelectedStatus([root]);
+    const status = root === null ? undefined : findSelected([root])?.expandabilityStatus;
     switch (status) {
-      case 'normal': return this.folderStatusColors().normal;
       case 'cacheOnly': return this.folderStatusColors().cacheOnly;
       case 'empty': return this.folderStatusColors().empty;
+      case 'normal': return this.folderStatusColors().normal;
       default: return this.folderStatusColors().normal;
     }
   });
+
+  protected readonly isNodeOnLastUsedPath = (node: TreeNode<T>): boolean => {
+    this.nodeRevision(node.id);
+    return node.isOnLastUsedPath === true;
+  };
+
   ngAfterViewInit(): void {
     const surface = this.treeSurface?.nativeElement;
     if (!surface) return;
@@ -153,44 +152,45 @@ export class TreeComponent<T> implements AfterViewInit, OnDestroy {
 
   private readonly updateSelectedPathGeometry = (): void => {
     const surface = this.treeSurface?.nativeElement;
-    const pathElement = this.selectedPath?.nativeElement;
-    if (!surface || !pathElement) return;
+    const selectedPath = this.selectedPath?.nativeElement;
+    const lastUsedPath = this.lastUsedPath?.nativeElement;
+    if (!surface || !selectedPath || !lastUsedPath) return;
     const surfaceRect = surface.getBoundingClientRect();
-    const points = Array.from(surface.querySelectorAll<HTMLElement>('.tree-branch.selected-path'))
-      .map(branch => {
-        const row = branch.querySelector<HTMLElement>(':scope > ui-tree-node');
-        if (!row) return null;
-        const arrow = row.querySelector<HTMLElement>('.expand-indicator, .expand-placeholder');
-        const folder = row.querySelector<HTMLElement>('.prefix');
-        if (!arrow || !folder) return null;
-        const rowRect = row.getBoundingClientRect();
-        const arrowRect = arrow.getBoundingClientRect();
-        const folderRect = folder.getBoundingClientRect();
-        // Match the line-to-arrow gap to the actual arrow-to-folder gap.
-        // Measuring the rendered elements keeps the guide aligned even when
-        // row indentation, font size, or spacing changes.
-        const arrowToFolderGap = Math.max(0, folderRect.left - arrowRect.right);
-        return {
-          x: arrowRect.left - surfaceRect.left - arrowToFolderGap,
-          y: rowRect.top + rowRect.height * 0.5 - surfaceRect.top,
-          rowHeight: rowRect.height
-        };
-      })
-      .filter((point): point is { x: number; y: number; rowHeight: number } => point !== null);
-    if (points.length < 2) {
-      pathElement.setAttribute('d', '');
-      return;
-    }
-    let path = `M ${points[0].x} ${points[0].y}`;
-    for (let index = 1; index < points.length; index++) {
-      const previous = points[index - 1];
-      const current = points[index];
-      // Drop the elbow by one row before moving right, then rise to the
-      // actual child row. Keep the final endpoint centered on the selection.
-      const bendY = current.y + current.rowHeight;
-      path += ` L ${previous.x} ${bendY} L ${current.x} ${bendY} L ${current.x} ${current.y}`;
-    }
-    pathElement.setAttribute('d', path);
+
+    const buildPath = (selector: string, horizontalOffset = 0): string => {
+      const points = Array.from(surface.querySelectorAll<HTMLElement>(selector))
+        .map(branch => {
+          const row = branch.querySelector<HTMLElement>(':scope > ui-tree-node');
+          if (!row) return null;
+          const arrow = row.querySelector<HTMLElement>('.expand-indicator, .expand-placeholder');
+          const folder = row.querySelector<HTMLElement>('.prefix');
+          if (!arrow || !folder) return null;
+          const rowRect = row.getBoundingClientRect();
+          const arrowRect = arrow.getBoundingClientRect();
+          const folderRect = folder.getBoundingClientRect();
+          const arrowToFolderGap = Math.max(0, folderRect.left - arrowRect.right);
+          return {
+            x: arrowRect.left - surfaceRect.left - arrowToFolderGap + horizontalOffset,
+            y: rowRect.top + rowRect.height * 0.5 - surfaceRect.top
+          };
+        })
+        .filter((point): point is { x: number; y: number } => point !== null);
+
+      if (points.length < 2) return '';
+      let path = `M ${points[0].x} ${points[0].y}`;
+      for (let index = 1; index < points.length; index++) {
+        const previous = points[index - 1];
+        const current = points[index];
+        // One clean orthogonal elbow: descend at the parent indent, then
+        // turn right at the child's row center. No extra vertical detour.
+        path += ` L ${previous.x} ${current.y} L ${current.x} ${current.y}`;
+      }
+      return path;
+    };
+
+    selectedPath.setAttribute('d', buildPath('.tree-branch.selected-path'));
+    // Keep the last-used guide parallel but visibly distinct from the current path.
+    lastUsedPath.setAttribute('d', buildPath('.tree-branch.last-used-path', 4));
   };
 
   private readonly pendingExpandability = new Map<T, TreeNode<T>['expandabilityStatus']>();
@@ -229,6 +229,7 @@ export class TreeComponent<T> implements AfterViewInit, OnDestroy {
       isLoading: current.isLoading ?? incoming.isLoading,
       // Explicit selection state from rebuilt data takes precedence over stale UI state.
       isSelected: incoming.isSelected ?? current.isSelected,
+      isOnLastUsedPath: incoming.isOnLastUsedPath ?? current.isOnLastUsedPath,
       children,
       hasChildren: current.hasChildrenChecked === true ? current.hasChildren : incoming.hasChildren ?? current.hasChildren,
       hasChildrenChecked: current.hasChildrenChecked ?? incoming.hasChildrenChecked,
@@ -321,6 +322,7 @@ export class TreeComponent<T> implements AfterViewInit, OnDestroy {
     target.openIcon = node.openIcon;
     target.isSelected = node.isSelected;
     target.isOnSelectedPath = node.isOnSelectedPath;
+    target.isOnLastUsedPath = node.isOnLastUsedPath;
     target.children = node.children;
     target.hasChildren = node.hasChildren;
     target.hasChildrenChecked = node.hasChildrenChecked;
