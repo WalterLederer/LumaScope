@@ -538,8 +538,37 @@ export class GalleryPage {
     this.galleryState.navigateTo(node.navigationPath ?? node.id).subscribe();
 
   protected readonly onSelectedImagePathChanged = (path: string | null): void => {
-    if (path) this.galleryState.rememberSelectedPhotoFolder(path);
     this.selectedImagePathChanged.emit(path);
+    if (path) void this.refreshLastUsedFavoriteRows(path);
+  };
+
+  /** Refresh the already-expanded favorite rows after the selected photo changes folder. */
+  private readonly refreshLastUsedFavoriteRows = async (photoPath: string): Promise<void> => {
+    await this.galleryState.rememberSelectedPhotoFolder(photoPath);
+    const config = await firstValueFrom(this.configuration.config().pipe(take(1)));
+    const separator = Math.max(photoPath.lastIndexOf('/'), photoPath.lastIndexOf('\\'));
+    if (separator <= 0) return;
+    const selectedFolder = photoPath.slice(0, separator);
+    const normalize = (value: string): string =>
+      value.replace(/[\\/]+/g, '/').replace(/\/+$/, '').toLocaleLowerCase();
+    const normalizedFolder = normalize(selectedFolder);
+    const matchingFavorites = config.gallery.locations.filter(favorite =>
+      normalizedFolder.startsWith(normalize(favorite) + '/')
+    );
+
+    for (const favorite of matchingFavorites) {
+      const result = await this.galleryState.getDirContents(favorite);
+      if (!result.success) continue;
+      const children = result.data.map(directory => ({
+        ...treeNode(directory.path, true),
+        hasChildren: true,
+        hasChildrenChecked: false,
+        expandabilityStatus: 'unverified' as const
+      }));
+      const visibleChildren = await this.withLastUsedShortcut(favorite, children);
+      this.tree()?.updateNodeChildren(favorite, visibleChildren);
+      this.checkChildDirectoriesInBackground(children);
+    }
   };
 
   protected readonly openImage = (file: FileInfo): void => {
