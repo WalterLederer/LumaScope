@@ -735,9 +735,9 @@ export class GalleryPage {
         result.data.forEach((hasChildren, index) => {
           if (hasChildren === null) return;
           const child = batch[index];
-          child.expandabilityStatus = hasChildren;
-          child.hasChildren = hasChildren === 'normal' || hasChildren === 'cacheOnly';
-          child.hasChildrenChecked = true;
+          // Let TreeComponent mutate the live node and publish its revision.
+          // Mutating it here first makes the tree think nothing changed, so
+          // OnPush rows stay gray until an unrelated hover triggers rendering.
           updates.push({ id: child.id, status: hasChildren });
         });
         this.queueFolderProbeTreeUpdates(updates);
