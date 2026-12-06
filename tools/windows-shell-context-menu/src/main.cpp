@@ -205,19 +205,34 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
     int argumentCount = 0;
     LPWSTR* arguments = CommandLineToArgvW(GetCommandLineW(), &argumentCount);
     if (!arguments) return 2;
-    if (argumentCount != 5) {
+    // The final three arguments are always screen X, screen Y and the owner
+    // HWND. Reassemble everything between the executable and those values so
+    // file paths containing spaces remain valid even if Windows quoting differs.
+    if (argumentCount < 5) {
+        fwprintf(stderr, L"[LumaScope] Invalid argument count: %d (expected at least 5)\\n", argumentCount);
         LocalFree(arguments);
         return 3;
     }
 
+    const int xIndex = argumentCount - 3;
+    const int yIndex = argumentCount - 2;
+    const int ownerIndex = argumentCount - 1;
     int x = 0;
     int y = 0;
-    const bool validPosition = ParseInteger(arguments[2], x) && ParseInteger(arguments[3], y);
+    const bool validPosition = ParseInteger(arguments[xIndex], x) && ParseInteger(arguments[yIndex], y);
     wchar_t* ownerEnd = nullptr;
-    const unsigned long long ownerValue = wcstoull(arguments[4], &ownerEnd, 10);
+    const unsigned long long ownerValue = wcstoull(arguments[ownerIndex], &ownerEnd, 10);
     const bool validOwner = ownerEnd && *ownerEnd == L'\\0' && ownerValue != 0;
-    const std::wstring path = arguments[1];
+    std::wstring path;
+    for (int i = 1; i < xIndex; ++i) {
+        if (!path.empty()) path += L' ';
+        path += arguments[i];
+    }
     LocalFree(arguments);
-    if (!validPosition || !validOwner || path.empty()) return 4;
+    if (!validPosition || !validOwner || path.empty()) {
+        fwprintf(stderr, L"[LumaScope] Invalid arguments: x/y valid=%d, owner valid=%d, path length=%zu\\n",
+            validPosition ? 1 : 0, validOwner ? 1 : 0, path.size());
+        return 4;
+    }
     return Run(path, x, y, reinterpret_cast<HWND>(static_cast<std::uintptr_t>(ownerValue)));
 }
