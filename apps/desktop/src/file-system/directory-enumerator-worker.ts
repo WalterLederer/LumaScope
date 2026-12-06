@@ -12,7 +12,7 @@ type FastDirectoryEntry = {
   mtimeMs: number;
 };
 type FastReaddir = (directory: string, recursive: boolean) => Promise<Iterable<FastDirectoryEntry>>;
-type DirectoryProbeStatus = 'normal' | 'cacheOnly' | 'empty';
+type DirectoryProbeStatus = 'normal' | 'cacheOnly' | 'empty' | 'noContent';
 type DirectoryProbeRequest = { mode: 'directoryProbe'; paths: string[] };
 type DirectoryWorkerRequest = (WorkerRequest | DirectoryProbeRequest) & { requestId: number };
 type WorkerRequest = {
@@ -48,20 +48,26 @@ if (!port) throw new Error('Directory enumerator worker has no parent port.');
 const probeDirectoryForSubdirectories = async (directoryPath: string): Promise<DirectoryProbeStatus> => {
   const directory = await opendir(directoryPath);
   let hasCacheDirectory = false;
+  let hasOtherEntry = false;
 
   // Node's asynchronous directory iterator keeps slow filesystem enumeration
   // off the Electron main event loop. Stop as soon as a real child folder is found.
   for await (const entry of directory) {
-    if (!entry.isDirectory()) continue;
-    const normalizedName = entry.name.toLocaleLowerCase();
-    if (normalizedName === '.cache' || normalizedName === '.thumbnails') {
-      hasCacheDirectory = true;
+    if (entry.isDirectory()) {
+      const normalizedName = entry.name.toLocaleLowerCase();
+      if (normalizedName === '.cache' || normalizedName === '.thumbnails') {
+        hasCacheDirectory = true;
+      } else {
+        return 'normal';
+      }
     } else {
-      return 'normal';
+      // Any file or other filesystem entry means this is not truly empty.
+      hasOtherEntry = true;
     }
   }
 
-  return hasCacheDirectory ? 'cacheOnly' : 'empty';
+  if (hasCacheDirectory) return 'cacheOnly';
+  return hasOtherEntry ? 'empty' : 'noContent';
 };
 
 const probeDirectories = async (paths: string[]): Promise<Array<DirectoryProbeStatus | null>> =>
