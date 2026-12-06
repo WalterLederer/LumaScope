@@ -338,42 +338,61 @@ export class GalleryPage {
     const normalizedRootPath = normalizePath(selectedRoot.id);
     const relativePath = normalizedSelection.slice(normalizedRootPath.length).replace(/^\//, '');
     const segments = relativePath.split('/').filter(Boolean);
-    let parent = selectedRoot;
-    let currentPath = selectedRoot.id;
     const childrenToCheck: TreeNode<string>[] = [];
 
-    for (const segment of segments) {
-      if (restoreId !== this.selectedTreeRestoreId) return;
+    // Resolve every missing directory level concurrently. The full path is
+    // already known, so serially waiting for each parent directory only adds
+    // avoidable round-trip latency.
+    const findNode = (nodes: TreeNode<string>[], id: string): TreeNode<string> | undefined => {
+      for (const node of nodes) {
+        if (normalizePath(node.id) === normalizePath(id)) return node;
+        const nested = node.children ? findNode(node.children, id) : undefined;
+        if (nested) return nested;
+      }
+      return undefined;
+    };
+    const parentPaths = segments.map((_, index) =>
+      [selectedRoot.id, ...segments.slice(0, index).map((_, partIndex) =>
+        segments.slice(0, partIndex + 1).join('/')
+      )].join('/')
+    );
+    const levelResults = await Promise.all(parentPaths.map(async parentPath => {
+      const existing = findNode([root], parentPath);
+      if (existing?.children !== undefined) {
+        return { parentPath, existing, directories: null as string[] | null };
+      }
+      const response = await this.galleryState.getDirContents(parentPath);
+      return {
+        parentPath,
+        existing,
+        directories: response.success ? response.data.map(directory => directory.path) : null
+      };
+    }));
+    if (restoreId !== this.selectedTreeRestoreId) return;
 
-      // Reuse already-loaded children. A path-guide toggle must not enumerate
-      // folders that are already present in the tree or reset their open state.
+    let parent = selectedRoot;
+    for (let index = 0; index < segments.length; index++) {
+      const level = levelResults[index];
       let children = (parent.children ?? []).filter(child => child.lastUsedShortcut !== true);
       if (parent.children === undefined) {
-        const response = await this.galleryState.getDirContents(currentPath);
-        if (restoreId !== this.selectedTreeRestoreId) return;
-        if (!response.success) {
+        if (level.directories === null) {
           this.checkChildDirectoriesInBackground(childrenToCheck);
           return;
         }
-
-        children = response.data.map(directory => ({
-          ...treeNode(directory.path, true),
+        children = level.directories.map(directoryPath => ({
+          ...treeNode(directoryPath, true),
           isSelected: false,
           hasChildren: true,
           hasChildrenChecked: false
         }));
-        const visibleChildren = parent === selectedRoot
-          ? await this.withLastUsedShortcut(selectedRoot.id, children)
-          : children;
-        if (restoreId !== this.selectedTreeRestoreId) return;
-        parent.children = visibleChildren;
-        parent.expandabilityStatus = this.getDirectoryExpandability(visibleChildren);
+        parent.children = children;
+        parent.expandabilityStatus = this.getDirectoryExpandability(children);
         parent.hasChildren = parent.expandabilityStatus !== 'empty';
         parent.hasChildrenChecked = true;
         childrenToCheck.push(...children);
       }
 
-      const nextPath = normalizePath(currentPath) + '/' + segment;
+      const nextPath = normalizePath(selectedRoot.id) + '/' + segments.slice(0, index + 1).join('/');
       const nextNode = children.find(node => normalizePath(node.id) === nextPath);
       if (!nextNode) {
         this.checkChildDirectoriesInBackground(childrenToCheck);
@@ -382,11 +401,8 @@ export class GalleryPage {
 
       parent.isOpen = true;
       nextNode.isOnSelectedPath = true;
-      // Publish the current level immediately. Already-loaded levels require no
-      // filesystem round trip, while missing levels are added one at a time.
       this.tree()?.updateNode(parent);
       parent = nextNode;
-      currentPath = nextNode.id;
     }
     this.checkChildDirectoriesInBackground(childrenToCheck);
   };
