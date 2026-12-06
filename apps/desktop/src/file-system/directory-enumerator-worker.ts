@@ -148,14 +148,27 @@ const probeDirectoryForSubdirectories = (directory: string): boolean => {
   }
 };
 
-const probeDirectories = async (paths: string[]): Promise<boolean[]> => {
+const probeDirectories = async (paths: string[]): Promise<Array<boolean | null>> => {
   if (process.platform === 'win32') {
-    return paths.map(path => probeDirectoryForSubdirectories(path));
+    return paths.map(path => {
+      try {
+        return probeDirectoryForSubdirectories(path);
+      } catch (error) {
+        console.warn('[FileSystem.hasDirectoriesEntries] Directory probe failed:', {
+          path, error: error instanceof Error ? error.message : String(error)
+        });
+        return null;
+      }
+    });
   }
   return Promise.all(paths.map(async path => {
-    const entries = await readdir(path, { withFileTypes: true });
-    return entries.some(entry => entry.isDirectory()
-      && !['.cache', '.thumbnails'].includes(entry.name.toLocaleLowerCase()));
+    try {
+      const entries = await readdir(path, { withFileTypes: true });
+      return entries.some(entry => entry.isDirectory()
+        && !['.cache', '.thumbnails'].includes(entry.name.toLocaleLowerCase()));
+    } catch {
+      return null;
+    }
   }));
 };
 
