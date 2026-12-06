@@ -461,6 +461,47 @@ export class FileSystem {
     }
   };
 
+  @IpcHandler({ name: 'FileSystem.hasDirectoriesEntries' })
+  readonly hasDirectoriesEntries = async (_: IpcMainInvokeEvent, paths: string[]): Promise<ApiResponse<boolean[]>> => {
+    if (!Array.isArray(paths) || paths.some(path => typeof path !== 'string' || !path)) {
+      return { success: false, errorMessage: 'A list of valid directory paths is required.' };
+    }
+    if (paths.length === 0) return { success: true, data: [] };
+
+    const workerPath = join(__dirname, 'directory-enumerator-worker.js');
+    try {
+      if (!existsSync(workerPath)) throw new Error('Directory probe worker file is missing: ' + workerPath);
+      const worker = new Worker(workerPath);
+      const data = await new Promise<boolean[]>((resolve, reject) => {
+        let settled = false;
+        const finish = (error?: Error, result?: boolean[]): void => {
+          if (settled) return;
+          settled = true;
+          void worker.terminate();
+          if (error) reject(error);
+          else resolve(result ?? []);
+        };
+        worker.once('message', (message: { success: boolean; data?: boolean[]; error?: string }) => {
+          if (!message.success || !Array.isArray(message.data) || message.data.length !== paths.length) {
+            finish(new Error(message.error || 'Directory probe worker returned an invalid result.'));
+            return;
+          }
+          finish(undefined, message.data);
+        });
+        worker.once('error', error => finish(error));
+        worker.once('exit', code => {
+          if (!settled) finish(new Error(`Directory probe worker exited unexpectedly (code ${code}).`));
+        });
+        worker.postMessage({ mode: 'directoryProbe', paths });
+      });
+      return { success: true, data };
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      console.warn('[FileSystem.hasDirectoriesEntries] Failed', JSON.stringify({ count: paths.length, error: message }));
+      return { success: false, errorMessage: 'Failed to inspect child directories: ' + message };
+    }
+  };
+
   @IpcHandler({ name: 'FileSystem.directoryExists' })
   readonly directoryExists = async (_: IpcMainInvokeEvent, path: string): Promise<ApiResponse<boolean>> => {
     try {
