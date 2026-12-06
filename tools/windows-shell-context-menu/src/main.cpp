@@ -62,8 +62,59 @@ IContextMenu3* g_activeMenu3 = nullptr;
 struct MenuEntry {
     std::wstring key;
     std::wstring label;
+    std::wstring application;
     unsigned depth = 0;
 };
+
+std::wstring ReadRegistryString(HKEY root, const std::wstring& subKey, const wchar_t* valueName) {
+    HKEY key = nullptr;
+    if (RegOpenKeyExW(root, subKey.c_str(), 0, KEY_READ, &key) != ERROR_SUCCESS) return {};
+    DWORD type = 0;
+    DWORD bytes = 0;
+    std::wstring value;
+    if (RegQueryValueExW(key, valueName, nullptr, &type, nullptr, &bytes) == ERROR_SUCCESS
+        && (type == REG_SZ || type == REG_EXPAND_SZ) && bytes >= sizeof(wchar_t)) {
+        value.resize(bytes / sizeof(wchar_t));
+        if (RegQueryValueExW(key, valueName, nullptr, &type,
+            reinterpret_cast<BYTE*>(value.data()), &bytes) == ERROR_SUCCESS) {
+            while (!value.empty() && value.back() == L'\\0') value.pop_back();
+        } else value.clear();
+    }
+    RegCloseKey(key);
+    return value;
+}
+
+std::wstring FileNameWithoutExtension(std::wstring path) {
+    const size_t slash = path.find_last_of(L"\\/");
+    if (slash != std::wstring::npos) path.erase(0, slash + 1);
+    const size_t dot = path.find_last_of(L'.');
+    if (dot != std::wstring::npos) path.erase(dot);
+    return path;
+}
+
+std::wstring GetContextMenuApplication(IContextMenu* menu) {
+    if (!menu) return L"Unknown app";
+    IPersist* persist = nullptr;
+    if (FAILED(menu->QueryInterface(IID_PPV_ARGS(&persist))) || !persist) return L"Windows / Unknown";
+    CLSID classId{};
+    const HRESULT result = persist->GetClassID(&classId);
+    persist->Release();
+    if (FAILED(result)) return L"Windows / Unknown";
+
+    wchar_t clsidText[64]{};
+    if (!StringFromGUID2(classId, clsidText, static_cast<int>(std::size(clsidText)))) return L"Windows / Unknown";
+    const std::wstring classKey = std::wstring(L"CLSID\\") + clsidText;
+    std::wstring friendlyName = ReadRegistryString(HKEY_CLASSES_ROOT, classKey, nullptr);
+    if (friendlyName.empty()) friendlyName = ReadRegistryString(HKEY_CLASSES_ROOT, classKey, L"FriendlyName");
+    if (!friendlyName.empty()) return friendlyName;
+
+    const std::wstring server = ReadRegistryString(HKEY_CLASSES_ROOT, classKey + L"\\InprocServer32", nullptr);
+    if (!server.empty()) {
+        const std::wstring module = FileNameWithoutExtension(server);
+        if (!module.empty() && module != L"shell32" && module != L"windows.storage") return module;
+    }
+    return L"Windows / Unknown";
+}
 
 std::wstring MenuItemText(HMENU menu, UINT position, UINT id) {
     wchar_t buffer[1024]{};
@@ -87,7 +138,8 @@ std::wstring MakeMenuKey(const std::wstring& parent, const std::wstring& label, 
     return key;
 }
 
-void CollectMenuEntries(HMENU menu, const std::wstring& parent, unsigned depth, std::vector<MenuEntry>& entries) {
+void CollectMenuEntries(HMENU menu, const std::wstring& parent, unsigned depth,
+    const std::wstring& application, std::vector<MenuEntry>& entries) {
     std::map<std::wstring, unsigned> duplicates;
     for (int position = 0; position < GetMenuItemCount(menu); ++position) {
         MENUITEMINFOW info{};
@@ -101,7 +153,7 @@ void CollectMenuEntries(HMENU menu, const std::wstring& parent, unsigned depth, 
         const std::wstring label = MenuItemText(menu, static_cast<UINT>(position), info.wID);
         const unsigned duplicate = duplicates[label]++;
         const std::wstring key = MakeMenuKey(parent, label, duplicate);
-        if (info.wID >= 1 && info.wID <= 0x7FFF) entries.push_back({key, label, depth});
+        if (info.wID >= 1 && info.wID <= 0x7FFF) entries.push_back({key, label, application, depth});
     }
 }
 
@@ -212,6 +264,9 @@ void EditMenuFilter(const std::vector<MenuEntry>& entries, std::set<std::wstring
         for (size_t i = 0; i < count; ++i) {
             std::wstring label(entries[i].depth * 2, L' ');
             label += entries[i].label;
+            label += L"    [";
+            label += entries[i].application.empty() ? L"Unknown app" : entries[i].application;
+            label += L"]";
             AppendMenuW(editor, MF_STRING | (selected.find(entries[i].key) != selected.end() ? MF_CHECKED : MF_UNCHECKED),
                 firstItem + static_cast<UINT>(i), label.c_str());
         }
@@ -394,7 +449,8 @@ LRESULT CALLBACK HostWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
                                     SetForegroundWindow(window);
                                     fwprintf(stderr, L"[LumaScopeShellHost] Displaying context menu at %d,%d.\n", x, y);
                                     std::vector<MenuEntry> menuEntries;
-                                    CollectMenuEntries(menu, L"", 0, menuEntries);
+                                    const std::wstring contextApplication = GetContextMenuApplication(retained->menu);
+                                    CollectMenuEntries(menu, L"", 0, contextApplication, menuEntries);
                                     bool filterConfigured = false;
                                     auto selectedFilter = LoadMenuFilter(folderMenu, filterConfigured);
                                     if (filterConfigured) ApplyMenuFilter(menu, L"", selectedFilter);
