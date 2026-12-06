@@ -2,7 +2,7 @@
 @let menuRef = menu();
 
 @if (rootNode !== null) {
-  <div #treeSurface class="tree-surface">
+  <div #treeSurface class="tree-surface" [style.--folder-status-unverified]="folderStatusColors().unverified" [style.--folder-status-normal]="folderStatusColors().normal" [style.--folder-status-cache-only]="folderStatusColors().cacheOnly" [style.--folder-status-empty]="folderStatusColors().empty">
   <svg class="selected-path-overlay" aria-hidden="true">
     <path [attr.d]="selectedPathGeometry()" [attr.stroke]="selectedPathColor()" />
   </svg>
