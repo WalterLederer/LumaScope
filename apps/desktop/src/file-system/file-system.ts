@@ -622,7 +622,8 @@ export class FileSystem {
         expandable: data.filter(value => value === 'normal' || value === 'cacheOnly').length,
         normal: data.filter(value => value === 'normal').length,
         cacheOnly: data.filter(value => value === 'cacheOnly').length,
-        empty: data.filter(value => value === 'empty').length,
+        emptyWithFiles: data.filter(value => value === 'empty').length,
+        noContent: data.filter(value => value === 'noContent').length,
         unchecked: data.filter(value => value === null).length,
         durationMs: Number((performance.now() - startedAt).toFixed(1))
       }));
