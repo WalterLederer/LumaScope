@@ -132,7 +132,11 @@ export class TreeNodeComponent<T> implements OnInit, OnDestroy {
     else hue = 60 * ((red - green) / delta + 4);
     if (hue < 0) hue += 360;
     const rotation = ((hue - 45 + 540) % 360) - 180;
-    return `hue-rotate(${rotation}deg) saturate(1.35)`;
+    // Boost the source artwork's chroma before hue mapping, then soften
+    // the mapped result. This keeps the original gradient/shading while
+    // producing calmer status colors. The filter is CSS-side; no per-row
+    // pixel processing or refresh-time color conversion is introduced.
+    return `saturate(2) hue-rotate(${rotation}deg) saturate(0.45)`;
   });
 
   protected readonly isRootNode = (): boolean => String(this.node().id) === ''; 
