@@ -452,7 +452,7 @@ export class GalleryPage {
     let parent = selectedRoot;
     for (let index = 0; index < segments.length; index++) {
       const level = levelResults[index];
-      let children = (parent.children ?? []).filter(child => child.lastUsedShortcut !== true);
+      let children = parent.children ?? [];
       if (parent.children === undefined) {
         if (level.directories === null) break;
         children = level.directories.map(directoryPath => ({
@@ -466,6 +466,18 @@ export class GalleryPage {
         parent.hasChildren = parent.expandabilityStatus !== 'empty';
         parent.hasChildrenChecked = true;
         childrenToCheck.push(...children);
+      }
+
+      // Path restoration bypasses the normal expand handler. Reinsert the
+      // synthetic shortcut on the favorite root here as well, otherwise the
+      // Last used row disappears after startup or every location change.
+      if (index === 0) {
+        children = await this.withLastUsedShortcut(
+          selectedRoot.id,
+          children.filter(child => child.lastUsedShortcut !== true)
+        );
+        if (restoreId !== this.selectedTreeRestoreId) return;
+        parent.children = children;
       }
 
       const nextPath = normalizePath(selectedRoot.id) + '/' + segments.slice(0, index + 1).join('/');
