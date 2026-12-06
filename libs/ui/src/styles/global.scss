@@ -1150,11 +1150,8 @@ ui-tree-node.last-used-shortcut ui-icon.prefix { color: color-mix(in srgb, var(-
 /* Apply status filters to the ui-icon host, not the nested SVG.
    Some folder artwork contains its own multi-stop gradient/fill styling;
    filtering the host guarantees that even those SVGs receive the status tint. */
-ui-tree-node ui-icon.prefix.folder-unverified { filter: var(--folder-icon-filter-unverified, grayscale(1) opacity(.72)) !important; }
-ui-tree-node ui-icon.prefix.folder-normal { filter: var(--folder-icon-filter-normal, hue-rotate(0deg) saturate(1.35)) !important; }
-ui-tree-node ui-icon.prefix.folder-cache-only { filter: var(--folder-icon-filter-cache-only, hue-rotate(165deg) saturate(1.35)) !important; }
-ui-tree-node ui-icon.prefix.folder-empty { filter: var(--folder-icon-filter-empty, hue-rotate(-45deg) saturate(1.35)) !important; }
-ui-tree-node ui-icon.prefix.folder-no-content { filter: var(--folder-icon-filter-no-content, brightness(0)) !important; }
+/* Folder glyph colours are set directly through ui-icon colorOverride.
+   Do not apply image filters: folder SVGs have multicolour gradients. */
 
 ui-tree-node .expand-indicator::before {
   border-left-color: #999 !important;
