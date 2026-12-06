@@ -489,7 +489,18 @@ export class GalleryPage {
         const batch = pending.slice(offset, offset + batchSize);
         try {
           const result = await this.galleryState.hasDirEntries(batch.map(child => child.id));
-          if (!result.success) continue;
+          if (!result.success) {
+            console.warn('[Gallery.folderProbe] Batch failed', {
+              paths: batch.map(child => child.id),
+              error: result.errorMessage
+            });
+            continue;
+          }
+          const resolved = result.data.map((status, index) => ({
+            path: batch[index].id,
+            status
+          }));
+          console.info('[Gallery.folderProbe] Batch resolved', resolved);
           result.data.forEach((hasChildren, index) => {
             if (hasChildren === null) return;
             const child = batch[index];
