@@ -507,32 +507,33 @@ LRESULT CALLBACK HostWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
             SetBkMode(draw->hDC, TRANSPARENT);
             const int luminance = (GetRValue(background) * 299 + GetGValue(background) * 587 + GetBValue(background) * 114) / 1000;
             SetTextColor(draw->hDC, luminance > 155 ? RGB(24, 24, 24) : RGB(255, 255, 255));
-            RECT textRect = draw->rcItem; textRect.left += 28; textRect.right -= 18;
-            DrawTextW(draw->hDC, colored->label.c_str(), -1, &textRect, DT_SINGLELINE | DT_VCENTER | DT_LEFT | DT_END_ELLIPSIS);
+            // Reserve a dedicated right-hand gutter for the submenu arrow;
+            // the label (including ellipsis) must never paint into that area.
+            RECT textRect = draw->rcItem; textRect.left += 28;
+            textRect.right -= colored->submenu ? 30 : 10;
+            DrawTextW(draw->hDC, colored->label.c_str(), -1, &textRect,
+                DT_SINGLELINE | DT_VCENTER | DT_LEFT | DT_END_ELLIPSIS);
             if (draw->itemState & ODS_CHECKED) {
                 RECT checkRect = draw->rcItem; checkRect.left += 6; checkRect.right = checkRect.left + 16;
                 DrawFrameControl(draw->hDC, &checkRect, DFC_MENU, DFCS_MENUCHECK);
             }
             if (colored->submenu) {
-                // Draw the same simple right-pointing submenu chevron used by
-                // the standard menu renderer. DrawFrameControl's themed menu
-                // arrow can disappear against custom owner-draw backgrounds.
+                // Draw a classic, unfilled right-pointing chevron in the
+                // reserved gutter. Using two explicit strokes avoids the
+                // themed DrawFrameControl rectangle and keeps hover redraws
+                // from obscuring the arrow.
                 const int centerY = (draw->rcItem.top + draw->rcItem.bottom) / 2;
-                const int tipX = draw->rcItem.right - 9;
-                POINT arrow[] = {
-                    { tipX - 4, centerY - 5 },
-                    { tipX + 1, centerY },
-                    { tipX - 4, centerY + 5 }
-                };
-                HBRUSH arrowBrush = CreateSolidBrush(GetTextColor(draw->hDC));
-                HPEN arrowPen = CreatePen(PS_SOLID, 1, GetTextColor(draw->hDC));
-                HGDIOBJ previousBrush = SelectObject(draw->hDC, arrowBrush);
+                const int tipX = draw->rcItem.right - 11;
+                const COLORREF arrowColor = GetTextColor(draw->hDC);
+                HPEN arrowPen = CreatePen(PS_SOLID, 2, arrowColor);
                 HGDIOBJ previousPen = SelectObject(draw->hDC, arrowPen);
-                Polygon(draw->hDC, arrow, static_cast<int>(std::size(arrow)));
+                const int oldMode = SetBkMode(draw->hDC, TRANSPARENT);
+                MoveToEx(draw->hDC, tipX - 5, centerY - 5, nullptr);
+                LineTo(draw->hDC, tipX, centerY);
+                LineTo(draw->hDC, tipX - 5, centerY + 5);
+                SetBkMode(draw->hDC, oldMode);
                 if (previousPen) SelectObject(draw->hDC, previousPen);
-                if (previousBrush) SelectObject(draw->hDC, previousBrush);
                 DeleteObject(arrowPen);
-                DeleteObject(arrowBrush);
             }
             return TRUE;
         }
