@@ -47,6 +47,11 @@ export class TreeComponent<T> implements AfterViewInit, OnDestroy {
     this.nodeRevision(node.id);
     return node.isOnSelectedPath === true;
   };
+
+  protected readonly isNodeSelected = (node: TreeNode<T>): boolean => {
+    this.nodeRevision(node.id);
+    return node.isSelected === true;
+  };
   protected readonly hasOpenChildren = (node: TreeNode<T>): boolean => {
     this.nodeRevision(node.id);
     return node.children !== undefined && node.children.length > 0 && node.isOpen === true;
@@ -168,11 +173,11 @@ export class TreeComponent<T> implements AfterViewInit, OnDestroy {
           const folder = row.querySelector<HTMLElement>('.prefix');
           if (!arrow || !folder) return null;
           const rowRect = row.getBoundingClientRect();
-          const arrowRect = arrow.getBoundingClientRect();
           const folderRect = folder.getBoundingClientRect();
-          const arrowToFolderGap = Math.max(0, folderRect.left - arrowRect.right);
+          // Keep the guide a constant distance left of the folder symbol,
+          // independent of the expand-arrow/icon gap and row indentation.
           return {
-            x: arrowRect.left - surfaceRect.left - arrowToFolderGap + horizontalOffset,
+            x: folderRect.left - surfaceRect.left - 8 + horizontalOffset,
             y: rowRect.top + rowRect.height * 0.5 - surfaceRect.top
           };
         })
@@ -190,7 +195,7 @@ export class TreeComponent<T> implements AfterViewInit, OnDestroy {
       return path;
     };
 
-    selectedPath.setAttribute('d', buildPath('.tree-branch.selected-path'));
+    selectedPath.setAttribute('d', buildPath('.tree-branch.selected-path, .tree-branch.selected-node'));
     // Keep the last-used guide parallel but visibly distinct from the current path.
     lastUsedPath.setAttribute('d', buildPath('.tree-branch.last-used-path', 4));
   };
@@ -242,9 +247,9 @@ export class TreeComponent<T> implements AfterViewInit, OnDestroy {
   };
 
   /** Publish in-place mutations, or replace the root if a new one was prepared. */
-  readonly updateTreeSnapshot = (root: TreeNode<T>): void => {
+  readonly updateTreeSnapshot = (root: TreeNode<T>, changedIds?: Iterable<T>): void => {
     if (this.treeRoot() !== root) this.treeRoot.set(root);
-    this.notifyTreeChanged();
+    this.notifyTreeChanged(changedIds);
   };
 
   /** Return the live tree state; callers must publish mutations with updateTreeSnapshot. */
