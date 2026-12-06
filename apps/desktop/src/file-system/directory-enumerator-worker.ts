@@ -12,9 +12,7 @@ type FastDirectoryEntry = {
   mtimeMs: number;
 };
 type FastReaddir = (directory: string, recursive: boolean) => Promise<Iterable<FastDirectoryEntry>>;
-type DirectoryProbeStatus = 'normal' | 'cacheOnly' | 'empty' | 'noContent';
-type DirectoryProbeRequest = { mode: 'directoryProbe'; paths: string[] };
-type DirectoryWorkerRequest = (WorkerRequest | DirectoryProbeRequest) & { requestId: number };
+type DirectoryWorkerRequest = WorkerRequest & { requestId: number };
 type WorkerRequest = {
   path: string;
   recursive: boolean;
@@ -45,52 +43,6 @@ type WorkerResult = {
 const port = parentPort;
 if (!port) throw new Error('Directory enumerator worker has no parent port.');
 
-const probeDirectoryContents = async (directoryPath: string): Promise<DirectoryProbeStatus> => {
-  // A single asynchronous readdir call is substantially cheaper than issuing
-  // one asynchronous Dir.read operation per entry. It also lets us distinguish
-  // folders containing files from folders that are truly empty.
-  const entries = await readdir(directoryPath, { withFileTypes: true });
-  let hasCacheDirectory = false;
-  let hasOtherEntry = false;
-
-  for (const entry of entries) {
-    if (entry.isDirectory()) {
-      const normalizedName = entry.name.toLocaleLowerCase();
-      if (normalizedName === '.cache' || normalizedName === '.thumbnails') {
-        hasCacheDirectory = true;
-      } else {
-        return 'normal';
-      }
-    } else {
-      hasOtherEntry = true;
-    }
-  }
-
-  if (hasCacheDirectory) return 'cacheOnly';
-  return hasOtherEntry ? 'empty' : 'noContent';
-};
-
-const probeDirectories = async (paths: string[]): Promise<Array<DirectoryProbeStatus | null>> =>
-  Promise.all(paths.map(async path => {
-    const startedAt = performance.now();
-    try {
-      const status = await probeDirectoryContents(path);
-      console.info('[FileSystem.directoryProbe] DONE', JSON.stringify({
-        path,
-        status,
-        durationMs: Number((performance.now() - startedAt).toFixed(1))
-      }));
-      return status;
-    } catch (error) {
-      console.warn('[FileSystem.hasDirectoriesEntries] Directory probe failed:', {
-        path,
-        durationMs: Number((performance.now() - startedAt).toFixed(1)),
-        error: error instanceof Error ? error.message : String(error)
-      });
-      return null;
-    }
-  }));
-
 let fastReaddirLoaded = false;
 let cachedFastReaddir: FastReaddir | null = null;
 
@@ -116,15 +68,6 @@ const loadFastReaddir = (): FastReaddir | null => {
 };
 
 const handleRequest = async (request: DirectoryWorkerRequest): Promise<void> => {
-  if (!('path' in request)) {
-    try {
-      const data = await probeDirectories(request.paths);
-      port!.postMessage({ requestId: request.requestId, success: true, data });
-    } catch (error) {
-      port!.postMessage({ requestId: request.requestId, success: false, error: error instanceof Error ? error.message : String(error) });
-    }
-    return;
-  }
   const startedAt = performance.now();
   const nativeReadDirectory = loadFastReaddir();
   const pendingDirectories = [request.path];
