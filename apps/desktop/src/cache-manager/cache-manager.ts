@@ -2462,7 +2462,12 @@ export class CacheManager {
     directory: string,
     sourceNames: string[],
     recursive: boolean
-  ): Promise<number> => this.photoDbWorker.reconcileDirectory(directory, sourceNames, recursive);
+  ): Promise<number> => {
+    // Ensure the main connection has completed schema migrations before the
+    // worker opens its independent connection to the same SQLite database.
+    this.databaseForPath(directory);
+    return this.photoDbWorker.reconcileDirectory(directory, sourceNames, recursive);
+  };
 
   @IpcHandler({ name: 'CacheManager.reconcilePhotoRecordsFromDisk' })
   readonly reconcilePhotoRecordsFromDisk = async (
