@@ -193,24 +193,24 @@ export class TreeComponent<T> implements AfterViewInit, OnDestroy {
     if (!surface || !selectedPath || !lastUsedPath) return;
     const surfaceRect = surface.getBoundingClientRect();
 
-    const buildPath = (selector: string, horizontalOffset = 0): string => {
+    const buildPath = (selector: string, lastUsed = false): string => {
       const points = Array.from(surface.querySelectorAll<HTMLElement>(selector))
         .map(branch => {
           const row = branch.querySelector<HTMLElement>(':scope > ui-tree-node');
           if (!row) return null;
           const expandIndicator = row.querySelector<HTMLElement>('.expand-indicator, .expand-placeholder');
           const folderIcon = row.querySelector<HTMLElement>('.prefix');
-          if (!expandIndicator || !folderIcon) return null;
+          const lastUsedLabel = lastUsed ? row.querySelector<HTMLElement>('.last-used-label') : null;
+          if (!expandIndicator || !folderIcon || (lastUsed && !lastUsedLabel)) return null;
           const indicatorRect = expandIndicator.getBoundingClientRect();
-          const folderRect = folderIcon.getBoundingClientRect();
+          const anchorRect = lastUsedLabel?.getBoundingClientRect() ?? folderIcon.getBoundingClientRect();
           const rowRect = row.getBoundingClientRect();
-          // Both guides use exactly the same anchor. The Last used guide
-          // receives a negative horizontal offset, so it is always to the
-          // left of the normal guide, independent of the shortcut row label.
-          // Expanding a folder may reveal children below it, but must never
-          // move the path to those newly visible, unselected rows.
+          // Keep the normal guide anchored to the folder icon. The Last used
+          // shortcut has its own leading label, so anchor its guide before
+          // that label instead of letting the label push the guide right.
+          // Expanding a folder must never move the guide to a child row.
           return {
-            x: (indicatorRect.right + folderRect.left) * 0.5 - surfaceRect.left + horizontalOffset,
+            x: (indicatorRect.right + anchorRect.left) * 0.5 - surfaceRect.left + (lastUsed ? -3 : 0),
             y: rowRect.top + rowRect.height * 0.5 - surfaceRect.top
           };
         })
@@ -221,16 +221,13 @@ export class TreeComponent<T> implements AfterViewInit, OnDestroy {
       for (let index = 1; index < points.length; index++) {
         const previous = points[index - 1];
         const current = points[index];
-        // The elbow is at the next path node's row center, never at the
-        // first child row revealed by expanding the previous folder.
         path += ` L ${previous.x} ${current.y} L ${current.x} ${current.y}`;
       }
       return path;
     };
 
     selectedPath.setAttribute('d', buildPath('.tree-branch.selected-path, .tree-branch.selected-node'));
-    // Keep the last-used guide parallel but visibly distinct from the current path.
-    lastUsedPath.setAttribute('d', buildPath('.tree-branch.last-used-path', -2));
+    lastUsedPath.setAttribute('d', buildPath('.tree-branch.last-used-path', true));
   };
 
   private readonly pendingExpandability = new Map<T, TreeNode<T>['expandabilityStatus']>();
