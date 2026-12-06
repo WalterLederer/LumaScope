@@ -205,11 +205,18 @@ export class TreeComponent<T> implements AfterViewInit, OnDestroy {
           const indicatorRect = expandIndicator.getBoundingClientRect();
           const folderRect = folderIcon.getBoundingClientRect();
           const rowRect = row.getBoundingClientRect();
-          // Anchor the guide to the actual folder row. Expanding this row may
-          // reveal children below it, but must never move the path to one of
-          // those newly visible, unselected rows.
+          // The Last used row inserts a text label between the disclosure
+          // control and folder icon. Anchor its guide before that label rather
+          // than halfway to the folder icon, which would place it beside/over
+          // the folder name. Keep the ordinary guide in the icon gap.
+          const lastUsedLabel = row.querySelector<HTMLElement>('.last-used-label');
+          const anchorX = lastUsedLabel
+            ? indicatorRect.right + 2
+            : (indicatorRect.right + folderRect.left) * 0.5;
+          // Expanding a folder may reveal children below it, but must never
+          // move the path to those newly visible, unselected rows.
           return {
-            x: (indicatorRect.right + folderRect.left) * 0.5 - surfaceRect.left + horizontalOffset,
+            x: anchorX - surfaceRect.left + horizontalOffset,
             y: rowRect.top + rowRect.height * 0.5 - surfaceRect.top
           };
         })
@@ -229,7 +236,7 @@ export class TreeComponent<T> implements AfterViewInit, OnDestroy {
 
     selectedPath.setAttribute('d', buildPath('.tree-branch.selected-path, .tree-branch.selected-node'));
     // Keep the last-used guide parallel but visibly distinct from the current path.
-    lastUsedPath.setAttribute('d', buildPath('.tree-branch.last-used-path', -8));
+    lastUsedPath.setAttribute('d', buildPath('.tree-branch.last-used-path', -2));
   };
 
   private readonly pendingExpandability = new Map<T, TreeNode<T>['expandabilityStatus']>();
