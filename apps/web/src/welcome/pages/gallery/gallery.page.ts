@@ -199,7 +199,7 @@ export class GalleryPage {
       if (pathToRestore) {
         // Emit the favourite tree immediately. Restore the selected or last-used
         // path in the background and publish each completed level as it loads.
-        void this.restoreSelectedTreePath(restoredRoot, pathToRestore, restoreId);
+        void this.restoreSelectedTreePath(restoredRoot, pathToRestore, restoreId, !(showLastUsedPath && validLastUsedPath));
       }
       // Probe favourite roots immediately in the background as well. Their
       // initial grey state must not persist until the user expands them.
@@ -314,7 +314,8 @@ export class GalleryPage {
   private readonly restoreSelectedTreePath = async (
     root: TreeNode<string>,
     selectedPath: string,
-    restoreId: number
+    restoreId: number,
+    selectPathTarget = true
   ): Promise<void> => {
     // Normalize both Windows and POSIX separators for path comparisons.
     const normalizePath = (value: string): string =>
@@ -332,8 +333,9 @@ export class GalleryPage {
     const selectedRoot = matchingRoots[0];
     if (!selectedRoot) return;
 
-    selectedRoot.isSelected = normalizePath(selectedRoot.id) === normalizedSelection;
-    selectedRoot.isOnSelectedPath = !selectedRoot.isSelected;
+    const selectedRootIsTarget = normalizePath(selectedRoot.id) === normalizedSelection;
+    selectedRoot.isSelected = selectedRootIsTarget && selectPathTarget;
+    selectedRoot.isOnSelectedPath = !selectedRootIsTarget;
     if (selectedRoot.isSelected) return;
 
     const normalizedRootPath = normalizePath(selectedRoot.id);
@@ -378,7 +380,7 @@ export class GalleryPage {
         return;
       }
 
-      nextNode.isSelected = normalizePath(nextNode.id) === normalizedSelection;
+      nextNode.isSelected = normalizePath(nextNode.id) === normalizedSelection && selectPathTarget;
       nextNode.isOnSelectedPath = true;
       // Publish this level immediately so the path guide can be drawn while
       // deeper directories are still being enumerated.
