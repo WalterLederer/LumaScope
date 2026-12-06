@@ -107,19 +107,12 @@ export class TreeNodeComponent<T> implements OnInit, OnDestroy {
 
   protected readonly folderColorOverride = computed(() => {
     const color = this.folderStatusColor();
-    if (!color) return null;
+    if (!color || !/^#[0-9a-f]{6}$/i.test(color)) return null;
 
-    // "No files or subfolders" needs an exact, clearly visible status tint.
-    // Use the icon component's solid SVG fill instead of hue-rotating its
-    // multicolour folder artwork; this also makes every selected color work.
-    if (this.expandabilityStatus() === 'noContent') return color;
-
-    const hex = color.replace('#', '');
-    if (!/^[0-9a-f]{6}$/i.test(hex)) return null;
-    const red = parseInt(hex.slice(0, 2), 16);
-    const green = parseInt(hex.slice(2, 4), 16);
-    const blue = parseInt(hex.slice(4, 6), 16);
-    return Math.max(red, green, blue) - Math.min(red, green, blue) < 7 ? color : null;
+    // Apply the configured status color through the same SVG fill path for
+    // every folder status. Do not rely on hue rotation of multicolour artwork:
+    // it cannot reproduce the configured color consistently.
+    return color;
   });
 
   protected readonly folderIconFilter = computed(() => {
