@@ -26,7 +26,10 @@
   content: '';
   position: absolute;
   z-index: 1;
-  bottom: 0;
+  /* The elbow belongs at the bottom of this folder's own row, not at the
+     bottom of its entire expanded subtree. The next level's vertical segment
+     then continues from the same point at the deeper indentation. */
+  top: calc(var(--dim-medium) * 4 - 1px);
   left: var(--path-line-left);
   width: calc(var(--dim-medium) * 3);
   border-top: 2px dotted var(--selected-path-color, #999);
