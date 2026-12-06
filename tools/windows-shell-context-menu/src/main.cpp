@@ -160,7 +160,7 @@ std::wstring GetMenuCommandApplication(IContextMenu* menu, UINT commandId,
         const std::wstring registered = GetRegisteredVerbApplication(verb, itemPath);
         if (!registered.empty()) return registered;
     }
-    return fallback.empty() ? L"Windows / Unknown" : fallback;
+    return L"Windows / Unknown";
 }
 
 std::wstring MenuItemText(HMENU menu, UINT position, UINT id) {
@@ -196,12 +196,23 @@ void CollectMenuEntries(HMENU menu, IContextMenu* shellMenu, const std::wstring&
         wchar_t menuText[1024]{};
         info.dwTypeData = menuText;
         info.cch = static_cast<UINT>(std::size(menuText) - 1);
-        if (!GetMenuItemInfoW(menu, static_cast<UINT>(position), TRUE, &info)
-            || (info.fType & MFT_SEPARATOR)) continue;
+        if (!GetMenuItemInfoW(menu, static_cast<UINT>(position), TRUE, &info)) {
+            fwprintf(stderr, L"[LumaScopeShellHost] Menu inspection failed at position=%d.\\n", position);
+            continue;
+        }
+        if (info.fType & MFT_SEPARATOR) {
+            fwprintf(stderr, L"[LumaScopeShellHost] Menu separator at position=%d.\\n", position);
+            continue;
+        }
 
         // Only direct, top-level leaf commands are editable. Submenus and
-        // their contents are deliberately ignored.
-        if (info.hSubMenu) continue;
+        // their contents are deliberately ignored, but logged for diagnosis.
+        if (info.hSubMenu) {
+            std::wstring submenuLabel = menuText;
+            fwprintf(stderr, L"[LumaScopeShellHost] Ignoring top-level submenu: position=%d id=%u type=0x%X label='%ls'.\\n",
+                position, info.wID, info.fType, submenuLabel.c_str());
+            continue;
+        }
 
         std::wstring label = menuText;
         if (label.empty()) {
@@ -210,7 +221,7 @@ void CollectMenuEntries(HMENU menu, IContextMenu* shellMenu, const std::wstring&
         const unsigned duplicate = duplicates[label]++;
         const std::wstring key = MakeMenuKey(parent, label, duplicate);
         const std::wstring application = GetMenuCommandApplication(
-            shellMenu, info.wID, itemPath, fallbackApplication);
+            shellMenu, info.wID, itemPath, L"");
         entries.push_back({key, label, application, depth});
         fwprintf(stderr, L"[LumaScopeShellHost] Editor candidate top-level item: position=%d id=%u type=0x%X label='%ls' app='%ls'\n",
             position, info.wID, info.fType, label.c_str(), application.c_str());
