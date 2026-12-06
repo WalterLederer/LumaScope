@@ -152,7 +152,7 @@ LRESULT CALLBACK HostWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
                     if (absoluteItem) CoTaskMemFree(absoluteItem);
                 }
             }
-            std::printf("RESULT\\t0\n");
+            std::printf("RESULT\t0\n");
             std::fflush(stdout);
         }
         return 0;
