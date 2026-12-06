@@ -103,7 +103,13 @@ const createFindData = (): Record<string, unknown> => ({
 const probeDirectoryForSubdirectories = (directory: string): boolean => {
   const api = getNativeDirectoryProbe();
   const findData = createFindData();
-  const pattern = join(directory, '*');
+  const rawPattern = join(directory, '*');
+  // Use the Win32 extended-length namespace so long photo paths remain valid.
+  const pattern = rawPattern.startsWith('\\\\?\\')
+    ? rawPattern
+    : rawPattern.startsWith('\\\\')
+      ? '\\\\?\\UNC\\' + rawPattern.slice(2)
+      : '\\\\?\\' + rawPattern;
 
   // FindExSearchLimitToDirectories lets Windows skip ordinary files. It is
   // advisory on some filesystems, so the returned attributes are still checked.
