@@ -141,7 +141,7 @@ ui-toolbar {
      filter controls, rather than inheriting the global raised action-button frame. */
   > ui-action-button.action {
     border: 0 !important;
-    border-radius: var(--border-radius-small, 6px) !important;
+    border-radius: 999px !important;
     background: transparent !important;
     color: var(--color-content-primary-high) !important;
     text-shadow: none !important;
@@ -157,6 +157,19 @@ ui-toolbar {
       background: var(--color-surface-default-medium) !important;
       filter: none !important;
       transform: none !important;
+    }
+
+    > button,
+    > button:hover,
+    > button:active,
+    > button:focus,
+    > button:focus-visible {
+      border: 0 !important;
+      border-radius: 999px !important;
+      outline: none !important;
+      box-shadow: none !important;
+      background: transparent !important;
+      background-image: none !important;
     }
   }
 
