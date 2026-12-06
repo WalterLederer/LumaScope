@@ -270,6 +270,7 @@ export class GalleryPage {
         ...config.gallery.folderStatusColors
       });
       this.lastUsedColor.set(config.gallery.lastUsedColor ?? config.gallery.lastUsedRowColor ?? '#b7791f');
+      this.showLastUsedPath.set(config.gallery.showLastUsedPath ?? false);
     });
 
     // Only the image-grid instance owns window-title and automatic cache-build side effects.
@@ -640,6 +641,7 @@ export class GalleryPage {
   protected readonly onShowLastUsedPathChange = async (event: Event): Promise<void> => {
     const enabled = (event.target as HTMLInputElement).checked;
     this.showLastUsedPath.set(enabled);
+    this.configuration.updateGalleryConfig({ showLastUsedPath: enabled });
 
     // Rebuild both guides from the same live tree snapshot. The normal guide
     // always follows the current folder; the checkbox only adds/removes the
