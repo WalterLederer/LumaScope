@@ -1145,10 +1145,12 @@ ui-tree-node .prefix.folder-unverified { color: var(--folder-status-unverified, 
 ui-tree-node .prefix.folder-normal { color: var(--folder-status-normal, #e0b52f) !important; }
 ui-tree-node .prefix.folder-cache-only { color: var(--folder-status-cache-only, #3697e8) !important; }
 ui-tree-node .prefix.folder-empty { color: var(--folder-status-empty, #d9534f) !important; }
+ui-tree-node .prefix.folder-no-content { color: var(--folder-status-no-content, #000000) !important; }
 ui-tree-node ui-icon.prefix.folder-unverified svg { filter: var(--folder-icon-filter-unverified, grayscale(1) opacity(.72)); }
 ui-tree-node ui-icon.prefix.folder-normal svg { filter: var(--folder-icon-filter-normal, hue-rotate(0deg) saturate(1.35)); }
 ui-tree-node ui-icon.prefix.folder-cache-only svg { filter: var(--folder-icon-filter-cache-only, hue-rotate(165deg) saturate(1.35)); }
 ui-tree-node ui-icon.prefix.folder-empty svg { filter: var(--folder-icon-filter-empty, hue-rotate(-45deg) saturate(1.35)); }
+ui-tree-node ui-icon.prefix.folder-no-content svg { filter: var(--folder-icon-filter-no-content, brightness(0)); }
 
 /* Keep the folder SVG's original multi-stop gradient intact.
    Status colours are applied with the per-status SVG filter above. */
