@@ -566,8 +566,13 @@ export class GalleryPage {
         }));
         parent.children = children;
         changedIds.add(parent.id);
-        if (children.length > 0) {
-          parent.expandabilityStatus = 'normal';
+        const realChildren = children.filter(child => child.lastUsedShortcut !== true);
+        const cacheChildren = realChildren.filter(child => {
+          const name = child.id.replace(/[\\/]+$/, '').split(/[\\/]/).pop()?.toLocaleLowerCase();
+          return name === '.cache' || name === '.thumbnails';
+        });
+        if (realChildren.length > 0) {
+          parent.expandabilityStatus = cacheChildren.length === realChildren.length ? 'cacheOnly' : 'normal';
           parent.hasChildren = true;
           parent.hasChildrenChecked = true;
         } else {
@@ -778,13 +783,20 @@ export class GalleryPage {
         expandabilityStatus: 'unverified' as const
       }));
       node.children = await this.withLastUsedShortcut(state.node.id, children);
-      if (children.length > 0) {
-        node.expandabilityStatus = 'normal';
+      const realChildren = children.filter(child => child.lastUsedShortcut !== true);
+      const cacheChildren = realChildren.filter(child => {
+        const name = child.id.replace(/[\\/]+$/, '').split(/[\\/]/).pop()?.toLocaleLowerCase();
+        return name === '.cache' || name === '.thumbnails';
+      });
+      if (realChildren.length > 0) {
+        // Cache folders may be visible and navigable, but they must not turn
+        // a cache-only parent yellow. Keep its distinct blue status.
+        node.expandabilityStatus = cacheChildren.length === realChildren.length ? 'cacheOnly' : 'normal';
         node.hasChildren = true;
         node.hasChildrenChecked = true;
       } else {
-        // The visible child list excludes generated folders, so it cannot
-        // distinguish a truly empty folder from one containing only .cache.
+        // No real child folders are visible. Probe the parent to distinguish
+        // a truly empty folder, files-only folder, and hidden cache-only folder.
         node.expandabilityStatus = 'unverified';
         node.hasChildren = false;
         node.hasChildrenChecked = false;
