@@ -34,7 +34,7 @@
   <span class="last-used-label">Last used:</span>
 }
 
-<ui-icon [icon]="icon()" class="prefix" [class.folder-unverified]="currentNode.expandabilityStatus === 'unverified' || currentNode.expandabilityStatus == null" [class.folder-normal]="currentNode.expandabilityStatus === 'normal'" [class.folder-cache-only]="currentNode.expandabilityStatus === 'cacheOnly'" [class.folder-empty]="currentNode.expandabilityStatus === 'empty'" />
+<ui-icon [icon]="icon()" class="prefix" [class.folder-unverified]="(icon() === 'folderFilled' || icon() === 'folderOpenFilled') && (currentNode.expandabilityStatus === 'unverified' || currentNode.expandabilityStatus == null)" [class.folder-normal]="(icon() === 'folderFilled' || icon() === 'folderOpenFilled') && currentNode.expandabilityStatus === 'normal'" [class.folder-cache-only]="(icon() === 'folderFilled' || icon() === 'folderOpenFilled') && currentNode.expandabilityStatus === 'cacheOnly'" [class.folder-empty]="(icon() === 'folderFilled' || icon() === 'folderOpenFilled') && currentNode.expandabilityStatus === 'empty'" />
 
 <ui-text [attr.title]="currentNode.title ?? currentNode.label">{{ currentNode.label }}</ui-text>
 
