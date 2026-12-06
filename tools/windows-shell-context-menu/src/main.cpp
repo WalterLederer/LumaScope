@@ -194,13 +194,16 @@ void CollectMenuEntries(HMENU menu, IContextMenu* shellMenu, const std::wstring&
         info.cbSize = sizeof(info);
         info.fMask = MIIM_ID | MIIM_SUBMENU | MIIM_FTYPE;
         if (!GetMenuItemInfoW(menu, static_cast<UINT>(position), TRUE, &info) || (info.fType & MFT_SEPARATOR)) continue;
-        // Submenus stay intact and are not exposed as individual choices in
-        // the editor. Only direct command entries of the current menu level
-        // can be selected.
-        if (info.hSubMenu) continue;
+
+        // Submenu headings are not selectable, but recurse into them so their
+        // actual leaf commands (for example BandiView) can be filtered.
         const std::wstring label = MenuItemText(menu, static_cast<UINT>(position), info.wID);
         const unsigned duplicate = duplicates[label]++;
         const std::wstring key = MakeMenuKey(parent, label, duplicate);
+        if (info.hSubMenu) {
+            CollectMenuEntries(info.hSubMenu, shellMenu, itemPath, key, depth + 1, fallbackApplication, entries);
+            continue;
+        }
         if (info.wID >= 1 && info.wID <= 0x7FFF) {
             const std::wstring application = GetMenuCommandApplication(shellMenu, info.wID, itemPath, fallbackApplication);
             entries.push_back({key, label, application, depth});
@@ -209,20 +212,21 @@ void CollectMenuEntries(HMENU menu, IContextMenu* shellMenu, const std::wstring&
 }
 
 void ApplyMenuFilter(HMENU menu, const std::wstring& parent, const std::set<std::wstring>& allowed) {
+    std::map<std::wstring, unsigned> duplicates;
     for (int position = GetMenuItemCount(menu) - 1; position >= 0; --position) {
         MENUITEMINFOW info{};
         info.cbSize = sizeof(info);
         info.fMask = MIIM_ID | MIIM_SUBMENU | MIIM_FTYPE;
         if (!GetMenuItemInfoW(menu, static_cast<UINT>(position), TRUE, &info) || (info.fType & MFT_SEPARATOR)) continue;
-        // Keep submenu trees untouched; the editor only filters direct
-        // command entries and never offers submenu contents for selection.
-        if (info.hSubMenu) continue;
+
         const std::wstring label = MenuItemText(menu, static_cast<UINT>(position), info.wID);
+        // Compute duplicate ordinals in original menu order. Since this loop
+        // deletes from the end, count matching siblings before this position.
         unsigned duplicate = 0;
         for (int previous = 0; previous < position; ++previous) {
             MENUITEMINFOW prior{};
             prior.cbSize = sizeof(prior);
-            prior.fMask = MIIM_ID | MIIM_FTYPE;
+            prior.fMask = MIIM_ID | MIIM_SUBMENU | MIIM_FTYPE;
             if (GetMenuItemInfoW(menu, static_cast<UINT>(previous), TRUE, &prior)
                 && !(prior.fType & MFT_SEPARATOR)
                 && MenuItemText(menu, static_cast<UINT>(previous), prior.wID) == label) ++duplicate;
