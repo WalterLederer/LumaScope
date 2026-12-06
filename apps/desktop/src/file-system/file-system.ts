@@ -649,11 +649,9 @@ export class FileSystem {
       const readdirMs = performance.now() - readdirStartedAt;
       if (readdirMs >= 100) diagnoseSlowDirectoryRead(path, 'readDirectories');
       const processingStartedAt = performance.now();
-      // .cache is always a visible tree location, including when ordinary
-      // subfolders are present. Only the internal thumbnail folder stays hidden.
-      const entries = rawEntries.filter(file =>
-        file.isDirectory() && file.name.toLocaleLowerCase() !== '.thumbnails'
-      );
+      // Keep every directory visible in the tree, including .cache and
+      // .thumbnails. Both are legitimate locations the user can navigate to.
+      const entries = rawEntries.filter(file => file.isDirectory());
 
       // This endpoint feeds the folder tree and only needs directory names
       // and paths. Dirent already identifies directories, so avoid an extra
