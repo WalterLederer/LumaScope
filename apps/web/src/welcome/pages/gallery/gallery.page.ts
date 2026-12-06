@@ -162,19 +162,25 @@ export class GalleryPage {
   private readonly pendingFolderProbeUpdates = new Map<string, 'normal' | 'cacheOnly' | 'empty'>();
   private folderProbeUpdateFrame = 0;
 
-  /** Coalesce simultaneous probe completions into one tree clone/render per frame. */
+  /** Keep completed probe results until the tree view is actually available. */
+  private readonly flushFolderProbeTreeUpdates = (): void => {
+    if (this.folderProbeUpdateFrame !== 0 || this.pendingFolderProbeUpdates.size === 0 || !this.tree()) return;
+
+    this.folderProbeUpdateFrame = requestAnimationFrame(() => {
+      this.folderProbeUpdateFrame = 0;
+      const tree = this.tree();
+      if (!tree || this.pendingFolderProbeUpdates.size === 0) return;
+      const batch = Array.from(this.pendingFolderProbeUpdates, ([id, status]) => ({ id, status }));
+      this.pendingFolderProbeUpdates.clear();
+      tree.updateNodeExpandabilities(batch);
+    });
+  };
+
   private readonly queueFolderProbeTreeUpdates = (
     updates: Array<{ id: string; status: 'normal' | 'cacheOnly' | 'empty' }>
   ): void => {
     for (const update of updates) this.pendingFolderProbeUpdates.set(update.id, update.status);
-    if (this.folderProbeUpdateFrame !== 0 || this.pendingFolderProbeUpdates.size === 0) return;
-
-    this.folderProbeUpdateFrame = requestAnimationFrame(() => {
-      this.folderProbeUpdateFrame = 0;
-      const batch = Array.from(this.pendingFolderProbeUpdates, ([id, status]) => ({ id, status }));
-      this.pendingFolderProbeUpdates.clear();
-      this.tree()?.updateNodeExpandabilities(batch);
-    });
+    this.flushFolderProbeTreeUpdates();
   };
 
   readonly galleryRoot$ = this.galleryState.galleryRoot().pipe(
@@ -223,6 +229,14 @@ export class GalleryPage {
   readonly thumbSize$ = this.galleryState.thumbSize();
 
   constructor() {
+    // Initial favorite probes can finish before Angular has created the
+    // tree view. Retry the pending status batch as soon as the viewChild exists.
+    effect(() => {
+      if (this.tree() && this.pendingFolderProbeUpdates.size > 0) {
+        this.flushFolderProbeTreeUpdates();
+      }
+    });
+
     effect(onCleanup => {
       const subscription = this.selectedLocation$.subscribe(location => {
         if (!location) return;
@@ -649,8 +663,10 @@ export class GalleryPage {
     // Probe several small batches concurrently. The native Windows check is
     // synchronous inside each worker, so a single worker would otherwise scan
     // every batch serially and leave later rows grey for too long.
-    const batchSize = 8;
-    const concurrency = 4;
+    // Keep background probes to one directory at a time. The second
+    // persistent worker remains available for foreground image enumeration.
+    const batchSize = 1;
+    const concurrency = 1;
     const checkBatch = async (batch: TreeNode<string>[]): Promise<void> => {
       try {
         const result = await this.galleryState.hasDirEntries(batch.map(child => child.id));
