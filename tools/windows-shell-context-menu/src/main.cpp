@@ -406,7 +406,7 @@ LRESULT CALLBACK HostWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
                 const int x = _wtoi(request.substr(0, first).c_str());
                 const int y = _wtoi(request.substr(first + 1, second - first - 1).c_str());
                 const std::wstring hex = request.substr(second + 1, third - second - 1);
-                const bool filterConfigured = request.substr(third + 1, fourth - third - 1) == L"1";
+                bool filterConfigured = request.substr(third + 1, fourth - third - 1) == L"1";
                 auto selectedFilter = DecodeMenuKeys(request.substr(fourth + 1));
                 std::wstring path;
                 path.reserve(hex.size() / 4);
