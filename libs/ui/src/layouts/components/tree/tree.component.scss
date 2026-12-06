@@ -21,6 +21,18 @@
   pointer-events: none;
 }
 
+/* Join each ancestor's vertical segment to the next level with a horizontal elbow. */
+.tree-branch.selected-path:has(> .children-container > .wrapper > .tree-branch.selected-path)::after {
+  content: '';
+  position: absolute;
+  z-index: 1;
+  bottom: 0;
+  left: var(--path-line-left);
+  width: calc(var(--dim-medium) * 3);
+  border-top: 2px dotted var(--selected-path-color, #999);
+  pointer-events: none;
+}
+
 .children-container {
   display: grid;
   grid-template-rows: 1fr;
