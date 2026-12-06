@@ -105,16 +105,9 @@ export class TreeNodeComponent<T> implements OnInit, OnDestroy {
     return colors[status] ?? colors.unverified;
   });
 
-  protected readonly folderColorOverride = computed(() => {
-    const color = this.folderStatusColor();
-    if (!color) return null;
-    const hex = color.replace('#', '');
-    if (!/^[0-9a-f]{6}$/i.test(hex)) return null;
-    const red = parseInt(hex.slice(0, 2), 16);
-    const green = parseInt(hex.slice(2, 4), 16);
-    const blue = parseInt(hex.slice(4, 2 + 4), 16);
-    return Math.max(red, green, blue) - Math.min(red, green, blue) < 7 ? color : null;
-  });
+  // Keep the folder SVG's original multicolour gradient for every status.
+  // Status tinting is handled exclusively by CSS filters below.
+  protected readonly folderColorOverride = computed(() => null);
 
   protected readonly folderIconFilter = computed(() => {
     // A solid color override already paints the SVG paths directly.
@@ -129,7 +122,8 @@ export class TreeNodeComponent<T> implements OnInit, OnDestroy {
     const max = Math.max(red, green, blue);
     const min = Math.min(red, green, blue);
     const delta = max - min;
-    if (delta < 0.025) return 'none';
+    // Neutral status colors still retain the icon's gradient and shading.
+    if (delta < 0.025) return 'grayscale(1)';
 
     let hue = 0;
     if (max === red) hue = 60 * (((green - blue) / delta) % 6);
