@@ -159,7 +159,8 @@ export class GalleryPage {
       const children = (root.children ?? []).map(node => ({
         ...node,
         isSelected: false,
-        hasChildren: true
+        hasChildren: true,
+        hasChildrenChecked: false
       }));
 
       const restoredRoot = { ...root, children };
@@ -312,7 +313,8 @@ export class GalleryPage {
       const children = response.data.map(directory => ({
         ...treeNode(directory.path, true),
         isSelected: false,
-        hasChildren: true
+        hasChildren: true,
+        hasChildrenChecked: false
       }));
 
       const visibleChildren = parent === selectedRoot
@@ -320,6 +322,7 @@ export class GalleryPage {
         : children;
       parent.children = visibleChildren;
       parent.hasChildren = visibleChildren.length > 0;
+      parent.hasChildrenChecked = true;
       parent.isOpen = true;
       this.checkChildDirectoriesInBackground(children);
 
@@ -432,10 +435,12 @@ export class GalleryPage {
       // its expand arrow. Empty folders are resolved when the user expands them.
       const children = result.data.map(location => ({
         ...treeNode(location.path, true),
-        hasChildren: true
+        hasChildren: true,
+        hasChildrenChecked: false
       }));
       node.children = await this.withLastUsedShortcut(state.node.id, children);
       node.hasChildren = node.children.length > 0;
+      node.hasChildrenChecked = true;
     }
 
     this.tree()?.updateNode(node);
@@ -447,14 +452,20 @@ export class GalleryPage {
    * Each probe stops at the first relevant entry and never delays folder loading.
    */
   private readonly checkChildDirectoriesInBackground = (children: TreeNode<string>[]): void => {
-    for (const child of children) {
-      if (child.lastUsedShortcut === true) continue;
-      void this.galleryState.hasDirEntries(child.id).then(result => {
-        if (!result.success) return;
-        child.hasChildren = result.data;
-        this.tree()?.updateNodeHasChildren(child.id, result.data);
-      }).catch(() => undefined);
-    }
+    const pending = children.filter(child => child.lastUsedShortcut !== true && child.hasChildrenChecked !== true);
+    if (pending.length === 0) return;
+
+    // One worker handles the whole sibling batch. Windows can restrict the
+    // native search to directories and stop at the first valid subdirectory.
+    void this.galleryState.hasDirEntries(pending.map(child => child.id)).then(result => {
+      if (!result.success) return;
+      result.data.forEach((hasChildren, index) => {
+        const child = pending[index];
+        child.hasChildren = hasChildren;
+        child.hasChildrenChecked = true;
+        this.tree()?.updateNodeHasChildren(child.id, hasChildren, true);
+      });
+    }).catch(() => undefined);
   };
 
   protected readonly refreshSelectedFolder = (path: string): void => {
