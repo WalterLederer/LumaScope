@@ -392,8 +392,8 @@ export class TreeComponent<T> implements AfterViewInit, OnDestroy {
     const isRootNode = String(target.id) === '';
     if (!isRootNode) {
       this.markSelectedPath([root], target.id, changed);
-      // Clicking an already-selected row only expands/collapses it. Emitting
-      // selection again would redundantly navigate and refresh the gallery.
+      // Selecting a row never changes its expansion state. Disclosure controls
+      // are the sole entry point for expanding and collapsing folders.
       target.isSelected = target.lastUsedShortcut !== true;
       if (!wasSelected) this.selected.emit(target);
     }
