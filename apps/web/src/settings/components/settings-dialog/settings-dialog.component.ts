@@ -345,7 +345,9 @@ export class SettingsPanelComponent {
   protected readonly sortedExternalProcessCalls = computed(() => {
     const column = this.profilingSortColumn();
     const direction = this.profilingSortDirection();
-    return [...this.externalProcessCalls()].sort((left, right) => {
+    // Keep the diagnostic UI bounded even in long-running sessions with many
+    // external process events. The latest 200 calls are enough for inspection.
+    return this.externalProcessCalls().slice(-200).sort((left, right) => {
       const a = left[column];
       const b = right[column];
       const comparison = typeof a === 'number' && typeof b === 'number'
@@ -366,6 +368,8 @@ export class SettingsPanelComponent {
 
   protected readonly profilingSortIndicator = (column: string): string =>
     this.profilingSortColumn() === column ? (this.profilingSortDirection() === 'asc' ? '▲' : '▼') : '↕';
+
+  protected readonly debugSectionOpen = signal(false);
 
   protected readonly appEnvironmentVariables = signal<Array<{ name: string; value: string }>>([]);
   protected readonly appEnvironmentVariablesLoading = signal(true);
