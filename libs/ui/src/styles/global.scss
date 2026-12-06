@@ -1309,6 +1309,37 @@ html[data-theme='dark'][data-tab-bar-style] body .image-controls-sidebar .mode-r
 }
 
 
+/* ui-action-button draws its shared frame on the custom-element host.
+   Its nested native button must remain visually unframed; otherwise the global
+   button theme paints a second border and shadow inside the host frame.
+   Keep the native button focus outline so keyboard focus remains visible. */
+html body ui-action-button > button,
+html[data-button-style] body ui-action-button > button,
+html[data-theme][data-button-style] body ui-action-button > button {
+  appearance: none !important;
+  -webkit-appearance: none !important;
+  border: 0 !important;
+  border-color: transparent !important;
+  border-radius: 0 !important;
+  margin: 0 !important;
+  background: transparent !important;
+  background-color: transparent !important;
+  background-image: none !important;
+  box-shadow: none !important;
+  text-shadow: none !important;
+  transform: none !important;
+}
+
+/* The confirmation-dialog focus accent belongs to the inner focus target,
+   without adding another frame around the action-button host. */
+html body ui-action-button > button:focus-visible {
+  outline: 3px solid #e58b32 !important;
+  outline-offset: 2px !important;
+  border-radius: 4px !important;
+  background: rgb(229 139 50 / 18%) !important;
+  box-shadow: none !important;
+}
+
 /* Subtle violet tint to visually group the two independent label-opacity controls. */
 html body .label-opacity-surface-box {
   padding: 8px 10px;
