@@ -472,16 +472,33 @@ export class ProcessManager {
       throw new Error('The Windows Shell context-menu helper is missing. Run tools/windows-shell-context-menu/build.ps1 first.');
     }
 
+    const mainWindow = App.mainWindow;
+    if (!mainWindow || mainWindow.isDestroyed()) throw new Error('The main application window is not available.');
+    const ownerHandle = mainWindow.getNativeWindowHandle().readBigUInt64LE(0).toString();
     const point = screen.dipToScreenPoint({ x: Math.round(screenX), y: Math.round(screenY) });
     try {
-      await execFileAsync(helperPath, [filePath, String(point.x), String(point.y)], {
+      const result = await execFileAsync(helperPath, [filePath, String(point.x), String(point.y), ownerHandle], {
         windowsHide: true,
         maxBuffer: 1024 * 1024
       });
+      const diagnostics = [result.stdout, result.stderr].filter(Boolean).join('\n').trim();
+      if (diagnostics) {
+        for (const line of diagnostics.split(/\r?\n/)) {
+          console.info(`[WindowsShellContextMenu] ${line}`);
+          if (!mainWindow.webContents.isDestroyed()) {
+            mainWindow.webContents.send('ProcessManager.windowsContextMenuLog', line);
+          }
+        }
+      } else {
+        console.info('[WindowsShellContextMenu] Helper exited successfully without diagnostic output.', {
+          filePath, ownerHandle
+        });
+      }
     } catch (error) {
-      const failure = error as { code?: number | string; stderr?: string; message?: string };
+      const failure = error as { code?: number | string; stdout?: string; stderr?: string; message?: string };
       const exitCode = failure.code === undefined ? 'unknown' : String(failure.code);
-      const diagnostic = typeof failure.stderr === 'string' ? failure.stderr.trim().slice(-2000) : '';
+      const diagnostic = [failure.stdout, failure.stderr].filter(Boolean).join('\n').trim().slice(-4000);
+      if (diagnostic) console.error('[WindowsShellContextMenu] Helper diagnostics:', diagnostic);
       throw new Error([
         `Windows Shell context-menu helper failed (exit code: ${exitCode}).`,
         diagnostic,
