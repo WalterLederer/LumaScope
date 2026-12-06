@@ -433,7 +433,7 @@ void EditMenuFilter(const std::vector<MenuEntry>& entries, std::set<std::wstring
         }
         AppendMenuW(editor, MF_SEPARATOR, 0, nullptr);
         AppendMenuW(editor, MF_STRING | (g_lastChangedColorKey.empty() ? MF_GRAYED : MF_ENABLED), 0x8FFE, L"Choose background color for last changed entry...");
-        AppendMenuW(editor, MF_STRING | (lastChangedKey.empty() || !g_menuColors.count(lastChangedKey) ? MF_GRAYED : MF_ENABLED), 0x8FFD, L"Clear background color for last changed entry");
+        AppendMenuW(editor, MF_STRING | (g_lastChangedColorKey.empty() || !g_menuColors.count(g_lastChangedColorKey) ? MF_GRAYED : MF_ENABLED), 0x8FFD, L"Clear background color for last changed entry");
         AppendMenuW(editor, MF_SEPARATOR, 0, nullptr);
         AppendMenuW(editor, MF_STRING, 0x8FFF, L"Done");
         // Do not forward the editor popup's menu messages to the active
@@ -450,21 +450,21 @@ void EditMenuFilter(const std::vector<MenuEntry>& entries, std::set<std::wstring
         g_activeMenu3 = previousMenu3;
         DestroyMenu(editor);
         if (choice == 0x8FFF || choice == 0) break;
-        if (choice == 0x8FFE && !lastChangedKey.empty()) {
+        if (choice == 0x8FFE && !g_lastChangedColorKey.empty()) {
             static COLORREF customColors[16]{};
             CHOOSECOLORW chooser{};
             chooser.lStructSize = sizeof(chooser);
             chooser.hwndOwner = g_hostWindow;
-            chooser.rgbResult = g_menuColors.count(lastChangedKey) ? g_menuColors[lastChangedKey] : RGB(80, 80, 80);
+            chooser.rgbResult = g_menuColors.count(g_lastChangedColorKey) ? g_menuColors[g_lastChangedColorKey] : RGB(80, 80, 80);
             chooser.lpCustColors = customColors;
             chooser.Flags = CC_FULLOPEN | CC_RGBINIT;
-            if (ChooseColorW(&chooser)) g_menuColors[lastChangedKey] = chooser.rgbResult;
-        } else if (choice == 0x8FFD && !lastChangedKey.empty()) {
-            g_menuColors.erase(lastChangedKey);
+            if (ChooseColorW(&chooser)) g_menuColors[g_lastChangedColorKey] = chooser.rgbResult;
+        } else if (choice == 0x8FFD && !g_lastChangedColorKey.empty()) {
+            g_menuColors.erase(g_lastChangedColorKey);
         } else if (choice >= firstItem && choice < firstItem + count) {
             const auto& key = entries[choice - firstItem].key;
             if (!selected.erase(key)) selected.insert(key);
-            lastChangedKey = key;
+            g_lastChangedColorKey = key;
             configured = true;
         }
     }
