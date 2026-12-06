@@ -159,6 +159,23 @@ export class GalleryPage {
   protected readonly hasLastUsedPath = signal(false);
 
   private selectedTreeRestoreId = 0;
+  private readonly pendingFolderProbeUpdates = new Map<string, 'normal' | 'cacheOnly' | 'empty'>();
+  private folderProbeUpdateFrame = 0;
+
+  /** Coalesce simultaneous probe completions into one tree clone/render per frame. */
+  private readonly queueFolderProbeTreeUpdates = (
+    updates: Array<{ id: string; status: 'normal' | 'cacheOnly' | 'empty' }>
+  ): void => {
+    for (const update of updates) this.pendingFolderProbeUpdates.set(update.id, update.status);
+    if (this.folderProbeUpdateFrame !== 0 || this.pendingFolderProbeUpdates.size === 0) return;
+
+    this.folderProbeUpdateFrame = requestAnimationFrame(() => {
+      this.folderProbeUpdateFrame = 0;
+      const batch = Array.from(this.pendingFolderProbeUpdates, ([id, status]) => ({ id, status }));
+      this.pendingFolderProbeUpdates.clear();
+      this.tree()?.updateNodeExpandabilities(batch);
+    });
+  };
 
   readonly galleryRoot$ = this.galleryState.galleryRoot().pipe(
     // GalleryState also emits when selectedLocation changes because the
@@ -658,7 +675,7 @@ export class GalleryPage {
           child.hasChildrenChecked = true;
           updates.push({ id: child.id, status: hasChildren });
         });
-        this.tree()?.updateNodeExpandabilities(updates);
+        this.queueFolderProbeTreeUpdates(updates);
       } catch (error) {
         console.warn('[Gallery.folderProbe] Batch threw', {
           paths: batch.map(child => child.id),
