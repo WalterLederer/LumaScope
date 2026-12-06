@@ -1,8 +1,12 @@
 import { CdkMenuTrigger } from '@angular/cdk/menu';
-import { ChangeDetectionStrategy, Component, computed, input, output, TemplateRef } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, input, OnDestroy, OnInit, output, TemplateRef } from '@angular/core';
 import { IconComponent, TextComponent } from '../../../content';
 import { StopPropagation } from '../../../dom';
 import { TreeNode } from './tree-node.component.types';
+
+let treeNodeCreated = 0;
+let treeNodeDestroyed = 0;
+let treeNodeLive = 0;
 
 @Component({
   selector: 'ui-tree-node',
@@ -26,8 +30,24 @@ import { TreeNode } from './tree-node.component.types';
     '(contextmenu)': 'onContextMenu($event)'
   }
 })
-export class TreeNodeComponent<T> {
+export class TreeNodeComponent<T> implements OnInit, OnDestroy {
   readonly node = input.required<TreeNode<T>>();
+
+  ngOnInit(): void {
+    treeNodeCreated++;
+    treeNodeLive++;
+    if (treeNodeCreated <= 20 || treeNodeCreated % 25 === 0) {
+      console.info('[TreeDiagnostics] NODE CREATED', JSON.stringify({ created: treeNodeCreated, destroyed: treeNodeDestroyed, live: treeNodeLive, id: String(this.node().id) }));
+    }
+  }
+
+  ngOnDestroy(): void {
+    treeNodeDestroyed++;
+    treeNodeLive--;
+    if (treeNodeDestroyed <= 20 || treeNodeDestroyed % 25 === 0) {
+      console.info('[TreeDiagnostics] NODE DESTROYED', JSON.stringify({ created: treeNodeCreated, destroyed: treeNodeDestroyed, live: treeNodeLive, id: String(this.node().id) }));
+    }
+  }
   /** Invalidates this OnPush row when its mutable tree node changes. */
   readonly revision = input(0);
 
