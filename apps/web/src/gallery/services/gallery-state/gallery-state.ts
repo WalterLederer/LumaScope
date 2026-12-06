@@ -280,32 +280,31 @@ export class GalleryState {
   };
 
   /** Update Last used only when a photo is explicitly selected in the gallery list. */
-  readonly rememberSelectedPhotoFolder = (photoPath: string): void => {
+  readonly rememberSelectedPhotoFolder = async (photoPath: string): Promise<void> => {
     const separator = Math.max(photoPath.lastIndexOf('/'), photoPath.lastIndexOf('\\'));
     if (separator <= 0) return;
-    this.rememberLastUsedFavoriteFolder(photoPath.slice(0, separator));
+    await this.rememberLastUsedFavoriteFolder(photoPath.slice(0, separator));
   };
 
   /** Remember the most recently visited descendant independently for each favorite root. */
-  private readonly rememberLastUsedFavoriteFolder = (path: string): void => {
-    this.configuration.config().pipe(take(1)).subscribe(config => {
-      const normalize = (value: string): string =>
-        value.replace(/[\\/]+/g, '/').replace(/\/+$/, '').toLocaleLowerCase();
-      const normalizedPath = normalize(path);
-      const favorites = config.gallery.locations.filter(root =>
-        normalizedPath.startsWith(normalize(root) + '/')
-      );
-      if (favorites.length === 0) return;
+  private readonly rememberLastUsedFavoriteFolder = async (path: string): Promise<void> => {
+    const config = await firstValueFrom(this.configuration.config().pipe(take(1)));
+    const normalize = (value: string): string =>
+      value.replace(/[\\/]+/g, '/').replace(/\/+$/, '').toLocaleLowerCase();
+    const normalizedPath = normalize(path);
+    const favorites = config.gallery.locations.filter(root =>
+      normalizedPath.startsWith(normalize(root) + '/')
+    );
+    if (favorites.length === 0) return;
 
-      const updated = { ...(config.gallery.lastUsedFoldersByFavorite ?? {}) };
-      let changed = false;
-      for (const favorite of favorites) {
-        if (updated[favorite] === path) continue;
-        updated[favorite] = path;
-        changed = true;
-      }
-      if (changed) this.configuration.updateGalleryConfig({ lastUsedFoldersByFavorite: updated });
-    });
+    const updated = { ...(config.gallery.lastUsedFoldersByFavorite ?? {}) };
+    let changed = false;
+    for (const favorite of favorites) {
+      if (updated[favorite] === path) continue;
+      updated[favorite] = path;
+      changed = true;
+    }
+    if (changed) await firstValueFrom(this.configuration.updateGalleryConfig({ lastUsedFoldersByFavorite: updated }));
   };
 
   readonly galleryRoot = () => this.galleryRoot$;
