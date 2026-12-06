@@ -8,6 +8,8 @@
 #include <string>
 #include <cstdio>
 #include <cstdint>
+#include <vector>
+#include <algorithm>
 
 namespace {
 IContextMenu2* g_contextMenu2 = nullptr;
@@ -31,6 +33,104 @@ LRESULT CALLBACK MenuOwnerProc(HWND window, UINT message, WPARAM wParam, LPARAM 
         }
     }
     return DefWindowProcW(window, message, wParam, lParam);
+}
+
+struct OwnedWindowSearch {
+    HWND owner;
+    const std::vector<HWND>* previous;
+    bool found;
+};
+
+BOOL CALLBACK FindNewOwnedWindow(HWND window, LPARAM parameter) {
+    auto* search = reinterpret_cast<OwnedWindowSearch*>(parameter);
+    if (!IsWindowVisible(window) || window == search->owner) return TRUE;
+    HWND currentOwner = GetWindow(window, GW_OWNER);
+    for (int depth = 0; currentOwner && depth < 8; ++depth) {
+        if (currentOwner == search->owner) {
+            if (std::find(search->previous->begin(), search->previous->end(), window) == search->previous->end()) {
+                search->found = true;
+                return FALSE;
+            }
+            return TRUE;
+        }
+        currentOwner = GetWindow(currentOwner, GW_OWNER);
+    }
+    return TRUE;
+}
+
+std::vector<HWND> SnapshotOwnedWindows(HWND owner) {
+    std::vector<HWND> windows;
+    struct SnapshotContext { HWND owner; std::vector<HWND>* windows; } context{ owner, &windows };
+    EnumWindows([](HWND window, LPARAM parameter) -> BOOL {
+        auto* context = reinterpret_cast<SnapshotContext*>(parameter);
+        if (!IsWindowVisible(window) || window == context->owner) return TRUE;
+        HWND currentOwner = GetWindow(window, GW_OWNER);
+        for (int depth = 0; currentOwner && depth < 8; ++depth) {
+            if (currentOwner == context->owner) {
+                context->windows->push_back(window);
+                break;
+            }
+            currentOwner = GetWindow(currentOwner, GW_OWNER);
+        }
+        return TRUE;
+    }, reinterpret_cast<LPARAM>(&context));
+    return windows;
+}
+
+void PumpMessagesForShellDialog(HWND owner, const std::vector<HWND>& previousWindows) {
+    constexpr DWORD appearanceTimeoutMs = 2000;
+    const ULONGLONG started = GetTickCount64();
+    bool dialogSeen = false;
+    MSG message{};
+    while (true) {
+        OwnedWindowSearch search{ owner, &previousWindows, false };
+        EnumWindows(FindNewOwnedWindow, reinterpret_cast<LPARAM>(&search));
+        if (search.found) dialogSeen = true;
+        if (dialogSeen) {
+            bool stillOpen = false;
+            EnumWindows([](HWND window, LPARAM parameter) -> BOOL {
+                auto* ownerHandle = reinterpret_cast<HWND*>(parameter);
+                if (!IsWindowVisible(window) || window == *ownerHandle) return TRUE;
+                HWND currentOwner = GetWindow(window, GW_OWNER);
+                for (int depth = 0; currentOwner && depth < 8; ++depth) {
+                    if (currentOwner == *ownerHandle) {
+                        *reinterpret_cast<bool*>(ownerHandle + 1) = true;
+                        return FALSE;
+                    }
+                    currentOwner = GetWindow(currentOwner, GW_OWNER);
+                }
+                return TRUE;
+            }, reinterpret_cast<LPARAM>(&owner));
+            // Use a dedicated query below; the dialog may have been destroyed
+            // between enumeration and message dispatch.
+            struct OpenContext { HWND owner; bool open; } context{ owner, false };
+            EnumWindows([](HWND window, LPARAM parameter) -> BOOL {
+                auto* context = reinterpret_cast<OpenContext*>(parameter);
+                if (!IsWindowVisible(window) || window == context->owner) return TRUE;
+                HWND currentOwner = GetWindow(window, GW_OWNER);
+                for (int depth = 0; currentOwner && depth < 8; ++depth) {
+                    if (currentOwner == context->owner) {
+                        context->open = true;
+                        return FALSE;
+                    }
+                    currentOwner = GetWindow(currentOwner, GW_OWNER);
+                }
+                return TRUE;
+            }, reinterpret_cast<LPARAM>(&context));
+            stillOpen = context.open;
+            if (!stillOpen) break;
+        } else if (GetTickCount64() - started >= appearanceTimeoutMs) {
+            break;
+        }
+        const DWORD wait = MsgWaitForMultipleObjectsEx(0, nullptr, 100, QS_ALLINPUT, MWMO_INPUTAVAILABLE);
+        if (wait == WAIT_OBJECT_0) {
+            while (PeekMessageW(&message, nullptr, 0, 0, PM_REMOVE)) {
+                if (message.message == WM_QUIT) return;
+                TranslateMessage(&message);
+                DispatchMessageW(&message);
+            }
+        }
+    }
 }
 
 bool ParseInteger(const wchar_t* value, int& result) {
@@ -139,6 +239,7 @@ int Run(const std::wstring& filePath, int x, int y, HWND invocationOwner) {
                 L"[LumaScope] Selected shell verb: %ls (GetCommandString HRESULT=0x%08lX)\\n",
                 SUCCEEDED(verbResult) ? canonicalVerb : L"<unavailable>",
                 static_cast<unsigned long>(verbResult));
+            const std::vector<HWND> previousOwnedWindows = SnapshotOwnedWindows(shellOwner);
             CMINVOKECOMMANDINFOEX invoke{};
             invoke.cbSize = sizeof(invoke);
             // Keep shell command execution synchronous. This is important for
@@ -183,6 +284,11 @@ int Run(const std::wstring& filePath, int x, int y, HWND invocationOwner) {
             }
 
             PostMessageW(owner, WM_NULL, 0, 0);
+            if (SUCCEEDED(invokeResult)) {
+                // Keep the COM context, STA and helper process alive while a
+                // newly-created shell dialog owned by the invocation HWND exists.
+                PumpMessagesForShellDialog(shellOwner, previousOwnedWindows);
+            }
         } else {
             PostMessageW(owner, WM_NULL, 0, 0);
         }
