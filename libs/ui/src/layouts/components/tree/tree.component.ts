@@ -172,10 +172,11 @@ export class TreeComponent<T> implements AfterViewInit, OnDestroy {
         const arrowToFolderGap = Math.max(0, folderRect.left - arrowRect.right);
         return {
           x: arrowRect.left - surfaceRect.left - arrowToFolderGap,
-          y: rowRect.top + rowRect.height * 0.5 - surfaceRect.top
+          y: rowRect.top + rowRect.height * 0.5 - surfaceRect.top,
+          rowHeight: rowRect.height
         };
       })
-      .filter((point): point is { x: number; y: number } => point !== null);
+      .filter((point): point is { x: number; y: number; rowHeight: number } => point !== null);
     if (points.length < 2) {
       pathElement.setAttribute('d', '');
       return;
@@ -184,7 +185,10 @@ export class TreeComponent<T> implements AfterViewInit, OnDestroy {
     for (let index = 1; index < points.length; index++) {
       const previous = points[index - 1];
       const current = points[index];
-      path += ` L ${previous.x} ${current.y} L ${current.x} ${current.y}`;
+      // Drop the elbow by one row before moving right, then rise to the
+      // actual child row. Keep the final endpoint centered on the selection.
+      const bendY = current.y + current.rowHeight;
+      path += ` L ${previous.x} ${bendY} L ${current.x} ${bendY} L ${current.x} ${current.y}`;
     }
     pathElement.setAttribute('d', path);
   };
