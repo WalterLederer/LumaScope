@@ -284,6 +284,42 @@ void ApplyMenuFilter(HMENU menu, const std::wstring& parent, const std::set<std:
     }
 }
 
+// Removing commands can leave separators adjacent to each other or at
+// the beginning/end of the popup. Keep at most one separator between
+// remaining entries and remove separators without content on either side.
+void NormalizeMenuSeparators(HMENU menu) {
+    bool previousWasSeparator = true;
+    int position = 0;
+    while (position < GetMenuItemCount(menu)) {
+        MENUITEMINFOW info{};
+        info.cbSize = sizeof(info);
+        info.fMask = MIIM_FTYPE;
+        if (!GetMenuItemInfoW(menu, static_cast<UINT>(position), TRUE, &info)) {
+            ++position;
+            previousWasSeparator = false;
+            continue;
+        }
+        const bool separator = (info.fType & MFT_SEPARATOR) != 0;
+        if (separator && previousWasSeparator) {
+            DeleteMenu(menu, static_cast<UINT>(position), MF_BYPOSITION);
+            continue;
+        }
+        previousWasSeparator = separator;
+        ++position;
+    }
+
+    const int count = GetMenuItemCount(menu);
+    if (count > 0) {
+        MENUITEMINFOW last{};
+        last.cbSize = sizeof(last);
+        last.fMask = MIIM_FTYPE;
+        if (GetMenuItemInfoW(menu, static_cast<UINT>(count - 1), TRUE, &last)
+            && (last.fType & MFT_SEPARATOR)) {
+            DeleteMenu(menu, static_cast<UINT>(count - 1), MF_BYPOSITION);
+        }
+    }
+}
+
 std::wstring EncodeMenuKey(const std::wstring& value) {
     static constexpr wchar_t digits[] = L"0123456789ABCDEF";
     std::wstring encoded;
@@ -544,6 +580,7 @@ LRESULT CALLBACK HostWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
                                     const std::wstring contextApplication = GetContextMenuApplication(retained->menu);
                                     CollectMenuEntries(menu, retained->menu, path, L"", 0, contextApplication, menuEntries);
                                     if (filterConfigured) ApplyMenuFilter(menu, L"", selectedFilter);
+                                    NormalizeMenuSeparators(menu);
                                     AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
                                     MENUITEMINFOW editItem{};
                                     editItem.cbSize = sizeof(editItem);
