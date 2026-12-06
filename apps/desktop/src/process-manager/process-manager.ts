@@ -494,10 +494,10 @@ export class ProcessManager {
           ready = true;
           clearTimeout(timeout);
           resolve();
-        } else if (line === 'RESULT\\t0') {
+        } else if (line === 'RESULT\t0') {
           this.windowsShellResponse?.();
           this.windowsShellResponse = null;
-        } else if (line.startsWith('RESULT\\t')) {
+        } else if (line.startsWith('RESULT\t')) {
           this.windowsShellResponse?.(new Error(line.slice(7) || 'The Shell host request failed.'));
           this.windowsShellResponse = null;
         }
@@ -544,7 +544,7 @@ export class ProcessManager {
     if (!child || child.exitCode !== null || !child.stdin.writable) {
       throw new Error('The Windows Shell host is not running.');
     }
-    child.stdin.write(command + '\\n', 'utf8');
+    child.stdin.write(command + '\n', 'utf8');
   }
 
   private async stopWindowsShellHost(): Promise<void> {
@@ -553,7 +553,7 @@ export class ProcessManager {
     this.windowsShellResponse?.(new Error('The Windows Shell host is shutting down.'));
     this.windowsShellResponse = null;
     try {
-      if (child.exitCode === null && child.stdin.writable) child.stdin.write('STOP\\n', 'utf8');
+      if (child.exitCode === null && child.stdin.writable) child.stdin.write('STOP\n', 'utf8');
     } catch { /* The host may already be exiting. */ }
     await new Promise<void>(resolve => {
       if (child.exitCode !== null) return resolve();
@@ -598,7 +598,7 @@ export class ProcessManager {
           else resolve();
         };
         try {
-          this.writeWindowsShellCommand(`SHOW\\t${point.x}\\t${point.y}\\t${pathHex}`);
+          this.writeWindowsShellCommand(`SHOW\t${point.x}\t${point.y}\t${pathHex}`);
         } catch (error) {
           clearTimeout(timeout);
           this.windowsShellResponse = null;
