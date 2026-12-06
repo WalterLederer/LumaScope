@@ -46,13 +46,24 @@ if (!port) throw new Error('Directory enumerator worker has no parent port.');
 
 type NativeHandle = number | bigint;
 
-const probeDirectoryForSubdirectories = (directory: string): boolean => {
+type NativeDirectoryProbeApi = {
+  findFirst: (pattern: string, infoLevel: number, data: Record<string, unknown>, searchOperation: number, filter: null, flags: number) => NativeHandle;
+  findNext: (handle: NativeHandle, data: Record<string, unknown>) => number;
+  findClose: (handle: NativeHandle) => number;
+  getLastError: () => number;
+};
+
+let cachedNativeDirectoryProbe: NativeDirectoryProbeApi | null = null;
+
+const getNativeDirectoryProbe = (): NativeDirectoryProbeApi => {
+  if (cachedNativeDirectoryProbe) return cachedNativeDirectoryProbe;
+
   const kernel32 = koffi.load('kernel32.dll');
   const FileTime = koffi.struct('LumaScopeProbeFileTime', {
     low: 'uint32_t',
     high: 'uint32_t'
   });
-  const FindData = koffi.struct('LumaScopeProbeFindDataW', {
+  koffi.struct('LumaScopeProbeFindDataW', {
     attributes: 'uint32_t',
     creationTime: FileTime,
     lastAccessTime: FileTime,
@@ -64,50 +75,76 @@ const probeDirectoryForSubdirectories = (directory: string): boolean => {
     fileName: koffi.array('char16_t', 260, 'String'),
     alternateFileName: koffi.array('char16_t', 14, 'String')
   });
-  const findFirst = kernel32.func('uintptr_t __stdcall FindFirstFileExW(const char16_t *fileName, int32_t infoLevel, _Out_ LumaScopeProbeFindDataW *findData, int32_t searchOperation, void *searchFilter, uint32_t flags)');
-  const findNext = kernel32.func('int32_t __stdcall FindNextFileW(uintptr_t findHandle, _Out_ LumaScopeProbeFindDataW *findData)');
-  const findClose = kernel32.func('int32_t __stdcall FindClose(uintptr_t findHandle)');
-  const getLastError = kernel32.func('uint32_t __stdcall GetLastError()');
 
-  const findData = {
-    attributes: 0,
-    creationTime: { low: 0, high: 0 },
-    lastAccessTime: { low: 0, high: 0 },
-    lastWriteTime: { low: 0, high: 0 },
-    fileSizeHigh: 0,
-    fileSizeLow: 0,
-    reserved0: 0,
-    reserved1: 0,
-    fileName: '',
-    alternateFileName: ''
+  cachedNativeDirectoryProbe = {
+    findFirst: kernel32.func('uintptr_t __stdcall FindFirstFileExW(const char16_t *fileName, int32_t infoLevel, _Out_ LumaScopeProbeFindDataW *findData, int32_t searchOperation, void *searchFilter, uint32_t flags)'),
+    findNext: kernel32.func('int32_t __stdcall FindNextFileW(uintptr_t findHandle, _Out_ LumaScopeProbeFindDataW *findData)'),
+    findClose: kernel32.func('int32_t __stdcall FindClose(uintptr_t findHandle)'),
+    getLastError: kernel32.func('uint32_t __stdcall GetLastError()')
   };
-  const handle = findFirst(join(directory, '*'), 1, findData, 1, null, 2) as NativeHandle;
-  const invalidHandle = handle === 0 || handle === -1 || handle === -1n || handle === 0xffffffffffffffffn;
+  return cachedNativeDirectoryProbe;
+};
+
+const createFindData = (): Record<string, unknown> => ({
+  attributes: 0,
+  creationTime: { low: 0, high: 0 },
+  lastAccessTime: { low: 0, high: 0 },
+  lastWriteTime: { low: 0, high: 0 },
+  fileSizeHigh: 0,
+  fileSizeLow: 0,
+  reserved0: 0,
+  reserved1: 0,
+  fileName: '',
+  alternateFileName: ''
+});
+
+const probeDirectoryForSubdirectories = (directory: string): boolean => {
+  const api = getNativeDirectoryProbe();
+  const findData = createFindData();
+  const pattern = join(directory, '*');
+
+  // FindExSearchLimitToDirectories lets Windows skip ordinary files. It is
+  // advisory on some filesystems, so the returned attributes are still checked.
+  let handle = api.findFirst(pattern, 1, findData, 1, null, 2);
+  let invalidHandle = handle === 0 || handle === -1 || handle === -1n || handle === 0xffffffffffffffffn;
   if (invalidHandle) {
-    const error = Number(getLastError());
+    const error = Number(api.getLastError());
+    // Some filesystems reject the directory-only hint. Retry with name matching
+    // and retain the explicit directory-attribute check below.
+    if (error === 87 || error === 50) {
+      handle = api.findFirst(pattern, 1, findData, 0, null, 2);
+      invalidHandle = handle === 0 || handle === -1 || handle === -1n || handle === 0xffffffffffffffffn;
+    } else if (error === 2 || error === 18) {
+      return false;
+    } else {
+      throw new Error('FindFirstFileExW failed with Windows error ' + error + '.');
+    }
+  }
+  if (invalidHandle) {
+    const error = Number(api.getLastError());
     if (error === 2 || error === 18) return false;
     throw new Error('FindFirstFileExW failed with Windows error ' + error + '.');
   }
 
   try {
     do {
-      const name = String((findData as { fileName?: string }).fileName ?? '');
-      const attributes = Number((findData as { attributes?: number }).attributes ?? 0);
+      const name = String(findData.fileName ?? '');
+      const attributes = Number(findData.attributes ?? 0);
       if ((attributes & 0x10) !== 0
         && name !== '.' && name !== '..'
         && name.toLocaleLowerCase() !== '.cache'
         && name.toLocaleLowerCase() !== '.thumbnails') {
         return true;
       }
-    } while (Number(findNext(handle, findData)) !== 0);
+    } while (Number(api.findNext(handle, findData)) !== 0);
 
-    const error = Number(getLastError());
+    const error = Number(api.getLastError());
     if (error !== 18) {
       throw new Error('FindNextFileW failed with Windows error ' + error + '.');
     }
     return false;
   } finally {
-    findClose(handle);
+    api.findClose(handle);
   }
 };
 
@@ -121,7 +158,6 @@ const probeDirectories = async (paths: string[]): Promise<boolean[]> => {
       && !['.cache', '.thumbnails'].includes(entry.name.toLocaleLowerCase()));
   }));
 };
-
 
 const loadFastReaddir = (): FastReaddir | null => {
   if (process.platform !== 'win32') return null;
