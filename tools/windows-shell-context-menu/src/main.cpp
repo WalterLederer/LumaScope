@@ -192,12 +192,12 @@ void CollectMenuEntries(HMENU menu, IContextMenu* shellMenu, const std::wstring&
     for (int position = 0; position < GetMenuItemCount(menu); ++position) {
         MENUITEMINFOW info{};
         info.cbSize = sizeof(info);
-        info.fMask = MIIM_ID | MIIM_SUBMENU | MIIM_FTYPE | MIIM_STRING;
-        wchar_t menuText[1024]{};
-        info.dwTypeData = menuText;
-        info.cch = static_cast<UINT>(std::size(menuText) - 1);
+        // Read structural metadata independently from the label. Some shell
+        // extensions expose owner-drawn items whose MIIM_STRING lookup fails;
+        // that must not make an otherwise valid top-level command disappear.
+        info.fMask = MIIM_ID | MIIM_SUBMENU | MIIM_FTYPE;
         if (!GetMenuItemInfoW(menu, static_cast<UINT>(position), TRUE, &info)) {
-            fwprintf(stderr, L"[LumaScopeShellHost] Menu inspection failed at position=%d.\\n", position);
+            fwprintf(stderr, L"[LumaScopeShellHost] Menu metadata inspection failed at position=%d.\\n", position);
             continue;
         }
         if (info.fType & MFT_SEPARATOR) {
@@ -214,9 +214,17 @@ void CollectMenuEntries(HMENU menu, IContextMenu* shellMenu, const std::wstring&
             continue;
         }
 
-        std::wstring label = menuText;
-        if (label.empty()) {
-            label = MenuItemText(menu, static_cast<UINT>(position), info.wID);
+        wchar_t menuText[1024]{};
+        MENUITEMINFOW textInfo{};
+        textInfo.cbSize = sizeof(textInfo);
+        textInfo.fMask = MIIM_STRING;
+        textInfo.dwTypeData = menuText;
+        textInfo.cch = static_cast<UINT>(std::size(menuText) - 1);
+        const bool hasText = GetMenuItemInfoW(menu, static_cast<UINT>(position), TRUE, &textInfo) && menuText[0];
+        std::wstring label = hasText ? menuText : MenuItemText(menu, static_cast<UINT>(position), info.wID);
+        if (!hasText) {
+            fwprintf(stderr, L"[LumaScopeShellHost] Top-level command has no readable label; using command id fallback: position=%d id=%u type=0x%X.\\n",
+                position, info.wID, info.fType);
         }
         const unsigned duplicate = duplicates[label]++;
         const std::wstring key = MakeMenuKey(parent, label, duplicate);
@@ -233,27 +241,39 @@ void ApplyMenuFilter(HMENU menu, const std::wstring& parent, const std::set<std:
     for (int position = GetMenuItemCount(menu) - 1; position >= 0; --position) {
         MENUITEMINFOW info{};
         info.cbSize = sizeof(info);
-        info.fMask = MIIM_ID | MIIM_SUBMENU | MIIM_FTYPE | MIIM_STRING;
-        wchar_t menuText[1024]{};
-        info.dwTypeData = menuText;
-        info.cch = static_cast<UINT>(std::size(menuText) - 1);
+        info.fMask = MIIM_ID | MIIM_SUBMENU | MIIM_FTYPE;
         if (!GetMenuItemInfoW(menu, static_cast<UINT>(position), TRUE, &info)
             || (info.fType & MFT_SEPARATOR) || info.hSubMenu) continue;
 
-        // Match only the direct top-level leaf commands shown by the editor.
-        std::wstring label = menuText;
-        if (label.empty()) label = MenuItemText(menu, static_cast<UINT>(position), info.wID);
+        // Use the same fallback label as CollectMenuEntries for owner-drawn
+        // commands whose shell extension does not expose MIIM_STRING.
+        wchar_t menuText[1024]{};
+        MENUITEMINFOW textInfo{};
+        textInfo.cbSize = sizeof(textInfo);
+        textInfo.fMask = MIIM_STRING;
+        textInfo.dwTypeData = menuText;
+        textInfo.cch = static_cast<UINT>(std::size(menuText) - 1);
+        const bool hasText = GetMenuItemInfoW(menu, static_cast<UINT>(position), TRUE, &textInfo) && menuText[0];
+        const std::wstring label = hasText ? std::wstring(menuText)
+            : MenuItemText(menu, static_cast<UINT>(position), info.wID);
         unsigned duplicate = 0;
         for (int previous = 0; previous < position; ++previous) {
             MENUITEMINFOW prior{};
             prior.cbSize = sizeof(prior);
-            prior.fMask = MIIM_FTYPE | MIIM_STRING | MIIM_SUBMENU;
+            prior.fMask = MIIM_FTYPE | MIIM_SUBMENU | MIIM_ID;
+            if (!GetMenuItemInfoW(menu, static_cast<UINT>(previous), TRUE, &prior)
+                || (prior.fType & MFT_SEPARATOR) || prior.hSubMenu) continue;
             wchar_t priorText[1024]{};
-            prior.dwTypeData = priorText;
-            prior.cch = static_cast<UINT>(std::size(priorText) - 1);
-            if (GetMenuItemInfoW(menu, static_cast<UINT>(previous), TRUE, &prior)
-                && !(prior.fType & MFT_SEPARATOR) && !prior.hSubMenu
-                && std::wstring(priorText) == label) ++duplicate;
+            MENUITEMINFOW priorTextInfo{};
+            priorTextInfo.cbSize = sizeof(priorTextInfo);
+            priorTextInfo.fMask = MIIM_STRING;
+            priorTextInfo.dwTypeData = priorText;
+            priorTextInfo.cch = static_cast<UINT>(std::size(priorText) - 1);
+            const bool priorHasText = GetMenuItemInfoW(menu, static_cast<UINT>(previous), TRUE, &priorTextInfo)
+                && priorText[0];
+            const std::wstring priorLabel = priorHasText ? std::wstring(priorText)
+                : MenuItemText(menu, static_cast<UINT>(previous), prior.wID);
+            if (priorLabel == label) ++duplicate;
         }
         const std::wstring key = MakeMenuKey(parent, label, duplicate);
         if (allowed.find(key) == allowed.end()) {
