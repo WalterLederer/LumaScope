@@ -109,13 +109,18 @@ LRESULT CALLBACK HostWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
                                 constexpr UINT firstCommand = 1;
                                 constexpr UINT lastCommand = 0x7FFF;
                                 hr = retained->menu->QueryContextMenu(menu, 0, firstCommand, lastCommand, CMF_NORMAL);
+                                if (FAILED(hr)) {
+                                    fwprintf(stderr, L"[LumaScopeShellHost] QueryContextMenu failed: 0x%08lX\\n", static_cast<unsigned long>(hr));
+                                }
                                 if (SUCCEEDED(hr)) {
                                     SetWindowPos(window, HWND_TOPMOST, x, y, 1, 1,
                                         SWP_NOACTIVATE | SWP_SHOWWINDOW);
                                     SetForegroundWindow(window);
+                                    fwprintf(stderr, L"[LumaScopeShellHost] Displaying context menu at %d,%d.\\n", x, y);
                                     const UINT selected = TrackPopupMenuEx(menu,
                                         TPM_RETURNCMD | TPM_RIGHTBUTTON | TPM_LEFTALIGN | TPM_TOPALIGN,
                                         x, y, window, nullptr);
+                                    fwprintf(stderr, L"[LumaScopeShellHost] TrackPopupMenuEx returned command=%u.\\n", selected);
                                     if (selected >= firstCommand && selected <= lastCommand) {
                                         retainForLifetime = true;
                                         const UINT offset = selected - firstCommand;
@@ -212,9 +217,13 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     std::printf("READY\n");
     std::fflush(stdout);
     std::thread inputThread([] {
-        std::wstring line;
-        while (std::getline(std::wcin, line)) {
+        // The parent sends an ASCII-only protocol; paths are UTF-16LE hex encoded.
+        // Read bytes so redirected Windows pipes do not depend on the CRT wide-stream locale.
+        std::string inputLine;
+        while (std::getline(std::cin, inputLine)) {
+            const std::wstring line(inputLine.begin(), inputLine.end());
             if (line == L"STOP") {
+                std::fprintf(stderr, "[LumaScopeShellHost] STOP received.\\n");
                 PostMessageW(g_hostWindow, kStopCommand, 0, 0);
                 return;
             }
