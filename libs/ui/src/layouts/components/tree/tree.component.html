@@ -8,7 +8,7 @@
     <path #lastUsedPath stroke="#a56de2" stroke-dasharray="4 3" />
   </svg>
   <ng-template #nodeTemplate let-node="node" let-level="level" let-rowNumber="rowNumber">
-    <div class="tree-branch" [class.root-folder]="level === 1" [class.selected-path]="isNodeOnSelectedPath(node)" [class.last-used-path]="isNodeOnLastUsedPath(node)" [style.--selected-path-color]="selectedPathColor()">
+    <div class="tree-branch" [class.root-folder]="level === 1" [class.selected-path]="isNodeOnSelectedPath(node)" [class.selected-node]="isNodeSelected(node)" [class.last-used-path]="isNodeOnLastUsedPath(node)" [style.--selected-path-color]="selectedPathColor()">
       <ui-tree-node [node]="node"
                     [revision]="nodeRevision(node.id)"
                     [level]="level"
