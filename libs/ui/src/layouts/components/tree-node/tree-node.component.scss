@@ -3,7 +3,7 @@
   display: flex;
   align-items: center;
   gap: var(--dim-medium);
-  height: calc(var(--dim-medium) * 4);
+  height: var(--tree-row-height, calc(var(--dim-medium) * 4));
   margin: 0;
   padding: 0 var(--dim-medium) 0 var(--level-offset);
   font-size: var(--text-font-size);
