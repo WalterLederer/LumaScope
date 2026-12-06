@@ -475,7 +475,10 @@ export class FileSystem {
     try {
       const directory = await opendir(path);
       for await (const entry of directory) {
-        if (entry.isDirectory() && ['.cache', '.thumbnails'].includes(entry.name.toLowerCase())) continue;
+        // The folder tree expands only into subdirectories. Files alone must
+        // not keep an expand arrow visible; generated cache folders are hidden
+        // by readDirectories() and must be ignored here as well.
+        if (!entry.isDirectory() || ['.cache', '.thumbnails'].includes(entry.name.toLowerCase())) continue;
         return { success: true, data: true };
       }
       return { success: true, data: false };
