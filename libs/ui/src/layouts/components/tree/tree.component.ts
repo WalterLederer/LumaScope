@@ -220,16 +220,27 @@ export class TreeComponent<T> implements AfterViewInit, OnDestroy {
     }
 
     const next = structuredClone(root);
-    for (const update of updates) {
-      const target = this.findTreeNode([next], update.id);
-      if (target === null) {
-        this.pendingExpandability.set(update.id, update.status);
-        continue;
+    const remaining = new Map<T, 'normal' | 'cacheOnly' | 'empty'>();
+    for (const update of updates) remaining.set(update.id, update.status);
+
+    const apply = (nodes: TreeNode<T>[]): void => {
+      for (const node of nodes) {
+        const status = remaining.get(node.id);
+        if (status !== undefined) {
+          node.expandabilityStatus = status;
+          node.hasChildren = status !== 'empty';
+          node.hasChildrenChecked = true;
+          remaining.delete(node.id);
+        }
+        if (node.children?.length) apply(node.children);
       }
-      this.pendingExpandability.delete(update.id);
-      target.expandabilityStatus = update.status;
-      target.hasChildren = update.status !== 'empty';
-      target.hasChildrenChecked = true;
+    };
+    apply([next]);
+
+    for (const update of updates) {
+      const status = remaining.get(update.id);
+      if (status !== undefined) this.pendingExpandability.set(update.id, status);
+      else this.pendingExpandability.delete(update.id);
     }
     this.treeRoot.set(next);
   };
