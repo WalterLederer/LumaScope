@@ -825,7 +825,10 @@ export class GalleryPage {
 
   protected readonly onSelectedImagePathChanged = (path: string | null): void => {
     this.selectedImagePathChanged.emit(path);
-    if (path) void this.refreshLastUsedFavoriteRows(path);
+  };
+
+  protected readonly onLastUsedPhotoPathSelected = (path: string): void => {
+    void this.refreshLastUsedFavoriteRows(path);
   };
 
   /** Update only the synthetic shortcut row; never re-enumerate favorite directories. */
