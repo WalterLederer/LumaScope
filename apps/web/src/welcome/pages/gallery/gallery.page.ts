@@ -14,7 +14,7 @@ import {
   TreeNode,
   VerticalStackComponent, ButtonTooltipDirective} from '@light-matter/ui';
 import { defaultThumbnailSize, Desktop, FileInfo, SortDirection, SortType, supportedFileExtensions } from 'internal-api';
-import { combineLatest, firstValueFrom, map, shareReplay, switchMap, take } from 'rxjs';
+import { distinctUntilChanged, firstValueFrom, map, shareReplay, switchMap, take } from 'rxjs';
 import { ImageGridComponent } from '../../../gallery/components/image-grid/image-grid.component';
 import { GalleryLocations } from '../../../gallery/services/gallery-locations/gallery-locations';
 import { GalleryState } from '../../../gallery/services/gallery-state/gallery-state';
@@ -160,16 +160,19 @@ export class GalleryPage {
 
   private selectedTreeRestoreId = 0;
 
-  readonly galleryRoot$ = combineLatest([
-    this.galleryState.galleryRoot(),
-    this.selectedLocation$,
-    this.configuration.config()
-  ]).pipe(
-    map(([root, selectedLocation, config]) => {
+  readonly galleryRoot$ = this.galleryState.galleryRoot().pipe(
+    // GalleryState also emits when selectedLocation changes because the
+    // configuration stream contains both favorites and the current folder.
+    // Only a real favorite-list change is allowed to replace the tree input.
+    distinctUntilChanged((previous, current) => {
+      const previousIds = (previous.children ?? []).map(node => node.id);
+      const currentIds = (current.children ?? []).map(node => node.id);
+      return previousIds.length === currentIds.length
+        && previousIds.every((id, index) => id === currentIds[index]);
+    }),
+    map(root => {
       // Do not enumerate every favourite folder while the application starts.
-      // The tree loads a folder's children only when that node is expanded. Mark
-      // favourites as expandable optimistically; loadTreeNode corrects this to
-      // false when the folder is empty.
+      // The tree loads a folder's children only when that node is expanded.
       const children = (root.children ?? []).map(node => ({
         ...node,
         isSelected: false,
@@ -179,36 +182,11 @@ export class GalleryPage {
       }));
 
       const restoredRoot = { ...root, children };
-      const normalizePath = (value: string): string =>
-        value.replace(/[\\/]+/g, '/').replace(/\/+$/, '').toLocaleLowerCase();
-      const matchingFavorite = selectedLocation
-        ? config.gallery.locations
-          .filter(path => {
-            const favorite = normalizePath(path);
-            const selected = normalizePath(selectedLocation);
-            return selected === favorite || selected.startsWith(favorite + '/');
-          })
-          .sort((a, b) => normalizePath(b).length - normalizePath(a).length)[0]
-        : undefined;
-      const lastUsedPath = matchingFavorite
-        ? config.gallery.lastUsedFoldersByFavorite?.[matchingFavorite]
-        : undefined;
-      const validLastUsedPath = lastUsedPath && matchingFavorite
-        && normalizePath(lastUsedPath).startsWith(normalizePath(matchingFavorite) + '/')
-        ? lastUsedPath
-        : undefined;
-      this.hasLastUsedPath.set(validLastUsedPath !== undefined);
-      const pathToRestore = this.showLastUsedPath() && validLastUsedPath
-        ? validLastUsedPath
-        : selectedLocation;
-      const restoreId = ++this.selectedTreeRestoreId;
-      if (pathToRestore) {
-        // Emit the favourite tree immediately. Restore the selected or last-used
-        // path in the background and publish each completed level as it loads.
-        void this.restoreSelectedTreePath(restoredRoot, pathToRestore, restoreId);
-      }
-      // Probe favourite roots immediately in the background as well. Their
-      // initial grey state must not persist until the user expands them.
+      this.selectedLocation$.pipe(take(1)).subscribe(selectedLocation => {
+        if (!selectedLocation) return;
+        const restoreId = ++this.selectedTreeRestoreId;
+        void this.restoreTreePathForLocation(restoredRoot, selectedLocation, restoreId);
+      });
       this.checkChildDirectoriesInBackground(children);
       return restoredRoot;
     }),
@@ -228,6 +206,16 @@ export class GalleryPage {
   readonly thumbSize$ = this.galleryState.thumbSize();
 
   constructor() {
+    this.selectedLocation$.subscribe(location => {
+      if (!location) return;
+      const root = this.tree()?.getTreeSnapshot();
+      // The first location can be restored by galleryRoot$ if the tree has not
+      // rendered yet. Once mounted, navigation only mutates this live snapshot.
+      if (!root) return;
+      const restoreId = ++this.selectedTreeRestoreId;
+      void this.restoreTreePathForLocation(root, location, restoreId);
+    });
+
     void this.processManager.getPlatform().then(platform => this.isWindows.set(platform === 'win32')).catch(() => this.isWindows.set(false));
     this.configuration.config().pipe(take(1)).subscribe(config => {
       this.actionsColumnPosition.set(config.system.galleryFavoritesActionsColumnPosition === 'right' ? 'right' : 'left');
@@ -321,6 +309,36 @@ export class GalleryPage {
    * directory. The selected path itself is stored by GalleryState; the tree's
    * expanded nodes are transient and must be reconstructed after startup.
    */
+  private readonly restoreTreePathForLocation = async (
+    root: TreeNode<string>,
+    selectedLocation: string,
+    restoreId: number
+  ): Promise<void> => {
+    const config = await firstValueFrom(this.configuration.config().pipe(take(1)));
+    const normalizePath = (value: string): string =>
+      value.replace(/[\\/]+/g, '/').replace(/\\/+$/, '').toLocaleLowerCase();
+    const matchingFavorite = config.gallery.locations
+      .filter(path => {
+        const favorite = normalizePath(path);
+        const selected = normalizePath(selectedLocation);
+        return selected === favorite || selected.startsWith(favorite + '/');
+      })
+      .sort((a, b) => normalizePath(b).length - normalizePath(a).length)[0];
+    const lastUsedPath = matchingFavorite
+      ? config.gallery.lastUsedFoldersByFavorite?.[matchingFavorite]
+      : undefined;
+    const validLastUsedPath = lastUsedPath && matchingFavorite
+      && normalizePath(lastUsedPath).startsWith(normalizePath(matchingFavorite) + '/')
+      ? lastUsedPath
+      : undefined;
+    this.hasLastUsedPath.set(validLastUsedPath !== undefined);
+
+    const pathToRestore = this.showLastUsedPath() && validLastUsedPath
+      ? validLastUsedPath
+      : selectedLocation;
+    await this.restoreSelectedTreePath(root, pathToRestore, restoreId);
+  };
+
   private readonly restoreSelectedTreePath = async (
     root: TreeNode<string>,
     selectedPath: string,
@@ -331,6 +349,14 @@ export class GalleryPage {
       value.split('\\').join('/').replace(/\/+$/, '').toLocaleLowerCase();
 
     const normalizedSelection = normalizePath(selectedPath);
+    const clearPreviousSelection = (nodes: TreeNode<string>[]): void => {
+      for (const node of nodes) {
+        node.isSelected = false;
+        node.isOnSelectedPath = false;
+        if (node.children?.length) clearPreviousSelection(node.children);
+      }
+    };
+    clearPreviousSelection([root]);
     const matchingRoots = (root.children ?? [])
       .filter(node => {
         const normalizedRoot = normalizePath(node.id);
@@ -343,6 +369,7 @@ export class GalleryPage {
     if (!selectedRoot) return;
 
     const selectedRootIsTarget = normalizePath(selectedRoot.id) === normalizedSelection;
+    selectedRoot.isSelected = selectedRootIsTarget;
     selectedRoot.isOnSelectedPath = !selectedRootIsTarget;
     this.tree()?.updateNode(selectedRoot);
     if (selectedRootIsTarget) return;
@@ -410,6 +437,7 @@ export class GalleryPage {
 
       parent.isOpen = true;
       nextNode.isOnSelectedPath = true;
+      nextNode.isSelected = index === segments.length - 1;
       this.tree()?.updateNode(parent);
       parent = nextNode;
     }
