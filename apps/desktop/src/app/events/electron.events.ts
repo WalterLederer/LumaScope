@@ -887,12 +887,26 @@ export default class ElectronEvents {
   static bootstrapElectronEvents(): Electron.IpcMain {
     // Measure main-process event-loop stalls independently of renderer responsiveness.
     let expectedTick = Date.now() + 250;
+    let previousCpuUsage = process.cpuUsage();
     const eventLoopMonitor = setInterval(() => {
       const now = Date.now();
       const delayMs = now - expectedTick;
       expectedTick = now + 250;
       if (delayMs >= 150) {
-        console.warn(`[Performance] Main event-loop lag ${Math.round(delayMs)}ms`);
+        const currentCpuUsage = process.cpuUsage();
+        const cpuMs = (
+          currentCpuUsage.user - previousCpuUsage.user
+          + currentCpuUsage.system - previousCpuUsage.system
+        ) / 1000;
+        previousCpuUsage = currentCpuUsage;
+        const memory = process.memoryUsage();
+        console.warn(`[Performance] Main event-loop lag ${Math.round(delayMs)}ms`, {
+          cpuMs: Number(cpuMs.toFixed(1)),
+          heapUsedMb: Math.round(memory.heapUsed / 1024 / 1024),
+          rssMb: Math.round(memory.rss / 1024 / 1024)
+        });
+      } else {
+        previousCpuUsage = process.cpuUsage();
       }
     }, 250);
     eventLoopMonitor.unref();
