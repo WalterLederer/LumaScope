@@ -113,14 +113,14 @@ const probeDirectoryForSubdirectories = (directory: string): boolean => {
 
   // FindExSearchLimitToDirectories lets Windows skip ordinary files. It is
   // advisory on some filesystems, so the returned attributes are still checked.
-  let handle = api.findFirst(pattern, 1, findData, 1, null, 2);
+  let handle = api.findFirst(pattern, 1, findData, 1, null, 0);
   let invalidHandle = handle === 0 || handle === -1 || handle === -1n || handle === 0xffffffffffffffffn;
   if (invalidHandle) {
     const error = Number(api.getLastError());
     // Some filesystems reject the directory-only hint. Retry with name matching
     // and retain the explicit directory-attribute check below.
     if (error === 87 || error === 50) {
-      handle = api.findFirst(pattern, 1, findData, 0, null, 2);
+      handle = api.findFirst(pattern, 1, findData, 0, null, 0);
       invalidHandle = handle === 0 || handle === -1 || handle === -1n || handle === 0xffffffffffffffffn;
     } else if (error === 2 || error === 18) {
       return false;
