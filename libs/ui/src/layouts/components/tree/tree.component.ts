@@ -26,21 +26,31 @@ export class TreeComponent<T> {
   readonly contextMenuRequested = output<{ node: TreeNode<T>; event: MouseEvent }>();
   protected readonly treeRoot = signal<TreeNode<T> | null>(null);
   protected readonly selectedPathColor = computed(() => {
-    const findSelected = (nodes: TreeNode<T>[]): TreeNode<T> | null => {
+    // The selected leaf may not have been probed yet. In that case inherit the
+    // nearest known expandability status from the favourite-to-selection path.
+    const findSelectedStatus = (
+      nodes: TreeNode<T>[],
+      inheritedStatus: TreeNode<T>['expandabilityStatus'] = undefined
+    ): TreeNode<T>['expandabilityStatus'] => {
       for (const node of nodes) {
-        if (node.isSelected === true) return node;
-        const child = node.children === undefined ? null : findSelected(node.children);
-        if (child !== null) return child;
+        const pathStatus = node.isOnSelectedPath === true
+          ? node.expandabilityStatus ?? inheritedStatus
+          : inheritedStatus;
+        if (node.isSelected === true) return node.expandabilityStatus ?? pathStatus;
+        if (node.children !== undefined) {
+          const status = findSelectedStatus(node.children, pathStatus);
+          if (status !== undefined) return status;
+        }
       }
-      return null;
+      return undefined;
     };
-    const selected = this.treeRoot();
-    const status = selected === null ? null : findSelected([selected])?.expandabilityStatus;
+    const root = this.treeRoot();
+    const status = root === null ? undefined : findSelectedStatus([root]);
     switch (status) {
       case 'normal': return '#e0b52f';
       case 'cacheOnly': return '#3697e8';
       case 'empty': return '#d9534f';
-      default: return '#999';
+      default: return '#e0b52f';
     }
   });
   private readonly pendingExpandability = new Map<T, TreeNode<T>['expandabilityStatus']>();
