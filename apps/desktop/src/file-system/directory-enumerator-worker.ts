@@ -80,7 +80,7 @@ const getNativeDirectoryProbe = (): NativeDirectoryProbeApi => {
 
   cachedNativeDirectoryProbe = {
     findFirst: kernel32.func(`uintptr_t __stdcall FindFirstFileExW(const char16_t *fileName, int32_t infoLevel, _Out_ ${findDataTypeName} *findData, int32_t searchOperation, void *searchFilter, uint32_t flags)`),
-    findNext: kernel32.func('int32_t __stdcall FindNextFileW(uintptr_t findHandle, _Out_ LumaScopeProbeFindDataW *findData)'),
+    findNext: kernel32.func(`int32_t __stdcall FindNextFileW(uintptr_t findHandle, _Out_ ${findDataTypeName} *findData)`),
     findClose: kernel32.func('int32_t __stdcall FindClose(uintptr_t findHandle)'),
     getLastError: kernel32.func('uint32_t __stdcall GetLastError()')
   };
