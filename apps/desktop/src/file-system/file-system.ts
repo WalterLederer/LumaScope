@@ -19,6 +19,131 @@ type NativeFastDirectoryEntry = {
 
 type NativeFastReaddir = (directory: string, recursive: boolean) => Promise<Iterable<NativeFastDirectoryEntry>>;
 
+type DirectoryWorkerPayload =
+  | { mode: 'directoryProbe'; paths: string[] }
+  | { path: string; recursive: boolean; includeUnsupported: boolean; supportedExtensions: string[] };
+
+type DirectoryWorkerResponse<T> = {
+  requestId: number;
+  success: boolean;
+  result?: T;
+  data?: T;
+  error?: string;
+};
+
+type DirectoryWorkerTask = {
+  requestId: number;
+  payload: DirectoryWorkerPayload;
+  resolve: (value: unknown) => void;
+  reject: (error: Error) => void;
+};
+
+type DirectoryWorkerSlot = { worker: Worker; task?: DirectoryWorkerTask };
+
+class DirectoryWorkerPool {
+  private readonly slots: DirectoryWorkerSlot[] = [];
+  private readonly queue: DirectoryWorkerTask[] = [];
+  private nextRequestId = 1;
+  private closed = false;
+
+  constructor(private readonly workerPath: string, private readonly size = 2) {}
+
+  run<T>(payload: DirectoryWorkerPayload): Promise<T> {
+    if (this.closed) return Promise.reject(new Error('Directory worker pool is shutting down.'));
+    return new Promise<T>((resolve, reject) => {
+      this.queue.push({
+        requestId: this.nextRequestId++,
+        payload,
+        resolve: value => resolve(value as T),
+        reject
+      });
+      this.dispatch();
+    });
+  }
+
+  close(): void {
+    if (this.closed) return;
+    this.closed = true;
+    const error = new Error('Directory worker pool was closed.');
+    for (const task of this.queue.splice(0)) task.reject(error);
+    for (const slot of [...this.slots]) {
+      if (slot.task) slot.task.reject(error);
+      slot.task = undefined;
+      this.removeSlot(slot);
+      void slot.worker.terminate();
+    }
+  }
+
+  private dispatch(): void {
+    if (this.closed) return;
+    while (this.queue.length > 0) {
+      let slot = this.slots.find(candidate => candidate.task === undefined);
+      if (!slot && this.slots.length < this.size) slot = this.createSlot();
+      if (!slot) return;
+
+      const task = this.queue.shift()!;
+      slot.task = task;
+      try {
+        slot.worker.postMessage({ ...task.payload, requestId: task.requestId });
+      } catch (error) {
+        this.failSlot(slot, error instanceof Error ? error : new Error(String(error)));
+      }
+    }
+  }
+
+  private createSlot(): DirectoryWorkerSlot {
+    const worker = new Worker(this.workerPath);
+    const slot: DirectoryWorkerSlot = { worker };
+    this.slots.push(slot);
+    worker.on('message', (message: DirectoryWorkerResponse<unknown>) => {
+      const task = slot.task;
+      if (!task || message.requestId !== task.requestId) return;
+      slot.task = undefined;
+      if (!message.success) {
+        task.reject(new Error(message.error || 'Directory worker request failed.'));
+      } else {
+        const value = 'result' in message ? message.result : message.data;
+        task.resolve(value);
+      }
+      this.dispatch();
+    });
+    worker.on('error', error => this.failSlot(slot, error));
+    worker.on('exit', code => {
+      if (this.slots.includes(slot) && !this.closed) {
+        this.failSlot(slot, new Error('Directory worker exited unexpectedly (code ' + code + ').'));
+      }
+    });
+    return slot;
+  }
+
+  private failSlot(slot: DirectoryWorkerSlot, error: Error): void {
+    if (!this.slots.includes(slot)) return;
+    const task = slot.task;
+    slot.task = undefined;
+    this.removeSlot(slot);
+    if (task) task.reject(error);
+    void slot.worker.terminate();
+    this.dispatch();
+  }
+
+  private removeSlot(slot: DirectoryWorkerSlot): void {
+    const index = this.slots.indexOf(slot);
+    if (index >= 0) this.slots.splice(index, 1);
+  }
+}
+
+let directoryWorkerPool: DirectoryWorkerPool | null = null;
+const getDirectoryWorkerPool = (workerPath: string): DirectoryWorkerPool => {
+  if (!directoryWorkerPool) {
+    directoryWorkerPool = new DirectoryWorkerPool(workerPath, 2);
+    app.once('before-quit', () => {
+      directoryWorkerPool?.close();
+      directoryWorkerPool = null;
+    });
+  }
+  return directoryWorkerPool;
+};
+
 const enumerateImagesWithoutWorker = async (
   path: string,
   recursive: boolean,
@@ -472,29 +597,8 @@ export class FileSystem {
     const workerPath = join(__dirname, 'directory-enumerator-worker.js');
     try {
       if (!existsSync(workerPath)) throw new Error('Directory probe worker file is missing: ' + workerPath);
-      const worker = new Worker(workerPath);
-      const data = await new Promise<Array<'normal' | 'cacheOnly' | 'empty' | null>>((resolve, reject) => {
-        let settled = false;
-        const finish = (error?: Error, result?: Array<'normal' | 'cacheOnly' | 'empty' | null>): void => {
-          if (settled) return;
-          settled = true;
-          void worker.terminate();
-          if (error) reject(error);
-          else resolve(result ?? []);
-        };
-        worker.once('message', (message: { success: boolean; data?: Array<'normal' | 'cacheOnly' | 'empty' | null>; error?: string }) => {
-          if (!message.success || !Array.isArray(message.data) || message.data.length !== paths.length) {
-            finish(new Error(message.error || 'Directory probe worker returned an invalid result.'));
-            return;
-          }
-          finish(undefined, message.data);
-        });
-        worker.once('error', error => finish(error));
-        worker.once('exit', code => {
-          if (!settled) finish(new Error(`Directory probe worker exited unexpectedly (code ${code}).`));
-        });
-        worker.postMessage({ mode: 'directoryProbe', paths });
-      });
+      const data = await getDirectoryWorkerPool(workerPath)
+        .run<Array<'normal' | 'cacheOnly' | 'empty' | null>>({ mode: 'directoryProbe', paths });
       console.info('[FileSystem.hasDirectoriesEntries] DONE', JSON.stringify({
         count: paths.length,
         expandable: data.filter(value => value === 'normal' || value === 'cacheOnly').length,
@@ -605,45 +709,16 @@ export class FileSystem {
       let enumeration: EnumerationResult;
       try {
         if (!existsSync(workerPath)) throw new Error('Directory enumerator worker file is missing: ' + workerPath);
-        const worker = new Worker(workerPath);
-        enumeration = await new Promise<EnumerationResult>((resolve, reject) => {
-          let settled = false;
-          const finish = (error?: Error, result?: EnumerationResult): void => {
-            if (settled) return;
-            settled = true;
-            void worker.terminate();
-            if (error) reject(error);
-            else resolve(result!);
-          };
-          worker.once('message', (message: { success: boolean; result?: EnumerationResult; error?: string }) => {
-            if (!message.success || !message.result) {
-              finish(new Error(message.error || 'Directory enumeration worker failed.'));
-              return;
-            }
-            finish(undefined, message.result);
-          });
-          worker.once('error', error => finish(error));
-          worker.once('exit', code => {
-            if (!settled) finish(new Error(`Directory enumeration worker exited unexpectedly (code ${code}).`));
-          });
-          worker.postMessage({
-            path,
-            recursive,
-            includeUnsupported,
-            supportedExtensions: supportedFileExtensions
-          });
+        enumeration = await getDirectoryWorkerPool(workerPath).run<EnumerationResult>({
+          path,
+          recursive,
+          includeUnsupported,
+          supportedExtensions: supportedFileExtensions
         });
       } catch (workerError) {
         const workerMessage = workerError instanceof Error ? workerError.message : String(workerError);
-        // ENOENT means the requested directory itself is no longer available.
-        // Retrying the same path in the Electron main process cannot recover it
-        // and would needlessly block the main event loop.
-        if (/\\bENOENT\\b|no such file or directory/i.test(workerMessage)) {
-          throw workerError;
-        }
-        // Keep Browse usable for genuine worker startup/runtime failures.
-        // The native enumerator still supplies metadata without per-file stat().
-        console.warn('[FileSystem.readImages] Worker unavailable; using native enumeration fallback:', workerError);
+        if (/\\bENOENT\\b|no such file or directory/i.test(workerMessage)) throw workerError;
+        console.warn('[FileSystem.readImages] Persistent worker unavailable; using native enumeration fallback:', workerError);
         enumeration = await enumerateImagesWithoutWorker(path, recursive, includeUnsupported);
       }
       const enumerationDurationMs = performance.now() - enumerationStartedAt;
