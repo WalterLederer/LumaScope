@@ -118,14 +118,19 @@ export class TreeComponent<T> implements AfterViewInit, OnDestroy {
     const points = Array.from(surface.querySelectorAll<HTMLElement>('.tree-branch.selected-path'))
       .map(branch => {
         const row = branch.querySelector<HTMLElement>(':scope > ui-tree-node');
-        const anchor = branch.querySelector<HTMLElement>(':scope > .selected-path-anchor');
-        if (!row || !anchor) return null;
+        if (!row) return null;
+        const arrow = row.querySelector<HTMLElement>('.expand-indicator, .expand-placeholder');
+        const folder = row.querySelector<HTMLElement>('.prefix');
+        if (!arrow || !folder) return null;
         const rowRect = row.getBoundingClientRect();
-        const anchorRect = anchor.getBoundingClientRect();
-        // Keep the complete guide one row lower and inset it a little further
-        // from the folder glyphs. Row height is the tree's actual line height.
+        const arrowRect = arrow.getBoundingClientRect();
+        const folderRect = folder.getBoundingClientRect();
+        // Match the line-to-arrow gap to the actual arrow-to-folder gap.
+        // Measuring the rendered elements keeps the guide aligned even when
+        // row indentation, font size, or spacing changes.
+        const arrowToFolderGap = Math.max(0, folderRect.left - arrowRect.right);
         return {
-          x: anchorRect.left - surfaceRect.left + rowRect.height / 2,
+          x: arrowRect.left - surfaceRect.left - arrowToFolderGap,
           y: rowRect.top + rowRect.height * 1.5 - surfaceRect.top
         };
       })
