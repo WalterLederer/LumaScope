@@ -47,17 +47,19 @@ export class TreeComponent<T> {
       // Explicit selection state from rebuilt data takes precedence over stale UI state.
       isSelected: incoming.isSelected ?? current.isSelected,
       children,
-      hasChildren: incoming.hasChildren ?? current.hasChildren
+      hasChildren: incoming.hasChildren ?? current.hasChildren,
+      hasChildrenChecked: incoming.hasChildrenChecked ?? current.hasChildrenChecked
     };
   };
 
   /** Update only a node's expandability without replacing its loaded children. */
-  readonly updateNodeHasChildren = (id: T, hasChildren: boolean): void => {
+  readonly updateNodeHasChildren = (id: T, hasChildren: boolean, checked = true): void => {
     const root = structuredClone(this.treeRoot());
     if (root === null) return;
     const target = this.findTreeNode([root], id);
     if (target === null) return;
     target.hasChildren = hasChildren;
+    target.hasChildrenChecked = checked;
     this.treeRoot.set(root);
   };
 
@@ -74,6 +76,7 @@ export class TreeComponent<T> {
     target.isSelected = node.isSelected;
     target.children = node.children;
     target.hasChildren = node.hasChildren;
+    target.hasChildrenChecked = node.hasChildrenChecked;
     this.treeRoot.set(root);
   };
 
