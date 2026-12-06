@@ -13,6 +13,7 @@
 #include <cstring>
 #include <cstdint>
 #include <cwchar>
+#include <cwctype>
 #include <thread>
 #include <iostream>
 #include <new>
@@ -473,6 +474,20 @@ void EditMenuFilter(const std::vector<MenuEntry>& entries, std::set<std::wstring
 LRESULT CALLBACK HostWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM lParam) {
     if (message == WM_MEASUREITEM) {
         auto* measure = reinterpret_cast<MEASUREITEMSTRUCT*>(lParam);
+        if (measure && measure->CtlType == ODT_MENU && measure->itemData
+            && measure->itemID != kEditContextMenuCommand) {
+            auto* colored = reinterpret_cast<ColoredMenuItem*>(measure->itemData);
+            HDC dc = GetDC(window);
+            HFONT font = static_cast<HFONT>(GetStockObject(DEFAULT_GUI_FONT));
+            HGDIOBJ previousFont = dc ? SelectObject(dc, font) : nullptr;
+            SIZE size{};
+            if (dc) GetTextExtentPoint32W(dc, colored->label.c_str(), static_cast<int>(colored->label.size()), &size);
+            if (dc && previousFont) SelectObject(dc, previousFont);
+            if (dc) ReleaseDC(window, dc);
+            measure->itemWidth = static_cast<UINT>(size.cx + 52);
+            measure->itemHeight = static_cast<UINT>(std::max<LONG>(size.cy + 8, 24));
+            return TRUE;
+        }
         if (measure && measure->CtlType == ODT_MENU && measure->itemID == kEditContextMenuCommand) {
             HDC dc = GetDC(window);
             HFONT font = static_cast<HFONT>(GetStockObject(DEFAULT_GUI_FONT));
