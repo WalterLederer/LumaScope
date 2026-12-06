@@ -188,6 +188,11 @@ export class TreeComponent<T> implements AfterViewInit, OnDestroy {
     };
   };
 
+  /** Publish a prepared tree snapshot with one signal update. */
+  readonly updateTreeSnapshot = (root: TreeNode<T>): void => {
+    this.treeRoot.set(root);
+  };
+
   /** Return the currently rendered tree state without changing expansion or selection. */
   readonly getTreeSnapshot = (): TreeNode<T> | null => {
     const root = this.treeRoot();
