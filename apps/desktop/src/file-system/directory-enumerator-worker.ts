@@ -15,6 +15,7 @@ type FastDirectoryEntry = {
 type FastReaddir = (directory: string, recursive: boolean) => Promise<Iterable<FastDirectoryEntry>>;
 type DirectoryProbeStatus = 'normal' | 'cacheOnly' | 'empty';
 type DirectoryProbeRequest = { mode: 'directoryProbe'; paths: string[] };
+type DirectoryWorkerRequest = (WorkerRequest | DirectoryProbeRequest) & { requestId: number };
 type WorkerRequest = {
   path: string;
   recursive: boolean;
@@ -189,7 +190,12 @@ const probeDirectories = async (paths: string[]): Promise<Array<DirectoryProbeSt
   }));
 };
 
+let fastReaddirLoaded = false;
+let cachedFastReaddir: FastReaddir | null = null;
+
 const loadFastReaddir = (): FastReaddir | null => {
+  if (fastReaddirLoaded) return cachedFastReaddir;
+  fastReaddirLoaded = true;
   if (process.platform !== 'win32') return null;
   try {
     // Resolve createRequire dynamically, matching Exif's native-module loader.
@@ -200,20 +206,21 @@ const loadFastReaddir = (): FastReaddir | null => {
     const nativeModule = requireFromDesktop('node-windows-readdir-fast') as {
       readdirFast?: FastReaddir;
     };
-    return typeof nativeModule.readdirFast === 'function' ? nativeModule.readdirFast : null;
+    cachedFastReaddir = typeof nativeModule.readdirFast === 'function' ? nativeModule.readdirFast : null;
+    return cachedFastReaddir;
   } catch (error) {
     console.warn('[FileSystem.readImages] Native directory enumerator unavailable in worker; using Node fallback:', error);
     return null;
   }
 };
 
-port.once('message', async (request: WorkerRequest | DirectoryProbeRequest) => {
+const handleRequest = async (request: DirectoryWorkerRequest): Promise<void> => {
   if (!('path' in request)) {
     try {
       const data = await probeDirectories(request.paths);
-      port!.postMessage({ success: true, data });
+      port!.postMessage({ requestId: request.requestId, success: true, data });
     } catch (error) {
-      port!.postMessage({ success: false, error: error instanceof Error ? error.message : String(error) });
+      port!.postMessage({ requestId: request.requestId, success: false, error: error instanceof Error ? error.message : String(error) });
     }
     return;
   }
@@ -331,11 +338,17 @@ port.once('message', async (request: WorkerRequest | DirectoryProbeRequest) => {
       fileEntries: files.length, enumerationMs, metadataMs,
       durationMs: performance.now() - startedAt
     };
-    port!.postMessage({ success: true, result });
+    port!.postMessage({ requestId: request.requestId, success: true, result });
   } catch (error) {
     port!.postMessage({
+      requestId: request.requestId,
       success: false,
       error: error instanceof Error ? error.message : String(error)
     });
   }
+};
+
+// Keep the worker alive and reuse its native bindings for subsequent requests.
+port.on('message', (request: DirectoryWorkerRequest) => {
+  void handleRequest(request);
 });
