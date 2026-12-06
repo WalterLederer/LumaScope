@@ -216,19 +216,21 @@ export class TreeComponent<T> implements AfterViewInit, OnDestroy {
           const rowRect = row.getBoundingClientRect();
           if (rowRect.height === 0 || disclosureRect.width === 0) return null;
 
-          // The normal guide is anchored to the open/close indicator (or its
-          // placeholder) in THIS row. The Last used guide shares that anchor
-          // and sits exactly 4px further left. A level change therefore follows
-          // the disclosure position of the same row, never the preceding row.
+          // Both guides use the disclosure indicator (or its placeholder)
+          // as their horizontal anchor. The Last used guide is 28px left of
+          // that anchor: 24px from the previous adjustment plus 4px requested.
+          // Use the disclosure's own vertical centre so each bend is tied to
+          // the actual row containing that indicator.
           return {
-            x: disclosureRect.left - surfaceRect.left - 4 + (lastUsed ? -24 : 0),
-            y: rowRect.top + rowRect.height * 0.5 - surfaceRect.top
+            x: disclosureRect.left - surfaceRect.left - 4 + (lastUsed ? -28 : 0),
+            y: disclosureRect.top + disclosureRect.height * 0.5 - surfaceRect.top
           };
         })
-        // querySelectorAll returns the nested tree branches in DOM preorder:
-        // ancestor row first, followed by its visible descendants. Keep that
-        // order; sorting by depth/y can move a bend onto the preceding row.
-        .filter((point): point is { x: number; y: number } => point !== null);
+        // Order points by their rendered screen position, not tree depth or
+        // model traversal order. This guarantees each horizontal step lands
+        // on the next visible row in the path.
+        .filter((point): point is { x: number; y: number } => point !== null)
+        .sort((a, b) => a.y - b.y);
 
       if (points.length < 2) return '';
       let path = `M ${points[0].x} ${points[0].y}`;
