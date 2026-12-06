@@ -1,5 +1,5 @@
 import { parentPort, threadId } from 'node:worker_threads';
-import { opendir, readdir, stat } from 'node:fs/promises';
+import { readdir, stat } from 'node:fs/promises';
 import { extname, join } from 'node:path';
 
 type FastDirectoryEntry = {
@@ -46,13 +46,14 @@ const port = parentPort;
 if (!port) throw new Error('Directory enumerator worker has no parent port.');
 
 const probeDirectoryContents = async (directoryPath: string): Promise<DirectoryProbeStatus> => {
-  const directory = await opendir(directoryPath);
+  // A single asynchronous readdir call is substantially cheaper than issuing
+  // one asynchronous Dir.read operation per entry. It also lets us distinguish
+  // folders containing files from folders that are truly empty.
+  const entries = await readdir(directoryPath, { withFileTypes: true });
   let hasCacheDirectory = false;
   let hasOtherEntry = false;
 
-  // Node's asynchronous directory iterator keeps slow filesystem enumeration
-  // off the Electron main event loop. Stop as soon as a real child folder is found.
-  for await (const entry of directory) {
+  for (const entry of entries) {
     if (entry.isDirectory()) {
       const normalizedName = entry.name.toLocaleLowerCase();
       if (normalizedName === '.cache' || normalizedName === '.thumbnails') {
@@ -61,7 +62,6 @@ const probeDirectoryContents = async (directoryPath: string): Promise<DirectoryP
         return 'normal';
       }
     } else {
-      // Any file or other filesystem entry means this is not truly empty.
       hasOtherEntry = true;
     }
   }
@@ -72,11 +72,20 @@ const probeDirectoryContents = async (directoryPath: string): Promise<DirectoryP
 
 const probeDirectories = async (paths: string[]): Promise<Array<DirectoryProbeStatus | null>> =>
   Promise.all(paths.map(async path => {
+    const startedAt = performance.now();
     try {
-      return await probeDirectoryContents(path);
+      const status = await probeDirectoryContents(path);
+      console.info('[FileSystem.directoryProbe] DONE', JSON.stringify({
+        path,
+        status,
+        durationMs: Number((performance.now() - startedAt).toFixed(1))
+      }));
+      return status;
     } catch (error) {
       console.warn('[FileSystem.hasDirectoriesEntries] Directory probe failed:', {
-        path, error: error instanceof Error ? error.message : String(error)
+        path,
+        durationMs: Number((performance.now() - startedAt).toFixed(1)),
+        error: error instanceof Error ? error.message : String(error)
       });
       return null;
     }
