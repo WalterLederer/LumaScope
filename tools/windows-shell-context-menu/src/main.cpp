@@ -279,15 +279,15 @@ std::set<std::wstring> DecodeMenuKeys(const std::wstring& encoded) {
 void EmitMenuFilter(const std::vector<MenuEntry>& entries, const std::set<std::wstring>& selected, bool folderMenu) {
     const std::wstring type = folderMenu ? L"folders" : L"files";
     for (const auto& entry : entries) {
-        const std::wstring record = L"FILTER\\t" + type + L"\\t1\\t" + EncodeMenuKey(entry.key)
-            + L"\\t" + EncodeMenuKey(entry.label) + L"\\t" + EncodeMenuKey(entry.application)
-            + L"\\t" + (selected.find(entry.key) != selected.end() ? L"1" : L"0") + L"\\n";
+        const std::wstring record = L"FILTER\t" + type + L"\t1\t" + EncodeMenuKey(entry.key)
+            + L"\t" + EncodeMenuKey(entry.label) + L"\t" + EncodeMenuKey(entry.application)
+            + L"\t" + (selected.find(entry.key) != selected.end() ? L"1" : L"0") + L"\n";
         std::string bytes;
         bytes.reserve(record.size());
         for (wchar_t ch : record) bytes.push_back(static_cast<char>(ch));
         WritePipeLine(STD_OUTPUT_HANDLE, bytes.c_str());
     }
-    const char* done = folderMenu ? "FILTER_DONE\\tfolders\\n" : "FILTER_DONE\\tfiles\\n";
+    const char* done = folderMenu ? "FILTER_DONE\tfolders\n" : "FILTER_DONE\tfiles\n";
     WritePipeLine(STD_OUTPUT_HANDLE, done);
 }
 
@@ -397,10 +397,10 @@ LRESULT CALLBACK HostWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
             std::wstring request = std::move(*command);
             delete command;
             // Request format: x<TAB>y<TAB>pathHex<TAB>filterConfigured<TAB>selectedKeysHex.
-            const size_t first = request.find(L'\\t');
-            const size_t second = first == std::wstring::npos ? first : request.find(L'\\t', first + 1);
-            const size_t third = second == std::wstring::npos ? second : request.find(L'\\t', second + 1);
-            const size_t fourth = third == std::wstring::npos ? third : request.find(L'\\t', third + 1);
+            const size_t first = request.find(L'\t');
+            const size_t second = first == std::wstring::npos ? first : request.find(L'\t', first + 1);
+            const size_t third = second == std::wstring::npos ? second : request.find(L'\t', second + 1);
+            const size_t fourth = third == std::wstring::npos ? third : request.find(L'\t', third + 1);
             if (first != std::wstring::npos && second != std::wstring::npos
                 && third != std::wstring::npos && fourth != std::wstring::npos) {
                 const int x = _wtoi(request.substr(0, first).c_str());
@@ -504,7 +504,7 @@ LRESULT CALLBACK HostWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
                                     editItem.wID = kEditContextMenuCommand;
                                     editItem.dwItemData = reinterpret_cast<ULONG_PTR>(L"Edit context menu...");
                                     InsertMenuItemW(menu, GetMenuItemCount(menu), TRUE, &editItem);
-                                    WritePipeLine(STD_OUTPUT_HANDLE, "INTERACTIVE\\n");
+                                    WritePipeLine(STD_OUTPUT_HANDLE, "INTERACTIVE\n");
                                     const UINT selected = TrackPopupMenuEx(menu,
                                         TPM_RETURNCMD | TPM_RIGHTBUTTON | TPM_LEFTALIGN | TPM_TOPALIGN,
                                         x, y, window, nullptr);
