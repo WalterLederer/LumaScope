@@ -45,56 +45,6 @@ void DispatchPendingMessages() {
     }
 }
 
-void PumpPropertyDialogMessages(HWND previousForeground) {
-    // Shell property handlers may create their property sheet in a separate
-    // shell window hierarchy. Its root owner is therefore not necessarily the
-    // Electron HWND passed to InvokeCommand. Identify the newly activated
-    // standard property sheet instead of requiring a particular owner HWND.
-    const ULONGLONG deadline = GetTickCount64() + 5000;
-    HWND dialog = nullptr;
-    while (GetTickCount64() < deadline) {
-        HWND foreground = GetForegroundWindow();
-        HWND root = foreground ? GetAncestor(foreground, GA_ROOT) : nullptr;
-        wchar_t className[128]{};
-        if (root && root != previousForeground && IsWindowVisible(root)
-            && GetClassNameW(root, className, static_cast<int>(std::size(className)))
-            && wcscmp(className, L"#32770") == 0) {
-            dialog = root;
-            break;
-        }
-
-        const DWORD wait = MsgWaitForMultipleObjects(0, nullptr, FALSE, 50, QS_ALLINPUT);
-        if (wait == WAIT_OBJECT_0) DispatchPendingMessages();
-    }
-
-    if (!dialog) {
-        HWND foreground = GetForegroundWindow();
-        HWND root = foreground ? GetAncestor(foreground, GA_ROOT) : nullptr;
-        wchar_t className[128]{};
-        wchar_t title[256]{};
-        if (root) {
-            GetClassNameW(root, className, static_cast<int>(std::size(className)));
-            GetWindowTextW(root, title, static_cast<int>(std::size(title)));
-        }
-        DWORD processId = 0;
-        if (root) GetWindowThreadProcessId(root, &processId);
-        fwprintf(stderr,
-            L"[LumaScope] No new property sheet detected; previousForegroundHWND=%p, foregroundHWND=%p, rootHWND=%p, class=%ls, title=%ls, processId=%lu\\n",
-            static_cast<void*>(previousForeground), static_cast<void*>(foreground),
-            static_cast<void*>(root), className, title, static_cast<unsigned long>(processId));
-        return;
-    }
-
-    wchar_t title[256]{};
-    GetWindowTextW(dialog, title, static_cast<int>(std::size(title)));
-    fwprintf(stderr, L"[LumaScope] Pumping property sheet: HWND=%p, title=%ls\\n",
-        static_cast<void*>(dialog), title);
-    while (IsWindow(dialog)) {
-        const DWORD wait = MsgWaitForMultipleObjects(0, nullptr, FALSE, 100, QS_ALLINPUT);
-        if (wait == WAIT_OBJECT_0) DispatchPendingMessages();
-    }
-}
-
 bool ParseInteger(const wchar_t* value, int& result) {
     if (!value || !*value) return false;
     wchar_t* end = nullptr;
@@ -107,6 +57,12 @@ bool ParseInteger(const wchar_t* value, int& result) {
 int Run(const std::wstring& filePath, int x, int y, HWND invocationOwner) {
     const HRESULT initialized = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
     if (FAILED(initialized)) return 10;
+
+    HWND shellOwner = invocationOwner;
+    if (IsWindow(invocationOwner)) {
+        HWND rootOwner = GetAncestor(invocationOwner, GA_ROOTOWNER);
+        if (rootOwner) shellOwner = rootOwner;
+    }
 
     const wchar_t* className = L"LumaScopeShellContextMenuOwner";
     WNDCLASSW windowClass{};
@@ -144,7 +100,7 @@ int Run(const std::wstring& filePath, int x, int y, HWND invocationOwner) {
     }
 
     IContextMenu* contextMenu = nullptr;
-    result = parentFolder->GetUIObjectOf(invocationOwner, 1, &childItem, IID_IContextMenu, nullptr,
+    result = parentFolder->GetUIObjectOf(shellOwner, 1, &childItem, IID_IContextMenu, nullptr,
         reinterpret_cast<void**>(&contextMenu));
     parentFolder->Release();
     CoTaskMemFree(absoluteItem);
@@ -181,7 +137,7 @@ int Run(const std::wstring& filePath, int x, int y, HWND invocationOwner) {
             TPM_RETURNCMD | TPM_RIGHTBUTTON | TPM_LEFTALIGN | TPM_TOPALIGN,
             x, y, owner, nullptr);
         if (selected >= firstCommand && selected <= lastCommand) {
-            fwprintf(stderr, L"[LumaScope] Selected shell command: id=%u, offset=%u, menuOwnerHWND=%p, invocationOwnerHWND=%p\n", selected, selected - firstCommand, static_cast<void*>(owner), static_cast<void*>(invocationOwner));
+            fwprintf(stderr, L"[LumaScope] Selected shell command: id=%u, offset=%u, menuOwnerHWND=%p, invocationOwnerHWND=%p\n", selected, selected - firstCommand, static_cast<void*>(owner), static_cast<void*>(shellOwner));
             // Match the invocation pattern used by Explorer++: pass the
             // selected command offset in both ANSI and Unicode verb fields.
             // Some shell handlers inspect lpVerb even when CMIC_MASK_UNICODE
@@ -195,11 +151,13 @@ int Run(const std::wstring& filePath, int x, int y, HWND invocationOwner) {
                 L"[LumaScope] Selected shell verb: %ls (GetCommandString HRESULT=0x%08lX)\\n",
                 SUCCEEDED(verbResult) ? canonicalVerb : L"<unavailable>",
                 static_cast<unsigned long>(verbResult));
-            const HWND previousForeground = GetForegroundWindow();
             CMINVOKECOMMANDINFOEX invoke{};
             invoke.cbSize = sizeof(invoke);
-            invoke.fMask = CMIC_MASK_UNICODE;
-            invoke.hwnd = invocationOwner;
+            // Keep shell command execution synchronous. This is important for
+            // dialog-producing verbs: the COM context-menu object and its STA
+            // must remain alive until the handler has finished its UI work.
+            invoke.fMask = CMIC_MASK_UNICODE | CMIC_MASK_NOASYNC;
+            invoke.hwnd = shellOwner;
             invoke.lpVerb = MAKEINTRESOURCEA(commandOffset);
             invoke.lpVerbW = MAKEINTRESOURCEW(commandOffset);
             invoke.nShow = SW_SHOWNORMAL;
@@ -215,13 +173,14 @@ int Run(const std::wstring& filePath, int x, int y, HWND invocationOwner) {
                     commandOffset);
                 CMINVOKECOMMANDINFO retry{};
                 retry.cbSize = sizeof(retry);
-                retry.hwnd = invocationOwner;
+                retry.fMask = CMIC_MASK_NOASYNC;
+                retry.hwnd = shellOwner;
                 retry.lpVerb = MAKEINTRESOURCEA(commandOffset);
                 retry.nShow = SW_SHOWNORMAL;
                 invokeResult = contextMenu->InvokeCommand(&retry);
                 fwprintf(stderr,
                     L"[LumaScope] Classic InvokeCommand: HRESULT=0x%08lX, commandOffset=%u, ownerHWND=%p\n",
-                    static_cast<unsigned long>(invokeResult), commandOffset, static_cast<void*>(owner));
+                    static_cast<unsigned long>(invokeResult), commandOffset, static_cast<void*>(shellOwner));
             }
             if (FAILED(invokeResult)) {
                 fwprintf(stderr, L"[LumaScope] IContextMenu::InvokeCommand retry failed: HRESULT=0x%08lX\n",
@@ -235,12 +194,6 @@ int Run(const std::wstring& filePath, int x, int y, HWND invocationOwner) {
                 return 17;
             }
 
-            // Properties handlers may return S_OK before their dialog is
-            // created. Wait for and service that window only for the canonical
-            // Properties verb; other shell commands retain their normal return.
-            if (SUCCEEDED(verbResult) && _wcsicmp(canonicalVerb, L"properties") == 0) {
-                PumpPropertyDialogMessages(previousForeground);
-            }
             PostMessageW(owner, WM_NULL, 0, 0);
         } else {
             PostMessageW(owner, WM_NULL, 0, 0);
