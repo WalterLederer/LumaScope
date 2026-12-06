@@ -497,7 +497,7 @@
       </details>
     </section>
   <section class="debug-settings">
-    <details class="app-disclosure" (toggle)="debugSectionOpen.set($any($event.target).open)">
+    <details class="app-disclosure" (toggle)="onDebugSectionToggle($any($event.target).open)">
       <summary>Debug</summary>
       @if (debugSectionOpen()) {
       <div class="debug-settings-content">
