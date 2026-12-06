@@ -18,6 +18,7 @@
 #include <map>
 #include <vector>
 #include <algorithm>
+#include <iterator>
 
 namespace {
 constexpr UINT kShowCommand = WM_APP + 10;
@@ -184,7 +185,7 @@ void SaveMenuFilter(const std::set<std::wstring>& selected) {
     fclose(file);
 }
 
-void EditMenuFilter(const std::vector<MenuEntry>& entries, std::set<std::wstring>& selected) {
+void EditMenuFilter(const std::vector<MenuEntry>& entries, std::set<std::wstring>& selected, int x, int y) {
     if (entries.empty()) return;
     if (selected.empty()) for (const auto& entry : entries) selected.insert(entry.key);
     for (;;) {
@@ -202,8 +203,7 @@ void EditMenuFilter(const std::vector<MenuEntry>& entries, std::set<std::wstring
         AppendMenuW(editor, MF_STRING, 0x8FFF, L"Done");
         const UINT choice = TrackPopupMenuEx(editor,
             TPM_RETURNCMD | TPM_RIGHTBUTTON | TPM_LEFTALIGN | TPM_TOPALIGN,
-            GetSystemMetrics(SM_CXSCREEN) / 2, GetSystemMetrics(SM_CYSCREEN) / 2,
-            g_hostWindow, nullptr);
+            x, y, g_hostWindow, nullptr);
         DestroyMenu(editor);
         if (choice == 0x8FFF || choice == 0) break;
         if (choice >= firstItem && choice < firstItem + count) {
@@ -344,7 +344,7 @@ LRESULT CALLBACK HostWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
                                         x, y, window, nullptr);
                                     fwprintf(stderr, L"[LumaScopeShellHost] TrackPopupMenuEx returned command=%u.\n", selected);
                                     if (selected == kEditContextMenuCommand) {
-                                        EditMenuFilter(menuEntries, selectedFilter);
+                                        EditMenuFilter(menuEntries, selectedFilter, x, y);
                                         Log("[LumaScopeShellHost] Global context-menu selection saved.\n");
                                     } else if (selected >= firstCommand && selected <= lastCommand) {
                                         Log("[LumaScopeShellHost] User selected a shell command; invoking it.\n");
