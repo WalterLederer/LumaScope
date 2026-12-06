@@ -409,7 +409,7 @@ export class FileSystem {
 
     try {
       const entries = (await readdir(path, { withFileTypes: true }))
-        .filter(file => file.isDirectory() && ![ '.cache', '.thumbnails' ].includes(file.name.toLowerCase()));
+        .filter(file => file.isDirectory());
 
       // This endpoint feeds the folder tree and only needs directory names
       // and paths. Dirent already identifies directories, so avoid an extra
@@ -462,7 +462,7 @@ export class FileSystem {
   };
 
   @IpcHandler({ name: 'FileSystem.hasDirectoriesEntries' })
-  readonly hasDirectoriesEntries = async (_: IpcMainInvokeEvent, paths: string[]): Promise<ApiResponse<Array<boolean | null>>> => {
+  readonly hasDirectoriesEntries = async (_: IpcMainInvokeEvent, paths: string[]): Promise<ApiResponse<Array<'normal' | 'cacheOnly' | 'empty' | null>>> => {
     if (!Array.isArray(paths) || paths.some(path => typeof path !== 'string' || !path)) {
       return { success: false, errorMessage: 'A list of valid directory paths is required.' };
     }
@@ -473,16 +473,16 @@ export class FileSystem {
     try {
       if (!existsSync(workerPath)) throw new Error('Directory probe worker file is missing: ' + workerPath);
       const worker = new Worker(workerPath);
-      const data = await new Promise<Array<boolean | null>>((resolve, reject) => {
+      const data = await new Promise<Array<'normal' | 'cacheOnly' | 'empty' | null>>((resolve, reject) => {
         let settled = false;
-        const finish = (error?: Error, result?: Array<boolean | null>): void => {
+        const finish = (error?: Error, result?: Array<'normal' | 'cacheOnly' | 'empty' | null>): void => {
           if (settled) return;
           settled = true;
           void worker.terminate();
           if (error) reject(error);
           else resolve(result ?? []);
         };
-        worker.once('message', (message: { success: boolean; data?: Array<boolean | null>; error?: string }) => {
+        worker.once('message', (message: { success: boolean; data?: Array<'normal' | 'cacheOnly' | 'empty' | null>; error?: string }) => {
           if (!message.success || !Array.isArray(message.data) || message.data.length !== paths.length) {
             finish(new Error(message.error || 'Directory probe worker returned an invalid result.'));
             return;
@@ -497,8 +497,10 @@ export class FileSystem {
       });
       console.info('[FileSystem.hasDirectoriesEntries] DONE', JSON.stringify({
         count: paths.length,
-        expandable: data.filter(value => value === true).length,
-        empty: data.filter(value => value === false).length,
+        expandable: data.filter(value => value === 'normal' || value === 'cacheOnly').length,
+        normal: data.filter(value => value === 'normal').length,
+        cacheOnly: data.filter(value => value === 'cacheOnly').length,
+        empty: data.filter(value => value === 'empty').length,
         unchecked: data.filter(value => value === null).length,
         durationMs: Number((performance.now() - startedAt).toFixed(1))
       }));
