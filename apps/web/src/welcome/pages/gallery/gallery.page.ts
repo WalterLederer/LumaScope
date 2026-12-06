@@ -376,7 +376,7 @@ export class GalleryPage {
 
     // Always retain the actual current-folder path. The optional Last used
     // guide is restored alongside it and published together in one tree update.
-    await this.restoreSelectedTreePath(
+    const childrenToCheck = await this.restoreSelectedTreePath(
       restoreRoot,
       selectedLocation,
       restoreId,
@@ -384,13 +384,17 @@ export class GalleryPage {
       !showLastUsed
     );
     if (showLastUsed && validLastUsedPath) {
-      await this.restoreSelectedTreePath(
+      const lastUsedChildren = await this.restoreSelectedTreePath(
         restoreRoot,
         validLastUsedPath,
         restoreId,
         'lastUsed',
         true
       );
+      childrenToCheck.push(...lastUsedChildren);
+    }
+    if (restoreId === this.selectedTreeRestoreId) {
+      this.checkChildDirectoriesInBackground(childrenToCheck);
     }
   };
 
@@ -400,7 +404,7 @@ export class GalleryPage {
     restoreId: number,
     pathKind: 'selected' | 'lastUsed' = 'selected',
     publishTree = true
-  ): Promise<void> => {
+  ): Promise<TreeNode<string>[]> => {
     // Prepare the complete restored state locally. Publish it only once after
     // all required directory levels for both paths have been resolved.
     const normalizePath = (value: string): string =>
@@ -411,7 +415,7 @@ export class GalleryPage {
       }
     };
 
-    if (restoreId !== this.selectedTreeRestoreId) return;
+    if (restoreId !== this.selectedTreeRestoreId) return [];
     const normalizedSelection = normalizePath(selectedPath);
     const clearPreviousMarkers = (nodes: TreeNode<string>[]): void => {
       for (const node of nodes) {
@@ -437,7 +441,7 @@ export class GalleryPage {
     const selectedRoot = matchingRoots[0];
     if (!selectedRoot) {
       publish();
-      return;
+      return [];
     }
 
     const selectedRootIsTarget = normalizePath(selectedRoot.id) === normalizedSelection;
@@ -449,7 +453,7 @@ export class GalleryPage {
     }
     if (selectedRootIsTarget) {
       publish();
-      return;
+      return [];
     }
 
     const normalizedRootPath = normalizePath(selectedRoot.id);
@@ -479,7 +483,7 @@ export class GalleryPage {
         directories: response.success ? response.data.map(directory => directory.path) : null
       };
     }));
-    if (restoreId !== this.selectedTreeRestoreId) return;
+    if (restoreId !== this.selectedTreeRestoreId) return [];
 
     let parent = selectedRoot;
     for (let index = 0; index < segments.length; index++) {
@@ -507,7 +511,7 @@ export class GalleryPage {
           selectedRoot.id,
           children.filter(child => child.lastUsedShortcut !== true)
         );
-        if (restoreId !== this.selectedTreeRestoreId) return;
+        if (restoreId !== this.selectedTreeRestoreId) return [];
         parent.children = children;
       }
 
@@ -525,9 +529,9 @@ export class GalleryPage {
       parent = nextNode;
     }
 
-    if (restoreId !== this.selectedTreeRestoreId) return;
+    if (restoreId !== this.selectedTreeRestoreId) return [];
     publish();
-    if (publishTree) this.checkChildDirectoriesInBackground(childrenToCheck);
+    return childrenToCheck;
   };
 
   /* Event handlers */
