@@ -412,23 +412,39 @@ void RestoreCustomSeparatorEntries(std::vector<MenuEntry>& entries,
 
 void ApplyCustomSeparators(HMENU menu, const std::vector<std::wstring>& orderedKeys,
     const std::set<std::wstring>& selected) {
-    size_t nativeBefore = 0;
+    size_t visibleCommandsBefore = 0;
     for (const auto& key : orderedKeys) {
-        if (key.rfind(L"__LUMASCOPE_SEPARATOR__", 0) == 0) {
-            if (selected.find(key) == selected.end()) continue;
-            int position = 0;
-            size_t seenNative = 0;
-            while (position < GetMenuItemCount(menu) && seenNative < nativeBefore) {
-                MENUITEMINFOW info{};
-                info.cbSize = sizeof(info);
-                info.fMask = MIIM_FTYPE;
-                if (GetMenuItemInfoW(menu, static_cast<UINT>(position), TRUE, &info)) ++seenNative;
-                ++position;
-            }
-            InsertMenuW(menu, static_cast<UINT>(position), MF_BYPOSITION | MF_SEPARATOR, 0, nullptr);
-        } else {
-            ++nativeBefore;
+        const bool customSeparator = key.rfind(L"__LUMASCOPE_SEPARATOR__", 0) == 0;
+        if (!customSeparator) {
+            if (selected.find(key) != selected.end()) ++visibleCommandsBefore;
+            continue;
         }
+        if (selected.find(key) == selected.end()) continue;
+
+        int position = 0;
+        size_t seenCommands = 0;
+        const int count = GetMenuItemCount(menu);
+        while (position < count && seenCommands < visibleCommandsBefore) {
+            MENUITEMINFOW info{};
+            info.cbSize = sizeof(info);
+            info.fMask = MIIM_FTYPE;
+            if (GetMenuItemInfoW(menu, static_cast<UINT>(position), TRUE, &info)
+                && !(info.fType & MFT_SEPARATOR)) {
+                ++seenCommands;
+            }
+            ++position;
+        }
+        // Keep separators already located at this boundary before the newly
+        // inserted one. The following normalization pass collapses duplicates.
+        while (position < GetMenuItemCount(menu)) {
+            MENUITEMINFOW info{};
+            info.cbSize = sizeof(info);
+            info.fMask = MIIM_FTYPE;
+            if (!GetMenuItemInfoW(menu, static_cast<UINT>(position), TRUE, &info)
+                || !(info.fType & MFT_SEPARATOR)) break;
+            ++position;
+        }
+        InsertMenuW(menu, static_cast<UINT>(position), MF_BYPOSITION | MF_SEPARATOR, 0, nullptr);
     }
 }
 
