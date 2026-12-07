@@ -2935,3 +2935,9 @@ app-map-window .location-reverse-geocoding .fix-location-position-table tr.fix-l
 }
 .map-window .routing-points-height-resizer:hover span { border-color: var(--theme-button-color, #8ab4f8); opacity: 1; }
 .map-window .routing-point-action-menu { min-width: 190px; width: 190px; }
+
+/* The actions cell is visually first when moved left, so restore its trailing divider. */
+.map-window .routing-points-column-header.actions-left > .routing-header-actions,
+.map-window .routing-point-row.actions-left > .routing-point-actions {
+  border-right: 1px solid var(--lumascope-table-line-color, var(--color-content-default-low, #454545)) !important;
+}
