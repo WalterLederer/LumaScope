@@ -358,7 +358,7 @@ export class ImageGridComponent {
   readonly unfilteredFileCount = this.galleryState.unfilteredFileCount;
   readonly includeUnsupportedFiles = toSignal(this.galleryState.includeUnsupportedFiles(), { initialValue: false });
   readonly includeFolders = toSignal(this.galleryState.includeFolders(), { initialValue: false });
-  readonly browseFolders = signal<Array<{ path: string; name: string; status: 'unverified' | 'normal' | 'cacheOnly' | 'empty' | 'noContent' }>>([]);
+  readonly browseFolders = signal<Array<{ path: string; name: string; modifiedAt: number; status: 'unverified' | 'normal' | 'cacheOnly' | 'empty' | 'noContent'; iconFilter: string }>>([]);
   private browseFolderRequest = 0;
   readonly folderIconFilter = (status: 'unverified' | 'normal' | 'cacheOnly' | 'empty' | 'noContent'): string => {
     const color = this.folderStatusColors()[status] ?? this.folderStatusColors().unverified;
@@ -783,7 +783,9 @@ export class ImageGridComponent {
           const sortedFolders = entries.map(entry => ({
             path: entry.path,
             name: entry.name || entry.path.split(/[\\\\/]/).filter(Boolean).pop() || entry.path,
-            status: 'unverified' as const
+            modifiedAt: entry.modifiedAt,
+            status: 'unverified' as const,
+            iconFilter: this.folderIconFilter('unverified')
           })).sort((left, right) => left.name.localeCompare(right.name, undefined, { sensitivity: 'base' }));
 
           // Show the folders as soon as directory enumeration finishes. Folder
@@ -796,7 +798,8 @@ export class ImageGridComponent {
           if (!statuses.success) return;
           this.browseFolders.set(sortedFolders.map((folder, index) => ({
             ...folder,
-            status: validStatuses.find(value => value === statuses.data[index]) ?? 'unverified'
+            status: validStatuses.find(value => value === statuses.data[index]) ?? 'unverified',
+            iconFilter: this.folderIconFilter(validStatuses.find(value => value === statuses.data[index]) ?? 'unverified')
           })));
         } catch (error) {
           if (request === this.browseFolderRequest) {
