@@ -132,7 +132,7 @@ export class ImagesComponent {
     formatOsDateTime(value);
 
   readonly openFolderWindowsContextMenu = async (event: MouseEvent, path: string): Promise<void> => {
-    if (!event.ctrlKey || !event.shiftKey || !path?.trim()) return;
+    if (!path?.trim()) return;
     event.preventDefault();
     event.stopPropagation();
     try {
