@@ -212,7 +212,7 @@ std::wstring GetRegisteredVerbApplication(const std::wstring& verb, const std::w
             const size_t endQuote = command.find(L'"', 1);
             if (endQuote != std::wstring::npos) executable = command.substr(1, endQuote - 1);
         } else {
-            const size_t endCommand = command.find_first_of(L" \\t");
+            const size_t endCommand = command.find_first_of(L" \t");
             executable = command.substr(0, endCommand);
         }
         const std::wstring application = FileNameWithoutExtension(executable);
@@ -230,7 +230,7 @@ std::wstring GetMenuCommandApplication(IContextMenu* menu, UINT commandId,
     // across all applicable file/folder registrations.
     const std::wstring handler = GetRegisteredHandlerApplication(label, itemPath);
     if (!handler.empty()) {
-        fwprintf(stderr, L"[LumaScopeShellHost] App attribution: label='%ls' application='%ls' source=registered-handler.\\n",
+        fwprintf(stderr, L"[LumaScopeShellHost] App attribution: label='%ls' application='%ls' source=registered-handler.\n",
             label.c_str(), handler.c_str());
         return handler;
     }
@@ -243,7 +243,7 @@ std::wstring GetMenuCommandApplication(IContextMenu* menu, UINT commandId,
     if (SUCCEEDED(verbResult) && verb[0]) {
         const std::wstring registered = GetRegisteredVerbApplication(verb, itemPath);
         if (!registered.empty()) {
-            fwprintf(stderr, L"[LumaScopeShellHost] App attribution: label='%ls' verb='%ls' application='%ls' source=registered-verb.\\n",
+            fwprintf(stderr, L"[LumaScopeShellHost] App attribution: label='%ls' verb='%ls' application='%ls' source=registered-verb.\n",
                 label.c_str(), verb, registered.c_str());
             return registered;
         }
