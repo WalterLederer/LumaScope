@@ -191,6 +191,12 @@ export class ThumbnailComponent implements OnDestroy {
   }
 
   readonly openWindowsContextMenu = async (event: MouseEvent): Promise<void> => {
+    if (event.ctrlKey) {
+      event.preventDefault();
+      event.stopPropagation();
+      this.openRowActionsMenu();
+      return;
+    }
     if (!this.isWindows()) return;
     event.preventDefault();
     event.stopPropagation();
