@@ -1916,3 +1916,36 @@
 ) :not(button, input, select, ui-icon, .lumascope-table-row-number) {
   font-size: inherit !important;
 }
+
+/* Folder rows participate in the same explicit selection model and visual
+   treatment as file rows, while retaining their separate folder identity. */
+.detail-native-table > tbody.images.details-list > tr.detail-folder-row.selected-folder-row > td {
+  background-color: color-mix(in srgb, var(--detail-selected-row-color, #d18b24) 24%, var(--detail-odd-row-color, #ffffff)) !important;
+  box-shadow:
+    inset 0 4px 0 #171717,
+    inset 0 6px 0 #ffdf00,
+    inset 0 -4px 0 #171717,
+    inset 0 -6px 0 #ffdf00 !important;
+}
+.detail-native-table > tbody.images.details-list > tr.detail-folder-row.selected-folder-row > td:first-child {
+  box-shadow:
+    inset 4px 0 0 #171717,
+    inset 6px 0 0 #ffdf00,
+    inset 0 4px 0 #171717,
+    inset 0 6px 0 #ffdf00,
+    inset 0 -4px 0 #171717,
+    inset 0 -6px 0 #ffdf00 !important;
+}
+.detail-native-table > tbody.images.details-list > tr.detail-folder-row.selected-folder-row > td:last-child {
+  box-shadow:
+    inset -4px 0 0 #171717,
+    inset -6px 0 0 #ffdf00,
+    inset 0 4px 0 #171717,
+    inset 0 6px 0 #ffdf00,
+    inset 0 -4px 0 #171717,
+    inset 0 -6px 0 #ffdf00 !important;
+}
+.detail-native-table > tbody.images.details-list > tr.detail-folder-row:focus-visible {
+  outline: 2px solid var(--color-content-default-high, #fff);
+  outline-offset: -2px;
+}
