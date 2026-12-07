@@ -719,11 +719,13 @@ LRESULT CALLBACK HostWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
                             if (menu) {
                                 constexpr UINT firstCommand = 1;
                                 constexpr UINT lastCommand = 0x7FFF;
-                                // This is an item context menu, not a background menu.
-                                // Ask modern handlers to evaluate verb state asynchronously
-                                // so slow state checks do not unnecessarily delay popup display.
-                                constexpr UINT contextMenuFlags = CMF_ITEMMENU | CMF_ASYNCVERBSTATE;
-                                Log("[LumaScopeShellHost] Calling QueryContextMenu with CMF_ITEMMENU | CMF_ASYNCVERBSTATE.\n");
+                                // Request asynchronous verb-state evaluation and let handlers
+                                // optimize menus for invocation. Handlers that do not support
+                                // canonical verb invocation can skip their expensive dynamic
+                                // QueryContextMenu work, as permitted by CMF_OPTIMIZEFORINVOKE.
+                                constexpr UINT contextMenuFlags =
+                                    CMF_ITEMMENU | CMF_ASYNCVERBSTATE | CMF_OPTIMIZEFORINVOKE;
+                                Log("[LumaScopeShellHost] Calling QueryContextMenu with CMF_ITEMMENU | CMF_ASYNCVERBSTATE | CMF_OPTIMIZEFORINVOKE.\\n");
                                 const ULONGLONG queryContextMenuStarted = GetTickCount64();
                                 hr = retained->menu->QueryContextMenu(menu, 0, firstCommand, lastCommand, contextMenuFlags);
                                 {
