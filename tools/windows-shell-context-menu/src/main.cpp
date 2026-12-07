@@ -213,8 +213,8 @@ std::wstring GetRegisteredVerbApplication(const std::wstring& verb, const std::w
 }
 
 std::wstring GetMenuCommandApplication(IContextMenu* menu, UINT commandId,
-    const std::wstring& label, const std::wstring& itemPath, const std::wstring& fallback) {
-    if (!menu || commandId < 1 || commandId > 0x7FFF) return fallback;
+    const std::wstring& label, const std::wstring& itemPath) {
+    if (!menu || commandId < 1 || commandId > 0x7FFF) return L"Windows / Unknown";
     const std::wstring handler = GetRegisteredHandlerApplication(label, itemPath);
     if (!handler.empty()) return handler;
     wchar_t verb[512]{};
@@ -280,7 +280,7 @@ void CollectMenuEntries(HMENU menu, IContextMenu* shellMenu, const std::wstring&
             const unsigned duplicate = duplicates[submenuLabel]++;
             const std::wstring key = MakeMenuKey(parent, submenuLabel, duplicate);
             const std::wstring application = GetMenuCommandApplication(
-                shellMenu, info.wID, submenuLabel, itemPath, fallbackApplication);
+                shellMenu, info.wID, submenuLabel, itemPath);
             entries.push_back({key, submenuLabel, application, depth});
             fwprintf(stderr, L"[LumaScopeShellHost] Editor candidate top-level submenu: position=%d id=%u label='%ls' app='%ls'.\n",
                 position, info.wID, submenuLabel.c_str(), application.c_str());
@@ -302,7 +302,7 @@ void CollectMenuEntries(HMENU menu, IContextMenu* shellMenu, const std::wstring&
         const unsigned duplicate = duplicates[label]++;
         const std::wstring key = MakeMenuKey(parent, label, duplicate);
         const std::wstring application = GetMenuCommandApplication(
-            shellMenu, info.wID, label, itemPath, L"");
+            shellMenu, info.wID, label, itemPath);
         entries.push_back({key, label, application, depth});
     }
 }
@@ -807,8 +807,7 @@ LRESULT CALLBACK HostWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
                                     fwprintf(stderr, L"[LumaScopeShellHost] Displaying context menu at %d,%d.\n", x, y);
                                     std::vector<MenuEntry> menuEntries;
                                     const ULONGLONG collectEntriesStarted = GetTickCount64();
-                                    const std::wstring contextApplication = GetContextMenuApplication(retained->menu);
-                                    CollectMenuEntries(menu, retained->menu, path, L"", 0, contextApplication, menuEntries);
+                                    CollectMenuEntries(menu, retained->menu, path, L"", 0, L"", menuEntries);
                                     {
                                         char timing[160]{};
                                         std::snprintf(timing, sizeof(timing),
