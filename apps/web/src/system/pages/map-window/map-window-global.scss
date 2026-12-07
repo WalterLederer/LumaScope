@@ -3115,6 +3115,10 @@ app-map-window .location-reverse-geocoding .fix-location-position-table tr.fix-l
   box-sizing: border-box !important;
   border-radius: 0 !important;
 }
+.map-window .custom-poi-list > .custom-poi-column-header.actions-left,
+.map-window .custom-poi-list > .custom-poi-row.actions-left {
+  grid-template-columns: 52px var(--custom-poi-preview-width) var(--custom-poi-name-width) var(--custom-poi-feature-width) var(--custom-poi-coordinates-width) !important;
+}
 .map-window .custom-poi-list > .custom-poi-row {
   border: 0 !important;
   border-bottom: 1px solid var(--lumascope-table-line-color, var(--color-content-default-low, #454545)) !important;
