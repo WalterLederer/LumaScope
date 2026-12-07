@@ -57,6 +57,7 @@ void Reply(bool success, HRESULT error = S_OK) {
 
 
 constexpr UINT kEditContextMenuCommand = 0x8000;
+constexpr UINT kLumaScopeMenuCommand = 0x8001;
 HWND g_hostWindow = nullptr;
 HWND g_invocationOwner = nullptr;
 IContextMenu2* g_activeMenu2 = nullptr;
@@ -819,6 +820,8 @@ LRESULT CALLBACK HostWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
                                     if (filterConfigured) ApplyMenuFilter(menu, L"", selectedFilter);
                                     NormalizeMenuSeparators(menu);
                                     AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
+                                    AppendMenuW(menu, MF_STRING, kLumaScopeMenuCommand, L"LumaScope");
+                                    AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
                                     MENUITEMINFOW editItem{};
                                     editItem.cbSize = sizeof(editItem);
                                     editItem.fMask = MIIM_FTYPE | MIIM_ID | MIIM_DATA;
@@ -862,6 +865,21 @@ LRESULT CALLBACK HostWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
                                         Log(folderMenu
                                             ? "[LumaScopeShellHost] Folder context-menu selection saved.\n"
                                             : "[LumaScopeShellHost] File context-menu selection saved.\n");
+                                    } else if (selected == kLumaScopeMenuCommand) {
+                                        // Return the exact target path to Electron. The renderer
+                                        // opens the existing row-actions popup for that file.
+                                        std::string encodedPath;
+                                        encodedPath.reserve(path.size() * 4);
+                                        static constexpr char digits[] = "0123456789abcdef";
+                                        for (wchar_t character : path) {
+                                            const unsigned int value = static_cast<unsigned int>(character);
+                                            encodedPath.push_back(digits[(value >> 12) & 0xF]);
+                                            encodedPath.push_back(digits[(value >> 8) & 0xF]);
+                                            encodedPath.push_back(digits[(value >> 4) & 0xF]);
+                                            encodedPath.push_back(digits[value & 0xF]);
+                                        }
+                                        WritePipeLine(STD_OUTPUT_HANDLE, ("ACTION\\t" + encodedPath + "\\n").c_str());
+                                        Log("[LumaScopeShellHost] LumaScope row-actions popup requested.\\n");
                                     } else if (selected >= firstCommand && selected <= lastCommand) {
                                         Log("[LumaScopeShellHost] User selected a shell command; invoking it.\n");
                                         const UINT offset = selected - firstCommand;
