@@ -35,5 +35,5 @@ When the pointer is over the Location map, the arrow keys pan the map rather tha
 | Hold `Ctrl` and scroll the mouse wheel in the Browse **Details** list | Increase or decrease the thumbnail image size in the list. |
 | Hold `Ctrl` and scroll the mouse wheel over the image in Image View | Zoom the displayed image in or out. |
 | `Ctrl + right-click` on a Browse thumbnail | Open the LumaScope hamburger (row-actions) popup. |
-| `Ctrl + Shift + right-click` on a file/folder row with a full filesystem path | Open the native Windows Shell context menu. This is supported by Browse thumbnails and folder rows, GPX tracks and offline file/resource tables that provide row actions. |
+| `Right-click` on a file/folder row with a full filesystem path | Open the native Windows Shell context menu in the supported file-path tables (Browse folder rows, GPX tracks and offline file/resource tables). |
 
