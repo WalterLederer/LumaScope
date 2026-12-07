@@ -3088,7 +3088,7 @@ export class MapWindow implements OnInit, OnDestroy {
   }
 
   protected readonly openTableRowWindowsContextMenu = async (event: MouseEvent, path: string): Promise<void> => {
-    if (!event.ctrlKey || !event.shiftKey || !path?.trim() || path.startsWith('memory:') || !this.desktop) return;
+    if (!path?.trim() || path.startsWith('memory:') || !this.desktop) return;
     event.preventDefault();
     event.stopPropagation();
     try {
