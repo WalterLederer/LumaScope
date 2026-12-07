@@ -4526,6 +4526,16 @@ export class ImageView {
         this.copyPhotoStatus.set('BestOf folder not found.');
         return;
       }
+
+      // Never use the currently open source folder as its own copy destination.
+      // Windows paths are case-insensitive and may use either slash style.
+      const normalizeFolderPath = (path: string): string =>
+        path.replace(/\\/g, '/').replace(/\\/+$/, '').toLocaleLowerCase();
+      if (normalizeFolderPath(bestOf.path) === normalizeFolderPath(imageFolder)) {
+        this.copyPhotoStatus.set('Cannot select BestOf: the current source folder is already the BestOf folder. Choose a different destination folder.');
+        return;
+      }
+
       this.copyDestinationFolder.set(bestOf.path);
       this.copyPhotoStatus.set('');
       await this.refreshDestinationFileCount(bestOf.path);
