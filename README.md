@@ -58,7 +58,7 @@ The **Browse** area is the folder-oriented entry point to the image collection. 
 
 When LumaScope is already running, a second launch with an image path is forwarded to the existing application window. The folder containing the image is opened and the image is selected in the viewer.
 
-On Windows, the Browse thumbnail action menu and right-click gesture, as well as the favorites folder tree, can open the classic native Windows Shell context menu for a file or folder. This exposes commands provided by Windows and installed Shell extensions. The helper is built automatically by the Windows production build; see [Build from source](docs/build-from-source.md) and [External programs](docs/external-programs.md).
+On Windows, the Browse thumbnail action menu and right-click gesture, as well as the favorites folder tree, can open the classic native Windows Shell context menu for a file or folder. **Ctrl + right-click** opens the LumaScope hamburger popup directly. The native menu includes a filter editor and per-entry background colours. See the [Windows Shell context menu documentation](docs/windows-context-menu.md) for the complete user and implementation guide, and [Build from source](docs/build-from-source.md) for build instructions.
 
 ## Screen Capture
 
