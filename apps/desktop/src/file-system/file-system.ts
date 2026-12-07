@@ -651,19 +651,31 @@ export class FileSystem {
       const processingStartedAt = performance.now();
       // Keep directory enumeration focused on actual directories. Browse
       // uses this same list independently from the Favorites tree.
-      const directories = rawEntries.filter(file => file.isDirectory()).map(file => {
+      const directoryEntries = rawEntries.filter(file => file.isDirectory());
+      // Directory rows need the same Date value as file rows. Stat only the
+      // immediate child folders requested by Browse; do not recurse into them.
+      const directories = await Promise.all(directoryEntries.map(async file => {
         const directoryPath = join(path, file.name);
+        let createdAt = 0;
+        let modifiedAt = 0;
+        try {
+          const info = await stat(directoryPath);
+          createdAt = info.birthtimeMs;
+          modifiedAt = info.mtimeMs;
+        } catch {
+          // Keep the folder visible even when its timestamp cannot be read.
+        }
         return {
           path: directoryPath,
           name: file.name,
           parent: path,
           isDirectory: true,
           ext: extname(file.name),
-          createdAt: 0,
+          createdAt,
           size: 0,
-          modifiedAt: 0
+          modifiedAt
         } satisfies FileInfo;
-      });
+      }));
 
       const data = directories.sort(this.sortByNameAsc);
       const processingMs = performance.now() - processingStartedAt;
