@@ -131,7 +131,47 @@ export class ImagesComponent {
   protected readonly formatScanDateTime = (value: number | Date | string | null | undefined): string =>
     formatOsDateTime(value);
 
+  readonly selectedFolderRowPath = signal<string | null>(null);
+
+  protected readonly selectFolderRow = (path: string): void => {
+    if (!path?.trim()) return;
+    this.selectedFolderRowPath.set(path);
+    (this.elementRef.nativeElement as HTMLElement).focus({ preventScroll: true });
+  };
+
+  protected readonly openBrowseFolder = (path: string): void => {
+    this.selectFolderRow(path);
+    this.browseFolderOpen.emit(path);
+  };
+
+  protected readonly copyBrowseFolderPath = async (path: string): Promise<void> => {
+    if (!path?.trim()) return;
+    try {
+      await navigator.clipboard.writeText(path);
+    } catch (error) {
+      window.alert(error instanceof Error ? error.message : String(error));
+    }
+  };
+
+  protected readonly openBrowseFolderPath = async (path: string): Promise<void> => {
+    if (!path?.trim()) return;
+    const error = await this.processManager.openPath(path);
+    if (error) window.alert(error);
+  };
+
   readonly openFolderWindowsContextMenu = async (event: MouseEvent, path: string): Promise<void> => {
+    if (!path?.trim()) return;
+    event.preventDefault();
+    event.stopPropagation();
+    this.selectFolderRow(path);
+    try {
+      await this.processManager.showWindowsContextMenu(path, event.screenX, event.screenY);
+    } catch (error) {
+      console.warn('[WindowsShellContextMenu] Could not open folder-row context menu:', error);
+    }
+  };
+
+  protected readonly openFolderWindowsContextMenuFromAction = async (event: MouseEvent, path: string): Promise<void> => {
     if (!path?.trim()) return;
     event.preventDefault();
     event.stopPropagation();
