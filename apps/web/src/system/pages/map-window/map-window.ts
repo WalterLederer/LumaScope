@@ -9165,6 +9165,41 @@ export class MapWindow implements OnInit, OnDestroy {
       return Number.isFinite(width) && width > 0 ? `${Math.max(width, minimum)}px` : null;
     } catch { return null; }
   };
+  protected readonly routingPointListMaxHeight = (): string => {
+    const saved = Number(this.readSetting('routingPointListHeight', '180'));
+    return `${Math.max(120, Math.min(900, Number.isFinite(saved) ? saved : 180))}px`;
+  };
+  protected readonly startRoutingPointListHeightResize = (event: PointerEvent): void => {
+    if (event.button !== 0) return;
+    event.preventDefault();
+    event.stopPropagation();
+    const handle = event.currentTarget as HTMLElement;
+    const container = handle.previousElementSibling as HTMLElement | null;
+    if (!container?.classList.contains('routing-points-list')) return;
+    const current = Number.parseFloat(getComputedStyle(container).maxHeight) || 180;
+    const startY = event.clientY;
+    const pointerId = event.pointerId;
+    const doc = container.ownerDocument;
+    const onMove = (moveEvent: PointerEvent): void => {
+      if (moveEvent.pointerId !== pointerId) return;
+      const height = Math.max(120, Math.min(900, Math.round(current + moveEvent.clientY - startY)));
+      container.style.maxHeight = `${height}px`;
+    };
+    const cleanup = (): void => {
+      doc.removeEventListener('pointermove', onMove);
+      doc.removeEventListener('pointerup', onUp);
+      doc.removeEventListener('pointercancel', onUp);
+    };
+    const onUp = (upEvent: PointerEvent): void => {
+      if (upEvent.pointerId !== pointerId) return;
+      const height = Math.max(120, Math.min(900, Math.round(Number.parseFloat(container.style.maxHeight) || current)));
+      this.saveSetting('routingPointListHeight', String(height));
+      cleanup();
+    };
+    doc.addEventListener('pointermove', onMove);
+    doc.addEventListener('pointerup', onUp);
+    doc.addEventListener('pointercancel', onUp);
+  };
   protected readonly startMapGridColumnResize = (event: PointerEvent, containerSelector: string, settingKey: string, columnIndex: number, minimum: number): void => {
     if (event.button !== 0) return;
     event.preventDefault();
