@@ -112,21 +112,29 @@ interface MapErrorEntry {
   ],
   host: {
     '[class.overlay-mode]': 'overlayMode',
-    '[style.--gallery-detail-font-size]': 'galleryDetailFontSize + "px"'
+    '[style.--gallery-detail-font-size]': 'galleryDetailFontSize() + "px"',
+    '[style.--lumascope-table-font-size]': 'galleryDetailFontSize() + "px"',
+    '[style.--lumascope-table-header-font-size]': 'galleryDetailFontSize() + "px"'
   },
   templateUrl: './map-window.html',
   changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class MapWindow implements OnInit, OnDestroy {
   private readonly document = inject(DOCUMENT);
-  readonly galleryDetailFontSize = (() => {
+  readonly galleryDetailFontSize = signal(this.readGalleryDetailFontSize());
+  private readonly onGalleryDetailFontSizeStorage = (event: StorageEvent): void => {
+    if (event.key !== 'galleryDetailFontSize' && event.key !== null) return;
+    this.galleryDetailFontSize.set(this.readGalleryDetailFontSize());
+  };
+
+  private readGalleryDetailFontSize(): number {
     try {
       const stored = Number(this.document.defaultView?.localStorage.getItem('galleryDetailFontSize'));
       return Number.isFinite(stored) && stored >= 10 && stored <= 24 ? Math.round(stored) : 12;
     } catch {
       return 12;
     }
-  })();
+  }
   readonly locale = navigator.language;
   protected readonly formatNumber = formatNumber;
   protected readonly offlineMapTypeLabels = {
@@ -2508,6 +2516,7 @@ export class MapWindow implements OnInit, OnDestroy {
   }
 
   ngOnInit(): void {
+    window.addEventListener('storage', this.onGalleryDetailFontSizeStorage);
     window.addEventListener('lumascope-geonames-poi-icon-picker', this.onGeoNamesPoiIconPicker);
     window.addEventListener('lumascope-pocketnavigation-poi-icon-picker', this.onPocketNavigationPoiIconPicker);
     window.addEventListener('lumascope-exclude-imported-poi', this.onExcludeImportedPoi);
@@ -2996,6 +3005,7 @@ export class MapWindow implements OnInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
+    window.removeEventListener('storage', this.onGalleryDetailFontSizeStorage);
     window.removeEventListener('lumascope-geonames-poi-icon-picker', this.onGeoNamesPoiIconPicker);
     window.removeEventListener('lumascope-pocketnavigation-poi-icon-picker', this.onPocketNavigationPoiIconPicker);
     window.removeEventListener('lumascope-exclude-imported-poi', this.onExcludeImportedPoi);
