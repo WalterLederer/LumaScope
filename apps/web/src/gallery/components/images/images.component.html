@@ -196,11 +196,33 @@
           <tr class="detail-virtual-row detail-folder-row"
               [class.detail-virtual-even]="folderIndex % 2 === 1"
               [class.detail-virtual-odd]="folderIndex % 2 === 0"
+              [class.selected-folder-row]="selectedFolderRowPath() === folder.path"
               [attr.data-folder-path]="folder.path"
               [title]="folder.path"
+              tabindex="0"
+              (click)="selectFolderRow(folder.path)"
+              (keydown.enter)="openBrowseFolder(folder.path)"
+              (keydown.space)="$event.preventDefault(); selectFolderRow(folder.path)"
               (contextmenu)="openFolderWindowsContextMenu($event, folder.path)"
-              (dblclick)="browseFolderOpen.emit(folder.path)">
-            @if (detailActionsColumnPosition() === 'left') { <td class="detail-actions"></td> }
+              (dblclick)="openBrowseFolder(folder.path)">
+            @if (detailActionsColumnPosition() === 'left') {
+              <td class="detail-actions">
+                @if (selectedFolderRowPath() === folder.path) {
+                  <button type="button" class="file-row-menu-trigger detail-row-menu-trigger folder-row-menu-trigger"
+                          [cdkMenuTriggerFor]="folderRowActionsMenu"
+                          [attr.aria-label]="'Folder actions for ' + folder.name"
+                          title="Folder actions" (click)="$event.stopPropagation()">☰</button>
+                }
+                <ng-template #folderRowActionsMenu>
+                  <div class="gpx-row-action-menu detail-row-action-menu" cdkMenu>
+                    <button type="button" role="menuitem" class="gallery-menu-item" cdkMenuItem (click)="copyBrowseFolderPath(folder.path)"><span aria-hidden="true">⧉</span> Copy path</button>
+                    <button type="button" role="menuitem" class="gallery-menu-item" cdkMenuItem (click)="openBrowseFolderPath(folder.path)"><span aria-hidden="true">📂</span> Open path</button>
+                    <div class="gpx-row-action-menu-separator" role="separator"></div>
+                    <button type="button" role="menuitem" class="gallery-menu-item" cdkMenuItem (click)="openFolderWindowsContextMenuFromAction(folder.path)"><span aria-hidden="true">▤</span> Windows context menu</button>
+                  </div>
+                </ng-template>
+              </td>
+            }
             @if (viewMode() === 'details') {
               <td class="detail-thumb browse-folder-thumb">
                 <ui-icon icon="folderFilled" [style.filter]="folder.iconFilter" />
@@ -218,7 +240,24 @@
             <td class="detail-gps"></td>
             <td class="detail-location"></td>
             <td class="detail-path"></td>
-            @if (detailActionsColumnPosition() === 'right') { <td class="detail-actions"></td> }
+            @if (detailActionsColumnPosition() === 'right') {
+              <td class="detail-actions">
+                @if (selectedFolderRowPath() === folder.path) {
+                  <button type="button" class="file-row-menu-trigger detail-row-menu-trigger folder-row-menu-trigger"
+                          [cdkMenuTriggerFor]="folderRowActionsMenu"
+                          [attr.aria-label]="'Folder actions for ' + folder.name"
+                          title="Folder actions" (click)="$event.stopPropagation()">☰</button>
+                }
+                <ng-template #folderRowActionsMenu>
+                  <div class="gpx-row-action-menu detail-row-action-menu" cdkMenu>
+                    <button type="button" role="menuitem" class="gallery-menu-item" cdkMenuItem (click)="copyBrowseFolderPath(folder.path)"><span aria-hidden="true">⧉</span> Copy path</button>
+                    <button type="button" role="menuitem" class="gallery-menu-item" cdkMenuItem (click)="openBrowseFolderPath(folder.path)"><span aria-hidden="true">📂</span> Open path</button>
+                    <div class="gpx-row-action-menu-separator" role="separator"></div>
+                    <button type="button" role="menuitem" class="gallery-menu-item" cdkMenuItem (click)="openFolderWindowsContextMenuFromAction(folder.path)"><span aria-hidden="true">▤</span> Windows context menu</button>
+                  </div>
+                </ng-template>
+              </td>
+            }
           </tr>
         }
         @if (imageList === null || imageList.length === 0) {
