@@ -1278,18 +1278,17 @@ html body .cdk-overlay-container .gallery-location-menu-color {
 }
 
 
-/* Dialog keyboard focus: keep the ring centered on the actual button and
-   make both the focused control and its outline clearly orange. */
+/* Dialog focus is visible immediately, including programmatic initial focus.
+   Keep the ring on the native button itself: no translated/gray host outline. */
+html body .cdk-overlay-container button:focus,
 html body .cdk-overlay-container button:focus-visible,
+html body [role="dialog"] button:focus,
 html body [role="dialog"] button:focus-visible,
+html body ui-confirmation-dialog button:focus,
 html body ui-confirmation-dialog button:focus-visible {
   outline: 3px solid #ff9a32 !important;
-  outline-offset: 3px !important;
+  outline-offset: 1px !important;
   border-color: #ffb45f !important;
-  background: linear-gradient(145deg, #ffc36f 0%, #f28a24 55%, #c85b12 100%) !important;
-  color: #241407 !important;
-  -webkit-text-fill-color: #241407 !important;
-  text-shadow: none !important;
-  box-shadow: inset 0 1px 2px rgb(255 255 255 / 55%), 0 0 0 1px rgb(255 154 50 / 35%), 0 3px 8px rgb(0 0 0 / 28%) !important;
+  box-shadow: 0 0 0 1px #21160c, 0 0 0 4px rgb(255 154 50 / 48%) !important;
   transform: none !important;
 }
