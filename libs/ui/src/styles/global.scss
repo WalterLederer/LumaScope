@@ -1287,8 +1287,8 @@ html body [role="dialog"] button:focus-visible,
 html body ui-confirmation-dialog button:focus,
 html body ui-confirmation-dialog button:focus-visible {
   outline: 3px solid #ff9a32 !important;
-  outline-offset: 1px !important;
-  border-color: #ffb45f !important;
-  box-shadow: 0 0 0 1px #21160c, 0 0 0 4px rgb(255 154 50 / 48%) !important;
+  outline-offset: 0 !important;
+  border-color: #ff9a32 !important;
+  box-shadow: none !important;
   transform: none !important;
 }
