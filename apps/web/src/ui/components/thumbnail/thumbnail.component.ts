@@ -64,7 +64,7 @@ const supportedThumbnailExtensions = new Set([
 export class ThumbnailComponent implements OnDestroy {
   private static startupConstructionCount = 0;
   private static windowsPlatformPromise: Promise<boolean> | null = null;
-  private static windowsContextMenuActionUnsubscribe: (() => void) | null = null;
+  private static windowsContextMenuActionInitialized = false;
   private static readonly instancesByPath = new Map<string, Set<ThumbnailComponent>>();
 
   /* DI */
@@ -377,10 +377,13 @@ export class ThumbnailComponent implements OnDestroy {
 
   /* Constructor */
   constructor() {
-    ThumbnailComponent.windowsContextMenuActionUnsubscribe ??= this.processManager.onWindowsContextMenuAction(filePath => {
-      const targets = ThumbnailComponent.instancesByPath.get(filePath.toLocaleLowerCase());
-      targets?.forEach(target => target.openRowActionsMenu());
-    });
+    if (!ThumbnailComponent.windowsContextMenuActionInitialized) {
+      this.processManager.onWindowsContextMenuAction(filePath => {
+        const targets = ThumbnailComponent.instancesByPath.get(filePath.toLocaleLowerCase());
+        targets?.forEach(target => target.openRowActionsMenu());
+      });
+      ThumbnailComponent.windowsContextMenuActionInitialized = true;
+    }
     effect(onCleanup => {
       const key = this.image().path.toLocaleLowerCase();
       const targets = ThumbnailComponent.instancesByPath.get(key) ?? new Set<ThumbnailComponent>();
