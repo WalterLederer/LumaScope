@@ -8,7 +8,8 @@ import {
   input,
   OnDestroy,
   output,
-  signal
+  signal,
+  viewChild
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { CdkMenu, CdkMenuItem, CdkMenuTrigger } from '@angular/cdk/menu';
@@ -63,6 +64,8 @@ const supportedThumbnailExtensions = new Set([
 export class ThumbnailComponent implements OnDestroy {
   private static startupConstructionCount = 0;
   private static windowsPlatformPromise: Promise<boolean> | null = null;
+  private static windowsContextMenuActionUnsubscribe: (() => void) | null = null;
+  private static readonly instancesByPath = new Map<string, Set<ThumbnailComponent>>();
 
   /* DI */
   private readonly devicePixelRatioService = inject(DevicePixelRatioService);
@@ -86,6 +89,8 @@ export class ThumbnailComponent implements OnDestroy {
 
   /* Inputs/outputs */
   readonly isWindows = signal(false);
+
+  private readonly rowActionsMenuTrigger = viewChild(CdkMenuTrigger);
 
   readonly image = input.required<FileInfo>();
   readonly rowNumber = input<number | null>(null);
@@ -177,6 +182,13 @@ export class ThumbnailComponent implements OnDestroy {
     const error = await this.processManager.openPath(this.image().path);
     if (error) window.alert(error);
   };
+
+  private openRowActionsMenu(): void {
+    this.rowSelected.emit(this.image());
+    // Selection renders the existing hamburger trigger. Open it after Angular
+    // has completed that render instead of constructing a second menu.
+    requestAnimationFrame(() => this.rowActionsMenuTrigger()?.open());
+  }
 
   readonly openWindowsContextMenu = async (event: MouseEvent): Promise<void> => {
     if (!this.isWindows()) return;
@@ -365,6 +377,20 @@ export class ThumbnailComponent implements OnDestroy {
 
   /* Constructor */
   constructor() {
+    ThumbnailComponent.windowsContextMenuActionUnsubscribe ??= this.processManager.onWindowsContextMenuAction(filePath => {
+      const targets = ThumbnailComponent.instancesByPath.get(filePath.toLocaleLowerCase());
+      targets?.forEach(target => target.openRowActionsMenu());
+    });
+    effect(onCleanup => {
+      const key = this.image().path.toLocaleLowerCase();
+      const targets = ThumbnailComponent.instancesByPath.get(key) ?? new Set<ThumbnailComponent>();
+      targets.add(this);
+      ThumbnailComponent.instancesByPath.set(key, targets);
+      onCleanup(() => {
+        targets.delete(this);
+        if (targets.size === 0) ThumbnailComponent.instancesByPath.delete(key);
+      });
+    });
     ThumbnailComponent.windowsPlatformPromise ??= this.processManager.getPlatform()
       .then(platform => platform === 'win32')
       .catch(() => false);
