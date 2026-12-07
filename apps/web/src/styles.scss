@@ -446,3 +446,26 @@ html body app-images .detail-native-table > tbody.images.details-list > tr > td:
 ) :not(button, input, select, ui-icon, .lumascope-table-row-number) {
   font-size: inherit !important;
 }
+
+/* Location-window custom table headers: bind the actual caption elements to
+   the live Browse > Preferences > Table Font Size value. These tables use
+   native table cells or custom grid cells rather than the standard header
+   class on every individual caption. */
+html body app-map-window .map-window .gpx-database-native-table > thead > tr.gpx-database-header > th:not(.gpx-row-actions),
+html body app-map-window .map-window .routing-points-list > .routing-points-column-header > :not(.routing-header-actions),
+html body app-map-window .map-window .custom-poi-list > .custom-poi-column-header > .custom-poi-data-heading {
+  font-family: inherit !important;
+  font-size: var(--lumascope-table-header-font-size, var(--gallery-detail-font-size, 12px)) !important;
+  font-weight: 700 !important;
+  line-height: 1.2 !important;
+}
+html body app-map-window .map-window .gpx-database-native-table > thead > tr.gpx-database-header > th:not(.gpx-row-actions) *,
+html body app-map-window .map-window .routing-points-list > .routing-points-column-header > :not(.routing-header-actions) *,
+html body app-map-window .map-window .custom-poi-list > .custom-poi-column-header > .custom-poi-data-heading * {
+  font-size: inherit !important;
+}
+html body app-map-window .map-window .gpx-database-native-table > thead > tr.gpx-database-header > th:not(.gpx-row-actions) .table-sort-indicator,
+html body app-map-window .map-window .routing-points-list > .routing-points-column-header .table-header-row-count,
+html body app-map-window .map-window .custom-poi-list > .custom-poi-column-header .table-header-row-count {
+  font-size: 11px !important;
+}
