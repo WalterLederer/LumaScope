@@ -182,6 +182,7 @@ export class ThumbnailComponent implements OnDestroy {
     if (!this.isWindows()) return;
     event.preventDefault();
     event.stopPropagation();
+    console.info('[WindowsShellContextMenu] Renderer right-click received at ' + new Date().toISOString() + '; source=thumbnail; path=' + this.image().path);
     this.rowSelected.emit(this.image());
     try {
       await this.processManager.showWindowsContextMenu(this.image().path, event.screenX, event.screenY);
