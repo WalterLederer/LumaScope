@@ -31,7 +31,7 @@ Right-click a folder in the favorites tree, or choose **Windows context menu** f
 
 ### Other file-path tables
 
-In the Location window, rows that have both a hamburger action menu and a real filesystem path also support **Ctrl + Shift + right-click**. This includes the GPX track database and offline map/resource file lists (including MBTiles, OBF, Garmin IMG, Mapsforge, OsmAnd resources, Hillshade SQL databases and local resource-package entries). Catalogue rows are eligible only when LumaScope can resolve them to a local file path. Rows that contain only URLs, map coordinates, POI data or in-memory tracks do not open a filesystem Shell menu.
+In Browse Details, folder rows support **Ctrl + Shift + right-click** as well as file thumbnails. In the Location window, rows that have both a hamburger action menu and a real filesystem path also support the same gesture. This includes the GPX track database and offline map/resource file lists (including MBTiles, OBF, Garmin IMG, Mapsforge, OsmAnd resources, Hillshade SQL databases and local resource-package entries). Catalogue rows are eligible only when LumaScope can resolve them to a local file path. Rows that contain only URLs, map coordinates, POI data or in-memory tracks do not open a filesystem Shell menu.
 
 ## Native menu additions
 
