@@ -5,8 +5,8 @@
     <span class="gallery-loading-spinner" aria-hidden="true"></span>
     <span>Loading folder contents and preparing the file table…</span>
   </div>
-} @else if (viewMode() === 'details' || viewMode() === 'details-no-thumbnails') {
-  <div class="detail-table" [class.without-thumbnails]="viewMode() === 'details-no-thumbnails'">
+} @else {
+  <div class="detail-table" [class.without-thumbnails]="viewMode() === 'details-no-thumbnails'" [class.header-only-mode]="viewMode() !== 'details' && viewMode() !== 'details-no-thumbnails">
     @if (databaseScanRelevant()) {
       <section class="database-scan-details" aria-live="polite">
         <div class="database-scan-details-heading">
@@ -189,6 +189,7 @@
           }
         </tr>
       </thead>
+      @if (viewMode() === 'details' || viewMode() === 'details-no-thumbnails') {
       <tbody class="images details-list" [class.without-thumbnails]="viewMode() === 'details-no-thumbnails'">
         @for (folder of browseFolders(); track folder.path; let folderIndex = $index) {
           <tr class="detail-virtual-row detail-folder-row"
@@ -277,10 +278,11 @@
           <tr class="detail-virtual-spacer" aria-hidden="true" [style.height.px]="detailVirtualBottomSpacer()"><td [attr.colspan]="14"></td></tr>
         }
       </tbody>
+      }
     </table>
   </div>
 
-  @if (detailPreferencesOpen()) {
+  @if ((viewMode() === 'details' || viewMode() === 'details-no-thumbnails') && detailPreferencesOpen()) {
     <div class="detail-preferences-backdrop" (click)="cancelDetailPreferences()">
       <section class="detail-preferences-dialog" role="dialog" aria-modal="true" tabindex="-1" aria-labelledby="detail-preferences-title" (click)="$event.stopPropagation()" (keydown.escape)="cancelDetailPreferences()">
         <header class="detail-preferences-header">
@@ -380,7 +382,9 @@
       </section>
     </div>
   }
-} @else if (useGroupedDateLayout()) {
+} 
+  @if (viewMode() !== 'details' && viewMode() !== 'details-no-thumbnails') {
+  @if (useGroupedDateLayout()) {
   <div class="gallery-layout">
     <div class="groups-container">
       @for (yearGroup of groupedImages(); track yearGroup.year) {
@@ -449,3 +453,4 @@
     }
   </div>
 }
+  }
