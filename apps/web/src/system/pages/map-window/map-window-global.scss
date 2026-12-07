@@ -3277,3 +3277,17 @@ app-map-window .location-reverse-geocoding .fix-location-position-table tr.fix-l
 .map-window .custom-poi-feature-code small {
   margin-left: 5px !important;
 }
+
+
+/* The InUse and Active captions are nested sort controls inside table headers.
+   Explicitly inherit the same preference as every other column heading. */
+html body app-map-window .map-window .mbtiles-map-table > thead > tr > th:not(.offline-row-actions) .table-sort-button,
+html body app-map-window .map-window .mbtiles-map-table > thead > tr > th:not(.offline-row-actions) .table-sort-button > :not(.table-sort-indicator) {
+  font-family: inherit !important;
+  font-size: var(--gallery-detail-font-size, 12px) !important;
+  font-weight: 700 !important;
+  line-height: 1.2 !important;
+}
+html body app-map-window .map-window .mbtiles-map-table > thead > tr > th:not(.offline-row-actions) {
+  font-size: var(--gallery-detail-font-size, 12px) !important;
+}
