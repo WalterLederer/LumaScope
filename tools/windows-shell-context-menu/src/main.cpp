@@ -780,6 +780,15 @@ LRESULT CALLBACK ContextMenuEditorProc(HWND window, UINT message, WPARAM wParam,
     if (!state) return DefWindowProcW(window, message, wParam, lParam);
 
     switch (message) {
+    case WM_GETMINMAXINFO: {
+        auto* limits = reinterpret_cast<MINMAXINFO*>(lParam);
+        if (limits) {
+            limits->ptMinTrackSize.x = 1000;
+            limits->ptMinTrackSize.y = 600;
+            return 0;
+        }
+        break;
+    }
     case WM_MEASUREITEM: {
         auto* measure = reinterpret_cast<MEASUREITEMSTRUCT*>(lParam);
         if (measure && measure->CtlType == ODT_LISTBOX
