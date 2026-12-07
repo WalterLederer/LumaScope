@@ -878,8 +878,8 @@ LRESULT CALLBACK HostWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
                                             encodedPath.push_back(digits[(value >> 12) & 0xF]);
                                             encodedPath.push_back(digits[(value >> 8) & 0xF]);
                                         }
-                                        WritePipeLine(STD_OUTPUT_HANDLE, ("ACTION\\t" + encodedPath + "\\n").c_str());
-                                        Log("[LumaScopeShellHost] LumaScope row-actions popup requested.\\n");
+                                        WritePipeLine(STD_OUTPUT_HANDLE, ("ACTION\t" + encodedPath + "\n").c_str());
+                                        Log("[LumaScopeShellHost] LumaScope row-actions popup requested.\n");
                                     } else if (selected >= firstCommand && selected <= lastCommand) {
                                         Log("[LumaScopeShellHost] User selected a shell command; invoking it.\n");
                                         const UINT offset = selected - firstCommand;
