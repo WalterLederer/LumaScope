@@ -377,7 +377,7 @@ export class ImageGridComponent {
     else hue = 60 * ((red - green) / delta + 4);
     if (hue < 0) hue += 360;
     const rotation = ((hue - 45 + 540) % 360) - 180;
-    return \`saturate(2) hue-rotate(\${rotation}deg) saturate(0.45)\`;
+    return 'saturate(2) hue-rotate(' + rotation + 'deg) saturate(0.45)';
   };
   readonly openBrowseFolder = (path: string): void => this.galleryState.navigateTo(path).subscribe();
   readonly dataSource = toSignal(this.galleryState.dataSource(), { initialValue: 'filesystem' as 'filesystem' | 'database' });
