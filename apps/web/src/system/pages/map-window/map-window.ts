@@ -9179,7 +9179,9 @@ export class MapWindow implements OnInit, OnDestroy {
       if (Array.isArray(saved)) widths = saved;
     } catch { /* Use the rendered grid widths. */ }
     const tracks = getComputedStyle(header).gridTemplateColumns.split(' ').map(value => Number.parseFloat(value));
-    const startWidth = widths[columnIndex] > 0 ? widths[columnIndex] : tracks[columnIndex];
+    const trackOffset = settingKey === 'routingPointColumnWidths' && header.classList.contains('actions-left') ? 1 : 0;
+    const savedWidth = widths[columnIndex] > 0 ? Math.max(minimum, widths[columnIndex]) : 0;
+    const startWidth = savedWidth || tracks[columnIndex + trackOffset];
     if (!Number.isFinite(startWidth)) return;
     const startX = event.clientX;
     const pointerId = event.pointerId;
