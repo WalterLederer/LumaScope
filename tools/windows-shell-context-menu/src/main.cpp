@@ -748,8 +748,9 @@ LRESULT CALLBACK HostWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
                 size_t orderStart = 0;
                 while (orderStart < encodedOrder.size()) {
                     const size_t orderEnd = encodedOrder.find(L',', orderStart);
-                    const std::wstring key = DecodeMenuKey(encodedOrder.substr(orderStart, orderEnd == std::wstring::npos ? orderEnd : orderEnd - orderStart));
-                    if (!key.empty()) orderedKeys.push_back(key);
+                    const std::wstring encodedKey = encodedOrder.substr(orderStart, orderEnd == std::wstring::npos ? orderEnd : orderEnd - orderStart);
+                    const auto decodedKeys = DecodeMenuKeys(encodedKey);
+                    if (!decodedKeys.empty()) orderedKeys.push_back(*decodedKeys.begin());
                     if (orderEnd == std::wstring::npos) break;
                     orderStart = orderEnd + 1;
                 }
