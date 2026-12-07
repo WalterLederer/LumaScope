@@ -67,6 +67,7 @@ export class ImageGridComponent {
   readonly previewVisibilityActive = input(true);
 
   readonly selectedLocation = input.required<string | null>();
+  readonly folderStatusColors = input<{ unverified: string; normal: string; cacheOnly: string; empty: string; noContent: string }>({ unverified: '#999999', normal: '#e0b52f', cacheOnly: '#3697e8', empty: '#d9534f', noContent: '#000000' });
 
 
   readonly sortBy = input<SortType>(allSortTypes[0]);
@@ -356,6 +357,29 @@ export class ImageGridComponent {
   readonly totalFileCountKnown = this.galleryState.totalFileCountKnown;
   readonly unfilteredFileCount = this.galleryState.unfilteredFileCount;
   readonly includeUnsupportedFiles = toSignal(this.galleryState.includeUnsupportedFiles(), { initialValue: false });
+  readonly includeFolders = toSignal(this.galleryState.includeFolders(), { initialValue: false });
+  readonly browseFolders = signal<Array<{ path: string; name: string; status: 'unverified' | 'normal' | 'cacheOnly' | 'empty' | 'noContent' }>>([]);
+  private browseFolderRequest = 0;
+  readonly folderIconFilter = (status: 'unverified' | 'normal' | 'cacheOnly' | 'empty' | 'noContent'): string => {
+    const color = this.folderStatusColors()[status] ?? this.folderStatusColors().unverified;
+    const hex = color.replace('#', '');
+    if (!/^[0-9a-f]{6}$/i.test(hex)) return 'none';
+    const red = parseInt(hex.slice(0, 2), 16) / 255;
+    const green = parseInt(hex.slice(2, 4), 16) / 255;
+    const blue = parseInt(hex.slice(4, 6), 16) / 255;
+    const max = Math.max(red, green, blue);
+    const min = Math.min(red, green, blue);
+    const delta = max - min;
+    if (delta < 0.025) return 'grayscale(1)';
+    let hue = 0;
+    if (max === red) hue = 60 * (((green - blue) / delta) % 6);
+    else if (max === green) hue = 60 * ((blue - red) / delta + 2);
+    else hue = 60 * ((red - green) / delta + 4);
+    if (hue < 0) hue += 360;
+    const rotation = ((hue - 45 + 540) % 360) - 180;
+    return \`saturate(2) hue-rotate(\${rotation}deg) saturate(0.45)\`;
+  };
+  readonly openBrowseFolder = (path: string): void => this.galleryState.navigateTo(path).subscribe();
   readonly dataSource = toSignal(this.galleryState.dataSource(), { initialValue: 'filesystem' as 'filesystem' | 'database' });
   readonly galleryLoading = toSignal(this.galleryState.galleryLoading(), { initialValue: false });
   readonly galleryRefreshing = toSignal(this.galleryState.galleryRefreshing(), { initialValue: false });
@@ -736,6 +760,38 @@ export class ImageGridComponent {
 
   /* Constructor */
   constructor() {
+    effect(() => {
+      const enabled = this.includeFolders();
+      const directory = this.selectedLocation();
+      const request = ++this.browseFolderRequest;
+      if (!enabled || !directory) {
+        this.browseFolders.set([]);
+        return;
+      }
+      void (async () => {
+        try {
+          const response = await this.galleryState.getDirContents(directory);
+          if (request !== this.browseFolderRequest || !this.includeFolders() || this.selectedLocation() !== directory) return;
+          if (!response.success || response.data.length === 0) {
+            this.browseFolders.set([]);
+            return;
+          }
+          const entries = response.data;
+          const statuses = await this.galleryState.hasDirEntries(entries.map(entry => entry.path));
+          if (request !== this.browseFolderRequest || !this.includeFolders() || this.selectedLocation() !== directory) return;
+          this.browseFolders.set(entries.map((entry, index) => ({
+            path: entry.path,
+            name: entry.name || entry.path.split(/[\\\\/]/).filter(Boolean).pop() || entry.path,
+            status: statuses.success ? (statuses.data[index] ?? 'unverified') : 'unverified'
+          })).sort((left, right) => left.name.localeCompare(right.name, undefined, { sensitivity: 'base' })));
+        } catch (error) {
+          if (request === this.browseFolderRequest) {
+            console.warn('[GalleryFS] Could not load Browse subfolders', directory, error);
+            this.browseFolders.set([]);
+          }
+        }
+      })();
+    });
     void this.processManager.getPlatform()
       .then(platform => this.windowsPreviewSupported.set(platform === 'win32'))
       .catch(() => this.windowsPreviewSupported.set(false));
