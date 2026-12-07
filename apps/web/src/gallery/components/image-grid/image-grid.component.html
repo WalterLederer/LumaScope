@@ -1,7 +1,4 @@
 @let location = selectedLocation();
-@let sortType = sortBy();
-@let sortDir = sortDirection();
-
 <ui-toolbar>
   <ui-title>
     @if (location === null) {
@@ -38,27 +35,6 @@
               (click)="refreshCurrentDirectory()"
               title="Refresh current directory and supplement missing GPS database values"
               aria-label="Refresh current directory">↻</button>
-      <div class="gallery-controls">
-            @if (viewMode() !== 'details' && viewMode() !== 'details-no-thumbnails') {
-              <ui-action-button class="action"
-                                [title]="'Sort ' + (sortDir === 'asc' ? 'ascending' : 'descending')"
-                                [cdkMenuTriggerFor]="sortDirectionMenu"
-                                uiStopPropagation>
-                <ui-icon [icon]="sortDir === 'asc' ? 'arrowSortUp' : 'arrowSortDown'" [inherit]="true" />
-                <ui-text [inherit]="true">{{ sortDir === 'asc' ? 'Ascending' : 'Descending' }}</ui-text>
-                <ui-icon icon="chevronDown" [inherit]="true" size="small" />
-              </ui-action-button>
-        
-              <ui-action-button class="action"
-                                [title]="'Sort by ' + (sortType === 'date' ? 'date' : sortType === 'gpsDate' ? 'GPS date' : sortType === 'name' ? 'name' : 'size') + ', ' + (sortDir === 'asc' ? 'ascending' : 'descending')"
-                                [cdkMenuTriggerFor]="sortMenu"
-                                uiStopPropagation>
-                <ui-icon [icon]="sortType === 'date' || sortType === 'gpsDate' ? 'calendar' : sortType === 'name' ? 'text' : 'save'" [inherit]="true" />
-                <ui-text [inherit]="true">{{ sortType === 'date' ? 'Date' : sortType === 'gpsDate' ? 'GPS Date' : sortType === 'name' ? 'Name' : 'Size' }}</ui-text>
-                <ui-icon icon="chevronDown" [inherit]="true" size="small" />
-              </ui-action-button>
-            }
-      </div>
     </div>
 
   </aside>
@@ -242,55 +218,4 @@
   </ui-popup-menu>
 </ng-template>
 
-<ng-template #sortMenu>
-  <ui-popup-menu class="gallery-dropdown-menu" cdkMenu>
 
-    <button type="button" class="gallery-menu-item" cdkMenuItem
-                      (click)="$event.stopPropagation(); sortByChanged.emit('date')">
-      <ui-icon [icon]="sortType === 'date' ? 'circleSmallFilled' : 'EMPTY'" [inherit]="true" />
-      <ui-icon icon="calendar" [inherit]="true" />
-      <ui-text [inherit]="true">Date</ui-text>
-    </button>
-
-    <button type="button" class="gallery-menu-item" cdkMenuItem [disabled]="dataSource() === 'filesystem'"
-                      (click)="$event.stopPropagation(); sortByChanged.emit('gpsDate')">
-      <ui-icon [icon]="sortType === 'gpsDate' ? 'circleSmallFilled' : 'EMPTY'" [inherit]="true" />
-      <ui-icon icon="calendar" [inherit]="true" />
-      <ui-text [inherit]="true">GPS Date</ui-text>
-    </button>
-
-    <button type="button" class="gallery-menu-item" cdkMenuItem
-                      (click)="$event.stopPropagation(); sortByChanged.emit('name')">
-      <ui-icon [icon]="sortType === 'name' ? 'circleSmallFilled' : 'EMPTY'" [inherit]="true" />
-      <ui-icon icon="text" [inherit]="true" />
-      <ui-text [inherit]="true">Name</ui-text>
-    </button>
-
-    <button type="button" class="gallery-menu-item" cdkMenuItem
-                      (click)="$event.stopPropagation(); sortByChanged.emit('size')">
-      <ui-icon [icon]="sortType === 'size' ? 'circleSmallFilled' : 'EMPTY'" [inherit]="true" />
-      <ui-icon icon="save" [inherit]="true" />
-      <ui-text [inherit]="true">Size</ui-text>
-    </button>
-
-  </ui-popup-menu>
-</ng-template>
-
-<ng-template #sortDirectionMenu>
-  <ui-popup-menu class="gallery-dropdown-menu" cdkMenu>
-    <button type="button" class="gallery-menu-item" cdkMenuItem
-                      (click)="$event.stopPropagation(); sortDirChanged.emit('asc')">
-      <ui-icon [icon]="sortDir === 'asc' ? 'circleSmallFilled' : 'EMPTY'" [inherit]="true" />
-      <ui-icon icon="arrowSortUp" [inherit]="true" />
-      <ui-text [inherit]="true">Ascending</ui-text>
-    </button>
-
-    <button type="button" class="gallery-menu-item" cdkMenuItem
-                      (click)="$event.stopPropagation(); sortDirChanged.emit('desc')">
-      <ui-icon [icon]="sortDir === 'desc' ? 'circleSmallFilled' : 'EMPTY'" [inherit]="true" />
-      <ui-icon icon="arrowSortDown" [inherit]="true" />
-      <ui-text [inherit]="true">Descending</ui-text>
-    </button>
-
-  </ui-popup-menu>
-</ng-template>
