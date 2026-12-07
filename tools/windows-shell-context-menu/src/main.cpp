@@ -141,7 +141,7 @@ std::wstring GetRegisteredHandlerApplication(const std::wstring& label, const st
     const std::wstring wanted = NormalizeApplicationLabel(label);
     if (wanted.empty()) return {};
     std::vector<std::wstring> classKeys;
-    const size_t slash = itemPath.find_last_of(L"\\\\/");
+    const size_t slash = itemPath.find_last_of(L"\\/");
     const size_t dot = itemPath.find_last_of(L'.');
     if (dot != std::wstring::npos && (slash == std::wstring::npos || dot > slash)) {
         const std::wstring extension = itemPath.substr(dot);
@@ -181,7 +181,7 @@ std::wstring GetRegisteredHandlerApplication(const std::wstring& label, const st
     return matchingModules.size() == 1 ? *matchingModules.begin() : std::wstring{};
 }
 
-std::wstring GetRegisteredVerbApplication(const std::wstring& verb, const std::wstring& label, const std::wstring& itemPath) {
+std::wstring GetRegisteredVerbApplication(const std::wstring& verb, const std::wstring& itemPath) {
     if (verb.empty()) return {};
     // GetCommandString returns the canonical verb, not necessarily the
     // localized/display text shown in the menu. Resolve that verb directly
@@ -226,7 +226,11 @@ std::wstring GetMenuCommandApplication(IContextMenu* menu, UINT commandId,
     // First use an exact handler-name match, but require an unambiguous module
     // across all applicable file/folder registrations.
     const std::wstring handler = GetRegisteredHandlerApplication(label, itemPath);
-    if (!handler.empty()) return handler;
+    if (!handler.empty()) {
+        fwprintf(stderr, L"[LumaScopeShellHost] App attribution: label='%ls' application='%ls' source=registered-handler.\\n",
+            label.c_str(), handler.c_str());
+        return handler;
+    }
 
     // Canonical verbs are more reliable than localized menu captions. Resolve
     // the verb against the item's extension and the common Shell registrations.
@@ -234,8 +238,12 @@ std::wstring GetMenuCommandApplication(IContextMenu* menu, UINT commandId,
     const HRESULT verbResult = menu->GetCommandString(commandId - 1, GCS_VERBW, nullptr,
         reinterpret_cast<LPSTR>(verb), static_cast<UINT>(std::size(verb)));
     if (SUCCEEDED(verbResult) && verb[0]) {
-        const std::wstring registered = GetRegisteredVerbApplication(verb, label, itemPath);
-        if (!registered.empty()) return registered;
+        const std::wstring registered = GetRegisteredVerbApplication(verb, itemPath);
+        if (!registered.empty()) {
+            fwprintf(stderr, L"[LumaScopeShellHost] App attribution: label='%ls' verb='%ls' application='%ls' source=registered-verb.\\n",
+                label.c_str(), verb, registered.c_str());
+            return registered;
+        }
     } else {
         fwprintf(stderr, L"[LumaScopeShellHost] App attribution: GetCommandString failed for id=%u label='%ls' HRESULT=0x%08lX.\\n",
             commandId, label.c_str(), static_cast<unsigned long>(verbResult));
