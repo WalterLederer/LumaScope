@@ -1817,6 +1817,7 @@
 .detail-native-table.without-thumbnails {
   --detail-grid-columns:
     var(--detail-actions-width, 66px)
+    max(28px, calc(var(--detail-thumb-width, 36px) + 4px + var(--detail-col-0-delta, 0px)))
     var(--detail-col-1-width, 210px)
     var(--detail-col-2-width, 150px)
     var(--detail-col-3-width, 150px)
@@ -1832,6 +1833,7 @@
 }
 .detail-native-table.without-thumbnails.actions-column-right {
   --detail-grid-columns:
+    max(28px, calc(var(--detail-thumb-width, 36px) + 4px + var(--detail-col-0-delta, 0px)))
     var(--detail-col-1-width, 210px)
     var(--detail-col-2-width, 150px)
     var(--detail-col-3-width, 150px)
@@ -1959,4 +1961,12 @@
 }
 .detail-native-table.without-thumbnails > tbody.images.details-list > tr.detail-virtual-row > td.detail-thumb {
   background: transparent !important;
+}
+
+:host(.view-details-no-thumbnails) > .thumbnail-preview {
+  width: var(--detail-thumb-width, 36px) !important;
+  min-width: var(--detail-thumb-width, 36px) !important;
+  padding: 0 !important;
+  background: transparent !important;
+  cursor: default !important;
 }
