@@ -70,6 +70,7 @@ struct MenuEntry {
     unsigned depth = 0;
     int position = -1;
     bool separator = false;
+    bool customSeparator = false;
 };
 struct ColoredMenuItem { std::wstring label; COLORREF color; bool submenu = false; };
 std::map<std::wstring, COLORREF> g_menuColors;
@@ -271,7 +272,9 @@ void CollectMenuEntries(HMENU menu, IContextMenu* shellMenu, const std::wstring&
             continue;
         }
         if (info.fType & MFT_SEPARATOR) {
-            fwprintf(stderr, L"[LumaScopeShellHost] Menu separator at position=%d.\n", position);
+            const std::wstring key = L"__LUMASCOPE_SHELL_SEPARATOR__" + std::to_wstring(position);
+            entries.push_back({key, L"Existing separator", L"Windows Shell", depth, position, true, false});
+            fwprintf(stderr, L"[LumaScopeShellHost] Menu separator at position=%d.\\n", position);
             continue;
         }
 
@@ -318,7 +321,7 @@ struct MenuItemSnapshot {
 void ApplyMenuOrder(HMENU menu, std::vector<MenuEntry>& entries, const std::vector<std::wstring>& orderedKeys) {
     if (entries.size() < 2 || orderedKeys.empty()) return;
     std::vector<MenuEntry> nativeEntries;
-    for (const auto& entry : entries) if (!entry.separator) nativeEntries.push_back(entry);
+    for (const auto& entry : entries) if (!entry.customSeparator) nativeEntries.push_back(entry);
     if (nativeEntries.size() < 2) return;
 
     std::map<std::wstring, size_t> ranks;
@@ -354,7 +357,7 @@ void ApplyMenuOrder(HMENU menu, std::vector<MenuEntry>& entries, const std::vect
         snapshot.info.fMask = MIIM_FTYPE | MIIM_STATE | MIIM_ID | MIIM_SUBMENU
             | MIIM_CHECKMARKS | MIIM_DATA | MIIM_BITMAP;
         if (!GetMenuItemInfoW(menu, static_cast<UINT>(entry.position), TRUE, &snapshot.info)) return;
-        if (!(snapshot.info.fType & MFT_OWNERDRAW)) {
+        if (!(snapshot.info.fType & (MFT_OWNERDRAW | MFT_SEPARATOR))) {
             snapshot.text = MenuItemText(menu, static_cast<UINT>(entry.position), snapshot.info.wID);
             snapshot.info.fMask |= MIIM_STRING;
         }
@@ -388,7 +391,7 @@ void ApplyMenuOrder(HMENU menu, std::vector<MenuEntry>& entries, const std::vect
         entry.position = positions[slot];
         reordered.push_back(std::move(entry));
     }
-    entries.erase(std::remove_if(entries.begin(), entries.end(), [](const MenuEntry& entry) { return !entry.separator; }), entries.end());
+    entries.erase(std::remove_if(entries.begin(), entries.end(), [](const MenuEntry& entry) { return entry.customSeparator; }), entries.end());
     entries.insert(entries.end(), std::make_move_iterator(reordered.begin()), std::make_move_iterator(reordered.end()));
     fwprintf(stderr, L"[LumaScopeShellHost] Applied saved order to %zu Shell menu entries.\n", entries.size());
 }
@@ -400,7 +403,7 @@ void RestoreCustomSeparatorEntries(std::vector<MenuEntry>& entries,
             if (selected.find(key) == selected.end()) continue;
             const size_t insertAt = std::min(nativeBefore, entries.size());
             entries.insert(entries.begin() + static_cast<std::ptrdiff_t>(insertAt),
-                MenuEntry{key, L"Separator", L"LumaScope", 0, -1, true});
+                MenuEntry{key, L"Separator", L"LumaScope", 0, -1, true, true});
         } else {
             ++nativeBefore;
         }
@@ -419,14 +422,28 @@ void ApplyCustomSeparators(HMENU menu, const std::vector<std::wstring>& orderedK
                 MENUITEMINFOW info{};
                 info.cbSize = sizeof(info);
                 info.fMask = MIIM_FTYPE;
-                if (GetMenuItemInfoW(menu, static_cast<UINT>(position), TRUE, &info)
-                    && !(info.fType & MFT_SEPARATOR)) ++seenNative;
+                if (GetMenuItemInfoW(menu, static_cast<UINT>(position), TRUE, &info)) ++seenNative;
                 ++position;
             }
             InsertMenuW(menu, static_cast<UINT>(position), MF_BYPOSITION | MF_SEPARATOR, 0, nullptr);
         } else {
             ++nativeBefore;
         }
+    }
+}
+
+void ApplyMenuSeparatorFilter(HMENU menu, const std::vector<MenuEntry>& entries,
+    const std::set<std::wstring>& selected) {
+    std::vector<int> removePositions;
+    for (const auto& entry : entries) {
+        if (!entry.separator || entry.customSeparator) continue;
+        if (selected.find(entry.key) == selected.end() && entry.position >= 0)
+            removePositions.push_back(entry.position);
+    }
+    std::sort(removePositions.rbegin(), removePositions.rend());
+    for (const int position : removePositions) {
+        if (position < GetMenuItemCount(menu))
+            DeleteMenu(menu, static_cast<UINT>(position), MF_BYPOSITION);
     }
 }
 
@@ -641,7 +658,7 @@ void EditMenuFilter(std::vector<MenuEntry>& entries, std::set<std::wstring>& sel
             const size_t insertAt = static_cast<size_t>(std::distance(entries.begin(), lastChangedPosition));
             const unsigned separatorDepth = lastChangedPosition->depth;
             entries.insert(entries.begin() + static_cast<std::ptrdiff_t>(insertAt),
-                MenuEntry{key, L"Separator", L"LumaScope", separatorDepth, -1, true});
+                MenuEntry{key, L"Separator", L"LumaScope", separatorDepth, -1, true, true});
             selected.insert(key);
             g_lastChangedColorKey = key;
             configured = true;
@@ -989,6 +1006,7 @@ LRESULT CALLBACK HostWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
                                         Log(timing);
                                     }
                                     ApplyMenuOrder(menu, menuEntries, orderedKeys);
+                                    if (filterConfigured) ApplyMenuSeparatorFilter(menu, menuEntries, selectedFilter);
                                     if (filterConfigured) RestoreCustomSeparatorEntries(menuEntries, orderedKeys, selectedFilter);
                                     if (filterConfigured) ApplyMenuFilter(menu, L"", selectedFilter);
                                     ApplyCustomSeparators(menu, orderedKeys, selectedFilter);
