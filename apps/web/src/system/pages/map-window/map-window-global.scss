@@ -2947,3 +2947,143 @@ app-map-window .location-reverse-geocoding .fix-location-position-table tr.fix-l
 
 /* GPX table outer frame: keep the leading edge visible when the action column is on the right. */
 .map-window .gpx-database-native-table { border-left: var(--lumascope-table-line-width, 1px) solid var(--lumascope-table-line-color, var(--color-content-default-low, #454545)); }
+
+
+/* Final routing table layout: five shared tracks; resize grips belong to
+   their own heading cell, so their position is the exact cell boundary. */
+.map-window .routing-points-table-wrap .routing-points-list {
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 0 !important;
+  width: 100% !important;
+  min-width: 0 !important;
+  overflow: auto !important;
+}
+.map-window .routing-points-table-wrap .routing-points-column-header,
+.map-window .routing-points-table-wrap .routing-point-row {
+  display: grid !important;
+  grid-template-columns: 28px 32px minmax(100px, 1fr) minmax(160px, 1.2fr) 56px !important;
+  grid-auto-flow: row !important;
+  grid-auto-columns: unset !important;
+  gap: 0 !important;
+  column-gap: 0 !important;
+  width: 100% !important;
+  min-width: 0 !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  box-sizing: border-box !important;
+  border-radius: 0 !important;
+}
+.map-window .routing-points-table-wrap .routing-points-column-header.actions-left,
+.map-window .routing-points-table-wrap .routing-point-row.actions-left {
+  grid-template-columns: 56px 28px 32px minmax(100px, 1fr) minmax(160px, 1.2fr) !important;
+}
+.map-window .routing-points-table-wrap .routing-points-column-header > :not(.grid-column-resizer),
+.map-window .routing-points-table-wrap .routing-point-row > * {
+  position: relative !important;
+  display: flex !important;
+  align-items: center !important;
+  align-self: stretch !important;
+  justify-content: flex-start;
+  width: auto !important;
+  min-width: 0 !important;
+  max-width: none !important;
+  min-height: 0 !important;
+  margin: 0 !important;
+  padding: 3px 5px !important;
+  box-sizing: border-box !important;
+  overflow: hidden !important;
+  border-right: 1px solid var(--lumascope-table-line-color, var(--color-content-default-low, #454545)) !important;
+}
+.map-window .routing-points-table-wrap .routing-points-column-header > :last-child,
+.map-window .routing-points-table-wrap .routing-point-row > :last-child {
+  border-right: 0 !important;
+}
+.map-window .routing-points-table-wrap .routing-header-active,
+.map-window .routing-points-table-wrap .routing-point-active-cell,
+.map-window .routing-points-table-wrap .routing-header-endpoint,
+.map-window .routing-points-table-wrap .routing-point-endpoint-column {
+  justify-content: center !important;
+  padding-left: 1px !important;
+  padding-right: 1px !important;
+}
+.map-window .routing-points-table-wrap .routing-header-name,
+.map-window .routing-points-table-wrap .routing-point-name,
+.map-window .routing-points-table-wrap .routing-header-location,
+.map-window .routing-points-table-wrap .routing-point-location {
+  min-width: 0 !important;
+  max-width: none !important;
+  overflow: hidden !important;
+  white-space: nowrap !important;
+  text-overflow: ellipsis !important;
+}
+.map-window .routing-points-table-wrap .routing-point-location {
+  display: flex !important;
+  justify-content: flex-start !important;
+  font-family: Consolas, monospace !important;
+  font-size: 11px !important;
+}
+.map-window .routing-points-table-wrap .routing-header-actions,
+.map-window .routing-points-table-wrap .routing-point-actions {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 2px !important;
+  width: auto !important;
+  min-width: 0 !important;
+  padding: 2px !important;
+}
+.map-window .routing-points-table-wrap .routing-points-column-header.actions-left > .routing-header-actions,
+.map-window .routing-points-table-wrap .routing-point-row.actions-left > .routing-point-actions {
+  grid-column: 1 !important;
+  grid-row: 1 !important;
+}
+.map-window .routing-points-table-wrap .routing-points-column-header.actions-left > .routing-header-active,
+.map-window .routing-points-table-wrap .routing-point-row.actions-left > .routing-point-active-cell { grid-column: 2 !important; }
+.map-window .routing-points-table-wrap .routing-points-column-header.actions-left > .routing-header-endpoint,
+.map-window .routing-points-table-wrap .routing-point-row.actions-left > .routing-point-endpoint-column { grid-column: 3 !important; }
+.map-window .routing-points-table-wrap .routing-points-column-header.actions-left > .routing-header-name,
+.map-window .routing-points-table-wrap .routing-point-row.actions-left > .routing-point-name { grid-column: 4 !important; }
+.map-window .routing-points-table-wrap .routing-points-column-header.actions-left > .routing-header-location,
+.map-window .routing-points-table-wrap .routing-point-row.actions-left > .routing-point-location { grid-column: 5 !important; }
+.map-window .routing-points-table-wrap .routing-points-column-header:not(.actions-left) > .routing-header-active,
+.map-window .routing-points-table-wrap .routing-point-row:not(.actions-left) > .routing-point-active-cell { grid-column: 1 !important; }
+.map-window .routing-points-table-wrap .routing-points-column-header:not(.actions-left) > .routing-header-endpoint,
+.map-window .routing-points-table-wrap .routing-point-row:not(.actions-left) > .routing-point-endpoint-column { grid-column: 2 !important; }
+.map-window .routing-points-table-wrap .routing-points-column-header:not(.actions-left) > .routing-header-name,
+.map-window .routing-points-table-wrap .routing-point-row:not(.actions-left) > .routing-point-name { grid-column: 3 !important; }
+.map-window .routing-points-table-wrap .routing-points-column-header:not(.actions-left) > .routing-header-location,
+.map-window .routing-points-table-wrap .routing-point-row:not(.actions-left) > .routing-point-location { grid-column: 4 !important; }
+.map-window .routing-points-table-wrap .routing-points-column-header:not(.actions-left) > .routing-header-actions,
+.map-window .routing-points-table-wrap .routing-point-row:not(.actions-left) > .routing-point-actions { grid-column: 5 !important; }
+.map-window .routing-points-table-wrap .routing-points-column-header .grid-column-resizer {
+  position: absolute !important;
+  top: 0 !important;
+  right: -4px !important;
+  bottom: 0 !important;
+  left: auto !important;
+  z-index: 20 !important;
+  display: block !important;
+  width: 8px !important;
+  min-width: 8px !important;
+  max-width: 8px !important;
+  min-height: 0 !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  border: 0 !important;
+  transform: none !important;
+  cursor: col-resize !important;
+  touch-action: none !important;
+  background: transparent;
+}
+.map-window .routing-points-table-wrap .routing-points-column-header .grid-column-resizer:hover {
+  background: color-mix(in srgb, #2688e8 55%, transparent) !important;
+}
+.map-window .routing-points-table-wrap .routing-points-column-header > .routing-header-active .grid-column-resizer,
+.map-window .routing-points-table-wrap .routing-points-column-header > .routing-header-endpoint .grid-column-resizer,
+.map-window .routing-points-table-wrap .routing-points-column-header > .routing-header-name .grid-column-resizer,
+.map-window .routing-points-table-wrap .routing-points-column-header > .routing-header-location .grid-column-resizer {
+  right: -4px !important;
+}
+.map-window .routing-points-table-wrap .routing-points-column-header.actions-left > .routing-header-active,
+.map-window .routing-points-table-wrap .routing-point-row.actions-left > .routing-point-active-cell { grid-column: 2 !important; }
