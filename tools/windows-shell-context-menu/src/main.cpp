@@ -633,7 +633,7 @@ constexpr int kAvailableTitle = 4114;
 constexpr int kVisibleTitle = 4115;
 
 std::wstring EditorEntryLabel(const MenuEntry& entry) {
-    if (entry.separator) return L"────────  Separator";
+    if (entry.separator) return L"----------------  [Separator]";
     std::wstring label(entry.depth * 2, L' ');
     label += entry.label;
     label += L"    [";
@@ -875,10 +875,6 @@ LRESULT CALLBACK ContextMenuEditorProc(HWND window, UINT message, WPARAM wParam,
         }
         if (id == kEditorCancel) {
             DestroyWindow(window);
-            return 0;
-        }
-        if (id == kAvailableList || id == kVisibleList) {
-            RefreshEditorLists(window, *state);
             return 0;
         }
         break;
