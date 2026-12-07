@@ -570,24 +570,42 @@ export class ProcessManager {
           if (type === 'files' || type === 'folders') {
             const state = this.windowsShellFilterUpdates.get(type) ?? { configured: true, entries: [] };
             this.windowsShellFilterUpdates.delete(type);
-            this.windowsShellFilterSave = this.windowsShellFilterSave.then(async () => {
+            // Persist a snapshot of the complete editor result. Keep failures on the
+            // queue so RESULT handling can report them instead of silently accepting
+            // a configuration that was never written to disk.
+            const snapshot: WindowsShellFilterState = {
+              configured: state.configured,
+              entries: state.entries.map(entry => ({ ...entry }))
+            };
+            this.windowsShellFilterSave = this.windowsShellFilterSave.catch(() => undefined).then(async () => {
               const settings = readAppSettings();
               const current = settings['windowsContextMenu'] && typeof settings['windowsContextMenu'] === 'object'
                 ? settings['windowsContextMenu'] as Record<string, unknown> : {};
               await updateAppSettingsSection('root', {
-                windowsContextMenu: { ...current, [type]: state }
+                windowsContextMenu: { ...current, [type]: snapshot }
               });
               const legacyPath = join(app.getPath('appData'), 'LumaScope',
                 type === 'folders' ? 'windows-folder-context-menu-filter.txt' : 'windows-file-context-menu-filter.txt');
               await fs.unlink(legacyPath).catch(() => undefined);
-              console.info('[WindowsShellContextMenu] Saved ' + state.entries.length + ' ' + type + ' filter entries to LumaScope.config.json.');
+              console.info('[WindowsShellContextMenu] Persisted ' + snapshot.entries.length + ' ' + type
+                + ' context-menu entries (' + snapshot.entries.filter(entry => entry.selected).length + ' visible).');
             }).catch(error => {
-              console.error('[WindowsShellContextMenu] Could not save context-menu filter to config:', error);
+              console.error('[WindowsShellContextMenu] FAILED to persist ' + type + ' context-menu settings:', error);
+              throw error;
             });
           }
         } else if (line === 'RESULT\t0') {
-          this.windowsShellResponse?.();
-          this.windowsShellResponse = null;
+          // FILTER_DONE is emitted before RESULT. Wait until the config transaction
+          // completes so a successful editor close cannot mask a failed disk write.
+          const response = this.windowsShellResponse;
+          void this.windowsShellFilterSave.then(() => {
+            response?.();
+          }, error => {
+            response?.(new Error('The context-menu settings could not be saved: '
+              + (error instanceof Error ? error.message : String(error))));
+          }).finally(() => {
+            if (this.windowsShellResponse === response) this.windowsShellResponse = null;
+          });
         } else if (line.startsWith('RESULT\t')) {
           this.windowsShellResponse?.(new Error(line.slice(7) || 'The Shell host request failed.'));
           this.windowsShellResponse = null;
