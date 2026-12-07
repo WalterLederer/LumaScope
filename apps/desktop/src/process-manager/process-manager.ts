@@ -660,22 +660,38 @@ export class ProcessManager {
 
   @IpcHandler({ name: 'ProcessManager.showWindowsContextMenu' })
   readonly showWindowsContextMenu = async (_: IpcMainInvokeEvent, filePath: string, screenX: number, screenY: number): Promise<void> => {
+    const requestStarted = performance.now();
+    const logRequestStage = (stage: string, started: number): void => {
+      console.info('[WindowsShellContextMenu] Timing ' + stage + '=' + (performance.now() - started).toFixed(1) + ' ms; total=' + (performance.now() - requestStarted).toFixed(1) + ' ms.');
+    };
+    console.info('[WindowsShellContextMenu] Timing IPC handler entered.');
     if (process.platform !== 'win32') throw new Error('The Windows Shell context menu is only available on Windows.');
     if (typeof filePath !== 'string' || !filePath.trim()) throw new Error('A file path is required.');
     if (!Number.isFinite(screenX) || !Number.isFinite(screenY)) throw new Error('A valid screen position is required.');
+    const statStarted = performance.now();
     const file = await stat(filePath);
+    logRequestStage('stat', statStarted);
     if (!file.isFile() && !file.isDirectory()) throw new Error('The Windows Shell context menu requires a file or folder.');
     const mainWindow = App.mainWindow;
     if (!mainWindow || mainWindow.isDestroyed()) throw new Error('The main application window is not available.');
     const point = screen.dipToScreenPoint({ x: Math.round(screenX), y: Math.round(screenY) });
+    logRequestStage('coordinate conversion', requestStarted);
     const pathHex = Buffer.from(filePath, 'utf16le').toString('hex');
     const filterType: WindowsShellFilterType = file.isDirectory() ? 'folders' : 'files';
+    const queuedAt = performance.now();
     const request = this.windowsShellRequestQueue.then(async () => {
+      logRequestStage('queue wait', queuedAt);
+      const hostStarted = performance.now();
       await this.ensureWindowsShellHost();
+      logRequestStage('ensure host', hostStarted);
       // A filter edit is acknowledged by the native host before its asynchronous
       // config write necessarily completes. Serialize the next menu read after that write.
+      const filterSaveStarted = performance.now();
       await this.windowsShellFilterSave;
+      logRequestStage('filter-save wait', filterSaveStarted);
+      const filterStarted = performance.now();
       const filter = await this.getWindowsShellFilter(filterType);
+      logRequestStage('read filter', filterStarted);
       this.windowsShellFilterUpdates.delete(filterType);
       const selectedKeysHex = filter.selectedKeys.map(key => this.encodeWindowsShellHex(key)).join(',');
       const colorsHex = Object.entries(filter.colors).map(([key, color]) => this.encodeWindowsShellHex(key) + ':' + color).join(',');
@@ -706,6 +722,7 @@ export class ProcessManager {
         }, 30000);
         this.windowsShellInteractive = () => clearTimeout(timeout);
         this.windowsShellResponse = error => {
+          logRequestStage('native response', requestStarted);
           clearTimeout(timeout);
           this.windowsShellInteractive = null;
           this.windowsShellResponse = null;
@@ -713,7 +730,7 @@ export class ProcessManager {
           else resolve();
         };
         try {
-          console.info('[WindowsShellContextMenu] Sending context-menu request for: ' + filePath);
+          console.info('[WindowsShellContextMenu] Timing sending SHOW; total=' + (performance.now() - requestStarted).toFixed(1) + ' ms; path=' + filePath);
           this.writeWindowsShellCommand('SHOW\t' + point.x + '\t' + point.y + '\t' + pathHex + '\t' + (filter.configured ? '1' : '0') + '\t' + selectedKeysHex + '\t' + colorsHex);
         } catch (error) {
           clearTimeout(timeout);
