@@ -9161,7 +9161,8 @@ export class MapWindow implements OnInit, OnDestroy {
     try {
       const widths = JSON.parse(this.readSetting(settingKey, '[]')) as number[];
       const width = widths?.[columnIndex];
-      return Number.isFinite(width) && width > 0 ? `${width}px` : null;
+      const minimum = settingKey === 'routingPointColumnWidths' ? ([48, 64, 76][columnIndex] ?? 0) : 0;
+      return Number.isFinite(width) && width > 0 ? `${Math.max(width, minimum)}px` : null;
     } catch { return null; }
   };
   protected readonly startMapGridColumnResize = (event: PointerEvent, containerSelector: string, settingKey: string, columnIndex: number, minimum: number): void => {
