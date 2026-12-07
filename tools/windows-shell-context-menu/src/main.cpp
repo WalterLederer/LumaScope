@@ -1082,9 +1082,9 @@ LRESULT CALLBACK ContextMenuEditorProc(HWND window, UINT message, WPARAM wParam,
     return DefWindowProcW(window, message, wParam, lParam);
 }
 
-void EditMenuFilter(std::vector<MenuEntry>& entries, std::set<std::wstring>& selected,
+bool EditMenuFilter(std::vector<MenuEntry>& entries, std::set<std::wstring>& selected,
     bool& configured, bool folderMenu, int, int) {
-    if (entries.empty()) return;
+    if (entries.empty()) return false;
     ContextMenuEditorState state;
     state.entries = &entries;
     state.selected = &selected;
@@ -1112,14 +1112,14 @@ void EditMenuFilter(std::vector<MenuEntry>& entries, std::set<std::wstring>& sel
         cls.hbrBackground = reinterpret_cast<HBRUSH>(COLOR_BTNFACE + 1);
         registered = RegisterClassW(&cls) != 0 || GetLastError() == ERROR_CLASS_ALREADY_EXISTS;
     }
-    if (!registered) return;
+    if (!registered) return false;
 
     const wchar_t* title = folderMenu ? L"Edit folder context menu" : L"Edit file context menu";
     const DWORD style = WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN;
     HWND dialog = CreateWindowExW(WS_EX_DLGMODALFRAME, kContextEditorClass, title, style,
         CW_USEDEFAULT, CW_USEDEFAULT, 1120, 680, g_hostWindow, nullptr,
         GetModuleHandleW(nullptr), &state);
-    if (!dialog) return;
+    if (!dialog) return false;
     EnableWindow(g_hostWindow, FALSE);
     ShowWindow(dialog, SW_SHOW);
     UpdateWindow(dialog);
@@ -1134,7 +1134,7 @@ void EditMenuFilter(std::vector<MenuEntry>& entries, std::set<std::wstring>& sel
     EnableWindow(g_hostWindow, TRUE);
     SetForegroundWindow(g_hostWindow);
 
-    if (!state.accepted) return;
+    if (!state.accepted) return false;
     entries = state.originalEntries;
     selected = state.workingSelected;
     g_menuColors = state.workingColors;
@@ -1153,6 +1153,7 @@ void EditMenuFilter(std::vector<MenuEntry>& entries, std::set<std::wstring>& sel
         if (selected.find(entry.key) == selected.end()) reordered.push_back(entry);
     entries = std::move(reordered);
     configured = true;
+    return true;
 }
 
 
@@ -1528,11 +1529,14 @@ LRESULT CALLBACK HostWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
                                     g_coloredMenuData.clear();
                                     fwprintf(stderr, L"[LumaScopeShellHost] TrackPopupMenuEx returned command=%u.\n", selected);
                                     if (selected == kEditContextMenuCommand) {
-                                        EditMenuFilter(menuEntries, selectedFilter, filterConfigured, folderMenu, x, y);
-                                        EmitMenuFilter(menuEntries, selectedFilter, folderMenu);
-                                        Log(folderMenu
-                                            ? "[LumaScopeShellHost] Folder context-menu selection saved.\n"
-                                            : "[LumaScopeShellHost] File context-menu selection saved.\n");
+                                        if (EditMenuFilter(menuEntries, selectedFilter, filterConfigured, folderMenu, x, y)) {
+                                            EmitMenuFilter(menuEntries, selectedFilter, folderMenu);
+                                            Log(folderMenu
+                                                ? "[LumaScopeShellHost] Folder context-menu selection saved.\\n"
+                                                : "[LumaScopeShellHost] File context-menu selection saved.\\n");
+                                        } else {
+                                            Log("[LumaScopeShellHost] Context-menu editor cancelled; configuration unchanged.\\n");
+                                        }
                                     } else if (selected == kLumaScopeMenuCommand) {
                                         // Return the exact target path to Electron. The renderer
                                         // opens the existing row-actions popup for that file.
