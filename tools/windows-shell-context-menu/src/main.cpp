@@ -507,14 +507,17 @@ LRESULT CALLBACK HostWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
             && g_coloredMenuData.count(draw->itemData) != 0) {
             auto* colored = reinterpret_cast<ColoredMenuItem*>(draw->itemData);
             const bool hot = (draw->itemState & ODS_SELECTED) != 0;
-            COLORREF background = colored->color;
-            if (hot) background = RGB((GetRValue(background) + 255) / 2, (GetGValue(background) + 255) / 2, (GetBValue(background) + 255) / 2);
+            // Match the native menu's inverted hover treatment: use the
+            // system highlight background and highlight text while selected.
+            // The configured entry color is retained for the idle state.
+            const COLORREF background = hot ? GetSysColor(COLOR_HIGHLIGHT) : colored->color;
             HBRUSH brush = CreateSolidBrush(background);
             FillRect(draw->hDC, &draw->rcItem, brush);
             DeleteObject(brush);
             SetBkMode(draw->hDC, TRANSPARENT);
             const int luminance = (GetRValue(background) * 299 + GetGValue(background) * 587 + GetBValue(background) * 114) / 1000;
-            SetTextColor(draw->hDC, luminance > 155 ? RGB(24, 24, 24) : RGB(255, 255, 255));
+            SetTextColor(draw->hDC, hot ? GetSysColor(COLOR_HIGHLIGHTTEXT)
+                : luminance > 155 ? RGB(24, 24, 24) : RGB(255, 255, 255));
             // Reserve a dedicated right-hand gutter for the submenu arrow;
             // the label (including ellipsis) must never paint into that area.
             RECT textRect = draw->rcItem; textRect.left += 28;
@@ -547,12 +550,12 @@ LRESULT CALLBACK HostWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
         }
         if (draw && draw->CtlType == ODT_MENU && draw->itemID == kEditContextMenuCommand) {
             const bool hot = (draw->itemState & ODS_SELECTED) != 0;
-            const COLORREF background = hot ? RGB(104, 76, 145) : RGB(77, 55, 111);
+            const COLORREF background = hot ? GetSysColor(COLOR_HIGHLIGHT) : RGB(77, 55, 111);
             HBRUSH brush = CreateSolidBrush(background);
             FillRect(draw->hDC, &draw->rcItem, brush);
             DeleteObject(brush);
             SetBkMode(draw->hDC, TRANSPARENT);
-            SetTextColor(draw->hDC, RGB(255, 255, 255));
+            SetTextColor(draw->hDC, hot ? GetSysColor(COLOR_HIGHLIGHTTEXT) : RGB(255, 255, 255));
             HFONT font = static_cast<HFONT>(GetStockObject(DEFAULT_GUI_FONT));
             HGDIOBJ previousFont = SelectObject(draw->hDC, font);
             RECT textRect = draw->rcItem;
@@ -692,7 +695,15 @@ LRESULT CALLBACK HostWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
                                 constexpr UINT firstCommand = 1;
                                 constexpr UINT lastCommand = 0x7FFF;
                                 Log("[LumaScopeShellHost] Calling QueryContextMenu with CMF_NORMAL. A registered shell extension may block inside this COM call.\n");
+                                const ULONGLONG queryContextMenuStarted = GetTickCount64();
                                 hr = retained->menu->QueryContextMenu(menu, 0, firstCommand, lastCommand, CMF_NORMAL);
+                                {
+                                    char timing[160]{};
+                                    std::snprintf(timing, sizeof(timing),
+                                        "[LumaScopeShellHost] QueryContextMenu duration=%llu ms.\\n",
+                                        static_cast<unsigned long long>(GetTickCount64() - queryContextMenuStarted));
+                                    Log(timing);
+                                }
                                 if (FAILED(hr)) {
                                     fwprintf(stderr, L"[LumaScopeShellHost] QueryContextMenu failed: 0x%08lX\n", static_cast<unsigned long>(hr));
                                 }
@@ -704,8 +715,17 @@ LRESULT CALLBACK HostWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
                                     SetForegroundWindow(window);
                                     fwprintf(stderr, L"[LumaScopeShellHost] Displaying context menu at %d,%d.\n", x, y);
                                     std::vector<MenuEntry> menuEntries;
+                                    const ULONGLONG collectEntriesStarted = GetTickCount64();
                                     const std::wstring contextApplication = GetContextMenuApplication(retained->menu);
                                     CollectMenuEntries(menu, retained->menu, path, L"", 0, contextApplication, menuEntries);
+                                    {
+                                        char timing[160]{};
+                                        std::snprintf(timing, sizeof(timing),
+                                            "[LumaScopeShellHost] CollectMenuEntries duration=%llu ms; entries=%zu.\\n",
+                                            static_cast<unsigned long long>(GetTickCount64() - collectEntriesStarted),
+                                            menuEntries.size());
+                                        Log(timing);
+                                    }
                                     if (filterConfigured) ApplyMenuFilter(menu, L"", selectedFilter);
                                     NormalizeMenuSeparators(menu);
                                     AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
