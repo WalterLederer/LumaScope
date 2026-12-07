@@ -719,9 +719,13 @@ LRESULT CALLBACK HostWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
                             if (menu) {
                                 constexpr UINT firstCommand = 1;
                                 constexpr UINT lastCommand = 0x7FFF;
-                                Log("[LumaScopeShellHost] Calling QueryContextMenu with CMF_NORMAL. A registered shell extension may block inside this COM call.\n");
+                                // This is an item context menu, not a background menu.
+                                // Ask modern handlers to evaluate verb state asynchronously
+                                // so slow state checks do not unnecessarily delay popup display.
+                                constexpr UINT contextMenuFlags = CMF_ITEMMENU | CMF_ASYNCVERBSTATE;
+                                Log("[LumaScopeShellHost] Calling QueryContextMenu with CMF_ITEMMENU | CMF_ASYNCVERBSTATE.\\n");
                                 const ULONGLONG queryContextMenuStarted = GetTickCount64();
-                                hr = retained->menu->QueryContextMenu(menu, 0, firstCommand, lastCommand, CMF_NORMAL);
+                                hr = retained->menu->QueryContextMenu(menu, 0, firstCommand, lastCommand, contextMenuFlags);
                                 {
                                     char timing[160]{};
                                     std::snprintf(timing, sizeof(timing),
