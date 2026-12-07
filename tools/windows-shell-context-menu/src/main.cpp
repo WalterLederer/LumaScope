@@ -664,9 +664,13 @@ std::wstring EditorEntryLabel(const MenuEntry& entry) {
     if (entry.separator) return L"----------------  [Separator]";
     std::wstring label(entry.depth * 2, L' ');
     label += entry.label;
-    label += L"    [";
-    label += entry.application.empty() ? L"Unknown app" : entry.application;
-    label += L"]";
+    if (!entry.application.empty()
+        && entry.application != L"Windows / Unknown"
+        && entry.application != L"Unknown app") {
+        label += L"    [";
+        label += entry.application;
+        label += L"]";
+    }
     return label;
 }
 
@@ -797,7 +801,11 @@ void DrawContextEditorListItem(const DRAWITEMSTRUCT* draw, ContextMenuEditorStat
         : luminance > 155 ? RGB(24, 24, 24) : RGB(255, 255, 255));
     if (entry.separator) {
         const int y = (draw->rcItem.top + draw->rcItem.bottom) / 2;
-        HPEN pen = CreatePen(PS_SOLID, 1, GetSysColor(COLOR_GRAYTEXT));
+        // Keep the separator visible against the selected-row highlight.
+        // Using COLOR_GRAYTEXT here made the line disappear on the blue selection.
+        const COLORREF separatorColor = selected
+            ? GetSysColor(COLOR_HIGHLIGHTTEXT) : GetSysColor(COLOR_GRAYTEXT);
+        HPEN pen = CreatePen(PS_SOLID, 1, separatorColor);
         HGDIOBJ oldPen = SelectObject(draw->hDC, pen);
         MoveToEx(draw->hDC, draw->rcItem.left + 12, y, nullptr);
         LineTo(draw->hDC, draw->rcItem.right - 12, y);
