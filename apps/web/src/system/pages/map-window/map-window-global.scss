@@ -2862,8 +2862,7 @@ app-map-window .location-reverse-geocoding .fix-location-position-table tr.fix-l
 }
 
 
-/* Routing table final layout: exactly five visible columns (Use, Mark, Name,
-   Location, row actions). The obsolete empty delete column is removed. */
+/* Routing table: header and data rows share one exact grid definition. */
 .map-window .routing-points-table-wrap { position: relative; display: block; width: 100%; min-width: 0; }
 .map-window .routing-points-list {
   display: flex !important; flex-direction: column !important; gap: 0 !important;
@@ -2874,14 +2873,14 @@ app-map-window .location-reverse-geocoding .fix-location-position-table tr.fix-l
 .map-window .routing-points-column-header,
 .map-window .routing-point-row {
   display: grid !important;
-  grid-template-columns: var(--routingPointColumnWidths-0, 42px) var(--routingPointColumnWidths-1, 42px) minmax(140px, 1fr) minmax(200px, 1.2fr) 56px !important;
+  grid-template-columns: var(--routingPointColumnWidths-0, 28px) var(--routingPointColumnWidths-1, 34px) var(--routingPointColumnWidths-2, minmax(140px, 1fr)) var(--routingPointColumnWidths-3, minmax(200px, 1.2fr)) 56px !important;
   align-items: stretch !important; width: 100% !important; min-width: 0;
   column-gap: 0 !important; gap: 0 !important; padding: 0 !important;
   border: 0 !important; border-radius: 0 !important; box-sizing: border-box;
 }
 .map-window .routing-points-column-header.actions-left,
 .map-window .routing-point-row.actions-left {
-  grid-template-columns: 56px var(--routingPointColumnWidths-0, 42px) var(--routingPointColumnWidths-1, 42px) minmax(140px, 1fr) minmax(200px, 1.2fr) !important;
+  grid-template-columns: 56px var(--routingPointColumnWidths-0, 28px) var(--routingPointColumnWidths-1, 34px) var(--routingPointColumnWidths-2, minmax(140px, 1fr)) var(--routingPointColumnWidths-3, minmax(200px, 1.2fr)) !important;
 }
 .map-window .routing-points-column-header {
   position: relative; min-height: 34px !important;
@@ -2916,11 +2915,14 @@ app-map-window .location-reverse-geocoding .fix-location-position-table tr.fix-l
 .map-window .routing-point-row.actions-left > .routing-point-actions { order: -1; }
 .map-window .routing-point-actions .routing-point-index { margin: 0 !important; }
 .map-window .routing-points-column-header > .grid-column-resizer {
-  position: absolute !important; z-index: 5; top: 0; bottom: 0; width: 7px !important;
+  position: absolute !important; z-index: 5; top: 0; bottom: 0; width: 9px !important;
   min-height: 0 !important; padding: 0 !important; border: 0 !important; transform: translateX(50%);
+  cursor: col-resize; touch-action: none;
 }
-.map-window .routing-column-resizer-use { left: calc(var(--routingPointColumnWidths-0, 42px) + (var(--routingPointActionsLeft, 0) * 56px)); }
-.map-window .routing-column-resizer-mark { left: calc(var(--routingPointColumnWidths-0, 42px) + var(--routingPointColumnWidths-1, 42px) + (var(--routingPointActionsLeft, 0) * 56px)); }
+.map-window .routing-column-resizer-use { left: calc(var(--routingPointColumnWidths-0, 28px) + (var(--routingPointActionsLeft, 0) * 56px)); }
+.map-window .routing-column-resizer-mark { left: calc(var(--routingPointColumnWidths-0, 28px) + var(--routingPointColumnWidths-1, 34px) + (var(--routingPointActionsLeft, 0) * 56px)); }
+.map-window .routing-column-resizer-name { left: calc(var(--routingPointColumnWidths-0, 28px) + var(--routingPointColumnWidths-1, 34px) + var(--routingPointColumnWidths-2, 140px) + (var(--routingPointActionsLeft, 0) * 56px)); }
+.map-window .routing-column-resizer-location { left: calc(var(--routingPointColumnWidths-0, 28px) + var(--routingPointColumnWidths-1, 34px) + var(--routingPointColumnWidths-2, 140px) + var(--routingPointColumnWidths-3, 200px) + (var(--routingPointActionsLeft, 0) * 56px)); }
 .map-window .routing-points-column-header.actions-left { --routingPointActionsLeft: 1; }
 .map-window .routing-points-column-header:not(.actions-left) { --routingPointActionsLeft: 0; }
 .map-window .routing-points-height-resizer {
@@ -2941,3 +2943,6 @@ app-map-window .location-reverse-geocoding .fix-location-position-table tr.fix-l
 .map-window .routing-point-row.actions-left > .routing-point-actions {
   border-right: 1px solid var(--lumascope-table-line-color, var(--color-content-default-low, #454545)) !important;
 }
+
+/* GPX table outer frame: keep the leading edge visible when the action column is on the right. */
+.map-window .gpx-database-native-table { border-left: var(--lumascope-table-line-width, 1px) solid var(--lumascope-table-line-color, var(--color-content-default-low, #454545)); }
