@@ -1974,8 +1974,26 @@
   background: var(--color-surface-default-low, #fff);
 }
 .detail-table.header-only-mode > .detail-native-table {
+  display: table !important;
+  table-layout: fixed !important;
+  width: max-content !important;
+  min-width: 0 !important;
   margin: 0;
 }
-.detail-table.header-only-mode .detail-header-statistics {
-  display: grid !important;
+.detail-table.header-only-mode > .detail-native-table > thead {
+  display: table-header-group !important;
+}
+.detail-table.header-only-mode > .detail-native-table > thead > tr.detail-header-labels,
+.detail-table.header-only-mode > .detail-native-table > thead > tr.detail-header-statistics {
+  display: table-row !important;
+  width: auto !important;
+  min-width: 0 !important;
+  grid-template-columns: none !important;
+}
+.detail-table.header-only-mode > .detail-native-table > thead > tr.detail-header-labels > th,
+.detail-table.header-only-mode > .detail-native-table > thead > tr.detail-header-statistics > th {
+  display: table-cell !important;
+  width: auto !important;
+  min-width: 0 !important;
+  vertical-align: middle !important;
 }
