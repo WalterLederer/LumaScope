@@ -65,6 +65,13 @@ const api: Desktop = {
     openPath: (filePath: string) => ipcRenderer.invoke('ProcessManager.openPath', filePath),
     openWith: (filePath: string) => ipcRenderer.invoke('ProcessManager.openWith', filePath),
     showWindowsContextMenu: (filePath: string, screenX: number, screenY: number) => ipcRenderer.invoke('ProcessManager.showWindowsContextMenu', filePath, screenX, screenY),
+    onWindowsContextMenuAction: callback => {
+      const listener = (_event: Electron.IpcRendererEvent, filePath: string): void => {
+        if (typeof filePath === 'string' && filePath.length > 0) callback(filePath);
+      };
+      ipcRenderer.on('ProcessManager.windowsContextMenuAction', listener);
+      return () => ipcRenderer.removeListener('ProcessManager.windowsContextMenuAction', listener);
+    },
     openExternal: (url: string) => ipcRenderer.invoke('ProcessManager.openExternal', url),
     quit: (code: number) => ipcRenderer.invoke('ProcessManager.quit', code),
     setWindowTitle: (title: string) => ipcRenderer.invoke('ProcessManager.setWindowTitle', title)
