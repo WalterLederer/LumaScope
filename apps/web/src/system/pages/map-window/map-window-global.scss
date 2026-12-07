@@ -3116,6 +3116,13 @@ app-map-window .location-reverse-geocoding .fix-location-position-table tr.fix-l
   border-radius: 0 !important;
 }
 .map-window .custom-poi-list > .custom-poi-column-header > *,
+.map-window .custom-poi-list > .custom-poi-row {
+  border: 0 !important;
+  border-bottom: 1px solid var(--lumascope-table-line-color, var(--color-content-default-low, #454545)) !important;
+}
+.map-window .custom-poi-list > .custom-poi-row.selected {
+  box-shadow: inset 0 0 0 1px var(--color-border-strong, rgba(120,100,170,.75));
+}
 .map-window .custom-poi-list > .custom-poi-row > * {
   position: relative;
   display: flex !important;
@@ -3179,7 +3186,7 @@ app-map-window .location-reverse-geocoding .fix-location-position-table tr.fix-l
 .map-window .custom-poi-list > .custom-poi-row.actions-left > .custom-poi-feature-code { grid-column: 4 !important; }
 .map-window .custom-poi-list > .custom-poi-column-header.actions-left > .custom-poi-data-heading:nth-of-type(5),
 .map-window .custom-poi-list > .custom-poi-row.actions-left > .custom-poi-coordinates { grid-column: 5 !important; }
-.map-window .custom-poi-list > .custom-poi-column-header.actions-left > .custom-poi-header-actions,
+.map-window .custom-poi-list > .custom-poi-column-header.actions-left > .custom-poi-header-actions { display: none !important; }
 .map-window .custom-poi-list > .custom-poi-row.actions-left > .custom-poi-row-actions { grid-column: 1 !important; }
 .map-window .custom-poi-list > .custom-poi-column-header:not(.actions-left) > .custom-poi-header-index,
 .map-window .custom-poi-list > .custom-poi-row:not(.actions-left) > .custom-poi-index { grid-column: 1 !important; }
@@ -3208,4 +3215,9 @@ app-map-window .location-reverse-geocoding .fix-location-position-table tr.fix-l
 .map-window .gpx-file-list {
   border-left: var(--list-divider-width, 1px) solid var(--list-divider-color, var(--color-content-default-low, #454545)) !important;
   border-right: var(--list-divider-width, 1px) solid var(--list-divider-color, var(--color-content-default-low, #454545)) !important;
+}
+
+/* Explicit leading edge for both native and custom Track table presentations. */
+.map-window .gpx-database-table > .gpx-database-native-table {
+  border-left: var(--lumascope-table-line-width, 1px) solid var(--lumascope-table-line-color, var(--color-content-default-low, #454545)) !important;
 }
