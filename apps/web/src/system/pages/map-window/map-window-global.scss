@@ -2860,3 +2860,78 @@ app-map-window .location-reverse-geocoding .fix-location-position-table tr.fix-l
   max-width: 100% !important;
   overflow: hidden !important;
 }
+
+
+/* Routing table final layout: exactly five visible columns (Use, Mark, Name,
+   Location, row actions). The obsolete empty delete column is removed. */
+.map-window .routing-points-table-wrap { position: relative; display: block; width: 100%; min-width: 0; }
+.map-window .routing-points-list {
+  display: flex !important; flex-direction: column !important; gap: 0 !important;
+  width: 100%; min-width: 0; overflow: auto;
+  border: 1px solid var(--lumascope-table-line-color, var(--color-content-default-low, #454545)) !important;
+  box-sizing: border-box;
+}
+.map-window .routing-points-column-header,
+.map-window .routing-point-row {
+  display: grid !important;
+  grid-template-columns: var(--routingPointColumnWidths-0, 42px) var(--routingPointColumnWidths-1, 42px) minmax(140px, 1fr) minmax(200px, 1.2fr) 56px !important;
+  align-items: stretch !important; width: 100% !important; min-width: 0;
+  column-gap: 0 !important; gap: 0 !important; padding: 0 !important;
+  border: 0 !important; border-radius: 0 !important; box-sizing: border-box;
+}
+.map-window .routing-points-column-header.actions-left,
+.map-window .routing-point-row.actions-left {
+  grid-template-columns: 56px var(--routingPointColumnWidths-0, 42px) var(--routingPointColumnWidths-1, 42px) minmax(140px, 1fr) minmax(200px, 1.2fr) !important;
+}
+.map-window .routing-points-column-header {
+  position: relative; min-height: 34px !important;
+  background: var(--color-surface-default-low, #202124) !important;
+  border-bottom: 1px solid var(--lumascope-table-line-color, var(--color-content-default-low, #454545)) !important;
+}
+.map-window .routing-point-row { min-height: 38px !important; border-bottom: 1px solid var(--lumascope-table-line-color, var(--color-content-default-low, #454545)) !important; }
+.map-window .routing-point-row:last-child { border-bottom: 0 !important; }
+.map-window .routing-points-column-header > :not(.grid-column-resizer),
+.map-window .routing-point-row > * {
+  display: flex; align-items: center; align-self: stretch; min-width: 0 !important;
+  width: auto !important; max-width: none !important; min-height: 0 !important;
+  margin: 0 !important; padding: 4px 7px !important; box-sizing: border-box !important;
+  border-right: 1px solid var(--lumascope-table-line-color, var(--color-content-default-low, #454545)) !important;
+}
+.map-window .routing-points-column-header > :last-child,
+.map-window .routing-point-row > :last-child { border-right: 0 !important; }
+.map-window .routing-points-column-header.actions-left > .routing-header-location,
+.map-window .routing-point-row.actions-left > .routing-point-location { border-right: 0 !important; }
+.map-window .routing-header-active, .map-window .routing-point-active-cell,
+.map-window .routing-header-endpoint, .map-window .routing-point-endpoint-column { justify-content: center; text-align: center; }
+.map-window .routing-header-name, .map-window .routing-point-name,
+.map-window .routing-header-location, .map-window .routing-point-location {
+  overflow: hidden !important; white-space: nowrap !important; text-overflow: ellipsis !important;
+}
+.map-window .routing-point-location { display: flex !important; justify-content: flex-start; font-family: Consolas, monospace; font-size: 11px; font-variant-numeric: tabular-nums; }
+.map-window .routing-header-actions, .map-window .routing-point-actions {
+  display: flex !important; align-items: center; justify-content: center; gap: 3px;
+  min-width: 0 !important; width: 100% !important; padding: 3px !important;
+}
+.map-window .routing-header-actions.actions-left,
+.map-window .routing-point-row.actions-left > .routing-point-actions { order: -1; }
+.map-window .routing-point-actions .routing-point-index { margin: 0 !important; }
+.map-window .routing-points-column-header > .grid-column-resizer {
+  position: absolute !important; z-index: 5; top: 0; bottom: 0; width: 7px !important;
+  min-height: 0 !important; padding: 0 !important; border: 0 !important; transform: translateX(50%);
+}
+.map-window .routing-column-resizer-use { left: calc(var(--routingPointColumnWidths-0, 42px) + (var(--routingPointActionsLeft, 0) * 56px)); }
+.map-window .routing-column-resizer-mark { left: calc(var(--routingPointColumnWidths-0, 42px) + var(--routingPointColumnWidths-1, 42px) + (var(--routingPointActionsLeft, 0) * 56px)); }
+.map-window .routing-points-column-header.actions-left { --routingPointActionsLeft: 1; }
+.map-window .routing-points-column-header:not(.actions-left) { --routingPointActionsLeft: 0; }
+.map-window .routing-points-height-resizer {
+  position: absolute !important; z-index: 12; right: 1px; bottom: 1px;
+  display: flex; align-items: flex-end; justify-content: flex-end;
+  width: 16px; height: 16px; margin: 0 !important; padding: 0 1px 1px 0;
+  box-sizing: border-box; cursor: nwse-resize; touch-action: none; user-select: none; background: transparent;
+}
+.map-window .routing-points-height-resizer span {
+  display: block; width: 9px; height: 9px; border-right: 2px solid var(--color-content-default-medium, #888);
+  border-bottom: 2px solid var(--color-content-default-medium, #888); border-radius: 0; background: transparent; opacity: .9;
+}
+.map-window .routing-points-height-resizer:hover span { border-color: var(--theme-button-color, #8ab4f8); opacity: 1; }
+.map-window .routing-point-action-menu { min-width: 190px; width: 190px; }
