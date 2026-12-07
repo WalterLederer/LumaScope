@@ -137,6 +137,12 @@ export class ThumbnailComponent implements OnDestroy {
 
   readonly clicked = output<FileInfo>();
 
+  readonly onDetailThumbnailCellClick = (event: MouseEvent): void => {
+    if (this.viewMode() !== 'details') return;
+    event.stopPropagation();
+    this.clicked.emit(this.image());
+  };
+
   readonly doubleClicked = output<FileInfo>();
 
   readonly rowSelected = output<FileInfo>();
