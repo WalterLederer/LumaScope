@@ -204,11 +204,11 @@ void CollectMenuEntries(HMENU menu, IContextMenu* shellMenu, const std::wstring&
         // that must not make an otherwise valid top-level command disappear.
         info.fMask = MIIM_ID | MIIM_SUBMENU | MIIM_FTYPE;
         if (!GetMenuItemInfoW(menu, static_cast<UINT>(position), TRUE, &info)) {
-            fwprintf(stderr, L"[LumaScopeShellHost] Menu metadata inspection failed at position=%d.\\n", position);
+            fwprintf(stderr, L"[LumaScopeShellHost] Menu metadata inspection failed at position=%d.\n", position);
             continue;
         }
         if (info.fType & MFT_SEPARATOR) {
-            fwprintf(stderr, L"[LumaScopeShellHost] Menu separator at position=%d.\\n", position);
+            fwprintf(stderr, L"[LumaScopeShellHost] Menu separator at position=%d.\n", position);
             continue;
         }
 
@@ -222,7 +222,7 @@ void CollectMenuEntries(HMENU menu, IContextMenu* shellMenu, const std::wstring&
             const std::wstring application = GetMenuCommandApplication(
                 shellMenu, info.wID, itemPath, fallbackApplication);
             entries.push_back({key, submenuLabel, application, depth});
-            fwprintf(stderr, L"[LumaScopeShellHost] Editor candidate top-level submenu: position=%d id=%u label='%ls' app='%ls'.\\n",
+            fwprintf(stderr, L"[LumaScopeShellHost] Editor candidate top-level submenu: position=%d id=%u label='%ls' app='%ls'.\n",
                 position, info.wID, submenuLabel.c_str(), application.c_str());
             continue;
         }
@@ -236,7 +236,7 @@ void CollectMenuEntries(HMENU menu, IContextMenu* shellMenu, const std::wstring&
         const bool hasText = GetMenuItemInfoW(menu, static_cast<UINT>(position), TRUE, &textInfo) && menuText[0];
         std::wstring label = hasText ? menuText : MenuItemText(menu, static_cast<UINT>(position), info.wID);
         if (!hasText) {
-            fwprintf(stderr, L"[LumaScopeShellHost] Top-level command has no readable label; using command id fallback: position=%d id=%u type=0x%X.\\n",
+            fwprintf(stderr, L"[LumaScopeShellHost] Top-level command has no readable label; using command id fallback: position=%d id=%u type=0x%X.\n",
                 position, info.wID, info.fType);
         }
         const unsigned duplicate = duplicates[label]++;
