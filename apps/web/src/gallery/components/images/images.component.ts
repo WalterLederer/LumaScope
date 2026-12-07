@@ -19,6 +19,7 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { BackgroundReverseGeocodingStatus, CacheDirectoryStats, CacheImageStatus, supportedFileExtensions, formatOsDateTime } from 'internal-api';
 import { FileSystem } from '../../../ipc/file-system';
 import { CacheManager } from '../../../ipc/cache-manager';
+import { ProcessManager } from '../../../ipc/process-manager';
 import { ExifService } from '../../../ipc/exif';
 import { GalleryCacheBuild } from '../../services/gallery-cache-build/gallery-cache-build';
 import { GalleryState } from '../../services/gallery-state/gallery-state';
@@ -124,10 +125,22 @@ export class ImagesComponent {
   private readonly injector = inject(Injector);
   private readonly destroyRef = inject(DestroyRef);
   private readonly fileSystem = inject(FileSystem);
+  private readonly processManager = inject(ProcessManager);
   private readonly cacheManager = inject(CacheManager);
   private readonly exif = inject(ExifService);
   protected readonly formatScanDateTime = (value: number | Date | string | null | undefined): string =>
     formatOsDateTime(value);
+
+  readonly openFolderWindowsContextMenu = async (event: MouseEvent, path: string): Promise<void> => {
+    if (!event.ctrlKey || !event.shiftKey || !path?.trim()) return;
+    event.preventDefault();
+    event.stopPropagation();
+    try {
+      await this.processManager.showWindowsContextMenu(path, event.screenX, event.screenY);
+    } catch (error) {
+      console.warn('[WindowsShellContextMenu] Could not open folder-row context menu:', error);
+    }
+  };
 
   readonly databaseScanState = this.exif.databaseScanState;
   readonly databaseScanRelevant = computed(() => {
