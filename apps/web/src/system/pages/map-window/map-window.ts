@@ -9162,7 +9162,9 @@ export class MapWindow implements OnInit, OnDestroy {
       const widths = JSON.parse(this.readSetting(settingKey, '[]')) as number[];
       const width = widths?.[columnIndex];
       const minimum = settingKey === 'routingPointColumnWidths' ? ([28, 34, 100, 120][columnIndex] ?? 0) : 0;
-      return Number.isFinite(width) && width > 0 ? `${Math.max(width, minimum)}px` : null;
+      if (!Number.isFinite(width) || width <= 0) return null;
+      const maximum = settingKey === 'routingPointColumnWidths' ? ([34, 40, 900, 900][columnIndex] ?? 1400) : Number.POSITIVE_INFINITY;
+      return `${Math.max(minimum, Math.min(width, maximum))}px`;
     } catch { return null; }
   };
   protected readonly routingPointListMaxHeight = (): string => {
@@ -9224,7 +9226,8 @@ export class MapWindow implements OnInit, OnDestroy {
     const doc = container.ownerDocument;
     const onMove = (moveEvent: PointerEvent): void => {
       if (moveEvent.pointerId !== pointerId) return;
-      const width = Math.max(minimum, Math.min(1400, Math.round(startWidth + moveEvent.clientX - startX)));
+      const columnMaximum = settingKey === 'routingPointColumnWidths' ? ([34, 40, 900, 900][columnIndex] ?? 1400) : 1400;
+      const width = Math.max(minimum, Math.min(columnMaximum, Math.round(startWidth + moveEvent.clientX - startX)));
       widths[columnIndex] = width;
       container.style.setProperty(`--${settingKey}-${columnIndex}`, `${width}px`);
     };
