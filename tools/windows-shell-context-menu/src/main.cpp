@@ -741,6 +741,41 @@ void MoveVisibleEntry(ContextMenuEditorState& state, int delta) {
 }
 
 
+void DrawContextEditorArrowButton(const DRAWITEMSTRUCT* draw) {
+    if (!draw) return;
+    RECT rect = draw->rcItem;
+    const bool pressed = (draw->itemState & ODS_SELECTED) != 0;
+    const bool disabled = (draw->itemState & ODS_DISABLED) != 0;
+    DrawFrameControl(draw->hDC, &rect, DFC_BUTTON,
+        DFCS_BUTTONPUSH | (pressed ? DFCS_PUSHED : 0) | (disabled ? DFCS_INACTIVE : 0));
+    const int cx = (rect.left + rect.right) / 2;
+    const int cy = (rect.top + rect.bottom) / 2;
+    const int direction = (draw->CtlID == kAddEntry || draw->CtlID == kAddAllEntries) ? 1
+        : (draw->CtlID == kRemoveEntry || draw->CtlID == kRemoveAllEntries) ? -1 : 0;
+    const bool doubleArrow = draw->CtlID == kAddAllEntries || draw->CtlID == kRemoveAllEntries;
+    HPEN pen = CreatePen(PS_SOLID, 2, disabled ? GetSysColor(COLOR_GRAYTEXT) : GetSysColor(COLOR_BTNTEXT));
+    HGDIOBJ oldPen = SelectObject(draw->hDC, pen);
+    auto horizontalArrow = [&](int x, int dir) {
+        const int tip = x + dir * 13;
+        MoveToEx(draw->hDC, x - dir * 10, cy, nullptr); LineTo(draw->hDC, tip, cy);
+        LineTo(draw->hDC, tip - dir * 6, cy - 6);
+        MoveToEx(draw->hDC, tip, cy, nullptr); LineTo(draw->hDC, tip - dir * 6, cy + 6);
+    };
+    if (direction) {
+        if (doubleArrow) { horizontalArrow(cx - direction * 5, direction); horizontalArrow(cx + direction * 5, direction); }
+        else horizontalArrow(cx, direction);
+    } else {
+        const bool down = draw->CtlID == kMoveDown;
+        const int tip = cy + (down ? 13 : -13);
+        const int base = cy + (down ? -10 : 10);
+        MoveToEx(draw->hDC, cx, tip, nullptr); LineTo(draw->hDC, cx, base);
+        LineTo(draw->hDC, cx - 6, base + (down ? 6 : -6));
+        MoveToEx(draw->hDC, cx, base, nullptr); LineTo(draw->hDC, cx + 6, base + (down ? 6 : -6));
+    }
+    SelectObject(draw->hDC, oldPen); DeleteObject(pen);
+    if (draw->itemState & ODS_FOCUS) DrawFocusRect(draw->hDC, &rect);
+}
+
 void DrawContextEditorListItem(const DRAWITEMSTRUCT* draw, ContextMenuEditorState& state) {
     if (!draw || draw->itemID == static_cast<UINT>(-1)) return;
     const auto index = static_cast<size_t>(draw->itemData);
@@ -814,6 +849,13 @@ LRESULT CALLBACK ContextMenuEditorProc(HWND window, UINT message, WPARAM wParam,
             DrawContextEditorListItem(draw, *state);
             return TRUE;
         }
+        if (draw && draw->CtlType == ODT_BUTTON
+            && (draw->CtlID == kAddEntry || draw->CtlID == kAddAllEntries
+                || draw->CtlID == kRemoveEntry || draw->CtlID == kRemoveAllEntries
+                || draw->CtlID == kMoveUp || draw->CtlID == kMoveDown)) {
+            DrawContextEditorArrowButton(draw);
+            return TRUE;
+        }
         break;
     }
     case WM_CREATE: {
@@ -832,14 +874,14 @@ LRESULT CALLBACK ContextMenuEditorProc(HWND window, UINT message, WPARAM wParam,
         state->visibleSearch = make(WS_EX_CLIENTEDGE, L"EDIT", L"", ES_AUTOHSCROLL, kVisibleSearch, 510, 40, 360, 26);
         state->available = make(WS_EX_CLIENTEDGE, L"LISTBOX", L"", LBS_NOTIFY | LBS_HASSTRINGS | LBS_NOINTEGRALHEIGHT | LBS_OWNERDRAWFIXED | WS_VSCROLL, kAvailableList, 16, 74, 360, 400);
         state->visible = make(WS_EX_CLIENTEDGE, L"LISTBOX", L"", LBS_NOTIFY | LBS_HASSTRINGS | LBS_NOINTEGRALHEIGHT | LBS_OWNERDRAWFIXED | WS_VSCROLL, kVisibleList, 510, 74, 360, 400);
-        make(0, L"BUTTON", L"→", BS_PUSHBUTTON, kAddEntry, 394, 152, 100, 28);
-        make(0, L"BUTTON", L"⇒", BS_PUSHBUTTON, kAddAllEntries, 394, 188, 100, 28);
-        make(0, L"BUTTON", L"←", BS_PUSHBUTTON, kRemoveEntry, 394, 236, 100, 28);
-        make(0, L"BUTTON", L"⇐", BS_PUSHBUTTON, kRemoveAllEntries, 394, 272, 100, 28);
-        make(0, L"BUTTON", L"↑", BS_PUSHBUTTON, kMoveUp, 394, 326, 100, 28);
-        make(0, L"BUTTON", L"↓", BS_PUSHBUTTON, kMoveDown, 394, 360, 100, 28);
+        make(0, L"BUTTON", L"", BS_OWNERDRAW, kAddEntry, 394, 152, 100, 28);
+        make(0, L"BUTTON", L"", BS_OWNERDRAW, kAddAllEntries, 394, 188, 100, 28);
+        make(0, L"BUTTON", L"", BS_OWNERDRAW, kRemoveEntry, 394, 236, 100, 28);
+        make(0, L"BUTTON", L"", BS_OWNERDRAW, kRemoveAllEntries, 394, 272, 100, 28);
+        make(0, L"BUTTON", L"", BS_OWNERDRAW, kMoveUp, 394, 326, 100, 28);
+        make(0, L"BUTTON", L"", BS_OWNERDRAW, kMoveDown, 394, 360, 100, 28);
         make(0, L"BUTTON", L"Add separator", BS_PUSHBUTTON, kAddSeparator, 510, 486, 112, 28);
-        make(0, L"BUTTON", L"Background color…", BS_PUSHBUTTON, kChooseColor, 632, 486, 128, 28);
+        make(0, L"BUTTON", L"Background color", BS_PUSHBUTTON, kChooseColor, 632, 486, 128, 28);
         make(0, L"BUTTON", L"Clear color", BS_PUSHBUTTON, kClearColor, 770, 486, 100, 28);
         make(0, L"BUTTON", L"OK", BS_DEFPUSHBUTTON, kEditorOk, 694, 536, 84, 30);
         make(0, L"BUTTON", L"Cancel", BS_PUSHBUTTON, kEditorCancel, 786, 536, 84, 30);
@@ -871,11 +913,11 @@ LRESULT CALLBACK ContextMenuEditorProc(HWND window, UINT message, WPARAM wParam,
         const int separatorWidth = std::max(84, (rightWidth - actionGap * 2) * 30 / 100);
         const int colorWidth = std::max(120, (rightWidth - actionGap * 2) * 42 / 100);
         const int clearWidth = std::max(88, rightWidth - separatorWidth - colorWidth - actionGap * 2);
-        SetWindowPos(GetDlgItem(window, kAddSeparator), nullptr, rightX, height - 76, separatorWidth, 30, SWP_NOZORDER);
-        SetWindowPos(GetDlgItem(window, kChooseColor), nullptr, rightX + separatorWidth + actionGap, height - 76, colorWidth, 30, SWP_NOZORDER);
-        SetWindowPos(GetDlgItem(window, kClearColor), nullptr, rightX + separatorWidth + colorWidth + actionGap * 2, height - 76, clearWidth, 30, SWP_NOZORDER);
-        SetWindowPos(GetDlgItem(window, kEditorOk), nullptr, width - 192, height - 42, 84, 30, SWP_NOZORDER);
-        SetWindowPos(GetDlgItem(window, kEditorCancel), nullptr, width - 100, height - 42, 84, 30, SWP_NOZORDER);
+        SetWindowPos(GetDlgItem(window, kAddSeparator), nullptr, rightX, height - 104, separatorWidth, 30, SWP_NOZORDER);
+        SetWindowPos(GetDlgItem(window, kChooseColor), nullptr, rightX + separatorWidth + actionGap, height - 104, colorWidth, 30, SWP_NOZORDER);
+        SetWindowPos(GetDlgItem(window, kClearColor), nullptr, rightX + separatorWidth + colorWidth + actionGap * 2, height - 104, clearWidth, 30, SWP_NOZORDER);
+        SetWindowPos(GetDlgItem(window, kEditorOk), nullptr, width - 192, height - 48, 84, 30, SWP_NOZORDER);
+        SetWindowPos(GetDlgItem(window, kEditorCancel), nullptr, width - 100, height - 48, 84, 30, SWP_NOZORDER);
         return 0;
     }
     case WM_COMMAND: {
