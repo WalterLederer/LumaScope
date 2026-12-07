@@ -9161,7 +9161,7 @@ export class MapWindow implements OnInit, OnDestroy {
     try {
       const widths = JSON.parse(this.readSetting(settingKey, '[]')) as number[];
       const width = widths?.[columnIndex];
-      const minimum = settingKey === 'routingPointColumnWidths' ? ([42, 42][columnIndex] ?? 0) : 0;
+      const minimum = settingKey === 'routingPointColumnWidths' ? ([28, 34, 100, 120][columnIndex] ?? 0) : 0;
       return Number.isFinite(width) && width > 0 ? `${Math.max(width, minimum)}px` : null;
     } catch { return null; }
   };
