@@ -580,7 +580,7 @@
     </div>
     @if (activeRouteWaypointCount() > 50) { <span class="gpx-error">openrouteservice supports at most 50 active waypoints per request.</span> }
     @if (routeWaypoints().length > 0) {
-    <div class="routing-points-list" [style.--routingPointColumnWidths-0]="mapGridColumnWidth('routingPointColumnWidths', 0)" [style.--routingPointColumnWidths-1]="mapGridColumnWidth('routingPointColumnWidths', 1)" [style.--routingPointColumnWidths-2]="mapGridColumnWidth('routingPointColumnWidths', 2)">
+    <div class="routing-points-list" [style.max-height]="routingPointListMaxHeight()" [style.--routingPointColumnWidths-0]="mapGridColumnWidth('routingPointColumnWidths', 0)" [style.--routingPointColumnWidths-1]="mapGridColumnWidth('routingPointColumnWidths', 1)" [style.--routingPointColumnWidths-2]="mapGridColumnWidth('routingPointColumnWidths', 2)">
       <div class="routing-points-header">
         <strong>Route points</strong>
       </div>
@@ -616,6 +616,9 @@
         </div>
       }
     </div>
+    <div class="routing-points-height-resizer" role="separator" aria-orientation="horizontal"
+         aria-label="Resize route points list height" title="Drag to change route points list height"
+         (pointerdown)="startRoutingPointListHeightResize($event)"><span></span></div>
     } @else {
       <div class="routing-empty-message">No route points. Right-click the map while the Routing tab is active to add locations.</div>
     }
