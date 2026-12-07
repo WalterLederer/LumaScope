@@ -540,6 +540,15 @@ export class ProcessManager {
           resolve();
         } else if (line === 'INTERACTIVE') {
           this.windowsShellInteractive?.();
+        } else if (line.startsWith('ACTION\\t')) {
+          const encodedPath = line.slice('ACTION\\t'.length);
+          if (/^(?:[0-9a-f]{4})+$/i.test(encodedPath)) {
+            const filePath = Buffer.from(encodedPath, 'hex').toString('utf16le');
+            const window = App.mainWindow;
+            if (window && !window.isDestroyed() && !window.webContents.isDestroyed()) {
+              window.webContents.send('ProcessManager.windowsContextMenuAction', filePath);
+            }
+          }
         } else if (line.startsWith('FILTER\t')) {
           const fields = line.split('\t');
           const type = fields[1] as WindowsShellFilterType;
