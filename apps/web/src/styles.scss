@@ -350,6 +350,7 @@ html body {
 }
 html body :is(
   table thead th,
+  .detail-native-table thead tr.detail-header,
   .lumascope-table-column-header,
   .gpx-database-header
 ) {
@@ -357,12 +358,16 @@ html body :is(
 }
 html body :is(
   table thead th,
+  .detail-native-table thead tr.detail-header,
   .lumascope-table-column-header,
   .gpx-database-header
 ) :not(
   .lumascope-table-row-number,
   .table-header-row-count,
   .gpx-loaded-track-count,
+  .column-count,
+  .sort-indicator,
+  .worker-progress,
   input,
   button,
   select
