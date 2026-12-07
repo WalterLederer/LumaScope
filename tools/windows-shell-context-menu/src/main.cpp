@@ -965,11 +965,19 @@ LRESULT CALLBACK ContextMenuEditorProc(HWND window, UINT message, WPARAM wParam,
                 if (!button) return;
                 TOOLINFOW tool{};
                 tool.cbSize = sizeof(tool);
-                tool.uFlags = TTF_IDISHWND | TTF_SUBCLASS;
-                tool.hwnd = window;
-                tool.uId = reinterpret_cast<UINT_PTR>(button);
+                // Register each button as its own tool window. With
+                // TTF_IDISHWND the tooltip subclasses the parent window,
+                // which does not receive mouse-move messages sent to child
+                // buttons in this custom, non-dialog window.
+                tool.uFlags = TTF_SUBCLASS | TTF_TRANSPARENT;
+                tool.hwnd = button;
+                tool.uId = 1;
                 tool.lpszText = const_cast<LPWSTR>(description);
-                SendMessageW(state->tooltips, TTM_ADDTOOLW, 0, reinterpret_cast<LPARAM>(&tool));
+                const LRESULT added = SendMessageW(state->tooltips, TTM_ADDTOOLW, 0,
+                    reinterpret_cast<LPARAM>(&tool));
+                if (!added) {
+                    fwprintf(stderr, L"[ContextMenuEditor] Failed to register tooltip for control id=%d.\\n", id);
+                }
             };
             addTip(kAddAllEntries, L"Add all available entries to the visible menu.");
             addTip(kRemoveAllEntries, L"Remove all entries from the visible menu.");
