@@ -889,6 +889,7 @@ LRESULT CALLBACK HostWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
                                             menuEntries.size());
                                         Log(timing);
                                     }
+                                    ApplyMenuOrder(menu, menuEntries, orderedKeys);
                                     if (filterConfigured) ApplyMenuFilter(menu, L"", selectedFilter);
                                     NormalizeMenuSeparators(menu);
                                     AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
