@@ -612,7 +612,7 @@ void EditMenuFilter(std::vector<MenuEntry>& entries, std::set<std::wstring>& sel
         for (size_t i = 0; i < count; ++i) {
             std::wstring label;
             if (entries[i].separator) {
-                label = L"────────────  [Separator]";
+                label = L"------------  [Separator]";
             } else {
                 label.assign(entries[i].depth * 2, L' ');
                 label += entries[i].label;
@@ -721,16 +721,18 @@ LRESULT CALLBACK HostWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
             measure->itemHeight = static_cast<UINT>(std::max<LONG>(size.cy + 8, 24));
             return TRUE;
         }
-        if (measure && measure->CtlType == ODT_MENU && measure->itemID == kEditContextMenuCommand) {
+        if (measure && measure->CtlType == ODT_MENU
+            && (measure->itemID == kEditContextMenuCommand || measure->itemID == kLumaScopeMenuCommand)) {
             HDC dc = GetDC(window);
             HFONT font = static_cast<HFONT>(GetStockObject(DEFAULT_GUI_FONT));
             HGDIOBJ previousFont = dc ? SelectObject(dc, font) : nullptr;
             SIZE size{};
-            if (dc) GetTextExtentPoint32W(dc, L"Edit context menu...", 20, &size);
+            const wchar_t* label = measure->itemID == kLumaScopeMenuCommand ? L"LumaScope" : L"Edit context menu...";
+            if (dc) GetTextExtentPoint32W(dc, label, static_cast<int>(std::wcslen(label)), &size);
             if (dc && previousFont) SelectObject(dc, previousFont);
             if (dc) ReleaseDC(window, dc);
-            measure->itemWidth = static_cast<UINT>(size.cx + 36);
-            measure->itemHeight = static_cast<UINT>(std::max<LONG>(size.cy + 12, 30));
+            measure->itemWidth = static_cast<UINT>(size.cx + 52);
+            measure->itemHeight = static_cast<UINT>(std::max<LONG>(size.cy + 8, 24));
             return TRUE;
         }
     }
@@ -792,7 +794,8 @@ LRESULT CALLBACK HostWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
             }
             return TRUE;
         }
-        if (draw && draw->CtlType == ODT_MENU && draw->itemID == kEditContextMenuCommand) {
+        if (draw && draw->CtlType == ODT_MENU
+            && (draw->itemID == kEditContextMenuCommand || draw->itemID == kLumaScopeMenuCommand)) {
             const bool hot = (draw->itemState & ODS_SELECTED) != 0;
             const COLORREF background = hot ? GetSysColor(COLOR_HIGHLIGHT) : RGB(77, 55, 111);
             HBRUSH brush = CreateSolidBrush(background);
@@ -803,8 +806,11 @@ LRESULT CALLBACK HostWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
             HFONT font = static_cast<HFONT>(GetStockObject(DEFAULT_GUI_FONT));
             HGDIOBJ previousFont = SelectObject(draw->hDC, font);
             RECT textRect = draw->rcItem;
-            textRect.left += 16;
-            DrawTextW(draw->hDC, L"Edit context menu...", -1, &textRect, DT_SINGLELINE | DT_VCENTER | DT_LEFT);
+            // Match the native menu text/check gutter used by colored entries.
+            textRect.left += 28;
+            textRect.right -= 10;
+            const wchar_t* label = draw->itemID == kLumaScopeMenuCommand ? L"LumaScope" : L"Edit context menu...";
+            DrawTextW(draw->hDC, label, -1, &textRect, DT_SINGLELINE | DT_VCENTER | DT_LEFT | DT_NOPREFIX);
             if (previousFont) SelectObject(draw->hDC, previousFont);
             return TRUE;
         }
@@ -1012,7 +1018,13 @@ LRESULT CALLBACK HostWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
                                     ApplyCustomSeparators(menu, orderedKeys, selectedFilter);
                                     NormalizeMenuSeparators(menu);
                                     AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
-                                    AppendMenuW(menu, MF_STRING, kLumaScopeMenuCommand, L"LumaScope");
+                                    MENUITEMINFOW lumaScopeItem{};
+                                    lumaScopeItem.cbSize = sizeof(lumaScopeItem);
+                                    lumaScopeItem.fMask = MIIM_FTYPE | MIIM_ID | MIIM_DATA;
+                                    lumaScopeItem.fType = MFT_OWNERDRAW;
+                                    lumaScopeItem.wID = kLumaScopeMenuCommand;
+                                    lumaScopeItem.dwItemData = reinterpret_cast<ULONG_PTR>(L"LumaScope");
+                                    InsertMenuItemW(menu, GetMenuItemCount(menu), TRUE, &lumaScopeItem);
                                     AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
                                     MENUITEMINFOW editItem{};
                                     editItem.cbSize = sizeof(editItem);
