@@ -736,6 +736,7 @@ export class ImagesComponent {
   };
 
   protected readonly selectThumbnail = (image: FileInfo): void => {
+    this.selectedFolderRowPath.set(null);
     // Forward the selected path immediately; the parent Image tab can be
     // clicked before the signal-driven synchronization effect runs.
     this.selectedImagePathChanged.emit(image.path);
@@ -749,6 +750,7 @@ export class ImagesComponent {
   };
 
   protected readonly onDetailRowSelected = (image: FileInfo): void => {
+    this.selectedFolderRowPath.set(null);
     // Keep the Image tab's explicit-open target in sync with row selection.
     // Last-used folder tracking is deliberately limited to explicit detail-row
     // selection, not folder navigation or thumbnail selection.
