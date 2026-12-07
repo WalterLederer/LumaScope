@@ -428,3 +428,21 @@ html body :is(
 ) {
   font-size: inherit !important;
 }
+
+
+/* Detail-table plain-text columns use the same live font size in every cell,
+   including nested text wrappers. Controls and icons keep their own sizing. */
+html body app-images .detail-native-table > tbody.images.details-list > tr > td:is(
+  .detail-name, .detail-date, .detail-gps-date, .detail-dimensions,
+  .detail-size, .detail-suffix, .detail-dynamic-range, .detail-thumb-status,
+  .detail-full-size, .detail-gps, .detail-location, .detail-path
+) {
+  font-size: var(--lumascope-table-font-size, var(--gallery-detail-font-size, 12px)) !important;
+}
+html body app-images .detail-native-table > tbody.images.details-list > tr > td:is(
+  .detail-name, .detail-date, .detail-gps-date, .detail-dimensions,
+  .detail-size, .detail-suffix, .detail-dynamic-range, .detail-thumb-status,
+  .detail-full-size, .detail-gps, .detail-location, .detail-path
+) :not(button, input, select, ui-icon, .lumascope-table-row-number) {
+  font-size: inherit !important;
+}
