@@ -758,17 +758,37 @@ void SetEditorSelection(HWND list, int index) {
     if (index >= 0) SendMessageW(list, LB_SETCURSEL, static_cast<WPARAM>(index), 0);
 }
 
-void MoveVisibleEntry(ContextMenuEditorState& state, int delta) {
+std::wstring GetVisibleSelectedKey(const ContextMenuEditorState& state) {
     const LRESULT index = SendMessageW(state.visible, LB_GETCURSEL, 0, 0);
-    if (index == LB_ERR) return;
+    if (index == LB_ERR) return {};
     const LRESULT entryIndex = SendMessageW(state.visible, LB_GETITEMDATA, static_cast<WPARAM>(index), 0);
-    if (entryIndex < 0 || static_cast<size_t>(entryIndex) >= state.originalEntries.size()) return;
-    const std::wstring key = state.originalEntries[static_cast<size_t>(entryIndex)].key;
+    if (entryIndex < 0 || static_cast<size_t>(entryIndex) >= state.originalEntries.size()) return {};
+    return state.originalEntries[static_cast<size_t>(entryIndex)].key;
+}
+
+void SetVisibleSelectionByKey(ContextMenuEditorState& state, const std::wstring& key) {
+    if (key.empty()) return;
+    const LRESULT count = SendMessageW(state.visible, LB_GETCOUNT, 0, 0);
+    for (LRESULT index = 0; index < count; ++index) {
+        const LRESULT entryIndex = SendMessageW(state.visible, LB_GETITEMDATA, static_cast<WPARAM>(index), 0);
+        if (entryIndex >= 0 && static_cast<size_t>(entryIndex) < state.originalEntries.size()
+            && state.originalEntries[static_cast<size_t>(entryIndex)].key == key) {
+            SetEditorSelection(state.visible, static_cast<int>(index));
+            return;
+        }
+    }
+}
+
+bool MoveVisibleEntry(ContextMenuEditorState& state, int delta) {
+    const std::wstring key = GetVisibleSelectedKey(state);
+    if (key.empty()) return false;
     const auto current = std::find(state.rightOrder.begin(), state.rightOrder.end(), key);
-    if (current == state.rightOrder.end()) return;
-    const auto target = current + delta;
-    if (target < state.rightOrder.begin() || target >= state.rightOrder.end()) return;
-    std::iter_swap(current, target);
+    if (current == state.rightOrder.end()) return false;
+    const auto currentIndex = static_cast<std::ptrdiff_t>(std::distance(state.rightOrder.begin(), current));
+    const auto targetIndex = currentIndex + delta;
+    if (targetIndex < 0 || targetIndex >= static_cast<std::ptrdiff_t>(state.rightOrder.size())) return false;
+    std::iter_swap(state.rightOrder.begin() + currentIndex, state.rightOrder.begin() + targetIndex);
+    return true;
 }
 
 
@@ -1044,10 +1064,13 @@ LRESULT CALLBACK ContextMenuEditorProc(HWND window, UINT message, WPARAM wParam,
             return 0;
         }
         if (id == kMoveUp || id == kMoveDown) {
-            const LRESULT oldIndex = SendMessageW(state->visible, LB_GETCURSEL, 0, 0);
-            MoveVisibleEntry(*state, id == kMoveUp ? -1 : 1);
-            RefreshEditorLists(window, *state);
-            SetEditorSelection(state->visible, static_cast<int>(std::max<LRESULT>(0, oldIndex + (id == kMoveUp ? -1 : 1))));
+            // Keep selection attached to the entry key, not its transient listbox
+            // row. Search filtering and separators make row-index arithmetic unsafe.
+            const std::wstring selectedKey = GetVisibleSelectedKey(*state);
+            if (MoveVisibleEntry(*state, id == kMoveUp ? -1 : 1)) {
+                RefreshEditorLists(window, *state);
+                SetVisibleSelectionByKey(*state, selectedKey);
+            }
             return 0;
         }
         if (id == kAddSeparator) {
