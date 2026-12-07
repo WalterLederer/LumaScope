@@ -873,10 +873,10 @@ LRESULT CALLBACK HostWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
                                         static constexpr char digits[] = "0123456789abcdef";
                                         for (wchar_t character : path) {
                                             const unsigned int value = static_cast<unsigned int>(character);
-                                            encodedPath.push_back(digits[(value >> 12) & 0xF]);
-                                            encodedPath.push_back(digits[(value >> 8) & 0xF]);
                                             encodedPath.push_back(digits[(value >> 4) & 0xF]);
                                             encodedPath.push_back(digits[value & 0xF]);
+                                            encodedPath.push_back(digits[(value >> 12) & 0xF]);
+                                            encodedPath.push_back(digits[(value >> 8) & 0xF]);
                                         }
                                         WritePipeLine(STD_OUTPUT_HANDLE, ("ACTION\\t" + encodedPath + "\\n").c_str());
                                         Log("[LumaScopeShellHost] LumaScope row-actions popup requested.\\n");
