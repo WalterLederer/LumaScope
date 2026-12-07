@@ -629,6 +629,8 @@ constexpr int kChooseColor = 4110;
 constexpr int kClearColor = 4111;
 constexpr int kEditorOk = 4112;
 constexpr int kEditorCancel = 4113;
+constexpr int kAvailableTitle = 4114;
+constexpr int kVisibleTitle = 4115;
 
 std::wstring EditorEntryLabel(const MenuEntry& entry) {
     if (entry.separator) return L"────────  Separator";
@@ -730,8 +732,8 @@ LRESULT CALLBACK ContextMenuEditorProc(HWND window, UINT message, WPARAM wParam,
         };
         const wchar_t* leftTitle = L"Available entries";
         const wchar_t* rightTitle = L"Visible entries (menu order)";
-        make(0, L"STATIC", leftTitle, SS_LEFT, 0, 16, 14, 360, 22);
-        make(0, L"STATIC", rightTitle, SS_LEFT, 0, 510, 14, 360, 22);
+        make(0, L"STATIC", leftTitle, SS_LEFT, kAvailableTitle, 16, 14, 360, 22);
+        make(0, L"STATIC", rightTitle, SS_LEFT, kVisibleTitle, 510, 14, 360, 22);
         state->availableSearch = make(WS_EX_CLIENTEDGE, L"EDIT", L"", ES_AUTOHSCROLL, kAvailableSearch, 16, 40, 360, 26);
         state->visibleSearch = make(WS_EX_CLIENTEDGE, L"EDIT", L"", ES_AUTOHSCROLL, kVisibleSearch, 510, 40, 360, 26);
         state->available = make(WS_EX_CLIENTEDGE, L"LISTBOX", L"", LBS_NOTIFY | LBS_HASSTRINGS | LBS_NOINTEGRALHEIGHT | WS_VSCROLL, kAvailableList, 16, 74, 360, 400);
@@ -757,11 +759,8 @@ LRESULT CALLBACK ContextMenuEditorProc(HWND window, UINT message, WPARAM wParam,
         const int middleX = leftX + availableWidth + 12;
         const int rightX = middleX + middleWidth + 12;
         const int rightWidth = std::max(180, width - rightX - margin);
-        SetWindowPos(GetDlgItem(window, 0), nullptr, leftX, 14, availableWidth, 22, SWP_NOZORDER);
-        // The second title is the second static child; use its stable enumeration.
-        HWND title = GetWindow(window, GW_CHILD);
-        if (title) title = GetWindow(title, GW_HWNDNEXT);
-        if (title) SetWindowPos(title, nullptr, rightX, 14, rightWidth, 22, SWP_NOZORDER);
+        SetWindowPos(GetDlgItem(window, kAvailableTitle), nullptr, leftX, 14, availableWidth, 22, SWP_NOZORDER);
+        SetWindowPos(GetDlgItem(window, kVisibleTitle), nullptr, rightX, 14, rightWidth, 22, SWP_NOZORDER);
         SetWindowPos(state->availableSearch, nullptr, leftX, 40, availableWidth, 26, SWP_NOZORDER);
         SetWindowPos(state->available, nullptr, leftX, listTop, availableWidth, std::max(100, height - listTop - bottomArea), SWP_NOZORDER);
         SetWindowPos(GetDlgItem(window, kAddEntry), nullptr, middleX + 8, 170, middleWidth - 16, 30, SWP_NOZORDER);
