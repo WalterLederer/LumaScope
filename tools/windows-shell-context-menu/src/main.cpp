@@ -316,8 +316,10 @@ struct MenuItemSnapshot {
 
 void ApplyMenuOrder(HMENU menu, std::vector<MenuEntry>& entries, const std::vector<std::wstring>& orderedKeys) {
     if (entries.size() < 2 || orderedKeys.empty()) return;
+
     std::map<std::wstring, size_t> ranks;
     for (size_t i = 0; i < orderedKeys.size(); ++i) ranks.emplace(orderedKeys[i], i);
+
     std::vector<size_t> sortedIndices(entries.size());
     for (size_t i = 0; i < entries.size(); ++i) sortedIndices[i] = i;
     std::stable_sort(sortedIndices.begin(), sortedIndices.end(), [&](size_t a, size_t b) {
@@ -327,14 +329,26 @@ void ApplyMenuOrder(HMENU menu, std::vector<MenuEntry>& entries, const std::vect
         const size_t vb = rb == ranks.end() ? orderedKeys.size() + b : rb->second;
         return va < vb;
     });
+    bool changed = false;
+    for (size_t i = 0; i < sortedIndices.size(); ++i) {
+        if (sortedIndices[i] != i) { changed = true; break; }
+    }
+    if (!changed) return;
+
+    // Capture every Shell item before changing the menu. Replacing item
+    // metadata in-place is unreliable for some IContextMenu implementations,
+    // especially submenu and owner-drawn entries. RemoveMenu keeps submenu
+    // handles alive; reinserting the complete snapshots moves the real items.
     std::vector<int> positions;
     std::vector<MenuItemSnapshot> snapshots;
-    positions.reserve(entries.size()); snapshots.reserve(entries.size());
+    positions.reserve(entries.size());
+    snapshots.reserve(entries.size());
     for (const auto& entry : entries) {
         if (entry.position < 0 || entry.position >= GetMenuItemCount(menu)) return;
         MenuItemSnapshot snapshot{};
         snapshot.info.cbSize = sizeof(snapshot.info);
-        snapshot.info.fMask = MIIM_FTYPE | MIIM_STATE | MIIM_ID | MIIM_SUBMENU | MIIM_CHECKMARKS | MIIM_DATA | MIIM_BITMAP;
+        snapshot.info.fMask = MIIM_FTYPE | MIIM_STATE | MIIM_ID | MIIM_SUBMENU
+            | MIIM_CHECKMARKS | MIIM_DATA | MIIM_BITMAP;
         if (!GetMenuItemInfoW(menu, static_cast<UINT>(entry.position), TRUE, &snapshot.info)) return;
         if (!(snapshot.info.fType & MFT_OWNERDRAW)) {
             snapshot.text = MenuItemText(menu, static_cast<UINT>(entry.position), snapshot.info.wID);
@@ -343,21 +357,36 @@ void ApplyMenuOrder(HMENU menu, std::vector<MenuEntry>& entries, const std::vect
         positions.push_back(entry.position);
         snapshots.push_back(std::move(snapshot));
     }
-    std::vector<MenuEntry> reordered;
-    reordered.reserve(entries.size());
-    for (size_t index : sortedIndices) reordered.push_back(entries[index]);
+
+    // Remove from the end so original positions remain valid. Separators and
+    // any menu items not represented in the editor stay in their exact slots.
+    for (auto it = positions.rbegin(); it != positions.rend(); ++it) {
+        if (!RemoveMenu(menu, static_cast<UINT>(*it), MF_BYPOSITION)) {
+            fwprintf(stderr, L"[LumaScopeShellHost] Could not detach menu item at position=%d.\n", *it);
+            return;
+        }
+    }
+
     for (size_t slot = 0; slot < positions.size(); ++slot) {
         auto snapshot = snapshots[sortedIndices[slot]];
         snapshot.info.dwTypeData = snapshot.text.empty() ? nullptr : snapshot.text.data();
         snapshot.info.cch = static_cast<UINT>(snapshot.text.size());
-        if (!SetMenuItemInfoW(menu, static_cast<UINT>(positions[slot]), TRUE, &snapshot.info)) {
-            fwprintf(stderr, L"[LumaScopeShellHost] Could not apply saved menu order at position=%d.\n", positions[slot]);
+        if (!InsertMenuItemW(menu, static_cast<UINT>(positions[slot]), TRUE, &snapshot.info)) {
+            fwprintf(stderr, L"[LumaScopeShellHost] Could not reinsert ordered menu item at position=%d.\n", positions[slot]);
             return;
         }
     }
-    entries = std::move(reordered);
-}
 
+    std::vector<MenuEntry> reordered;
+    reordered.reserve(entries.size());
+    for (size_t slot = 0; slot < sortedIndices.size(); ++slot) {
+        MenuEntry entry = entries[sortedIndices[slot]];
+        entry.position = positions[slot];
+        reordered.push_back(std::move(entry));
+    }
+    entries = std::move(reordered);
+    fwprintf(stderr, L"[LumaScopeShellHost] Applied saved order to %zu Shell menu entries.\n", entries.size());
+}
 void ApplyMenuFilter(HMENU menu, const std::wstring& parent, const std::set<std::wstring>& allowed) {
     std::map<std::wstring, unsigned> duplicates;
     for (int position = GetMenuItemCount(menu) - 1; position >= 0; --position) {
