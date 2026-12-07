@@ -198,6 +198,7 @@
               [class.detail-virtual-odd]="folderIndex % 2 === 0"
               [attr.data-folder-path]="folder.path"
               [title]="folder.path"
+              (contextmenu)="openFolderWindowsContextMenu($event, folder.path)"
               (dblclick)="browseFolderOpen.emit(folder.path)">
             @if (detailActionsColumnPosition() === 'left') { <td class="detail-actions"></td> }
             @if (viewMode() === 'details') {
