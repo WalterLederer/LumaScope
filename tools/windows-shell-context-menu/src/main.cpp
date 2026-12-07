@@ -700,7 +700,7 @@ LRESULT CALLBACK HostWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
                                 {
                                     char timing[160]{};
                                     std::snprintf(timing, sizeof(timing),
-                                        "[LumaScopeShellHost] QueryContextMenu duration=%llu ms.\\n",
+                                        "[LumaScopeShellHost] QueryContextMenu duration=%llu ms.\n",
                                         static_cast<unsigned long long>(GetTickCount64() - queryContextMenuStarted));
                                     Log(timing);
                                 }
@@ -721,7 +721,7 @@ LRESULT CALLBACK HostWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
                                     {
                                         char timing[160]{};
                                         std::snprintf(timing, sizeof(timing),
-                                            "[LumaScopeShellHost] CollectMenuEntries duration=%llu ms; entries=%zu.\\n",
+                                            "[LumaScopeShellHost] CollectMenuEntries duration=%llu ms; entries=%zu.\n",
                                             static_cast<unsigned long long>(GetTickCount64() - collectEntriesStarted),
                                             menuEntries.size());
                                         Log(timing);
