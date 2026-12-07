@@ -53,6 +53,9 @@ export class ProcessManager implements DesktopProcessManager {
   readonly openWith = (filePath: string): Promise<void> => window.desktop.ProcessManager.openWith(filePath);
   readonly showWindowsContextMenu = (filePath: string, screenX: number, screenY: number): Promise<void> =>
     window.desktop.ProcessManager.showWindowsContextMenu(filePath, screenX, screenY);
+
+  readonly onWindowsContextMenuAction = (callback: (filePath: string) => void): (() => void) =>
+    window.desktop.ProcessManager.onWindowsContextMenuAction(callback);
   readonly openExternal = (url: string): Promise<void> => window.desktop.ProcessManager.openExternal(url);
 
   readonly quit = (code: number): Promise<void> => window.desktop.ProcessManager.quit(code);
