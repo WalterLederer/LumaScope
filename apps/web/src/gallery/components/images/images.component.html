@@ -192,8 +192,38 @@
         </tr>
       </thead>
       <tbody class="images details-list" [class.without-thumbnails]="viewMode() === 'details-no-thumbnails'">
+        @for (folder of browseFolders(); track folder.path; let folderIndex = $index) {
+          <tr class="detail-virtual-row detail-folder-row"
+              [class.detail-virtual-even]="folderIndex % 2 === 1"
+              [class.detail-virtual-odd]="folderIndex % 2 === 0"
+              [attr.data-folder-path]="folder.path"
+              [title]="folder.path"
+              (dblclick)="browseFolderOpen.emit(folder.path)">
+            @if (detailActionsColumnPosition() === 'left') { <td class="detail-actions"></td> }
+            @if (viewMode() === 'details') {
+              <td class="detail-thumb browse-folder-thumb">
+                <ui-icon icon="folderFilled" [style.filter]="folder.iconFilter" />
+              </td>
+            }
+            <td class="detail-name">{{ folder.name }}</td>
+            <td class="detail-date">{{ formatOsDateTime(folder.modifiedAt) }}</td>
+            <td class="detail-gps-date"></td>
+            <td class="detail-dimensions"></td>
+            <td class="detail-size"></td>
+            <td class="detail-suffix"></td>
+            <td class="detail-dynamic-range"></td>
+            <td class="detail-thumb-status"></td>
+            <td class="detail-full-size"></td>
+            <td class="detail-gps"></td>
+            <td class="detail-location"></td>
+            <td class="detail-path"></td>
+            @if (detailActionsColumnPosition() === 'right') { <td class="detail-actions"></td> }
+          </tr>
+        }
         @if (imageList === null || imageList.length === 0) {
-          <tr class="detail-empty-state"><td [attr.colspan]="viewMode() === 'details-no-thumbnails' ? 13 : 14">{{ includeFilesRecursive() ? 'No files found in this folder and subfolders.' : 'No files found in this folder.' }}</td></tr>
+          @if (browseFolders().length === 0) {
+            <tr class="detail-empty-state"><td [attr.colspan]="viewMode() === 'details-no-thumbnails' ? 13 : 14">{{ includeFilesRecursive() ? 'No files found in this folder and subfolders.' : 'No files found in this folder.' }}</td></tr>
+          }
         } @else if (detailVirtualTopSpacer() > 0) {
           <tr class="detail-virtual-spacer" aria-hidden="true" [style.height.px]="detailVirtualTopSpacer()"><td [attr.colspan]="viewMode() === 'details-no-thumbnails' ? 13 : 14"></td></tr>
         }
