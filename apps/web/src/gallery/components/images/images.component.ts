@@ -317,7 +317,7 @@ export class ImagesComponent {
 
   /* Inputs */
   readonly images = input.required<FileInfo[] | null>();
-  readonly browseFolders = input<Array<{ path: string; name: string; modifiedAt: number; status: 'unverified' | 'normal' | 'cacheOnly' | 'empty' | 'noContent'; iconFilter: string }>>([]);
+  readonly browseFolders = input<Array<{ path: string; name: string; modifiedAt?: number; status: 'unverified' | 'normal' | 'cacheOnly' | 'empty' | 'noContent'; iconFilter: string }>>([]);
   readonly browseFolderOpen = output<string>();
   readonly nameFilter = input('');
   readonly nameFilterActive = input(false);
