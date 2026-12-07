@@ -76,6 +76,7 @@ export class GalleryState {
   private readonly dataSource$ = new BehaviorSubject<'filesystem' | 'database'>('filesystem');
   private filesystemFiles: FileInfo[] = [];
   private readonly includeFilesRecursive$ = new BehaviorSubject(false);
+  private readonly includeFolders$ = new BehaviorSubject(false);
   private readonly nameFilter$ = new BehaviorSubject('');
   private readonly nameFilterActive$ = new BehaviorSubject(false);
 
@@ -111,6 +112,7 @@ export class GalleryState {
 
         this.dataSource$.next(config.gallery.dataSource === 'database' ? 'database' : 'filesystem');
         this.includeFilesRecursive$.next(config.gallery.includeFilesRecursive ?? false);
+        this.includeFolders$.next(config.gallery.includeFolders ?? false);
         this.includeUnsupportedFiles$.next(config.gallery.includeUnsupportedFiles ?? false);
 
         // Resolve the initial gallery location exactly once, after the
@@ -168,6 +170,8 @@ export class GalleryState {
   readonly dataSourceValue = (): 'filesystem' | 'database' => this.dataSource$.value;
   readonly includeFilesRecursive = () => this.includeFilesRecursive$.asObservable();
   readonly includeFilesRecursiveValue = (): boolean => this.includeFilesRecursive$.value;
+  readonly includeFolders = () => this.includeFolders$.asObservable();
+  readonly includeFoldersValue = (): boolean => this.includeFolders$.value;
 
   readonly getFilesystemFilesSnapshot = (directory: string): Array<{ path: string; size: number; modifiedAt: number }> | null => {
     if (this.dataSource$.value !== 'filesystem' || !this.totalFileCountKnown()
@@ -278,6 +282,12 @@ export class GalleryState {
     this.configuration.updateGalleryConfig({ includeFilesRecursive: value });
     const path = this.selectedLocation$.value;
     if (path) this.navigateTo(path).subscribe();
+  };
+
+  readonly setIncludeFolders = (value: boolean): void => {
+    if (this.includeFolders$.value === value) return;
+    this.includeFolders$.next(value);
+    this.configuration.updateGalleryConfig({ includeFolders: value });
   };
 
   /** Update Last used only when a photo is explicitly selected in the gallery list. */
