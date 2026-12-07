@@ -608,3 +608,12 @@
   color: #651515 !important;
   font-weight: 600;
 }
+
+/* Keep the thumbnail track present but empty in text-only Details mode. */
+:host(.view-details-no-thumbnails) > .thumbnail-preview {
+  width: var(--detail-thumb-width, 36px) !important;
+  min-width: var(--detail-thumb-width, 36px) !important;
+  padding: 0 !important;
+  background: transparent !important;
+  cursor: default !important;
+}
