@@ -3224,3 +3224,56 @@ app-map-window .location-reverse-geocoding .fix-location-position-table tr.fix-l
 .map-window .gpx-database-table > .gpx-database-native-table {
   border-left: var(--lumascope-table-line-width, 1px) solid var(--lumascope-table-line-color, var(--color-content-default-low, #454545)) !important;
 }
+
+
+/* Routing table refinements: disabling Use must not dim the location text.
+   Give the human-readable Name column more room than the coordinate column. */
+.map-window .routing-point-row.inactive .routing-point-location,
+.map-window .routing-point-row.inactive .routing-point-location > strong,
+.map-window .routing-point-row.inactive .routing-point-location > small {
+  opacity: 1 !important;
+}
+.map-window .routing-header-name,
+.map-window .routing-point-name {
+  flex: 2.4 1 0 !important;
+  min-width: 220px !important;
+  max-width: none !important;
+}
+.map-window .routing-header-location,
+.map-window .routing-point-location {
+  flex: 1 1 0 !important;
+  min-width: 0 !important;
+}
+
+/* The POI preview gets a usable track, while its symbol remains compact.
+   Feature/category and its code are kept on one line. */
+.map-window .custom-poi-column-header,
+.map-window .custom-poi-row {
+  grid-template-columns: 34px 56px minmax(130px, 1.1fr) minmax(150px, 1fr) minmax(150px, 1fr) 34px !important;
+}
+.map-window .custom-poi-column-header.actions-left,
+.map-window .custom-poi-row.actions-left {
+  grid-template-columns: 58px 56px minmax(130px, 1.1fr) minmax(150px, 1fr) minmax(150px, 1fr) 34px !important;
+}
+.map-window .custom-poi-preview-circle {
+  width: 20px !important;
+  height: 20px !important;
+}
+.map-window .custom-poi-preview-circle img {
+  width: 13px !important;
+  height: 13px !important;
+}
+.map-window .custom-poi-feature-code {
+  display: block !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+  white-space: nowrap !important;
+}
+.map-window .custom-poi-feature-code strong,
+.map-window .custom-poi-feature-code small {
+  display: inline !important;
+  white-space: nowrap !important;
+}
+.map-window .custom-poi-feature-code small {
+  margin-left: 5px !important;
+}
