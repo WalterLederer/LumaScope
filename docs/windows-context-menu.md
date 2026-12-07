@@ -50,6 +50,9 @@ The editor is opened from **Edit context menu...** at the bottom of the native m
 - A top-level submenu is represented by its parent entry. Selecting or clearing it keeps or removes the **whole submenu**; submenu children are not listed as separate editor choices.
 - The editor displays the command label and the attributed application in brackets.
 - Duplicate labels are disambiguated internally so that they can be stored as separate entries.
+- Existing Windows Shell separators are listed as **Existing separator** entries. Toggle one off to remove it from the displayed menu.
+- Toggle a command to make it the last changed entry, then choose **Insert separator before last changed entry** to add a persistent separator immediately before it. Select a separator and choose **Remove last changed separator** to delete it.
+- Separators can be moved with the same up/down commands as menu entries; their order is saved independently for file and folder menus.
 - **Done** closes the editor and saves the current selection.
 - If no filter has ever been configured for that menu type, all discovered Shell entries are initially selected. Once the editor is saved, the selected set is authoritative. An intentionally empty selection therefore hides all Shell-provided entries while leaving LumaScope's own **LumaScope** and **Edit context menu...** entries available.
 - Separators are normalized after filtering so that removed entries do not leave repeated or leading/trailing separators.
