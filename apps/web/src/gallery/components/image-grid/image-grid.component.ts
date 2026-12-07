@@ -370,6 +370,9 @@ export class ImageGridComponent {
     const max = Math.max(red, green, blue);
     const min = Math.min(red, green, blue);
     const delta = max - min;
+    // A grayscale filter preserves the icon's original light-blue brightness.
+    // For configured black, force every icon pixel to black instead.
+    if (max < 0.005) return 'brightness(0)';
     if (delta < 0.025) return 'grayscale(1)';
     let hue = 0;
     if (max === red) hue = 60 * (((green - blue) / delta) % 6);
