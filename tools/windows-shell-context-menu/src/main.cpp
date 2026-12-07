@@ -5,6 +5,8 @@
 #include <shlobj.h>
 #include <shobjidl.h>
 #include <commdlg.h>
+#include <commctrl.h>
+#pragma comment(lib, "Comctl32.lib")
 #pragma comment(lib, "Comdlg32.lib")
 #include <objbase.h>
 #include <string>
@@ -635,6 +637,7 @@ struct ContextMenuEditorState {
     HWND visible = nullptr;
     HWND availableSearch = nullptr;
     HWND visibleSearch = nullptr;
+    HWND tooltips = nullptr;
     bool accepted = false;
 };
 
@@ -885,6 +888,38 @@ LRESULT CALLBACK ContextMenuEditorProc(HWND window, UINT message, WPARAM wParam,
         make(0, L"BUTTON", L"Clear color", BS_PUSHBUTTON, kClearColor, 770, 486, 100, 28);
         make(0, L"BUTTON", L"OK", BS_DEFPUSHBUTTON, kEditorOk, 694, 536, 84, 30);
         make(0, L"BUTTON", L"Cancel", BS_PUSHBUTTON, kEditorCancel, 786, 536, 84, 30);
+
+        INITCOMMONCONTROLSEX controls{ sizeof(controls), ICC_WIN95_CLASSES };
+        InitCommonControlsEx(&controls);
+        state->tooltips = CreateWindowExW(WS_EX_TOPMOST, TOOLTIPS_CLASSW, nullptr,
+            WS_POPUP | TTS_ALWAYSTIP | TTS_NOPREFIX, CW_USEDEFAULT, CW_USEDEFAULT,
+            CW_USEDEFAULT, CW_USEDEFAULT, window, nullptr, instance, nullptr);
+        if (state->tooltips) {
+            SendMessageW(state->tooltips, TTM_SETMAXTIPWIDTH, 0, 360);
+            SendMessageW(state->tooltips, TTM_SETDELAYTIME, TTDT_INITIAL, 450);
+            auto addTip = [&](int id, const wchar_t* description) {
+                HWND button = GetDlgItem(window, id);
+                if (!button) return;
+                TOOLINFOW tool{};
+                tool.cbSize = sizeof(tool);
+                tool.uFlags = TTF_IDISHWND | TTF_SUBCLASS;
+                tool.hwnd = window;
+                tool.uId = reinterpret_cast<UINT_PTR>(button);
+                tool.lpszText = const_cast<LPWSTR>(description);
+                SendMessageW(state->tooltips, TTM_ADDTOOLW, 0, reinterpret_cast<LPARAM>(&tool));
+            };
+            addTip(kAddAllEntries, L"Add all available entries to the visible menu.");
+            addTip(kRemoveAllEntries, L"Remove all entries from the visible menu.");
+            addTip(kAddEntry, L"Add the selected available entry to the visible menu.");
+            addTip(kRemoveEntry, L"Remove the selected entry from the visible menu.");
+            addTip(kMoveUp, L"Move the selected visible entry one position up.");
+            addTip(kMoveDown, L"Move the selected visible entry one position down.");
+            addTip(kAddSeparator, L"Insert a separator at the selected position in the visible menu.");
+            addTip(kChooseColor, L"Choose a background color for the selected visible entry.");
+            addTip(kClearColor, L"Remove the custom background color from the selected entry.");
+            addTip(kEditorOk, L"Apply the changes and save the menu configuration.");
+            addTip(kEditorCancel, L"Discard all changes made in this editor.");
+        }
         RefreshEditorLists(window, *state);
         return 0;
     }
