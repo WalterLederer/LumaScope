@@ -358,7 +358,7 @@ export class ImageGridComponent {
   readonly unfilteredFileCount = this.galleryState.unfilteredFileCount;
   readonly includeUnsupportedFiles = toSignal(this.galleryState.includeUnsupportedFiles(), { initialValue: false });
   readonly includeFolders = toSignal(this.galleryState.includeFolders(), { initialValue: false });
-  readonly browseFolders = signal<Array<{ path: string; name: string; modifiedAt: number; status: 'unverified' | 'normal' | 'cacheOnly' | 'empty' | 'noContent'; iconFilter: string }>>([]);
+  readonly browseFolders = signal<Array<{ path: string; name: string; modifiedAt?: number; status: 'unverified' | 'normal' | 'cacheOnly' | 'empty' | 'noContent'; iconFilter: string }>>([]);
   private browseFolderRequest = 0;
   readonly folderIconFilter = (status: 'unverified' | 'normal' | 'cacheOnly' | 'empty' | 'noContent'): string => {
     const color = this.folderStatusColors()[status] ?? this.folderStatusColors().unverified;
