@@ -127,7 +127,7 @@ std::wstring NormalizeApplicationLabel(std::wstring value) {
     value.erase(std::remove_if(value.begin(), value.end(), [](wchar_t ch) {
         return ch == L'&' || ch == L' ' || ch == L'\\t' || ch == L'.';
     }), value.end());
-    std::transform(value.begin(), value.end(), value.begin(), towlower);
+    std::transform(value.begin(), value.end(), value.begin(), [](wchar_t ch) { return static_cast<wchar_t>(std::towlower(ch)); });
     return value;
 }
 
