@@ -75,7 +75,7 @@
     </aside>
   }
   @if (showImageGrid()) {
-    <app-image-grid [previewVisibilityActive]="previewVisibilityActive()" [selectedLocation]="selectedLocation" [selectedImagePath]="selectedImagePath()"
+    <app-image-grid [folderStatusColors]="folderStatusColors()" [previewVisibilityActive]="previewVisibilityActive()" [selectedLocation]="selectedLocation" [selectedImagePath]="selectedImagePath()"
                     [selectionVisibilityActive]="selectionVisibilityActive()"
                     [images]="images"
                     [sortBy]="sorting.sortBy"
