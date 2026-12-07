@@ -12,8 +12,8 @@
     }
   </td>
   }
-    @if (viewMode() === 'details') {
-    <td class="thumbnail-preview detail-thumb" [class.detail-missing-value]="hasError() || detailMissing.thumbnail()" [title]="image().name" (click)="$event.stopPropagation(); clicked.emit(image())">
+    <td class="thumbnail-preview detail-thumb" [class.detail-missing-value]="viewMode() === 'details' && (hasError() || detailMissing.thumbnail())" [title]="image().name" (click)="viewMode() === 'details' && ($event.stopPropagation(), clicked.emit(image()))">
+      @if (viewMode() === 'details') {
       @if (!isSupportedThumbnail()) {
         <div class="message unsupported-thumbnail-placeholder">
           @if (fileTypeIcon(); as icon) {
@@ -35,8 +35,8 @@
       @if (!loading && !error && isSupportedThumbnail()) {
         <img class="detail-thumbnail-image" loading="lazy" [alt]="image().name" [src]="url()" />
       }
+      }
     </td>
-  }
   <td class="detail-name" [class.detail-missing-value]="detailMissing.name()" [title]="image().name">{{ image().name }}
 
   </td>
