@@ -392,6 +392,21 @@ void ApplyMenuOrder(HMENU menu, std::vector<MenuEntry>& entries, const std::vect
     entries.insert(entries.end(), std::make_move_iterator(reordered.begin()), std::make_move_iterator(reordered.end()));
     fwprintf(stderr, L"[LumaScopeShellHost] Applied saved order to %zu Shell menu entries.\n", entries.size());
 }
+void RestoreCustomSeparatorEntries(std::vector<MenuEntry>& entries,
+    const std::vector<std::wstring>& orderedKeys, const std::set<std::wstring>& selected) {
+    size_t nativeBefore = 0;
+    for (const auto& key : orderedKeys) {
+        if (key.rfind(L"__LUMASCOPE_SEPARATOR__", 0) == 0) {
+            if (selected.find(key) == selected.end()) continue;
+            const size_t insertAt = std::min(nativeBefore, entries.size());
+            entries.insert(entries.begin() + static_cast<std::ptrdiff_t>(insertAt),
+                MenuEntry{key, L"Separator", L"LumaScope", 0, -1, true});
+        } else {
+            ++nativeBefore;
+        }
+    }
+}
+
 void ApplyCustomSeparators(HMENU menu, const std::vector<std::wstring>& orderedKeys,
     const std::set<std::wstring>& selected) {
     size_t nativeBefore = 0;
@@ -974,6 +989,7 @@ LRESULT CALLBACK HostWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
                                         Log(timing);
                                     }
                                     ApplyMenuOrder(menu, menuEntries, orderedKeys);
+                                    if (filterConfigured) RestoreCustomSeparatorEntries(menuEntries, orderedKeys, selectedFilter);
                                     if (filterConfigured) ApplyMenuFilter(menu, L"", selectedFilter);
                                     ApplyCustomSeparators(menu, orderedKeys, selectedFilter);
                                     NormalizeMenuSeparators(menu);
