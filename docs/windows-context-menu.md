@@ -18,7 +18,7 @@ The same native helper supports both files and directories. Browse exposes it fo
 | --- | --- |
 | Right-click a thumbnail or Details row | Opens the native Windows Shell context menu for that file. |
 | Ctrl + right-click | Opens the existing LumaScope row-actions (hamburger) popup directly. The native Windows menu is suppressed for this gesture. |
-| Ctrl + Shift + right-click | Opens the native Windows Shell context menu. This modifier combination takes precedence over the Ctrl-only hamburger gesture. |
+
 | Shift + right-click | Retains the Windows/Chromium extended-context-menu gesture where the platform delivers it. The LumaScope IPC request does not separately transmit a Shift flag or add `CMF_EXTENDEDVERBS`. |
 | Select **Windows context menu** in the row's hamburger popup | Opens the native Windows Shell menu at the pointer position. |
 | Select **LumaScope** in the native menu | Sends the selected target path back to the renderer; a matching thumbnail row opens its existing LumaScope row-actions popup. |
@@ -31,7 +31,7 @@ Right-click a folder in the favorites tree, or choose **Windows context menu** f
 
 ### Other file-path tables
 
-In Browse Details, folder rows support **Ctrl + Shift + right-click** as well as file thumbnails. In the Location window, rows that have both a hamburger action menu and a real filesystem path also support the same gesture. This includes the GPX track database and offline map/resource file lists (including MBTiles, OBF, Garmin IMG, Mapsforge, OsmAnd resources, Hillshade SQL databases and local resource-package entries). Catalogue rows are eligible only when LumaScope can resolve them to a local file path. Rows that contain only URLs, map coordinates, POI data or in-memory tracks do not open a filesystem Shell menu.
+In Browse Details, folder rows open the native Windows Shell context menu on an ordinary **right-click**. In the Location window, rows that have both a hamburger action menu and a real filesystem path also open the native menu on an ordinary **right-click**. This includes the GPX track database and offline map/resource file lists (including MBTiles, OBF, Garmin IMG, Mapsforge, OsmAnd resources, Hillshade SQL databases and local resource-package entries). Catalogue rows are eligible only when LumaScope can resolve them to a local file path. Rows that contain only URLs, map coordinates, POI data or in-memory tracks do not open a filesystem Shell menu.
 
 ## Native menu additions
 
