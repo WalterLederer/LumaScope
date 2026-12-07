@@ -48,6 +48,7 @@ export interface AppConfigV1Gallery {
   sortDir?: 'asc' | 'desc';
   dataSource?: 'filesystem' | 'database';
   includeFilesRecursive?: boolean;
+  includeFolders?: boolean;
   includeUnsupportedFiles?: boolean;
 }
 
