@@ -185,10 +185,9 @@ std::wstring GetRegisteredVerbApplication(const std::wstring& verb, const std::w
     if (verb.empty()) return {};
     // GetCommandString returns the canonical verb, not necessarily the
     // localized/display text shown in the menu. Resolve that verb directly
-    // against applicable shell registrations instead of requiring a fragile
-    // exact match against MUIVerb/default display strings.
+    // against applicable Shell registrations.
     std::vector<std::wstring> classKeys;
-    const size_t slash = itemPath.find_last_of(L"\\/");
+    const size_t slash = itemPath.find_last_of(L"\\\\/");
     const size_t dot = itemPath.find_last_of(L'.');
     if (dot != std::wstring::npos && (slash == std::wstring::npos || dot > slash)) {
         const std::wstring extension = itemPath.substr(dot);
@@ -201,22 +200,26 @@ std::wstring GetRegisteredVerbApplication(const std::wstring& verb, const std::w
     classKeys.push_back(L"Directory");
     classKeys.push_back(L"Folder");
 
+    // Generic verbs such as "open" can exist for several applications.
+    // Accept a result only when all matching registrations agree.
+    std::set<std::wstring> matchingApplications;
     for (const auto& classKey : classKeys) {
         const std::wstring verbKey = classKey + L"\\shell\\" + verb;
         const std::wstring command = ReadRegistryString(HKEY_CLASSES_ROOT, verbKey + L"\\command", nullptr);
         if (command.empty()) continue;
         std::wstring executable;
         if (command.front() == L'"') {
-            const size_t end = command.find(L'"', 1);
-            if (end != std::wstring::npos) executable = command.substr(1, end - 1);
+            const size_t endQuote = command.find(L'"', 1);
+            if (endQuote != std::wstring::npos) executable = command.substr(1, endQuote - 1);
         } else {
-            const size_t end = command.find_first_of(L" \t");
-            executable = command.substr(0, end);
+            const size_t endCommand = command.find_first_of(L" \\t");
+            executable = command.substr(0, endCommand);
         }
         const std::wstring application = FileNameWithoutExtension(executable);
-        if (!application.empty() && application != L"rundll32" && application != L"regsvr32") return application;
+        if (!application.empty() && application != L"rundll32" && application != L"regsvr32")
+            matchingApplications.insert(application);
     }
-    return {};
+    return matchingApplications.size() == 1 ? *matchingApplications.begin() : std::wstring{};
 }
 
 std::wstring GetMenuCommandApplication(IContextMenu* menu, UINT commandId,
