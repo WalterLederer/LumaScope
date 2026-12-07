@@ -856,6 +856,10 @@ LRESULT CALLBACK HostWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
                                     const UINT selected = TrackPopupMenuEx(menu,
                                         TPM_RETURNCMD | TPM_RIGHTBUTTON | TPM_LEFTALIGN | TPM_TOPALIGN,
                                         x, y, window, nullptr);
+                                    // Required after a foreground popup menu: this lets Windows
+                                    // finish processing the outside-click dismissal and restore
+                                    // normal activation/focus handling for the owner window.
+                                    PostMessageW(window, WM_NULL, 0, 0);
                                     logNativeStage("TrackPopupMenuEx lifetime", stageStarted);
                                     g_coloredMenuData.clear();
                                     fwprintf(stderr, L"[LumaScopeShellHost] TrackPopupMenuEx returned command=%u.\n", selected);
