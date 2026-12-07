@@ -229,6 +229,7 @@ export const isAppConfig: (input: unknown) => input is AppConfigV1 = (() => {
     && (undefined === input.lastUsedFoldersByFavorite || 'object' === typeof input.lastUsedFoldersByFavorite && null !== input.lastUsedFoldersByFavorite && !Array.isArray(input.lastUsedFoldersByFavorite) && Object.values(input.lastUsedFoldersByFavorite).every((elem: any) => 'string' === typeof elem))
     && (undefined === input.dataSource || 'filesystem' === input.dataSource || 'database' === input.dataSource)
     && (undefined === input.includeFilesRecursive || 'boolean' === typeof input.includeFilesRecursive)
+    && (undefined === input.includeFolders || 'boolean' === typeof input.includeFolders)
     && (undefined === input.includeUnsupportedFiles || 'boolean' === typeof input.includeUnsupportedFiles);
   const _io2 = (input: any): boolean =>
     'boolean' === typeof input.minimiseOnStart
