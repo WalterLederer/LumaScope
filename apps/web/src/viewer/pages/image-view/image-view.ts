@@ -4828,19 +4828,33 @@ export class ImageView {
   };
 
   private readonly trackKeyboard = () => {
-    // Capture Escape before browser/Electron fullscreen handling. Do not stop
-    // propagation: CDK still needs the key to close the topmost dialog.
+    // Handle Escape in the capture phase so Electron/browser fullscreen
+    // handling never sees it while a modal dialog or copy status is active.
+    // Close the topmost CDK dialog directly; preventDefault alone can cause
+    // the CDK keyboard dispatcher to ignore the same event.
     fromEvent<KeyboardEvent>(this.document, 'keydown', { capture: true })
       .pipe(takeUntilDestroyed())
       .subscribe(event => {
         if (event.key !== 'Escape') return;
-        const hasDialog = this.dialog.openDialogs.length > 0
+        const dialogs = this.dialog.openDialogs;
+        const topmostDialog = dialogs.length ? dialogs[dialogs.length - 1] : null;
+        const hasDialog = !!topmostDialog
           || !!this.document.querySelector('.cdk-overlay-pane [role="dialog"], [role="dialog"]');
         const hasCopyStatus = !!this.copyPhotoStatus();
         if (!hasDialog && !hasCopyStatus) return;
+
         event.preventDefault();
         this.escapePressedWhileDialogOpen = true;
-        if (!hasDialog && hasCopyStatus) this.copyPhotoStatus.set('');
+        if (topmostDialog) {
+          event.stopImmediatePropagation();
+          topmostDialog.close();
+          return;
+        }
+
+        if (!hasDialog && hasCopyStatus) {
+          event.stopImmediatePropagation();
+          this.copyPhotoStatus.set('');
+        }
       });
 
     // Capture Escape before the CDK dialog handles and closes the overlay.
