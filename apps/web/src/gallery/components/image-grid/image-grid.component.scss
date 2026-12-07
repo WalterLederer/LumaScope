@@ -719,3 +719,7 @@ ui-toolbar {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+/* No standalone sort dropdowns: sorting is performed from the shared
+   sticky Browse table header in Thumbnails and Tiles modes. */
+.gallery-controls { display: none !important; }
