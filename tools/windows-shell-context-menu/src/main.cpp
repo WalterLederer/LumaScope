@@ -187,7 +187,7 @@ std::wstring GetRegisteredVerbApplication(const std::wstring& verb, const std::w
     // localized/display text shown in the menu. Resolve that verb directly
     // against applicable Shell registrations.
     std::vector<std::wstring> classKeys;
-    const size_t slash = itemPath.find_last_of(L"\\\\/");
+    const size_t slash = itemPath.find_last_of(L"\\/");
     const size_t dot = itemPath.find_last_of(L'.');
     if (dot != std::wstring::npos && (slash == std::wstring::npos || dot > slash)) {
         const std::wstring extension = itemPath.substr(dot);
