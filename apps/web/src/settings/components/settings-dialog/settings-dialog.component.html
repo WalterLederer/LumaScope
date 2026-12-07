@@ -473,6 +473,16 @@
           </div>
           <div class="setting-row">
             <div class="setting-description">
+              <strong>Folders</strong>
+              <span>Show subfolders directly in the Browse file list.</span>
+            </div>
+            <label class="setting-toggle">
+              <input type="checkbox" [checked]="browseIncludeFolders()" (change)="setBrowseIncludeFolders($any($event.target).checked)" />
+              <span>+ Folders</span>
+            </label>
+          </div>
+          <div class="setting-row">
+            <div class="setting-description">
               <strong>Unsupported files</strong>
               <span>Include files with unsupported formats in the gallery.</span>
             </div>
