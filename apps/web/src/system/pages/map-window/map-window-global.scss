@@ -2921,8 +2921,8 @@ app-map-window .location-reverse-geocoding .fix-location-position-table tr.fix-l
 }
 .map-window .routing-column-resizer-use { left: calc(var(--routingPointColumnWidths-0, 28px) + (var(--routingPointActionsLeft, 0) * 56px)); }
 .map-window .routing-column-resizer-mark { left: calc(var(--routingPointColumnWidths-0, 28px) + var(--routingPointColumnWidths-1, 34px) + (var(--routingPointActionsLeft, 0) * 56px)); }
-.map-window .routing-column-resizer-name { left: calc(var(--routingPointColumnWidths-0, 28px) + var(--routingPointColumnWidths-1, 34px) + var(--routingPointColumnWidths-2, 140px) + (var(--routingPointActionsLeft, 0) * 56px)); }
-.map-window .routing-column-resizer-location { left: calc(var(--routingPointColumnWidths-0, 28px) + var(--routingPointColumnWidths-1, 34px) + var(--routingPointColumnWidths-2, 140px) + var(--routingPointColumnWidths-3, 200px) + (var(--routingPointActionsLeft, 0) * 56px)); }
+.map-window .routing-column-resizer-name { left: calc(var(--routingPointColumnWidths-0, 28px) + var(--routingPointColumnWidths-1, 34px) + var(--routingPointColumnWidths-2, calc((100% - 118px) / 2.2)) + (var(--routingPointActionsLeft, 0) * 56px)); }
+.map-window .routing-column-resizer-location { left: calc(100% - (56px * (1 - var(--routingPointActionsLeft, 0)))); }
 .map-window .routing-points-column-header.actions-left { --routingPointActionsLeft: 1; }
 .map-window .routing-points-column-header:not(.actions-left) { --routingPointActionsLeft: 0; }
 .map-window .routing-points-height-resizer {
@@ -2932,10 +2932,11 @@ app-map-window .location-reverse-geocoding .fix-location-position-table tr.fix-l
   box-sizing: border-box; cursor: nwse-resize; touch-action: none; user-select: none; background: transparent;
 }
 .map-window .routing-points-height-resizer span {
-  display: block; width: 9px; height: 9px; border-right: 2px solid var(--color-content-default-medium, #888);
-  border-bottom: 2px solid var(--color-content-default-medium, #888); border-radius: 0; background: transparent; opacity: .9;
+  display: block; width: 10px; height: 10px; border: 0; border-radius: 0;
+  background: repeating-linear-gradient(135deg, transparent 0 2px, var(--color-content-default-medium, #888) 2px 3px);
+  clip-path: polygon(100% 0, 100% 100%, 0 100%); opacity: .9;
 }
-.map-window .routing-points-height-resizer:hover span { border-color: var(--theme-button-color, #8ab4f8); opacity: 1; }
+.map-window .routing-points-height-resizer:hover span { background: repeating-linear-gradient(135deg, transparent 0 2px, var(--theme-button-color, #8ab4f8) 2px 3px); opacity: 1; }
 .map-window .routing-point-action-menu { min-width: 190px; width: 190px; }
 
 /* The actions cell is visually first when moved left, so restore its trailing divider. */
