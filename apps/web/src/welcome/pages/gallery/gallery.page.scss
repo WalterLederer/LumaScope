@@ -407,10 +407,12 @@ ui-side-panel {
 :host ::ng-deep .gallery-location-menu-color ui-text,
 :host ::ng-deep .gallery-location-menu-color ui-text *,
 :host ::ng-deep .gallery-location-menu-color span {
+  order: 1;
   color: #202124 !important;
   -webkit-text-fill-color: #202124 !important;
 }
 :host ::ng-deep .gallery-location-menu-color input[type="color"] {
+  order: 0;
   flex: 0 0 34px;
   width: 34px;
   height: 24px;
