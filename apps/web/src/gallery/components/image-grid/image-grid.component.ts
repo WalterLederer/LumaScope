@@ -779,17 +779,25 @@ export class ImageGridComponent {
             return;
           }
           const entries = response.data;
-          const statuses = await this.galleryState.hasDirEntries(entries.map(entry => entry.path));
-          if (request !== this.browseFolderRequest || !this.includeFolders() || this.selectedLocation() !== directory) return;
           const validStatuses = ['unverified', 'normal', 'cacheOnly', 'empty', 'noContent'] as const;
-          this.browseFolders.set(entries.map((entry, index) => {
-            const status = statuses.success ? statuses.data[index] : undefined;
-            return {
-              path: entry.path,
-              name: entry.name || entry.path.split(/[\\\\/]/).filter(Boolean).pop() || entry.path,
-              status: validStatuses.find(value => value === status) ?? 'unverified'
-            };
-          }).sort((left, right) => left.name.localeCompare(right.name, undefined, { sensitivity: 'base' })));
+          const sortedFolders = entries.map(entry => ({
+            path: entry.path,
+            name: entry.name || entry.path.split(/[\\\\/]/).filter(Boolean).pop() || entry.path,
+            status: 'unverified' as const
+          })).sort((left, right) => left.name.localeCompare(right.name, undefined, { sensitivity: 'base' }));
+
+          // Show the folders as soon as directory enumeration finishes. Folder
+          // status probes can be slow on network/removable drives and must not
+          // hold the entire Browse folder list back.
+          this.browseFolders.set(sortedFolders);
+
+          const statuses = await this.galleryState.hasDirEntries(sortedFolders.map(entry => entry.path));
+          if (request !== this.browseFolderRequest || !this.includeFolders() || this.selectedLocation() !== directory) return;
+          if (!statuses.success) return;
+          this.browseFolders.set(sortedFolders.map((folder, index) => ({
+            ...folder,
+            status: validStatuses.find(value => value === statuses.data[index]) ?? 'unverified'
+          })));
         } catch (error) {
           if (request === this.browseFolderRequest) {
             console.warn('[GalleryFS] Could not load Browse subfolders', directory, error);
