@@ -244,8 +244,6 @@ void CollectMenuEntries(HMENU menu, IContextMenu* shellMenu, const std::wstring&
         const std::wstring application = GetMenuCommandApplication(
             shellMenu, info.wID, itemPath, L"");
         entries.push_back({key, label, application, depth});
-        fwprintf(stderr, L"[LumaScopeShellHost] Editor candidate top-level item: position=%d id=%u type=0x%X label='%ls' app='%ls'\n",
-            position, info.wID, info.fType, label.c_str(), application.c_str());
     }
 }
 
@@ -304,8 +302,6 @@ void ApplyMenuFilter(HMENU menu, const std::wstring& parent, const std::set<std:
         }
         const std::wstring key = MakeMenuKey(parent, label, duplicate);
         if (allowed.find(key) == allowed.end()) {
-            fwprintf(stderr, L"[LumaScopeShellHost] Hiding top-level context command: id=%u label='%ls'\n",
-                info.wID, label.c_str());
             DeleteMenu(menu, static_cast<UINT>(position), MF_BYPOSITION);
         }
     }
