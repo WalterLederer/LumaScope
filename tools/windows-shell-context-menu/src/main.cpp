@@ -518,32 +518,43 @@ LRESULT CALLBACK HostWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
             const int luminance = (GetRValue(background) * 299 + GetGValue(background) * 587 + GetBValue(background) * 114) / 1000;
             SetTextColor(draw->hDC, hot ? GetSysColor(COLOR_HIGHLIGHTTEXT)
                 : luminance > 155 ? RGB(24, 24, 24) : RGB(255, 255, 255));
-            // Reserve a dedicated right-hand gutter for the submenu arrow;
-            // the label (including ellipsis) must never paint into that area.
-            RECT textRect = draw->rcItem; textRect.left += 28;
-            textRect.right -= colored->submenu ? 30 : 10;
+            // Keep the text strictly out of the submenu-arrow gutter. DrawText's
+            // formatting rectangle alone is not sufficient with every GDI font;
+            // enforce a device clip as well, then repaint the gutter and arrow
+            // last so neither long labels nor hover redraws can cover the glyph.
+            const COLORREF itemTextColor = GetTextColor(draw->hDC);
+            RECT textRect = draw->rcItem;
+            textRect.left += 28;
+            textRect.right -= colored->submenu ? 38 : 10;
+            const int savedDc = SaveDC(draw->hDC);
+            IntersectClipRect(draw->hDC, textRect.left, textRect.top, textRect.right, textRect.bottom);
             DrawTextW(draw->hDC, colored->label.c_str(), -1, &textRect,
-                DT_SINGLELINE | DT_VCENTER | DT_LEFT | DT_END_ELLIPSIS);
+                DT_SINGLELINE | DT_VCENTER | DT_LEFT | DT_END_ELLIPSIS | DT_NOPREFIX);
+            if (savedDc) RestoreDC(draw->hDC, savedDc);
             if (draw->itemState & ODS_CHECKED) {
                 RECT checkRect = draw->rcItem; checkRect.left += 6; checkRect.right = checkRect.left + 16;
                 DrawFrameControl(draw->hDC, &checkRect, DFC_MENU, DFCS_MENUCHECK);
             }
             if (colored->submenu) {
-                // Draw a classic, unfilled right-pointing chevron in the
-                // reserved gutter. Using two explicit strokes avoids the
-                // themed DrawFrameControl rectangle and keeps hover redraws
-                // from obscuring the arrow.
+                RECT arrowGutter = draw->rcItem;
+                arrowGutter.left = arrowGutter.right - 34;
+                HBRUSH gutterBrush = CreateSolidBrush(background);
+                FillRect(draw->hDC, &arrowGutter, gutterBrush);
+                DeleteObject(gutterBrush);
+
+                // Draw the submenu chevron after all text and checkmark work.
                 const int centerY = (draw->rcItem.top + draw->rcItem.bottom) / 2;
-                const int tipX = draw->rcItem.right - 11;
-                const COLORREF arrowColor = GetTextColor(draw->hDC);
+                const int tipX = draw->rcItem.right - 12;
+                const COLORREF arrowColor = itemTextColor;
                 HPEN arrowPen = CreatePen(PS_SOLID, 2, arrowColor);
+                const int arrowDc = SaveDC(draw->hDC);
                 HGDIOBJ previousPen = SelectObject(draw->hDC, arrowPen);
                 const int oldMode = SetBkMode(draw->hDC, TRANSPARENT);
                 MoveToEx(draw->hDC, tipX - 5, centerY - 5, nullptr);
                 LineTo(draw->hDC, tipX, centerY);
                 LineTo(draw->hDC, tipX - 5, centerY + 5);
                 SetBkMode(draw->hDC, oldMode);
-                if (previousPen) SelectObject(draw->hDC, previousPen);
+                if (arrowDc) RestoreDC(draw->hDC, arrowDc);
                 DeleteObject(arrowPen);
             }
             return TRUE;
