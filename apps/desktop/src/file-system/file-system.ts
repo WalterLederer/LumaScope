@@ -649,15 +649,14 @@ export class FileSystem {
       const readdirMs = performance.now() - readdirStartedAt;
       if (readdirMs >= 100) diagnoseSlowDirectoryRead(path, 'readDirectories');
       const processingStartedAt = performance.now();
-      // Keep every directory visible in the tree, including .cache and
-      // .thumbnails. Both are legitimate locations the user can navigate to.
-      const entries = rawEntries.filter(file => file.isDirectory());
-
-      // This endpoint feeds the folder tree and only needs directory names
-      // and paths. Dirent already identifies directories, so avoid an extra
-      // stat() request for every child (especially expensive on network drives).
-      const directories = entries.map(file => {
+      // Include ordinary directories and Windows directory junctions.
+      // Node reports junctions as symbolic links in Dirent, so isDirectory()
+      // alone silently drops them from Browse (and from the folder tree).
+      const directories = (await Promise.all(rawEntries.map(async file => {
         const directoryPath = join(path, file.name);
+        const isDirectory = file.isDirectory()
+          || (file.isSymbolicLink() && await stat(directoryPath).then(info => info.isDirectory()).catch(() => false));
+        if (!isDirectory) return null;
         return {
           path: directoryPath,
           name: file.name,
@@ -670,7 +669,7 @@ export class FileSystem {
           size: 0,
           modifiedAt: 0
         } satisfies FileInfo;
-      });
+      }))).filter((entry): entry is FileInfo => entry !== null);
 
       const data = directories.sort(this.sortByNameAsc);
       const processingMs = performance.now() - processingStartedAt;
