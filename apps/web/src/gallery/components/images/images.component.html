@@ -77,12 +77,10 @@
             </ng-template>
           </th>
           }
-          @if (viewMode() === 'details') {
           <th class="thumb-column-heading" scope="col">
             <span>Thumb</span>
             <button type="button" class="column-resizer" role="separator" aria-orientation="vertical" aria-label="Resize thumbnail column" (pointerdown)="startColumnResize($event, 0)" (dblclick)="autofitDetailColumn($event, 0)"></button>
           </th>
-          }
           <th class="detail-column-heading" scope="col" [attr.aria-sort]="detailSortAriaSort('name')">
             <button type="button" (click)="sortDetailBy('name')">@if (detailSortAriaSort('name') !== 'none') {<span class="sort-indicator" aria-hidden="true">{{ detailSortIndicator('name') }}</span>}<span class="sort-label">Name</span></button>
             <button type="button" class="column-resizer" role="separator" aria-orientation="vertical" aria-label="Resize name column" (pointerdown)="startColumnResize($event, 1)" (dblclick)="autofitDetailColumn($event, 1)"></button>
@@ -223,11 +221,9 @@
                 }
               </td>
             }
-            @if (viewMode() === 'details') {
-              <td class="detail-thumb browse-folder-thumb">
-                <ui-icon icon="folderFilled" [style.filter]="folder.iconFilter" />
-              </td>
-            }
+            <td class="detail-thumb browse-folder-thumb">
+              <ui-icon icon="folderFilled" [style.filter]="folder.iconFilter" />
+            </td>
             <td class="detail-name">{{ folder.name }}</td>
             <td class="detail-date">{{ formatScanDateTime(folder.modifiedAt) }}</td>
             <td class="detail-gps-date"></td>
@@ -254,10 +250,10 @@
         }
         @if (imageList === null || imageList.length === 0) {
           @if (browseFolders().length === 0) {
-            <tr class="detail-empty-state"><td [attr.colspan]="viewMode() === 'details-no-thumbnails' ? 13 : 14">{{ includeFilesRecursive() ? 'No files found in this folder and subfolders.' : 'No files found in this folder.' }}</td></tr>
+            <tr class="detail-empty-state"><td [attr.colspan]="14">{{ includeFilesRecursive() ? 'No files found in this folder and subfolders.' : 'No files found in this folder.' }}</td></tr>
           }
         } @else if (detailVirtualTopSpacer() > 0) {
-          <tr class="detail-virtual-spacer" aria-hidden="true" [style.height.px]="detailVirtualTopSpacer()"><td [attr.colspan]="viewMode() === 'details-no-thumbnails' ? 13 : 14"></td></tr>
+          <tr class="detail-virtual-spacer" aria-hidden="true" [style.height.px]="detailVirtualTopSpacer()"><td [attr.colspan]="14"></td></tr>
         }
         @for (image of visibleDetailImages(); track image.path; let rowIndex = $index) {
           <tr app-thumbnail class="detail-virtual-row" [attr.data-image-path]="image.path" [attr.data-global-index]="windowStart() + detailVirtualStart() + rowIndex" [class.selected-image]="selectedImagePath() === image.path" [selected]="selectedImagePath() === image.path" [class.detail-virtual-even]="(windowStart() + detailVirtualStart() + rowIndex) % 2 === 1" [class.detail-virtual-odd]="(windowStart() + detailVirtualStart() + rowIndex) % 2 === 0" [class.detail-filter-active]="nameFilterActive()" [class.detail-alternate-rows]="detailPreferenceValues().alternateRows" [class.detail-progress-date-disabled]="!detailPreferenceValues().dateProgressEnabled" [class.detail-progress-gps-date-disabled]="!detailPreferenceValues().gpsDateProgressEnabled" [class.detail-progress-dimensions-disabled]="!detailPreferenceValues().dimensionsProgressEnabled" [class.detail-progress-size-disabled]="!detailPreferenceValues().sizeProgressEnabled" [image]="image" [viewMode]="viewMode()" [actionsColumnPosition]="detailActionsColumnPosition()"
@@ -278,7 +274,7 @@
               (doubleClicked)="openThumbnail($event)"></tr>
         }
         @if (detailVirtualBottomSpacer() > 0) {
-          <tr class="detail-virtual-spacer" aria-hidden="true" [style.height.px]="detailVirtualBottomSpacer()"><td [attr.colspan]="viewMode() === 'details-no-thumbnails' ? 13 : 14"></td></tr>
+          <tr class="detail-virtual-spacer" aria-hidden="true" [style.height.px]="detailVirtualBottomSpacer()"><td [attr.colspan]="14"></td></tr>
         }
       </tbody>
     </table>
