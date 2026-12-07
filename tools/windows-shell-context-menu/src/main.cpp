@@ -649,6 +649,8 @@ constexpr int kEditorOk = 4112;
 constexpr int kEditorCancel = 4113;
 constexpr int kAvailableTitle = 4114;
 constexpr int kVisibleTitle = 4115;
+constexpr int kAddAllEntries = 4116;
+constexpr int kRemoveAllEntries = 4117;
 
 std::wstring EditorEntryLabel(const MenuEntry& entry) {
     if (entry.separator) return L"----------------  [Separator]";
@@ -707,7 +709,9 @@ void RefreshEditorLists(HWND window, ContextMenuEditorState& state) {
     const bool hasAvailable = SendMessageW(state.available, LB_GETCOUNT, 0, 0) > 0;
     const bool hasVisible = SendMessageW(state.visible, LB_GETCOUNT, 0, 0) > 0;
     EnableWindow(GetDlgItem(window, kAddEntry), hasAvailable);
+    EnableWindow(GetDlgItem(window, kAddAllEntries), hasAvailable);
     EnableWindow(GetDlgItem(window, kRemoveEntry), hasVisible);
+    EnableWindow(GetDlgItem(window, kRemoveAllEntries), hasVisible);
     EnableWindow(GetDlgItem(window, kChooseColor), hasVisible);
     EnableWindow(GetDlgItem(window, kClearColor), hasVisible);
     EnableWindow(GetDlgItem(window, kMoveUp), hasVisible);
@@ -823,10 +827,12 @@ LRESULT CALLBACK ContextMenuEditorProc(HWND window, UINT message, WPARAM wParam,
         state->visibleSearch = make(WS_EX_CLIENTEDGE, L"EDIT", L"", ES_AUTOHSCROLL, kVisibleSearch, 510, 40, 360, 26);
         state->available = make(WS_EX_CLIENTEDGE, L"LISTBOX", L"", LBS_NOTIFY | LBS_HASSTRINGS | LBS_NOINTEGRALHEIGHT | LBS_OWNERDRAWFIXED | WS_VSCROLL, kAvailableList, 16, 74, 360, 400);
         state->visible = make(WS_EX_CLIENTEDGE, L"LISTBOX", L"", LBS_NOTIFY | LBS_HASSTRINGS | LBS_NOINTEGRALHEIGHT | LBS_OWNERDRAWFIXED | WS_VSCROLL, kVisibleList, 510, 74, 360, 400);
-        make(0, L"BUTTON", L"→", BS_PUSHBUTTON, kAddEntry, 394, 170, 100, 30);
-        make(0, L"BUTTON", L"←", BS_PUSHBUTTON, kRemoveEntry, 394, 208, 100, 30);
-        make(0, L"BUTTON", L"↑", BS_PUSHBUTTON, kMoveUp, 394, 270, 100, 28);
-        make(0, L"BUTTON", L"↓", BS_PUSHBUTTON, kMoveDown, 394, 304, 100, 28);
+        make(0, L"BUTTON", L"→", BS_PUSHBUTTON, kAddEntry, 394, 152, 100, 28);
+        make(0, L"BUTTON", L"⇒", BS_PUSHBUTTON, kAddAllEntries, 394, 188, 100, 28);
+        make(0, L"BUTTON", L"←", BS_PUSHBUTTON, kRemoveEntry, 394, 236, 100, 28);
+        make(0, L"BUTTON", L"⇐", BS_PUSHBUTTON, kRemoveAllEntries, 394, 272, 100, 28);
+        make(0, L"BUTTON", L"↑", BS_PUSHBUTTON, kMoveUp, 394, 326, 100, 28);
+        make(0, L"BUTTON", L"↓", BS_PUSHBUTTON, kMoveDown, 394, 360, 100, 28);
         make(0, L"BUTTON", L"Add separator", BS_PUSHBUTTON, kAddSeparator, 510, 486, 112, 28);
         make(0, L"BUTTON", L"Background color…", BS_PUSHBUTTON, kChooseColor, 632, 486, 128, 28);
         make(0, L"BUTTON", L"Clear color", BS_PUSHBUTTON, kClearColor, 770, 486, 100, 28);
@@ -848,10 +854,12 @@ LRESULT CALLBACK ContextMenuEditorProc(HWND window, UINT message, WPARAM wParam,
         SetWindowPos(GetDlgItem(window, kVisibleTitle), nullptr, rightX, 14, rightWidth, 22, SWP_NOZORDER);
         SetWindowPos(state->availableSearch, nullptr, leftX, 40, availableWidth, 26, SWP_NOZORDER);
         SetWindowPos(state->available, nullptr, leftX, listTop, availableWidth, std::max(100, height - listTop - bottomArea), SWP_NOZORDER);
-        SetWindowPos(GetDlgItem(window, kAddEntry), nullptr, middleX + 8, 170, middleWidth - 16, 30, SWP_NOZORDER);
-        SetWindowPos(GetDlgItem(window, kRemoveEntry), nullptr, middleX + 8, 208, middleWidth - 16, 30, SWP_NOZORDER);
-        SetWindowPos(GetDlgItem(window, kMoveUp), nullptr, middleX + 8, 270, middleWidth - 16, 28, SWP_NOZORDER);
-        SetWindowPos(GetDlgItem(window, kMoveDown), nullptr, middleX + 8, 304, middleWidth - 16, 28, SWP_NOZORDER);
+        SetWindowPos(GetDlgItem(window, kAddEntry), nullptr, middleX + 8, 152, middleWidth - 16, 28, SWP_NOZORDER);
+        SetWindowPos(GetDlgItem(window, kAddAllEntries), nullptr, middleX + 8, 188, middleWidth - 16, 28, SWP_NOZORDER);
+        SetWindowPos(GetDlgItem(window, kRemoveEntry), nullptr, middleX + 8, 236, middleWidth - 16, 28, SWP_NOZORDER);
+        SetWindowPos(GetDlgItem(window, kRemoveAllEntries), nullptr, middleX + 8, 272, middleWidth - 16, 28, SWP_NOZORDER);
+        SetWindowPos(GetDlgItem(window, kMoveUp), nullptr, middleX + 8, 326, middleWidth - 16, 28, SWP_NOZORDER);
+        SetWindowPos(GetDlgItem(window, kMoveDown), nullptr, middleX + 8, 360, middleWidth - 16, 28, SWP_NOZORDER);
         SetWindowPos(state->visibleSearch, nullptr, rightX, 40, rightWidth, 26, SWP_NOZORDER);
         SetWindowPos(state->visible, nullptr, rightX, listTop, rightWidth, std::max(100, height - listTop - bottomArea), SWP_NOZORDER);
         const int actionGap = 8;
@@ -906,6 +914,22 @@ LRESULT CALLBACK ContextMenuEditorProc(HWND window, UINT message, WPARAM wParam,
                     SetEditorSelection(state->visible, static_cast<int>(std::min<size_t>(index, state->rightOrder.size() ? state->rightOrder.size() - 1 : 0)));
                 }
             }
+            return 0;
+        }
+        if (id == kAddAllEntries) {
+            for (const auto& entry : state->originalEntries) {
+                if (state->workingSelected.insert(entry.key).second)
+                    state->rightOrder.push_back(entry.key);
+            }
+            RefreshEditorLists(window, *state);
+            if (!state->rightOrder.empty())
+                SetEditorSelection(state->visible, static_cast<int>(state->rightOrder.size() - 1));
+            return 0;
+        }
+        if (id == kRemoveAllEntries) {
+            state->workingSelected.clear();
+            state->rightOrder.clear();
+            RefreshEditorLists(window, *state);
             return 0;
         }
         if (id == kMoveUp || id == kMoveDown) {
