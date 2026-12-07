@@ -4828,6 +4828,21 @@ export class ImageView {
   };
 
   private readonly trackKeyboard = () => {
+    // Capture Escape before browser/Electron fullscreen handling. Do not stop
+    // propagation: CDK still needs the key to close the topmost dialog.
+    fromEvent<KeyboardEvent>(this.document, 'keydown', { capture: true })
+      .pipe(takeUntilDestroyed())
+      .subscribe(event => {
+        if (event.key !== 'Escape') return;
+        const hasDialog = this.dialog.openDialogs.length > 0
+          || !!this.document.querySelector('.cdk-overlay-pane [role="dialog"], [role="dialog"]');
+        const hasCopyStatus = !!this.copyPhotoStatus();
+        if (!hasDialog && !hasCopyStatus) return;
+        event.preventDefault();
+        this.escapePressedWhileDialogOpen = true;
+        if (!hasDialog && hasCopyStatus) this.copyPhotoStatus.set('');
+      });
+
     // Capture Escape before the CDK dialog handles and closes the overlay.
     // The matching keyup must not also trigger the image-view back action.
     this.keyboard.keydown()
