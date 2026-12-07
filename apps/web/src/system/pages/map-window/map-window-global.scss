@@ -2655,6 +2655,18 @@ app-map-window .location-reverse-geocoding .fix-location-position-table tr.fix-l
     minmax(240px, 1fr)
     60px !important;
 }
+
+/* When row actions move to the left, they occupy the first grid track in both
+   header and data rows; keep the remaining four columns aligned. */
+.map-window .routing-points-column-header.actions-left,
+.map-window .routing-point-row.actions-left {
+  grid-template-columns:
+    60px
+    var(--routingPointColumnWidths-0, 48px)
+    var(--routingPointColumnWidths-1, 64px)
+    var(--routingPointColumnWidths-2, 76px)
+    minmax(240px, 1fr) !important;
+}
 .map-window .custom-poi-column-header,
 .map-window .custom-poi-row {
   grid-template-columns:
