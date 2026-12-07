@@ -356,7 +356,7 @@ tools/windows-shell-context-menu/stage/lumascope_windows_shell_context_menu.exe
 
 The script is also invoked automatically by the Windows backend build and Windows production packaging scripts, including `npm run make:prod`, `npm run make:prod-nsis` and `npm run make:prod-appx`. In packaged applications the executable is copied to `resources/windows-shell-context-menu/`; during development the desktop process loads it from the staging directory above.
 
-The helper is only used on Windows. In Browse, it is available from the thumbnail context menu and the favorites folder tree (right-click or the folder action menu). It displays the native Windows Shell menu for the selected file or directory.
+The helper is only used on Windows. In Browse, it is available from the thumbnail context menu and the favorites folder tree (right-click or the folder action menu). It displays the native Windows Shell menu for the selected file or directory. See the [Windows Shell context menu guide](windows-context-menu.md) for the editor, filters, colours, IPC flow, host lifecycle and troubleshooting.
 
 ## 8. Main Angular/Electron application
 
