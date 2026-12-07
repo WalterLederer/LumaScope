@@ -581,7 +581,7 @@
     @if (activeRouteWaypointCount() > 50) { <span class="gpx-error">openrouteservice supports at most 50 active waypoints per request.</span> }
     @if (routeWaypoints().length > 0) {
     <div class="routing-points-table-wrap">
-      <div class="routing-points-list" [style.max-height]="routingPointListMaxHeight()" [style.--routingPointColumnWidths-0]="mapGridColumnWidth('routingPointColumnWidths', 0)" [style.--routingPointColumnWidths-1]="mapGridColumnWidth('routingPointColumnWidths', 1)">
+      <div class="routing-points-list" [style.max-height]="routingPointListMaxHeight()" [style.--routingPointColumnWidths-0]="mapGridColumnWidth('routingPointColumnWidths', 0)" [style.--routingPointColumnWidths-1]="mapGridColumnWidth('routingPointColumnWidths', 1)" [style.--routingPointColumnWidths-2]="mapGridColumnWidth('routingPointColumnWidths', 2)" [style.--routingPointColumnWidths-3]="mapGridColumnWidth('routingPointColumnWidths', 3)">
         <div class="routing-points-header"><strong>Route points</strong></div>
         <div class="routing-points-column-header lumascope-table-column-header" [class.actions-left]="routePointActionsColumnPosition() === 'left'">
           <span class="routing-header-active lumascope-table-column-header-cell">Use</span><span class="grid-column-resizer routing-column-resizer-use" (pointerdown)="startMapGridColumnResize($event, '.routing-points-list', 'routingPointColumnWidths', 0, 28)" title="Resize Use column"></span>
