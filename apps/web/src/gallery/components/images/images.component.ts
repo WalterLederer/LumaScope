@@ -14,7 +14,7 @@ import {
   output,
   signal
 } from '@angular/core';
-import { TextComponent, TitleComponent, ButtonTooltipDirective} from '@light-matter/ui';
+import { IconComponent, TextComponent, TitleComponent, ButtonTooltipDirective} from '@light-matter/ui';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { BackgroundReverseGeocodingStatus, CacheDirectoryStats, CacheImageStatus, supportedFileExtensions, formatOsDateTime } from 'internal-api';
 import { FileSystem } from '../../../ipc/file-system';
@@ -316,6 +316,8 @@ export class ImagesComponent {
 
   /* Inputs */
   readonly images = input.required<FileInfo[] | null>();
+  readonly browseFolders = input<Array<{ path: string; name: string; modifiedAt: number; status: 'unverified' | 'normal' | 'cacheOnly' | 'empty' | 'noContent'; iconFilter: string }>>([]);
+  readonly browseFolderOpen = output<string>();
   readonly nameFilter = input('');
   readonly nameFilterActive = input(false);
   readonly nameFilterChanged = output<string>();
