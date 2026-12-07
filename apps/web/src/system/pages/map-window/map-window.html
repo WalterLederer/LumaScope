@@ -701,7 +701,7 @@
               </span>
             </span>
             <span class="custom-poi-name"><strong>{{ poi.name }}</strong></span>
-            <span class="custom-poi-feature-code"><strong>{{ poi.categoryName || poi.featureName }}</strong><small>{{ poi.categoryId || (poi.featureClass + '.' + poi.featureCode) }}</small></span>
+            <span class="custom-poi-feature-code">{{ (poi.categoryName || poi.featureName) + ' · ' + (poi.categoryId || (poi.featureClass + '.' + poi.featureCode)) }}</span>
             <span class="custom-poi-coordinates">{{ formatGpsCoordinates(poi.latitude, poi.longitude) }}</span>
             <span class="custom-poi-row-actions">
               @if (customPoiActionsColumnPosition() === 'left') { <span class="custom-poi-index lumascope-table-row-number">{{ i + 1 }}</span> }
@@ -737,7 +737,7 @@
                   </span>
                 </span>
                 <span class="custom-poi-name"><strong>{{ poi.name }}</strong></span>
-                <span class="custom-poi-feature-code"><strong>{{ poi.sourceId === 'geonames' ? 'GeoNames' : 'Pocketnavigation' }}</strong><small>{{ poi.categoryId || ('ID ' + poi.id) }}</small></span>
+                <span class="custom-poi-feature-code">{{ (poi.sourceId === 'geonames' ? 'GeoNames' : 'Pocketnavigation') + ' · ' + (poi.categoryId || ('ID ' + poi.id)) }}</span>
                 <span class="custom-poi-coordinates">{{ poi.latitude || poi.longitude ? formatGpsCoordinates(poi.latitude, poi.longitude) : 'Coordinates unavailable (legacy entry)' }}</span>
                 <span class="custom-poi-row-actions"><button type="button" class="lumascope-table-icon-button" (click)="removeExcludedPoi(poi)" title="Delete exclusion and show this POI" aria-label="Delete exclusion and show this POI">×</button></span>
               </div>
