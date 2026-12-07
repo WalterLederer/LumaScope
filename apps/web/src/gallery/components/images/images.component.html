@@ -205,6 +205,14 @@
               (keydown.space)="$event.preventDefault(); selectFolderRow(folder.path)"
               (contextmenu)="openFolderWindowsContextMenu($event, folder.path)"
               (dblclick)="openBrowseFolder(folder.path)">
+                <ng-template #folderRowActionsMenu>
+                  <div class="gpx-row-action-menu detail-row-action-menu" cdkMenu>
+                    <button type="button" role="menuitem" class="gallery-menu-item" cdkMenuItem (click)="copyBrowseFolderPath(folder.path)"><span aria-hidden="true">⧉</span> Copy path</button>
+                    <button type="button" role="menuitem" class="gallery-menu-item" cdkMenuItem (click)="openBrowseFolderPath(folder.path)"><span aria-hidden="true">📂</span> Open path</button>
+                    <div class="gpx-row-action-menu-separator" role="separator"></div>
+                    <button type="button" role="menuitem" class="gallery-menu-item" cdkMenuItem (click)="openFolderWindowsContextMenuFromAction($event, folder.path)"><span aria-hidden="true">▤</span> Windows context menu</button>
+                  </div>
+                </ng-template>
             @if (detailActionsColumnPosition() === 'left') {
               <td class="detail-actions">
                 @if (selectedFolderRowPath() === folder.path) {
@@ -213,14 +221,6 @@
                           [attr.aria-label]="'Folder actions for ' + folder.name"
                           title="Folder actions" (click)="$event.stopPropagation()">☰</button>
                 }
-                <ng-template #folderRowActionsMenu>
-                  <div class="gpx-row-action-menu detail-row-action-menu" cdkMenu>
-                    <button type="button" role="menuitem" class="gallery-menu-item" cdkMenuItem (click)="copyBrowseFolderPath(folder.path)"><span aria-hidden="true">⧉</span> Copy path</button>
-                    <button type="button" role="menuitem" class="gallery-menu-item" cdkMenuItem (click)="openBrowseFolderPath(folder.path)"><span aria-hidden="true">📂</span> Open path</button>
-                    <div class="gpx-row-action-menu-separator" role="separator"></div>
-                    <button type="button" role="menuitem" class="gallery-menu-item" cdkMenuItem (click)="openFolderWindowsContextMenuFromAction(folder.path)"><span aria-hidden="true">▤</span> Windows context menu</button>
-                  </div>
-                </ng-template>
               </td>
             }
             @if (viewMode() === 'details') {
