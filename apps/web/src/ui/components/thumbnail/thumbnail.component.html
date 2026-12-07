@@ -12,7 +12,7 @@
     }
   </td>
   }
-    <td class="thumbnail-preview detail-thumb" [class.detail-missing-value]="viewMode() === 'details' && (hasError() || detailMissing.thumbnail())" [title]="image().name" (click)="viewMode() === 'details' && ($event.stopPropagation(), clicked.emit(image()))">
+    <td class="thumbnail-preview detail-thumb" [class.detail-missing-value]="viewMode() === 'details' && (hasError() || detailMissing.thumbnail())" [title]="image().name" (click)="onDetailThumbnailCellClick($event)">
       @if (viewMode() === 'details') {
       @if (!isSupportedThumbnail()) {
         <div class="message unsupported-thumbnail-placeholder">
