@@ -28,11 +28,13 @@ export class SettingsPanelComponent {
   protected readonly browseDataSource = toSignal(this.galleryState.dataSource(), { initialValue: 'filesystem' as 'filesystem' | 'database' });
   protected readonly browseIncludeUnsupportedFiles = toSignal(this.galleryState.includeUnsupportedFiles(), { initialValue: false });
   protected readonly browseIncludeFilesRecursive = toSignal(this.galleryState.includeFilesRecursive(), { initialValue: false });
+  protected readonly browseIncludeFolders = toSignal(this.galleryState.includeFolders(), { initialValue: false });
   protected readonly setBrowseDataSource = (value: string): void => {
     if (value === 'filesystem' || value === 'database') this.galleryState.setDataSource(value);
   };
   protected readonly setBrowseIncludeUnsupportedFiles = (value: boolean): void => this.galleryState.setIncludeUnsupportedFiles(value);
   protected readonly setBrowseIncludeFilesRecursive = (value: boolean): void => this.galleryState.setIncludeFilesRecursive(value);
+  protected readonly setBrowseIncludeFolders = (value: boolean): void => this.galleryState.setIncludeFolders(value);
   readonly formatDateTime = (value: number | Date | string | null | undefined): string => formatOsDateTime(value);
   protected readonly formatScanNumber = (value: number): string => formatNumber(value);
   protected readonly formatScanDecimal = (value: number): string => formatDecimalNumber(value);
