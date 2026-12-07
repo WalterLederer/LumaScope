@@ -415,6 +415,8 @@ void ApplyCustomSeparators(HMENU menu, const std::vector<std::wstring>& orderedK
     size_t visibleCommandsBefore = 0;
     for (const auto& key : orderedKeys) {
         const bool customSeparator = key.rfind(L"__LUMASCOPE_SEPARATOR__", 0) == 0;
+        const bool nativeSeparator = key.rfind(L"__LUMASCOPE_SHELL_SEPARATOR__", 0) == 0;
+        if (nativeSeparator) continue;
         if (!customSeparator) {
             if (selected.find(key) != selected.end()) ++visibleCommandsBefore;
             continue;
@@ -940,6 +942,8 @@ LRESULT CALLBACK ContextMenuEditorProc(HWND window, UINT message, WPARAM wParam,
                             chooser.Flags = CC_FULLOPEN | CC_RGBINIT;
                             if (ChooseColorW(&chooser)) state->workingColors[entry.key] = chooser.rgbResult;
                         }
+                        InvalidateRect(state->visible, nullptr, TRUE);
+                        UpdateWindow(state->visible);
                     }
                 }
             }
