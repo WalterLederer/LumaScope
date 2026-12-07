@@ -686,8 +686,9 @@ void RefreshEditorLists(HWND window, ContextMenuEditorState& state) {
                     static_cast<LPARAM>(std::distance(state.originalEntries.begin(), found)));
         }
     }
-    EnableWindow(GetDlgItem(window, kAddEntry), SendMessageW(state.available, LB_GETCURSEL, 0, 0) != LB_ERR);
-    const bool hasVisible = SendMessageW(state.visible, LB_GETCURSEL, 0, 0) != LB_ERR;
+    const bool hasAvailable = SendMessageW(state.available, LB_GETCOUNT, 0, 0) > 0;
+    const bool hasVisible = SendMessageW(state.visible, LB_GETCOUNT, 0, 0) > 0;
+    EnableWindow(GetDlgItem(window, kAddEntry), hasAvailable);
     EnableWindow(GetDlgItem(window, kRemoveEntry), hasVisible);
     EnableWindow(GetDlgItem(window, kChooseColor), hasVisible);
     EnableWindow(GetDlgItem(window, kClearColor), hasVisible);
