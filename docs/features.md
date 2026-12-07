@@ -15,9 +15,10 @@ Browse is the folder-based image collection view embedded in the main Image View
 - Inspect thumbnail and full-size conversion cache states.
 - Use keyboard zoom controls or hold `Ctrl` while scrolling the mouse wheel to change thumbnail size in the Details list.
 - Keep the browser component mounted while switching to other Image View tabs, preserving its state and cache activity.
-- On Windows, open the native Windows Shell context menu for a file by right-clicking its thumbnail or using **Windows context menu** in the thumbnail's action menu.
+- On Windows, open the native Windows Shell context menu for a file by right-clicking its thumbnail or using **Windows context menu** in the thumbnail's action menu. **Ctrl + right-click** opens the existing LumaScope hamburger popup directly.
 - In the Browse favorites folder tree, right-click a folder or choose **Windows context menu** from its action menu to open that folder's native Windows Shell context menu.
-- The native menu exposes the commands registered by Windows and installed Shell extensions for the selected file or folder. The feature uses the classic Shell context menu; it does not implement a separate custom LumaScope menu.
+- The native menu exposes commands registered by Windows and installed Shell extensions, plus LumaScope's own **LumaScope** and **Edit context menu...** entries. File and folder menus can be filtered independently, and eligible entries can have custom background colours.
+- See the dedicated [Windows Shell context menu documentation](windows-context-menu.md) for gestures, editor behaviour, configuration, native implementation, IPC, logging and build details.
 
 ### Filename filter
 
