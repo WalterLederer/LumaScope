@@ -1960,3 +1960,22 @@
   background: transparent !important;
 }
 
+
+/* In Thumbnails and Tiles, retain the two sticky Browse header rows as
+   a sort bar above the card layout; the image table body is omitted. */
+.detail-table.header-only-mode {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  width: max-content;
+  min-width: 100%;
+  padding: 0;
+  margin: 0;
+  background: var(--color-surface-default-low, #fff);
+}
+.detail-table.header-only-mode > .detail-native-table {
+  margin: 0;
+}
+.detail-table.header-only-mode .detail-header-statistics {
+  display: grid !important;
+}
