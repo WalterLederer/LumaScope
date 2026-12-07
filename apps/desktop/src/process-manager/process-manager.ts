@@ -485,7 +485,7 @@ export class ProcessManager {
     return encoded;
   }
 
-  private async getWindowsShellFilter(type: WindowsShellFilterType): Promise<{ configured: boolean; selectedKeys: string[]; colors: Record<string, string> }> {
+  private async getWindowsShellFilter(type: WindowsShellFilterType): Promise<{ configured: boolean; selectedKeys: string[]; colors: Record<string, string>; orderedKeys: string[] }> {
     const settings = readAppSettings();
     const contextMenu = settings['windowsContextMenu'] as Record<string, unknown> | undefined;
     const stored = contextMenu?.[type] as WindowsShellFilterState | undefined;
@@ -493,7 +493,8 @@ export class ProcessManager {
       return {
         configured: stored.configured,
         selectedKeys: stored.entries.filter(entry => entry?.selected === true && typeof entry.key === 'string').map(entry => entry.key),
-        colors: Object.fromEntries(stored.entries.filter(entry => typeof entry?.color === 'string' && /^#[0-9a-f]{6}$/i.test(entry.color)).map(entry => [entry.key, entry.color!.slice(1)]))
+        colors: Object.fromEntries(stored.entries.filter(entry => typeof entry?.color === 'string' && /^#[0-9a-f]{6}$/i.test(entry.color)).map(entry => [entry.key, entry.color!.slice(1)])),
+        orderedKeys: stored.entries.filter(entry => typeof entry?.key === 'string').map(entry => entry.key)
       };
     }
     const legacyPath = join(app.getPath('appData'), 'LumaScope',
@@ -501,10 +502,10 @@ export class ProcessManager {
     try {
       const content = await fs.readFile(legacyPath, 'utf8');
       const selectedKeys = content.split(/\r?\n/).map(line => this.decodeWindowsShellHex(line.trim())).filter(Boolean);
-      return { configured: true, selectedKeys, colors: {} };
+      return { configured: true, selectedKeys, colors: {}, orderedKeys: [] };
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code !== 'ENOENT') console.warn('[WindowsShellContextMenu] Could not read legacy filter:', error);
-      return { configured: false, selectedKeys: [], colors: {} };
+      return { configured: false, selectedKeys: [], colors: {}, orderedKeys: [] };
     }
   }
 
@@ -741,7 +742,7 @@ export class ProcessManager {
         };
         try {
           console.info('[WindowsShellContextMenu] Timing sending SHOW; total=' + (performance.now() - requestStarted).toFixed(1) + ' ms; path=' + filePath);
-          this.writeWindowsShellCommand('SHOW\t' + point.x + '\t' + point.y + '\t' + pathHex + '\t' + (filter.configured ? '1' : '0') + '\t' + selectedKeysHex + '\t' + colorsHex);
+          this.writeWindowsShellCommand('SHOW\t' + point.x + '\t' + point.y + '\t' + pathHex + '\t' + (filter.configured ? '1' : '0') + '\t' + selectedKeysHex + '\t' + colorsHex + '\t' + orderedKeysHex);
         } catch (error) {
           clearTimeout(timeout);
           this.windowsShellInteractive = null;
