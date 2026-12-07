@@ -3,14 +3,6 @@
   max-width: 500px;
 }
 
-/* Keep focus indication on the actual native button only. The shared
-   action-button host already has its own frame; adding a host focus ring
-   creates a second outline around confirmation actions. */
-:host ::ng-deep ui-action-button button:focus,
-:host ::ng-deep ui-action-button button:focus-visible {
-  box-shadow: none !important;
-}
-
 // Keep confirmation actions clearly separated from the bottom edge of the dialog.
 :host ::ng-deep ui-dialog footer {
   box-sizing: border-box;
