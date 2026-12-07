@@ -200,8 +200,10 @@ std::wstring GetRegisteredVerbApplication(const std::wstring& verb, const std::w
         if (command.empty()) continue;
         std::wstring registeredLabel = ReadRegistryString(HKEY_CLASSES_ROOT, verbKey, L"MUIVerb");
         if (registeredLabel.empty()) registeredLabel = ReadRegistryString(HKEY_CLASSES_ROOT, verbKey, nullptr);
-        if (NormalizeApplicationLabel(registeredLabel.empty() ? verb : registeredLabel) != normalizedLabel
-            && normalizedVerb != normalizedLabel) continue;
+        // Do not infer ownership merely because the verb name resembles
+        // the menu label. Require the registered display label to match.
+        if (registeredLabel.empty()
+            || NormalizeApplicationLabel(registeredLabel) != normalizedLabel) continue;
         std::wstring executable;
         if (command.front() == L'"') {
             const size_t end = command.find(L'"', 1);
@@ -219,8 +221,11 @@ std::wstring GetRegisteredVerbApplication(const std::wstring& verb, const std::w
 std::wstring GetMenuCommandApplication(IContextMenu* menu, UINT commandId,
     const std::wstring& label, const std::wstring& itemPath) {
     if (!menu || commandId < 1 || commandId > 0x7FFF) return L"Windows / Unknown";
-    const std::wstring handler = GetRegisteredHandlerApplication(label, itemPath);
-    if (!handler.empty()) return handler;
+    // A shell menu is an aggregate of multiple extensions. Its registered
+    // ContextMenuHandlers are not a reliable per-command attribution source:
+    // matching a visible label to a handler name can assign unrelated commands
+    // to applications such as IrfanView. Only use an explicit verb mapping,
+    // and only when the registry's displayed verb label matches exactly.
     wchar_t verb[512]{};
     const HRESULT verbResult = menu->GetCommandString(commandId - 1, GCS_VERBW, nullptr,
         reinterpret_cast<LPSTR>(verb), static_cast<UINT>(std::size(verb)));
