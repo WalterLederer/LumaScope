@@ -83,9 +83,15 @@ class GarminImgWorkerClient {
       try {
         const response = await this.sendRequest(command, values);
         if (command === 'open' && Array.isArray(response.maps)) {
-          console.info('[Garmin IMG] Loaded map metadata:\\n' + JSON.stringify(response.maps.map(map => ({
-            name: map.name, path: map.path, bounds: map.bounds, hasOverviewLevels: map.has_overview_levels, zoomLevels: map.zoom_levels
-          })), null, 2));
+          const mapSummary = response.maps.map(map => {
+            const bounds = map.bounds;
+            const boundsText = bounds
+              ? `${bounds.south.toFixed(2)},${bounds.west.toFixed(2)}–${bounds.north.toFixed(2)},${bounds.east.toFixed(2)}`
+              : 'bounds n/a';
+            const levels = (map.zoom_levels ?? []).map(level => `L${level.level}/B${level.bits}`).join(',');
+            return `  ${map.name}: ${boundsText}; overview=${map.has_overview_levels ? 'yes' : 'no'}; levels=${levels || 'n/a'}`;
+          });
+          console.info(`[Garmin IMG] Loaded ${response.maps.length} map(s):\\n${mapSummary.join('\\n')}`);
         }
         const workerResponseMs = Math.round(performance.now() - workerStartedAt);
         const totalMs = Math.round(performance.now() - requestedAt);
