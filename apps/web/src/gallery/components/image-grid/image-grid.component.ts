@@ -781,7 +781,7 @@ export class ImageGridComponent {
           if (request !== this.browseFolderRequest || !this.includeFolders() || this.selectedLocation() !== directory) return;
           this.browseFolders.set(entries.map((entry, index) => ({
             path: entry.path,
-            name: entry.name || entry.path.split(/[\\\\/]/).filter(Boolean).pop() || entry.path,
+            name: entry.name || entry.path.split(/[\\/]/).filter(Boolean).pop() || entry.path,
             status: statuses.success ? (statuses.data[index] ?? 'unverified') : 'unverified'
           })).sort((left, right) => left.name.localeCompare(right.name, undefined, { sensitivity: 'base' })));
         } catch (error) {
