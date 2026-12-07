@@ -9161,7 +9161,7 @@ export class MapWindow implements OnInit, OnDestroy {
     try {
       const widths = JSON.parse(this.readSetting(settingKey, '[]')) as number[];
       const width = widths?.[columnIndex];
-      const minimum = settingKey === 'routingPointColumnWidths' ? ([48, 64, 76][columnIndex] ?? 0) : 0;
+      const minimum = settingKey === 'routingPointColumnWidths' ? ([42, 42][columnIndex] ?? 0) : 0;
       return Number.isFinite(width) && width > 0 ? `${Math.max(width, minimum)}px` : null;
     } catch { return null; }
   };
@@ -9174,8 +9174,9 @@ export class MapWindow implements OnInit, OnDestroy {
     event.preventDefault();
     event.stopPropagation();
     const handle = event.currentTarget as HTMLElement;
-    const container = handle.previousElementSibling as HTMLElement | null;
-    if (!container?.classList.contains('routing-points-list')) return;
+    const wrapper = handle.parentElement as HTMLElement | null;
+    const container = wrapper?.querySelector<HTMLElement>('.routing-points-list') ?? null;
+    if (!container) return;
     const current = Number.parseFloat(getComputedStyle(container).maxHeight) || 180;
     const startY = event.clientY;
     const pointerId = event.pointerId;
