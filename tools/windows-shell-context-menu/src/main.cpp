@@ -728,14 +728,15 @@ LRESULT CALLBACK HostWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
                     static_cast<unsigned long long>(GetTickCount64() - nativeRequestStarted));
                 Log(timing);
             };
-            // Request format: x<TAB>y<TAB>pathHex<TAB>filterConfigured<TAB>selectedKeysHex<TAB>colorsHex.
+            // Request format: x<TAB>y<TAB>pathHex<TAB>filterConfigured<TAB>selectedKeysHex<TAB>colorsHex<TAB>orderedKeysHex.
             const size_t first = request.find(L'\t');
             const size_t second = first == std::wstring::npos ? first : request.find(L'\t', first + 1);
             const size_t third = second == std::wstring::npos ? second : request.find(L'\t', second + 1);
             const size_t fourth = third == std::wstring::npos ? third : request.find(L'\t', third + 1);
             const size_t fifth = fourth == std::wstring::npos ? fourth : request.find(L'\t', fourth + 1);
+            const size_t sixth = fifth == std::wstring::npos ? fifth : request.find(L'\t', fifth + 1);
             if (first != std::wstring::npos && second != std::wstring::npos
-                && third != std::wstring::npos && fourth != std::wstring::npos && fifth != std::wstring::npos) {
+                && third != std::wstring::npos && fourth != std::wstring::npos && fifth != std::wstring::npos && sixth != std::wstring::npos) {
                 const int x = _wtoi(request.substr(0, first).c_str());
                 const int y = _wtoi(request.substr(first + 1, second - first - 1).c_str());
                 const std::wstring hex = request.substr(second + 1, third - second - 1);
