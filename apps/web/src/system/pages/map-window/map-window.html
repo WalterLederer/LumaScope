@@ -588,6 +588,7 @@
         <span class="routing-header-remove lumascope-table-column-header-cell"></span><span class="grid-column-resizer" (pointerdown)="startMapGridColumnResize($event, '.routing-points-list', 'routingPointColumnWidths', 0, 48)" title="Resize column"></span>
         <span class="routing-header-active lumascope-table-column-header-cell">Use</span><span class="grid-column-resizer" (pointerdown)="startMapGridColumnResize($event, '.routing-points-list', 'routingPointColumnWidths', 1, 64)" title="Resize column"></span>
         <span class="routing-header-endpoint lumascope-table-column-header-cell">Mark</span><span class="grid-column-resizer" (pointerdown)="startMapGridColumnResize($event, '.routing-points-list', 'routingPointColumnWidths', 2, 76)" title="Resize column"></span>
+        <strong class="routing-header-name lumascope-table-column-header-cell">Name</strong>
         <strong class="routing-header-location lumascope-table-column-header-cell">Location</strong>
         <div class="routing-header-actions" [class.actions-left]="routePointActionsColumnPosition() === 'left'">
           <span class="table-header-row-count lumascope-table-row-number" [attr.aria-label]="routeWaypoints().length + ' route points'">{{ routeWaypoints().length }}</span>
@@ -604,7 +605,8 @@
                  (change)="changeRouteWaypointActive(i, $any($event.target).checked)"
                  [attr.aria-label]="'Use route point ' + (i + 1)" title="Include this point in route calculation"></span>
           <span class="routing-point-endpoint-column">@if (activeRouteWaypointCount() >= 2 && i === firstActiveRouteWaypointIndex()) { <span class="routing-point-endpoint start">▶</span> } @else if (activeRouteWaypointCount() >= 2 && i === lastActiveRouteWaypointIndex()) { <span class="routing-point-endpoint end">■</span> }</span>
-          <span class="routing-point-location"><strong>{{ point.name || 'Location name not resolved' }}</strong><small>{{ point.latitude.toFixed(6) }}, {{ point.longitude.toFixed(6) }}</small></span>
+          <span class="routing-point-name">{{ point.name || 'Location name not resolved' }}</span>
+          <span class="routing-point-location">{{ point.latitude.toFixed(6) }}, {{ point.longitude.toFixed(6) }}</span>
           <div class="routing-point-actions">
             <span class="routing-point-index table-row-number lumascope-table-row-number">{{ i + 1 }}</span>
             @if (selectedRoutePointIndex() === i) { <button type="button" class="file-row-menu-trigger" (click)="toggleRoutePointActionMenu(i, $event); $event.stopPropagation()"
