@@ -154,6 +154,11 @@ std::wstring GetRegisteredHandlerApplication(const std::wstring& label, const st
     classKeys.push_back(L"Directory");
     classKeys.push_back(L"Folder");
 
+    // A handler name is useful only when it exactly matches the displayed
+    // command. Search every applicable registration and accept it only when
+    // all matching registrations resolve to the same module. This avoids
+    // assigning the first generic handler found to an unrelated command.
+    std::set<std::wstring> matchingModules;
     for (const auto& classKey : classKeys) {
         const std::wstring handlersPath = classKey + L"\\shellex\\ContextMenuHandlers";
         HKEY handlers = nullptr;
@@ -168,20 +173,20 @@ std::wstring GetRegisteredHandlerApplication(const std::wstring& label, const st
             if (clsid.empty()) continue;
             const std::wstring server = ReadRegistryString(HKEY_CLASSES_ROOT, L"CLSID\\" + clsid + L"\\InprocServer32", nullptr);
             const std::wstring module = FileNameWithoutExtension(server);
-            if (!module.empty() && module != L"shell32" && module != L"windows.storage") {
-                RegCloseKey(handlers);
-                return module;
-            }
+            if (!module.empty() && module != L"shell32" && module != L"windows.storage")
+                matchingModules.insert(module);
         }
         RegCloseKey(handlers);
     }
-    return {};
+    return matchingModules.size() == 1 ? *matchingModules.begin() : std::wstring{};
 }
 
 std::wstring GetRegisteredVerbApplication(const std::wstring& verb, const std::wstring& label, const std::wstring& itemPath) {
     if (verb.empty()) return {};
-    const std::wstring normalizedVerb = NormalizeApplicationLabel(verb);
-    const std::wstring normalizedLabel = NormalizeApplicationLabel(label);
+    // GetCommandString returns the canonical verb, not necessarily the
+    // localized/display text shown in the menu. Resolve that verb directly
+    // against applicable shell registrations instead of requiring a fragile
+    // exact match against MUIVerb/default display strings.
     std::vector<std::wstring> classKeys;
     const size_t slash = itemPath.find_last_of(L"\\/");
     const size_t dot = itemPath.find_last_of(L'.');
@@ -200,12 +205,6 @@ std::wstring GetRegisteredVerbApplication(const std::wstring& verb, const std::w
         const std::wstring verbKey = classKey + L"\\shell\\" + verb;
         const std::wstring command = ReadRegistryString(HKEY_CLASSES_ROOT, verbKey + L"\\command", nullptr);
         if (command.empty()) continue;
-        std::wstring registeredLabel = ReadRegistryString(HKEY_CLASSES_ROOT, verbKey, L"MUIVerb");
-        if (registeredLabel.empty()) registeredLabel = ReadRegistryString(HKEY_CLASSES_ROOT, verbKey, nullptr);
-        // Do not infer ownership merely because the verb name resembles
-        // the menu label. Require the registered display label to match.
-        if (registeredLabel.empty()
-            || NormalizeApplicationLabel(registeredLabel) != normalizedLabel) continue;
         std::wstring executable;
         if (command.front() == L'"') {
             const size_t end = command.find(L'"', 1);
@@ -223,21 +222,25 @@ std::wstring GetRegisteredVerbApplication(const std::wstring& verb, const std::w
 std::wstring GetMenuCommandApplication(IContextMenu* menu, UINT commandId,
     const std::wstring& label, const std::wstring& itemPath) {
     if (!menu || commandId < 1 || commandId > 0x7FFF) return L"Windows / Unknown";
-    // A shell menu is an aggregate of multiple extensions. Its registered
-    // ContextMenuHandlers are not a reliable per-command attribution source:
-    // matching a visible label to a handler name can assign unrelated commands
-    // to applications such as IrfanView. Only use an explicit verb mapping,
-    // and only when the registry's displayed verb label matches exactly.
+
+    // First use an exact handler-name match, but require an unambiguous module
+    // across all applicable file/folder registrations.
+    const std::wstring handler = GetRegisteredHandlerApplication(label, itemPath);
+    if (!handler.empty()) return handler;
+
+    // Canonical verbs are more reliable than localized menu captions. Resolve
+    // the verb against the item's extension and the common Shell registrations.
     wchar_t verb[512]{};
     const HRESULT verbResult = menu->GetCommandString(commandId - 1, GCS_VERBW, nullptr,
         reinterpret_cast<LPSTR>(verb), static_cast<UINT>(std::size(verb)));
     if (SUCCEEDED(verbResult) && verb[0]) {
         const std::wstring registered = GetRegisteredVerbApplication(verb, label, itemPath);
         if (!registered.empty()) return registered;
+    } else {
+        fwprintf(stderr, L"[LumaScopeShellHost] App attribution: GetCommandString failed for id=%u label='%ls' HRESULT=0x%08lX.\\n",
+            commandId, label.c_str(), static_cast<unsigned long>(verbResult));
     }
-    // The aggregate IContextMenu CLSID identifies the aggregate, not necessarily
-    // the extension that contributed this particular menu item. Never attribute
-    // an item to that unrelated fallback application.
+
     return L"Windows / Unknown";
 }
 
