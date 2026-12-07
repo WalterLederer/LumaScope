@@ -965,13 +965,13 @@ LRESULT CALLBACK ContextMenuEditorProc(HWND window, UINT message, WPARAM wParam,
                 if (!button) return;
                 TOOLINFOW tool{};
                 tool.cbSize = sizeof(tool);
-                // Register each button as its own tool window. With
-                // TTF_IDISHWND the tooltip subclasses the parent window,
-                // which does not receive mouse-move messages sent to child
-                // buttons in this custom, non-dialog window.
-                tool.uFlags = TTF_SUBCLASS | TTF_TRANSPARENT;
+                // Each button is its own tool window. Supply its client
+                // rectangle explicitly; without it, a non-TTF_IDISHWND tool
+                // has an empty hit-test area and the tooltip never activates.
+                tool.uFlags = TTF_SUBCLASS;
                 tool.hwnd = button;
                 tool.uId = 1;
+                GetClientRect(button, &tool.rect);
                 tool.lpszText = const_cast<LPWSTR>(description);
                 const LRESULT added = SendMessageW(state->tooltips, TTM_ADDTOOLW, 0,
                     reinterpret_cast<LPARAM>(&tool));
