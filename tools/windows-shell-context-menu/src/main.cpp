@@ -598,100 +598,361 @@ void EmitMenuFilter(const std::vector<MenuEntry>& entries, const std::set<std::w
     WritePipeLine(STD_OUTPUT_HANDLE, done);
 }
 
-void EditMenuFilter(std::vector<MenuEntry>& entries, std::set<std::wstring>& selected, bool& configured, bool folderMenu, int x, int y) {
-    if (entries.empty()) return;
-    if (!configured) for (const auto& entry : entries) selected.insert(entry.key);
-    for (;;) {
-        HMENU editor = CreatePopupMenu();
-        if (!editor) return;
-        constexpr UINT firstItem = 0x8100;
-        const size_t count = std::min<size_t>(entries.size(), 0x0EFF);
-        AppendMenuW(editor, MF_STRING | MF_DISABLED | MF_GRAYED, 0,
-            folderMenu ? L"Folder context menu" : L"File context menu");
-        AppendMenuW(editor, MF_SEPARATOR, 0, nullptr);
-        for (size_t i = 0; i < count; ++i) {
-            std::wstring label;
-            if (entries[i].separator) {
-                label = L"------------  [Separator]";
-            } else {
-                label.assign(entries[i].depth * 2, L' ');
-                label += entries[i].label;
-                label += L"    [";
-                label += entries[i].application.empty() ? L"Unknown app" : entries[i].application;
-                label += L"]";
-            }
-            AppendMenuW(editor, MF_STRING | (selected.find(entries[i].key) != selected.end() ? MF_CHECKED : MF_UNCHECKED),
-                firstItem + static_cast<UINT>(i), label.c_str());
-        }
-        AppendMenuW(editor, MF_SEPARATOR, 0, nullptr);
-        const auto lastChangedPosition = std::find_if(entries.begin(), entries.end(), [](const MenuEntry& entry) { return entry.key == g_lastChangedColorKey; });
-        const bool canInsertSeparator = lastChangedPosition != entries.end() && !lastChangedPosition->separator;
-        const bool canRemoveSeparator = lastChangedPosition != entries.end() && lastChangedPosition->separator;
-        AppendMenuW(editor, MF_STRING | (canInsertSeparator ? MF_ENABLED : MF_GRAYED), 0x8FFA, L"Insert separator before last changed entry");
-        AppendMenuW(editor, MF_STRING | (canRemoveSeparator ? MF_ENABLED : MF_GRAYED), 0x8FF9, L"Remove last changed separator");
-        AppendMenuW(editor, MF_STRING | (g_lastChangedColorKey.empty() ? MF_GRAYED : MF_ENABLED), 0x8FFE, L"Choose background color for last changed entry...");
-        AppendMenuW(editor, MF_STRING | (g_lastChangedColorKey.empty() || !g_menuColors.count(g_lastChangedColorKey) ? MF_GRAYED : MF_ENABLED), 0x8FFD, L"Clear background color for last changed entry");
-        const auto lastPosition = std::find_if(entries.begin(), entries.end(), [](const MenuEntry& entry) { return entry.key == g_lastChangedColorKey; });
-        const bool canMoveUp = lastPosition != entries.end() && lastPosition != entries.begin();
-        const bool canMoveDown = lastPosition != entries.end() && std::next(lastPosition) != entries.end();
-        AppendMenuW(editor, MF_STRING | (canMoveUp ? MF_ENABLED : MF_GRAYED), 0x8FFC, L"Move last changed entry up");
-        AppendMenuW(editor, MF_STRING | (canMoveDown ? MF_ENABLED : MF_GRAYED), 0x8FFB, L"Move last changed entry down");
-        AppendMenuW(editor, MF_SEPARATOR, 0, nullptr);
-        AppendMenuW(editor, MF_STRING, 0x8FFF, L"Done");
-        // Do not forward the editor popup's menu messages to the active
-        // Shell extension. Some handlers interpret unrelated popup messages
-        // as activity in their own context menu.
-        IContextMenu2* previousMenu2 = g_activeMenu2;
-        IContextMenu3* previousMenu3 = g_activeMenu3;
-        g_activeMenu2 = nullptr;
-        g_activeMenu3 = nullptr;
-        const UINT choice = TrackPopupMenuEx(editor,
-            TPM_RETURNCMD | TPM_RIGHTBUTTON | TPM_LEFTALIGN | TPM_TOPALIGN,
-            x, y, g_hostWindow, nullptr);
-        g_activeMenu2 = previousMenu2;
-        g_activeMenu3 = previousMenu3;
-        DestroyMenu(editor);
-        if (choice == 0x8FFF || choice == 0) break;
-        if (choice == 0x8FFA && canInsertSeparator) {
-            static unsigned separatorId = 0;
-            const std::wstring key = L"__LUMASCOPE_SEPARATOR__" + std::to_wstring(++separatorId);
-            const size_t insertAt = static_cast<size_t>(std::distance(entries.begin(), lastChangedPosition));
-            const unsigned separatorDepth = lastChangedPosition->depth;
-            entries.insert(entries.begin() + static_cast<std::ptrdiff_t>(insertAt),
-                MenuEntry{key, L"Separator", L"LumaScope", separatorDepth, -1, true, true});
-            selected.insert(key);
-            g_lastChangedColorKey = key;
-            configured = true;
-        } else if (choice == 0x8FF9 && canRemoveSeparator) {
-            selected.erase(lastChangedPosition->key);
-            g_menuColors.erase(lastChangedPosition->key);
-            entries.erase(lastChangedPosition);
-            g_lastChangedColorKey.clear();
-            configured = true;
-        } else if (choice == 0x8FFE && !g_lastChangedColorKey.empty()) {
-            static COLORREF customColors[16]{};
-            CHOOSECOLORW chooser{};
-            chooser.lStructSize = sizeof(chooser);
-            chooser.hwndOwner = g_hostWindow;
-            chooser.rgbResult = g_menuColors.count(g_lastChangedColorKey) ? g_menuColors[g_lastChangedColorKey] : RGB(80, 80, 80);
-            chooser.lpCustColors = customColors;
-            chooser.Flags = CC_FULLOPEN | CC_RGBINIT;
-            if (ChooseColorW(&chooser)) g_menuColors[g_lastChangedColorKey] = chooser.rgbResult;
-        } else if (choice == 0x8FFD && !g_lastChangedColorKey.empty()) {
-            g_menuColors.erase(g_lastChangedColorKey);
-        } else if (choice == 0x8FFC || choice == 0x8FFB) {
-            const auto current = std::find_if(entries.begin(), entries.end(), [](const MenuEntry& entry) { return entry.key == g_lastChangedColorKey; });
-            if (current != entries.end()) {
-                if (choice == 0x8FFC && current != entries.begin()) std::iter_swap(current, std::prev(current));
-                else if (choice == 0x8FFB && std::next(current) != entries.end()) std::iter_swap(current, std::next(current));
-            }
-        } else if (choice >= firstItem && choice < firstItem + count) {
-            const auto& key = entries[choice - firstItem].key;
-            if (!selected.erase(key)) selected.insert(key);
-            g_lastChangedColorKey = key;
-            configured = true;
+struct ContextMenuEditorState {
+    std::vector<MenuEntry>* entries = nullptr;
+    std::set<std::wstring>* selected = nullptr;
+    bool* configured = nullptr;
+    bool folderMenu = false;
+    std::vector<MenuEntry> originalEntries;
+    std::set<std::wstring> workingSelected;
+    std::map<std::wstring, COLORREF> originalColors;
+    std::map<std::wstring, COLORREF> workingColors;
+    std::vector<std::wstring> rightOrder;
+    HWND available = nullptr;
+    HWND visible = nullptr;
+    HWND availableSearch = nullptr;
+    HWND visibleSearch = nullptr;
+    bool accepted = false;
+};
+
+constexpr wchar_t kContextEditorClass[] = L"LumaScopeContextMenuEditor";
+constexpr int kAvailableList = 4101;
+constexpr int kVisibleList = 4102;
+constexpr int kAvailableSearch = 4103;
+constexpr int kVisibleSearch = 4104;
+constexpr int kAddEntry = 4105;
+constexpr int kRemoveEntry = 4106;
+constexpr int kMoveUp = 4107;
+constexpr int kMoveDown = 4108;
+constexpr int kAddSeparator = 4109;
+constexpr int kChooseColor = 4110;
+constexpr int kClearColor = 4111;
+constexpr int kEditorOk = 4112;
+constexpr int kEditorCancel = 4113;
+
+std::wstring EditorEntryLabel(const MenuEntry& entry) {
+    if (entry.separator) return L"────────  Separator";
+    std::wstring label(entry.depth * 2, L' ');
+    label += entry.label;
+    label += L"    [";
+    label += entry.application.empty() ? L"Unknown app" : entry.application;
+    label += L"]";
+    return label;
+}
+
+bool ContainsInsensitive(const std::wstring& value, const std::wstring& query) {
+    if (query.empty()) return true;
+    auto lower = [](std::wstring text) {
+        std::transform(text.begin(), text.end(), text.begin(),
+            [](wchar_t ch) { return static_cast<wchar_t>(std::towlower(ch)); });
+        return text;
+    };
+    return lower(value).find(lower(query)) != std::wstring::npos;
+}
+
+void RefreshEditorLists(HWND window, ContextMenuEditorState& state) {
+    SendMessageW(state.available, LB_RESETCONTENT, 0, 0);
+    SendMessageW(state.visible, LB_RESETCONTENT, 0, 0);
+    wchar_t search[512]{};
+    GetWindowTextW(state.availableSearch, search, static_cast<int>(std::size(search)));
+    const std::wstring availableQuery(search);
+    GetWindowTextW(state.visibleSearch, search, static_cast<int>(std::size(search)));
+    const std::wstring visibleQuery(search);
+
+    for (const auto& entry : state.originalEntries) {
+        const bool isVisible = state.workingSelected.find(entry.key) != state.workingSelected.end();
+        const std::wstring label = EditorEntryLabel(entry);
+        if (!isVisible && ContainsInsensitive(label, availableQuery)) {
+            const LRESULT index = SendMessageW(state.available, LB_ADDSTRING, 0,
+                reinterpret_cast<LPARAM>(label.c_str()));
+            if (index != LB_ERR && index != LB_ERRSPACE)
+                SendMessageW(state.available, LB_SETITEMDATA, static_cast<WPARAM>(index),
+                    static_cast<LPARAM>(&entry - state.originalEntries.data()));
         }
     }
+    for (const auto& key : state.rightOrder) {
+        if (state.workingSelected.find(key) == state.workingSelected.end()) continue;
+        const auto found = std::find_if(state.originalEntries.begin(), state.originalEntries.end(),
+            [&key](const MenuEntry& entry) { return entry.key == key; });
+        if (found == state.originalEntries.end()) continue;
+        const std::wstring label = EditorEntryLabel(*found);
+        if (ContainsInsensitive(label, visibleQuery)) {
+            const LRESULT index = SendMessageW(state.visible, LB_ADDSTRING, 0,
+                reinterpret_cast<LPARAM>(label.c_str()));
+            if (index != LB_ERR && index != LB_ERRSPACE)
+                SendMessageW(state.visible, LB_SETITEMDATA, static_cast<WPARAM>(index),
+                    static_cast<LPARAM>(std::distance(state.originalEntries.begin(), found)));
+        }
+    }
+    EnableWindow(GetDlgItem(window, kAddEntry), SendMessageW(state.available, LB_GETCURSEL, 0, 0) != LB_ERR);
+    const bool hasVisible = SendMessageW(state.visible, LB_GETCURSEL, 0, 0) != LB_ERR;
+    EnableWindow(GetDlgItem(window, kRemoveEntry), hasVisible);
+    EnableWindow(GetDlgItem(window, kChooseColor), hasVisible);
+    EnableWindow(GetDlgItem(window, kClearColor), hasVisible);
+    EnableWindow(GetDlgItem(window, kMoveUp), hasVisible);
+    EnableWindow(GetDlgItem(window, kMoveDown), hasVisible);
+}
+
+void SetEditorSelection(HWND list, int index) {
+    if (index >= 0) SendMessageW(list, LB_SETCURSEL, static_cast<WPARAM>(index), 0);
+}
+
+void MoveVisibleEntry(ContextMenuEditorState& state, int delta) {
+    const LRESULT index = SendMessageW(state.visible, LB_GETCURSEL, 0, 0);
+    if (index == LB_ERR) return;
+    const LRESULT entryIndex = SendMessageW(state.visible, LB_GETITEMDATA, static_cast<WPARAM>(index), 0);
+    if (entryIndex < 0 || static_cast<size_t>(entryIndex) >= state.originalEntries.size()) return;
+    const std::wstring key = state.originalEntries[static_cast<size_t>(entryIndex)].key;
+    const auto current = std::find(state.rightOrder.begin(), state.rightOrder.end(), key);
+    if (current == state.rightOrder.end()) return;
+    const auto target = current + delta;
+    if (target < state.rightOrder.begin() || target >= state.rightOrder.end()) return;
+    std::iter_swap(current, target);
+}
+
+LRESULT CALLBACK ContextMenuEditorProc(HWND window, UINT message, WPARAM wParam, LPARAM lParam) {
+    auto* state = reinterpret_cast<ContextMenuEditorState*>(GetWindowLongPtrW(window, GWLP_USERDATA));
+    if (message == WM_NCCREATE) {
+        auto* create = reinterpret_cast<CREATESTRUCTW*>(lParam);
+        state = static_cast<ContextMenuEditorState*>(create->lpCreateParams);
+        SetWindowLongPtrW(window, GWLP_USERDATA, reinterpret_cast<LONG_PTR>(state));
+    }
+    if (!state) return DefWindowProcW(window, message, wParam, lParam);
+
+    switch (message) {
+    case WM_CREATE: {
+        const HINSTANCE instance = reinterpret_cast<LPCREATESTRUCTW>(lParam)->hInstance;
+        auto make = [&](DWORD ex, const wchar_t* cls, const wchar_t* text, DWORD style,
+                        int id, int x, int y, int width, int height) {
+            return CreateWindowExW(ex, cls, text, WS_CHILD | WS_VISIBLE | style,
+                x, y, width, height, window, reinterpret_cast<HMENU>(static_cast<INT_PTR>(id)),
+                instance, nullptr);
+        };
+        const wchar_t* leftTitle = L"Available entries";
+        const wchar_t* rightTitle = L"Visible entries (menu order)";
+        make(0, L"STATIC", leftTitle, SS_LEFT, 0, 16, 14, 360, 22);
+        make(0, L"STATIC", rightTitle, SS_LEFT, 0, 510, 14, 360, 22);
+        state->availableSearch = make(WS_EX_CLIENTEDGE, L"EDIT", L"", ES_AUTOHSCROLL, kAvailableSearch, 16, 40, 360, 26);
+        state->visibleSearch = make(WS_EX_CLIENTEDGE, L"EDIT", L"", ES_AUTOHSCROLL, kVisibleSearch, 510, 40, 360, 26);
+        state->available = make(WS_EX_CLIENTEDGE, L"LISTBOX", L"", LBS_NOTIFY | LBS_HASSTRINGS | LBS_NOINTEGRALHEIGHT | WS_VSCROLL, kAvailableList, 16, 74, 360, 400);
+        state->visible = make(WS_EX_CLIENTEDGE, L"LISTBOX", L"", LBS_NOTIFY | LBS_HASSTRINGS | LBS_NOINTEGRALHEIGHT | WS_VSCROLL, kVisibleList, 510, 74, 360, 400);
+        make(0, L"BUTTON", L"Add  →", BS_PUSHBUTTON, kAddEntry, 394, 170, 100, 30);
+        make(0, L"BUTTON", L"←  Remove", BS_PUSHBUTTON, kRemoveEntry, 394, 208, 100, 30);
+        make(0, L"BUTTON", L"Move up", BS_PUSHBUTTON, kMoveUp, 394, 270, 100, 28);
+        make(0, L"BUTTON", L"Move down", BS_PUSHBUTTON, kMoveDown, 394, 304, 100, 28);
+        make(0, L"BUTTON", L"Add separator", BS_PUSHBUTTON, kAddSeparator, 510, 486, 112, 28);
+        make(0, L"BUTTON", L"Background color…", BS_PUSHBUTTON, kChooseColor, 632, 486, 128, 28);
+        make(0, L"BUTTON", L"Clear color", BS_PUSHBUTTON, kClearColor, 770, 486, 100, 28);
+        make(0, L"BUTTON", L"OK", BS_DEFPUSHBUTTON, kEditorOk, 694, 536, 84, 30);
+        make(0, L"BUTTON", L"Cancel", BS_PUSHBUTTON, kEditorCancel, 786, 536, 84, 30);
+        RefreshEditorLists(window, *state);
+        return 0;
+    }
+    case WM_SIZE: {
+        const int width = LOWORD(lParam), height = HIWORD(lParam);
+        const int margin = 16, buttonWidth = 100, middleWidth = 118;
+        const int listTop = 74, bottomArea = 112;
+        const int availableWidth = std::max(180, (width - margin * 2 - middleWidth - buttonWidth) / 2);
+        const int leftX = margin;
+        const int middleX = leftX + availableWidth + 12;
+        const int rightX = middleX + middleWidth + 12;
+        const int rightWidth = std::max(180, width - rightX - margin);
+        SetWindowPos(GetDlgItem(window, 0), nullptr, leftX, 14, availableWidth, 22, SWP_NOZORDER);
+        // The second title is the second static child; use its stable enumeration.
+        HWND title = GetWindow(window, GW_CHILD);
+        if (title) title = GetWindow(title, GW_HWNDNEXT);
+        if (title) SetWindowPos(title, nullptr, rightX, 14, rightWidth, 22, SWP_NOZORDER);
+        SetWindowPos(state->availableSearch, nullptr, leftX, 40, availableWidth, 26, SWP_NOZORDER);
+        SetWindowPos(state->available, nullptr, leftX, listTop, availableWidth, std::max(100, height - listTop - bottomArea), SWP_NOZORDER);
+        SetWindowPos(GetDlgItem(window, kAddEntry), nullptr, middleX + 8, 170, middleWidth - 16, 30, SWP_NOZORDER);
+        SetWindowPos(GetDlgItem(window, kRemoveEntry), nullptr, middleX + 8, 208, middleWidth - 16, 30, SWP_NOZORDER);
+        SetWindowPos(GetDlgItem(window, kMoveUp), nullptr, middleX + 8, 270, middleWidth - 16, 28, SWP_NOZORDER);
+        SetWindowPos(GetDlgItem(window, kMoveDown), nullptr, middleX + 8, 304, middleWidth - 16, 28, SWP_NOZORDER);
+        SetWindowPos(state->visibleSearch, nullptr, rightX, 40, rightWidth, 26, SWP_NOZORDER);
+        SetWindowPos(state->visible, nullptr, rightX, listTop, rightWidth, std::max(100, height - listTop - bottomArea), SWP_NOZORDER);
+        SetWindowPos(GetDlgItem(window, kAddSeparator), nullptr, rightX, height - 76, 112, 28, SWP_NOZORDER);
+        SetWindowPos(GetDlgItem(window, kChooseColor), nullptr, rightX + 120, height - 76, 128, 28, SWP_NOZORDER);
+        SetWindowPos(GetDlgItem(window, kClearColor), nullptr, rightX + 256, height - 76, 100, 28, SWP_NOZORDER);
+        SetWindowPos(GetDlgItem(window, kEditorOk), nullptr, width - 192, height - 42, 84, 30, SWP_NOZORDER);
+        SetWindowPos(GetDlgItem(window, kEditorCancel), nullptr, width - 100, height - 42, 84, 30, SWP_NOZORDER);
+        return 0;
+    }
+    case WM_COMMAND: {
+        const int id = LOWORD(wParam);
+        const int notification = HIWORD(wParam);
+        if (id == kAvailableSearch || id == kVisibleSearch) {
+            if (notification == EN_CHANGE) RefreshEditorLists(window, *state);
+            return 0;
+        }
+        if (id == kAvailableList && notification == LBN_DBLCLK) {
+            SendMessageW(window, WM_COMMAND, MAKEWPARAM(kAddEntry, BN_CLICKED), 0);
+            return 0;
+        }
+        if (id == kVisibleList && notification == LBN_DBLCLK) {
+            SendMessageW(window, WM_COMMAND, MAKEWPARAM(kRemoveEntry, BN_CLICKED), 0);
+            return 0;
+        }
+        if (id == kAddEntry) {
+            const LRESULT index = SendMessageW(state->available, LB_GETCURSEL, 0, 0);
+            if (index != LB_ERR) {
+                const LRESULT entryIndex = SendMessageW(state->available, LB_GETITEMDATA, static_cast<WPARAM>(index), 0);
+                if (entryIndex >= 0 && static_cast<size_t>(entryIndex) < state->originalEntries.size()) {
+                    const auto& key = state->originalEntries[static_cast<size_t>(entryIndex)].key;
+                    state->workingSelected.insert(key);
+                    state->rightOrder.push_back(key);
+                    RefreshEditorLists(window, *state);
+                    SetEditorSelection(state->visible, static_cast<int>(state->rightOrder.size() - 1));
+                }
+            }
+            return 0;
+        }
+        if (id == kRemoveEntry) {
+            const LRESULT index = SendMessageW(state->visible, LB_GETCURSEL, 0, 0);
+            if (index != LB_ERR) {
+                const LRESULT entryIndex = SendMessageW(state->visible, LB_GETITEMDATA, static_cast<WPARAM>(index), 0);
+                if (entryIndex >= 0 && static_cast<size_t>(entryIndex) < state->originalEntries.size()) {
+                    const auto& key = state->originalEntries[static_cast<size_t>(entryIndex)].key;
+                    state->workingSelected.erase(key);
+                    state->rightOrder.erase(std::remove(state->rightOrder.begin(), state->rightOrder.end(), key), state->rightOrder.end());
+                    RefreshEditorLists(window, *state);
+                    SetEditorSelection(state->visible, static_cast<int>(std::min<size_t>(index, state->rightOrder.size() ? state->rightOrder.size() - 1 : 0)));
+                }
+            }
+            return 0;
+        }
+        if (id == kMoveUp || id == kMoveDown) {
+            const LRESULT oldIndex = SendMessageW(state->visible, LB_GETCURSEL, 0, 0);
+            MoveVisibleEntry(*state, id == kMoveUp ? -1 : 1);
+            RefreshEditorLists(window, *state);
+            SetEditorSelection(state->visible, static_cast<int>(std::max<LRESULT>(0, oldIndex + (id == kMoveUp ? -1 : 1))));
+            return 0;
+        }
+        if (id == kAddSeparator) {
+            static unsigned separatorId = 0;
+            const std::wstring key = L"__LUMASCOPE_SEPARATOR__" + std::to_wstring(++separatorId);
+            state->originalEntries.push_back(MenuEntry{key, L"Separator", L"LumaScope", 0, -1, true, true});
+            state->workingSelected.insert(key);
+            const LRESULT selectedIndex = SendMessageW(state->visible, LB_GETCURSEL, 0, 0);
+            if (selectedIndex == LB_ERR) state->rightOrder.push_back(key);
+            else {
+                const LRESULT entryIndex = SendMessageW(state->visible, LB_GETITEMDATA, static_cast<WPARAM>(selectedIndex), 0);
+                const std::wstring selectedKey = state->originalEntries[static_cast<size_t>(entryIndex)].key;
+                const auto position = std::find(state->rightOrder.begin(), state->rightOrder.end(), selectedKey);
+                state->rightOrder.insert(position, key);
+            }
+            RefreshEditorLists(window, *state);
+            SetEditorSelection(state->visible, static_cast<int>(std::distance(state->rightOrder.begin(),
+                std::find(state->rightOrder.begin(), state->rightOrder.end(), key))));
+            return 0;
+        }
+        if (id == kChooseColor || id == kClearColor) {
+            const LRESULT index = SendMessageW(state->visible, LB_GETCURSEL, 0, 0);
+            if (index != LB_ERR) {
+                const LRESULT entryIndex = SendMessageW(state->visible, LB_GETITEMDATA, static_cast<WPARAM>(index), 0);
+                if (entryIndex >= 0 && static_cast<size_t>(entryIndex) < state->originalEntries.size()) {
+                    const auto& entry = state->originalEntries[static_cast<size_t>(entryIndex)];
+                    if (!entry.separator) {
+                        if (id == kClearColor) state->workingColors.erase(entry.key);
+                        else {
+                            static COLORREF customColors[16]{};
+                            CHOOSECOLORW chooser{};
+                            chooser.lStructSize = sizeof(chooser);
+                            chooser.hwndOwner = window;
+                            chooser.rgbResult = state->workingColors.count(entry.key) ? state->workingColors[entry.key] : RGB(80, 80, 80);
+                            chooser.lpCustColors = customColors;
+                            chooser.Flags = CC_FULLOPEN | CC_RGBINIT;
+                            if (ChooseColorW(&chooser)) state->workingColors[entry.key] = chooser.rgbResult;
+                        }
+                    }
+                }
+            }
+            return 0;
+        }
+        if (id == kEditorOk) {
+            state->accepted = true;
+            DestroyWindow(window);
+            return 0;
+        }
+        if (id == kEditorCancel) {
+            DestroyWindow(window);
+            return 0;
+        }
+        if (id == kAvailableList || id == kVisibleList) {
+            RefreshEditorLists(window, *state);
+            return 0;
+        }
+        break;
+    }
+    case WM_CLOSE:
+        DestroyWindow(window);
+        return 0;
+    }
+    return DefWindowProcW(window, message, wParam, lParam);
+}
+
+void EditMenuFilter(std::vector<MenuEntry>& entries, std::set<std::wstring>& selected,
+    bool& configured, bool folderMenu, int, int) {
+    if (entries.empty()) return;
+    ContextMenuEditorState state;
+    state.entries = &entries;
+    state.selected = &selected;
+    state.configured = &configured;
+    state.folderMenu = folderMenu;
+    state.originalEntries = entries;
+    state.workingSelected = selected;
+    if (!configured) for (const auto& entry : entries) state.workingSelected.insert(entry.key);
+    state.originalColors = g_menuColors;
+    state.workingColors = g_menuColors;
+    for (const auto& entry : state.originalEntries)
+        if (state.workingSelected.find(entry.key) != state.workingSelected.end())
+            state.rightOrder.push_back(entry.key);
+
+    static bool registered = false;
+    if (!registered) {
+        WNDCLASSW cls{};
+        cls.lpfnWndProc = ContextMenuEditorProc;
+        cls.hInstance = GetModuleHandleW(nullptr);
+        cls.lpszClassName = kContextEditorClass;
+        cls.hCursor = LoadCursorW(nullptr, IDC_ARROW);
+        cls.hbrBackground = reinterpret_cast<HBRUSH>(COLOR_BTNFACE + 1);
+        registered = RegisterClassW(&cls) != 0 || GetLastError() == ERROR_CLASS_ALREADY_EXISTS;
+    }
+    if (!registered) return;
+
+    const wchar_t* title = folderMenu ? L"Edit folder context menu" : L"Edit file context menu";
+    const DWORD style = WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN;
+    HWND dialog = CreateWindowExW(WS_EX_DLGMODALFRAME, kContextEditorClass, title, style,
+        CW_USEDEFAULT, CW_USEDEFAULT, 1120, 680, g_hostWindow, nullptr,
+        GetModuleHandleW(nullptr), &state);
+    if (!dialog) return;
+    EnableWindow(g_hostWindow, FALSE);
+    ShowWindow(dialog, SW_SHOW);
+    UpdateWindow(dialog);
+    SetForegroundWindow(dialog);
+    MSG message{};
+    while (IsWindow(dialog) && GetMessageW(&message, nullptr, 0, 0) > 0) {
+        if (!IsDialogMessageW(dialog, &message)) {
+            TranslateMessage(&message);
+            DispatchMessageW(&message);
+        }
+    }
+    EnableWindow(g_hostWindow, TRUE);
+    SetForegroundWindow(g_hostWindow);
+
+    if (!state.accepted) return;
+    entries = state.originalEntries;
+    selected = state.workingSelected;
+    g_menuColors = state.workingColors;
+    std::vector<MenuEntry> reordered;
+    reordered.reserve(entries.size());
+    for (const auto& key : state.rightOrder) {
+        const auto found = std::find_if(entries.begin(), entries.end(),
+            [&key](const MenuEntry& entry) { return entry.key == key; });
+        if (found != entries.end()) reordered.push_back(*found);
+    }
+    for (const auto& entry : entries)
+        if (selected.find(entry.key) == selected.end()) reordered.push_back(entry);
+    entries = std::move(reordered);
     configured = true;
 }
 
