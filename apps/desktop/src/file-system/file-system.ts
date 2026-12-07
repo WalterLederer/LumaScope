@@ -649,27 +649,21 @@ export class FileSystem {
       const readdirMs = performance.now() - readdirStartedAt;
       if (readdirMs >= 100) diagnoseSlowDirectoryRead(path, 'readDirectories');
       const processingStartedAt = performance.now();
-      // Include ordinary directories and Windows directory junctions.
-      // Node reports junctions as symbolic links in Dirent, so isDirectory()
-      // alone silently drops them from Browse (and from the folder tree).
-      const directories = (await Promise.all(rawEntries.map(async file => {
+      // Keep directory enumeration focused on actual directories. Browse
+      // uses this same list independently from the Favorites tree.
+      const directories = rawEntries.filter(file => file.isDirectory()).map(file => {
         const directoryPath = join(path, file.name);
-        const isDirectory = file.isDirectory()
-          || (file.isSymbolicLink() && await stat(directoryPath).then(info => info.isDirectory()).catch(() => false));
-        if (!isDirectory) return null;
         return {
           path: directoryPath,
           name: file.name,
           parent: path,
           isDirectory: true,
           ext: extname(file.name),
-          // FileInfo requires metadata fields, but the tree and its callers do
-          // not consume them. Do not fetch metadata solely to populate them.
           createdAt: 0,
           size: 0,
           modifiedAt: 0
         } satisfies FileInfo;
-      }))).filter((entry): entry is FileInfo => entry !== null);
+      });
 
       const data = directories.sort(this.sortByNameAsc);
       const processingMs = performance.now() - processingStartedAt;
