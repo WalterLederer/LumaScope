@@ -137,65 +137,16 @@ std::wstring NormalizeApplicationLabel(std::wstring value) {
     return value;
 }
 
-std::wstring GetRegisteredVerbApplication(const std::wstring& verb, const std::wstring& itemPath) {
-    if (verb.empty()) return {};
-    // GetCommandString returns the canonical verb, not necessarily the
-    // localized/display text shown in the menu. Resolve that verb directly
-    // against applicable Shell registrations.
-    std::vector<std::wstring> classKeys;
-    const size_t slash = itemPath.find_last_of(L"\\/");
-    const size_t dot = itemPath.find_last_of(L'.');
-    if (dot != std::wstring::npos && (slash == std::wstring::npos || dot > slash)) {
-        const std::wstring extension = itemPath.substr(dot);
-        const std::wstring progId = ReadRegistryString(HKEY_CLASSES_ROOT, extension, nullptr);
-        if (!progId.empty()) classKeys.push_back(progId);
-        classKeys.push_back(extension);
-    }
-
-    // Generic verbs such as "open" can exist for several applications.
-    // Accept a result only when all matching registrations agree.
-    std::set<std::wstring> matchingApplications;
-    for (const auto& classKey : classKeys) {
-        const std::wstring verbKey = classKey + L"\\shell\\" + verb;
-        const std::wstring command = ReadRegistryString(HKEY_CLASSES_ROOT, verbKey + L"\\command", nullptr);
-        if (command.empty()) continue;
-        std::wstring executable;
-        if (command.front() == L'"') {
-            const size_t endQuote = command.find(L'"', 1);
-            if (endQuote != std::wstring::npos) executable = command.substr(1, endQuote - 1);
-        } else {
-            const size_t endCommand = command.find_first_of(L" \t");
-            executable = command.substr(0, endCommand);
-        }
-        const std::wstring application = FileNameWithoutExtension(executable);
-        if (!application.empty() && application != L"rundll32" && application != L"regsvr32")
-            matchingApplications.insert(application);
-    }
-    return matchingApplications.size() == 1 ? *matchingApplications.begin() : std::wstring{};
-}
-
 std::wstring GetMenuCommandApplication(IContextMenu* menu, UINT commandId,
     const std::wstring& label, const std::wstring& itemPath) {
     if (!menu || commandId < 1 || commandId > 0x7FFF) return L"Windows / Unknown";
 
-    // Handler names and menu captions cannot identify the origin of an
-    // individual command. Only a file-type-specific registered verb is safe.
-    // Canonical verbs are more reliable than localized menu captions. Resolve
-    // the verb against the item's extension and its ProgID registrations.
-    wchar_t verb[512]{};
-    const HRESULT verbResult = menu->GetCommandString(commandId - 1, GCS_VERBW, nullptr,
-        reinterpret_cast<LPSTR>(verb), static_cast<UINT>(std::size(verb)));
-    if (SUCCEEDED(verbResult) && verb[0]) {
-        const std::wstring registered = GetRegisteredVerbApplication(verb, itemPath);
-        if (!registered.empty()) {
-            fwprintf(stderr, L"[LumaScopeShellHost] App attribution: label='%ls' verb='%ls' application='%ls' source=registered-verb.\n",
-                label.c_str(), verb, registered.c_str());
-            return registered;
-        }
-    } else {
-        fwprintf(stderr, L"[LumaScopeShellHost] App attribution: GetCommandString failed for id=%u label='%ls' HRESULT=0x%08lX.\\n",
-            commandId, label.c_str(), static_cast<unsigned long>(verbResult));
-    }
+    // The HMENU is assembled from multiple Shell extensions. Its command IDs
+    // cannot safely be mapped back to a single IContextMenu handler; asking the
+    // aggregate interface for a verb can return another extension's verb.
+    // Leave the application unset rather than attributing unrelated commands.
+    (void)label;
+    (void)itemPath;
 
     return L"Windows / Unknown";
 }
@@ -825,28 +776,6 @@ void DrawContextEditorListItem(const DRAWITEMSTRUCT* draw, ContextMenuEditorStat
     if (draw->itemState & ODS_FOCUS) DrawFocusRect(draw->hDC, &draw->rcItem);
 }
 
-LRESULT CALLBACK ContextEditorTooltipButtonProc(
-    HWND button, UINT message, WPARAM wParam, LPARAM lParam,
-    UINT_PTR subclassId, DWORD_PTR referenceData) {
-    HWND tooltips = reinterpret_cast<HWND>(referenceData);
-    if (tooltips && (message == WM_MOUSEMOVE || message == WM_LBUTTONDOWN
-        || message == WM_LBUTTONUP || message == WM_RBUTTONDOWN
-        || message == WM_RBUTTONUP || message == WM_MBUTTONDOWN
-        || message == WM_MBUTTONUP)) {
-        MSG relay{};
-        relay.hwnd = button;
-        relay.message = message;
-        relay.wParam = wParam;
-        relay.lParam = lParam;
-        relay.time = GetMessageTime();
-        GetCursorPos(&relay.pt);
-        SendMessageW(tooltips, TTM_RELAYEVENT, 0, reinterpret_cast<LPARAM>(&relay));
-    }
-    if (message == WM_NCDESTROY)
-        RemoveWindowSubclass(button, ContextEditorTooltipButtonProc, subclassId);
-    return DefSubclassProc(button, message, wParam, lParam);
-}
-
 LRESULT CALLBACK ContextMenuEditorProc(HWND window, UINT message, WPARAM wParam, LPARAM lParam) {
     auto* state = reinterpret_cast<ContextMenuEditorState*>(GetWindowLongPtrW(window, GWLP_USERDATA));
     if (message == WM_NCCREATE) {
@@ -932,20 +861,18 @@ LRESULT CALLBACK ContextMenuEditorProc(HWND window, UINT message, WPARAM wParam,
                 if (!button) return;
                 TOOLINFOW tool{};
                 tool.cbSize = sizeof(tool);
-                // Use the child HWND as the tool and explicitly relay its
-                // mouse messages; do not rely on implicit tooltip subclassing.
-                tool.uFlags = TTF_IDISHWND;
-                tool.hwnd = window;
-                tool.uId = reinterpret_cast<UINT_PTR>(button);
+                // Attach the tooltip directly to the button. TTF_SUBCLASS
+                // subclasses this button (not the editor parent), so its
+                // WM_MOUSEMOVE messages activate the tooltip naturally.
+                tool.uFlags = TTF_SUBCLASS;
+                tool.hwnd = button;
+                tool.uId = 0;
+                GetClientRect(button, &tool.rect);
                 tool.lpszText = const_cast<LPWSTR>(description);
                 const LRESULT added = SendMessageW(state->tooltips, TTM_ADDTOOLW, 0,
                     reinterpret_cast<LPARAM>(&tool));
-                const BOOL subclassed = SetWindowSubclass(button,
-                    ContextEditorTooltipButtonProc, static_cast<UINT_PTR>(id),
-                    reinterpret_cast<DWORD_PTR>(state->tooltips));
-                if (!added || !subclassed) {
-                    fwprintf(stderr, L"[ContextMenuEditor] Tooltip setup failed for control id=%d (added=%ld, subclassed=%d).\\n",
-                        id, static_cast<long>(added), subclassed);
+                if (!added) {
+                    fwprintf(stderr, L"[ContextMenuEditor] Tooltip registration failed for control id=%d.\\n", id);
                 }
             };
             addTip(kAddAllEntries, L"Add all available entries to the visible menu.");
