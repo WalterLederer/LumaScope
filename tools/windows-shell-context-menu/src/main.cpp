@@ -713,6 +713,45 @@ void MoveVisibleEntry(ContextMenuEditorState& state, int delta) {
     std::iter_swap(current, target);
 }
 
+
+void DrawContextEditorListItem(const DRAWITEMSTRUCT* draw, ContextMenuEditorState& state) {
+    if (!draw || draw->itemID == static_cast<UINT>(-1)) return;
+    const auto index = static_cast<size_t>(draw->itemData);
+    if (index >= state.originalEntries.size()) return;
+    const auto& entry = state.originalEntries[index];
+    const bool selected = (draw->itemState & ODS_SELECTED) != 0;
+    COLORREF background = selected ? GetSysColor(COLOR_HIGHLIGHT) : GetSysColor(COLOR_WINDOW);
+    auto color = state.workingColors.find(entry.key);
+    if (!selected && color != state.workingColors.end()) background = color->second;
+    HBRUSH brush = CreateSolidBrush(background);
+    FillRect(draw->hDC, &draw->rcItem, brush);
+    DeleteObject(brush);
+    SetBkMode(draw->hDC, TRANSPARENT);
+    const int luminance = (GetRValue(background) * 299 + GetGValue(background) * 587 + GetBValue(background) * 114) / 1000;
+    SetTextColor(draw->hDC, selected ? GetSysColor(COLOR_HIGHLIGHTTEXT)
+        : luminance > 155 ? RGB(24, 24, 24) : RGB(255, 255, 255));
+    if (entry.separator) {
+        const int y = (draw->rcItem.top + draw->rcItem.bottom) / 2;
+        HPEN pen = CreatePen(PS_SOLID, 1, GetSysColor(COLOR_GRAYTEXT));
+        HGDIOBJ oldPen = SelectObject(draw->hDC, pen);
+        MoveToEx(draw->hDC, draw->rcItem.left + 12, y, nullptr);
+        LineTo(draw->hDC, draw->rcItem.right - 12, y);
+        SelectObject(draw->hDC, oldPen);
+        DeleteObject(pen);
+        RECT textRect = draw->rcItem;
+        textRect.left += 20;
+        DrawTextW(draw->hDC, L"Separator", -1, &textRect, DT_SINGLELINE | DT_VCENTER | DT_LEFT);
+    } else {
+        const std::wstring label = EditorEntryLabel(entry);
+        RECT textRect = draw->rcItem;
+        textRect.left += 8;
+        textRect.right -= 6;
+        DrawTextW(draw->hDC, label.c_str(), static_cast<int>(label.size()), &textRect,
+            DT_SINGLELINE | DT_VCENTER | DT_LEFT | DT_END_ELLIPSIS | DT_NOPREFIX);
+    }
+    if (draw->itemState & ODS_FOCUS) DrawFocusRect(draw->hDC, &draw->rcItem);
+}
+
 LRESULT CALLBACK ContextMenuEditorProc(HWND window, UINT message, WPARAM wParam, LPARAM lParam) {
     auto* state = reinterpret_cast<ContextMenuEditorState*>(GetWindowLongPtrW(window, GWLP_USERDATA));
     if (message == WM_NCCREATE) {
@@ -723,6 +762,24 @@ LRESULT CALLBACK ContextMenuEditorProc(HWND window, UINT message, WPARAM wParam,
     if (!state) return DefWindowProcW(window, message, wParam, lParam);
 
     switch (message) {
+    case WM_MEASUREITEM: {
+        auto* measure = reinterpret_cast<MEASUREITEMSTRUCT*>(lParam);
+        if (measure && measure->CtlType == ODT_LISTBOX
+            && (measure->CtlID == kAvailableList || measure->CtlID == kVisibleList)) {
+            measure->itemHeight = 24;
+            return TRUE;
+        }
+        break;
+    }
+    case WM_DRAWITEM: {
+        auto* draw = reinterpret_cast<DRAWITEMSTRUCT*>(lParam);
+        if (draw && draw->CtlType == ODT_LISTBOX
+            && (draw->CtlID == kAvailableList || draw->CtlID == kVisibleList)) {
+            DrawContextEditorListItem(draw, *state);
+            return TRUE;
+        }
+        break;
+    }
     case WM_CREATE: {
         const HINSTANCE instance = reinterpret_cast<LPCREATESTRUCTW>(lParam)->hInstance;
         auto make = [&](DWORD ex, const wchar_t* cls, const wchar_t* text, DWORD style,
@@ -737,12 +794,12 @@ LRESULT CALLBACK ContextMenuEditorProc(HWND window, UINT message, WPARAM wParam,
         make(0, L"STATIC", rightTitle, SS_LEFT, kVisibleTitle, 510, 14, 360, 22);
         state->availableSearch = make(WS_EX_CLIENTEDGE, L"EDIT", L"", ES_AUTOHSCROLL, kAvailableSearch, 16, 40, 360, 26);
         state->visibleSearch = make(WS_EX_CLIENTEDGE, L"EDIT", L"", ES_AUTOHSCROLL, kVisibleSearch, 510, 40, 360, 26);
-        state->available = make(WS_EX_CLIENTEDGE, L"LISTBOX", L"", LBS_NOTIFY | LBS_HASSTRINGS | LBS_NOINTEGRALHEIGHT | WS_VSCROLL, kAvailableList, 16, 74, 360, 400);
-        state->visible = make(WS_EX_CLIENTEDGE, L"LISTBOX", L"", LBS_NOTIFY | LBS_HASSTRINGS | LBS_NOINTEGRALHEIGHT | WS_VSCROLL, kVisibleList, 510, 74, 360, 400);
-        make(0, L"BUTTON", L"Add  →", BS_PUSHBUTTON, kAddEntry, 394, 170, 100, 30);
-        make(0, L"BUTTON", L"←  Remove", BS_PUSHBUTTON, kRemoveEntry, 394, 208, 100, 30);
-        make(0, L"BUTTON", L"Move up", BS_PUSHBUTTON, kMoveUp, 394, 270, 100, 28);
-        make(0, L"BUTTON", L"Move down", BS_PUSHBUTTON, kMoveDown, 394, 304, 100, 28);
+        state->available = make(WS_EX_CLIENTEDGE, L"LISTBOX", L"", LBS_NOTIFY | LBS_HASSTRINGS | LBS_NOINTEGRALHEIGHT | LBS_OWNERDRAWFIXED | WS_VSCROLL, kAvailableList, 16, 74, 360, 400);
+        state->visible = make(WS_EX_CLIENTEDGE, L"LISTBOX", L"", LBS_NOTIFY | LBS_HASSTRINGS | LBS_NOINTEGRALHEIGHT | LBS_OWNERDRAWFIXED | WS_VSCROLL, kVisibleList, 510, 74, 360, 400);
+        make(0, L"BUTTON", L"→", BS_PUSHBUTTON, kAddEntry, 394, 170, 100, 30);
+        make(0, L"BUTTON", L"←", BS_PUSHBUTTON, kRemoveEntry, 394, 208, 100, 30);
+        make(0, L"BUTTON", L"↑", BS_PUSHBUTTON, kMoveUp, 394, 270, 100, 28);
+        make(0, L"BUTTON", L"↓", BS_PUSHBUTTON, kMoveDown, 394, 304, 100, 28);
         make(0, L"BUTTON", L"Add separator", BS_PUSHBUTTON, kAddSeparator, 510, 486, 112, 28);
         make(0, L"BUTTON", L"Background color…", BS_PUSHBUTTON, kChooseColor, 632, 486, 128, 28);
         make(0, L"BUTTON", L"Clear color", BS_PUSHBUTTON, kClearColor, 770, 486, 100, 28);
@@ -770,9 +827,13 @@ LRESULT CALLBACK ContextMenuEditorProc(HWND window, UINT message, WPARAM wParam,
         SetWindowPos(GetDlgItem(window, kMoveDown), nullptr, middleX + 8, 304, middleWidth - 16, 28, SWP_NOZORDER);
         SetWindowPos(state->visibleSearch, nullptr, rightX, 40, rightWidth, 26, SWP_NOZORDER);
         SetWindowPos(state->visible, nullptr, rightX, listTop, rightWidth, std::max(100, height - listTop - bottomArea), SWP_NOZORDER);
-        SetWindowPos(GetDlgItem(window, kAddSeparator), nullptr, rightX, height - 76, 112, 28, SWP_NOZORDER);
-        SetWindowPos(GetDlgItem(window, kChooseColor), nullptr, rightX + 120, height - 76, 128, 28, SWP_NOZORDER);
-        SetWindowPos(GetDlgItem(window, kClearColor), nullptr, rightX + 256, height - 76, 100, 28, SWP_NOZORDER);
+        const int actionGap = 8;
+        const int separatorWidth = std::max(84, (rightWidth - actionGap * 2) * 30 / 100);
+        const int colorWidth = std::max(120, (rightWidth - actionGap * 2) * 42 / 100);
+        const int clearWidth = std::max(88, rightWidth - separatorWidth - colorWidth - actionGap * 2);
+        SetWindowPos(GetDlgItem(window, kAddSeparator), nullptr, rightX, height - 76, separatorWidth, 30, SWP_NOZORDER);
+        SetWindowPos(GetDlgItem(window, kChooseColor), nullptr, rightX + separatorWidth + actionGap, height - 76, colorWidth, 30, SWP_NOZORDER);
+        SetWindowPos(GetDlgItem(window, kClearColor), nullptr, rightX + separatorWidth + colorWidth + actionGap * 2, height - 76, clearWidth, 30, SWP_NOZORDER);
         SetWindowPos(GetDlgItem(window, kEditorOk), nullptr, width - 192, height - 42, 84, 30, SWP_NOZORDER);
         SetWindowPos(GetDlgItem(window, kEditorCancel), nullptr, width - 100, height - 42, 84, 30, SWP_NOZORDER);
         return 0;
