@@ -6,7 +6,7 @@
     <span>Loading folder contents and preparing the file table…</span>
   </div>
 } @else {
-  <div class="detail-table" [class.without-thumbnails]="viewMode() === 'details-no-thumbnails'" [class.header-only-mode]="viewMode() !== 'details' && viewMode() !== 'details-no-thumbnails">
+  <div class="detail-table" [class.without-thumbnails]="viewMode() === 'details-no-thumbnails'" [class.header-only-mode]="viewMode() !== 'details' && viewMode() !== 'details-no-thumbnails'">
     @if (databaseScanRelevant()) {
       <section class="database-scan-details" aria-live="polite">
         <div class="database-scan-details-heading">
