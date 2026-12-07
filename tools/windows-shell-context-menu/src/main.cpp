@@ -68,6 +68,7 @@ struct MenuEntry {
     std::wstring label;
     std::wstring application;
     unsigned depth = 0;
+    int position = -1;
 };
 struct ColoredMenuItem { std::wstring label; COLORREF color; bool submenu = false; };
 std::map<std::wstring, COLORREF> g_menuColors;
@@ -282,7 +283,7 @@ void CollectMenuEntries(HMENU menu, IContextMenu* shellMenu, const std::wstring&
             const std::wstring key = MakeMenuKey(parent, submenuLabel, duplicate);
             const std::wstring application = GetMenuCommandApplication(
                 shellMenu, info.wID, submenuLabel, itemPath);
-            entries.push_back({key, submenuLabel, application, depth});
+            entries.push_back({key, submenuLabel, application, depth, position});
             fwprintf(stderr, L"[LumaScopeShellHost] Editor candidate top-level submenu: position=%d id=%u label='%ls' app='%ls'.\n",
                 position, info.wID, submenuLabel.c_str(), application.c_str());
             continue;
@@ -304,8 +305,57 @@ void CollectMenuEntries(HMENU menu, IContextMenu* shellMenu, const std::wstring&
         const std::wstring key = MakeMenuKey(parent, label, duplicate);
         const std::wstring application = GetMenuCommandApplication(
             shellMenu, info.wID, label, itemPath);
-        entries.push_back({key, label, application, depth});
+        entries.push_back({key, label, application, depth, position});
     }
+}
+
+struct MenuItemSnapshot {
+    MENUITEMINFOW info{};
+    std::wstring text;
+};
+
+void ApplyMenuOrder(HMENU menu, std::vector<MenuEntry>& entries, const std::vector<std::wstring>& orderedKeys) {
+    if (entries.size() < 2 || orderedKeys.empty()) return;
+    std::map<std::wstring, size_t> ranks;
+    for (size_t i = 0; i < orderedKeys.size(); ++i) ranks.emplace(orderedKeys[i], i);
+    std::vector<size_t> sortedIndices(entries.size());
+    for (size_t i = 0; i < entries.size(); ++i) sortedIndices[i] = i;
+    std::stable_sort(sortedIndices.begin(), sortedIndices.end(), [&](size_t a, size_t b) {
+        const auto ra = ranks.find(entries[a].key);
+        const auto rb = ranks.find(entries[b].key);
+        const size_t va = ra == ranks.end() ? orderedKeys.size() + a : ra->second;
+        const size_t vb = rb == ranks.end() ? orderedKeys.size() + b : rb->second;
+        return va < vb;
+    });
+    std::vector<int> positions;
+    std::vector<MenuItemSnapshot> snapshots;
+    positions.reserve(entries.size()); snapshots.reserve(entries.size());
+    for (const auto& entry : entries) {
+        if (entry.position < 0 || entry.position >= GetMenuItemCount(menu)) return;
+        MenuItemSnapshot snapshot{};
+        snapshot.info.cbSize = sizeof(snapshot.info);
+        snapshot.info.fMask = MIIM_FTYPE | MIIM_STATE | MIIM_ID | MIIM_SUBMENU | MIIM_CHECKMARKS | MIIM_DATA | MIIM_BITMAP;
+        if (!GetMenuItemInfoW(menu, static_cast<UINT>(entry.position), TRUE, &snapshot.info)) return;
+        if (!(snapshot.info.fType & MFT_OWNERDRAW)) {
+            snapshot.text = MenuItemText(menu, static_cast<UINT>(entry.position), snapshot.info.wID);
+            snapshot.info.fMask |= MIIM_STRING;
+        }
+        positions.push_back(entry.position);
+        snapshots.push_back(std::move(snapshot));
+    }
+    std::vector<MenuEntry> reordered;
+    reordered.reserve(entries.size());
+    for (size_t index : sortedIndices) reordered.push_back(entries[index]);
+    for (size_t slot = 0; slot < positions.size(); ++slot) {
+        auto snapshot = snapshots[sortedIndices[slot]];
+        snapshot.info.dwTypeData = snapshot.text.empty() ? nullptr : snapshot.text.data();
+        snapshot.info.cch = static_cast<UINT>(snapshot.text.size());
+        if (!SetMenuItemInfoW(menu, static_cast<UINT>(positions[slot]), TRUE, &snapshot.info)) {
+            fwprintf(stderr, L"[LumaScopeShellHost] Could not apply saved menu order at position=%d.\n", positions[slot]);
+            return;
+        }
+    }
+    entries = std::move(reordered);
 }
 
 void ApplyMenuFilter(HMENU menu, const std::wstring& parent, const std::set<std::wstring>& allowed) {
@@ -459,7 +509,7 @@ void EmitMenuFilter(const std::vector<MenuEntry>& entries, const std::set<std::w
     WritePipeLine(STD_OUTPUT_HANDLE, done);
 }
 
-void EditMenuFilter(const std::vector<MenuEntry>& entries, std::set<std::wstring>& selected, bool& configured, bool folderMenu, int x, int y) {
+void EditMenuFilter(std::vector<MenuEntry>& entries, std::set<std::wstring>& selected, bool& configured, bool folderMenu, int x, int y) {
     if (entries.empty()) return;
     if (!configured) for (const auto& entry : entries) selected.insert(entry.key);
     for (;;) {
@@ -482,6 +532,11 @@ void EditMenuFilter(const std::vector<MenuEntry>& entries, std::set<std::wstring
         AppendMenuW(editor, MF_SEPARATOR, 0, nullptr);
         AppendMenuW(editor, MF_STRING | (g_lastChangedColorKey.empty() ? MF_GRAYED : MF_ENABLED), 0x8FFE, L"Choose background color for last changed entry...");
         AppendMenuW(editor, MF_STRING | (g_lastChangedColorKey.empty() || !g_menuColors.count(g_lastChangedColorKey) ? MF_GRAYED : MF_ENABLED), 0x8FFD, L"Clear background color for last changed entry");
+        const auto lastPosition = std::find_if(entries.begin(), entries.end(), [](const MenuEntry& entry) { return entry.key == g_lastChangedColorKey; });
+        const bool canMoveUp = lastPosition != entries.end() && lastPosition != entries.begin();
+        const bool canMoveDown = lastPosition != entries.end() && std::next(lastPosition) != entries.end();
+        AppendMenuW(editor, MF_STRING | (canMoveUp ? MF_ENABLED : MF_GRAYED), 0x8FFC, L"Move last changed entry up");
+        AppendMenuW(editor, MF_STRING | (canMoveDown ? MF_ENABLED : MF_GRAYED), 0x8FFB, L"Move last changed entry down");
         AppendMenuW(editor, MF_SEPARATOR, 0, nullptr);
         AppendMenuW(editor, MF_STRING, 0x8FFF, L"Done");
         // Do not forward the editor popup's menu messages to the active
@@ -509,6 +564,12 @@ void EditMenuFilter(const std::vector<MenuEntry>& entries, std::set<std::wstring
             if (ChooseColorW(&chooser)) g_menuColors[g_lastChangedColorKey] = chooser.rgbResult;
         } else if (choice == 0x8FFD && !g_lastChangedColorKey.empty()) {
             g_menuColors.erase(g_lastChangedColorKey);
+        } else if (choice == 0x8FFC || choice == 0x8FFB) {
+            const auto current = std::find_if(entries.begin(), entries.end(), [](const MenuEntry& entry) { return entry.key == g_lastChangedColorKey; });
+            if (current != entries.end()) {
+                if (choice == 0x8FFC && current != entries.begin()) std::iter_swap(current, std::prev(current));
+                else if (choice == 0x8FFB && std::next(current) != entries.end()) std::iter_swap(current, std::next(current));
+            }
         } else if (choice >= firstItem && choice < firstItem + count) {
             const auto& key = entries[choice - firstItem].key;
             if (!selected.erase(key)) selected.insert(key);
@@ -681,7 +742,17 @@ LRESULT CALLBACK HostWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
                 bool filterConfigured = request.substr(third + 1, fourth - third - 1) == L"1";
                 auto selectedFilter = DecodeMenuKeys(request.substr(fourth + 1, fifth - fourth - 1));
                 g_menuColors.clear();
-                const std::wstring encodedColors = request.substr(fifth + 1);
+                const std::wstring encodedColors = request.substr(fifth + 1, sixth - fifth - 1);
+                std::vector<std::wstring> orderedKeys;
+                const std::wstring encodedOrder = request.substr(sixth + 1);
+                size_t orderStart = 0;
+                while (orderStart < encodedOrder.size()) {
+                    const size_t orderEnd = encodedOrder.find(L',', orderStart);
+                    const std::wstring key = DecodeMenuKey(encodedOrder.substr(orderStart, orderEnd == std::wstring::npos ? orderEnd : orderEnd - orderStart));
+                    if (!key.empty()) orderedKeys.push_back(key);
+                    if (orderEnd == std::wstring::npos) break;
+                    orderStart = orderEnd + 1;
+                }
                 size_t colorStart = 0;
                 while (colorStart < encodedColors.size()) {
                     const size_t colorEnd = encodedColors.find(L',', colorStart);
