@@ -736,6 +736,7 @@ export class GalleryPage {
     if (!this.isWindows() || !request.node.id) return;
     request.event.preventDefault();
     request.event.stopPropagation();
+    console.info('[WindowsShellContextMenu] Renderer right-click received at ' + new Date().toISOString() + '; source=location-tree; path=' + request.node.id);
     try {
       await this.processManager.showWindowsContextMenu(request.node.id, request.event.screenX, request.event.screenY);
     } catch (error) {
@@ -747,6 +748,7 @@ export class GalleryPage {
     if (!this.isWindows() || !data.id) return;
     event.preventDefault();
     event.stopPropagation();
+    console.info('[WindowsShellContextMenu] Renderer right-click received at ' + new Date().toISOString() + '; source=favorites-tree; path=' + data.id);
     try {
       await this.processManager.showWindowsContextMenu(data.id, event.screenX, event.screenY);
     } catch (error) {
