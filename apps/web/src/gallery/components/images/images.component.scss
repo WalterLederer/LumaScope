@@ -1893,3 +1893,26 @@
     inset 0 -6px 0 #ffdf00 !important;
 }
 
+
+
+/* Browse folder rows use the same date alignment and folder glyph size as
+   the Favorites folder list. */
+.detail-native-table > tbody.images.details-list > tr.detail-folder-row > td.detail-date {
+  text-align: center !important;
+}
+.detail-native-table .browse-folder-thumb ui-icon {
+  --icon-size: 32px !important;
+  width: 32px !important;
+  height: 32px !important;
+  min-width: 32px !important;
+  min-height: 32px !important;
+}
+/* Text wrappers inside detail cells must inherit the configured table font;
+   nested strong/small/span rules must not create per-column exceptions. */
+.detail-native-table > tbody.images.details-list > tr > td:is(
+  .detail-name, .detail-date, .detail-gps-date, .detail-dimensions,
+  .detail-size, .detail-suffix, .detail-dynamic-range, .detail-thumb-status,
+  .detail-full-size, .detail-gps, .detail-location, .detail-path
+) :not(button, input, select, ui-icon, .lumascope-table-row-number) {
+  font-size: inherit !important;
+}
