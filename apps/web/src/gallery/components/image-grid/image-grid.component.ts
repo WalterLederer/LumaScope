@@ -379,7 +379,9 @@ export class ImageGridComponent {
     const rotation = ((hue - 45 + 540) % 360) - 180;
     return 'saturate(2) hue-rotate(' + rotation + 'deg) saturate(0.45)';
   };
-  readonly openBrowseFolder = (path: string): void => this.galleryState.navigateTo(path).subscribe();
+  readonly openBrowseFolder = (path: string): void => {
+    this.galleryState.navigateTo(path).subscribe();
+  };
   readonly dataSource = toSignal(this.galleryState.dataSource(), { initialValue: 'filesystem' as 'filesystem' | 'database' });
   readonly galleryLoading = toSignal(this.galleryState.galleryLoading(), { initialValue: false });
   readonly galleryRefreshing = toSignal(this.galleryState.galleryRefreshing(), { initialValue: false });
@@ -779,11 +781,15 @@ export class ImageGridComponent {
           const entries = response.data;
           const statuses = await this.galleryState.hasDirEntries(entries.map(entry => entry.path));
           if (request !== this.browseFolderRequest || !this.includeFolders() || this.selectedLocation() !== directory) return;
-          this.browseFolders.set(entries.map((entry, index) => ({
-            path: entry.path,
-            name: entry.name || entry.path.split(/[\\/]/).filter(Boolean).pop() || entry.path,
-            status: statuses.success ? (statuses.data[index] ?? 'unverified') : 'unverified'
-          })).sort((left, right) => left.name.localeCompare(right.name, undefined, { sensitivity: 'base' })));
+          const validStatuses = ['unverified', 'normal', 'cacheOnly', 'empty', 'noContent'] as const;
+          this.browseFolders.set(entries.map((entry, index) => {
+            const status = statuses.success ? statuses.data[index] : undefined;
+            return {
+              path: entry.path,
+              name: entry.name || entry.path.split(/[\\\\/]/).filter(Boolean).pop() || entry.path,
+              status: validStatuses.find(value => value === status) ?? 'unverified'
+            };
+          }).sort((left, right) => left.name.localeCompare(right.name, undefined, { sensitivity: 'base' })));
         } catch (error) {
           if (request === this.browseFolderRequest) {
             console.warn('[GalleryFS] Could not load Browse subfolders', directory, error);
