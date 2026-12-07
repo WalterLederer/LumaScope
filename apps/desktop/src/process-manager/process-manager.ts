@@ -674,8 +674,9 @@ export class ProcessManager {
     if (!file.isFile() && !file.isDirectory()) throw new Error('The Windows Shell context menu requires a file or folder.');
     const mainWindow = App.mainWindow;
     if (!mainWindow || mainWindow.isDestroyed()) throw new Error('The main application window is not available.');
+    const coordinateStarted = performance.now();
     const point = screen.dipToScreenPoint({ x: Math.round(screenX), y: Math.round(screenY) });
-    logRequestStage('coordinate conversion', requestStarted);
+    logRequestStage('coordinate conversion', coordinateStarted);
     const pathHex = Buffer.from(filePath, 'utf16le').toString('hex');
     const filterType: WindowsShellFilterType = file.isDirectory() ? 'folders' : 'files';
     const queuedAt = performance.now();
