@@ -3087,6 +3087,17 @@ export class MapWindow implements OnInit, OnDestroy {
     }
   }
 
+  protected readonly openTableRowWindowsContextMenu = async (event: MouseEvent, path: string): Promise<void> => {
+    if (!event.ctrlKey || !event.shiftKey || !path?.trim() || path.startsWith('memory:') || !this.desktop) return;
+    event.preventDefault();
+    event.stopPropagation();
+    try {
+      await this.desktop.ProcessManager.showWindowsContextMenu(path, event.screenX, event.screenY);
+    } catch (error) {
+      console.warn('[WindowsShellContextMenu] Could not open table-row context menu:', error);
+    }
+  };
+
   protected readonly copyFilePath = async (path: string): Promise<void> => {
     if (!path) return;
     try { await navigator.clipboard.writeText(path); }
