@@ -379,8 +379,8 @@ export class ThumbnailComponent implements OnDestroy {
   constructor() {
     if (!ThumbnailComponent.windowsContextMenuActionInitialized) {
       this.processManager.onWindowsContextMenuAction(filePath => {
-        const targets = ThumbnailComponent.instancesByPath.get(filePath.toLocaleLowerCase());
-        targets?.forEach(target => target.openRowActionsMenu());
+        const target = ThumbnailComponent.instancesByPath.get(filePath.toLocaleLowerCase())?.values().next().value;
+        target?.openRowActionsMenu();
       });
       ThumbnailComponent.windowsContextMenuActionInitialized = true;
     }
