@@ -585,9 +585,9 @@
         <strong>Route points</strong>
       </div>
       <div class="routing-points-column-header lumascope-table-column-header">
-        <span class="routing-header-remove lumascope-table-column-header-cell"></span><span class="grid-column-resizer" (pointerdown)="startMapGridColumnResize($event, '.routing-points-list', 'routingPointColumnWidths', 0, 32)" title="Resize column"></span>
-        <span class="routing-header-active lumascope-table-column-header-cell">Use</span><span class="grid-column-resizer" (pointerdown)="startMapGridColumnResize($event, '.routing-points-list', 'routingPointColumnWidths', 1, 38)" title="Resize column"></span>
-        <span class="routing-header-endpoint lumascope-table-column-header-cell">Mark</span><span class="grid-column-resizer" (pointerdown)="startMapGridColumnResize($event, '.routing-points-list', 'routingPointColumnWidths', 2, 28)" title="Resize column"></span>
+        <span class="routing-header-remove lumascope-table-column-header-cell"></span><span class="grid-column-resizer" (pointerdown)="startMapGridColumnResize($event, '.routing-points-list', 'routingPointColumnWidths', 0, 48)" title="Resize column"></span>
+        <span class="routing-header-active lumascope-table-column-header-cell">Use</span><span class="grid-column-resizer" (pointerdown)="startMapGridColumnResize($event, '.routing-points-list', 'routingPointColumnWidths', 1, 64)" title="Resize column"></span>
+        <span class="routing-header-endpoint lumascope-table-column-header-cell">Mark</span><span class="grid-column-resizer" (pointerdown)="startMapGridColumnResize($event, '.routing-points-list', 'routingPointColumnWidths', 2, 76)" title="Resize column"></span>
         <strong class="routing-header-location lumascope-table-column-header-cell">Location</strong>
         <div class="routing-header-actions" [class.actions-left]="routePointActionsColumnPosition() === 'left'">
           <span class="table-header-row-count lumascope-table-row-number" [attr.aria-label]="routeWaypoints().length + ' route points'">{{ routeWaypoints().length }}</span>
