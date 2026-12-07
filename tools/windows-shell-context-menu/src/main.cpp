@@ -600,6 +600,16 @@ LRESULT CALLBACK HostWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
             // Processing on this STA thread keeps all shell COM calls serialized.
             std::wstring request = std::move(*command);
             delete command;
+            const ULONGLONG nativeRequestStarted = GetTickCount64();
+            auto logNativeStage = [&](const char* stage, ULONGLONG started) {
+                char timing[192]{};
+                std::snprintf(timing, sizeof(timing),
+                    "[LumaScopeShellHost] Timing %s=%llu ms; native-total=%llu ms.\n",
+                    stage,
+                    static_cast<unsigned long long>(GetTickCount64() - started),
+                    static_cast<unsigned long long>(GetTickCount64() - nativeRequestStarted));
+                Log(timing);
+            };
             // Request format: x<TAB>y<TAB>pathHex<TAB>filterConfigured<TAB>selectedKeysHex<TAB>colorsHex.
             const size_t first = request.find(L'\t');
             const size_t second = first == std::wstring::npos ? first : request.find(L'\t', first + 1);
@@ -658,7 +668,9 @@ LRESULT CALLBACK HostWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
                 if (valid && !path.empty()) {
                     PIDLIST_ABSOLUTE absoluteItem = nullptr;
                     Log("[LumaScopeShellHost] Parsing shell item path.\n");
+                    ULONGLONG stageStarted = GetTickCount64();
                     HRESULT hr = SHParseDisplayName(path.c_str(), nullptr, &absoluteItem, 0, nullptr);
+                    logNativeStage("SHParseDisplayName", stageStarted);
                     requestError = hr;
                     if (FAILED(hr)) {
                         char message[160]{};
@@ -668,7 +680,9 @@ LRESULT CALLBACK HostWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
                     IShellFolder* parentFolder = nullptr;
                     PCUITEMID_CHILD childItem = nullptr;
                     if (SUCCEEDED(hr) && absoluteItem) {
+                        stageStarted = GetTickCount64();
                         hr = SHBindToParent(absoluteItem, IID_PPV_ARGS(&parentFolder), &childItem);
+                        logNativeStage("SHBindToParent", stageStarted);
                         requestError = hr;
                         if (FAILED(hr)) {
                             char message[160]{};
@@ -679,12 +693,16 @@ LRESULT CALLBACK HostWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
                     if (SUCCEEDED(hr) && parentFolder && childItem) {
                         Log("[LumaScopeShellHost] Bound to parent shell folder.\n");
                         SFGAOF itemAttributes = SFGAO_FOLDER;
+                        stageStarted = GetTickCount64();
                         const HRESULT attributesResult = parentFolder->GetAttributesOf(1, &childItem, &itemAttributes);
+                        logNativeStage("GetAttributesOf", stageStarted);
                         const bool folderMenu = SUCCEEDED(attributesResult) && (itemAttributes & SFGAO_FOLDER) != 0;
                         fwprintf(stderr, L"[LumaScopeShellHost] Context target type=%ls.\n", folderMenu ? L"folder" : L"file");
                         auto retained = std::make_unique<RetainedContextMenu>();
+                        stageStarted = GetTickCount64();
                         hr = parentFolder->GetUIObjectOf(g_invocationOwner, 1, &childItem,
                             IID_IContextMenu, nullptr, reinterpret_cast<void**>(&retained->menu));
+                        logNativeStage("GetUIObjectOf", stageStarted);
                         parentFolder->Release();
                         parentFolder = nullptr;
                         CoTaskMemFree(absoluteItem);
@@ -769,9 +787,12 @@ LRESULT CALLBACK HostWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
                                             coloredItems.push_back(std::move(ownerDraw));
                                         }
                                     }
+                                    Log("[LumaScopeShellHost] Timing entering TrackPopupMenuEx; menu is about to be shown.\n");
+                                    stageStarted = GetTickCount64();
                                     const UINT selected = TrackPopupMenuEx(menu,
                                         TPM_RETURNCMD | TPM_RIGHTBUTTON | TPM_LEFTALIGN | TPM_TOPALIGN,
                                         x, y, window, nullptr);
+                                    logNativeStage("TrackPopupMenuEx lifetime", stageStarted);
                                     g_coloredMenuData.clear();
                                     fwprintf(stderr, L"[LumaScopeShellHost] TrackPopupMenuEx returned command=%u.\n", selected);
                                     if (selected == kEditContextMenuCommand) {
