@@ -80,6 +80,7 @@ const defaultDetailTablePreferences: DetailTablePreferences = {
   selector: 'app-images',
   imports: [
     ThumbnailComponent,
+    IconComponent,
     TitleComponent,
     CdkMenu,
     CdkMenuItem,
