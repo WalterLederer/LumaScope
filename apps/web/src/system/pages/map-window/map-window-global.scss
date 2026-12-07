@@ -2811,3 +2811,42 @@ app-map-window .location-reverse-geocoding .fix-location-position-table tr.fix-l
 .map-window .custom-poi-row:first-of-type {
   border-top: 1px solid var(--color-border-subtle, rgba(128,128,128,.22)) !important;
 }
+
+/* Final routing-grid alignment override: the header and every data row must
+   use the same five tracks. Keep the resizers as absolutely positioned
+   overlays so they do not consume grid columns. */
+.map-window .routing-points-column-header,
+.map-window .routing-point-row {
+  display: grid !important;
+  grid-template-columns:
+    var(--routingPointColumnWidths-0, 48px)
+    var(--routingPointColumnWidths-1, 64px)
+    var(--routingPointColumnWidths-2, 76px)
+    minmax(240px, 1fr)
+    60px !important;
+}
+.map-window .routing-points-column-header.actions-left,
+.map-window .routing-point-row.actions-left {
+  grid-template-columns:
+    60px
+    var(--routingPointColumnWidths-0, 48px)
+    var(--routingPointColumnWidths-1, 64px)
+    var(--routingPointColumnWidths-2, 76px)
+    minmax(240px, 1fr) !important;
+}
+.map-window .routing-points-column-header > .grid-column-resizer:nth-of-type(2) {
+  left: var(--routingPointColumnWidths-0, 48px) !important;
+}
+.map-window .routing-points-column-header > .grid-column-resizer:nth-of-type(4) {
+  left: calc(var(--routingPointColumnWidths-0, 48px) + var(--routingPointColumnWidths-1, 64px)) !important;
+}
+.map-window .routing-points-column-header > .grid-column-resizer:nth-of-type(6) {
+  left: calc(var(--routingPointColumnWidths-0, 48px) + var(--routingPointColumnWidths-1, 64px) + var(--routingPointColumnWidths-2, 76px)) !important;
+}
+.map-window .routing-header-location,
+.map-window .routing-point-location {
+  width: 100% !important;
+  min-width: 0 !important;
+  max-width: 100% !important;
+  overflow: hidden !important;
+}
