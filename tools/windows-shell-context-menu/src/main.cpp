@@ -723,7 +723,7 @@ LRESULT CALLBACK HostWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
                                 // Ask modern handlers to evaluate verb state asynchronously
                                 // so slow state checks do not unnecessarily delay popup display.
                                 constexpr UINT contextMenuFlags = CMF_ITEMMENU | CMF_ASYNCVERBSTATE;
-                                Log("[LumaScopeShellHost] Calling QueryContextMenu with CMF_ITEMMENU | CMF_ASYNCVERBSTATE.\\n");
+                                Log("[LumaScopeShellHost] Calling QueryContextMenu with CMF_ITEMMENU | CMF_ASYNCVERBSTATE.\n");
                                 const ULONGLONG queryContextMenuStarted = GetTickCount64();
                                 hr = retained->menu->QueryContextMenu(menu, 0, firstCommand, lastCommand, contextMenuFlags);
                                 {
