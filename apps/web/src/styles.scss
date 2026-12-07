@@ -340,3 +340,86 @@ html body table {
 /* Continuous vertical table rules, including the leading edge of every table. */
 html body table { border-left: var(--lumascope-table-line-width, 1px) solid var(--lumascope-table-line-color, var(--color-content-default-low, #454545)) !important; }
 html body table > :is(thead, tbody, tfoot) > tr > :is(th, td) { border-right: var(--lumascope-table-line-width, 1px) solid var(--lumascope-table-line-color, var(--color-content-default-low, #454545)) !important; }
+
+
+/* One live typography scale for every table in the application.
+   The value is supplied by Browse > Preferences > Table Font Size. */
+html body {
+  --lumascope-table-font-size: var(--gallery-detail-font-size, 12px);
+  --lumascope-table-header-font-size: var(--gallery-detail-font-size, 12px);
+}
+html body :is(
+  table thead th,
+  .lumascope-table-column-header,
+  .gpx-database-header
+) {
+  font-size: var(--lumascope-table-header-font-size) !important;
+}
+html body :is(
+  table thead th,
+  .lumascope-table-column-header,
+  .gpx-database-header
+) :not(
+  .lumascope-table-row-number,
+  .table-header-row-count,
+  .gpx-loaded-track-count,
+  input,
+  button,
+  select
+) {
+  font-size: inherit !important;
+}
+/* Plain-text data cells follow the same preference. Keep numbering, checkbox/
+   action columns and cells containing form controls at their compact sizes. */
+html body table tbody td:not(
+  .offline-row-actions,
+  .gpx-row-actions,
+  .routing-point-actions,
+  .custom-poi-row-actions,
+  .lumascope-table-row-number,
+  .table-row-number,
+  .row-number,
+  .sequence-number,
+  :has(input[type="checkbox"]),
+  :has(input[type="radio"])
+) {
+  font-size: var(--lumascope-table-font-size) !important;
+}
+/* Text cells in the two non-native grid tables used by the Location window. */
+html body .routing-point-row > :not(
+  .routing-point-actions,
+  .routing-point-active,
+  .routing-point-endpoint,
+  .routing-point-use,
+  .routing-point-mark
+),
+html body .custom-poi-row > :is(
+  .custom-poi-name,
+  .custom-poi-feature-code,
+  .custom-poi-coordinates
+),
+html body .gpx-file-row > :is(
+  .gpx-file-name,
+  .gpx-hover-info,
+  .gpx-time-range
+) {
+  font-size: var(--lumascope-table-font-size) !important;
+}
+/* Header text in custom grid-based tables follows the same live size. */
+html body :is(
+  .routing-points-column-header,
+  .custom-poi-column-header
+) {
+  font-size: var(--lumascope-table-header-font-size) !important;
+}
+html body :is(
+  .routing-points-column-header,
+  .custom-poi-column-header
+) :not(
+  .lumascope-table-row-number,
+  .table-header-row-count,
+  input,
+  button
+) {
+  font-size: inherit !important;
+}
