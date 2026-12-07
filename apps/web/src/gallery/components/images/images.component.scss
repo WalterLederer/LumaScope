@@ -801,6 +801,21 @@
 .detail-native-table .detail-actions .detail-row-action-menu { position: fixed; z-index: 1000; }
 /* The thumbnail cell must fill its grid track. A fixed image-width on the
    cell itself pulled its right border left of the header's Thumb boundary. */
+.detail-native-table > tbody.images.details-list > tr.detail-folder-row {
+  cursor: pointer;
+}
+
+.detail-native-table > tbody.images.details-list > tr.detail-folder-row:hover > td {
+  filter: brightness(1.08);
+}
+
+.detail-native-table .browse-folder-thumb ui-icon {
+  display: block;
+  width: min(22px, var(--detail-thumb-width, 36px));
+  height: min(22px, var(--detail-thumb-height, 27px));
+  margin: 0 auto;
+}
+
 .detail-native-table .detail-thumb {
   width: 100%;
   max-width: 100%;
