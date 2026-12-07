@@ -94,6 +94,8 @@ export interface AppConfigV1Gallery {
   /** Source used to enumerate gallery files. Defaults to filesystem. */
   dataSource?: 'filesystem' | 'database';
   includeFilesRecursive?: boolean;
+  /** Show direct child folders in the Browse file list. Defaults to false. */
+  includeFolders?: boolean;
   /** Include files without a supported image decoder in the gallery. Defaults to false. */
   includeUnsupportedFiles?: boolean;
 }
