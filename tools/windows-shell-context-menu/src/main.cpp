@@ -404,17 +404,41 @@ void ApplyMenuOrder(HMENU menu, std::vector<MenuEntry>& entries, const std::vect
 }
 void RestoreCustomSeparatorEntries(std::vector<MenuEntry>& entries,
     const std::vector<std::wstring>& orderedKeys, const std::set<std::wstring>& selected) {
-    size_t nativeBefore = 0;
+    if (orderedKeys.empty()) return;
+
+    // Rebuild the editor's entry sequence from the persisted key sequence.
+    // Counting positions is not sufficient: keys from unavailable/changed Shell
+    // extensions and filtered entries otherwise shift custom separators.
+    std::map<std::wstring, size_t> entryByKey;
+    for (size_t i = 0; i < entries.size(); ++i) {
+        if (!entries[i].customSeparator) entryByKey.emplace(entries[i].key, i);
+    }
+
+    std::vector<bool> used(entries.size(), false);
+    std::vector<MenuEntry> restored;
+    restored.reserve(entries.size() + orderedKeys.size());
+    std::set<std::wstring> restoredSeparators;
     for (const auto& key : orderedKeys) {
         if (key.rfind(L"__LUMASCOPE_SEPARATOR__", 0) == 0) {
-            if (selected.find(key) == selected.end()) continue;
-            const size_t insertAt = std::min(nativeBefore, entries.size());
-            entries.insert(entries.begin() + static_cast<std::ptrdiff_t>(insertAt),
-                MenuEntry{key, L"Separator", L"LumaScope", 0, -1, true, true});
-        } else {
-            ++nativeBefore;
+            if (selected.find(key) != selected.end() && restoredSeparators.insert(key).second) {
+                restored.push_back(MenuEntry{key, L"Separator", L"LumaScope", 0, -1, true, true});
+            }
+            continue;
         }
+
+        const auto found = entryByKey.find(key);
+        if (found == entryByKey.end() || used[found->second]) continue;
+        used[found->second] = true;
+        restored.push_back(std::move(entries[found->second]));
     }
+
+    // Keep newly introduced or otherwise unrecorded Shell entries available
+    // after the persisted sequence without disturbing their native order.
+    for (size_t i = 0; i < entries.size(); ++i) {
+        if (!used[i] && !entries[i].customSeparator)
+            restored.push_back(std::move(entries[i]));
+    }
+    entries = std::move(restored);
 }
 
 void ApplyCustomSeparators(HMENU menu, const std::vector<std::wstring>& orderedKeys,
@@ -811,9 +835,6 @@ void DrawContextEditorListItem(const DRAWITEMSTRUCT* draw, ContextMenuEditorStat
         LineTo(draw->hDC, draw->rcItem.right - 12, y);
         SelectObject(draw->hDC, oldPen);
         DeleteObject(pen);
-        RECT textRect = draw->rcItem;
-        textRect.left += 20;
-        DrawTextW(draw->hDC, L"Separator", -1, &textRect, DT_SINGLELINE | DT_VCENTER | DT_LEFT);
     } else {
         const std::wstring label = EditorEntryLabel(entry);
         RECT textRect = draw->rcItem;
