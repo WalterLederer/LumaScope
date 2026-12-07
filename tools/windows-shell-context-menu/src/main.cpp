@@ -123,8 +123,59 @@ std::wstring GetContextMenuApplication(IContextMenu* menu) {
     return L"Windows / Unknown";
 }
 
-std::wstring GetRegisteredVerbApplication(const std::wstring& verb, const std::wstring& itemPath) {
+std::wstring NormalizeApplicationLabel(std::wstring value) {
+    value.erase(std::remove_if(value.begin(), value.end(), [](wchar_t ch) {
+        return ch == L'&' || ch == L' ' || ch == L'\\t' || ch == L'.';
+    }), value.end());
+    std::transform(value.begin(), value.end(), value.begin(), towlower);
+    return value;
+}
+
+std::wstring GetRegisteredHandlerApplication(const std::wstring& label, const std::wstring& itemPath) {
+    const std::wstring wanted = NormalizeApplicationLabel(label);
+    if (wanted.empty()) return {};
+    std::vector<std::wstring> classKeys;
+    const size_t slash = itemPath.find_last_of(L"\\\\/");
+    const size_t dot = itemPath.find_last_of(L'.');
+    if (dot != std::wstring::npos && (slash == std::wstring::npos || dot > slash)) {
+        const std::wstring extension = itemPath.substr(dot);
+        const std::wstring progId = ReadRegistryString(HKEY_CLASSES_ROOT, extension, nullptr);
+        if (!progId.empty()) classKeys.push_back(progId);
+        classKeys.push_back(extension);
+    }
+    classKeys.push_back(L"*");
+    classKeys.push_back(L"AllFilesystemObjects");
+    classKeys.push_back(L"Directory");
+    classKeys.push_back(L"Folder");
+
+    for (const auto& classKey : classKeys) {
+        const std::wstring handlersPath = classKey + L"\\shellex\\ContextMenuHandlers";
+        HKEY handlers = nullptr;
+        if (RegOpenKeyExW(HKEY_CLASSES_ROOT, handlersPath.c_str(), 0, KEY_READ, &handlers) != ERROR_SUCCESS) continue;
+        for (DWORD index = 0;; ++index) {
+            wchar_t name[512]{};
+            DWORD nameLength = static_cast<DWORD>(std::size(name));
+            const LONG enumResult = RegEnumKeyExW(handlers, index, name, &nameLength, nullptr, nullptr, nullptr, nullptr);
+            if (enumResult != ERROR_SUCCESS) break;
+            if (NormalizeApplicationLabel(name) != wanted) continue;
+            const std::wstring clsid = ReadRegistryString(HKEY_CLASSES_ROOT, handlersPath + L"\\" + name, nullptr);
+            if (clsid.empty()) continue;
+            const std::wstring server = ReadRegistryString(HKEY_CLASSES_ROOT, L"CLSID\\" + clsid + L"\\InprocServer32", nullptr);
+            const std::wstring module = FileNameWithoutExtension(server);
+            if (!module.empty() && module != L"shell32" && module != L"windows.storage") {
+                RegCloseKey(handlers);
+                return module;
+            }
+        }
+        RegCloseKey(handlers);
+    }
+    return {};
+}
+
+std::wstring GetRegisteredVerbApplication(const std::wstring& verb, const std::wstring& label, const std::wstring& itemPath) {
     if (verb.empty()) return {};
+    const std::wstring normalizedVerb = NormalizeApplicationLabel(verb);
+    const std::wstring normalizedLabel = NormalizeApplicationLabel(label);
     std::vector<std::wstring> classKeys;
     const size_t slash = itemPath.find_last_of(L"\\/");
     const size_t dot = itemPath.find_last_of(L'.');
@@ -140,9 +191,13 @@ std::wstring GetRegisteredVerbApplication(const std::wstring& verb, const std::w
     classKeys.push_back(L"Folder");
 
     for (const auto& classKey : classKeys) {
-        const std::wstring command = ReadRegistryString(HKEY_CLASSES_ROOT,
-            classKey + L"\\shell\\" + verb + L"\\command", nullptr);
+        const std::wstring verbKey = classKey + L"\\shell\\" + verb;
+        const std::wstring command = ReadRegistryString(HKEY_CLASSES_ROOT, verbKey + L"\\command", nullptr);
         if (command.empty()) continue;
+        std::wstring registeredLabel = ReadRegistryString(HKEY_CLASSES_ROOT, verbKey, L"MUIVerb");
+        if (registeredLabel.empty()) registeredLabel = ReadRegistryString(HKEY_CLASSES_ROOT, verbKey, nullptr);
+        if (NormalizeApplicationLabel(registeredLabel.empty() ? verb : registeredLabel) != normalizedLabel
+            && normalizedVerb != normalizedLabel) continue;
         std::wstring executable;
         if (command.front() == L'"') {
             const size_t end = command.find(L'"', 1);
@@ -158,15 +213,20 @@ std::wstring GetRegisteredVerbApplication(const std::wstring& verb, const std::w
 }
 
 std::wstring GetMenuCommandApplication(IContextMenu* menu, UINT commandId,
-    const std::wstring& itemPath, const std::wstring& fallback) {
+    const std::wstring& label, const std::wstring& itemPath, const std::wstring& fallback) {
     if (!menu || commandId < 1 || commandId > 0x7FFF) return fallback;
+    const std::wstring handler = GetRegisteredHandlerApplication(label, itemPath);
+    if (!handler.empty()) return handler;
     wchar_t verb[512]{};
     const HRESULT verbResult = menu->GetCommandString(commandId - 1, GCS_VERBW, nullptr,
         reinterpret_cast<LPSTR>(verb), static_cast<UINT>(std::size(verb)));
     if (SUCCEEDED(verbResult) && verb[0]) {
-        const std::wstring registered = GetRegisteredVerbApplication(verb, itemPath);
+        const std::wstring registered = GetRegisteredVerbApplication(verb, label, itemPath);
         if (!registered.empty()) return registered;
     }
+    // The aggregate IContextMenu CLSID identifies the aggregate, not necessarily
+    // the extension that contributed this particular menu item. Never attribute
+    // an item to that unrelated fallback application.
     return L"Windows / Unknown";
 }
 
@@ -220,7 +280,7 @@ void CollectMenuEntries(HMENU menu, IContextMenu* shellMenu, const std::wstring&
             const unsigned duplicate = duplicates[submenuLabel]++;
             const std::wstring key = MakeMenuKey(parent, submenuLabel, duplicate);
             const std::wstring application = GetMenuCommandApplication(
-                shellMenu, info.wID, itemPath, fallbackApplication);
+                shellMenu, info.wID, submenuLabel, itemPath, fallbackApplication);
             entries.push_back({key, submenuLabel, application, depth});
             fwprintf(stderr, L"[LumaScopeShellHost] Editor candidate top-level submenu: position=%d id=%u label='%ls' app='%ls'.\n",
                 position, info.wID, submenuLabel.c_str(), application.c_str());
@@ -242,7 +302,7 @@ void CollectMenuEntries(HMENU menu, IContextMenu* shellMenu, const std::wstring&
         const unsigned duplicate = duplicates[label]++;
         const std::wstring key = MakeMenuKey(parent, label, duplicate);
         const std::wstring application = GetMenuCommandApplication(
-            shellMenu, info.wID, itemPath, L"");
+            shellMenu, info.wID, label, itemPath, L"");
         entries.push_back({key, label, application, depth});
     }
 }
