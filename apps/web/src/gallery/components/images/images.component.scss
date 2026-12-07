@@ -720,7 +720,6 @@
 }
 .detail-native-table .column-resizer:hover { background: color-mix(in srgb, var(--color-accent-default, #2688e8) 35%, transparent); }
 .detail-native-table .sort-indicator { display: inline-block; min-width: 14px; margin-left: 5px; font-size: 17px; font-weight: 900; line-height: 1; vertical-align: -1px; }
-.detail-native-table .without-thumbnails .thumb-column-heading { visibility: hidden; }
 /* Use near-white opaque surfaces on every detail-list cell. The row host
    and cell backgrounds are both set because the thumbnail component is a
    custom table-row host with its own surface styling. */
@@ -855,7 +854,6 @@
   align-self: stretch;
   height: auto;
 }
-.detail-table.without-thumbnails .thumb-column-heading { visibility: hidden; }
 
 /* Wrap long detail values inside their own cells and let the grid row grow
    to fit the tallest cell without changing the shared column tracks. */
@@ -1948,4 +1946,17 @@
 .detail-native-table > tbody.images.details-list > tr.detail-folder-row:focus-visible {
   outline: 2px solid var(--color-content-default-high, #fff);
   outline-offset: -2px;
+}
+
+/* Details without previews retains the Thumb column for folder/file alignment.
+   File rows keep an empty cell; folder glyphs are deliberately compact. */
+.detail-native-table.without-thumbnails .browse-folder-thumb ui-icon {
+  --icon-size: 18px !important;
+  width: 18px !important;
+  height: 18px !important;
+  min-width: 18px !important;
+  min-height: 18px !important;
+}
+.detail-native-table.without-thumbnails > tbody.images.details-list > tr.detail-virtual-row > td.detail-thumb {
+  background: transparent !important;
 }
