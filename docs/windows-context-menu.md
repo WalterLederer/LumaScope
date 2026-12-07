@@ -18,6 +18,7 @@ The same native helper supports both files and directories. Browse exposes it fo
 | --- | --- |
 | Right-click a thumbnail or Details row | Opens the native Windows Shell context menu for that file. |
 | Ctrl + right-click | Opens the existing LumaScope row-actions (hamburger) popup directly. The native Windows menu is suppressed for this gesture. |
+| Ctrl + Shift + right-click | Opens the native Windows Shell context menu. This modifier combination takes precedence over the Ctrl-only hamburger gesture. |
 | Shift + right-click | Retains the Windows/Chromium extended-context-menu gesture where the platform delivers it. The LumaScope IPC request does not separately transmit a Shift flag or add `CMF_EXTENDEDVERBS`. |
 | Select **Windows context menu** in the row's hamburger popup | Opens the native Windows Shell menu at the pointer position. |
 | Select **LumaScope** in the native menu | Sends the selected target path back to the renderer; a matching thumbnail row opens its existing LumaScope row-actions popup. |
@@ -27,6 +28,10 @@ The Ctrl gesture reuses the same `openRowActionsMenu()` implementation as the na
 ### Browse favorite folders
 
 Right-click a folder in the favorites tree, or choose **Windows context menu** from that folder's action menu, to display the native Shell menu for the directory. Shell commands are resolved for the actual directory path, not for an image contained in it.
+
+### Other file-path tables
+
+In the Location window, rows that have both a hamburger action menu and a real filesystem path also support **Ctrl + Shift + right-click**. This includes the GPX track database and offline map/resource file lists (including OBF, Garmin IMG, Mapsforge, OsmAnd resources and local resource-package entries). Catalogue rows are eligible only when LumaScope can resolve them to a local file path. Rows that contain only URLs, map coordinates, POI data or in-memory tracks do not open a filesystem Shell menu.
 
 ## Native menu additions
 
@@ -155,7 +160,7 @@ Search the application log for **`[WindowsShellContextMenu]`**. The desktop proc
 - sending the native `SHOW` request;
 - native response.
 
-The native helper additionally logs timings for Shell item parsing/binding, `GetUIObjectOf`, `QueryContextMenu`, menu-entry collection and the `TrackPopupMenuEx` lifetime. The latter includes the time the menu remains open; it is not the same as the initial display latency.
+The native helper additionally logs timings for Shell item parsing/binding, `GetUIObjectOf`, `QueryContextMenu`, menu-entry collection and the `TrackPopupMenuEx` lifetime. The latter includes the time the menu remains open; it is not the same as the initial display latency. After `TrackPopupMenuEx` returns, the host posts `WM_NULL` to its foreground owner window as part of the standard foreground-popup cleanup, helping Windows complete outside-click dismissal and restore normal activation handling.
 
 Common checks:
 
