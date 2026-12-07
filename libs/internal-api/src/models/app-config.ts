@@ -63,6 +63,7 @@ export interface AppConfigV1 {
 }
 export interface AppConfigV1WindowsContextMenuFilter {
   configured: boolean;
+  /** Entry array order is the user's persisted Windows context-menu order. */
   entries: Array<{ key: string; label: string; application: string; selected: boolean; color?: string }>;
 }
 export interface AppConfigV1Gallery {
