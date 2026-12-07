@@ -706,6 +706,7 @@ export class ProcessManager {
       this.windowsShellFilterUpdates.delete(filterType);
       const selectedKeysHex = filter.selectedKeys.map(key => this.encodeWindowsShellHex(key)).join(',');
       const colorsHex = Object.entries(filter.colors).map(([key, color]) => this.encodeWindowsShellHex(key) + ':' + color).join(',');
+      const orderedKeysHex = filter.orderedKeys.map(key => this.encodeWindowsShellHex(key)).join(',');
       return new Promise<void>((resolve, reject) => {
         // Keep the watchdog only until the native popup is ready. User selection
         // may legitimately take longer than 30 seconds.
