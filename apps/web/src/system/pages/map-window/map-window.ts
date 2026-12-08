@@ -9137,7 +9137,14 @@ export class MapWindow implements OnInit, OnDestroy {
       ? ([200, 64, 72, 72, 60, 70, 64, 32, 120][columnIndex] ?? 42)
       : columnIndex === 0 ? 44 : columnIndex === 3 ? 64 : columnIndex === 5 ? 180 : 42;
     startTableColumnResize(event, startWidth, minimum, 1200,
-      width => table.style.setProperty(`--offline-col-${columnIndex}`, `${width}px`),
+      width => {
+        // Some offline tables bind their widths through CSS variables, while
+        // content-sized catalogue tables use plain colgroup widths. Update
+        // the actual column as well so drag-resize and double-click autofit
+        // work consistently for both structures.
+        if (column) column.style.width = `${width}px`;
+        table.style.setProperty(`--offline-col-${columnIndex}`, `${width}px`);
+      },
       () => {},
     );
   };
