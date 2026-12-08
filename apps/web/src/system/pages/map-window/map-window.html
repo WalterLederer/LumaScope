@@ -61,6 +61,10 @@
                   @if (offlineAddressSearchError()) { <span class="location-address location-address-error" role="alert">{{ offlineAddressSearchError() }}</span> }
                   @if (offlineAddressSearchResults().length > 0) {
                     <div class="offline-address-results"><table class="offline-column-resizable offline-address-results-table" aria-label="Offline address search results"
+                      [appTableColumnReorder]="['address', 'type', 'category', 'subcategory', 'match', 'distance', 'direction', 'arrow', 'coordinates', 'fill']"
+                      [columnOrder]="tableColumnOrder('offline-address-results', ['address', 'type', 'category', 'subcategory', 'match', 'distance', 'direction', 'arrow', 'coordinates', 'fill'])"
+                      [columnTracks]="['auto', 'auto', 'auto', 'auto', 'auto', 'auto', 'auto', 'auto', 'auto', '20px']"
+                      (columnOrderChange)="saveTableColumnOrder('offline-address-results', $event)"
                       [style.--offline-col-0]="offlineAddressResultsColumnWidth(0)" [style.--offline-col-1]="offlineAddressResultsColumnWidth(1)" [style.--offline-col-2]="offlineAddressResultsColumnWidth(2)" [style.--offline-col-3]="offlineAddressResultsColumnWidth(3)" [style.--offline-col-4]="offlineAddressResultsColumnWidth(4)" [style.--offline-col-5]="offlineAddressResultsColumnWidth(5)" [style.--offline-col-6]="offlineAddressResultsColumnWidth(6)" [style.--offline-col-7]="offlineAddressResultsColumnWidth(7)" [style.--offline-col-8]="offlineAddressResultsColumnWidth(8)">
                       <colgroup><col style="width:auto"><col style="width:auto"><col style="width:auto"><col style="width:auto"><col style="width:auto"><col style="width:auto"><col style="width:auto"><col style="width:auto"><col style="width:auto"><col style="width:20px"></colgroup>
                       <thead><tr><th scope="col">Address<span class="offline-column-resizer" role="separator" aria-orientation="vertical" aria-label="Resize Address column" (pointerdown)="startOfflineColumnResize($event, 0)"></span></th><th scope="col">Type<span class="offline-column-resizer" role="separator" aria-orientation="vertical" aria-label="Resize Type column" (pointerdown)="startOfflineColumnResize($event, 1)"></span></th><th scope="col">Category<span class="offline-column-resizer" role="separator" aria-orientation="vertical" aria-label="Resize Category column" (pointerdown)="startOfflineColumnResize($event, 2)"></span></th><th scope="col">Subcategory<span class="offline-column-resizer" role="separator" aria-orientation="vertical" aria-label="Resize Subcategory column" (pointerdown)="startOfflineColumnResize($event, 3)"></span></th><th scope="col">Match<span class="offline-column-resizer" role="separator" aria-orientation="vertical" aria-label="Resize Match column" (pointerdown)="startOfflineColumnResize($event, 4)"></span></th><th scope="col">Distance<span class="offline-column-resizer" role="separator" aria-orientation="vertical" aria-label="Resize Distance column" (pointerdown)="startOfflineColumnResize($event, 5)"></span></th><th scope="col">Direction<span class="offline-column-resizer" role="separator" aria-orientation="vertical" aria-label="Resize Direction column" (pointerdown)="startOfflineColumnResize($event, 6)"></span></th><th scope="col">Arrow<span class="offline-column-resizer" role="separator" aria-orientation="vertical" aria-label="Resize Arrow column" (pointerdown)="startOfflineColumnResize($event, 7)"></span></th><th scope="col">Coordinates<span class="offline-column-resizer" role="separator" aria-orientation="vertical" aria-label="Resize Coordinates column" (pointerdown)="startOfflineColumnResize($event, 8)"></span></th><th class="offline-address-result-fill" aria-hidden="true"></th></tr></thead>
@@ -1008,7 +1012,11 @@
         </button>
         @if (mapSourceMenuOpen()) {
           <div class="map-source-picker-menu" role="dialog" aria-label="Select map source">
-            <table class="map-source-picker-table">
+            <table class="map-source-picker-table"
+              [appTableColumnReorder]="['type', 'suffix', 'online']"
+              [columnOrder]="tableColumnOrder('map-source-picker', ['type', 'suffix', 'online'])"
+              [columnTracks]="['auto', 'auto', 'auto']"
+              (columnOrderChange)="saveTableColumnOrder('map-source-picker', $event)">
               <thead><tr><th>Type</th><th>Suffix</th><th>Online</th></tr></thead>
               <tbody>
                 <tr role="option" tabindex="0" [attr.aria-selected]="mapSource() === 'online'" (click)="selectMapSource('online')" (keydown.enter)="selectMapSource('online')" (keydown.space)="$event.preventDefault(); selectMapSource('online')"><td>Online map</td><td>—</td><td>Online</td></tr>
@@ -1711,7 +1719,11 @@
           <div class="offline-map-list-view" [style.display]="activeSettingsTab() === 'offlineMaps' ? '' : 'none'">
             <div class="mbtiles-map-list">
               @if (filteredOffline().length + filteredHillshadeDatabases().length + filteredResourcePackageEntries().length > 0) {
-                <table class="mbtiles-map-table offline-files-resizable-table offline-column-resizable">
+                <table class="mbtiles-map-table offline-files-resizable-table offline-column-resizable"
+                  [appTableColumnReorder]="['actions-left', 'in-use', 'active', 'type', 'file', 'path', 'size', 'modified', 'updates', 'bounds', 'zoom', 'actions-right']"
+                  [columnOrder]="tableColumnOrder('offline-files', ['actions-left', 'in-use', 'active', 'type', 'file', 'path', 'size', 'modified', 'updates', 'bounds', 'zoom', 'actions-right'])"
+                  [columnTracks]="['80px', 'auto', 'auto', 'auto', 'auto', 'auto', 'auto', 'auto', 'auto', 'auto', 'auto', '80px']"
+                  (columnOrderChange)="saveTableColumnOrder('offline-files', $event)">
                   <colgroup>
                     <col style="width:80px" [class.action-column-collapsed]="offlineActionsColumnPosition() !== 'left'"><col style="width:auto"><col style="width:auto"><col style="width:auto"><col style="width:auto"><col style="width:auto"><col style="width:auto"><col style="width:auto"><col style="width:auto"><col style="width:auto"><col style="width:auto"><col style="width:80px" [class.action-column-collapsed]="offlineActionsColumnPosition() !== 'right'">
                   </colgroup>
