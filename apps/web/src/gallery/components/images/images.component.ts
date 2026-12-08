@@ -131,13 +131,14 @@ export class ImagesComponent {
   protected readonly formatScanDateTime = (value: number | Date | string | null | undefined): string =>
     formatOsDateTime(value);
 
-  readonly selectedFolderRowPath = signal<string | null>(null);
+  readonly selectedBrowseRowPath = signal<string | null>(null);
+  private folderRowSelectionActive = false;
 
   protected readonly selectFolderRow = (path: string): void => {
     if (!path?.trim()) return;
-    // File and folder rows share one selection target.
+    this.folderRowSelectionActive = true;
+    this.selectedBrowseRowPath.set(path);
     this.selectedImagePathChanged.emit(null);
-    this.selectedFolderRowPath.set(path);
     (this.elementRef.nativeElement as HTMLElement).focus({ preventScroll: true });
   };
 
@@ -738,7 +739,8 @@ export class ImagesComponent {
   };
 
   protected readonly selectThumbnail = (image: FileInfo): void => {
-    this.selectedFolderRowPath.set(null);
+    this.folderRowSelectionActive = false;
+    this.selectedBrowseRowPath.set(image.path);
     // Forward the selected path immediately; the parent Image tab can be
     // clicked before the signal-driven synchronization effect runs.
     this.selectedImagePathChanged.emit(image.path);
@@ -752,7 +754,8 @@ export class ImagesComponent {
   };
 
   protected readonly onDetailRowSelected = (image: FileInfo): void => {
-    this.selectedFolderRowPath.set(null);
+    this.folderRowSelectionActive = false;
+    this.selectedBrowseRowPath.set(image.path);
     // Keep the Image tab's explicit-open target in sync with row selection.
     // Last-used folder tracking is deliberately limited to explicit detail-row
     // selection, not folder navigation or thumbnail selection.
@@ -1757,6 +1760,18 @@ export class ImagesComponent {
 
 
   constructor() {
+    // One local path controls both file and folder row selection in Browse.
+    // Folder selection remains visible although its external image target is null.
+    effect(() => {
+      const path = this.selectedImagePath();
+      if (path) {
+        this.folderRowSelectionActive = false;
+        this.selectedBrowseRowPath.set(path);
+      } else if (!this.folderRowSelectionActive) {
+        this.selectedBrowseRowPath.set(null);
+      }
+    });
+
     try {
       if (typeof localStorage !== 'undefined') {
         const savedWidths = localStorage.getItem('lumascope.thumbnail-list.detail-column-widths');
