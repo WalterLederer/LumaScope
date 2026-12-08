@@ -988,7 +988,7 @@ export class ImagesComponent {
 
     const headerRows = Array.from(table.querySelectorAll<HTMLTableRowElement>('thead > tr'));
     const rows = Array.from(table.querySelectorAll<HTMLTableRowElement>('tbody.images > tr:not(.detail-virtual-spacer)')).slice(0, 300);
-    let maximum = 40;
+    let maximum = column === -1 ? 44 : 40;
     // Resolve the logical column by its stable key. The user may move any
     // column, so DOM child indexes are no longer column identities.
     const columnKey = column === -2 ? 'number' : column === -1 ? 'actions' : column === 0 ? 'thumbnail' : this.detailColumnKeys[column + 2];
