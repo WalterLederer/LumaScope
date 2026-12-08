@@ -1047,7 +1047,7 @@ export class ImagesComponent {
     const startWidth = columnIndex === 0
       ? Math.max(28, initialThumbWidth + 4 + (configuredWidth ?? 0))
       : configuredWidth ?? defaultWidths[columnIndex] ?? cell.getBoundingClientRect().width;
-    const minimumWidth = columnIndex === -2 ? 32 : columnIndex === -1 ? 44 : columnIndex === 0 ? 28 : columnIndex >= 10 ? 80 : 40;
+    const minimumWidth = columnIndex === -2 ? 32 : columnIndex === -1 ? 44 : columnIndex === 0 ? 28 : columnIndex === 8 ? 0 : columnIndex >= 10 ? 80 : 40;
 
     startTableColumnResize(event, startWidth, minimumWidth, Number.POSITIVE_INFINITY,
       width => {
