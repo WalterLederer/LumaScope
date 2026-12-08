@@ -36,6 +36,8 @@
               </section>
     }
     <table class="detail-native-table" [appTableColumnReorder]="detailColumnKeys" [columnOrder]="detailColumnOrder()" [columnTracks]="detailColumnTracks" (columnOrderChange)="saveDetailColumnOrder($event)" [class.without-thumbnails]="viewMode() === 'details-no-thumbnails'" aria-label="Image details"
+      [style.--detail-number-width.px]="detailColumnWidths()[-2]"
+      [style.--detail-actions-width.px]="detailColumnWidths()[-1]"
       [style.--detail-col-0-delta.px]="detailColumnWidths()[0]"
       [style.--detail-thumb-width.px]="detailThumbnailWidth()"
       [style.--detail-thumb-height.px]="detailThumbnailHeight()"
@@ -55,7 +57,10 @@
 
       <thead>
         <tr class="detail-header detail-header-labels" [class.cache-build-active]="cacheRunActive()">
-<th class="detail-row-number-heading" scope="col" aria-label="Row number">#</th>
+<th class="detail-row-number-heading" scope="col" aria-label="Row number">
+            <span>#</span>
+            <button type="button" class="column-resizer" role="separator" aria-orientation="vertical" aria-label="Resize row number column" (pointerdown)="startColumnResize($event, -2)" (dblclick)="autofitDetailColumn($event, -2)"></button>
+          </th>
           <th class="detail-actions-heading folder-actions-heading" scope="col" aria-label="Folder actions">
             <button type="button" class="file-row-menu-trigger detail-row-menu-trigger folder-actions-menu-trigger"
                     [cdkMenuTriggerFor]="folderActionsMenu"
@@ -74,6 +79,7 @@
                 <button type="button" class="gallery-menu-item" cdkMenuItem (click)="openDetailPreferences()"><span aria-hidden="true">⚙</span> Preferences</button>
               </div>
             </ng-template>
+            <button type="button" class="column-resizer" role="separator" aria-orientation="vertical" aria-label="Resize actions column" (pointerdown)="startColumnResize($event, -1)" (dblclick)="autofitDetailColumn($event, -1)"></button>
           </th>
           <th class="thumb-column-heading" scope="col">
             <span>Thumb</span>
