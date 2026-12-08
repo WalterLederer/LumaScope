@@ -3412,7 +3412,7 @@ html body .map-window .custom-poi-row > .custom-poi-feature-code > strong {
 .map-window .custom-poi-native-table .custom-poi-index,
 .map-window .custom-poi-native-table .custom-poi-header-actions,
 .map-window .custom-poi-native-table .custom-poi-row-actions { text-align: center; }
-.map-window .custom-poi-native-table .custom-poi-row-actions { padding: 2px; }
+.map-window .custom-poi-native-table td.custom-poi-row-actions { display: table-cell !important; padding: 2px; }
 .map-window .custom-poi-native-table .custom-poi-name,
 .map-window .custom-poi-native-table .custom-poi-feature-code,
 .map-window .custom-poi-native-table .custom-poi-coordinates { text-align: left; }
@@ -3492,8 +3492,10 @@ html body .map-window .custom-poi-row > .custom-poi-feature-code > strong {
   font-variant-numeric: tabular-nums;
   color: var(--color-content-default-medium, #aaa);
 }
+.map-window .routing-points-native-table td,
+.map-window .custom-poi-native-table td { display: table-cell !important; }
 .map-window .routing-points-native-table .routing-point-active-cell input { width: 14px; height: 14px; margin: 0; }
-.map-window .routing-points-native-table .routing-point-actions { padding: 2px; }
+.map-window .routing-points-native-table td.routing-point-actions { display: table-cell !important; padding: 2px; }
 .map-window .routing-points-native-table .grid-column-resizer {
   position: absolute;
   top: 0;
