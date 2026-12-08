@@ -31,8 +31,9 @@ export function measureTableColumnContentWidth(table: HTMLTableElement, columnIn
           context.measureText(option.textContent?.trim() ?? '').width > context.measureText(widest).width
             ? (option.textContent?.trim() ?? '')
             : widest, '');
-      } else {
-        controlText = control.value || control.placeholder || '';
+      } else if (control.tagName === 'INPUT' || control.tagName === 'TEXTAREA') {
+        const textControl = control as HTMLInputElement | HTMLTextAreaElement;
+        controlText = textControl.value || textControl.placeholder || '';
       }
       const horizontalChrome = controlStyle
         ? (Number.parseFloat(controlStyle.paddingLeft) || 0)
@@ -40,7 +41,7 @@ export function measureTableColumnContentWidth(table: HTMLTableElement, columnIn
           + (Number.parseFloat(controlStyle.borderLeftWidth) || 0)
           + (Number.parseFloat(controlStyle.borderRightWidth) || 0)
         : 16;
-      const arrowAllowance = control instanceof table.ownerDocument.defaultView!.HTMLSelectElement ? 24 : 0;
+      const arrowAllowance = control.tagName === 'SELECT' ? 24 : 0;
       contentWidth = Math.max(contentWidth, context.measureText(controlText).width + horizontalChrome + arrowAllowance);
     }
 
