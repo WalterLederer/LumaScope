@@ -38,6 +38,7 @@ import { TimelineIndicatorsComponent } from '../timeline-indicators/timeline-ind
 import { imageUrl, thumbUrl } from '../../../viewer/utils/image-url';
 import { formatDecimalNumber, formatNumber } from '../../../ui/utils/format-number';
 import { startTableColumnResize } from '../../../ui/utils/table-column-resize';
+import { TableColumnReorderDirective } from '../../../ui/directives/table-column-reorder.directive';
 import { GalleryViewMode, groupImagesByYearAndMonth, YearGroup } from './images.component.types';
 
 type DetailSortColumn = 'name' | 'date' | 'gpsDate' | 'size' | 'suffix' | 'gps' | 'location' | 'path';
@@ -89,7 +90,8 @@ const defaultDetailTablePreferences: DetailTablePreferences = {
     CdkMenuTrigger,
     TimelineIndicatorsComponent,
     TextComponent ,
-    ButtonTooltipDirective
+    ButtonTooltipDirective,
+    TableColumnReorderDirective
   ],
   templateUrl: './images.component.html',
   styleUrl: './images.component.scss',
@@ -767,13 +769,30 @@ export class ImagesComponent {
   };
 
   readonly detailColumnWidths = signal<Record<number, number>>({});
-  readonly detailActionsColumnPosition = computed<'left' | 'right'>(() =>
-    this.appConfig()?.system.galleryDetailActionsColumnPosition === 'right' ? 'right' : 'left'
-  );
-  protected readonly toggleDetailActionsColumnPosition = (): void => {
-    const nextPosition = this.detailActionsColumnPosition() === 'left' ? 'right' : 'left';
-    this.configuration.updateSystemConfig({ galleryDetailActionsColumnPosition: nextPosition });
+  readonly detailColumnKeys = [
+    'actions', 'thumbnail', 'name', 'date', 'gpsDate', 'dimensions', 'size',
+    'suffix', 'gps', 'location', 'path', 'dynamicRange', 'thumbnailStatus', 'fullSize'
+  ];
+  readonly detailColumnTracks = [
+    'var(--detail-actions-width, 66px)',
+    'max(28px, calc(var(--detail-thumb-width, 36px) + 4px + var(--detail-col-0-delta, 0px)))',
+    'var(--detail-col-1-width, 210px)', 'var(--detail-col-2-width, 150px)',
+    'var(--detail-col-3-width, 150px)', 'var(--detail-col-4-width, 130px)',
+    'var(--detail-col-5-width, 100px)', 'var(--detail-col-6-width, 75px)',
+    'var(--detail-col-7-width, 150px)', 'var(--detail-col-8-width, 240px)',
+    'var(--detail-col-9-width, 220px)', 'var(--detail-col-10-width, 150px)',
+    'var(--detail-col-11-width, 65px)', 'var(--detail-col-12-width, 150px)'
+  ];
+  readonly detailColumnOrder = computed<string[]>(() => {
+    const saved = this.appConfig()?.system.tableColumnOrders?.['gallery-details'] ?? [];
+    const valid = saved.filter(key => this.detailColumnKeys.includes(key));
+    return [...valid, ...this.detailColumnKeys.filter(key => !valid.includes(key))];
+  });
+  protected readonly saveDetailColumnOrder = (order: string[]): void => {
+    const tableColumnOrders = this.appConfig()?.system.tableColumnOrders ?? {};
+    this.configuration.updateSystemConfig({ tableColumnOrders: { ...tableColumnOrders, 'gallery-details': order } });
   };
+  readonly detailActionsColumnPosition = computed<'left' | 'right'>(() => 'left');
 
   protected readonly relativeDetailPath = (image: FileInfo): string => {
     const root = (this.folderPath() ?? '').replace(/[\\/]+$/, '');
@@ -970,7 +989,7 @@ export class ImagesComponent {
     let maximum = 40;
     // Both header rows participate. The action column moves with the user's
     // preference; the thumbnail cell exists only in regular Details mode.
-    const domColumn = column + (this.viewMode() === 'details-no-thumbnails' ? 0 : 1) - (this.detailActionsColumnPosition() === 'right' ? 1 : 0);
+    const domColumn = column + (this.viewMode() === 'details-no-thumbnails' ? 0 : 1);
     const cells = [
       ...headerRows.map(row => row.children.item(domColumn) as HTMLElement | null),
       ...rows.map(row => row.children.item(domColumn) as HTMLElement | null)
