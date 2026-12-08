@@ -1115,8 +1115,6 @@ ui-tree-node .expand-indicator.expanded::before {
 /* Central table-header typography, surfaces and sorting indicators. Keep every
    native table consistent, including sticky headers inside independently scrolling lists. */
 :root {
-  --lumascope-table-header-font-size: 14px;
-  --lumascope-table-header-font-weight: 700;
   --lumascope-table-sort-font-size: 10px;
 }
 .detail-native-table thead th,
@@ -1125,8 +1123,6 @@ ui-tree-node .expand-indicator.expanded::before {
   background-color: var(--color-surface-default-low, #202124) !important;
   background-image: none !important;
   color: var(--color-content-default-medium, #aaa) !important;
-  font-size: var(--lumascope-table-header-font-size) !important;
-  font-weight: var(--lumascope-table-header-font-weight) !important;
   opacity: 1 !important;
 }
 .detail-native-table thead th,
