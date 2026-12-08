@@ -780,7 +780,7 @@ export class ImagesComponent {
     'var(--detail-col-3-width, 150px)', 'var(--detail-col-4-width, 130px)',
     'var(--detail-col-5-width, 100px)', 'var(--detail-col-6-width, 75px)',
     'var(--detail-col-7-width, 150px)', 'var(--detail-col-8-width, 240px)',
-    'var(--detail-col-9-width, 220px)', 'var(--detail-col-10-width, 150px)',
+    'var(--detail-col-9-width, 220px)', 'var(--detail-col-10-width, 65px)',
     'var(--detail-col-11-width, 65px)', 'var(--detail-col-12-width, 150px)'
   ];
   readonly detailColumnOrder = computed<string[]>(() => {
