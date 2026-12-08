@@ -47,12 +47,12 @@
   <td class="detail-suffix" [class.detail-missing-value]="detailMissing.suffix()" [class.unsupported-suffix]="!isSupportedThumbnail()" [title]="!isSupportedThumbnail() ? 'Unsupported file type' : imageSuffix()">
     {{ imageSuffix() }}
   </td>
-  <td class="detail-dynamic-range" [class.detail-missing-value]="detailMissing.dynamicRange()" [class.hdr]="dynamicRange() === 'HDR'">{{ dynamicRangeLabel() }}</td>
-  <td class="detail-thumb-status" [class.detail-missing-value]="detailMissing.thumbnail()" [class.cache-valid]="thumbCacheLabel() === '✓'" [title]="cacheLocationTitle()">{{ thumbCacheLabel() }}</td>
-  <td class="detail-full-size" [class.detail-missing-value]="detailMissing.fullSize()" [class.cache-valid]="fullSizeConversionLabel() === '✓'">{{ fullSizeConversionLabel() }}</td>
   <td class="detail-gps" [class.detail-missing-value]="detailMissing.gps()" [title]="gpsCoordinates()">{{ gpsCoordinates() }}</td>
   <td class="detail-location" [class.detail-missing-value]="detailMissing.location()" [title]="locationDisplayName() ?? ''">{{ locationDisplayName() ?? '—' }}</td>
   <td class="detail-path" [class.detail-missing-value]="detailMissing.path()" [title]="detailPath()">{{ detailPath() || '.' }}</td>
+  <td class="detail-dynamic-range" [class.detail-missing-value]="detailMissing.dynamicRange()" [class.hdr]="dynamicRange() === 'HDR'">{{ dynamicRangeLabel() }}</td>
+  <td class="detail-thumb-status" [class.detail-missing-value]="detailMissing.thumbnail()" [class.cache-valid]="thumbCacheLabel() === '✓'" [title]="cacheLocationTitle()">{{ thumbCacheLabel() }}</td>
+  <td class="detail-full-size" [class.detail-missing-value]="detailMissing.fullSize()" [class.cache-valid]="fullSizeConversionLabel() === '✓'">{{ fullSizeConversionLabel() }}</td>
   @if (actionsColumnPosition() === 'right') {
   <td class="detail-actions" [class.detail-actions-right]="actionsColumnPosition() === 'right'" [attr.data-row-number]="rowNumber()">
     @if (selected()) {
