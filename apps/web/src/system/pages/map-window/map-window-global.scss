@@ -1121,7 +1121,7 @@ app-map-window {
 
 
 /* Resizable columns in the offline files table. */
-.offline-files-resizable-table{width:max-content;min-width:100%;table-layout:auto}
+.offline-files-resizable-table{width:max-content;min-width:0;max-width:none;table-layout:auto}
 .offline-files-resizable-table th{position:relative;overflow:visible}
 .offline-column-resizable{table-layout:auto}
 .offline-column-resizable th{position:relative;overflow:visible}
