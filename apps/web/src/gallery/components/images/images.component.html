@@ -82,15 +82,15 @@
             <button type="button" class="column-resizer" role="separator" aria-orientation="vertical" aria-label="Resize thumbnail column" (pointerdown)="startColumnResize($event, 0)" (dblclick)="autofitDetailColumn($event, 0)"></button>
           </th>
           <th class="detail-column-heading" scope="col" [attr.aria-sort]="detailSortAriaSort('name')">
-            <button type="button" (click)="sortDetailBy('name')"><span class="sort-label">Name</span>@if (detailSortAriaSort('name') !== 'none') {<span class="sort-indicator" aria-hidden="true">{{ detailSortIndicator('name') }}</span>}</button>
+            <button type="button" (click)="sortDetailBy('name')"><span class="sort-label">Name</span><span class="sort-indicator" aria-hidden="true">{{ detailSortIndicator('name') }}</span></button>
             <button type="button" class="column-resizer" role="separator" aria-orientation="vertical" aria-label="Resize name column" (pointerdown)="startColumnResize($event, 1)" (dblclick)="autofitDetailColumn($event, 1)"></button>
           </th>
           <th class="detail-column-heading" scope="col" [attr.aria-sort]="detailSortAriaSort('date')">
-            <button type="button" (click)="sortDetailBy('date')"><span class="sort-label">Date</span>@if (detailSortAriaSort('date') !== 'none') {<span class="sort-indicator" aria-hidden="true">{{ detailSortIndicator('date') }}</span>}</button>
+            <button type="button" (click)="sortDetailBy('date')"><span class="sort-label">Date</span><span class="sort-indicator" aria-hidden="true">{{ detailSortIndicator('date') }}</span></button>
             <button type="button" class="column-resizer" role="separator" aria-orientation="vertical" aria-label="Resize date column" (pointerdown)="startColumnResize($event, 2)" (dblclick)="autofitDetailColumn($event, 2)"></button>
           </th>
           <th class="detail-column-heading" scope="col" [attr.aria-sort]="detailSortAriaSort('gpsDate')">
-            <button type="button" (click)="sortDetailBy('gpsDate')"><span class="sort-label">GPS Date</span>@if (detailSortAriaSort('gpsDate') !== 'none') {<span class="sort-indicator" aria-hidden="true">{{ detailSortIndicator('gpsDate') }}</span>}</button>
+            <button type="button" (click)="sortDetailBy('gpsDate')"><span class="sort-label">GPS Date</span><span class="sort-indicator" aria-hidden="true">{{ detailSortIndicator('gpsDate') }}</span></button>
             <button type="button" class="column-resizer" role="separator" aria-orientation="vertical" aria-label="Resize GPS date column" (pointerdown)="startColumnResize($event, 3)" (dblclick)="autofitDetailColumn($event, 3)"></button>
           </th>
           <th class="detail-column-heading" scope="col">
@@ -98,11 +98,11 @@
             <button type="button" class="column-resizer" role="separator" aria-orientation="vertical" aria-label="Resize dimensions column" (pointerdown)="startColumnResize($event, 4)" (dblclick)="autofitDetailColumn($event, 4)"></button>
           </th>
           <th class="detail-column-heading" scope="col" [attr.aria-sort]="detailSortAriaSort('size')">
-            <button type="button" (click)="sortDetailBy('size')"><span class="sort-label">File size</span>@if (detailSortAriaSort('size') !== 'none') {<span class="sort-indicator" aria-hidden="true">{{ detailSortIndicator('size') }}</span>}</button>
+            <button type="button" (click)="sortDetailBy('size')"><span class="sort-label">File size</span><span class="sort-indicator" aria-hidden="true">{{ detailSortIndicator('size') }}</span></button>
             <button type="button" class="column-resizer" role="separator" aria-orientation="vertical" aria-label="Resize file size column" (pointerdown)="startColumnResize($event, 5)" (dblclick)="autofitDetailColumn($event, 5)"></button>
           </th>
           <th class="detail-column-heading" scope="col" [attr.title]="distinctSuffixTooltip()" [attr.aria-sort]="detailSortAriaSort('suffix')">
-            <button type="button" (click)="sortDetailBy('suffix')"><span class="sort-label">Suffix</span>@if (detailSortAriaSort('suffix') !== 'none') {<span class="sort-indicator" aria-hidden="true">{{ detailSortIndicator('suffix') }}</span>}</button>
+            <button type="button" (click)="sortDetailBy('suffix')"><span class="sort-label">Suffix</span><span class="sort-indicator" aria-hidden="true">{{ detailSortIndicator('suffix') }}</span></button>
             <button type="button" class="column-resizer" role="separator" aria-orientation="vertical" aria-label="Resize suffix column" (pointerdown)="startColumnResize($event, 6)" (dblclick)="autofitDetailColumn($event, 6)"></button>
           </th>
           <th class="detail-column-heading" scope="col">
@@ -118,15 +118,15 @@
             <button type="button" class="column-resizer" role="separator" aria-orientation="vertical" aria-label="Resize full-size column" (pointerdown)="startColumnResize($event, 9)" (dblclick)="autofitDetailColumn($event, 9)"></button>
           </th>
           <th class="count-heading" scope="col" [attr.aria-sort]="detailSortAriaSort('gps')">
-            <button type="button" (click)="sortDetailBy('gps')"><span class="sort-label">GPS coordinates</span>@if (detailSortAriaSort('gps') !== 'none') {<span class="sort-indicator" aria-hidden="true">{{ detailSortIndicator('gps') }}</span>}</button>
+            <button type="button" (click)="sortDetailBy('gps')"><span class="sort-label">GPS coordinates</span><span class="sort-indicator" aria-hidden="true">{{ detailSortIndicator('gps') }}</span></button>
             <button type="button" class="column-resizer" role="separator" aria-orientation="vertical" aria-label="Resize GPS column" (pointerdown)="startColumnResize($event, 10)" (dblclick)="autofitDetailColumn($event, 10)"></button>
           </th>
           <th class="count-heading" scope="col" [attr.aria-sort]="detailSortAriaSort('location')">
-            <button type="button" (click)="sortDetailBy('location')"><span class="sort-label">Location</span>@if (detailSortAriaSort('location') !== 'none') {<span class="sort-indicator" aria-hidden="true">{{ detailSortIndicator('location') }}</span>}</button>
+            <button type="button" (click)="sortDetailBy('location')"><span class="sort-label">Location</span><span class="sort-indicator" aria-hidden="true">{{ detailSortIndicator('location') }}</span></button>
             <button type="button" class="column-resizer" role="separator" aria-orientation="vertical" aria-label="Resize location column" (pointerdown)="startColumnResize($event, 11)" (dblclick)="autofitDetailColumn($event, 11)"></button>
           </th>
           <th class="detail-column-heading detail-path-heading" scope="col">
-            <button type="button" (click)="sortDetailBy('path')"><span class="sort-label">Path</span>@if (detailSortAriaSort('path') !== 'none') {<span class="sort-indicator" aria-hidden="true">{{ detailSortIndicator('path') }}</span>}</button>
+            <button type="button" (click)="sortDetailBy('path')"><span class="sort-label">Path</span><span class="sort-indicator" aria-hidden="true">{{ detailSortIndicator('path') }}</span></button>
             <button type="button" class="column-resizer" role="separator" aria-orientation="vertical" aria-label="Resize path column" (pointerdown)="startColumnResize($event, 12)" (dblclick)="autofitDetailColumn($event, 12)"></button>
           </th>
           @if (detailActionsColumnPosition() === 'right') {
