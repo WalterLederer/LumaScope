@@ -583,9 +583,6 @@
   border-bottom: 1px solid var(--lumascope-table-line-color, var(--color-border-default, rgb(128 128 128 / 65%))) !important;
 }
 .detail-native-table thead .detail-header-statistics th {
-  display: flex;
-  align-items: center;
-  justify-content: center;
   height: auto;
   min-height: 30px;
   padding: 5px 8px;
