@@ -518,7 +518,7 @@
 /* Number and Actions are independent cells; each owns its own fixed track. */
 :host(.view-details-mode) > .detail-row-number {
   display: flex !important;
-  width: 42px !important;
+  width: var(--detail-number-width, 42px) !important;
   min-width: 0 !important;
   justify-content: center !important;
   text-align: center;
