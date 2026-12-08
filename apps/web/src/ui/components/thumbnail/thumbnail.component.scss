@@ -350,14 +350,13 @@
   object-fit: contain;
   margin: 0 auto;
 }
-:host(.view-details-mode) > .detail-actions { position: relative; width: var(--detail-actions-width,66px); min-width: 66px; padding: 2px; overflow: visible; text-align: center; }
+:host(.view-details-mode) > .detail-actions { position: relative; padding: 2px; overflow: visible; text-align: center; }
 
 /* The action cell is last in the DOM when moved right; shared grid
    auto-placement maps it directly to the final action track. */
 /* The hamburger cell is the first column, so it does not need sticky positioning. */
 :host(.view-details-mode) > .detail-actions {
   position: relative;
-  min-width: 66px;
   isolation: isolate;
   background-color: var(--detail-odd-row-color, #fff) !important;
 }
@@ -474,23 +473,9 @@
 }
 
 
-/* File rows use the same explicit grid tracks as native folder rows.
-   Keeping both row types on this layout prevents independent table auto-sizing. */
 :host(.view-details-mode) {
-  display: grid !important;
-  grid-template-columns: var(--detail-grid-columns);
-  align-items: stretch !important;
-  width: max-content !important;
-  min-width: 100% !important;
-  min-height: 0 !important;
+  /* Keep the virtual row's physical height in sync with the virtual-scroll item size. */
   height: var(--detail-row-height, 44px) !important;
-}
-:host(.view-details-mode) > td {
-  display: flex !important;
-  width: auto !important;
-  min-width: 0 !important;
-  align-items: center !important;
-  vertical-align: middle !important;
 }
 
 /* Filter highlighting must win over alternate-row and selected-row paints.
