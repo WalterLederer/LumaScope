@@ -387,12 +387,12 @@
             <col [style.width.px]="gpxDatabaseColumnWidths()['active']">
             <col [style.width.px]="gpxDatabaseColumnWidths()['name']">
             <col [style.width.px]="gpxDatabaseColumnWidths()['points']">
-            <col style="width:82px">
+            <col [style.width.px]="gpxDatabaseColumnWidths()['rendered']">
             <col [style.width.px]="gpxDatabaseColumnWidths()['modified']">
             <col [style.width.px]="gpxDatabaseColumnWidths()['time']">
             <col [style.width.px]="gpxDatabaseColumnWidths()['size']">
             <col [style.width.px]="gpxDatabaseColumnWidths()['path']">
-            <col style="width:250px">
+            <col [style.width.px]="gpxDatabaseColumnWidths()['preview']">
             <col style="width:74px" [hidden]="gpxActionsColumnPosition() !== 'right'">
           </colgroup>
           <thead>
@@ -400,12 +400,12 @@
               <th scope="col"><span class="gpx-db-sort-label" (click)="sortGpxDatabase('active')">Active <span class="table-sort-indicator">{{ gpxDatabaseSortIndicator('active') }}</span></span><span class="gpx-column-resizer" (pointerdown)="startGpxColumnResize($event, 'active')" (click)="$event.stopPropagation(); $event.preventDefault()"></span></th>
               <th scope="col"><span class="gpx-db-sort-label" (click)="sortGpxDatabase('name')">File <span class="table-sort-indicator">{{ gpxDatabaseSortIndicator('name') }}</span></span><span class="gpx-column-resizer" (pointerdown)="startGpxColumnResize($event, 'name')" (click)="$event.stopPropagation(); $event.preventDefault()"></span></th>
               <th scope="col"><span class="gpx-db-sort-label" (click)="sortGpxDatabase('points')">Points <span class="table-sort-indicator">{{ gpxDatabaseSortIndicator('points') }}</span></span><span class="gpx-column-resizer" (pointerdown)="startGpxColumnResize($event, 'points')" (click)="$event.stopPropagation(); $event.preventDefault()"></span></th>
-              <th scope="col" title="Percentage of the track geometry inside the current map viewport">Rendered</th>
+              <th scope="col" title="Percentage of the track geometry inside the current map viewport"><span class="gpx-db-sort-label" (click)="sortGpxDatabase('rendered')">Rendered <span class="table-sort-indicator">{{ gpxDatabaseSortIndicator('rendered') }}</span></span><span class="gpx-column-resizer" (pointerdown)="startGpxColumnResize($event, 'rendered')" (click)="$event.stopPropagation(); $event.preventDefault()"></span></th>
               <th scope="col"><span class="gpx-db-sort-label" (click)="sortGpxDatabase('modified')">Date <span class="table-sort-indicator">{{ gpxDatabaseSortIndicator('modified') }}</span></span><span class="gpx-column-resizer" (pointerdown)="startGpxColumnResize($event, 'modified')" (click)="$event.stopPropagation(); $event.preventDefault()"></span></th>
               <th scope="col"><span class="gpx-db-sort-label" (click)="sortGpxDatabase('time')">Track time <span class="table-sort-indicator">{{ gpxDatabaseSortIndicator('time') }}</span></span><span class="gpx-column-resizer" (pointerdown)="startGpxColumnResize($event, 'time')" (click)="$event.stopPropagation(); $event.preventDefault()"></span></th>
               <th scope="col"><span class="gpx-db-sort-label" (click)="sortGpxDatabase('size')">Size <span class="table-sort-indicator">{{ gpxDatabaseSortIndicator('size') }}</span></span><span class="gpx-column-resizer" (pointerdown)="startGpxColumnResize($event, 'size')" (click)="$event.stopPropagation(); $event.preventDefault()"></span></th>
               <th scope="col"><span class="gpx-db-sort-label" (click)="sortGpxDatabase('path')">Path <span class="table-sort-indicator">{{ gpxDatabaseSortIndicator('path') }}</span></span><span class="gpx-column-resizer" (pointerdown)="startGpxColumnResize($event, 'path')" (click)="$event.stopPropagation(); $event.preventDefault()"></span></th>
-              <th scope="col">Track preview</th>
+              <th scope="col">Track preview<span class="gpx-column-resizer" (pointerdown)="startGpxColumnResize($event, 'preview')" (click)="$event.stopPropagation(); $event.preventDefault()"></span></th>
               <th scope="col" class="gpx-row-actions gpx-header-actions-cell" [hidden]="gpxActionsColumnPosition() !== 'right'"><span class="table-header-row-count lumascope-table-row-number" [attr.aria-label]="gpxDatabaseVisibleTracks().length + ' visible GPX tracks'">{{ gpxDatabaseVisibleTracks().length }}</span><button type="button" class="gpx-track-menu-icon lumascope-table-icon-button" (click)="toggleGpxHeaderActionMenu($event); $event.stopPropagation()" [attr.aria-expanded]="gpxHeaderActionMenuOpen()" aria-label="Track list options" title="Track list options">☰</button></th>
             </tr>
           </thead>
