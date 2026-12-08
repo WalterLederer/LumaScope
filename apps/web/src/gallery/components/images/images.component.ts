@@ -1013,7 +1013,7 @@ export class ImagesComponent {
 
       const style = table.ownerDocument.defaultView?.getComputedStyle(cell);
       context.font = style?.font ?? '12px sans-serif';
-      const text = (cell.textContent ?? '').replace(/\\s+/g, ' ').trim();
+      const text = (cell.textContent ?? '').replace(/\s+/g, ' ').trim();
       if (text) {
         const cellChrome = style
           ? (Number.parseFloat(style.paddingLeft) || 0)
