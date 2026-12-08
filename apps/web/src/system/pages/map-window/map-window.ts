@@ -1740,7 +1740,7 @@ export class MapWindow implements OnInit, OnDestroy {
     return [...this.customMapPois()].sort((a, b) => {
       let result = 0;
       if (sort.key === 'name') result = a.name.localeCompare(b.name, undefined, { sensitivity: 'base' });
-      else if (sort.key === 'feature') result = (a.categoryName || a.featureName).localeCompare(b.categoryName || b.featureName, undefined, { sensitivity: 'base' });
+      else if (sort.key === 'feature') result = String(a.categoryName || a.featureName || '').localeCompare(String(b.categoryName || b.featureName || ''), undefined, { sensitivity: 'base' });
       else result = a.latitude - b.latitude || a.longitude - b.longitude;
       return sort.direction === 'asc' ? result : -result;
     });
