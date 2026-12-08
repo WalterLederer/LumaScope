@@ -515,28 +515,21 @@
 :host(.view-details-mode) > .detail-actions[hidden] {
   display: none !important;
 }
-/* File-row numbering belongs to ThumbnailComponent: its TDs are inside this
-   component's view-encapsulation boundary. Folder rows intentionally have no row number. */
-:host(.view-details-mode) > .detail-actions::before {
-  content: attr(data-row-number);
-  position: absolute;
-  /* Center the row-number badge in the free area to the left of the hamburger. */
-  left: 18px;
-  top: 50%;
-  transform: translate(-50%, -50%);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  margin: 0;
-  color: var(--color-content-default-medium, #555);
-  font-size: 10px;
-  line-height: 11px;
-  font-weight: 400;
+/* Number and Actions are independent cells; each owns its own fixed track. */
+:host(.view-details-mode) > .detail-row-number {
+  display: flex !important;
+  width: 42px !important;
+  min-width: 0 !important;
+  justify-content: center !important;
   text-align: center;
-  min-width: 20px;
+  color: var(--color-content-default-medium);
+  font-size: 10px;
+  font-variant-numeric: tabular-nums;
 }
-
-/* Keep the hamburger to the right of the row number in the wider actions column. */
+:host(.view-details-mode) > .detail-actions {
+  width: var(--detail-actions-width, 66px) !important;
+  min-width: 0 !important;
+}
 :host(.view-details-mode) > .detail-actions:not([hidden]) > .detail-row-menu-trigger {
   position: absolute !important;
   top: 50% !important;
