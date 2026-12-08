@@ -371,14 +371,12 @@ html body app-map-window .map-window .lumascope-table-column-header {
 }
 
 
-/* Data tables fill the available width by default. Auto table layout then
-   distributes the available space across columns; horizontal overflow is
-   reserved for content whose minimum intrinsic widths genuinely exceed it. */
+/* Let AutoFit determine the table's natural width from its columns.
+   Do not stretch tables to the containing window or clamp their width. */
 html body table {
-  width: 100%;
+  width: auto;
   min-width: 0;
-  max-width: 100%;
-  box-sizing: border-box;
+  max-width: none;
   table-layout: auto;
 }
 
