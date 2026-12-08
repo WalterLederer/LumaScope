@@ -669,55 +669,64 @@
       <span class="table-header-row-count lumascope-table-row-number" [attr.aria-label]="customMapPois().length + ' custom POIs'">{{ customMapPois().length }}</span>
       <button type="button" class="offline-map-add-button" (click)="toggleExcludedPois()">{{ showExcludedPois() ? 'Hide disabled POIs' : 'Show disabled POIs' }} ({{ excludedPois().length }})</button>
     </div>
-    <div class="custom-poi-list" role="table" aria-label="User-defined POIs" [style.--customPoiColumnWidths-1]="mapGridColumnWidth('customPoiColumnWidths', 1)" [style.--customPoiColumnWidths-2]="mapGridColumnWidth('customPoiColumnWidths', 2)" [style.--customPoiColumnWidths-3]="mapGridColumnWidth('customPoiColumnWidths', 3)" [style.--customPoiColumnWidths-4]="mapGridColumnWidth('customPoiColumnWidths', 4)">
-      <div class="custom-poi-column-header lumascope-table-column-header" role="row" [class.actions-left]="customPoiActionsColumnPosition() === 'left'">
-        <span class="lumascope-table-column-header-cell custom-poi-header-index">
-          <span class="table-header-row-count lumascope-table-row-number" [attr.aria-label]="customMapPois().length + ' POIs'">{{ customMapPois().length }}</span>
-          @if (customPoiActionsColumnPosition() === 'left') {
-            <button type="button" class="file-row-menu-trigger custom-poi-header-trigger lumascope-table-icon-button" (click)="toggleCustomPoiHeaderActionMenu($event)"
-                    [attr.aria-expanded]="customPoiHeaderActionMenuOpen()" aria-haspopup="menu"
-                    aria-label="POI table options" title="POI table options">☰</button>
-          }
-        </span>
-        <span class="lumascope-table-column-header-cell custom-poi-header-preview">Preview<span class="grid-column-resizer" (pointerdown)="startMapGridColumnResize($event, '.custom-poi-list', 'customPoiColumnWidths', 1, 32)" title="Resize Preview column"></span></span>
-        <span class="lumascope-table-column-header-cell custom-poi-data-heading"><button type="button" class="custom-poi-sort-label" (click)="sortCustomPois('name')"><span>Name</span><span class="table-sort-indicator" aria-hidden="true">{{ customPoiSortIndicator('name') }}</span></button><span class="grid-column-resizer" (pointerdown)="startMapGridColumnResize($event, '.custom-poi-list', 'customPoiColumnWidths', 2, 80)" title="Resize Name column"></span></span>
-        <span class="lumascope-table-column-header-cell custom-poi-data-heading"><button type="button" class="custom-poi-sort-label" (click)="sortCustomPois('feature')"><span>Feature / Category</span><span class="table-sort-indicator" aria-hidden="true">{{ customPoiSortIndicator('feature') }}</span></button><span class="grid-column-resizer" (pointerdown)="startMapGridColumnResize($event, '.custom-poi-list', 'customPoiColumnWidths', 3, 90)" title="Resize Feature / Category column"></span></span>
-        <span class="lumascope-table-column-header-cell custom-poi-data-heading"><button type="button" class="custom-poi-sort-label" (click)="sortCustomPois('coordinates')"><span>Coordinates</span><span class="table-sort-indicator" aria-hidden="true">{{ customPoiSortIndicator('coordinates') }}</span></button><span class="grid-column-resizer" (pointerdown)="startMapGridColumnResize($event, '.custom-poi-list', 'customPoiColumnWidths', 4, 90)" title="Resize Coordinates column"></span></span>
-        <span class="lumascope-table-column-header-cell custom-poi-header-actions">
-          @if (customPoiActionsColumnPosition() !== 'left') {
-            <button type="button" class="file-row-menu-trigger custom-poi-header-trigger lumascope-table-icon-button" (click)="toggleCustomPoiHeaderActionMenu($event)"
-                    [attr.aria-expanded]="customPoiHeaderActionMenuOpen()" aria-haspopup="menu"
-                    aria-label="POI table options" title="POI table options">☰</button>
-          }
-        </span>
-      </div>
-        @if (customMapPois().length > 0) {
+    <table class="custom-poi-native-table" aria-label="User-defined POIs"
+      [style.--customPoiColumnWidths-1]="mapGridColumnWidth('customPoiColumnWidths', 1)"
+      [style.--customPoiColumnWidths-2]="mapGridColumnWidth('customPoiColumnWidths', 2)"
+      [style.--customPoiColumnWidths-3]="mapGridColumnWidth('customPoiColumnWidths', 3)"
+      [style.--customPoiColumnWidths-4]="mapGridColumnWidth('customPoiColumnWidths', 4)">
+      <colgroup>
+        <col [style.width.px]="customPoiActionsColumnPosition() === 'left' ? 52 : 34">
+        <col [hidden]="customPoiActionsColumnPosition() === 'left'" style="width:34px">
+        <col [style.width]="'var(--customPoiColumnWidths-1, 42px)'">
+        <col [style.width]="'var(--customPoiColumnWidths-2, minmax(130px, 1.1fr))'">
+        <col [style.width]="'var(--customPoiColumnWidths-3, minmax(150px, 1fr))'">
+        <col [style.width]="'var(--customPoiColumnWidths-4, minmax(150px, 1fr))'">
+        <col [hidden]="customPoiActionsColumnPosition() === 'left'" style="width:34px">
+      </colgroup>
+      <thead>
+        <tr class="custom-poi-native-header">
+          <th scope="col" class="custom-poi-header-actions">
+            @if (customPoiActionsColumnPosition() === 'left') {
+              <span class="table-header-row-count lumascope-table-row-number" [attr.aria-label]="customMapPois().length + ' POIs'">{{ customMapPois().length }}</span>
+              <button type="button" class="file-row-menu-trigger custom-poi-header-trigger lumascope-table-icon-button" (click)="toggleCustomPoiHeaderActionMenu($event)" [attr.aria-expanded]="customPoiHeaderActionMenuOpen()" aria-haspopup="menu" aria-label="POI table options" title="POI table options">☰</button>
+            }
+          </th>
+          <th scope="col" class="custom-poi-index-heading" [hidden]="customPoiActionsColumnPosition() === 'left'">
+            <span class="table-header-row-count lumascope-table-row-number" [attr.aria-label]="customMapPois().length + ' POIs'">{{ customMapPois().length }}</span>
+          </th>
+          <th scope="col" class="custom-poi-header-preview">Preview<span class="grid-column-resizer" (pointerdown)="startMapGridColumnResize($event, '.custom-poi-native-table', 'customPoiColumnWidths', 1, 32)" title="Resize Preview column"></span></th>
+          <th scope="col" class="custom-poi-data-heading"><button type="button" class="custom-poi-sort-label" (click)="sortCustomPois('name')"><span>Name</span><span class="table-sort-indicator" aria-hidden="true">{{ customPoiSortIndicator('name') }}</span></button><span class="grid-column-resizer" (pointerdown)="startMapGridColumnResize($event, '.custom-poi-native-table', 'customPoiColumnWidths', 2, 80)" title="Resize Name column"></span></th>
+          <th scope="col" class="custom-poi-data-heading"><button type="button" class="custom-poi-sort-label" (click)="sortCustomPois('feature')"><span>Feature / Category</span><span class="table-sort-indicator" aria-hidden="true">{{ customPoiSortIndicator('feature') }}</span></button><span class="grid-column-resizer" (pointerdown)="startMapGridColumnResize($event, '.custom-poi-native-table', 'customPoiColumnWidths', 3, 90)" title="Resize Feature column"></span></th>
+          <th scope="col" class="custom-poi-data-heading"><button type="button" class="custom-poi-sort-label" (click)="sortCustomPois('coordinates')"><span>Coordinates</span><span class="table-sort-indicator" aria-hidden="true">{{ customPoiSortIndicator('coordinates') }}</span></button><span class="grid-column-resizer" (pointerdown)="startMapGridColumnResize($event, '.custom-poi-native-table', 'customPoiColumnWidths', 4, 90)" title="Resize Coordinates column"></span></th>
+          <th scope="col" class="custom-poi-header-actions" [hidden]="customPoiActionsColumnPosition() === 'left'">
+            <button type="button" class="file-row-menu-trigger custom-poi-header-trigger lumascope-table-icon-button" (click)="toggleCustomPoiHeaderActionMenu($event)" [attr.aria-expanded]="customPoiHeaderActionMenuOpen()" aria-haspopup="menu" aria-label="POI table options" title="POI table options">☰</button>
+          </th>
+        </tr>
+      </thead>
+      <tbody>
         @for (poi of customMapPoisSorted(); track poi.id; let i = $index) {
-          <div class="custom-poi-row" role="row" [class.selected]="selectedCustomPoiId() === poi.id" [class.actions-left]="customPoiActionsColumnPosition() === 'left'" (click)="selectCustomPoi(poi.id)">
-            <span class="custom-poi-index lumascope-table-row-number" [hidden]="customPoiActionsColumnPosition() === 'left'">{{ i + 1 }}</span>
-            <span class="custom-poi-preview" [attr.aria-label]="'Map symbol preview for ' + poi.name" title="Map symbol preview">
-              <span class="custom-poi-preview-circle" [style.background-color]="customPoiPreviewColorForPoi(poi)">
-                @if (customPoiPreviewIconForPoi(poi); as iconUrl) { <img [src]="iconUrl" alt="" /> }
-              </span>
-            </span>
-            <span class="custom-poi-name"><strong>{{ poi.name }}</strong></span>
-            <span class="custom-poi-feature-code">{{ (poi.categoryName || poi.featureName) + ' · ' + (poi.categoryId || (poi.featureClass + '.' + poi.featureCode)) }}</span>
-            <span class="custom-poi-coordinates">{{ formatGpsCoordinates(poi.latitude, poi.longitude) }}</span>
-            <span class="custom-poi-row-actions">
-              @if (customPoiActionsColumnPosition() === 'left') { <span class="custom-poi-index lumascope-table-row-number">{{ i + 1 }}</span> }
+          <tr class="custom-poi-native-row" [class.selected]="selectedCustomPoiId() === poi.id" (click)="selectCustomPoi(poi.id)">
+            <td class="custom-poi-row-actions" [hidden]="customPoiActionsColumnPosition() !== 'left'>
+              <span class="custom-poi-index lumascope-table-row-number">{{ i + 1 }}</span>
               @if (selectedCustomPoiId() === poi.id) {
-                <button type="button" class="file-row-menu-trigger" (click)="toggleCustomPoiActionMenu(poi.id, $event)"
-                        [attr.aria-expanded]="customPoiActionMenuOpen() === poi.id" aria-haspopup="menu"
-                        [attr.aria-label]="'Actions for ' + poi.name" title="POI actions">☰</button>
+                <button type="button" class="file-row-menu-trigger" (click)="toggleCustomPoiActionMenu(poi.id, $event)" [attr.aria-expanded]="customPoiActionMenuOpen() === poi.id" aria-haspopup="menu" [attr.aria-label]="'Actions for ' + poi.name" title="POI actions">☰</button>
               }
-            </span>
-          </div>
+            </td>
+            <td class="custom-poi-index lumascope-table-row-number" [hidden]="customPoiActionsColumnPosition() === 'left'">{{ i + 1 }}</td>
+            <td class="custom-poi-preview" [attr.aria-label]="'Map symbol preview for ' + poi.name" title="Map symbol preview"><span class="custom-poi-preview-circle" [style.background-color]="customPoiPreviewColorForPoi(poi)">@if (customPoiPreviewIconForPoi(poi); as iconUrl) { <img [src]="iconUrl" alt="" /> }</span></td>
+            <td class="custom-poi-name"><strong>{{ poi.name }}</strong></td>
+            <td class="custom-poi-feature-code">{{ (poi.categoryName || poi.featureName) + ' · ' + (poi.categoryId || (poi.featureClass + '.' + poi.featureCode)) }}</td>
+            <td class="custom-poi-coordinates">{{ formatGpsCoordinates(poi.latitude, poi.longitude) }}</td>
+            <td class="custom-poi-row-actions" [hidden]="customPoiActionsColumnPosition() === 'left'>
+              @if (selectedCustomPoiId() === poi.id) {
+                <button type="button" class="file-row-menu-trigger" (click)="toggleCustomPoiActionMenu(poi.id, $event)" [attr.aria-expanded]="customPoiActionMenuOpen() === poi.id" aria-haspopup="menu" [attr.aria-label]="'Actions for ' + poi.name" title="POI actions">☰</button>
+              }
+            </td>
+          </tr>
         }
-        }
-        @if (customMapPois().length === 0) {
-          <div class="routing-empty-message">No user-defined POIs. Right-click the map to add one or use Import… to load a KML file.</div>
-        }
-      </div>
+        @if (customMapPois().length === 0) { <tr><td class="routing-empty-message" colspan="7">No user-defined POIs. Right-click the map to add one or use Import… to load a KML file.</td></tr> }
+      </tbody>
+    </table>
       @if (showExcludedPois()) {
         <section class="custom-poi-list custom-poi-disabled-list" aria-label="Disabled imported POIs"
           [style.--customPoiColumnWidths-1]="mapGridColumnWidth('customPoiColumnWidths', 1)"
