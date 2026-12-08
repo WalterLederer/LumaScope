@@ -2003,7 +2003,7 @@ app-map-window .location-reverse-geocoding .fix-location-position-table tr.fix-l
 .custom-poi-create-form>input,.custom-poi-create-form>select{width:100%;min-width:0}
 .custom-poi-create-coordinates{font-size:11px;color:var(--color-text-secondary, #888);padding-top:4px}
 .custom-poi-create-form .geonames-poi-icon-dialog-footer{padding:8px 0 0}
-@media(max-width:620px){}
+
 
 
 /* Location-window tables follow Browse's live Table Font Size preference.
@@ -2046,8 +2046,7 @@ app-map-window .location-reverse-geocoding .fix-location-position-table tr.fix-l
   width: 38px;
   height: 38px;
 }
-@media(max-width:620px) {
-}
+
 .map-window .custom-poi-header-actions {
   justify-content: flex-start;
   gap: 3px;
