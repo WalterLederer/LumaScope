@@ -287,7 +287,7 @@ app-map-window {
      
      
      
-     .gpx-database-file-list .gpx-database-file-row{min-width:max-content}
+     
      .gpx-db-select{width:100%;min-width:0;padding:3px 4px;font-size:11px}
      .gpx-database-columns{position:relative;display:inline-flex;align-items:center}
      .gpx-database-columns>summary{cursor:pointer;font-size:11px;padding:2px 6px}
@@ -1947,10 +1947,7 @@ app-map-window .location-reverse-geocoding .fix-location-position-table tr.fix-l
   line-height: 1;
   vertical-align: middle;
 }
-.map-window .routing-points-header {
-  min-height: 34px;
-  padding: 2px 6px;
-}
+
 
 /* The native Track table uses its own row class (not the legacy flex list). */
 .map-window .gpx-database-native-table tbody {
