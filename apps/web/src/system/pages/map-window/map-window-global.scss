@@ -1059,7 +1059,11 @@ app-map-window {
 .gpx-database-native-table th:last-child,
 .gpx-database-native-table td:last-child { border-right: 0; }
 .gpx-database-native-table .gpx-db-sort-label {
-  display: block;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
   width: 100%;
   min-width: 0;
   padding: 2px 8px 2px 0;
@@ -3335,3 +3339,15 @@ html body .map-window .custom-poi-row > .custom-poi-feature-code > strong {
   flex-shrink: 1 !important;
 }
 
+
+
+/* Sort direction occupies a dedicated centered line below each sortable title. */
+.gpx-database-native-table .gpx-db-sort-label .table-sort-indicator {
+  display: block;
+  min-width: 14px;
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1;
+  text-align: center;
+}
