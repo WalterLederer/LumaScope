@@ -2417,7 +2417,9 @@ html body app-map-window .map-window .mbtiles-map-table > thead > tr > th:not(.o
 /* The offline list must not become a vertical scroll container for sticky
    headers; vertical scrolling belongs to the surrounding settings panel. */
 .map-window .mbtiles-map-list {
-  overflow-y: visible !important;
+  max-height: min(65vh, 640px) !important;
+  overflow: auto !important;
+  overscroll-behavior: contain;
 }
 
 /* Route points fit the available panel width. Their content may truncate,
