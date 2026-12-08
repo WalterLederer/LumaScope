@@ -1148,8 +1148,20 @@ LRESULT CALLBACK ContextMenuEditorProc(HWND window, UINT message, WPARAM wParam,
     return DefWindowProcW(window, message, wParam, lParam);
 }
 
+std::wstring ContextEditorTargetTitle(const std::wstring& path, bool folderMenu) {
+    const size_t separator = path.find_last_of(L"\\/");
+    const std::wstring itemName = separator == std::wstring::npos ? path : path.substr(separator + 1);
+    if (folderMenu) return L"Edit folder context menu — " + (itemName.empty() ? std::wstring(L"(unknown folder)") : itemName) + L" — folder";
+
+    const size_t dot = itemName.find_last_of(L'.');
+    const bool hasSuffix = dot != std::wstring::npos && dot > 0 && dot + 1 < itemName.size();
+    const std::wstring suffix = hasSuffix ? itemName.substr(dot) : L"(none)";
+    return L"Edit file context menu — " + (itemName.empty() ? std::wstring(L"(unknown file)") : itemName)
+        + L" — suffix: " + suffix;
+}
+
 bool EditMenuFilter(std::vector<MenuEntry>& entries, std::set<std::wstring>& selected,
-    bool& configured, bool folderMenu, int, int) {
+    bool& configured, bool folderMenu, const std::wstring& targetPath, int, int) {
     if (entries.empty()) return false;
     ContextMenuEditorState state;
     state.entries = &entries;
@@ -1180,9 +1192,9 @@ bool EditMenuFilter(std::vector<MenuEntry>& entries, std::set<std::wstring>& sel
     }
     if (!registered) return false;
 
-    const wchar_t* title = folderMenu ? L"Edit folder context menu" : L"Edit file context menu";
+    const std::wstring title = ContextEditorTargetTitle(targetPath, folderMenu);
     const DWORD style = WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN;
-    HWND dialog = CreateWindowExW(WS_EX_DLGMODALFRAME, kContextEditorClass, title, style,
+    HWND dialog = CreateWindowExW(WS_EX_DLGMODALFRAME, kContextEditorClass, title.c_str(), style,
         CW_USEDEFAULT, CW_USEDEFAULT, 1120, 680, g_hostWindow, nullptr,
         GetModuleHandleW(nullptr), &state);
     if (!dialog) return false;
@@ -1596,7 +1608,7 @@ LRESULT CALLBACK HostWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
                                     fwprintf(stderr, L"[LumaScopeShellHost] TrackPopupMenuEx returned command=%u.\n", selected);
                                     if (selected == kEditContextMenuCommand) {
                                         MergeStoredMenuEntries(menuEntries, orderedKeys);
-                                        if (EditMenuFilter(menuEntries, selectedFilter, filterConfigured, folderMenu, x, y)) {
+                                        if (EditMenuFilter(menuEntries, selectedFilter, filterConfigured, folderMenu, path, x, y)) {
                                             EmitMenuFilter(menuEntries, selectedFilter, folderMenu);
                                             Log(folderMenu
                                                 ? "[LumaScopeShellHost] Folder context-menu selection saved.\\n"
