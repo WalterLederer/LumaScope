@@ -1719,9 +1719,9 @@ export class MapWindow implements OnInit, OnDestroy {
     };
   });
   protected readonly gpxListMode = signal<'recent' | 'database'>('recent');
-  protected readonly gpxDatabaseSort = signal<{ key: 'active' | 'name' | 'points' | 'time' | 'size' | 'modified' | 'path' | 'color' | 'line' | 'width' | 'arrows'; direction: 'asc' | 'desc' }>({ key: 'time', direction: 'asc' });
+  protected readonly gpxDatabaseSort = signal<{ key: 'active' | 'name' | 'points' | 'rendered' | 'time' | 'size' | 'modified' | 'path' | 'color' | 'line' | 'width' | 'arrows'; direction: 'asc' | 'desc' }>({ key: 'time', direction: 'asc' });
   protected readonly gpxDatabaseColumnWidths = signal<Record<string, number>>((() => {
-    const defaults = { actions: 42, active: 76, name: 210, points: 76, time: 190, size: 88, modified: 135, path: 260, color: 130, line: 112, width: 76, arrows: 130 };
+    const defaults = { actions: 42, active: 76, name: 210, points: 76, rendered: 82, time: 190, size: 88, modified: 135, path: 260, preview: 250, color: 130, line: 112, width: 76, arrows: 130 };
     try {
       const saved = JSON.parse(this.readSetting('gpxDatabaseColumnWidths', '{}')) as Record<string, number>;
       for (const key of Object.keys(defaults) as Array<keyof typeof defaults>) {
@@ -9106,6 +9106,7 @@ export class MapWindow implements OnInit, OnDestroy {
         case 'active': return track.active === false ? 0 : 1;
         case 'name': return track.name.toLocaleLowerCase();
         case 'points': return databaseMode ? this.gpxVisibleWaypointCount(track) : this.gpxWaypointCount(track.path);
+        case 'rendered': return this.gpxRenderedPercent(track);
         case 'time': return timestamp(track);
         case 'size': return track.sizeBytes;
         case 'modified': return track.lastModified;
@@ -9122,8 +9123,8 @@ export class MapWindow implements OnInit, OnDestroy {
       return sort.direction === 'asc' ? result : -result;
     });
   });
-  protected readonly sortGpxDatabase = (key: 'active' | 'name' | 'points' | 'time' | 'size' | 'modified' | 'path' | 'color' | 'line' | 'width' | 'arrows'): void => this.gpxDatabaseSort.update(sort => ({ key, direction: sort.key === key && sort.direction === 'asc' ? 'desc' : 'asc' }));
-  protected readonly gpxDatabaseSortIndicator = (key: 'active' | 'name' | 'points' | 'time' | 'size' | 'modified' | 'path' | 'color' | 'line' | 'width' | 'arrows'): string => this.gpxDatabaseSort().key === key ? (this.gpxDatabaseSort().direction === 'asc' ? '▲' : '▼') : '↕';
+  protected readonly sortGpxDatabase = (key: 'active' | 'name' | 'points' | 'rendered' | 'time' | 'size' | 'modified' | 'path' | 'color' | 'line' | 'width' | 'arrows'): void => this.gpxDatabaseSort.update(sort => ({ key, direction: sort.key === key && sort.direction === 'asc' ? 'desc' : 'asc' }));
+  protected readonly gpxDatabaseSortIndicator = (key: 'active' | 'name' | 'points' | 'rendered' | 'time' | 'size' | 'modified' | 'path' | 'color' | 'line' | 'width' | 'arrows'): string => this.gpxDatabaseSort().key === key ? (this.gpxDatabaseSort().direction === 'asc' ? '▲' : '▼') : '↕';
   protected readonly startOfflineColumnResize = (event: PointerEvent, columnIndex: number): void => {
     const handle = event.currentTarget as HTMLElement;
     const table = handle.closest('table.offline-column-resizable') as HTMLTableElement | null;
