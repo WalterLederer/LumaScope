@@ -10,6 +10,9 @@ export class TableHeightResizeDirective implements OnInit, OnDestroy {
     if (event.button !== 0 || !this.handle) return;
     const container = this.element.nativeElement.parentElement as HTMLElement | null;
     if (!container) return;
+    const overflowY = getComputedStyle(container).overflowY;
+    const hasVerticalScroll = container.scrollHeight > container.clientHeight + 1 && (overflowY === 'auto' || overflowY === 'scroll');
+    if (!hasVerticalScroll) return;
     event.preventDefault();
     event.stopPropagation();
     const startHeight = container.getBoundingClientRect().height;
