@@ -622,7 +622,7 @@
                 <td class="routing-point-endpoint-column">@if (activeRouteWaypointCount() >= 2 && i === firstActiveRouteWaypointIndex()) { <span class="routing-point-endpoint start">▶</span> } @else if (activeRouteWaypointCount() >= 2 && i === lastActiveRouteWaypointIndex()) { <span class="routing-point-endpoint end">■</span> }</td>
                 <td class="routing-point-name">{{ point.name || 'Location name not resolved' }}</td>
                 <td class="routing-point-location">{{ point.latitude.toFixed(6) }}, {{ point.longitude.toFixed(6) }}</td>
-                <td class="routing-point-actions" [hidden]="routePointActionsColumnPosition() !== 'right'>
+                <td class="routing-point-actions" [hidden]="routePointActionsColumnPosition() !== 'right'">
                   <span class="routing-point-index table-row-number lumascope-table-row-number">{{ i + 1 }}</span>
                   @if (selectedRoutePointIndex() === i) { <button type="button" class="file-row-menu-trigger" (click)="toggleRoutePointActionMenu(i, $event); $event.stopPropagation()" [attr.aria-expanded]="routePointActionMenuOpen() === i" aria-haspopup="menu" [attr.aria-label]="'Actions for route point ' + (i + 1)" title="Point actions">☰</button> }
                 </td>
