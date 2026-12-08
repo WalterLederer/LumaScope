@@ -507,6 +507,33 @@ html body :is(
   font-weight: 600 !important;
   text-align: center !important;
 }
+/* All sortable table headings keep their direction marker beside the title,
+   using the same single-line layout as the Browse detail table. */
+html body :is(
+  table:not([role="presentation"]) > thead > tr > th,
+  .detail-native-table > thead > tr > th
+) :is(.table-sort-button, .gpx-db-sort-label, button:has(.sort-indicator)) {
+  display: inline-flex !important;
+  flex-direction: row !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 4px !important;
+  width: auto !important;
+  max-width: 100%;
+  vertical-align: middle !important;
+  white-space: nowrap !important;
+}
+html body :is(
+  table:not([role="presentation"]) > thead > tr > th,
+  .detail-native-table > thead > tr > th
+) :is(.sort-indicator, .table-sort-indicator) {
+  display: inline-block !important;
+  flex: 0 0 auto !important;
+  min-width: 0 !important;
+  margin: 0 0 0 2px !important;
+  line-height: 1 !important;
+  vertical-align: middle !important;
+}
 /* The row-number marker and all count badges use the same exact typography
    as the numbered badges in Browse data rows. */
 html body app-images .detail-native-table > thead > tr > th.detail-row-number-heading > span {
