@@ -19,6 +19,7 @@ import { Configuration } from '../../services/configuration/configuration';
 import { take } from 'rxjs';
 import { formatNumber } from '../../../ui/utils/format-number';
 import { measureTableColumnContentWidth, startTableColumnResize } from '../../../ui/utils/table-column-resize';
+import { TableColumnReorderDirective } from '../../../ui/directives/table-column-reorder.directive';
 import { buildGpxSymbolTransform, GPX_SYMBOLS, GPX_VEHICLE_SYMBOLS, gpxAnimationDuration, normalizeGpxSymbolSettings } from './gpx-animation';
 import { OfflineMapRenderer, createOnlineMapStyle, createOsmAndMapStyle, createOsmAndAtlasMapStyle, createOsmAndAtlasLargeMapStyle, cacheHillshadeTile, createHillshadeTileCacheKey, getCachedHillshadeTile, registerOsmAndAtlasTileProtocol, registerOsmAndAtlasLargeTileProtocol, registerOsmAndLabelsTileProtocol, emitOsmAndLabelsTileStatus, registerOsmAndHillshadeTileProtocol, registerOsmAndTileProtocol, registerMapsforgeTileProtocol, setMapsforgeTileProtocolActive, createMapsforgeMapStyle, registerGarminImgTileProtocol, setGarminImgTileProtocolActive, createGarminImgMapStyle, setOfflineRenderConcurrency, runOfflineRenderTask, subscribeOfflineRenderStatus, type OfflineRenderTaskStatus, type OfflinePhotoMarker, type OfflineMapStyle } from './offline-map-renderer';
 
@@ -108,7 +109,7 @@ interface MapErrorEntry {
 @Component({
   selector: 'app-map-window',
   standalone: true,
-  imports: [SliderComponent, GpxDatabaseImportComponent, GpxTrackPreviewComponent, RendererMemoryPanelComponent,
+  imports: [SliderComponent, GpxDatabaseImportComponent, GpxTrackPreviewComponent, RendererMemoryPanelComponent, TableColumnReorderDirective,
     ButtonTooltipDirective
   ],
   host: {
@@ -1749,6 +1750,19 @@ export class MapWindow implements OnInit, OnDestroy {
   });
   protected readonly gpxListMode = signal<'recent' | 'database'>('recent');
   protected readonly gpxDatabaseSort = signal<{ key: 'active' | 'name' | 'points' | 'rendered' | 'time' | 'size' | 'modified' | 'path' | 'color' | 'line' | 'width' | 'arrows'; direction: 'asc' | 'desc' }>({ key: 'time', direction: 'asc' });
+  readonly gpxTrackColumnKeys = ['actions-left', 'active', 'name', 'points', 'rendered', 'modified', 'time', 'size', 'path', 'preview', 'actions-right'];
+  readonly gpxTrackColumnTracks = ['74px', 'auto', 'auto', 'auto', 'auto', 'auto', 'auto', 'auto', 'auto', 'auto', '74px'];
+  readonly gpxTrackColumnOrder = signal<string[]>(this.gpxTrackColumnKeys);
+  protected saveGpxTrackColumnOrder(order: string[]): void {
+    this.gpxTrackColumnOrder.set(order);
+    this.configuration.config().pipe(take(1)).subscribe(config => {
+      const tableColumnOrders = {
+        ...(config.system.tableColumnOrders ?? {}),
+        'gpx-tracks': order
+      };
+      this.configuration.updateSystemConfig({ tableColumnOrders });
+    });
+  }
   protected readonly gpxDatabaseColumnWidths = signal<Record<string, number>>({});
   protected readonly gpxDatabaseQueryBusy = signal(false);
   protected readonly gpxDatabaseQueryStatus = signal('');
@@ -2550,6 +2564,11 @@ export class MapWindow implements OnInit, OnDestroy {
   }
 
   ngOnInit(): void {
+    this.configuration.config().pipe(take(1)).subscribe(config => {
+      const saved = config.system.tableColumnOrders?.['gpx-tracks'] ?? [];
+      const valid = saved.filter((key: string) => this.gpxTrackColumnKeys.includes(key));
+      this.gpxTrackColumnOrder.set([...valid, ...this.gpxTrackColumnKeys.filter(key => !valid.includes(key))]);
+    });
     window.addEventListener('storage', this.onGalleryDetailFontSizeStorage);
     window.addEventListener('lumascope-geonames-poi-icon-picker', this.onGeoNamesPoiIconPicker);
     window.addEventListener('lumascope-pocketnavigation-poi-icon-picker', this.onPocketNavigationPoiIconPicker);
