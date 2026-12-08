@@ -571,7 +571,6 @@
   padding: 7px 8px 7px 12px;
   /* Every header cell gets an opaque app surface; body rows cannot bleed through. */
   background: var(--color-surface-default-low, #fff) !important;
-  background-color: var(--color-surface-default-low, #fff) !important;
   background-image: none !important;
   color: var(--color-content-default-medium);
   font-size: var(--lumascope-table-header-font-size, var(--gallery-detail-font-size, 12px));
@@ -615,7 +614,6 @@
 /* Keep cache activity visible without allowing table rows to show through the header. */
 .detail-native-table thead tr.detail-header.cache-build-active > th {
   background: color-mix(in srgb, var(--color-surface-default-low, #fff) 86%, #dc4141 14%) !important;
-  background-color: color-mix(in srgb, var(--color-surface-default-low, #fff) 86%, #dc4141 14%) !important;
   background-image: none !important;
 }
 
@@ -727,11 +725,9 @@
    custom table-row host with its own surface styling. */
 .detail-native-table > tbody.images.details-list > tr {
   background: var(--detail-odd-row-color, #ffffff) !important;
-  background-color: var(--detail-odd-row-color, #ffffff) !important;
 }
 .detail-alternate-rows .detail-native-table > tbody.images.details-list > tr:nth-child(even) {
   background: var(--detail-even-row-color, #f5f5f5) !important;
-  background-color: var(--detail-even-row-color, #f5f5f5) !important;
 }
 .detail-native-table > tbody.images.details-list > tr > td {
   background-color: var(--detail-odd-row-color, #ffffff) !important;
@@ -746,7 +742,6 @@
 :host(.detail-filter-active) .detail-native-table > tbody.images.details-list > tr,
 :host(.detail-filter-active) .detail-native-table > tbody.images.details-list > tr > td {
   background: var(--detail-filtered-row-color, #e8f1fb) !important;
-  background-color: var(--detail-filtered-row-color, #e8f1fb) !important;
   background-image: none !important;
 }
 
