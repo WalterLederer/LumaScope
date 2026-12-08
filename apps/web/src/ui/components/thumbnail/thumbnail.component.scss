@@ -478,7 +478,7 @@
    Keeping both row types on this layout prevents independent table auto-sizing. */
 :host(.view-details-mode) {
   display: grid !important;
-  grid-template-columns: var(--detail-grid-columns) !important;
+  grid-template-columns: var(--detail-grid-columns);
   align-items: stretch !important;
   width: max-content !important;
   min-width: 100% !important;
