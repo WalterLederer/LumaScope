@@ -242,7 +242,7 @@ void MergeStoredMenuEntries(std::vector<MenuEntry>& entries, const std::vector<s
     for (const auto& key : orderedKeys) {
         if (known.find(key) != known.end() || key.rfind(L"__LUMASCOPE_SEPARATOR__", 0) == 0
             || key.rfind(L"__LUMASCOPE_SHELL_SEPARATOR__", 0) == 0) continue;
-        const size_t separator = key.find_last_of(L'\\x1f');
+        const size_t separator = key.find_last_of(L'\x1f');
         if (separator == std::wstring::npos || separator + 1 >= key.size()) continue;
         std::wstring label = key.substr(separator + 1);
         const size_t suffix = label.find_last_of(L'#');
@@ -253,6 +253,17 @@ void MergeStoredMenuEntries(std::vector<MenuEntry>& entries, const std::vector<s
         entries.push_back({key, label, L"Windows / Unknown", 0, -1, false, false, false});
         known.insert(key);
     }
+    std::vector<MenuEntry> ordered;
+    ordered.reserve(entries.size());
+    std::set<std::wstring> added;
+    for (const auto& key : orderedKeys) {
+        const auto found = std::find_if(entries.begin(), entries.end(),
+            [&key](const MenuEntry& entry) { return entry.key == key; });
+        if (found != entries.end() && added.insert(key).second) ordered.push_back(*found);
+    }
+    for (const auto& entry : entries)
+        if (added.insert(entry.key).second) ordered.push_back(entry);
+    entries = std::move(ordered);
 }
 
 void ApplyMenuOrder(HMENU menu, std::vector<MenuEntry>& entries, const std::vector<std::wstring>& orderedKeys) {
