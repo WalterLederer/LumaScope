@@ -1970,6 +1970,16 @@ html body .map-window table.custom-poi-native-table > tbody > tr:last-child > :i
   border-bottom: var(--lumascope-table-line-width, 1px) solid var(--lumascope-table-line-color, var(--color-content-default-low, #454545)) !important;
 }
 
+/* Routing points list also needs a continuous outer frame, including its
+   final data-row edge. */
+html body .map-window table.routing-points-native-table {
+  border: var(--lumascope-table-line-width, 1px) solid var(--lumascope-table-line-color, var(--color-content-default-low, #454545)) !important;
+  box-shadow: inset 0 0 0 var(--lumascope-table-line-width, 1px) var(--lumascope-table-line-color, var(--color-content-default-low, #454545)) !important;
+}
+html body .map-window table.routing-points-native-table > tbody > tr:last-child > :is(th, td) {
+  border-bottom: var(--lumascope-table-line-width, 1px) solid var(--lumascope-table-line-color, var(--color-content-default-low, #454545)) !important;
+}
+
 /* User-defined POI table shares the global table header and row-number styles. */
 .custom-poi-tab{min-width:0}
 .custom-poi-toolbar{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px}
