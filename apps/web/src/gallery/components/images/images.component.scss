@@ -626,16 +626,7 @@
   font-weight: 700;
 }
 
-/* The final visible metadata column is Path. Remove its right border
-   explicitly in both header tiers; the statistics row has no actions TH
-   because the actions heading spans both rows. */
-/* The Path header must use the same fixed colgroup track as every data row. */
-.detail-native-table > thead > tr.detail-header-labels > th.detail-path-heading {
-  width: var(--detail-col-9-width, 220px) !important;
-  min-width: var(--detail-col-9-width, 220px) !important;
-  max-width: var(--detail-col-9-width, 220px) !important;
-  box-sizing: border-box !important;
-}
+/* Column widths come exclusively from the shared, reorderable grid tracks. */
 /* Keep the column title on its own visual line and separate it from
    the statistics row beneath it. */
 .detail-native-table thead tr.detail-header-labels th:is(.detail-column-heading, .count-heading) > button:not(.column-resizer) {
