@@ -1078,6 +1078,10 @@ app-map-window {
 }
 .gpx-database-native-table .gpx-file-name,
 .gpx-database-native-table .gpx-time-range { overflow: hidden; text-overflow: ellipsis; }
+/* Emphasize the actual File column; the later directory-path cell remains regular weight. */
+.gpx-database-native-table > tbody.gpx-database-file-list > tr.gpx-database-file-row > td.gpx-file-name:nth-child(3) {
+  font-weight: 700;
+}
 .gpx-database-native-table tbody tr.gpx-hovered { background: color-mix(in srgb, var(--color-accent-default, #2688e8) 13%, transparent); }
 .gpx-database-native-table tbody tr.gpx-missing { opacity: .62; }
 
