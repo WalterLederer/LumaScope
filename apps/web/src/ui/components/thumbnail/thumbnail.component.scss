@@ -358,13 +358,6 @@
 :host(.view-details-mode) > .detail-actions {
   position: relative;
   isolation: isolate;
-  background-color: var(--detail-odd-row-color, #fff) !important;
-}
-:host(.view-details-mode.detail-alternate-rows:nth-child(even)) > .detail-actions {
-  background: var(--detail-even-row-color, #f5f5f5) !important;
-}
-:host(.selected-image) > .detail-actions {
-  background: color-mix(in srgb, var(--detail-selected-row-color, #d18b24) 24%, var(--detail-odd-row-color, #fff)) !important;
 }
 :host(.view-details-mode) > .detail-actions .detail-row-action-menu { position: fixed; z-index: 1000; }
 :host(.view-details-mode) > .detail-actions .detail-row-menu-trigger {
@@ -379,28 +372,15 @@
 }
 
 
-/* Detail-table preferences are applied inside this component because its
-   table cells belong to ThumbnailComponent's view-encapsulation boundary. */
-:host(.view-details-mode) {
-  background: var(--detail-odd-row-color, #ffffff) !important;
-  background-color: var(--detail-odd-row-color, #ffffff) !important;
-}
+/* All row surfaces are painted on cells so the virtual row host and its
+   movable Number/Actions cells stay visually identical. */
 :host(.view-details-mode) > td {
-  background-color: var(--detail-odd-row-color, #ffffff) !important;
+  background-color: var(--detail-row-base-color, var(--detail-odd-row-color, #ffffff));
   background-image: none;
   color: #202020;
 }
-:host(.view-details-mode.detail-alternate-rows:nth-child(even)) > td {
-  background-color: var(--detail-even-row-color, #f5f5f5) !important;
-}
-:host(.view-details-mode.detail-filter-active) > td {
-  background-color: var(--detail-filtered-row-color, #e8f1fb) !important;
-}
-:host(.view-details-mode.selected-image) > td {
-  background-color: color-mix(in srgb, var(--detail-selected-row-color, #d18b24) 24%, var(--detail-odd-row-color, #ffffff)) !important;
-}
-:host(.view-details-mode.selected-image) > td:first-child {
-  box-shadow: inset 3px 0 0 color-mix(in srgb, var(--detail-selected-row-color, #d18b24) 75%, transparent);
+:host(.view-details-mode.detail-alternate-rows:nth-child(even)) {
+  --detail-row-base-color: var(--detail-even-row-color, #f5f5f5);
 }
 :host(.view-details-mode.detail-progress-date-disabled) > .detail-date,
 :host(.view-details-mode.detail-progress-gps-date-disabled) > .detail-gps-date,
@@ -442,29 +422,18 @@
 }
 
 
-/* Virtual table rows use their absolute list index rather than the DOM's
-   local nth-child index, so alternating colors remain stable while scrolling. */
-:host(.view-details-mode.detail-alternate-rows.detail-virtual-even) > .detail-actions,
-:host(.view-details-mode.detail-alternate-rows.detail-virtual-even) > td {
-  background-color: var(--detail-even-row-color, #f5f5f5) !important;
+/* Virtual rows use their absolute list index, not local nth-child, for zebra
+   striping. The variable is shared by every cell, including Number and Actions. */
+:host(.view-details-mode.detail-alternate-rows.detail-virtual-even) {
+  --detail-row-base-color: var(--detail-even-row-color, #f5f5f5);
+}
+:host(.view-details-mode.detail-alternate-rows.detail-virtual-odd) {
+  --detail-row-base-color: var(--detail-odd-row-color, #ffffff);
 }
 
-
-:host(.view-details-mode.detail-alternate-rows.detail-virtual-odd) > .detail-actions,
-:host(.view-details-mode.detail-alternate-rows.detail-virtual-odd) > td {
-  background-color: var(--detail-odd-row-color, #ffffff) !important;
-}
-:host(.view-details-mode.detail-filter-active) > td {
-  background-color: var(--detail-filtered-row-color, #e8f1fb) !important;
-}
-:host(.view-details-mode.selected-image) > .detail-actions,
+/* Selection overlays progress fills without replacing their underlying gradients. */
 :host(.view-details-mode.selected-image) > td {
-  background-color: color-mix(in srgb, var(--detail-selected-row-color, #d18b24) 24%, var(--detail-odd-row-color, #ffffff)) !important;
-}
-
-/* Paint the selection above per-cell progress-bar gradients so keyboard
-   Up/Down selection remains visible across the complete row. */
-:host(.view-details-mode.selected-image) > td {
+  background-color: color-mix(in srgb, var(--detail-selected-row-color, #d18b24) 24%, var(--detail-row-base-color, var(--detail-odd-row-color, #ffffff)));
   box-shadow: inset 0 0 0 999px color-mix(in srgb, var(--detail-selected-row-color, #d18b24) 24%, transparent);
 }
 :host(.view-details-mode.selected-image) > td:first-child {
@@ -478,20 +447,14 @@
   height: var(--detail-row-height, 44px) !important;
 }
 
-/* Filter highlighting must win over alternate-row and selected-row paints.
-   Keep the filtered color visible on every matching row, including the selected one. */
-:host(.view-details-mode.detail-filter-active) {
-  background: var(--detail-filtered-row-color, #e8f1fb) !important;
-  background-color: var(--detail-filtered-row-color, #e8f1fb) !important;
-}
+/* Filter highlighting has priority over zebra and selection fills. */
 :host(.view-details-mode.detail-filter-active) > td {
-  background: var(--detail-filtered-row-color, #e8f1fb) !important;
-  background-color: var(--detail-filtered-row-color, #e8f1fb) !important;
-  background-image: none !important;
-  box-shadow: none !important;
+  background-color: var(--detail-filtered-row-color, #e8f1fb);
+  background-image: none;
+  box-shadow: none;
 }
 :host(.view-details-mode.detail-filter-active.selected-image) > td:first-child {
-  box-shadow: inset 3px 0 0 color-mix(in srgb, var(--detail-selected-row-color, #d18b24) 75%, transparent) !important;
+  box-shadow: inset 3px 0 0 color-mix(in srgb, var(--detail-selected-row-color, #d18b24) 75%, transparent);
 }
 
 
@@ -536,15 +499,6 @@
 }
 
 
-/* The movable hamburger action cell has its own alternating/selection
-   background rules. Give it the same filtered-row fill as every other cell,
-   regardless of whether the actions column is at the left or right edge. */
-:host(.view-details-mode.detail-filter-active) > td.detail-actions {
-  background: var(--detail-filtered-row-color, #e8f1fb) !important;
-  background-color: var(--detail-filtered-row-color, #e8f1fb) !important;
-  background-image: none !important;
-  box-shadow: none !important;
-}
 
 
 /* Detail rows are custom app-thumbnail hosts inside the native table body.
