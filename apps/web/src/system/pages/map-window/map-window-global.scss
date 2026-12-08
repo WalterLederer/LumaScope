@@ -3288,55 +3288,22 @@ app-map-window .location-reverse-geocoding .fix-location-position-table tr.fix-l
 html body app-map-window .map-window .mbtiles-map-table > thead > tr > th:not(.offline-row-actions) .table-sort-button,
 html body app-map-window .map-window .mbtiles-map-table > thead > tr > th:not(.offline-row-actions) .table-sort-button > :not(.table-sort-indicator) {
   font-family: inherit !important;
-  font-size: var(--gallery-detail-font-size, 12px) !important;
-  font-weight: 700 !important;
+  font-size: var(--lumascope-table-header-font-size, var(--gallery-detail-font-size, 12px)) !important;
+  font-weight: 600 !important;
   line-height: 1.2 !important;
+  text-align: center !important;
+}
+html body app-map-window .map-window .mbtiles-map-table > thead > tr > th:not(.offline-row-actions) .table-sort-button {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 2px !important;
+  width: 100% !important;
 }
 html body app-map-window .map-window .mbtiles-map-table > thead > tr > th:not(.offline-row-actions) {
   font-size: var(--gallery-detail-font-size, 12px) !important;
 }
-
-/* POI table typography must use the same live header preference as every
-   other table. Apply it to the actual heading cells, not only the grid row. */
-html body .map-window .custom-poi-list > .custom-poi-column-header > .custom-poi-data-heading {
-  font-family: inherit !important;
-  font-size: var(--lumascope-table-header-font-size, var(--gallery-detail-font-size, 12px)) !important;
-  font-weight: 700 !important;
-  line-height: 1.2 !important;
-  white-space: nowrap !important;
-  overflow: hidden !important;
-  text-overflow: ellipsis !important;
-}
-html body .map-window .custom-poi-list > .custom-poi-column-header > .custom-poi-data-heading .grid-column-resizer {
-  font-size: 0 !important;
-}
-
-.map-window .custom-poi-native-table .custom-poi-sort-label {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 2px;
-  width: 100%;
-  min-width: 0;
-  padding: 2px 0;
-  border: 0;
-  background: transparent;
-  color: inherit;
-  font: inherit;
-  font-weight: 600;
-  text-align: center;
-  cursor: pointer;
-}
-.map-window .custom-poi-column-header .custom-poi-sort-label .table-sort-indicator {
-  display: block;
-  min-height: 12px;
-  font-size: 14px;
-  font-weight: 600;
-  line-height: 1;
-  text-align: center;
-}
-.map-window .custom-poi-column-header .custom-poi-sort-label:hover { color: var(--color-content-default-high, #fff); }
 
 /* Feature/category and its code share one line; the code remains visible
    after the name instead of being placed on a second row. */
