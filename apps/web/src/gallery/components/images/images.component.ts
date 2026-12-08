@@ -787,7 +787,8 @@ export class ImagesComponent {
   readonly detailColumnOrder = computed<string[]>(() => {
     const saved = this.appConfig()?.system.tableColumnOrders?.['gallery-details'] ?? [];
     const valid = saved.filter(key => this.detailColumnKeys.includes(key));
-    return [...valid, ...this.detailColumnKeys.filter(key => !valid.includes(key))];
+    const ordered = [...valid, ...this.detailColumnKeys.filter(key => !valid.includes(key))];
+    return saved.includes('number') ? ordered : ['number', ...ordered.filter(key => key !== 'number')];
   });
   protected readonly saveDetailColumnOrder = (order: string[]): void => {
     const tableColumnOrders = this.appConfig()?.system.tableColumnOrders ?? {};
@@ -946,8 +947,8 @@ export class ImagesComponent {
     const table = (this.elementRef.nativeElement as HTMLElement).querySelector<HTMLTableElement>('table.detail-native-table');
     if (!table) return;
 
-    const widths: Record<number, number> = { 0: 0 };
-    for (let column = 1; column <= 12; column++) {
+    const widths: Record<number, number> = {};
+    for (let column = -2; column <= 12; column++) {
       const width = this.measureDetailColumnWidth(table, column);
       if (width !== null) widths[column] = width;
     }
@@ -959,7 +960,7 @@ export class ImagesComponent {
     const table = (this.elementRef.nativeElement as HTMLElement).querySelector<HTMLTableElement>('table.detail-native-table');
     if (!table) return;
     const measured: Record<number, number> = {};
-    for (let column = 1; column <= 12; column++) {
+    for (let column = -2; column <= 12; column++) {
       const width = this.measureDetailColumnWidth(table, column);
       if (width !== null) measured[column] = width;
     }
@@ -971,7 +972,7 @@ export class ImagesComponent {
     event.stopPropagation();
 
     const table = (this.elementRef.nativeElement as HTMLElement).querySelector<HTMLTableElement>('table.detail-native-table');
-    if (!table || columnIndex < 0 || columnIndex > 12) return;
+    if (!table || columnIndex < -2 || columnIndex > 12) return;
 
     // The thumbnail column follows the current thumbnail zoom level. Reset
     // only its manual width adjustment rather than changing the zoom setting.
@@ -990,7 +991,7 @@ export class ImagesComponent {
     let maximum = 40;
     // Resolve the logical column by its stable key. The user may move any
     // column, so DOM child indexes are no longer column identities.
-    const columnKey = column === 0 ? 'thumbnail' : this.detailColumnKeys[column + 2];
+    const columnKey = column === -2 ? 'number' : column === -1 ? 'actions' : column === 0 ? 'thumbnail' : this.detailColumnKeys[column + 2];
     if (!columnKey) return null;
     const findCell = (row: HTMLTableRowElement): HTMLElement | null =>
       Array.from(row.cells).find(cell => cell.dataset['tableColumnKey'] === columnKey) ?? null;
@@ -1012,7 +1013,7 @@ export class ImagesComponent {
     // Keep only the suffix column compact. Location names can be long and
     // autofit must measure their complete visible text rather than imposing
     // the former 110px cap.
-    const maximumWidth = column === 6 ? 100 : 1600;
+    const maximumWidth = column === -2 ? 80 : column === -1 ? 120 : column === 6 ? 100 : 1600;
     return Math.min(maximumWidth, Math.ceil(maximum));
   }
 
@@ -1031,7 +1032,7 @@ export class ImagesComponent {
     const startWidth = columnIndex === 0
       ? Math.max(28, initialThumbWidth + 4 + (configuredWidth ?? 0))
       : configuredWidth ?? defaultWidths[columnIndex] ?? cell.getBoundingClientRect().width;
-    const minimumWidth = columnIndex === -1 ? 44 : columnIndex === 0 ? 28 : columnIndex >= 10 ? 80 : 40;
+    const minimumWidth = columnIndex === -2 ? 32 : columnIndex === -1 ? 44 : columnIndex === 0 ? 28 : columnIndex >= 10 ? 80 : 40;
 
     startTableColumnResize(event, startWidth, minimumWidth, Number.POSITIVE_INFINITY,
       width => {
