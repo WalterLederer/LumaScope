@@ -2411,14 +2411,14 @@ html body app-map-window .map-window .mbtiles-map-table > thead > tr > th:not(.o
 
 /* Route points use the same intrinsic-width rule as every other table:
    no horizontal bar while they fit, scrolling when their columns need more room. */
-.map-window .routing-points-table-wrap {
+ .map-window .routing-points-table-wrap {
   display: block !important;
-  width: max-content !important;
+  width: 100% !important;
   max-width: 100% !important;
   overflow: visible !important;
 }
-.map-window .routing-points-list {
-  width: max-content !important;
+ .map-window .routing-points-list {
+  width: 100% !important;
   max-width: 100% !important;
   overflow: auto !important;
 }
