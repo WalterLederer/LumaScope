@@ -35,6 +35,7 @@ import {
 } from 'internal-api';
 import { ThumbnailComponent } from '../../../ui/components/thumbnail/thumbnail.component';
 import { TableColumnReorderDirective } from '../../../ui/directives/table-column-reorder.directive';
+import { TableHeightResizeDirective } from '../../../ui/directives/table-height-resize.directive';
 import { TimelineIndicatorsComponent } from '../timeline-indicators/timeline-indicators.component';
 import { imageUrl, thumbUrl } from '../../../viewer/utils/image-url';
 import { formatDecimalNumber, formatNumber } from '../../../ui/utils/format-number';
@@ -84,6 +85,7 @@ const defaultDetailTablePreferences: DetailTablePreferences = {
   imports: [
     ThumbnailComponent,
     TableColumnReorderDirective,
+    TableHeightResizeDirective,
     IconComponent,
     TitleComponent,
     CdkMenu,
