@@ -1,11 +1,12 @@
+@use "libs/ui/src/styles/global.scss";
+@use "./system/pages/map-window/map-window-global.scss";
+
 /* Single source of truth for subtle hover feedback across every data table. */
 :root {
   --lumascope-table-hover-color: var(--color-accent-default, var(--detail-selected-row-color, #d18b24));
   --lumascope-table-hover-opacity: 3%;
 }
 
-@use "libs/ui/src/styles/global.scss";
-@use "./system/pages/map-window/map-window-global.scss";
 
 /* One popup surface and one item treatment for map, thumbnail and CDK menus. */
 html body .gpx-row-action-menu,
