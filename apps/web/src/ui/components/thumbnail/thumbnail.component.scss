@@ -255,8 +255,10 @@
 
 /* Detail rows use the native table row and colgroup layout. */
 :host(.view-details-mode) {
-  /* Match the header rows: every file row uses the same shared grid tracks. */
+  /* Virtualized file rows use the same grid tracks and outer dimensions as
+     the header and ordinary folder rows. */
   display: grid !important;
+  box-sizing: border-box;
   grid-template-columns: var(--detail-grid-columns);
   align-items: stretch;
   gap: 0;
@@ -285,15 +287,15 @@
   vertical-align: middle;
 }
 
-/* The host is the virtualized row; only its final cell draws the outer edge. */
-:host(.view-details-mode) {
-  border-right: 0 !important;
-}
-:host(.view-details-mode) > td:last-child {
-  border-right: var(--lumascope-table-line-width, 1px) solid var(--lumascope-table-line-color, var(--color-border-default, rgb(128 128 128 / 42%))) !important;
+/* The virtual row host contains the same cell separators as ordinary table
+   rows. Every cell gets the same right/bottom line; only the first gets a
+   left edge. There is deliberately no last-cell or column-specific rule. */
+:host(.view-details-mode) > td {
+  border-right: var(--lumascope-table-line-width, 1px) solid var(--lumascope-table-line-color, var(--color-content-default-low, #454545)) !important;
+  border-bottom: var(--lumascope-table-line-width, 1px) solid var(--lumascope-table-line-color, var(--color-content-default-low, #454545)) !important;
 }
 :host(.view-details-mode) > td:first-child {
-  border-left: var(--lumascope-table-line-width, 1px) solid var(--lumascope-table-line-color, var(--color-border-default, rgb(128 128 128 / 42%))) !important;
+  border-left: var(--lumascope-table-line-width, 1px) solid var(--lumascope-table-line-color, var(--color-content-default-low, #454545)) !important;
 }
 
 :host(.view-details-mode) > .detail-suffix.unsupported-suffix small {
