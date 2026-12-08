@@ -504,20 +504,9 @@ html body app-images .detail-native-table > thead > tr > th.detail-row-number-he
   color: #111 !important;
   font-variant-numeric: tabular-nums !important;
 }
-html body app-images .detail-native-table > thead > tr.detail-header-statistics > th {
-  display: flex !important;
-  flex-direction: column !important;
-  align-items: center !important;
-  justify-content: center !important;
-  text-align: center !important;
-}
-html body app-images .detail-native-table > thead > tr.detail-header-statistics .column-count {
-  align-self: center !important;
-  margin: 0 auto 3px !important;
-  font-size: 9px !important;
-  font-weight: 700 !important;
-  line-height: 1 !important;
-}
+/* Browse uses grid tracks for both header rows. Use one shared cell
+   alignment contract for every header cell; do not special-case the
+   statistics row or individual contents. */
 html body app-images .detail-native-table > thead > tr > th {
   display: flex !important;
   flex-direction: column !important;
