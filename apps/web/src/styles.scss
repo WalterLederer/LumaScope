@@ -376,6 +376,9 @@ html body table {
 
 /* Continuous vertical table rules, including the leading edge of every table. */
 html body table { border-left: var(--lumascope-table-line-width, 1px) solid var(--lumascope-table-line-color, var(--color-content-default-low, #454545)) !important; }
+/* Browse rows are independently sized CSS grids. A table-level border adds
+   one extra pixel outside their grid tracks and leaves a bright strip at right. */
+html body table.detail-native-table { border-left: 0 !important; }
 html body table > :is(thead, tbody, tfoot) > tr > :is(th, td) { border-right: var(--lumascope-table-line-width, 1px) solid var(--lumascope-table-line-color, var(--color-content-default-low, #454545)) !important; }
 
 
