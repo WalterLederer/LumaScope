@@ -280,13 +280,13 @@ app-map-window {
      .gpx-db-mode-toggle{display:inline-flex;align-items:center;gap:6px;font-size:12px;white-space:nowrap;cursor:pointer}.gpx-db-mode-toggle input{margin:0;accent-color:var(--theme-button-color,#287fc4)}
      .gpx-database-table{width:100%;min-width:0;overflow-x:auto;overscroll-behavior:contain;scrollbar-gutter:stable}
      
-     .gpx-database-header>*,.gpx-database-file-row>*{display:flex;align-items:center;align-self:stretch;min-width:0;box-sizing:border-box;border-left:0!important;border-right:0!important;padding:8px 8px}.gpx-database-header>*:not(:last-child),.gpx-database-file-row>*:not(:last-child){border-right:var(--lumascope-table-line-width,1px) solid var(--lumascope-table-line-color,var(--color-content-default-low,#454545))!important}.gpx-database-header>*{height:100%;min-height:32px}.gpx-database-file-row>*{height:100%;min-height:34px}
+     
      .gpx-database-file-list{height:260px;min-height:120px;max-height:65vh;resize:vertical;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;scrollbar-gutter:stable;position:relative;box-sizing:border-box;min-width:max-content;padding:0}
-     .gpx-db-sort-button{position:relative;display:block;min-width:0;width:100%;height:100%;padding:2px 8px 2px 3px;border:0;background:transparent;color:inherit;font:inherit;text-align:left;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-     .gpx-db-sort-button:hover{color:var(--color-content-default-high,#fff);text-decoration:underline}
-     .gpx-column-resizer{position:absolute;right:-6px;top:-4px;bottom:-4px;width:12px;cursor:col-resize;touch-action:none;z-index:2}
-     .gpx-column-resizer:hover{background:color-mix(in srgb,var(--color-accent-default,#2688e8) 12%,transparent)}
-     .gpx-database-header .gpx-db-sort-button{display:block;min-height:26px;padding:2px 8px 2px 3px;border:0;background:transparent;color:inherit;font:inherit;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer}.gpx-database-header .gpx-db-sort-button:hover{color:var(--color-content-default-high,#fff);text-decoration:underline}
+     
+     
+     
+     
+     
      .gpx-database-file-list .gpx-database-file-row{min-width:max-content}
      .gpx-db-select{width:100%;min-width:0;padding:3px 4px;font-size:11px}
      .gpx-database-columns{position:relative;display:inline-flex;align-items:center}
