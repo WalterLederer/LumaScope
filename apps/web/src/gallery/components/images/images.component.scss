@@ -795,6 +795,32 @@
   min-width: 32px !important;
   min-height: 32px !important;
 }
+
+/* Keep the Thumb/Name separator attached to the Thumb cell when columns move. */
+.detail-native-table > tbody.images.details-list > tr:not(.detail-virtual-spacer) > td.detail-thumb {
+  border-right: var(--lumascope-table-line-width, 1px) solid var(--lumascope-table-line-color, var(--color-border-default, rgb(128 128 128 / 42%))) !important;
+  box-shadow: inset -1px 0 0 var(--lumascope-table-line-color, var(--color-border-default, rgb(128 128 128 / 42%)));
+}
+
+/* The final body cell owns the right edge; do not let the row/table surface
+   show through as a bright strip beside the last grid track. */
+.detail-native-table > tbody.images.details-list > tr:not(.detail-virtual-spacer) > td:last-child {
+  border-right: var(--lumascope-table-line-width, 1px) solid var(--lumascope-table-line-color, var(--color-border-default, rgb(128 128 128 / 42%))) !important;
+  box-shadow: inset -1px 0 0 var(--lumascope-table-line-color, var(--color-border-default, rgb(128 128 128 / 42%))) !important;
+}
+
+/* Folder glyphs occupy the centre of their grid cell, like thumbnail previews. */
+.detail-native-table > tbody.images.details-list > tr.detail-folder-row > td.browse-folder-thumb {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  text-align: center;
+}
+.detail-native-table > tbody.images.details-list > tr.detail-folder-row > td.browse-folder-thumb ui-icon {
+  display: block;
+  flex: 0 0 auto;
+}
 /* Text wrappers inside detail cells must inherit the configured table font;
    nested strong/small/span rules must not create per-column exceptions. */
 .detail-native-table > tbody.images.details-list > tr > td:is(
