@@ -793,9 +793,9 @@
 .detail-native-table > tbody.images.details-list > tr > td.detail-size {
   --detail-progress-color: var(--detail-size-progress-color, #8e63ce);
 }
-/* Every Browse file and folder row uses the same very subtle hover tint.
-   Do not restrict this to virtual-row markers: file-row hosts may not carry
-   that class even though they are real, interactive data rows. */
+/* Folder and file rows share the same clearly visible light-orange hover tint.
+   File rows are component hosts, so their cell backgrounds are handled in the
+   thumbnail component stylesheet as well. */
 .detail-native-table > tbody.images.details-list > tr:not(.detail-virtual-spacer):hover > td {
   background-color: color-mix(in srgb, var(--lumascope-table-hover-color) var(--lumascope-table-hover-opacity), var(--detail-odd-row-color, #ffffff)) !important;
   filter: none !important;
