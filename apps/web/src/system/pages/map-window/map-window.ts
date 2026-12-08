@@ -9141,7 +9141,11 @@ export class MapWindow implements OnInit, OnDestroy {
       : Number.isFinite(declaredWidth) && declaredWidth > 0
         ? declaredWidth
         : cell.getBoundingClientRect().width;
-    const minimum = columnIndex === 0 ? 44 : columnIndex === 3 ? 64 : columnIndex === 5 ? 180 : 42;
+    const addressResults = table.classList.contains('offline-address-results-table');
+    const minimum = addressResults
+      ? ([200, 64, 72, 72, 60, 70, 64, 32, 120][columnIndex] ?? 42)
+      : columnIndex === 0 ? 44 : columnIndex === 3 ? 64 : columnIndex === 5 ? 180 : 42;
+    const settingKey = addressResults ? 'offlineAddressResultsColumnWidths' : 'offlineFilesColumnWidths';
     startTableColumnResize(event, startWidth, minimum, 1200,
       width => table.style.setProperty(`--offline-col-${columnIndex}`, `${width}px`),
       () => {
@@ -9150,9 +9154,18 @@ export class MapWindow implements OnInit, OnDestroy {
           const value = Number.parseFloat(getComputedStyle(table).getPropertyValue(`--offline-col-${index}`));
           if (Number.isFinite(value) && value > 0) widths[index] = value;
         }
-        this.saveSetting('offlineFilesColumnWidths', JSON.stringify(widths));
+        this.saveSetting(settingKey, JSON.stringify(widths));
       },
     );
+  };
+  protected readonly offlineAddressResultsColumnWidth = (columnIndex: number): string => {
+    const defaults = [340, 90, 120, 120, 90, 100, 90, 44, 190];
+    try {
+      const saved = JSON.parse(this.readSetting('offlineAddressResultsColumnWidths', '{}')) as Record<string, number>;
+      const value = saved?.[String(columnIndex)];
+      const minimum = [200, 64, 72, 72, 60, 70, 64, 32, 120][columnIndex] ?? 42;
+      return `${Math.max(minimum, Math.min(1200, Number.isFinite(value) && value > 0 ? value : defaults[columnIndex] ?? 100))}px`;
+    } catch { return `${defaults[columnIndex] ?? 100}px`; }
   };
   protected readonly mapGridColumnWidth = (settingKey: string, columnIndex: number): string | null => {
     try {
