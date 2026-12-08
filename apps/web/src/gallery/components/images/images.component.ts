@@ -38,7 +38,6 @@ import { TimelineIndicatorsComponent } from '../timeline-indicators/timeline-ind
 import { imageUrl, thumbUrl } from '../../../viewer/utils/image-url';
 import { formatDecimalNumber, formatNumber } from '../../../ui/utils/format-number';
 import { startTableColumnResize } from '../../../ui/utils/table-column-resize';
-import { TableColumnReorderDirective } from '../../../ui/directives/table-column-reorder.directive';
 import { GalleryViewMode, groupImagesByYearAndMonth, YearGroup } from './images.component.types';
 
 type DetailSortColumn = 'name' | 'date' | 'gpsDate' | 'size' | 'suffix' | 'gps' | 'location' | 'path';
@@ -90,8 +89,7 @@ const defaultDetailTablePreferences: DetailTablePreferences = {
     CdkMenuTrigger,
     TimelineIndicatorsComponent,
     TextComponent ,
-    ButtonTooltipDirective,
-    TableColumnReorderDirective
+    ButtonTooltipDirective
   ],
   templateUrl: './images.component.html',
   styleUrl: './images.component.scss',
@@ -773,27 +771,6 @@ export class ImagesComponent {
     'number', 'actions', 'thumbnail', 'name', 'date', 'gpsDate', 'dimensions', 'size',
     'suffix', 'gps', 'location', 'path', 'dynamicRange', 'thumbnailStatus', 'fullSize'
   ];
-  readonly detailColumnTracks = [
-    'var(--detail-number-width, 42px)',
-    'var(--detail-actions-width, 66px)',
-    'max(28px, calc(var(--detail-thumb-width, 36px) + 4px + var(--detail-col-0-delta, 0px)))',
-    'var(--detail-col-1-width, 210px)', 'var(--detail-col-2-width, 150px)',
-    'var(--detail-col-3-width, 150px)', 'var(--detail-col-4-width, 130px)',
-    'var(--detail-col-5-width, 100px)', 'var(--detail-col-6-width, 75px)',
-    'var(--detail-col-7-width, 150px)', 'var(--detail-col-8-width, 240px)',
-    'var(--detail-col-9-width, 220px)', 'var(--detail-col-10-width, 65px)',
-    'var(--detail-col-11-width, 65px)', 'var(--detail-col-12-width, 150px)'
-  ];
-  readonly detailColumnOrder = computed<string[]>(() => {
-    const saved = this.appConfig()?.system.tableColumnOrders?.['gallery-details'] ?? [];
-    const valid = saved.filter(key => this.detailColumnKeys.includes(key));
-    const ordered = [...valid, ...this.detailColumnKeys.filter(key => !valid.includes(key))];
-    return saved.includes('number') ? ordered : ['number', ...ordered.filter(key => key !== 'number')];
-  });
-  protected readonly saveDetailColumnOrder = (order: string[]): void => {
-    const tableColumnOrders = this.appConfig()?.system.tableColumnOrders ?? {};
-    this.configuration.updateSystemConfig({ tableColumnOrders: { ...tableColumnOrders, 'gallery-details': order } });
-  };
   readonly detailActionsColumnPosition = computed<'left' | 'right'>(() => 'left');
 
   protected readonly relativeDetailPath = (image: FileInfo): string => {
