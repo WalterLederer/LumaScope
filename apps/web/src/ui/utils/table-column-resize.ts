@@ -1,28 +1,28 @@
 /** Shared pointer-driven column resize interaction for all data tables. */
 const autoFitHandlers = new WeakMap<HTMLElement, (event: MouseEvent) => void>();
 
-function measureColumnContentWidth(handle: HTMLElement): number | null {
-  const header = handle.closest('th') as HTMLTableCellElement | null;
-  const table = handle.closest('table') as HTMLTableElement | null;
-  if (!header || !table) return null;
-  const columnIndex = header.cellIndex;
+export function measureTableColumnContentWidth(table: HTMLTableElement, columnIndex: number): number | null {
   const context = table.ownerDocument.createElement('canvas').getContext('2d');
   if (!context) return null;
-
   const rows = Array.from(table.rows);
   const headerRows = rows.filter(row => row.parentElement?.tagName === 'THEAD');
-  const dataRows = rows.filter(row => row.parentElement?.tagName !== 'THEAD'
-    && !row.classList.contains('detail-virtual-spacer')).slice(0, 300);
+  const dataRows = rows.filter(row => row.parentElement?.tagName !== 'THEAD' && !row.classList.contains('detail-virtual-spacer')).slice(0, 300);
   let maximum = 40;
   for (const row of [...headerRows, ...dataRows]) {
     const cell = row.cells.item(columnIndex);
     if (!cell || cell.hidden || cell.getClientRects().length === 0) continue;
     const style = table.ownerDocument.defaultView?.getComputedStyle(cell);
     context.font = style?.font ?? '12px sans-serif';
-    const content = (cell.textContent ?? '').replace(/\s+/g, ' ').trim();
+    const content = (cell.textContent ?? '').replace(/\\s+/g, ' ').trim();
     if (content) maximum = Math.max(maximum, context.measureText(content).width + 28);
   }
   return Math.min(1600, Math.ceil(maximum));
+}
+
+function measureColumnContentWidth(handle: HTMLElement): number | null {
+  const header = handle.closest('th') as HTMLTableCellElement | null;
+  const table = handle.closest('table') as HTMLTableElement | null;
+  return header && table ? measureTableColumnContentWidth(table, header.cellIndex) : null;
 }
 
 export function startTableColumnResize(
