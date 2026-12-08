@@ -2840,6 +2840,8 @@ html body .map-window .custom-poi-row > .custom-poi-feature-code > strong {
 }
 .map-window .custom-poi-native-table tbody tr.selected { background: var(--lumascope-table-selected-background, color-mix(in srgb, var(--color-accent-default, #2688e8) 16%, transparent)); }
 
+.map-window .routing-points-table-wrap { position: relative; display: block; width: 100%; min-width: 0; }
+
 /* Routing points share the native table structure; row order is the route order
    and is intentionally not sortable because it changes route semantics. */
 .map-window .routing-points-list {
