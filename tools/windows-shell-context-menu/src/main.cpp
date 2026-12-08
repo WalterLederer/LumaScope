@@ -1596,7 +1596,7 @@ LRESULT CALLBACK HostWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
                                     fwprintf(stderr, L"[LumaScopeShellHost] TrackPopupMenuEx returned command=%u.\n", selected);
                                     if (selected == kEditContextMenuCommand) {
                                         MergeStoredMenuEntries(menuEntries, orderedKeys);
-                                        if (EditMenuFilter(menuEntries, selectedFilter, filterConfigured, folderMenu, x, y))
+                                        if (EditMenuFilter(menuEntries, selectedFilter, filterConfigured, folderMenu, x, y)) {
                                             EmitMenuFilter(menuEntries, selectedFilter, folderMenu);
                                             Log(folderMenu
                                                 ? "[LumaScopeShellHost] Folder context-menu selection saved.\\n"
