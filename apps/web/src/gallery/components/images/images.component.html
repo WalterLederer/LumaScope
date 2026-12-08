@@ -36,6 +36,10 @@
               </section>
     }
     <table class="detail-native-table" [class.without-thumbnails]="viewMode() === 'details-no-thumbnails'" aria-label="Image details"
+      [appTableColumnReorder]="detailColumnKeys"
+      [columnOrder]="detailColumnOrder()"
+      [columnTracks]="detailColumnTracks"
+      (columnOrderChange)="saveDetailColumnOrder($event)"
       [style.--detail-number-width.px]="detailColumnWidths()[-2]"
       [style.--detail-actions-width.px]="detailColumnWidths()[-1]"
       [style.--detail-col-0-delta.px]="detailColumnWidths()[0]"
