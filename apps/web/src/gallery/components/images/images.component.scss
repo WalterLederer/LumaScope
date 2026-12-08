@@ -471,6 +471,37 @@
   border-bottom: 3px solid var(--lumascope-table-line-color, var(--color-border-default, rgb(128 128 128 / 42%)));
 }
 
+/* The virtualized grid rows have no native table border-collapse. Keep their
+   final visible cell flush with the same single-pixel right edge as both headers. */
+.detail-native-table > thead > tr > th:last-child,
+.detail-native-table > tbody.images.details-list > tr:not(.detail-virtual-spacer) > td:last-child {
+  border-right: 0 !important;
+  box-shadow: none !important;
+}
+.detail-native-table > thead > tr.detail-header-statistics > th:last-child {
+  border-right: 0 !important;
+}
+
+/* Empty-state rows span the complete virtualized grid instead of behaving
+   like the first (Name) column and clipping their message. */
+.detail-native-table > tbody.images.details-list > tr.detail-empty-state {
+  display: grid;
+  grid-template-columns: var(--detail-grid-columns);
+  width: max-content;
+  min-width: 100%;
+}
+.detail-native-table > tbody.images.details-list > tr.detail-empty-state > td {
+  grid-column: 1 / -1;
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  overflow: visible;
+  text-overflow: clip;
+  white-space: normal;
+  text-align: center;
+  border-right: 0 !important;
+}
+
 .detail-native-table th,
 .detail-native-table td {
   position: relative;
