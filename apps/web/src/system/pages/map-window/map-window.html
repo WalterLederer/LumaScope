@@ -699,7 +699,6 @@
   <div class="settings-tab-content custom-poi-tab">
     <div class="custom-poi-toolbar">
       <span class="offline-map-status">User-defined POIs · right-click the map to add a POI</span>
-      <span class="table-header-row-count lumascope-table-row-number" [attr.aria-label]="customMapPois().length + ' custom POIs'">{{ customMapPois().length }}</span>
       <button type="button" class="offline-map-add-button" (click)="toggleExcludedPois()">{{ showExcludedPois() ? 'Hide disabled POIs' : 'Show disabled POIs' }} ({{ excludedPois().length }})</button>
     </div>
     <div class="custom-poi-table-scroll">
