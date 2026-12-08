@@ -2349,3 +2349,48 @@ html body app-map-window .map-window .mbtiles-map-table > thead > tr > th:not(.o
 
 .map-window .offline-address-results-table { width: max-content; min-width: 100%; max-width: none; table-layout: auto; }
 .map-window .offline-address-results-table th { position: relative; overflow: visible; }
+
+
+/* Shared horizontal sizing: fill available width when columns fit; scroll only
+   when the table's intrinsic content is genuinely wider than its viewport. */
+.map-window :is(
+  .gpx-database-table,
+  .download-source-table-wrap,
+  .offline-catalogue-table-wrap,
+  .custom-poi-table-scroll,
+  .routing-points-table-wrap,
+  .offline-address-results,
+  .reverse-geocode-table-wrap,
+  .mbtiles-map-list
+) {
+  width: 100% !important;
+  max-width: 100% !important;
+  min-width: 0 !important;
+  box-sizing: border-box !important;
+}
+.map-window :is(
+  .gpx-database-table,
+  .download-source-table-wrap,
+  .offline-catalogue-table-wrap,
+  .custom-poi-table-scroll,
+  .routing-points-table-wrap,
+  .offline-address-results,
+  .reverse-geocode-table-wrap,
+  .mbtiles-map-list
+) > table,
+.map-window :is(
+  .gpx-database-native-table,
+  .download-source-table,
+  .offline-catalogue-table,
+  .offline-files-resizable-table,
+  .custom-poi-native-table,
+  .routing-points-native-table,
+  .offline-address-results-table,
+  .reverse-geocode-values-table,
+  .mbtiles-map-table
+) {
+  width: max-content;
+  min-width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
+}
