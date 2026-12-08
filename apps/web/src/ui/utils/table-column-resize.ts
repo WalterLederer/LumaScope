@@ -45,7 +45,16 @@ export function measureTableColumnContentWidth(table: HTMLTableElement, columnIn
       contentWidth = Math.max(contentWidth, context.measureText(controlText).width + horizontalChrome + arrowAllowance);
     }
 
-    if (contentWidth > 0) maximum = Math.max(maximum, contentWidth + 28);
+    if (contentWidth > 0) {
+      const cellChrome = style
+        ? (Number.parseFloat(style.paddingLeft) || 0)
+          + (Number.parseFloat(style.paddingRight) || 0)
+          + (Number.parseFloat(style.borderLeftWidth) || 0)
+          + (Number.parseFloat(style.borderRightWidth) || 0)
+        : 16;
+      const resizeHandleAllowance = cell.querySelector('.offline-column-resizer, .gpx-column-resizer, .grid-column-resizer') ? 8 : 0;
+      maximum = Math.max(maximum, contentWidth + cellChrome + resizeHandleAllowance + 4);
+    }
   }
   return Math.min(1600, Math.ceil(maximum));
 }
