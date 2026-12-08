@@ -439,12 +439,8 @@
     var(--detail-actions-width, 66px);
 }
 
-/* The header rows also keep their action cell first in the DOM. Explicitly
-   place it in the final grid track to match the reordered body rows. */
-.detail-native-table.actions-column-right > thead > tr > .detail-actions-heading,
-.detail-native-table.actions-column-right > thead > tr > .detail-actions-statistics {
-  grid-column: -1;
-}
+/* In right-hand mode the action cells are already last in the DOM.
+   Grid auto-placement therefore puts them in the final declared track. */
   display: block;
   width: max-content;
   min-width: 0;
