@@ -595,14 +595,15 @@
       <div class="routing-points-list" [style.max-height]="routingPointListMaxHeight()">
         <table class="routing-points-native-table" aria-label="Route points"
           [appTableColumnReorder]="['actions-left', 'use', 'mark', 'name', 'location', 'actions-right']"
-          [columnOrder]="tableColumnOrder('routing-points', ['actions-left', 'use', 'mark', 'name', 'location', 'actions-right'])"
-          [columnTracks]="['46px', 'auto', 'auto', 'auto', 'auto', '46px']"
+          [columnOrder]="tableColumnOrder('routing-points', ['number', 'actions-left', 'use', 'mark', 'name', 'location', 'actions-right'])"
+          [columnTracks]="['34px', '46px', 'auto', 'auto', 'auto', 'auto', '46px']"
           (columnOrderChange)="saveTableColumnOrder('routing-points', $event)"
           [style.--routingPointColumnWidths-0]="mapGridColumnWidth('routingPointColumnWidths', 0)"
           [style.--routingPointColumnWidths-1]="mapGridColumnWidth('routingPointColumnWidths', 1)"
           [style.--routingPointColumnWidths-2]="mapGridColumnWidth('routingPointColumnWidths', 2)"
           [style.--routingPointColumnWidths-3]="mapGridColumnWidth('routingPointColumnWidths', 3)">
           <colgroup>
+            <col style="width:34px">
             <col [class.action-column-collapsed]="routePointActionsColumnPosition() !== 'left'" style="width:46px">
             <col style="width:auto">
             <col style="width:auto">
@@ -612,8 +613,8 @@
           </colgroup>
           <thead>
             <tr class="routing-points-native-header">
+              <th scope="col" class="routing-row-number"><span class="table-header-row-count lumascope-table-row-number" [attr.aria-label]="routeWaypoints().length + ' route points'">{{ routeWaypoints().length }}</span></th>
               <th scope="col" class="routing-header-actions" [class.action-column-collapsed]="routePointActionsColumnPosition() !== 'left'">
-                <span class="table-header-row-count lumascope-table-row-number" [attr.aria-label]="routeWaypoints().length + ' route points'">{{ routeWaypoints().length }}</span>
                 <button type="button" class="file-row-menu-trigger lumascope-table-icon-button" (click)="toggleRoutePointHeaderActionMenu($event)" [attr.aria-expanded]="routePointHeaderActionMenuOpen()" aria-haspopup="menu" aria-label="Routing points list options" title="Routing points list options">☰</button>
               </th>
               <th scope="col" class="routing-header-active">Use<span class="grid-column-resizer" (pointerdown)="startMapGridColumnResize($event, '.routing-points-native-table', 'routingPointColumnWidths', 0, 28)" title="Resize Use column"></span></th>
@@ -621,7 +622,6 @@
               <th scope="col" class="routing-header-name">Name<span class="grid-column-resizer" (pointerdown)="startMapGridColumnResize($event, '.routing-points-native-table', 'routingPointColumnWidths', 2, 100)" title="Resize Name column"></span></th>
               <th scope="col" class="routing-header-location">Location<span class="grid-column-resizer" (pointerdown)="startMapGridColumnResize($event, '.routing-points-native-table', 'routingPointColumnWidths', 3, 120)" title="Resize Location column"></span></th>
               <th scope="col" class="routing-header-actions" [class.action-column-collapsed]="routePointActionsColumnPosition() !== 'right'">
-                <span class="table-header-row-count lumascope-table-row-number" [attr.aria-label]="routeWaypoints().length + ' route points'">{{ routeWaypoints().length }}</span>
                 <button type="button" class="file-row-menu-trigger lumascope-table-icon-button" (click)="toggleRoutePointHeaderActionMenu($event)" [attr.aria-expanded]="routePointHeaderActionMenuOpen()" aria-haspopup="menu" aria-label="Routing points list options" title="Routing points list options">☰</button>
               </th>
             </tr>
@@ -629,8 +629,8 @@
           <tbody>
             @for (point of routeWaypoints(); track $index; let i = $index) {
               <tr class="routing-point-native-row" [class.selected]="selectedRoutePointIndex() === i" (click)="selectRoutePoint(i)" [class.inactive]="point.active === false">
+                <td class="routing-row-number"><span class="lumascope-table-row-number">{{ i + 1 }}</span></td>
                 <td class="routing-point-actions" [class.action-column-collapsed]="routePointActionsColumnPosition() !== 'left'">
-                  <span class="routing-point-index table-row-number lumascope-table-row-number">{{ i + 1 }}</span>
                   @if (selectedRoutePointIndex() === i) { <button type="button" class="file-row-menu-trigger" (click)="toggleRoutePointActionMenu(i, $event); $event.stopPropagation()" [attr.aria-expanded]="routePointActionMenuOpen() === i" aria-haspopup="menu" [attr.aria-label]="'Actions for route point ' + (i + 1)" title="Point actions">☰</button> }
                 </td>
                 <td class="routing-point-active-cell gpx-active-toggle"><input type="checkbox" [checked]="point.active !== false" (change)="changeRouteWaypointActive(i, $any($event.target).checked)" [attr.aria-label]="'Use route point ' + (i + 1)" title="Include this point in route calculation"></td>
@@ -638,7 +638,6 @@
                 <td class="routing-point-name">{{ point.name || 'Location name not resolved' }}</td>
                 <td class="routing-point-location">{{ point.latitude.toFixed(6) }}, {{ point.longitude.toFixed(6) }}</td>
                 <td class="routing-point-actions" [class.action-column-collapsed]="routePointActionsColumnPosition() !== 'right'">
-                  <span class="routing-point-index table-row-number lumascope-table-row-number">{{ i + 1 }}</span>
                   @if (selectedRoutePointIndex() === i) { <button type="button" class="file-row-menu-trigger" (click)="toggleRoutePointActionMenu(i, $event); $event.stopPropagation()" [attr.aria-expanded]="routePointActionMenuOpen() === i" aria-haspopup="menu" [attr.aria-label]="'Actions for route point ' + (i + 1)" title="Point actions">☰</button> }
                 </td>
               </tr>
@@ -712,14 +711,15 @@
     <div class="custom-poi-table-scroll">
     <table class="custom-poi-native-table" aria-label="User-defined POIs"
       [appTableColumnReorder]="['actions-left', 'preview', 'name', 'feature', 'coordinates', 'actions-right']"
-      [columnOrder]="tableColumnOrder('custom-poi', ['actions-left', 'preview', 'name', 'feature', 'coordinates', 'actions-right'])"
-      [columnTracks]="['52px', 'auto', 'auto', 'auto', 'auto', '34px']"
+      [columnOrder]="tableColumnOrder('custom-poi', ['number', 'actions-left', 'preview', 'name', 'feature', 'coordinates', 'actions-right'])"
+      [columnTracks]="['34px', '52px', 'auto', 'auto', 'auto', 'auto', '34px']"
       (columnOrderChange)="saveTableColumnOrder('custom-poi', $event)"
       [style.--customPoiColumnWidths-1]="mapGridColumnWidth('customPoiColumnWidths', 1)"
       [style.--customPoiColumnWidths-2]="mapGridColumnWidth('customPoiColumnWidths', 2)"
       [style.--customPoiColumnWidths-3]="mapGridColumnWidth('customPoiColumnWidths', 3)"
       [style.--customPoiColumnWidths-4]="mapGridColumnWidth('customPoiColumnWidths', 4)">
       <colgroup>
+        <col style="width:34px">
         <col style="width:52px" [class.action-column-collapsed]="customPoiActionsColumnPosition() !== 'left'">
         <col style="width:auto">
         <col style="width:auto">
@@ -729,6 +729,7 @@
       </colgroup>
       <thead>
         <tr class="custom-poi-native-header">
+          <th scope="col" class="custom-poi-index"><span class="table-header-row-count lumascope-table-row-number" [attr.aria-label]="customMapPois().length + ' POIs'">{{ customMapPois().length }}</span></th>
           <th scope="col" class="custom-poi-header-actions" [class.action-column-collapsed]="customPoiActionsColumnPosition() !== 'left'">
             @if (customPoiActionsColumnPosition() === 'left') {
               <button type="button" class="file-row-menu-trigger custom-poi-header-trigger lumascope-table-icon-button" (click)="toggleCustomPoiHeaderActionMenu($event)" [attr.aria-expanded]="customPoiHeaderActionMenuOpen()" aria-haspopup="menu" aria-label="POI table options" title="POI table options">☰</button>
@@ -739,7 +740,6 @@
           <th scope="col" class="custom-poi-data-heading"><span class="table-sort-button custom-poi-sort-label" role="button" tabindex="0" (click)="sortCustomPois('feature')" (keydown.enter)="sortCustomPois('feature')" (keydown.space)="$event.preventDefault(); sortCustomPois('feature')"><span>Feature / Category</span><span class="table-sort-indicator" aria-hidden="true">{{ customPoiSortIndicator('feature') }}</span></span><span class="grid-column-resizer" (pointerdown)="startMapGridColumnResize($event, '.custom-poi-native-table', 'customPoiColumnWidths', 3, 90)" title="Resize Feature column"></span></th>
           <th scope="col" class="custom-poi-data-heading"><span class="table-sort-button custom-poi-sort-label" role="button" tabindex="0" (click)="sortCustomPois('coordinates')" (keydown.enter)="sortCustomPois('coordinates')" (keydown.space)="$event.preventDefault(); sortCustomPois('coordinates')"><span>Coordinates</span><span class="table-sort-indicator" aria-hidden="true">{{ customPoiSortIndicator('coordinates') }}</span></span><span class="grid-column-resizer" (pointerdown)="startMapGridColumnResize($event, '.custom-poi-native-table', 'customPoiColumnWidths', 4, 90)" title="Resize Coordinates column"></span></th>
           <th scope="col" class="custom-poi-header-actions" [class.action-column-collapsed]="customPoiActionsColumnPosition() === 'left'">
-            <span class="table-header-row-count lumascope-table-row-number" [attr.aria-label]="customMapPois().length + ' POIs'">{{ customMapPois().length }}</span>
             <button type="button" class="file-row-menu-trigger custom-poi-header-trigger lumascope-table-icon-button" (click)="toggleCustomPoiHeaderActionMenu($event)" [attr.aria-expanded]="customPoiHeaderActionMenuOpen()" aria-haspopup="menu" aria-label="POI table options" title="POI table options">☰</button>
           </th>
         </tr>
@@ -747,8 +747,8 @@
       <tbody>
         @for (poi of customMapPoisSorted(); track poi.id; let i = $index) {
           <tr class="custom-poi-native-row" [class.selected]="selectedCustomPoiId() === poi.id" (click)="selectCustomPoi(poi.id)">
+            <td class="custom-poi-index"><span class="lumascope-table-row-number">{{ i + 1 }}</span></td>
             <td class="custom-poi-row-actions" [class.action-column-collapsed]="customPoiActionsColumnPosition() !== 'left'">
-              <span class="custom-poi-index lumascope-table-row-number">{{ i + 1 }}</span>
               @if (selectedCustomPoiId() === poi.id) {
                 <button type="button" class="file-row-menu-trigger" (click)="toggleCustomPoiActionMenu(poi.id, $event)" [attr.aria-expanded]="customPoiActionMenuOpen() === poi.id" aria-haspopup="menu" [attr.aria-label]="'Actions for ' + poi.name" title="POI actions">☰</button>
               }
@@ -758,7 +758,6 @@
             <td class="custom-poi-feature-code">{{ (poi.categoryName || poi.featureName) + ' · ' + (poi.categoryId || (poi.featureClass + '.' + poi.featureCode)) }}</td>
             <td class="custom-poi-coordinates">{{ formatGpsCoordinates(poi.latitude, poi.longitude) }}</td>
             <td class="custom-poi-row-actions" [class.action-column-collapsed]="customPoiActionsColumnPosition() === 'left'">
-              <span class="custom-poi-index lumascope-table-row-number">{{ i + 1 }}</span>
               @if (selectedCustomPoiId() === poi.id) {
                 <button type="button" class="file-row-menu-trigger" (click)="toggleCustomPoiActionMenu(poi.id, $event)" [attr.aria-expanded]="customPoiActionMenuOpen() === poi.id" aria-haspopup="menu" [attr.aria-label]="'Actions for ' + poi.name" title="POI actions">☰</button>
               }
