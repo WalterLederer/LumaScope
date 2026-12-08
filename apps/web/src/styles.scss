@@ -503,19 +503,6 @@ html body app-images .detail-native-table > thead > tr > th.detail-row-number-he
   color: #111 !important;
   font-variant-numeric: tabular-nums !important;
 }
-/* Keep every cell and its content in Browse's statistics header row centred. */
-html body app-images .detail-native-table > thead > tr.detail-header-statistics > th {
-  display: flex !important;
-  align-items: center !important;
-  justify-content: center !important;
-  text-align: center !important;
-  vertical-align: middle !important;
-}
-html body app-images .detail-native-table > thead > tr.detail-header-statistics > th > .column-summary {
-  align-items: center !important;
-  justify-content: center !important;
-  text-align: center !important;
-}
 html body app-images .detail-native-table > thead > tr.detail-header-statistics .column-count {
   font-size: 10px !important;
   font-weight: 700 !important;
