@@ -171,45 +171,35 @@ export class TreeComponent<T> implements AfterViewInit, OnDestroy {
 
     const buildPath = (selector: string, lastUsed = false): string => {
       const branches = Array.from(surface.querySelectorAll<HTMLElement>(selector));
-      const points = branches
+      const rows = branches
         .map(branch => {
           const row = branch.querySelector<HTMLElement>(':scope > ui-tree-node');
           if (!row) return null;
           const disclosure = row.querySelector<HTMLElement>('.expand-indicator, .expand-placeholder');
           if (!disclosure) return null;
-
-          const disclosureRect = disclosure.getBoundingClientRect();
           const rowRect = row.getBoundingClientRect();
+          const disclosureRect = disclosure.getBoundingClientRect();
           if (rowRect.height === 0 || disclosureRect.width === 0) return null;
-
-          // Both guides use the disclosure indicator (or its placeholder)
-          // as their horizontal anchor. The Last used guide is 28px left of
-          // that anchor. Crucially, Y is the centre of the complete ui-tree-node
-          // row, not the disclosure element: the step belongs to the indented
-          // child row, one row BELOW the expanded parent.
           return {
-            x: disclosureRect.left - surfaceRect.left - 4 + (lastUsed ? -28 : 0),
-            y: rowRect.top + rowRect.height * 0.5 - surfaceRect.top
+            x: disclosureRect.left - surfaceRect.left - 4,
+            y: rowRect.top + rowRect.height / 2 - surfaceRect.top
           };
         })
-        // Process only visible path rows, in their actual top-to-bottom order.
         .filter((point): point is { x: number; y: number } => point !== null)
         .sort((a, b) => a.y - b.y);
 
-      if (points.length < 2) return '';
-      let path = `M ${points[0].x} ${points[0].y}`;
-      for (let index = 1; index < points.length; index++) {
-        const previous = points[index - 1];
-        const current = points[index];
-
-        // Travel vertically to the centre of the NEXT row first. Only there,
-        // on the indented child's own row, make the horizontal level change.
-        path += ` L ${previous.x} ${current.y}`;
-        if (Math.abs(current.x - previous.x) > 0.5) {
-          path += ` L ${current.x} ${current.y}`;
-        }
-      }
-      return path;
+      if (rows.length < 2) return '';
+      const first = rows[0];
+      const target = rows[rows.length - 1];
+      // One straight guide follows the tree vertically; at the destination
+      // it turns right and ends immediately before the disclosure control.
+      // Keep Last used subtly offset so both guides remain distinguishable.
+      const offsetX = lastUsed ? -4 : 0;
+      const offsetY = lastUsed ? -3 : 0;
+      const x = first.x + offsetX;
+      const targetY = target.y + offsetY;
+      const targetX = target.x + offsetX;
+      return `M ${x} ${first.y + offsetY} L ${x} ${targetY} L ${targetX} ${targetY}`;
     };
 
     selectedPath.setAttribute('d', buildPath('.tree-branch.selected-path, .tree-branch.selected-node'));
