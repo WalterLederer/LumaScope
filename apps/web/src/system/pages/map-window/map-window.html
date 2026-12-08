@@ -62,7 +62,7 @@
                   @if (offlineAddressSearchResults().length > 0) {
                     <div class="offline-address-results"><table class="offline-column-resizable offline-address-results-table" aria-label="Offline address search results"
                       [style.--offline-col-0]="offlineAddressResultsColumnWidth(0)" [style.--offline-col-1]="offlineAddressResultsColumnWidth(1)" [style.--offline-col-2]="offlineAddressResultsColumnWidth(2)" [style.--offline-col-3]="offlineAddressResultsColumnWidth(3)" [style.--offline-col-4]="offlineAddressResultsColumnWidth(4)" [style.--offline-col-5]="offlineAddressResultsColumnWidth(5)" [style.--offline-col-6]="offlineAddressResultsColumnWidth(6)" [style.--offline-col-7]="offlineAddressResultsColumnWidth(7)" [style.--offline-col-8]="offlineAddressResultsColumnWidth(8)">
-                      <colgroup><col style="width:var(--offline-col-0,340px)"><col style="width:var(--offline-col-1,90px)"><col style="width:var(--offline-col-2,120px)"><col style="width:var(--offline-col-3,120px)"><col style="width:var(--offline-col-4,90px)"><col style="width:var(--offline-col-5,100px)"><col style="width:var(--offline-col-6,90px)"><col style="width:var(--offline-col-7,44px)"><col style="width:var(--offline-col-8,190px)"><col style="width:20px"></colgroup>
+                      <colgroup><col style="width:auto"><col style="width:auto"><col style="width:auto"><col style="width:auto"><col style="width:auto"><col style="width:auto"><col style="width:auto"><col style="width:auto"><col style="width:auto"><col style="width:20px"></colgroup>
                       <thead><tr><th scope="col">Address<span class="offline-column-resizer" role="separator" aria-orientation="vertical" aria-label="Resize Address column" (pointerdown)="startOfflineColumnResize($event, 0)"></span></th><th scope="col">Type<span class="offline-column-resizer" role="separator" aria-orientation="vertical" aria-label="Resize Type column" (pointerdown)="startOfflineColumnResize($event, 1)"></span></th><th scope="col">Category<span class="offline-column-resizer" role="separator" aria-orientation="vertical" aria-label="Resize Category column" (pointerdown)="startOfflineColumnResize($event, 2)"></span></th><th scope="col">Subcategory<span class="offline-column-resizer" role="separator" aria-orientation="vertical" aria-label="Resize Subcategory column" (pointerdown)="startOfflineColumnResize($event, 3)"></span></th><th scope="col">Match<span class="offline-column-resizer" role="separator" aria-orientation="vertical" aria-label="Resize Match column" (pointerdown)="startOfflineColumnResize($event, 4)"></span></th><th scope="col">Distance<span class="offline-column-resizer" role="separator" aria-orientation="vertical" aria-label="Resize Distance column" (pointerdown)="startOfflineColumnResize($event, 5)"></span></th><th scope="col">Direction<span class="offline-column-resizer" role="separator" aria-orientation="vertical" aria-label="Resize Direction column" (pointerdown)="startOfflineColumnResize($event, 6)"></span></th><th scope="col">Arrow<span class="offline-column-resizer" role="separator" aria-orientation="vertical" aria-label="Resize Arrow column" (pointerdown)="startOfflineColumnResize($event, 7)"></span></th><th scope="col">Coordinates<span class="offline-column-resizer" role="separator" aria-orientation="vertical" aria-label="Resize Coordinates column" (pointerdown)="startOfflineColumnResize($event, 8)"></span></th><th class="offline-address-result-fill" aria-hidden="true"></th></tr></thead>
                       <tbody>
                         @for (result of offlineAddressSearchResults(); track result.latitude + ':' + result.longitude + ':' + result.display_name) {
@@ -591,10 +591,10 @@
           [style.--routingPointColumnWidths-3]="mapGridColumnWidth('routingPointColumnWidths', 3)">
           <colgroup>
             <col [hidden]="routePointActionsColumnPosition() !== 'left'" style="width:46px">
-            <col [style.width]="'var(--routingPointColumnWidths-0, 28px)'">
-            <col [style.width]="'var(--routingPointColumnWidths-1, 32px)'">
-            <col [style.width]="'var(--routingPointColumnWidths-2, 220px)'">
-            <col [style.width]="'var(--routingPointColumnWidths-3, 180px)'">
+            <col style="width:auto">
+            <col style="width:auto">
+            <col style="width:auto">
+            <col style="width:auto">
             <col [hidden]="routePointActionsColumnPosition() !== 'right'" style="width:46px">
           </colgroup>
           <thead>
@@ -704,10 +704,10 @@
       <colgroup>
         <col [style.width.px]="customPoiActionsColumnPosition() === 'left' ? 52 : 34">
         <col [hidden]="customPoiActionsColumnPosition() === 'left'" style="width:34px">
-        <col [style.width]="'var(--customPoiColumnWidths-1, 42px)'">
-        <col [style.width]="'var(--customPoiColumnWidths-2, 180px)'">
-        <col [style.width]="'var(--customPoiColumnWidths-3, 170px)'">
-        <col [style.width]="'var(--customPoiColumnWidths-4, 170px)'">
+        <col style="width:auto">
+        <col style="width:auto">
+        <col style="width:auto">
+        <col style="width:auto">
         <col [hidden]="customPoiActionsColumnPosition() === 'left'" style="width:34px">
       </colgroup>
       <thead>
@@ -1573,7 +1573,7 @@
       @if (offlineMapCatalogueFiles().length > 0) {
         <div class="mbtiles-map-table-wrap offline-catalogue-table-wrap">
           <table class="mbtiles-map-table offline-catalogue-table offline-column-resizable">
-            <colgroup><col style="width:var(--offline-col-0,80px)" [hidden]="offlineActionsColumnPosition() !== 'left'"><col style="width:var(--offline-col-1,260px)"><col style="width:var(--offline-col-2,100px)"><col style="width:var(--offline-col-3,160px)"><col style="width:var(--offline-col-4,360px)"><col style="width:80px" [hidden]="offlineActionsColumnPosition() !== 'right'"></colgroup>
+            <colgroup><col style="width:80px" [hidden]="offlineActionsColumnPosition() !== 'left'"><col style="width:auto"><col style="width:auto"><col style="width:auto"><col style="width:auto"><col style="width:80px" [hidden]="offlineActionsColumnPosition() !== 'right'"></colgroup>
             <thead><tr><th class="offline-row-actions offline-actions-header" [hidden]="offlineActionsColumnPosition() !== 'left'"><span class="table-header-row-count lumascope-table-row-number" [attr.aria-label]="offlineMapCatalogueFiles().length + ' rows'">{{ offlineMapCatalogueFiles().length }}</span><button type="button" class="file-row-menu-trigger offline-row-menu-trigger" (click)="toggleOfflineHeaderActionMenu($event); $event.stopPropagation()" [attr.aria-expanded]="offlineHeaderActionMenuOpen()" aria-label="Offline files list options" title="Offline files list options">☰</button></th><th>File name<span class="offline-column-resizer" role="separator" aria-orientation="vertical" aria-label="Resize file name column" (pointerdown)="startOfflineColumnResize($event, 1)"></span></th><th>Type<span class="offline-column-resizer" role="separator" aria-orientation="vertical" aria-label="Resize type column" (pointerdown)="startOfflineColumnResize($event, 2)"></span></th><th>Catalogue date<span class="offline-column-resizer" role="separator" aria-orientation="vertical" aria-label="Resize catalogue date column" (pointerdown)="startOfflineColumnResize($event, 3)"></span></th><th>Source<span class="offline-column-resizer" role="separator" aria-orientation="vertical" aria-label="Resize source column" (pointerdown)="startOfflineColumnResize($event, 4)"></span></th><th class="offline-row-actions offline-actions-header" [hidden]="offlineActionsColumnPosition() !== 'right'"><span class="table-header-row-count lumascope-table-row-number" [attr.aria-label]="offlineMapCatalogueFiles().length + ' rows'">{{ offlineMapCatalogueFiles().length }}</span><button type="button" class="file-row-menu-trigger offline-row-menu-trigger" (click)="toggleOfflineHeaderActionMenu($event); $event.stopPropagation()" [attr.aria-expanded]="offlineHeaderActionMenuOpen()" aria-label="Offline files list options" title="Offline files list options">☰</button></th></tr></thead>
             <tbody>
               @for (file of offlineMapCatalogueFiles(); track file.url) {
