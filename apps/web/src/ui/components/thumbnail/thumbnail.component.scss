@@ -500,6 +500,24 @@
 :host(.view-details-mode) > .detail-actions[hidden] {
   display: none !important;
 }
+/* File-row numbering belongs to ThumbnailComponent: its TDs are inside this
+   component's view-encapsulation boundary. Folder rows intentionally have no row number. */
+:host(.view-details-mode) > .detail-actions::before {
+  content: attr(data-row-number);
+  position: absolute;
+  left: 8px;
+  top: 50%;
+  transform: translateY(-50%);
+  display: block;
+  margin: 0;
+  color: var(--color-content-default-medium, #555);
+  font-size: 10px;
+  line-height: 11px;
+  font-weight: 400;
+  text-align: center;
+  min-width: 20px;
+}
+
 /* Keep the hamburger to the right of the row number in the wider actions column. */
 :host(.view-details-mode) > .detail-actions:not([hidden]) > .detail-row-menu-trigger {
   position: absolute !important;
