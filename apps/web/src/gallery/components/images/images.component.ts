@@ -770,10 +770,11 @@ export class ImagesComponent {
 
   readonly detailColumnWidths = signal<Record<number, number>>({});
   readonly detailColumnKeys = [
-    'actions', 'thumbnail', 'name', 'date', 'gpsDate', 'dimensions', 'size',
+    'number', 'actions', 'thumbnail', 'name', 'date', 'gpsDate', 'dimensions', 'size',
     'suffix', 'gps', 'location', 'path', 'dynamicRange', 'thumbnailStatus', 'fullSize'
   ];
   readonly detailColumnTracks = [
+    '42px',
     'var(--detail-actions-width, 66px)',
     'max(28px, calc(var(--detail-thumb-width, 36px) + 4px + var(--detail-col-0-delta, 0px)))',
     'var(--detail-col-1-width, 210px)', 'var(--detail-col-2-width, 150px)',
@@ -989,7 +990,7 @@ export class ImagesComponent {
     let maximum = 40;
     // Resolve the logical column by its stable key. The user may move any
     // column, so DOM child indexes are no longer column identities.
-    const columnKey = column === 0 ? 'thumbnail' : this.detailColumnKeys[column + 1];
+    const columnKey = column === 0 ? 'thumbnail' : this.detailColumnKeys[column + 2];
     if (!columnKey) return null;
     const findCell = (row: HTMLTableRowElement): HTMLElement | null =>
       Array.from(row.cells).find(cell => cell.dataset['tableColumnKey'] === columnKey) ?? null;
