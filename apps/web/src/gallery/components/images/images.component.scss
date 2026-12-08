@@ -408,7 +408,7 @@
      Avoid native table auto-layout, which previously reassigned resize deltas
      to the Name column and ignored the thumbnail zoom width. */
   --detail-grid-columns:
-    42px
+    var(--detail-number-width, 42px)
     var(--detail-actions-width, 66px)
     max(28px, calc(var(--detail-thumb-width, 36px) + 4px + var(--detail-col-0-delta, 0px)))
     var(--detail-col-1-width, 210px)
