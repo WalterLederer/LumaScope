@@ -321,7 +321,7 @@ html body app-images .detail-actions::before,
   margin-right: 5px !important;
   padding: 0 4px !important;
   border: 1px solid #fff !important;
-  border-radius: 4px !important;
+  border-radius: 6px !important;
   background: #fff !important;
   color: #111 !important;
   box-shadow: 0 1px 3px rgb(0 0 0 / 35%) !important;
@@ -335,6 +335,10 @@ html body app-images .detail-actions::before,
   opacity: 1 !important;
 }
 
+
+.detail-row-number > .lumascope-table-row-number {
+  margin: 0 !important;
+}
 
 /* Shared table column headings and compact table icon buttons. */
 .lumascope-table-column-header{font-family:inherit!important;font-size:var(--gallery-detail-font-size,12px)!important;font-weight:600!important;line-height:1.2!important;color:var(--color-content-default-medium,#aaa)!important;text-align:center!important;border-bottom:var(--lumascope-table-line-width,1px) solid var(--lumascope-table-line-color,var(--color-content-default-low,#454545))!important}
