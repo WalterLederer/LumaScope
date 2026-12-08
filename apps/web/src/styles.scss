@@ -494,7 +494,10 @@ html body :is(
   .detail-native-table > thead > tr > th,
   .routing-points-column-header > *,
   .custom-poi-column-header > *
-) {
+),
+html body app-map-window .map-window .gpx-database-native-table > thead > tr > th,
+html body app-map-window .map-window .routing-points-list > .routing-points-column-header > *,
+html body app-map-window .map-window .custom-poi-list > .custom-poi-column-header > * {
   box-sizing: border-box !important;
   background: var(--color-surface-default-low, #fff) !important;
   background-color: var(--color-surface-default-low, #fff) !important;
@@ -504,6 +507,8 @@ html body :is(
   font-weight: 600 !important;
   text-align: center !important;
   vertical-align: middle !important;
+  justify-content: center !important;
+  align-items: center !important;
 }
 html body :is(
   table:not([role="presentation"]) > thead > tr > th,
