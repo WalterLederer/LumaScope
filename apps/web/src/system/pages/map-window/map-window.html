@@ -753,32 +753,48 @@
       </tbody>
     </table>
       @if (showExcludedPois()) {
-        <section class="custom-poi-list custom-poi-disabled-list" aria-label="Disabled imported POIs"
-          [style.--customPoiColumnWidths-1]="mapGridColumnWidth('customPoiColumnWidths', 1)"
-          [style.--customPoiColumnWidths-2]="mapGridColumnWidth('customPoiColumnWidths', 2)"
-          [style.--customPoiColumnWidths-3]="mapGridColumnWidth('customPoiColumnWidths', 3)"
-          [style.--customPoiColumnWidths-4]="mapGridColumnWidth('customPoiColumnWidths', 4)">
+        <div class="custom-poi-disabled-list" aria-label="Disabled imported POIs">
           <div class="offline-map-status">Hidden imported POIs · removing an entry restores it on the map</div>
-          @if (excludedPois().length === 0) {
-            <div class="routing-empty-message">No disabled POIs.</div>
-          } @else {
-            @for (poi of excludedPois(); track poi.key || (poi.sourceId + ':' + poi.id + ':' + poi.name)) {
-              <div class="custom-poi-row" role="row">
-                <span class="custom-poi-index lumascope-table-row-number"></span>
-                <span class="custom-poi-preview" [attr.aria-label]="'Map symbol preview for ' + poi.name" title="Map symbol preview">
-                  <span class="custom-poi-preview-circle">
-                    @if (poi.sourceId === 'pocketnavigation' && pocketNavigationPoiPreviewIcons()[poi.categoryId || '']; as icon) { <img [src]="icon.dataUrl" [alt]="icon.fileName" /> }
-                  </span>
-                </span>
-                <span class="custom-poi-name"><strong>{{ poi.name }}</strong></span>
-                <span class="custom-poi-feature-code">{{ (poi.sourceId === 'geonames' ? 'GeoNames' : 'Pocketnavigation') + ' · ' + (poi.categoryId || ('ID ' + poi.id)) }}</span>
-                <span class="custom-poi-coordinates">{{ poi.latitude || poi.longitude ? formatGpsCoordinates(poi.latitude, poi.longitude) : 'Coordinates unavailable (legacy entry)' }}</span>
-                <span class="custom-poi-row-actions"><button type="button" class="lumascope-table-icon-button" (click)="removeExcludedPoi(poi)" title="Delete exclusion and show this POI" aria-label="Delete exclusion and show this POI">×</button></span>
-              </div>
-            }
-          }
+          <table class="custom-poi-native-table custom-poi-disabled-native-table" aria-label="Disabled imported POIs"
+            [style.--customPoiColumnWidths-1]="mapGridColumnWidth('customPoiColumnWidths', 1)"
+            [style.--customPoiColumnWidths-2]="mapGridColumnWidth('customPoiColumnWidths', 2)"
+            [style.--customPoiColumnWidths-3]="mapGridColumnWidth('customPoiColumnWidths', 3)"
+            [style.--customPoiColumnWidths-4]="mapGridColumnWidth('customPoiColumnWidths', 4)">
+            <colgroup>
+              <col style="width:34px">
+              <col [style.width]="'var(--customPoiColumnWidths-1, 42px)'">
+              <col [style.width]="'var(--customPoiColumnWidths-2, 180px)'">
+              <col [style.width]="'var(--customPoiColumnWidths-3, 170px)'">
+              <col [style.width]="'var(--customPoiColumnWidths-4, 170px)'">
+              <col style="width:34px">
+            </colgroup>
+            <thead><tr>
+              <th scope="col">#</th>
+              <th scope="col" class="custom-poi-header-preview">Preview<span class="grid-column-resizer" (pointerdown)="startMapGridColumnResize($event, '.custom-poi-disabled-native-table', 'customPoiColumnWidths', 1, 32)" title="Resize Preview column"></span></th>
+              <th scope="col">Name<span class="grid-column-resizer" (pointerdown)="startMapGridColumnResize($event, '.custom-poi-disabled-native-table', 'customPoiColumnWidths', 2, 80)" title="Resize Name column"></span></th>
+              <th scope="col">Source / Category<span class="grid-column-resizer" (pointerdown)="startMapGridColumnResize($event, '.custom-poi-disabled-native-table', 'customPoiColumnWidths', 3, 90)" title="Resize Source column"></span></th>
+              <th scope="col">Coordinates<span class="grid-column-resizer" (pointerdown)="startMapGridColumnResize($event, '.custom-poi-disabled-native-table', 'customPoiColumnWidths', 4, 90)" title="Resize Coordinates column"></span></th>
+              <th scope="col">Actions</th>
+            </tr></thead>
+            <tbody>
+              @if (excludedPois().length === 0) {
+                <tr><td class="routing-empty-message" colspan="6">No disabled POIs.</td></tr>
+              } @else {
+                @for (poi of excludedPois(); track poi.key || (poi.sourceId + ':' + poi.id + ':' + poi.name); let i = $index) {
+                  <tr class="custom-poi-native-row">
+                    <td class="custom-poi-index lumascope-table-row-number">{{ i + 1 }}</td>
+                    <td class="custom-poi-preview" [attr.aria-label]="'Map symbol preview for ' + poi.name" title="Map symbol preview"><span class="custom-poi-preview-circle">@if (poi.sourceId === 'pocketnavigation' && pocketNavigationPoiPreviewIcons()[poi.categoryId || '']; as icon) { <img [src]="icon.dataUrl" [alt]="icon.fileName" /> }</span></td>
+                    <td class="custom-poi-name"><strong>{{ poi.name }}</strong></td>
+                    <td class="custom-poi-feature-code">{{ (poi.sourceId === 'geonames' ? 'GeoNames' : 'Pocketnavigation') + ' · ' + (poi.categoryId || ('ID ' + poi.id)) }}</td>
+                    <td class="custom-poi-coordinates">{{ poi.latitude || poi.longitude ? formatGpsCoordinates(poi.latitude, poi.longitude) : 'Coordinates unavailable (legacy entry)' }}</td>
+                    <td class="custom-poi-row-actions"><button type="button" class="lumascope-table-icon-button" (click)="removeExcludedPoi(poi)" title="Delete exclusion and show this POI" aria-label="Delete exclusion and show this POI">×</button></td>
+                  </tr>
+                }
+              }
+            </tbody>
+          </table>
           @if (excludedPoiStatus()) { <div class="offline-map-status" role="status">{{ excludedPoiStatus() }}</div> }
-        </section>
+        </div>
       }
       @if (customPoiHeaderActionMenuOpen()) {
         <div class="gpx-row-action-menu gpx-row-action-menu-floating custom-poi-header-action-menu" role="menu"
