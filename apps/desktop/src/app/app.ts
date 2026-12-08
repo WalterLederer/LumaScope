@@ -631,7 +631,11 @@ export default class App {
     App.mapWindow.once('ready-to-show', () => {
       if (!App.isMapWindowOpen()) return;
       if (App.startupConfig.devToolsOpen()) App.mapWindow.webContents.openDevTools();
-      App.mapWindow.showInactive();
+      // Respect the caller's focus request for newly created windows as well.
+      // showInactive() left the main window active, so it could remain in front
+      // while the first (potentially slow Garmin) tile was still rendering.
+      if (focusWindow) App.mapWindow.show();
+      else App.mapWindow.showInactive();
       App.logStartup('Location window shown', {
         requestToShowMs: Date.now() - openRequestedAt,
         hasCoordinates: hasResolvedCoordinates,
