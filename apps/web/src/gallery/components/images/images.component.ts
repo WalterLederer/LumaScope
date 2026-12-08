@@ -999,9 +999,14 @@ export class ImagesComponent {
     const table = handle.closest('table.detail-native-table') as HTMLTableElement | null;
     if (!table || !cell) return;
 
+    // Keep these defaults aligned with the logical CSS grid tracks below:
+    // 1 Name, 2 Date, 3 GPS Date, 4 Dimensions, 5 File size, 6 Suffix,
+    // 7 GPS, 8 Location, 9 Path, 10 HDR, 11 Thumbnail status, 12 Full-size.
+    // The actions column is deliberately not part of this index space, so
+    // moving it from left to right cannot shift any data-column width.
     const defaultWidths: Record<number, number> = {
       1: 210, 2: 150, 3: 150, 4: 130, 5: 100, 6: 75,
-      7: 65, 8: 65, 9: 150, 10: 150, 11: 240, 12: 220
+      7: 150, 8: 240, 9: 220, 10: 65, 11: 65, 12: 150
     };
     const configuredWidth = this.detailColumnWidths()[columnIndex];
     const initialThumbWidth = this.detailThumbnailWidth();
