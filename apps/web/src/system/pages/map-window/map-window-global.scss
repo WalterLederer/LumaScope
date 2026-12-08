@@ -2268,3 +2268,6 @@ html body app-map-window .map-window .mbtiles-map-table > thead > tr > th:not(.o
 .map-window .routing-points-native-table tbody tr.selected { background: var(--lumascope-table-selected-background, color-mix(in srgb, var(--color-accent-default, #2688e8) 16%, transparent)); }
 .map-window .routing-points-native-table tbody tr.inactive .routing-point-location,
 .map-window .routing-points-native-table tbody tr.inactive .routing-point-index { opacity: 1; }
+
+.map-window .offline-address-results-table { width: max-content; min-width: 100%; max-width: none; table-layout: fixed; }
+.map-window .offline-address-results-table th { position: relative; overflow: visible; }
