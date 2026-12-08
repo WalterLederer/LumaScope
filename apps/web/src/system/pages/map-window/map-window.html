@@ -713,7 +713,7 @@
       [style.--customPoiColumnWidths-4]="mapGridColumnWidth('customPoiColumnWidths', 4)">
       <colgroup>
         <col style="width:34px">
-        <col style="width:52px" [class.action-column-collapsed]="customPoiActionsColumnPosition() !== 'left'">
+        <col style="width:52px">
         <col style="width:auto">
         <col style="width:auto">
         <col style="width:auto">
@@ -724,9 +724,7 @@
         <tr class="custom-poi-native-header">
           <th scope="col" class="custom-poi-index"><span class="grid-column-resizer" (pointerdown)="startTableHeaderColumnResize($event, 34)" title="Resize row number column"></span><span class="table-header-row-count lumascope-table-row-number" [attr.aria-label]="customMapPois().length + ' POIs'">{{ customMapPois().length }}</span></th>
           <th scope="col" class="custom-poi-header-actions"><span class="grid-column-resizer" (pointerdown)="startTableHeaderColumnResize($event, 42)" title="Resize actions column"></span>
-            @if (customPoiActionsColumnPosition() === 'left') {
-              <button type="button" class="file-row-menu-trigger custom-poi-header-trigger lumascope-table-icon-button" (click)="toggleCustomPoiHeaderActionMenu($event)" [attr.aria-expanded]="customPoiHeaderActionMenuOpen()" aria-haspopup="menu" aria-label="POI table options" title="POI table options">☰</button>
-            }
+            <button type="button" class="file-row-menu-trigger custom-poi-header-trigger lumascope-table-icon-button" (click)="toggleCustomPoiHeaderActionMenu($event)" [attr.aria-expanded]="customPoiHeaderActionMenuOpen()" aria-haspopup="menu" aria-label="POI table options" title="POI table options">☰</button>
           </th>
           <th scope="col" class="custom-poi-header-preview">Preview<span class="grid-column-resizer" (pointerdown)="startMapGridColumnResize($event, '.custom-poi-native-table', 'customPoiColumnWidths', 1, 32)" title="Resize Preview column"></span></th>
           <th scope="col" class="custom-poi-data-heading"><span class="table-sort-button custom-poi-sort-label" role="button" tabindex="0" (click)="sortCustomPois('name')" (keydown.enter)="sortCustomPois('name')" (keydown.space)="$event.preventDefault(); sortCustomPois('name')"><span>Name</span><span class="table-sort-indicator" aria-hidden="true">{{ customPoiSortIndicator('name') }}</span></span><span class="grid-column-resizer" (pointerdown)="startMapGridColumnResize($event, '.custom-poi-native-table', 'customPoiColumnWidths', 2, 80)" title="Resize Name column"></span></th>
