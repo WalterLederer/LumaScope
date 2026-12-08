@@ -24,8 +24,9 @@ export function measureTableColumnContentWidth(table: HTMLTableElement, columnIn
       const controlStyle = table.ownerDocument.defaultView?.getComputedStyle(control);
       context.font = controlStyle?.font ?? style?.font ?? '12px sans-serif';
       let controlText = '';
-      if (control instanceof table.ownerDocument.defaultView!.HTMLSelectElement) {
-        const options = Array.from(control.options);
+      if (control.tagName === 'SELECT') {
+        const select = control as HTMLSelectElement;
+        const options = Array.from(select.options);
         controlText = options.reduce((widest, option) =>
           context.measureText(option.textContent?.trim() ?? '').width > context.measureText(widest).width
             ? (option.textContent?.trim() ?? '')
