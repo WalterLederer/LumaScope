@@ -158,8 +158,7 @@
           }
           <th class="thumb-statistics" scope="col">
             @if (viewMode() === 'details') {
-              <small>{{ formatNumber(dimensions().width) }} × {{ formatNumber(dimensions().height) }}</small>
-              <small class="thumbnail-resolution-percent">({{ thumbnailResolutionPercent() }}%)</small>
+              <small class="thumbnail-resolution-percent">{{ thumbnailResolutionPercent() }}%</small>
             }
           </th>
           <th scope="col" class="name-filter-header">@if (nameFilterActive()) {<small class="column-count" [class.incomplete]="!totalFileCountKnown() || unfilteredFileCount() === null">{{ nameFilterCountLabel() }}</small>}</th>
