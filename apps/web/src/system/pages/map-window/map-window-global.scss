@@ -2470,3 +2470,30 @@ html body app-map-window .map-window .mbtiles-map-table > thead > tr > th:not(.o
 .map-window .custom-poi-native-table:not(.custom-poi-disabled-native-table) .custom-poi-index .lumascope-table-row-number {
   margin: 0;
 }
+
+/* Offline table numbering occupies a dedicated first column. */
+.map-window .mbtiles-map-table .offline-row-number {
+  width: 34px;
+  min-width: 34px;
+  max-width: 34px;
+  padding: 2px;
+  text-align: center;
+  vertical-align: middle;
+}
+.map-window .mbtiles-map-table tbody { counter-reset: offline-table-row; }
+.map-window .mbtiles-map-table tbody tr { counter-increment: offline-table-row; }
+.map-window .mbtiles-map-table tbody .offline-row-number::before {
+  content: counter(offline-table-row);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 22px;
+  height: 20px;
+  border-radius: 3px;
+  background: var(--color-surface-default-high, #454b55);
+  color: var(--color-content-default-high, #fff);
+  font-size: 10px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
