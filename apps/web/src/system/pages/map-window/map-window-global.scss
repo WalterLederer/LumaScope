@@ -404,14 +404,14 @@ app-map-window {
     .obf-map-row{background:rgba(56,139,253,.08)}.mbtiles-map-row{background:rgba(190,145,35,.10)}.mapsforge-map-row{background:rgba(0,155,145,.09)}.offline-map-format-tag{display:inline-block;margin-right:5px;padding:1px 5px;border-radius:3px;font-style:normal;font-size:10px;font-weight:700;letter-spacing:.04em}.obf-format-tag{background:var(--offline-obf-bg);color:var(--offline-obf-fg)}.mbtiles-format-tag{background:var(--offline-mbtiles-bg);color:var(--offline-mbtiles-fg)}.mapsforge-format-tag{background:var(--offline-mapsforge-bg);color:var(--offline-mapsforge-fg)}.hillshade-format-tag{background:var(--offline-hillshade-bg);color:var(--offline-hillshade-fg)}.resource-package-format-tag{background:#3f5268;color:#e2f2ff}.poi-source-format-tag{background:var(--offline-poi-bg);color:var(--offline-poi-fg)}.resource-valhalla-tag{background:var(--offline-valhalla-bg);color:var(--offline-valhalla-fg)}.resource-osmand-tag{background:var(--offline-obf-bg);color:var(--offline-obf-fg)}.resource-mapsforge-tag{background:var(--offline-mapsforge-bg);color:var(--offline-mapsforge-fg)}.resource-garmin-tag{background:var(--offline-garmin-bg);color:var(--offline-garmin-fg)}.resource-valhalla-row{background:rgba(145,75,190,.11)}.resource-osmand-row{background:rgba(56,139,253,.08)}.resource-mapsforge-row{background:rgba(0,155,145,.09)}.resource-garmin-row{background:rgba(205,75,95,.09)}.resource-poi-row{background:rgba(105,185,115,.10)}.offline-map-list-filter option.obf-filter-option{background:var(--offline-obf-bg);color:var(--offline-obf-fg);font-weight:700}.offline-map-list-filter option.mbtiles-filter-option{background:var(--offline-mbtiles-bg);color:var(--offline-mbtiles-fg);font-weight:700}.offline-map-list-filter option.mapsforge-filter-option{background:var(--offline-mapsforge-bg);color:var(--offline-mapsforge-fg);font-weight:700}.offline-map-list-filter option.hillshade-filter-option{background:var(--offline-hillshade-bg);color:var(--offline-hillshade-fg);font-weight:700}.offline-map-list-filter option.resource-valhalla-filter-option{background:var(--offline-valhalla-bg);color:var(--offline-valhalla-fg);font-weight:700}.offline-map-list-filter option.resource-osmand-filter-option{background:var(--offline-obf-bg);color:var(--offline-obf-fg);font-weight:700}.offline-map-list-filter option.resource-mapsforge-filter-option{background:var(--offline-mapsforge-bg);color:var(--offline-mapsforge-fg);font-weight:700}.offline-map-list-filter option.resource-garmin-filter-option{background:var(--offline-garmin-bg);color:var(--offline-garmin-fg);font-weight:700}.offline-map-list-filter option.poi-source-filter-option{background:var(--offline-poi-bg);color:var(--offline-poi-fg);font-weight:700}.mbtiles-map-table tbody tr.resource-valhalla-row{background:rgba(145,75,190,.11)}.mbtiles-map-table tbody tr.resource-osmand-row{background:rgba(56,139,253,.08)}.mbtiles-map-table tbody tr.resource-mapsforge-row{background:rgba(0,155,145,.09)}.mbtiles-map-table tbody tr.resource-garmin-row{background:rgba(205,75,95,.09)}.mbtiles-map-table tbody tr.resource-poi-row{background:rgba(105,185,115,.10)}.mbtiles-map-table tbody tr.obf-map-row>td{background-color:color-mix(in srgb,var(--offline-obf-bg) 9%,var(--color-surface-default-low,#252525))}.mbtiles-map-table tbody tr.mbtiles-map-row>td{background-color:color-mix(in srgb,var(--offline-mbtiles-bg) 10%,var(--color-surface-default-low,#252525))}.mbtiles-map-table tbody tr.mapsforge-map-row>td{background-color:color-mix(in srgb,var(--offline-mapsforge-bg) 9%,var(--color-surface-default-low,#252525))}.mbtiles-map-table tbody tr.resource-valhalla-row>td{background-color:color-mix(in srgb,var(--offline-valhalla-bg) 11%,var(--color-surface-default-low,#252525))}.mbtiles-map-table tbody tr.resource-osmand-row>td{background-color:color-mix(in srgb,var(--offline-obf-bg) 9%,var(--color-surface-default-low,#252525))}.mbtiles-map-table tbody tr.resource-mapsforge-row>td{background-color:color-mix(in srgb,var(--offline-mapsforge-bg) 9%,var(--color-surface-default-low,#252525))}.mbtiles-map-table tbody tr.resource-garmin-row>td{background-color:color-mix(in srgb,var(--offline-garmin-bg) 9%,var(--color-surface-default-low,#252525))}.mbtiles-map-table tbody tr.resource-poi-row>td{background-color:color-mix(in srgb,var(--offline-poi-bg) 10%,var(--color-surface-default-low,#252525))}.hillshade-map-row{background:rgba(139,92,246,.09)}.offline-file-status-cell{font-size:11px;white-space:nowrap}.offline-file-status-column{min-width:82px}
     .mbtiles-map-table{width:100%;min-width:780px;border-collapse:collapse;font-size:11px;white-space:nowrap;font-variant-numeric:tabular-nums}
     .obf-bounds-preview{display:flex;flex-direction:column;gap:8px;width:min(1100px,100%);margin:12px 0 4px;padding:9px 11px;border:1px solid var(--color-content-default-low,#56616a);border-radius:6px;background:var(--color-surface-default-medium,#292f36);box-sizing:border-box}.obf-bounds-preview-heading{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px;font-size:11px}.obf-bounds-preview-heading span{color:var(--color-content-default-medium,#b6c0c8);font-variant-numeric:tabular-nums}.obf-bounds-map-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;align-items:start}.obf-bounds-map-panel{display:flex;flex-direction:column;gap:5px;min-width:0}.obf-bounds-map-panel>strong{font-size:11px;color:var(--color-content-default-medium,#c5cbd3)}.obf-bounds-world-map,.obf-bounds-europe-map{display:block;width:100%;height:auto;border-radius:4px;border:1px solid rgba(180,200,210,.35);background:#b9dff0;touch-action:none;user-select:none;cursor:grab}.obf-bounds-world-map.is-panning,.obf-bounds-europe-map.is-panning{cursor:grabbing}.obf-bounds-world-map{aspect-ratio:2/1}.obf-bounds-europe-map{aspect-ratio:10/7}@media(max-width:760px){.obf-bounds-map-grid{grid-template-columns:minmax(0,1fr)}}
-    .download-source-table{min-width:0!important;width:100%!important;max-width:none;table-layout:fixed}
+    .download-source-table{min-width:0!important;width:max-content!important;max-width:none;table-layout:auto}
     .download-source-table th{color:var(--color-content-default-medium,#aaa);background:var(--color-surface-default-medium,#343943);border-bottom:1px solid var(--color-content-default-low,#454545)}
     .download-source-table td{border-bottom:1px solid var(--color-content-default-low,#454545)}
     .download-source-table tbody tr{background:var(--color-surface-default-low,#202124)}
     .download-source-table tbody tr:hover{background:var(--color-surface-default-medium,#343943)}
     .download-source-table input,.download-source-table select{color:var(--color-content-default-high,#eee);background:var(--color-surface-default-high,#454b55);border:1px solid var(--color-content-default-low,#626a75)}.download-source-table-wrap{display:block;width:100%!important;max-width:none;min-width:0;overflow-x:auto;flex:1 1 100%;align-self:stretch}.download-section{width:100%;max-width:none;min-width:0;box-sizing:border-box}.download-source-table th:first-child,.download-source-table td:first-child{width:42px;min-width:42px;max-width:42px}.download-source-table th:nth-child(2),.download-source-table td:nth-child(2){width:56%}.download-source-table th:nth-child(3),.download-source-table td:nth-child(3){width:22%}.download-source-table th:nth-child(4),.download-source-table td:nth-child(4){width:22%}.download-source-table td{box-sizing:border-box}.download-source-url input{display:block;width:100%;min-width:0;max-width:100%;box-sizing:border-box}.offline-catalogue-toolbar{margin-top:14px}
     .offline-catalogue-table-wrap{max-height:360px;overflow:auto;margin-top:6px}
-    .offline-catalogue-table{width:100%;min-width:820px;table-layout:fixed}
+    .offline-catalogue-table{width:max-content;min-width:100%;table-layout:auto}
     .offline-catalogue-table th,.offline-catalogue-table td{box-sizing:border-box;padding-left:12px;padding-right:12px}
     .offline-catalogue-table th{white-space:nowrap}
     .offline-catalogue-table th:first-child,.offline-catalogue-table td:first-child{width:42px;min-width:42px;max-width:42px}
@@ -424,7 +424,7 @@ app-map-window {
     .offline-catalogue-matched:hover{background:rgba(46,160,67,.28)}
     .download-source-url{min-width:0;width:auto}.download-source-url input{width:100%;min-width:0;box-sizing:border-box}.download-source-table select{width:100%;max-width:100%;min-width:0;box-sizing:border-box}
     .download-source-table td:last-child{white-space:nowrap}.download-source-table td:last-child button+button{margin-left:6px}
-    .mbtiles-map-table{min-width:850px;table-layout:fixed}.hillshade-map-table{min-width:0;width:100%;max-width:100%;table-layout:fixed;font-size:12px}.hillshade-map-table th,.hillshade-map-table td{padding:3px 5px;white-space:nowrap}.hillshade-map-table th:nth-child(1),.hillshade-map-table td:nth-child(1){width:42px}.hillshade-map-table th:nth-child(2),.hillshade-map-table td:nth-child(2){width:145px;min-width:0}.hillshade-map-table th:nth-child(3),.hillshade-map-table td:nth-child(3){width:34%}.hillshade-map-table th:nth-child(4),.hillshade-map-table td:nth-child(4){width:145px}.hillshade-map-table th:nth-child(5),.hillshade-map-table td:nth-child(5){width:85px}.hillshade-map-table th:nth-child(6),.hillshade-map-table td:nth-child(6){width:90px}.hillshade-map-table th:nth-child(7),.hillshade-map-table td:nth-child(7){width:65px}.hillshade-file-name{max-width:none;overflow:hidden;text-overflow:ellipsis;cursor:default}
+    .mbtiles-map-table{min-width:850px;table-layout:auto}.hillshade-map-table{min-width:0;width:max-content;max-width:none;table-layout:auto;font-size:12px}.hillshade-map-table th,.hillshade-map-table td{padding:3px 5px;white-space:nowrap}.hillshade-map-table th:nth-child(1),.hillshade-map-table td:nth-child(1){width:42px}.hillshade-map-table th:nth-child(2),.hillshade-map-table td:nth-child(2){width:145px;min-width:0}.hillshade-map-table th:nth-child(3),.hillshade-map-table td:nth-child(3){width:34%}.hillshade-map-table th:nth-child(4),.hillshade-map-table td:nth-child(4){width:145px}.hillshade-map-table th:nth-child(5),.hillshade-map-table td:nth-child(5){width:85px}.hillshade-map-table th:nth-child(6),.hillshade-map-table td:nth-child(6){width:90px}.hillshade-map-table th:nth-child(7),.hillshade-map-table td:nth-child(7){width:65px}.hillshade-file-name{max-width:none;overflow:hidden;text-overflow:ellipsis;cursor:default}
 .table-sort-button{display:inline-block;min-width:0;padding:0;border:0;background:transparent;color:inherit;font:inherit;text-align:left;white-space:nowrap;cursor:pointer}.table-sort-button:hover{color:var(--color-content-default-high,#fff);text-decoration:underline}.table-sort-button:hover{background:transparent;color:#8ab4f8}
      .map-window .mbtiles-map-table th .table-sort-button,.map-window .gpx-database-header .gpx-db-sort-button{background:transparent!important;background-color:transparent!important;color:inherit!important;border:0!important;border-radius:0!important;box-shadow:none!important;text-shadow:none!important}
      .map-window .mbtiles-map-table th .table-sort-button:hover,.map-window .gpx-database-header .gpx-db-sort-button:hover{background:transparent!important;background-color:transparent!important;color:var(--color-content-default-high,#eee)!important;text-decoration:underline}
@@ -994,7 +994,7 @@ app-map-window {
 .gpx-database-native-table {
   width: max-content;
   min-width: 100%;
-  table-layout: fixed;
+  table-layout: auto;
   border-collapse: collapse;
   border-spacing: 0;
   color: inherit;
@@ -1125,9 +1125,9 @@ app-map-window {
 
 
 /* Resizable columns in the offline files table. */
-.offline-files-resizable-table{width:100%;table-layout:fixed}
+.offline-files-resizable-table{width:max-content;min-width:100%;table-layout:auto}
 .offline-files-resizable-table th{position:relative;overflow:visible}
-.offline-column-resizable{table-layout:fixed}
+.offline-column-resizable{table-layout:auto}
 .offline-column-resizable th{position:relative;overflow:visible}
 
 /* Action columns are fixed at the first or last table position; hidden cells
@@ -2151,7 +2151,7 @@ html body app-map-window .map-window .mbtiles-map-table > thead > tr > th:not(.o
 .map-window .custom-poi-native-table {
   width: max-content;
   min-width: 100%;
-  table-layout: fixed;
+  table-layout: auto;
   border-collapse: collapse;
   border-spacing: 0;
   color: inherit;
@@ -2213,7 +2213,7 @@ html body app-map-window .map-window .mbtiles-map-table > thead > tr > th:not(.o
 .map-window .routing-points-native-table {
   width: max-content;
   min-width: 100%;
-  table-layout: fixed;
+  table-layout: auto;
   border-collapse: collapse;
   border-spacing: 0;
   color: inherit;
@@ -2264,5 +2264,5 @@ html body app-map-window .map-window .mbtiles-map-table > thead > tr > th:not(.o
 .map-window .routing-points-native-table tbody tr.inactive .routing-point-location,
 .map-window .routing-points-native-table tbody tr.inactive .routing-point-index { opacity: 1; }
 
-.map-window .offline-address-results-table { width: max-content; min-width: 100%; max-width: none; table-layout: fixed; }
+.map-window .offline-address-results-table { width: max-content; min-width: 100%; max-width: none; table-layout: auto; }
 .map-window .offline-address-results-table th { position: relative; overflow: visible; }
