@@ -18,6 +18,7 @@ import { ThemeService } from '../../services/theme/theme.service';
 import { Configuration } from '../../services/configuration/configuration';
 import { take } from 'rxjs';
 import { formatNumber } from '../../../ui/utils/format-number';
+import { startTableColumnResize } from '../../../ui/utils/table-column-resize';
 import { buildGpxSymbolTransform, GPX_SYMBOLS, GPX_VEHICLE_SYMBOLS, gpxAnimationDuration, normalizeGpxSymbolSettings } from './gpx-animation';
 import { OfflineMapRenderer, createOnlineMapStyle, createOsmAndMapStyle, createOsmAndAtlasMapStyle, createOsmAndAtlasLargeMapStyle, cacheHillshadeTile, createHillshadeTileCacheKey, getCachedHillshadeTile, registerOsmAndAtlasTileProtocol, registerOsmAndAtlasLargeTileProtocol, registerOsmAndLabelsTileProtocol, emitOsmAndLabelsTileStatus, registerOsmAndHillshadeTileProtocol, registerOsmAndTileProtocol, registerMapsforgeTileProtocol, setMapsforgeTileProtocolActive, createMapsforgeMapStyle, registerGarminImgTileProtocol, setGarminImgTileProtocolActive, createGarminImgMapStyle, setOfflineRenderConcurrency, runOfflineRenderTask, subscribeOfflineRenderStatus, type OfflineRenderTaskStatus, type OfflinePhotoMarker, type OfflineMapStyle } from './offline-map-renderer';
 
@@ -9140,7 +9141,7 @@ export class MapWindow implements OnInit, OnDestroy {
         ? declaredWidth
         : cell.getBoundingClientRect().width;
     const minimum = columnIndex === 0 ? 44 : columnIndex === 3 ? 64 : columnIndex === 5 ? 180 : 42;
-    this.startSharedTableColumnResize(event, startWidth, minimum, 1200,
+    startTableColumnResize(event, startWidth, minimum, 1200,
       width => table.style.setProperty(`--offline-col-${columnIndex}`, `${width}px`),
       () => {
         const widths: Record<string, number> = {};
@@ -9198,39 +9199,6 @@ export class MapWindow implements OnInit, OnDestroy {
     doc.addEventListener('pointerup', onUp);
     doc.addEventListener('pointercancel', onUp);
   };
-  private readonly startSharedTableColumnResize = (
-    event: PointerEvent,
-    startWidth: number,
-    minimum: number,
-    maximum: number,
-    applyWidth: (width: number) => void,
-    persist: () => void,
-  ): void => {
-    if (event.button !== 0 || !Number.isFinite(startWidth)) return;
-    event.preventDefault();
-    event.stopPropagation();
-    const handle = event.currentTarget as HTMLElement;
-    const doc = handle.ownerDocument;
-    const startX = event.clientX;
-    const pointerId = event.pointerId;
-    const onMove = (moveEvent: PointerEvent): void => {
-      if (moveEvent.pointerId !== pointerId) return;
-      applyWidth(Math.max(minimum, Math.min(maximum, Math.round(startWidth + moveEvent.clientX - startX))));
-    };
-    const cleanup = (): void => {
-      doc.removeEventListener('pointermove', onMove);
-      doc.removeEventListener('pointerup', onUp);
-      doc.removeEventListener('pointercancel', onUp);
-    };
-    const onUp = (upEvent: PointerEvent): void => {
-      if (upEvent.pointerId !== pointerId) return;
-      cleanup();
-      persist();
-    };
-    doc.addEventListener('pointermove', onMove);
-    doc.addEventListener('pointerup', onUp);
-    doc.addEventListener('pointercancel', onUp);
-  };
   protected readonly startMapGridColumnResize = (event: PointerEvent, containerSelector: string, settingKey: string, columnIndex: number, minimum: number): void => {
     const handle = event.currentTarget as HTMLElement;
     const container = handle.closest(containerSelector) as HTMLElement | null;
@@ -9245,7 +9213,7 @@ export class MapWindow implements OnInit, OnDestroy {
     const startWidth = savedWidth || header.getBoundingClientRect().width;
     if (!Number.isFinite(startWidth)) return;
     const columnMaximum = settingKey === 'routingPointColumnWidths' ? ([34, 40, 900, 900][columnIndex] ?? 1400) : 1400;
-    this.startSharedTableColumnResize(event, startWidth, minimum, columnMaximum,
+    startTableColumnResize(event, startWidth, minimum, columnMaximum,
       width => {
         widths[columnIndex] = width;
         container.style.setProperty(`--${settingKey}-${columnIndex}`, `${width}px`);
@@ -9255,7 +9223,7 @@ export class MapWindow implements OnInit, OnDestroy {
   };
   protected readonly startGpxColumnResize = (event: PointerEvent, key: string): void => {
     const startWidth = this.gpxDatabaseColumnWidths()[key] ?? 100;
-    this.startSharedTableColumnResize(event, startWidth, key === 'active' ? 76 : 42, 900,
+    startTableColumnResize(event, startWidth, key === 'active' ? 76 : 42, 900,
       width => this.gpxDatabaseColumnWidths.update(current => ({ ...current, [key]: width })),
       () => this.saveSetting('gpxDatabaseColumnWidths', JSON.stringify(this.gpxDatabaseColumnWidths())),
     );
