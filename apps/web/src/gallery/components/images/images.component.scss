@@ -1,8 +1,10 @@
 .detail-native-table > thead > tr.detail-header-labels > th.detail-row-number-heading > span {
-  font-size: 10px !important;
-  font-weight: 400 !important;
+  font-size: 11px !important;
+  font-weight: 700 !important;
   font-family: inherit !important;
-  font-variant-numeric: tabular-nums;
+  font-variant-numeric: tabular-nums !important;
+  line-height: 1 !important;
+  color: #111 !important;
 }
 .detail-native-table > thead > tr > th.detail-row-number-heading,
 .detail-native-table > thead > tr > th.detail-row-number-statistics {
