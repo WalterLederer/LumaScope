@@ -1810,7 +1810,7 @@
                     }
                     @for (entry of filteredResourcePackageEntries().filter(entry => entry.type === 'poi-source'); track entry.sourceId) {
                       <tr class="resource-package-entry-row resource-poi-row" [class.selected]="selectedOfflineRowKey() === 'poi-source:' + entry.sourceId" (click)="selectOfflineRow('poi-source:' + entry.sourceId)">
-                        <td class="offline-row-actions" [hidden]="offlineActionsColumnPosition() !== 'left'">—</td>
+                        <td class="offline-row-actions" [hidden]="offlineActionsColumnPosition() !== 'left'"></td>
                         <td class="mbtiles-inuse-column"><span class="mbtiles-inuse-symbol">—</span></td>
                         <td class="mbtiles-enabled-column"><input type="checkbox" [checked]="resourcePackageEntryActive(entry)" [attr.aria-label]="'Active POI source ' + entry.fileName" (change)="setPoiSourceEnabled(entry.sourceId || '', $any($event.target).checked)"></td>
                         <td class="mbtiles-type-column"><i class="offline-map-format-tag poi-source-format-tag">POI source</i></td>
@@ -1820,7 +1820,7 @@
                         <td class="mbtiles-map-number">—</td>
                         
                         <td class="mbtiles-updates-column">—</td><td class="mbtiles-map-bounds">—</td><td class="mbtiles-map-number">—</td>
-                        <td class="offline-row-actions" [hidden]="offlineActionsColumnPosition() !== 'right'">—</td>
+                        <td class="offline-row-actions" [hidden]="offlineActionsColumnPosition() !== 'right'"></td>
                       </tr>
                     }
                     @for (entry of filteredResourcePackageEntries().filter(entry => entry.type === 'valhalla'); track entry.type + '|' + entry.path + '|' + entry.fileName) {
