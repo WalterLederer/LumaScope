@@ -1751,10 +1751,16 @@ export class MapWindow implements OnInit, OnDestroy {
   protected readonly gpxListMode = signal<'recent' | 'database'>('recent');
   protected readonly gpxDatabaseSort = signal<{ key: 'active' | 'name' | 'points' | 'rendered' | 'time' | 'size' | 'modified' | 'path' | 'color' | 'line' | 'width' | 'arrows'; direction: 'asc' | 'desc' }>({ key: 'time', direction: 'asc' });
   readonly persistedTableColumnOrders = signal<Record<string, string[]>>({});
+  private readonly tableColumnOrderCache = new Map<string, { saved: string[]; keySignature: string; order: string[] }>();
   protected tableColumnOrder(tableId: string, keys: string[]): string[] {
     const saved = this.persistedTableColumnOrders()[tableId] ?? [];
+    const keySignature = keys.join('|');
+    const cached = this.tableColumnOrderCache.get(tableId);
+    if (cached?.saved === saved && cached.keySignature === keySignature) return cached.order;
     const valid = saved.filter(key => keys.includes(key));
-    return [...valid, ...keys.filter(key => !valid.includes(key))];
+    const order = [...valid, ...keys.filter(key => !valid.includes(key))];
+    this.tableColumnOrderCache.set(tableId, { saved, keySignature, order });
+    return order;
   }
   protected saveTableColumnOrder(tableId: string, order: string[]): void {
     this.persistedTableColumnOrders.update(current => ({ ...current, [tableId]: order }));
@@ -9196,7 +9202,11 @@ export class MapWindow implements OnInit, OnDestroy {
     if (!table) return;
     const cell = handle.closest('th') as HTMLElement | null;
     if (!cell) return;
-    const column = table.querySelectorAll<HTMLTableColElement>(':scope > colgroup > col').item(columnIndex);
+    const columnKey = cell.dataset['tableColumnKey'];
+    const columns = Array.from(table.querySelectorAll<HTMLTableColElement>(':scope > colgroup > col'));
+    const column = (columnKey ? columns.find(value => value.dataset['tableColumnKey'] === columnKey) : null)
+      ?? columns[columnIndex]
+      ?? null;
     const configuredWidth = Number.parseFloat(getComputedStyle(table).getPropertyValue(`--offline-col-${columnIndex}`));
     const widthDeclaration = column?.style.width ?? '';
     const declaredWidthMatch = widthDeclaration.match(/([0-9.]+)px/);
