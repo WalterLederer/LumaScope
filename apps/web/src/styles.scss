@@ -181,7 +181,9 @@ html body :is(button, span, ui-action-button).file-row-menu-trigger[aria-expande
 html body table:not([role="presentation"]) {
   border-collapse: collapse;
   border-spacing: 0;
-  box-shadow: var(--lumascope-surface-shadow) !important;
+  /* Collapsed table borders and low-opacity shadows made the previous
+     surface shadow effectively invisible. Give every data table a clear edge. */
+  box-shadow: 0 2px 7px rgb(0 0 0 / 34%), 0 0 1px 1px rgb(128 128 128 / 42%) !important;
 }
 html body table:not([role="presentation"]) > :is(thead, tbody, tfoot) > tr > :is(th, td) {
   border-right: var(--lumascope-table-line-width) solid var(--lumascope-table-line-color);
