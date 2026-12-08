@@ -1,3 +1,9 @@
+/* Single source of truth for subtle hover feedback across every data table. */
+:root {
+  --lumascope-table-hover-color: var(--color-accent-default, var(--detail-selected-row-color, #d18b24));
+  --lumascope-table-hover-opacity: 3%;
+}
+
 @use "libs/ui/src/styles/global.scss";
 @use "./system/pages/map-window/map-window-global.scss";
 
@@ -260,7 +266,7 @@ html body table:not([role="presentation"]):not(.detail-native-table) > tbody > t
 /* Shared row interaction treatment for all native data tables. Browse keeps
    its virtual-row selector, but uses the same 8% hover and 24% selection tint. */
 html body table:not([role="presentation"]):not(.detail-native-table) > tbody > tr:hover:not(.selected):not([aria-selected="true"]) > td {
-  background-color: color-mix(in srgb, var(--detail-selected-row-color, #d18b24) 3%, var(--color-surface-default-low, #fff)) !important;
+  background-color: color-mix(in srgb, var(--lumascope-table-hover-color) var(--lumascope-table-hover-opacity), var(--color-surface-default-low, #fff)) !important;
 }
 html body table:not([role="presentation"]):not(.detail-native-table) > tbody > tr:is(.selected, [aria-selected="true"]) > td {
   background-color: color-mix(in srgb, var(--detail-selected-row-color, #d18b24) 24%, var(--color-surface-default-low, #fff)) !important;
@@ -278,7 +284,7 @@ html body table:not([role="presentation"]):not(.detail-native-table) > tbody > t
               inset 0 -2px 0 color-mix(in srgb, var(--detail-selected-row-color, #d18b24) 88%, #171717);
 }
 html body table:not([role="presentation"]):not(.detail-native-table) > tbody > tr:is(.selected, [aria-selected="true"]):hover > td {
-  background-color: color-mix(in srgb, var(--detail-selected-row-color, #d18b24) 3%, var(--color-surface-default-low, #fff)) !important;
+  background-color: color-mix(in srgb, var(--lumascope-table-hover-color) var(--lumascope-table-hover-opacity), var(--color-surface-default-low, #fff)) !important;
 }
 
 /* One shared badge for every table row number and table header count. */
