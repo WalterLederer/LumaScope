@@ -37,6 +37,7 @@ import { ThumbnailComponent } from '../../../ui/components/thumbnail/thumbnail.c
 import { TimelineIndicatorsComponent } from '../timeline-indicators/timeline-indicators.component';
 import { imageUrl, thumbUrl } from '../../../viewer/utils/image-url';
 import { formatDecimalNumber, formatNumber } from '../../../ui/utils/format-number';
+import { startTableColumnResize } from '../../../ui/utils/table-column-resize';
 import { GalleryViewMode, groupImagesByYearAndMonth, YearGroup } from './images.component.types';
 
 type DetailSortColumn = 'name' | 'date' | 'gpsDate' | 'size' | 'suffix' | 'gps' | 'location' | 'path';
@@ -990,57 +991,32 @@ export class ImagesComponent {
   }
 
   protected startColumnResize(event: PointerEvent, columnIndex: number): void {
-    if (event.button !== 0) return;
-    event.preventDefault();
-    event.stopPropagation();
-
     const handle = event.currentTarget as HTMLElement;
     const cell = handle.closest('th') as HTMLTableCellElement | null;
     const table = handle.closest('table.detail-native-table') as HTMLTableElement | null;
     if (!table || !cell) return;
 
-    const startX = event.clientX;
-    // The table can distribute surplus viewport width across COL tracks.
-    // Neither the rendered COL nor TH width is therefore a reliable resize
-    // baseline. Use the configured width (persisted override or template
-    // default) so the first pointer movement starts without a width jump.
     const defaultWidths: Record<number, number> = {
       1: 210, 2: 150, 3: 150, 4: 130, 5: 100, 6: 75,
       7: 65, 8: 65, 9: 150, 10: 150, 11: 240, 12: 220
     };
     const configuredWidth = this.detailColumnWidths()[columnIndex];
+    const initialThumbWidth = this.detailThumbnailWidth();
     const startWidth = columnIndex === 0
-      ? Math.max(28, this.detailThumbnailWidth() + 4 + (configuredWidth ?? 0))
+      ? Math.max(28, initialThumbWidth + 4 + (configuredWidth ?? 0))
       : configuredWidth ?? defaultWidths[columnIndex] ?? cell.getBoundingClientRect().width;
     const minimumWidth = columnIndex === -1 ? 44 : columnIndex === 0 ? 28 : columnIndex >= 10 ? 80 : 40;
-    const pointerId = event.pointerId;
-    const document = table.ownerDocument;
-    const initialThumbWidth = this.detailThumbnailWidth();
 
-    const onMove = (moveEvent: PointerEvent): void => {
-      if (moveEvent.pointerId !== pointerId) return;
-      const width = Math.max(minimumWidth, Math.round(startWidth + moveEvent.clientX - startX));
-      const storedWidth = columnIndex === 0
-        ? width - initialThumbWidth
-        : width;
-      this.detailColumnWidths.update(current => ({ ...current, [columnIndex]: storedWidth }));
-      this.saveDetailColumnWidths();
-    };
-    const cleanup = (): void => {
-      document.removeEventListener('pointermove', onMove);
-      document.removeEventListener('pointerup', onUp);
-      document.removeEventListener('pointercancel', onUp);
-    };
-    const onUp = (upEvent: PointerEvent): void => {
-      if (upEvent.pointerId !== pointerId) return;
-      this.saveDetailColumnWidths();
-      cleanup();
-    };
-
-    document.addEventListener('pointermove', onMove);
-    document.addEventListener('pointerup', onUp);
-    document.addEventListener('pointercancel', onUp);
+    startTableColumnResize(event, startWidth, minimumWidth, Number.POSITIVE_INFINITY,
+      width => {
+        const storedWidth = columnIndex === 0 ? width - initialThumbWidth : width;
+        this.detailColumnWidths.update(current => ({ ...current, [columnIndex]: storedWidth }));
+        this.saveDetailColumnWidths();
+      },
+      () => this.saveDetailColumnWidths(),
+    );
   }
+
   @HostListener('document:keydown', ['$event'])
   protected onThumbnailListKeydown(event: KeyboardEvent): void {
     // The Gallery view remains mounted while another Image sidebar tab is active.
