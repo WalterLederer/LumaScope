@@ -18,7 +18,7 @@ import { ThemeService } from '../../services/theme/theme.service';
 import { Configuration } from '../../services/configuration/configuration';
 import { take } from 'rxjs';
 import { formatNumber } from '../../../ui/utils/format-number';
-import { startTableColumnResize } from '../../../ui/utils/table-column-resize';
+import { measureTableColumnContentWidth, startTableColumnResize } from '../../../ui/utils/table-column-resize';
 import { buildGpxSymbolTransform, GPX_SYMBOLS, GPX_VEHICLE_SYMBOLS, gpxAnimationDuration, normalizeGpxSymbolSettings } from './gpx-animation';
 import { OfflineMapRenderer, createOnlineMapStyle, createOsmAndMapStyle, createOsmAndAtlasMapStyle, createOsmAndAtlasLargeMapStyle, cacheHillshadeTile, createHillshadeTileCacheKey, getCachedHillshadeTile, registerOsmAndAtlasTileProtocol, registerOsmAndAtlasLargeTileProtocol, registerOsmAndLabelsTileProtocol, emitOsmAndLabelsTileStatus, registerOsmAndHillshadeTileProtocol, registerOsmAndTileProtocol, registerMapsforgeTileProtocol, setMapsforgeTileProtocolActive, createMapsforgeMapStyle, registerGarminImgTileProtocol, setGarminImgTileProtocolActive, createGarminImgMapStyle, setOfflineRenderConcurrency, runOfflineRenderTask, subscribeOfflineRenderStatus, type OfflineRenderTaskStatus, type OfflinePhotoMarker, type OfflineMapStyle } from './offline-map-renderer';
 
@@ -122,10 +122,38 @@ interface MapErrorEntry {
 })
 export class MapWindow implements OnInit, OnDestroy {
   private readonly document = inject(DOCUMENT);
+  private readonly elementRef = inject(ElementRef);
   readonly galleryDetailFontSize = signal(this.readGalleryDetailFontSize());
+  private tableAutofitFrame: number | null = null;
   private readonly onGalleryDetailFontSizeStorage = (event: StorageEvent): void => {
     if (event.key !== 'galleryDetailFontSize' && event.key !== null) return;
     this.galleryDetailFontSize.set(this.readGalleryDetailFontSize());
+    this.scheduleVisibleTableAutofit();
+  };
+
+  private scheduleVisibleTableAutofit(): void {
+    const win = this.document.defaultView;
+    if (!win) return;
+    if (this.tableAutofitFrame !== null) win.cancelAnimationFrame(this.tableAutofitFrame);
+    this.tableAutofitFrame = win.requestAnimationFrame(() => {
+      this.tableAutofitFrame = null;
+      const root = this.elementRef.nativeElement as HTMLElement;
+      const tables = root.querySelectorAll<HTMLTableElement>('table:has(.offline-column-resizer, .gpx-column-resizer, .grid-column-resizer)');
+      for (const table of tables) {
+        if (table.getClientRects().length === 0) continue;
+        const headers = Array.from(table.querySelectorAll<HTMLTableCellElement>('thead th'));
+        for (const header of headers) {
+          const handle = header.querySelector<HTMLElement>('.offline-column-resizer, .gpx-column-resizer, .grid-column-resizer');
+          if (!handle || header.hidden || header.getClientRects().length === 0) continue;
+          const width = measureTableColumnContentWidth(table, header.cellIndex);
+          if (width === null) continue;
+          const column = table.querySelectorAll<HTMLTableColElement>(':scope > colgroup > col').item(header.cellIndex);
+          const fittedWidth = Math.max(42, width) + 'px';
+          if (column && !column.hidden) column.style.width = fittedWidth;
+          else header.style.width = fittedWidth;
+        }
+      }
+    });
   };
 
   private readGalleryDetailFontSize(): number {
@@ -2528,6 +2556,7 @@ export class MapWindow implements OnInit, OnDestroy {
     // Native <details> toggle events do not bubble. Capture them at document level
     // so every disclosure section inside the settings panels is persisted uniformly.
     document.addEventListener('toggle', this.onDisclosureStateToggle, true);
+    document.addEventListener('toggle', this.onTableDisclosureToggle, true);
     this.configuration.config().pipe(take(1)).subscribe(config => {
       this.gpxActionsColumnPosition.set(config.system.gpxTrackActionsColumnPosition === 'right' ? 'right' : 'left');
       this.routePointActionsColumnPosition.set(config.system.routeWaypointActionsColumnPosition === 'right' ? 'right' : 'left');
@@ -3009,8 +3038,18 @@ export class MapWindow implements OnInit, OnDestroy {
     }).catch(error => console.error('Could not retrieve initial map location:', error));
   }
 
+  private readonly onTableDisclosureToggle = (event: Event): void => {
+    const disclosure = event.target;
+    if (disclosure instanceof HTMLDetailsElement && disclosure.open) this.scheduleVisibleTableAutofit();
+  };
+
   ngOnDestroy(): void {
     window.removeEventListener('storage', this.onGalleryDetailFontSizeStorage);
+    document.removeEventListener('toggle', this.onTableDisclosureToggle, true);
+    if (this.tableAutofitFrame !== null) {
+      window.cancelAnimationFrame(this.tableAutofitFrame);
+      this.tableAutofitFrame = null;
+    }
     window.removeEventListener('lumascope-geonames-poi-icon-picker', this.onGeoNamesPoiIconPicker);
     window.removeEventListener('lumascope-pocketnavigation-poi-icon-picker', this.onPocketNavigationPoiIconPicker);
     window.removeEventListener('lumascope-exclude-imported-poi', this.onExcludeImportedPoi);
