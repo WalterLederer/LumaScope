@@ -34,7 +34,9 @@ export function startTableColumnResize(
   persist: () => void,
 ): void {
   if (event.button !== 0 || !Number.isFinite(startWidth)) return;
-  event.preventDefault();
+  // Do not cancel pointerdown: browsers suppress the native dblclick event
+  // when its initiating pointerdown is canceled. The handle itself uses
+  // user-select:none/touch-action:none to keep drag resizing clean.
   event.stopPropagation();
 
   const handle = event.currentTarget as HTMLElement;
