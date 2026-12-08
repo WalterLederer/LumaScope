@@ -710,7 +710,7 @@
       </colgroup>
       <thead>
         <tr class="custom-poi-native-header">
-          <th scope="col" class="custom-poi-header-actions">
+          <th scope="col" class="custom-poi-header-actions" [hidden]="customPoiActionsColumnPosition() !== 'left'">
             @if (customPoiActionsColumnPosition() === 'left') {
               <span class="table-header-row-count lumascope-table-row-number" [attr.aria-label]="customMapPois().length + ' POIs'">{{ customMapPois().length }}</span>
               <button type="button" class="file-row-menu-trigger custom-poi-header-trigger lumascope-table-icon-button" (click)="toggleCustomPoiHeaderActionMenu($event)" [attr.aria-expanded]="customPoiHeaderActionMenuOpen()" aria-haspopup="menu" aria-label="POI table options" title="POI table options">☰</button>
