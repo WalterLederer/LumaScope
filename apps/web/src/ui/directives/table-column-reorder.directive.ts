@@ -176,7 +176,7 @@ export class TableColumnReorderDirective implements AfterViewInit, OnChanges, On
       for (const row of rows) {
         if (row.classList.contains('detail-virtual-spacer') || row.classList.contains('detail-empty-state')) continue;
         const cells = Array.from(row.children).filter((child): child is HTMLTableCellElement =>
-          child instanceof HTMLTableCellElement || child instanceof HTMLTableHeaderCellElement);
+          child instanceof HTMLTableCellElement);
         if (cells.length !== keys.length || cells.some(cell => cell.colSpan !== 1)) continue;
         cells.forEach((cell, index) => {
           if (!cell.dataset['tableColumnKey']) cell.dataset['tableColumnKey'] = keys[index];
