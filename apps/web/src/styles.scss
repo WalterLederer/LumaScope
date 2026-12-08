@@ -462,6 +462,12 @@ html body :is(
   box-shadow: none !important;
 }
 html body :is(
+  table:not([role="presentation"]) > thead > tr:first-child > th,
+  .detail-native-table > thead > tr:first-child > th
+) {
+  border-top: var(--lumascope-table-line-width, 1px) solid var(--lumascope-table-line-color, var(--color-content-default-low, #454545)) !important;
+}
+html body :is(
   table:not([role="presentation"]) > thead > tr > th,
   .detail-native-table > thead > tr > th
 ) {
