@@ -1122,9 +1122,6 @@ app-map-window {
   padding: 2px 4px;
   text-align: center;
 }
-.gpx-database-native-table .gpx-row-actions::before {
-  margin-right: 0 !important;
-}
 .gpx-database-native-table .gpx-file-name,
 .gpx-database-native-table .gpx-time-range { overflow: hidden; text-overflow: ellipsis; }
 /* Emphasize the actual File column; the later directory-path cell remains regular weight. */
