@@ -774,7 +774,7 @@ export class ImagesComponent {
     'suffix', 'gps', 'location', 'path', 'dynamicRange', 'thumbnailStatus', 'fullSize'
   ];
   readonly detailColumnTracks = [
-    '42px',
+    'var(--detail-number-width, 42px)',
     'var(--detail-actions-width, 66px)',
     'max(28px, calc(var(--detail-thumb-width, 36px) + 4px + var(--detail-col-0-delta, 0px)))',
     'var(--detail-col-1-width, 210px)', 'var(--detail-col-2-width, 150px)',
