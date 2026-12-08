@@ -383,7 +383,11 @@
     }
     @if (gpxDatabaseVisibleTracks().length > 0) {
       <div class="gpx-database-table" aria-label="GPX tracks">
-        <table class="gpx-database-native-table">
+        <table class="gpx-database-native-table"
+          [appTableColumnReorder]="gpxTrackColumnKeys"
+          [columnOrder]="gpxTrackColumnOrder()"
+          [columnTracks]="gpxTrackColumnTracks"
+          (columnOrderChange)="saveGpxTrackColumnOrder($event)">
           <colgroup>
             <col style="width:74px" [class.action-column-collapsed]="gpxActionsColumnPosition() !== 'left'">
             <col [style.width.px]="gpxDatabaseColumnWidths()['active']">
