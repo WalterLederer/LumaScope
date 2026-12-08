@@ -455,7 +455,8 @@
 }
 
 .detail-native-table > thead > tr > th {
-  border-bottom: 3px solid var(--lumascope-table-line-color, var(--color-border-default, rgb(128 128 128 / 42%)));
+  border-right: var(--lumascope-table-line-width, 1px) solid var(--lumascope-table-line-color, var(--color-content-default-low, #454545)) !important;
+  border-bottom: var(--lumascope-table-line-width, 1px) solid var(--lumascope-table-line-color, var(--color-content-default-low, #454545)) !important;
 }
 
 /* Empty-state rows span the complete virtualized grid instead of behaving
@@ -661,6 +662,7 @@
   padding: 1px 5px;
   border-radius: 3px;
   background: var(--color-surface-default-medium);
+  box-shadow: 0 1px 3px rgb(0 0 0 / 35%);
   font-size: 12px;
   font-weight: 600;
   text-align: center;
