@@ -99,7 +99,7 @@ app-map-window {
     .offline-address-history-option:hover,.offline-address-history-option:focus,.offline-address-history-option.active{background:var(--color-surface-default-medium,#454545);outline:none}
     .offline-address-reverse-result{flex:1 1 260px;min-width:180px;max-width:100%;padding:4px 7px;border-radius:4px;background:#f1f3f4;color:#202124;font-size:12px;line-height:1.35;overflow-wrap:anywhere}
     .offline-address-results{display:block;flex:0 0 auto;width:100%;max-width:100%;min-width:0;box-sizing:border-box;max-height:260px;overflow-x:auto;overflow-y:auto;overscroll-behavior:contain;scrollbar-gutter:auto}
-    .offline-address-results table{display:table;width:max-content;min-width:0;max-width:none;border-collapse:collapse;table-layout:auto;font-size:12px}
+    .offline-address-results table{display:table;width:100%;min-width:0;max-width:100%;box-sizing:border-box;border-collapse:collapse;table-layout:auto;font-size:12px}
     .offline-address-results th{position:sticky;top:0;z-index:1;padding:4px 7px;background:var(--color-surface-default-low,#252629);border-bottom:1px solid var(--color-content-default-low,#555);font-size:var(--lumascope-table-header-font-size,var(--gallery-detail-font-size,12px));font-weight:600;text-align:center;vertical-align:middle;white-space:nowrap}
     .offline-address-results th:first-child{min-width:0;width:1%}
     .offline-address-results th:not(:first-child){width:1%;white-space:nowrap}
@@ -422,7 +422,7 @@ app-map-window {
     .offline-catalogue-file-name{white-space:normal!important;overflow-wrap:anywhere;word-break:normal;line-height:1.35}
     .download-source-url{min-width:0;width:auto}.download-source-url input{width:100%;min-width:0;box-sizing:border-box}.download-source-table select{width:100%;max-width:100%;min-width:0;box-sizing:border-box}
     .download-source-table td:last-child{white-space:nowrap}.download-source-table td:last-child button+button{margin-left:6px}
-    .mbtiles-map-table:not(.offline-catalogue-table){width:max-content;min-width:0;max-width:none;table-layout:auto}.hillshade-map-table{min-width:0;width:max-content;max-width:none;table-layout:auto;font-size:12px}.hillshade-map-table th,.hillshade-map-table td{padding:3px 5px;white-space:nowrap}.hillshade-map-table th:nth-child(1),.hillshade-map-table td:nth-child(1){width:42px}.hillshade-map-table th:nth-child(2),.hillshade-map-table td:nth-child(2){width:145px;min-width:0}.hillshade-map-table th:nth-child(3),.hillshade-map-table td:nth-child(3){width:34%}.hillshade-map-table th:nth-child(4),.hillshade-map-table td:nth-child(4){width:145px}.hillshade-map-table th:nth-child(5),.hillshade-map-table td:nth-child(5){width:85px}.hillshade-map-table th:nth-child(6),.hillshade-map-table td:nth-child(6){width:90px}.hillshade-map-table th:nth-child(7),.hillshade-map-table td:nth-child(7){width:65px}.hillshade-file-name{max-width:none;overflow:hidden;text-overflow:ellipsis;cursor:default}
+    .mbtiles-map-table:not(.offline-catalogue-table){width:100%;min-width:780px;max-width:none;table-layout:auto}.hillshade-map-table{min-width:0;width:100%;max-width:100%;table-layout:auto;font-size:12px}.hillshade-map-table th,.hillshade-map-table td{padding:3px 5px;white-space:nowrap}.hillshade-map-table th:nth-child(1),.hillshade-map-table td:nth-child(1){width:42px}.hillshade-map-table th:nth-child(2),.hillshade-map-table td:nth-child(2){width:145px;min-width:0}.hillshade-map-table th:nth-child(3),.hillshade-map-table td:nth-child(3){width:34%}.hillshade-map-table th:nth-child(4),.hillshade-map-table td:nth-child(4){width:145px}.hillshade-map-table th:nth-child(5),.hillshade-map-table td:nth-child(5){width:85px}.hillshade-map-table th:nth-child(6),.hillshade-map-table td:nth-child(6){width:90px}.hillshade-map-table th:nth-child(7),.hillshade-map-table td:nth-child(7){width:65px}.hillshade-file-name{max-width:none;overflow:hidden;text-overflow:ellipsis;cursor:default}
 .table-sort-button{display:inline-block;min-width:0;padding:0;border:0;background:transparent;color:inherit;font:inherit;text-align:left;white-space:nowrap;cursor:pointer}.table-sort-button:hover{color:var(--color-content-default-high,#fff);text-decoration:underline}.table-sort-button:hover{background:transparent;color:#8ab4f8}
      .map-window .mbtiles-map-table th .table-sort-button,.map-window .gpx-database-header .gpx-db-sort-button{background:transparent!important;background-color:transparent!important;color:inherit!important;border:0!important;border-radius:0!important;box-shadow:none!important;text-shadow:none!important}
      .map-window .mbtiles-map-table th .table-sort-button:hover,.map-window .gpx-database-header .gpx-db-sort-button:hover{background:transparent!important;background-color:transparent!important;color:var(--color-content-default-high,#eee)!important;text-decoration:underline}
@@ -573,7 +573,7 @@ app-map-window {
     @media(max-width:560px){.marker-summary-table th{width:125px}}
     .location-address{display:block;min-width:0;overflow-wrap:anywhere;white-space:pre-line;color:var(--color-content-default-medium,#aaa)}
     .reverse-geocode-table-wrap{max-width:100%;overflow-x:auto;margin-top:6px;border:1px solid var(--color-content-default-low,#454545);border-radius:4px}
-    .reverse-geocode-values-table{border-collapse:collapse;width:max-content;max-width:none;font-size:11px;border:0}
+    .reverse-geocode-values-table{border-collapse:collapse;width:100%;max-width:100%;font-size:11px;border:0}
     .reverse-geocode-values-table th,.reverse-geocode-values-table td{border:1px solid var(--color-content-default-low,#454545);padding:3px 6px;text-align:left;white-space:nowrap}
     .reverse-geocode-values-table th{font-weight:600;color:var(--color-content-default,#eee);background:var(--color-content-default-low,#333)}
     .reverse-geocode-values-table td{color:var(--color-content-default-medium,#aaa)}
@@ -1171,7 +1171,7 @@ app-map-window {
 
 
 /* Resizable columns in the offline files table. */
-.offline-files-resizable-table{width:max-content;min-width:0;max-width:none;table-layout:auto}
+.offline-files-resizable-table{width:100%;min-width:780px;max-width:none;table-layout:auto}
 .offline-files-resizable-table th{position:relative;overflow:visible}
 .offline-column-resizable{table-layout:auto}
 .offline-column-resizable th{position:relative;overflow:visible}
@@ -1524,7 +1524,7 @@ app-map-window .location-reverse-geocoding .fix-location-position-table tr.fix-l
   background: rgb(167 139 250 / 5%);
 }
 
-    .location-tab .offline-address-results table{width:max-content;min-width:0;max-width:100%;table-layout:auto}
+    .location-tab .offline-address-results table{width:100%;min-width:0;max-width:100%;table-layout:auto}
     .location-tab .offline-address-results .offline-address-result-name{width:1%;max-width:620px;white-space:nowrap}
     .location-tab .offline-address-results .offline-address-result-fill{width:1%;min-width:0;padding:0;border:0;background:transparent}
     .location-reverse-geocoding .reverse-geocode-values-table{width:100%;table-layout:auto}
@@ -2345,7 +2345,7 @@ html body app-map-window .map-window .mbtiles-map-table > thead > tr > th:not(.o
 .map-window .routing-points-native-table tbody tr.inactive .routing-point-location,
 .map-window .routing-points-native-table tbody tr.inactive .routing-point-index { opacity: 1; }
 
-.map-window .offline-address-results-table { width: max-content; min-width: 100%; max-width: none; table-layout: auto; }
+.map-window .offline-address-results-table { width: 100%; min-width: 0; max-width: 100%; table-layout: auto; }
 .map-window .offline-address-results-table th { position: relative; overflow: visible; }
 
 
@@ -2403,8 +2403,8 @@ html body app-map-window .map-window .mbtiles-map-table > thead > tr > th:not(.o
   overscroll-behavior: contain;
 }
 .map-window .mbtiles-map-list > .offline-files-resizable-table {
-  width: max-content !important;
-  min-width: 100% !important;
+  width: 100% !important;
+  min-width: 780px !important;
   max-width: none !important;
   table-layout: auto !important;
 }
@@ -2423,9 +2423,9 @@ html body app-map-window .map-window .mbtiles-map-table > thead > tr > th:not(.o
   overflow: auto !important;
 }
 .map-window .routing-points-native-table {
-  width: max-content !important;
-  min-width: 100% !important;
-  max-width: none !important;
+  width: 100% !important;
+  min-width: 0 !important;
+  max-width: 100% !important;
   table-layout: auto !important;
 }
 .map-window .routing-points-native-table .routing-point-name,
