@@ -519,8 +519,17 @@ html body app-images .detail-native-table > thead > tr > th.detail-row-number-he
   color: #111 !important;
   font-variant-numeric: tabular-nums !important;
 }
-/* Header cells retain table-cell formatting. The shared text alignment and
-   vertical alignment above center their contents in every header row. */
+/* Browse header rows are grid-backed rather than native table rows.
+   Use one shared cell layout so every header item is centered on both axes;
+   this applies identically to the label and statistics rows. */
+html body app-images .detail-native-table > thead > tr > th {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  justify-content: center !important;
+  min-width: 0 !important;
+  text-align: center !important;
+}
 
 
 
