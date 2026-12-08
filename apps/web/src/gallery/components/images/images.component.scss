@@ -632,8 +632,12 @@
 }
 /* Keep the column title on its own visual line and separate it from
    the statistics row beneath it. */
-.detail-native-table thead tr.detail-header-labels th > button {
-  display: block;
+.detail-native-table thead tr.detail-header-labels th:is(.detail-column-heading, .count-heading) > button:not(.column-resizer) {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
   width: 100%;
   box-sizing: border-box;
   margin: 0;
@@ -759,7 +763,7 @@
 .detail-native-table > thead > tr.detail-header-labels > th > .column-resizer:active::after {
   background: var(--color-accent-default, var(--color-content-primary-high));
 }
-.detail-native-table .sort-indicator { display: inline-block; min-width: 14px; margin-left: 5px; font-size: 17px; font-weight: 900; line-height: 1; vertical-align: -1px; }
+.detail-native-table .sort-indicator { display: block; min-width: 14px; margin: 0; font-size: 14px; font-weight: 600; line-height: 1; text-align: center; }
 /* Use near-white opaque surfaces on every detail-list cell. The row host
    and cell backgrounds are both set because the thumbnail component is a
    custom table-row host with its own surface styling. */
