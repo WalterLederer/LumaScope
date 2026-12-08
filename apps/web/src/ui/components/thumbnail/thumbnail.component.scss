@@ -292,6 +292,9 @@
 :host(.view-details-mode) > td:last-child {
   border-right: var(--lumascope-table-line-width, 1px) solid var(--lumascope-table-line-color, var(--color-border-default, rgb(128 128 128 / 42%))) !important;
 }
+:host(.view-details-mode) > td:first-child {
+  border-left: var(--lumascope-table-line-width, 1px) solid var(--lumascope-table-line-color, var(--color-border-default, rgb(128 128 128 / 42%))) !important;
+}
 
 :host(.view-details-mode) > .detail-suffix.unsupported-suffix small {
   display: block;
