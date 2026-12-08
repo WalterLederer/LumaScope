@@ -135,6 +135,8 @@ export class ImagesComponent {
 
   protected readonly selectFolderRow = (path: string): void => {
     if (!path?.trim()) return;
+    // File and folder rows share one selection target.
+    this.selectedImagePathChanged.emit(null);
     this.selectedFolderRowPath.set(path);
     (this.elementRef.nativeElement as HTMLElement).focus({ preventScroll: true });
   };
