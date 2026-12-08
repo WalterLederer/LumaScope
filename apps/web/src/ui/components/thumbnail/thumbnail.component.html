@@ -2,8 +2,8 @@
 @let error = hasError();
 
 @if (viewMode() === 'details' || viewMode() === 'details-no-thumbnails') {
-  @if (actionsColumnPosition() === 'left') {
-  <td class="detail-actions" [class.detail-actions-right]="actionsColumnPosition() === 'right'" [attr.data-row-number]="rowNumber()">
+  <td class="detail-row-number">{{ rowNumber() ?? '' }}</td>
+  <td class="detail-actions">
     @if (selected()) {
     <button type="button" class="file-row-menu-trigger detail-row-menu-trigger"
             [cdkMenuTriggerFor]="rowActionsMenu"
@@ -11,7 +11,6 @@
             title="File actions" (click)="$event.stopPropagation()">☰</button>
     }
   </td>
-  }
     <td class="thumbnail-preview detail-thumb" [class.detail-missing-value]="viewMode() === 'details' && (hasError() || detailMissing.thumbnail())" [title]="image().name" (click)="onDetailThumbnailCellClick($event)">
       @if (viewMode() === 'details') {
       @if (!isSupportedThumbnail()) {
@@ -53,16 +52,6 @@
   <td class="detail-dynamic-range" [class.detail-missing-value]="detailMissing.dynamicRange()" [class.hdr]="dynamicRange() === 'HDR'">{{ dynamicRangeLabel() }}</td>
   <td class="detail-thumb-status" [class.detail-missing-value]="detailMissing.thumbnail()" [class.cache-valid]="thumbCacheLabel() === '✓'" [title]="cacheLocationTitle()">{{ thumbCacheLabel() }}</td>
   <td class="detail-full-size" [class.detail-missing-value]="detailMissing.fullSize()" [class.cache-valid]="fullSizeConversionLabel() === '✓'">{{ fullSizeConversionLabel() }}</td>
-  @if (actionsColumnPosition() === 'right') {
-  <td class="detail-actions" [class.detail-actions-right]="actionsColumnPosition() === 'right'" [attr.data-row-number]="rowNumber()">
-    @if (selected()) {
-    <button type="button" class="file-row-menu-trigger detail-row-menu-trigger"
-            [cdkMenuTriggerFor]="rowActionsMenu"
-            [attr.aria-label]="'File actions for ' + image().name"
-            title="File actions" (click)="$event.stopPropagation()">☰</button>
-    }
-  </td>
-  }
 
 } @else {
   @if (viewMode() !== 'details-no-thumbnails') {
