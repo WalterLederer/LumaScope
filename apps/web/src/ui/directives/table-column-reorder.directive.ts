@@ -175,6 +175,8 @@ export class TableColumnReorderDirective implements AfterViewInit, OnChanges, On
         if (!cell.dataset['tableColumnKey']) cell.dataset['tableColumnKey'] = keys[index];
         const visualIndex = visualIndexes.get(cell.dataset['tableColumnKey'] ?? '');
         if (visualIndex) cell.style.gridColumn = String(visualIndex);
+        cell.classList.toggle('table-column-visual-first', visualIndex === 1);
+        cell.classList.toggle('table-column-visual-last', visualIndex === keys.length);
       });
       row.style.gridTemplateColumns = orderedTracks;
     }
