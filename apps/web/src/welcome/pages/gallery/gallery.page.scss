@@ -494,3 +494,14 @@ ui-side-panel {
 :host ::ng-deep .gallery-folder-tree ui-tree-node.last-used-shortcut:hover {
   background-color: color-mix(in srgb, var(--last-used-color, #b7791f) 28%, transparent) !important;
 }
+
+
+/* The favourite-tree divider remains a resize hit target, but its visible
+   grip creates an unwanted white stripe between the tree and Browse list. */
+:host ::ng-deep ui-side-panel .divider {
+  width: 6px;
+  color: transparent;
+}
+:host ::ng-deep ui-side-panel .divider ui-icon {
+  display: none !important;
+}
