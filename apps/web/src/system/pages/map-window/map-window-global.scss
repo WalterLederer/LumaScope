@@ -2455,6 +2455,10 @@ html body app-map-window .map-window .mbtiles-map-table > thead > tr > th:not(.o
 .map-window .gpx-database-native-table .gpx-row-number .lumascope-table-row-number {
   margin: 0;
 }
+.map-window .offline-row-number .table-header-row-count {
+  margin: 0;
+}
+
 
 /* Dedicated number columns for Routing and Custom POI tables. */
 .map-window .routing-points-native-table .routing-row-number,
