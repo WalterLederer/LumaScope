@@ -331,8 +331,8 @@
   word-break: normal;
 }
 :host(.view-details) > .thumbnail-preview {
-  width: var(--detail-thumb-width, 36px);
-  min-width: var(--detail-thumb-width, 36px);
+  width: 100%;
+  min-width: 0;
   box-sizing: border-box;
   height: var(--detail-row-height, var(--detail-thumb-height, 27px));
   padding: 0;
