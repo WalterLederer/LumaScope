@@ -1720,16 +1720,7 @@ export class MapWindow implements OnInit, OnDestroy {
   });
   protected readonly gpxListMode = signal<'recent' | 'database'>('recent');
   protected readonly gpxDatabaseSort = signal<{ key: 'active' | 'name' | 'points' | 'rendered' | 'time' | 'size' | 'modified' | 'path' | 'color' | 'line' | 'width' | 'arrows'; direction: 'asc' | 'desc' }>({ key: 'time', direction: 'asc' });
-  protected readonly gpxDatabaseColumnWidths = signal<Record<string, number>>((() => {
-    const defaults = { actions: 42, active: 76, name: 210, points: 76, rendered: 82, time: 190, size: 88, modified: 135, path: 260, preview: 250, color: 130, line: 112, width: 76, arrows: 130 };
-    try {
-      const saved = JSON.parse(this.readSetting('gpxDatabaseColumnWidths', '{}')) as Record<string, number>;
-      for (const key of Object.keys(defaults) as Array<keyof typeof defaults>) {
-        if (Number.isFinite(saved[key]) && saved[key] >= (key === 'active' ? 76 : 42) && saved[key] <= 900) defaults[key] = saved[key];
-      }
-    } catch { /* Keep the default column widths. */ }
-    return defaults;
-  })());
+  protected readonly gpxDatabaseColumnWidths = signal<Record<string, number>>({});
   protected readonly gpxDatabaseQueryBusy = signal(false);
   protected readonly gpxDatabaseQueryStatus = signal('');
   private gpxDatabaseQueryGeneration = 0;
@@ -9145,38 +9136,13 @@ export class MapWindow implements OnInit, OnDestroy {
     const minimum = addressResults
       ? ([200, 64, 72, 72, 60, 70, 64, 32, 120][columnIndex] ?? 42)
       : columnIndex === 0 ? 44 : columnIndex === 3 ? 64 : columnIndex === 5 ? 180 : 42;
-    const settingKey = addressResults ? 'offlineAddressResultsColumnWidths' : 'offlineFilesColumnWidths';
     startTableColumnResize(event, startWidth, minimum, 1200,
       width => table.style.setProperty(`--offline-col-${columnIndex}`, `${width}px`),
-      () => {
-        const widths: Record<string, number> = {};
-        for (let index = 0; index < 12; index++) {
-          const value = Number.parseFloat(getComputedStyle(table).getPropertyValue(`--offline-col-${index}`));
-          if (Number.isFinite(value) && value > 0) widths[index] = value;
-        }
-        this.saveSetting(settingKey, JSON.stringify(widths));
-      },
+      () => {},
     );
   };
-  protected readonly offlineAddressResultsColumnWidth = (columnIndex: number): string => {
-    const defaults = [340, 90, 120, 120, 90, 100, 90, 44, 190];
-    try {
-      const saved = JSON.parse(this.readSetting('offlineAddressResultsColumnWidths', '{}')) as Record<string, number>;
-      const value = saved?.[String(columnIndex)];
-      const minimum = [200, 64, 72, 72, 60, 70, 64, 32, 120][columnIndex] ?? 42;
-      return `${Math.max(minimum, Math.min(1200, Number.isFinite(value) && value > 0 ? value : defaults[columnIndex] ?? 100))}px`;
-    } catch { return `${defaults[columnIndex] ?? 100}px`; }
-  };
-  protected readonly mapGridColumnWidth = (settingKey: string, columnIndex: number): string | null => {
-    try {
-      const widths = JSON.parse(this.readSetting(settingKey, '[]')) as number[];
-      const width = widths?.[columnIndex];
-      const minimum = settingKey === 'routingPointColumnWidths' ? ([28, 34, 100, 120][columnIndex] ?? 0) : 0;
-      if (!Number.isFinite(width) || width <= 0) return null;
-      const maximum = settingKey === 'routingPointColumnWidths' ? ([34, 40, 900, 900][columnIndex] ?? 1400) : Number.POSITIVE_INFINITY;
-      return `${Math.max(minimum, Math.min(width, maximum))}px`;
-    } catch { return null; }
-  };
+  protected readonly offlineAddressResultsColumnWidth = (_columnIndex: number): string => 'auto';
+  protected readonly mapGridColumnWidth = (_settingKey: string, _columnIndex: number): string | null => null;
   protected readonly routingPointListMaxHeight = (): string => {
     const saved = Number(this.readSetting('routingPointListHeight', '180'));
     return `${Math.max(120, Math.min(900, Number.isFinite(saved) ? saved : 180))}px`;
@@ -9216,30 +9182,24 @@ export class MapWindow implements OnInit, OnDestroy {
   protected readonly startMapGridColumnResize = (event: PointerEvent, containerSelector: string, settingKey: string, columnIndex: number, minimum: number): void => {
     const handle = event.currentTarget as HTMLElement;
     const container = handle.closest(containerSelector) as HTMLElement | null;
-    const header = handle.parentElement;
+    const header = handle.closest('th') as HTMLElement | null;
     if (!container || !header) return;
-    let widths: number[] = [];
-    try {
-      const saved = JSON.parse(this.readSetting(settingKey, '[]')) as number[];
-      if (Array.isArray(saved)) widths = saved;
-    } catch { /* Use the rendered grid widths. */ }
-    const savedWidth = widths[columnIndex] > 0 ? Math.max(minimum, widths[columnIndex]) : 0;
-    const startWidth = savedWidth || header.getBoundingClientRect().width;
+    const startWidth = header.getBoundingClientRect().width;
     if (!Number.isFinite(startWidth)) return;
     const columnMaximum = settingKey === 'routingPointColumnWidths' ? ([34, 40, 900, 900][columnIndex] ?? 1400) : 1400;
     startTableColumnResize(event, startWidth, minimum, columnMaximum,
-      width => {
-        widths[columnIndex] = width;
-        container.style.setProperty(`--${settingKey}-${columnIndex}`, `${width}px`);
-      },
-      () => this.saveSetting(settingKey, JSON.stringify(widths)),
+      width => container.style.setProperty(`--${settingKey}-${columnIndex}`, `${width}px`),
+      () => {},
     );
   };
   protected readonly startGpxColumnResize = (event: PointerEvent, key: string): void => {
-    const startWidth = this.gpxDatabaseColumnWidths()[key] ?? 100;
+    const handle = event.currentTarget as HTMLElement;
+    const header = handle.closest('th') as HTMLElement | null;
+    if (!header) return;
+    const startWidth = header.getBoundingClientRect().width;
     startTableColumnResize(event, startWidth, key === 'active' ? 76 : 42, 900,
       width => this.gpxDatabaseColumnWidths.update(current => ({ ...current, [key]: width })),
-      () => this.saveSetting('gpxDatabaseColumnWidths', JSON.stringify(this.gpxDatabaseColumnWidths())),
+      () => {},
     );
   };
   protected readonly gpxListWaypointCount = (track: GpxTrackFile): number =>
