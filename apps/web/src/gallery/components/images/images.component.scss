@@ -457,16 +457,13 @@
   border-bottom: 3px solid var(--lumascope-table-line-color, var(--color-border-default, rgb(128 128 128 / 42%)));
 }
 
-/* The table itself has no left border; the reorder directive marks the
-   cells occupying the visible outer edges, independent of their DOM order. */
-.detail-native-table > thead > tr > th.table-column-visual-first,
-.detail-native-table > tbody.images.details-list > tr:not(.detail-virtual-spacer) > td.table-column-visual-first {
+/* Browse columns use their original stable DOM order. */
+.detail-native-table > thead > tr > th:first-child,
+.detail-native-table > tbody.images.details-list > tr:not(.detail-virtual-spacer) > td:first-child {
   border-left: var(--lumascope-table-line-width, 1px) solid var(--lumascope-table-line-color, var(--color-border-default, rgb(128 128 128 / 42%)));
 }
-
-/* Keep the right frame on the last visible grid column after every reorder. */
-.detail-native-table > thead > tr > th.table-column-visual-last,
-.detail-native-table > tbody.images.details-list > tr:not(.detail-virtual-spacer) > td.table-column-visual-last {
+.detail-native-table > thead > tr > th:last-child,
+.detail-native-table > tbody.images.details-list > tr:not(.detail-virtual-spacer) > td:last-child {
   border-right: var(--lumascope-table-line-width, 1px) solid var(--lumascope-table-line-color, var(--color-border-default, rgb(128 128 128 / 42%))) !important;
   box-shadow: none !important;
 }
