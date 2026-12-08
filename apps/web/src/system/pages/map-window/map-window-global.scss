@@ -3311,6 +3311,33 @@ html body .map-window .custom-poi-list > .custom-poi-column-header > .custom-poi
   font-size: 0 !important;
 }
 
+.map-window .custom-poi-column-header .custom-poi-sort-label {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  width: 100%;
+  min-width: 0;
+  padding: 2px 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  text-align: center;
+  cursor: pointer;
+}
+.map-window .custom-poi-column-header .custom-poi-sort-label .table-sort-indicator {
+  display: block;
+  min-height: 12px;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1;
+  text-align: center;
+}
+.map-window .custom-poi-column-header .custom-poi-sort-label:hover { color: var(--color-content-default-high, #fff); }
+
 /* Feature/category and its code share one line; the code remains visible
    after the name instead of being placed on a second row. */
 html body .map-window .custom-poi-row > .custom-poi-feature-code {
