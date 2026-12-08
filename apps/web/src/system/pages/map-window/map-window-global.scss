@@ -2367,3 +2367,82 @@ html body app-map-window .map-window .mbtiles-map-table > thead > tr > th:not(.o
 
 .map-window .offline-address-results-table { width: max-content; min-width: 100%; max-width: none; table-layout: auto; }
 .map-window .offline-address-results-table th { position: relative; overflow: visible; }
+
+
+/* Match the Browse selected-row tint exactly, including selected rows under the pointer. */
+.map-window table:not(.detail-native-table) > tbody > tr:is(.selected, [aria-selected="true"]):hover > td {
+  background-color: color-mix(in srgb, var(--detail-selected-row-color, #d18b24) 24%, var(--detail-odd-row-color, #ffffff)) !important;
+}
+
+/* Sort direction stays on the same line as its title in every map-window table,
+   matching the Browse header rather than creating a second header tier. */
+.map-window .table-sort-button,
+.map-window .gpx-db-sort-label,
+.map-window .table-sort-button > .table-sort-indicator,
+.map-window .gpx-db-sort-label > .table-sort-indicator {
+  display: inline-flex !important;
+  flex-direction: row !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 4px !important;
+  vertical-align: middle !important;
+}
+.map-window .table-sort-button,
+.map-window .gpx-db-sort-label {
+  width: auto !important;
+  max-width: 100%;
+  white-space: nowrap;
+}
+.map-window .table-sort-button > .table-sort-indicator,
+.map-window .gpx-db-sort-label > .table-sort-indicator {
+  min-width: 0 !important;
+  margin: 0 !important;
+  line-height: 1 !important;
+}
+
+/* Offline table: retain a usable Type label and keep its header attached to
+   the scrolling list instead of allowing the heading to disappear. */
+.map-window .mbtiles-map-table .mbtiles-type-column {
+  width: 118px !important;
+  min-width: 118px !important;
+  max-width: none !important;
+}
+.map-window .mbtiles-map-table thead th {
+  position: sticky !important;
+  top: 0 !important;
+  z-index: 20 !important;
+  background: var(--color-surface-default-low, #252629) !important;
+}
+
+/* The offline list must not become a vertical scroll container for sticky
+   headers; vertical scrolling belongs to the surrounding settings panel. */
+.map-window .mbtiles-map-list {
+  overflow-y: visible !important;
+}
+
+/* Route points fit the available panel width. Their content may truncate,
+   but must not introduce a redundant horizontal scrollbar. */
+.map-window .routing-points-table-wrap {
+  display: block !important;
+  width: 100% !important;
+  max-width: 100% !important;
+  overflow: hidden !important;
+}
+.map-window .routing-points-list {
+  width: 100% !important;
+  max-width: 100% !important;
+  overflow-x: hidden !important;
+  overflow-y: auto !important;
+}
+.map-window .routing-points-native-table {
+  width: 100% !important;
+  min-width: 0 !important;
+  max-width: 100% !important;
+  table-layout: fixed !important;
+}
+.map-window .routing-points-native-table .routing-point-name,
+.map-window .routing-points-native-table .routing-point-location {
+  min-width: 0 !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+}
