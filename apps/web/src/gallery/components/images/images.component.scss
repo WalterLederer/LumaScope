@@ -828,3 +828,77 @@
   margin: 0;
   background: var(--color-surface-default-low, #fff);
 }
+
+/* Browse > Preferences is rendered as a document-level modal so it can escape
+   the gallery's clipped and scrollable table containers. */
+.detail-preferences-backdrop {
+  position: fixed !important;
+  inset: 0 !important;
+  z-index: 20000 !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  box-sizing: border-box !important;
+  padding: 24px !important;
+  overflow: auto !important;
+  background: rgb(0 0 0 / 58%) !important;
+}
+.detail-preferences-dialog {
+  position: relative !important;
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 12px !important;
+  width: min(760px, 100%) !important;
+  max-width: 100% !important;
+  max-height: calc(100dvh - 48px) !important;
+  margin: auto !important;
+  padding: 16px !important;
+  box-sizing: border-box !important;
+  overflow: auto !important;
+  border: 1px solid var(--color-content-default-low, #777) !important;
+  border-radius: 9px !important;
+  background: var(--color-surface-default-high, #303238) !important;
+  color: var(--color-content-default, #eee) !important;
+  box-shadow: 0 12px 40px rgb(0 0 0 / 48%) !important;
+}
+.detail-preferences-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex: 0 0 auto;
+}
+.detail-preferences-header h2 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+}
+.detail-preferences-close {
+  flex: 0 0 auto;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 1px solid var(--color-content-default-low, #777);
+  border-radius: 5px;
+  background: transparent;
+  color: inherit;
+  font-size: 20px;
+  line-height: 1;
+  cursor: pointer;
+}
+.detail-preferences-description {
+  margin: 0;
+  color: var(--color-content-default-medium, #bbb);
+}
+.detail-preferences-dialog > footer {
+  position: sticky;
+  bottom: -16px;
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin: auto -16px -16px;
+  padding: 12px 16px 16px;
+  border-top: 1px solid var(--color-content-default-low, #666);
+  background: var(--color-surface-default-high, #303238);
+}
+
