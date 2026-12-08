@@ -963,34 +963,46 @@ export class ImagesComponent {
     const context = table.ownerDocument.createElement('canvas').getContext('2d');
     if (!context) return null;
 
+    // Browse's original column order is fixed again. The reorder directive used
+    // to stamp data-table-column-key attributes at runtime; after removing that
+    // directive, autofit must use the actual cell position instead.
+    const cellIndex = column + 2;
+    if (cellIndex < 0 || cellIndex >= this.detailColumnKeys.length) return null;
+
     const headerRows = Array.from(table.querySelectorAll<HTMLTableRowElement>('thead > tr'));
-    const rows = Array.from(table.querySelectorAll<HTMLTableRowElement>('tbody.images > tr:not(.detail-virtual-spacer)')).slice(0, 300);
-    let maximum = column === -1 ? 44 : 40;
-    // Resolve the logical column by its stable key. The user may move any
-    // column, so DOM child indexes are no longer column identities.
-    const columnKey = column === -2 ? 'number' : column === -1 ? 'actions' : column === 0 ? 'thumbnail' : this.detailColumnKeys[column + 2];
-    if (!columnKey) return null;
-    const findCell = (row: HTMLTableRowElement): HTMLElement | null =>
-      Array.from(row.cells).find(cell => cell.dataset['tableColumnKey'] === columnKey) ?? null;
-    const cells = [
-      ...headerRows.map(findCell),
-      ...rows.map(findCell)
-    ];
-    for (const cell of cells) {
+    const bodyRows = Array.from(
+      table.querySelectorAll<HTMLElement>('tbody.images > :not(.detail-virtual-spacer)')
+    ).slice(0, 300);
+
+    let maximum = column === -2 ? 40 : column === -1 ? 44 : 40;
+    const rows: HTMLElement[] = [...headerRows, ...bodyRows];
+    for (const row of rows) {
+      const cell = row.children.item(cellIndex) as HTMLElement | null;
       if (!cell) continue;
+
       const style = table.ownerDocument.defaultView?.getComputedStyle(cell);
       context.font = style?.font ?? '12px sans-serif';
+
       // Measure visible cell content only. Tooltip titles can contain entire
-      // inventories (for example every suffix in the folder) and must not
-      // dictate the actual column width.
-      const text = (cell.textContent ?? '').replace(/\s+/g, ' ').trim();
-      if (text) maximum = Math.max(maximum, context.measureText(text).width + 24);
+      // inventories and must not dictate the actual column width.
+      const text = (cell.textContent ?? '').replace(/\\s+/g, ' ').trim();
+      if (text) {
+        const cellChrome = style
+          ? (Number.parseFloat(style.paddingLeft) || 0)
+            + (Number.parseFloat(style.paddingRight) || 0)
+            + (Number.parseFloat(style.borderLeftWidth) || 0)
+            + (Number.parseFloat(style.borderRightWidth) || 0)
+          : 0;
+        maximum = Math.max(maximum, context.measureText(text).width + cellChrome + 8);
+      }
     }
 
-    // Keep only the suffix column compact. Location names can be long and
-    // autofit must measure their complete visible text rather than imposing
-    // the former 110px cap.
-    const maximumWidth = column === -2 ? 80 : column === -1 ? 120 : column === 6 ? 100 : 1600;
+    // Keep the row number, actions and suffix columns compact. Location and
+    // path remain content-sized without the former arbitrary narrow cap.
+    const maximumWidth = column === -2 ? 80
+      : column === -1 ? 120
+      : column === 6 ? 100
+      : 1600;
     return Math.min(maximumWidth, Math.ceil(maximum));
   }
 
