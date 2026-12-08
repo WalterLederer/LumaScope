@@ -908,7 +908,7 @@ LRESULT CALLBACK ContextMenuEditorProc(HWND window, UINT message, WPARAM wParam,
         const HINSTANCE instance = reinterpret_cast<LPCREATESTRUCTW>(lParam)->hInstance;
         auto make = [&](DWORD ex, const wchar_t* cls, const wchar_t* text, DWORD style,
                         int id, int x, int y, int width, int height) {
-            return CreateWindowExW(ex, cls, text, WS_CHILD | WS_VISIBLE | style,
+            return CreateWindowExW(ex, cls, text, WS_CHILD | WS_VISIBLE | WS_CLIPSIBLINGS | style,
                 x, y, width, height, window, reinterpret_cast<HMENU>(static_cast<INT_PTR>(id)),
                 instance, nullptr);
         };
@@ -948,7 +948,7 @@ LRESULT CALLBACK ContextMenuEditorProc(HWND window, UINT message, WPARAM wParam,
                 // Attach the tooltip directly to the button. TTF_SUBCLASS
                 // subclasses this button (not the editor parent), so its
                 // WM_MOUSEMOVE messages activate the tooltip naturally.
-                tool.uFlags = TTF_IDISHWND;
+                tool.uFlags = TTF_IDISHWND | TTF_SUBCLASS;
                 tool.hwnd = window;
                 tool.uId = reinterpret_cast<UINT_PTR>(button);
                 SetRectEmpty(&tool.rect);
@@ -995,27 +995,33 @@ LRESULT CALLBACK ContextMenuEditorProc(HWND window, UINT message, WPARAM wParam,
         const int middleX = leftX + availableWidth + 12;
         const int rightX = middleX + middleWidth + 12;
         const int rightWidth = std::max(180, width - rightX - margin);
-        SetWindowPos(GetDlgItem(window, kAvailableTitle), nullptr, leftX, 14, availableWidth, 22, SWP_NOZORDER);
-        SetWindowPos(GetDlgItem(window, kVisibleTitle), nullptr, rightX, 14, rightWidth, 22, SWP_NOZORDER);
-        SetWindowPos(state->availableSearch, nullptr, leftX, 40, availableWidth, 26, SWP_NOZORDER);
-        SetWindowPos(state->available, nullptr, leftX, listTop, availableWidth, std::max(100, height - listTop - bottomArea), SWP_NOZORDER);
-        SetWindowPos(GetDlgItem(window, kAddAllEntries), nullptr, middleX + 8, 112, middleWidth - 16, 28, SWP_NOZORDER);
-        SetWindowPos(GetDlgItem(window, kRemoveAllEntries), nullptr, middleX + 8, 152, middleWidth - 16, 28, SWP_NOZORDER);
-        SetWindowPos(GetDlgItem(window, kAddEntry), nullptr, middleX + 8, 220, middleWidth - 16, 28, SWP_NOZORDER);
-        SetWindowPos(GetDlgItem(window, kRemoveEntry), nullptr, middleX + 8, 260, middleWidth - 16, 28, SWP_NOZORDER);
-        SetWindowPos(GetDlgItem(window, kMoveUp), nullptr, middleX + 8, 330, middleWidth - 16, 28, SWP_NOZORDER);
-        SetWindowPos(GetDlgItem(window, kMoveDown), nullptr, middleX + 8, 370, middleWidth - 16, 28, SWP_NOZORDER);
-        SetWindowPos(state->visibleSearch, nullptr, rightX, 40, rightWidth, 26, SWP_NOZORDER);
-        SetWindowPos(state->visible, nullptr, rightX, listTop, rightWidth, std::max(100, height - listTop - bottomArea), SWP_NOZORDER);
+        SetWindowPos(GetDlgItem(window, kAvailableTitle), nullptr, leftX, 14, availableWidth, 22, SWP_NOZORDER | SWP_NOACTIVATE);
+        SetWindowPos(GetDlgItem(window, kVisibleTitle), nullptr, rightX, 14, rightWidth, 22, SWP_NOZORDER | SWP_NOACTIVATE);
+        SetWindowPos(state->availableSearch, nullptr, leftX, 40, availableWidth, 26, SWP_NOZORDER | SWP_NOACTIVATE);
+        SetWindowPos(state->available, nullptr, leftX, listTop, availableWidth, std::max(100, height - listTop - bottomArea), SWP_NOZORDER | SWP_NOACTIVATE);
+        SetWindowPos(GetDlgItem(window, kAddAllEntries), nullptr, middleX + 8, 112, middleWidth - 16, 28, SWP_NOZORDER | SWP_NOACTIVATE);
+        SetWindowPos(GetDlgItem(window, kRemoveAllEntries), nullptr, middleX + 8, 152, middleWidth - 16, 28, SWP_NOZORDER | SWP_NOACTIVATE);
+        SetWindowPos(GetDlgItem(window, kAddEntry), nullptr, middleX + 8, 220, middleWidth - 16, 28, SWP_NOZORDER | SWP_NOACTIVATE);
+        SetWindowPos(GetDlgItem(window, kRemoveEntry), nullptr, middleX + 8, 260, middleWidth - 16, 28, SWP_NOZORDER | SWP_NOACTIVATE);
+        SetWindowPos(GetDlgItem(window, kMoveUp), nullptr, middleX + 8, 330, middleWidth - 16, 28, SWP_NOZORDER | SWP_NOACTIVATE);
+        SetWindowPos(GetDlgItem(window, kMoveDown), nullptr, middleX + 8, 370, middleWidth - 16, 28, SWP_NOZORDER | SWP_NOACTIVATE);
+        SetWindowPos(state->visibleSearch, nullptr, rightX, 40, rightWidth, 26, SWP_NOZORDER | SWP_NOACTIVATE);
+        SetWindowPos(state->visible, nullptr, rightX, listTop, rightWidth, std::max(100, height - listTop - bottomArea), SWP_NOZORDER | SWP_NOACTIVATE);
         const int actionGap = 8;
         const int separatorWidth = std::max(84, (rightWidth - actionGap * 2) * 30 / 100);
         const int colorWidth = std::max(120, (rightWidth - actionGap * 2) * 42 / 100);
         const int clearWidth = std::max(88, rightWidth - separatorWidth - colorWidth - actionGap * 2);
-        SetWindowPos(GetDlgItem(window, kAddSeparator), nullptr, rightX, height - 104, separatorWidth, 30, SWP_NOZORDER);
-        SetWindowPos(GetDlgItem(window, kChooseColor), nullptr, rightX + separatorWidth + actionGap, height - 104, colorWidth, 30, SWP_NOZORDER);
-        SetWindowPos(GetDlgItem(window, kClearColor), nullptr, rightX + separatorWidth + colorWidth + actionGap * 2, height - 104, clearWidth, 30, SWP_NOZORDER);
-        SetWindowPos(GetDlgItem(window, kEditorOk), nullptr, width - 192, height - 48, 84, 30, SWP_NOZORDER);
-        SetWindowPos(GetDlgItem(window, kEditorCancel), nullptr, width - 100, height - 48, 84, 30, SWP_NOZORDER);
+        SetWindowPos(GetDlgItem(window, kAddSeparator), nullptr, rightX, height - 104, separatorWidth, 30, SWP_NOZORDER | SWP_NOACTIVATE);
+        SetWindowPos(GetDlgItem(window, kChooseColor), nullptr, rightX + separatorWidth + actionGap, height - 104, colorWidth, 30, SWP_NOZORDER | SWP_NOACTIVATE);
+        SetWindowPos(GetDlgItem(window, kClearColor), nullptr, rightX + separatorWidth + colorWidth + actionGap * 2, height - 104, clearWidth, 30, SWP_NOZORDER | SWP_NOACTIVATE);
+        SetWindowPos(GetDlgItem(window, kEditorOk), nullptr, width - 192, height - 48, 84, 30, SWP_NOZORDER | SWP_NOACTIVATE);
+        SetWindowPos(GetDlgItem(window, kEditorCancel), nullptr, width - 100, height - 48, 84, 30, SWP_NOZORDER | SWP_NOACTIVATE);
+
+        // Child controls are repositioned during live resizing. Force a complete
+        // parent/child repaint so owner-drawn arrow buttons and separator rows
+        // cannot leave stale pixels at their previous coordinates.
+        RedrawWindow(window, nullptr, nullptr,
+            RDW_INVALIDATE | RDW_ERASE | RDW_ALLCHILDREN | RDW_UPDATENOW);
         return 0;
     }
     case WM_COMMAND: {
@@ -1208,10 +1214,12 @@ bool EditMenuFilter(std::vector<MenuEntry>& entries, std::set<std::wstring>& sel
         // depending on tooltip subclass hooks, which can be unreliable for
         // child controls in this custom modal message loop.
         if (state.tooltips && (message.message == WM_MOUSEMOVE
+            || message.message == WM_NCMOUSEMOVE
             || message.message == WM_LBUTTONDOWN || message.message == WM_LBUTTONUP
             || message.message == WM_RBUTTONDOWN || message.message == WM_RBUTTONUP
             || message.message == WM_MBUTTONDOWN || message.message == WM_MBUTTONUP
-            || message.message == WM_XBUTTONDOWN || message.message == WM_XBUTTONUP)) {
+            || message.message == WM_XBUTTONDOWN || message.message == WM_XBUTTONUP
+            || message.message == WM_MOUSELEAVE)) {
             SendMessageW(state.tooltips, TTM_RELAYEVENT, 0, reinterpret_cast<LPARAM>(&message));
         }
         if (!IsDialogMessageW(dialog, &message)) {
