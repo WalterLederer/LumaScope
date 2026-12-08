@@ -2488,6 +2488,7 @@ html body app-map-window .map-window .mbtiles-map-table > thead > tr > th:not(.o
 .map-window :is(.mbtiles-map-table, .offline-catalogue-table, .download-source-table) tbody { counter-reset: offline-table-row; }
 .map-window :is(.mbtiles-map-table, .offline-catalogue-table, .download-source-table) tbody tr { counter-increment: offline-table-row; }
 .map-window :is(.mbtiles-map-table, .offline-catalogue-table, .download-source-table) tbody .offline-row-number::before {
+  margin: 0 !important;
   content: counter(offline-table-row);
   display: inline-flex;
   align-items: center;
