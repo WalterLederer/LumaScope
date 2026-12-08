@@ -307,9 +307,7 @@ html body table:not([role="presentation"]):not(.detail-native-table) > tbody > t
 .gpx-loaded-track-count,
 html body app-images .detail-actions::before,
 html body app-images .detail-native-table thead .column-count,
-.mbtiles-map-table td.offline-row-actions::before,
-.gpx-database-native-table tbody tr.gpx-database-file-row > .gpx-row-actions::before,
-.gpx-file-row > .gpx-row-actions::before {
+html body app-map-window .offline-row-number::before {
   display: inline-flex !important;
   align-items: center !important;
   justify-content: center !important;
