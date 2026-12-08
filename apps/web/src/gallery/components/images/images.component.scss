@@ -5,8 +5,6 @@
   min-width: 0;
   padding-left: 0;
   padding-right: 0;
-  text-align: center;
-  justify-content: center;
 }
 .detail-native-table > tbody.images.details-list > tr > td.detail-row-number {
   display: flex;
@@ -19,17 +17,12 @@
   font-size: 10px;
   font-variant-numeric: tabular-nums;
 }
-.detail-native-table > thead > tr > th.thumb-statistics {
-  text-align: center;
-  vertical-align: middle;
-}
 .detail-native-table > thead > tr > th.thumb-statistics > small {
   display: block !important;
   width: 100%;
   margin: 0 !important;
   line-height: 1.2;
   white-space: nowrap !important;
-  text-align: center;
 }
 .detail-native-table > thead > tr > th.thumb-statistics > .thumbnail-resolution-percent {
   display: block !important;
@@ -475,22 +468,6 @@
 /* Column widths come exclusively from the shared, reorderable grid tracks. */
 /* Keep the column title on its own visual line and separate it from
    the statistics row beneath it. */
-.detail-native-table thead tr.detail-header-labels th:is(.detail-column-heading, .count-heading) > button:not(.column-resizer) {
-  display: flex;
-  flex-direction: row;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  width: 100%;
-  box-sizing: border-box;
-  margin: 0;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  color: inherit;
-  font: inherit;
-  text-align: center;
-}
 .detail-native-table thead tr.detail-header-labels .thumb-column-heading > span:first-child {
   display: block;
   padding: 0;
@@ -504,17 +481,12 @@
   background: transparent;
   color: inherit;
   font: inherit;
-  text-align: center;
   white-space: nowrap;
   cursor: pointer;
 }
 .detail-native-table th > button:hover {
   color: var(--color-content-primary-high);
   text-decoration: underline;
-}
-.detail-native-table .thumb-column-heading {
-  text-align: center;
-  padding-left: 4px;
 }
 .detail-native-table .thumb-column-heading > span:first-child { display: block; }
 
@@ -544,7 +516,6 @@
   font-size: 14px;
   font-weight: 600;
   line-height: 1;
-  text-align: center;
 }
 /* Use near-white opaque surfaces on every detail-list cell. The row host
    and cell backgrounds are both set because the thumbnail component is a
