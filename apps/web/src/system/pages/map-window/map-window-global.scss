@@ -424,9 +424,9 @@ app-map-window {
 .table-sort-button{display:inline-block;min-width:0;padding:0;border:0;background:transparent;color:inherit;font:inherit;text-align:left;white-space:nowrap;cursor:pointer}.table-sort-button:hover{color:var(--color-content-default-high,#fff);text-decoration:underline}.table-sort-button:hover{background:transparent;color:#8ab4f8}
      .map-window .mbtiles-map-table th .table-sort-button,.map-window .gpx-database-header .gpx-db-sort-button{background:transparent!important;background-color:transparent!important;color:inherit!important;border:0!important;border-radius:0!important;box-shadow:none!important;text-shadow:none!important}
      .map-window .mbtiles-map-table th .table-sort-button:hover,.map-window .gpx-database-header .gpx-db-sort-button:hover{background:transparent!important;background-color:transparent!important;color:var(--color-content-default-high,#eee)!important;text-decoration:underline}
-    .offline-map-path-cell{min-width:0;max-width:480px;white-space:normal;overflow-wrap:anywhere;word-break:break-word;font:11px/1.35 Consolas,monospace;color:var(--color-content-default-medium,#bbb)}
-    .mbtiles-map-table .offline-map-path-cell{white-space:normal;overflow-wrap:anywhere;word-break:break-word}
-    .hillshade-map-table .offline-map-path-cell{white-space:normal;overflow-wrap:anywhere;word-break:break-word}
+    .offline-map-path-cell{min-width:0;max-width:none;white-space:nowrap;overflow-wrap:normal;word-break:normal;font:11px/1.35 Consolas,monospace;color:var(--color-content-default-medium,#bbb)}
+    .mbtiles-map-table .offline-map-path-cell{white-space:nowrap;overflow-wrap:normal;word-break:normal}
+    .hillshade-map-table .offline-map-path-cell{white-space:nowrap;overflow-wrap:normal;word-break:normal}
     .file-path-error{background:rgba(210,35,35,.30)!important}.file-path-error:hover{background:rgba(225,45,45,.42)!important}
     .resource-section-error{background:rgba(180,25,25,.18)!important;border:1px solid rgba(255,80,80,.55)!important;border-radius:5px}
     .resource-section-warning{background:rgba(190,145,25,.18)!important;border:1px solid rgba(245,190,55,.55)!important;border-radius:5px}
@@ -460,7 +460,7 @@ app-map-window {
     
     .mbtiles-map-file .mbtiles-in-use{color:#8ab4f8;font-weight:600}
     .mbtiles-map-number{white-space:nowrap}
-    .mbtiles-map-bounds{width:440px;min-width:360px;max-width:440px;white-space:normal;overflow-wrap:anywhere}.mbtiles-map-disabled{opacity:.48}
+    .mbtiles-map-bounds{width:auto;min-width:0;max-width:none;white-space:nowrap;overflow-wrap:normal}/* Disabled rows retain the shared zebra striping; the checkbox indicates state. */
     .offline-map-import-error{grid-column:1/-1;color:var(--color-status-danger,#ff7777);font-size:11px;overflow-wrap:anywhere}
     .mbtiles-remove-button{padding:0 6px;min-width:24px;height:24px;font-size:18px;line-height:1;border:0;background:transparent;color:var(--color-content-default-medium,#aaa);cursor:pointer}
     .offline-map-remove-button{min-width:24px;height:24px;padding:0;font-size:18px;line-height:1}
@@ -979,6 +979,8 @@ app-map-window {
 /* Native GPX track table */
 .gpx-database-table {
   display: inline-block;
+  align-self: flex-start;
+  margin-inline: 0;
   width: max-content;
   max-width: 100%;
   max-height: 325px;
@@ -1998,6 +2000,10 @@ html body .map-window table.routing-points-native-table > tbody > tr:last-child 
 }
 
 /* User-defined POI table shares the global table header and row-number styles. */
+/* Hidden action/index columns must not leave a narrow phantom table column. */
+.map-window .routing-points-native-table :is(col, th, td)[hidden],
+.map-window .custom-poi-native-table :is(col, th, td)[hidden] { display: none !important; }
+
 .custom-poi-table-scroll{display:inline-block;width:fit-content;max-width:100%;min-width:0;overflow:auto;overscroll-behavior:contain;vertical-align:top;box-sizing:border-box}
 
 .custom-poi-tab{min-width:0}
@@ -2217,7 +2223,7 @@ html body app-map-window .map-window .mbtiles-map-table > thead > tr > th:not(.o
 .map-window .custom-poi-native-table .custom-poi-index,
 .map-window .custom-poi-native-table .custom-poi-header-actions,
 .map-window .custom-poi-native-table .custom-poi-row-actions { text-align: center; }
-.map-window .custom-poi-native-table td.custom-poi-row-actions { display: table-cell !important; padding: 2px; }
+.map-window .custom-poi-native-table td.custom-poi-row-actions:not([hidden]) { padding: 2px; }
 .map-window .custom-poi-native-table .custom-poi-name,
 .map-window .custom-poi-native-table .custom-poi-feature-code,
 .map-window .custom-poi-native-table .custom-poi-coordinates { text-align: left; }
@@ -2296,7 +2302,7 @@ html body app-map-window .map-window .mbtiles-map-table > thead > tr > th:not(.o
 .map-window .custom-poi-native-table td { display: table-cell !important; }
 .map-window .routing-points-native-table thead th { position: sticky; top: 0; z-index: 5; }
 .map-window .routing-points-native-table .routing-point-active-cell input { width: 14px; height: 14px; margin: 0; }
-.map-window .routing-points-native-table td.routing-point-actions { display: table-cell !important; padding: 2px; }
+.map-window .routing-points-native-table td.routing-point-actions:not([hidden]) { padding: 2px; }
 
 
 
