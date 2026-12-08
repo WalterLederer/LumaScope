@@ -4,7 +4,7 @@
 /* Single source of truth for subtle hover feedback across every data table. */
 :root {
   --lumascope-table-hover-color: var(--color-accent-default, var(--detail-selected-row-color, #d18b24));
-  --lumascope-table-hover-opacity: 10%;
+  --lumascope-table-hover-opacity: 4%;
 }
 
 
@@ -184,6 +184,12 @@ html body table:not([role="presentation"]) {
   /* Collapsed table borders and low-opacity shadows made the previous
      surface shadow effectively invisible. Give every data table a clear edge. */
   box-shadow: 0 2px 7px rgb(0 0 0 / 34%), 0 0 1px 1px rgb(128 128 128 / 42%) !important;
+}
+
+/* Scroll containers clip descendant table shadows at their viewport edge.
+   Cast the shared shadow from the scrollport itself so the lower edge remains visible. */
+html body :is(.download-source-table-wrap, .offline-catalogue-table-wrap, .gpx-database-table, .custom-poi-table-scroll, .routing-points-table-wrap, .offline-address-results) {
+  filter: drop-shadow(0 2px 4px rgb(0 0 0 / 28%));
 }
 html body table:not([role="presentation"]) > :is(thead, tbody, tfoot) > tr > :is(th, td) {
   border-right: var(--lumascope-table-line-width) solid var(--lumascope-table-line-color);
