@@ -978,7 +978,9 @@ app-map-window {
 
 /* Native GPX track table */
 .gpx-database-table {
-  width: 100%;
+  display: inline-block;
+  width: max-content;
+  max-width: 100%;
   max-height: 325px;
   min-width: 0;
   overflow: auto;
@@ -2172,7 +2174,7 @@ html body app-map-window .map-window .mbtiles-map-table > thead > tr > th:not(.o
 
 
 /* Routing points: one native table with the route order preserved. */
-.map-window .routing-points-table-wrap { position: relative; display: block; width: 100%; min-width: 0; }
+.map-window .routing-points-table-wrap { position: relative; display: inline-block; width: max-content; max-width: 100%; min-width: 0; vertical-align: top; }
 .map-window .routing-points-list { display: block; max-height: 180px; overflow: auto; min-width: 0; }
 .map-window .routing-points-native-table .routing-point-index { display: inline-block; min-width: 18px; text-align: center; font-weight: 700; color: var(--color-content-primary-high, #0a84ff); }
 .map-window .routing-points-native-table .routing-point-endpoint { display: inline-block; padding: 3px 5px; border-radius: 5px; font-size: 12px; font-weight: 800; white-space: nowrap; }
@@ -2181,6 +2183,7 @@ html body app-map-window .map-window .mbtiles-map-table > thead > tr > th:not(.o
 .map-window .routing-points-native-table .routing-point-actions { text-align: center; }
 /* Custom POIs now use the same native table structure as other data tables. */
 .map-window .custom-poi-native-table {
+  display: table;
   width: max-content;
   min-width: 0;
   table-layout: auto;
@@ -2236,6 +2239,8 @@ html body app-map-window .map-window .mbtiles-map-table > thead > tr > th:not(.o
    and is intentionally not sortable because it changes route semantics. */
 .map-window .routing-points-list {
   display: block;
+  width: max-content;
+  max-width: 100%;
   max-height: 180px;
   overflow: auto;
   min-width: 0;
