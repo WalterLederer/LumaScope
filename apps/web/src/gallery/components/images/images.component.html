@@ -55,12 +55,12 @@
 
       <thead>
         <tr class="detail-header detail-header-labels" [class.cache-build-active]="cacheRunActive()">
-          @if (detailActionsColumnPosition() === 'left') {
-          <th class="detail-actions-heading folder-actions-heading" scope="col" [class.detail-actions-right]="detailActionsColumnPosition() === 'right'" aria-label="Folder actions">
+<th class="detail-row-number-heading" scope="col" aria-label="Row number">#</th>
+          <th class="detail-actions-heading folder-actions-heading" scope="col" aria-label="Folder actions">
             <button type="button" class="file-row-menu-trigger detail-row-menu-trigger folder-actions-menu-trigger"
                     [cdkMenuTriggerFor]="folderActionsMenu"
                     aria-label="Folder actions" title="Folder actions">☰</button>
-                        <ng-template #folderActionsMenu>
+            <ng-template #folderActionsMenu>
               <div class="gpx-row-action-menu detail-row-action-menu folder-actions-menu" cdkMenu>
                 <button type="button" class="gallery-menu-item" cdkMenuItem aria-label="Autofit all column widths" (click)="autofitDetailColumns()"><span aria-hidden="true">↔</span> Autofit column width</button>
                 <button type="button" class="gallery-menu-item" cdkMenuItem (click)="requestRefreshFolder()"><span aria-hidden="true">↻</span> Refresh</button>
@@ -75,7 +75,6 @@
               </div>
             </ng-template>
           </th>
-          }
           <th class="thumb-column-heading" scope="col">
             <span>Thumb</span>
             <button type="button" class="column-resizer" role="separator" aria-orientation="vertical" aria-label="Resize thumbnail column" (pointerdown)="startColumnResize($event, 0)" (dblclick)="autofitDetailColumn($event, 0)"></button>
@@ -128,32 +127,10 @@
             <span class="sort-label">Full-Size Conversion</span>
             <button type="button" class="column-resizer" role="separator" aria-orientation="vertical" aria-label="Resize full-size column" (pointerdown)="startColumnResize($event, 12)" (dblclick)="autofitDetailColumn($event, 12)"></button>
           </th>
-          @if (detailActionsColumnPosition() === 'right') {
-          <th class="detail-actions-heading folder-actions-heading" scope="col" [class.detail-actions-right]="detailActionsColumnPosition() === 'right'" aria-label="Folder actions">
-            <button type="button" class="file-row-menu-trigger detail-row-menu-trigger folder-actions-menu-trigger"
-                    [cdkMenuTriggerFor]="folderActionsMenu"
-                    aria-label="Folder actions" title="Folder actions">☰</button>
-                        <ng-template #folderActionsMenu>
-              <div class="gpx-row-action-menu detail-row-action-menu folder-actions-menu" cdkMenu>
-                <button type="button" class="gallery-menu-item" cdkMenuItem aria-label="Autofit all column widths" (click)="autofitDetailColumns()"><span aria-hidden="true">↔</span> Autofit column width</button>
-                <button type="button" class="gallery-menu-item" cdkMenuItem (click)="requestRefreshFolder()"><span aria-hidden="true">↻</span> Refresh</button>
-                <div class="gpx-row-action-menu-separator" role="separator"></div>
-                <button type="button" class="gallery-menu-item" cdkMenuItem [disabled]="!folderPath()" (click)="requestOpenFolderPath()"><span aria-hidden="true">📂</span> Open path</button>
-                <button type="button" class="gallery-menu-item" cdkMenuItem [disabled]="!folderPath()" (click)="requestCopyFolderPath()"><span aria-hidden="true">⧉</span> Copy path</button>
-                <div class="gpx-row-action-menu-separator" role="separator"></div>
-                <button type="button" class="gallery-menu-item" cdkMenuItem [disabled]="cacheFolderActionActive()" (click)="requestCacheDisplayedFiles()"><span aria-hidden="true">＋</span> Cache folder</button>
-                <button type="button" class="gallery-menu-item" cdkMenuItem [disabled]="cacheFolderActionActive()" (click)="requestReCacheDisplayedFiles()"><span aria-hidden="true">↻</span> Re-Cache folder</button>
-                <div class="gpx-row-action-menu-separator" role="separator"></div>
-                <button type="button" class="gallery-menu-item" cdkMenuItem (click)="openDetailPreferences()"><span aria-hidden="true">⚙</span> Preferences</button>
-              </div>
-            </ng-template>
-          </th>
-          }
         </tr>
         <tr class="detail-header detail-header-statistics" [class.cache-build-active]="cacheRunActive() || !cacheStatsLoaded()">
-          @if (detailActionsColumnPosition() === 'left') {
-          <th class="detail-actions-statistics" scope="col" [class.detail-actions-right]="detailActionsColumnPosition() === 'right'" aria-label="Folder actions statistics"><span class="column-count" [attr.aria-label]="totalFileCountKnown() ? totalFileCount() + ' image rows' : 'Image row count is being calculated'">{{ totalFileCountKnown() ? formatNumber(totalFileCount()) : '?' }}</span></th>
-          }
+          <th class="detail-row-number-statistics" scope="col"><span class="column-count">{{ totalFileCountKnown() ? formatNumber(totalFileCount()) : '?' }}</span></th>
+          <th class="detail-actions-statistics" scope="col" aria-label="Folder actions statistics"></th>
           <th class="thumb-statistics" scope="col">
             @if (viewMode() === 'details') {
               <small class="thumbnail-resolution-percent">{{ thumbnailResolutionPercent() }}%</small>
@@ -180,9 +157,6 @@
           <th scope="col"><small class="column-count" [class.incomplete]="cacheStatsLoaded() && cacheStats().hdr < totalFileCount()">{{ cacheStatsLoaded() ? formatNumber(cacheStats().hdr) : '?' }}</small></th>
           <th scope="col"><small class="column-count" [class.incomplete]="cacheStatsLoaded() && cacheStats().thumbnails < totalFileCount()">{{ cacheStatsLoaded() ? formatNumber(cacheStats().thumbnails) : '?' }}</small></th>
           <th scope="col"><small class="column-count" [class.incomplete]="!cacheStatusLoading() && cacheStats().fullSizeConversions < fullSizeConversionTotal()">{{ cacheStatsLoaded() ? formatNumber(cacheStats().fullSizeConversions) + ' / ' + formatNumber(fullSizeConversionTotal()) : '?' }}</small></th>
-          @if (detailActionsColumnPosition() === 'right') {
-          <th class="detail-actions-statistics" scope="col" [class.detail-actions-right]="detailActionsColumnPosition() === 'right'" aria-label="Folder actions statistics"><span class="column-count" [attr.aria-label]="totalFileCountKnown() ? totalFileCount() + ' image rows' : 'Image row count is being calculated'">{{ totalFileCountKnown() ? formatNumber(totalFileCount()) : '?' }}</span></th>
-          }
         </tr>
       </thead>
       @if (viewMode() === 'details' || viewMode() === 'details-no-thumbnails') {
@@ -208,16 +182,15 @@
                     <button type="button" role="menuitem" class="gallery-menu-item" cdkMenuItem (click)="openFolderWindowsContextMenuFromAction($event, folder.path)"><span aria-hidden="true">▤</span> Windows context menu</button>
                   </div>
                 </ng-template>
-            @if (detailActionsColumnPosition() === 'left') {
-              <td class="detail-actions">
-                @if (selectedBrowseRowPath() === folder.path) {
-                  <button type="button" class="file-row-menu-trigger detail-row-menu-trigger folder-row-menu-trigger"
-                          [cdkMenuTriggerFor]="folderRowActionsMenu"
-                          [attr.aria-label]="'Folder actions for ' + folder.name"
-                          title="Folder actions" (click)="$event.stopPropagation()">☰</button>
-                }
-              </td>
-            }
+            <td class="detail-row-number"></td>
+            <td class="detail-actions">
+              @if (selectedBrowseRowPath() === folder.path) {
+                <button type="button" class="file-row-menu-trigger detail-row-menu-trigger folder-row-menu-trigger"
+                        [cdkMenuTriggerFor]="folderRowActionsMenu"
+                        [attr.aria-label]="'Folder actions for ' + folder.name"
+                        title="Folder actions" (click)="$event.stopPropagation()">☰</button>
+              }
+            </td>
             <td class="detail-thumb browse-folder-thumb">
               <ui-icon icon="folderFilled" [style.filter]="folder.iconFilter" />
             </td>
@@ -233,27 +206,17 @@
             <td class="detail-dynamic-range"></td>
             <td class="detail-thumb-status"></td>
             <td class="detail-full-size"></td>
-            @if (detailActionsColumnPosition() === 'right') {
-              <td class="detail-actions">
-                @if (selectedBrowseRowPath() === folder.path) {
-                  <button type="button" class="file-row-menu-trigger detail-row-menu-trigger folder-row-menu-trigger"
-                          [cdkMenuTriggerFor]="folderRowActionsMenu"
-                          [attr.aria-label]="'Folder actions for ' + folder.name"
-                          title="Folder actions" (click)="$event.stopPropagation()">☰</button>
-                }
-              </td>
-            }
           </tr>
         }
         @if (imageList === null || imageList.length === 0) {
           @if (browseFolders().length === 0) {
-            <tr class="detail-empty-state"><td [attr.colspan]="14">{{ includeFilesRecursive() ? 'No files found in this folder and subfolders.' : 'No files found in this folder.' }}</td></tr>
+            <tr class="detail-empty-state"><td [attr.colspan]="15">{{ includeFilesRecursive() ? 'No files found in this folder and subfolders.' : 'No files found in this folder.' }}</td></tr>
           }
         } @else if (detailVirtualTopSpacer() > 0) {
-          <tr class="detail-virtual-spacer" aria-hidden="true" [style.height.px]="detailVirtualTopSpacer()"><td [attr.colspan]="14"></td></tr>
+          <tr class="detail-virtual-spacer" aria-hidden="true" [style.height.px]="detailVirtualTopSpacer()"><td [attr.colspan]="15"></td></tr>
         }
         @for (image of visibleDetailImages(); track image.path; let rowIndex = $index) {
-          <tr app-thumbnail class="detail-virtual-row" [attr.data-image-path]="image.path" [attr.data-global-index]="windowStart() + detailVirtualStart() + rowIndex" [class.selected-image]="selectedBrowseRowPath() === image.path" [selected]="selectedBrowseRowPath() === image.path" [class.detail-virtual-even]="(windowStart() + detailVirtualStart() + rowIndex) % 2 === 1" [class.detail-virtual-odd]="(windowStart() + detailVirtualStart() + rowIndex) % 2 === 0" [class.detail-filter-active]="nameFilterActive()" [class.detail-alternate-rows]="detailPreferenceValues().alternateRows" [class.detail-progress-date-disabled]="!detailPreferenceValues().dateProgressEnabled" [class.detail-progress-gps-date-disabled]="!detailPreferenceValues().gpsDateProgressEnabled" [class.detail-progress-dimensions-disabled]="!detailPreferenceValues().dimensionsProgressEnabled" [class.detail-progress-size-disabled]="!detailPreferenceValues().sizeProgressEnabled" [image]="image" [viewMode]="viewMode()" [actionsColumnPosition]="detailActionsColumnPosition()"
+          <tr app-thumbnail class="detail-virtual-row" [attr.data-image-path]="image.path" [attr.data-global-index]="windowStart() + detailVirtualStart() + rowIndex" [class.selected-image]="selectedBrowseRowPath() === image.path" [selected]="selectedBrowseRowPath() === image.path" [class.detail-virtual-even]="(windowStart() + detailVirtualStart() + rowIndex) % 2 === 1" [class.detail-virtual-odd]="(windowStart() + detailVirtualStart() + rowIndex) % 2 === 0" [class.detail-filter-active]="nameFilterActive()" [class.detail-alternate-rows]="detailPreferenceValues().alternateRows" [class.detail-progress-date-disabled]="!detailPreferenceValues().dateProgressEnabled" [class.detail-progress-gps-date-disabled]="!detailPreferenceValues().gpsDateProgressEnabled" [class.detail-progress-dimensions-disabled]="!detailPreferenceValues().dimensionsProgressEnabled" [class.detail-progress-size-disabled]="!detailPreferenceValues().sizeProgressEnabled" [image]="image" [viewMode]="viewMode()" 
               [cacheStatus]="cacheStatuses().get(image.path) ?? null"
                [detailProgress]="detailProgressByPath().get(image.path) ?? null"
               [rowNumber]="windowStart() + detailVirtualStart() + rowIndex + 1"
@@ -271,7 +234,7 @@
               (doubleClicked)="openThumbnail($event)"></tr>
         }
         @if (detailVirtualBottomSpacer() > 0) {
-          <tr class="detail-virtual-spacer" aria-hidden="true" [style.height.px]="detailVirtualBottomSpacer()"><td [attr.colspan]="14"></td></tr>
+          <tr class="detail-virtual-spacer" aria-hidden="true" [style.height.px]="detailVirtualBottomSpacer()"><td [attr.colspan]="15"></td></tr>
         }
       </tbody>
       }
