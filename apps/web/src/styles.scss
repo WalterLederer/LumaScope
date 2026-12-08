@@ -461,6 +461,15 @@ html body app-images .detail-native-table > thead > tr > th {
 
 
 
+/* Resizer hit areas straddle the column boundary; header cells must not clip them. */
+html body :is(
+  .detail-native-table thead th:has(.column-resizer),
+  .gpx-database-native-table thead th:has(.gpx-column-resizer),
+  .offline-column-resizable thead th:has(.offline-column-resizer),
+  .routing-points-native-table thead th:has(.grid-column-resizer),
+  .custom-poi-native-table thead th:has(.grid-column-resizer)
+) { overflow: visible !important; }
+
 /* One resizer hit-area and visual treatment for every table, including Browse. */
 html body :is(
   .detail-native-table .column-resizer,
