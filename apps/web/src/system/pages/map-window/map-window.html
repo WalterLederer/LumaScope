@@ -703,13 +703,13 @@
       [style.--customPoiColumnWidths-3]="mapGridColumnWidth('customPoiColumnWidths', 3)"
       [style.--customPoiColumnWidths-4]="mapGridColumnWidth('customPoiColumnWidths', 4)">
       <colgroup>
-        <col [hidden]="customPoiActionsColumnPosition() !== 'left'" style="width:52px">
+        <col [class.action-column-collapsed]="customPoiActionsColumnPosition() !== 'left'" style="width:52px">
         <col [hidden]="customPoiActionsColumnPosition() === 'left'" style="width:34px">
         <col style="width:auto">
         <col style="width:auto">
         <col style="width:auto">
         <col style="width:auto">
-        <col [hidden]="customPoiActionsColumnPosition() === 'left'" style="width:34px">
+        <col [class.action-column-collapsed]="customPoiActionsColumnPosition() === 'left'" style="width:34px">
       </colgroup>
       <thead>
         <tr class="custom-poi-native-header">
