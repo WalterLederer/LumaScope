@@ -9202,6 +9202,22 @@ export class MapWindow implements OnInit, OnDestroy {
   });
   protected readonly sortGpxDatabase = (key: 'active' | 'name' | 'points' | 'rendered' | 'time' | 'size' | 'modified' | 'path' | 'color' | 'line' | 'width' | 'arrows'): void => this.gpxDatabaseSort.update(sort => ({ key, direction: sort.key === key && sort.direction === 'asc' ? 'desc' : 'asc' }));
   protected readonly gpxDatabaseSortIndicator = (key: 'active' | 'name' | 'points' | 'rendered' | 'time' | 'size' | 'modified' | 'path' | 'color' | 'line' | 'width' | 'arrows'): string => this.gpxDatabaseSort().key === key ? (this.gpxDatabaseSort().direction === 'asc' ? '▲' : '▼') : '↕';
+  protected readonly startTableHeaderColumnResize = (event: PointerEvent, minimumWidth: number): void => {
+    const handle = event.currentTarget as HTMLElement;
+    const header = handle.closest('th') as HTMLTableCellElement | null;
+    const table = header?.closest('table') as HTMLTableElement | null;
+    if (!header || !table) return;
+    const columnKey = header.dataset['tableColumnKey'];
+    const column = columnKey
+      ? Array.from(table.querySelectorAll<HTMLTableColElement>(':scope > colgroup > col')).find(item => item.dataset['tableColumnKey'] === columnKey) ?? null
+      : null;
+    const startWidth = column?.getBoundingClientRect().width || header.getBoundingClientRect().width;
+    if (!Number.isFinite(startWidth) || startWidth <= 0) return;
+    startTableColumnResize(event, startWidth, minimumWidth, 900, width => {
+      if (column) column.style.width = `${width}px`;
+      header.style.width = `${width}px`;
+    }, () => {});
+  };
   protected readonly startOfflineColumnResize = (event: PointerEvent, columnIndex: number): void => {
     const handle = event.currentTarget as HTMLElement;
     const table = handle.closest('table.offline-column-resizable') as HTMLTableElement | null;
