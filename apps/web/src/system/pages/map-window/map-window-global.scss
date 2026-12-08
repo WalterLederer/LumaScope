@@ -1882,12 +1882,30 @@ app-map-window .location-reverse-geocoding .fix-location-position-table tr.fix-l
 
 /* Match Browse details: row selection is persistent and row actions are shown
    only for the selected item. Keep numbering visible in every action column. */
-.map-window .mbtiles-map-table th.offline-row-actions,
-.map-window .mbtiles-map-table td.offline-row-actions {
+.map-window .mbtiles-map-table :is(th, td).offline-row-actions:not(.action-column-collapsed) {
   width: 80px !important;
   min-width: 80px !important;
   max-width: 80px !important;
   box-sizing: border-box;
+}
+/* The fixed 80px action-column rule must never override the inactive slot.
+   Also suppress its generated row number, not just its hamburger contents. */
+.map-window .mbtiles-map-table :is(th, td).offline-row-actions.action-column-collapsed {
+  width: 0 !important;
+  min-width: 0 !important;
+  max-width: 0 !important;
+  padding: 0 !important;
+  border: 0 !important;
+  overflow: hidden !important;
+  font-size: 0 !important;
+  line-height: 0 !important;
+}
+.map-window .mbtiles-map-table td.offline-row-actions.action-column-collapsed::before {
+  content: none !important;
+  display: none !important;
+}
+.map-window .mbtiles-map-table :is(th, td).offline-row-actions.action-column-collapsed > * {
+  display: none !important;
 }
 .map-window .gpx-database-native-table .gpx-row-actions {
   width: 74px;
@@ -2349,48 +2367,3 @@ html body app-map-window .map-window .mbtiles-map-table > thead > tr > th:not(.o
 
 .map-window .offline-address-results-table { width: max-content; min-width: 100%; max-width: none; table-layout: auto; }
 .map-window .offline-address-results-table th { position: relative; overflow: visible; }
-
-
-/* Shared horizontal sizing: fill available width when columns fit; scroll only
-   when the table's intrinsic content is genuinely wider than its viewport. */
-.map-window :is(
-  .gpx-database-table,
-  .download-source-table-wrap,
-  .offline-catalogue-table-wrap,
-  .custom-poi-table-scroll,
-  .routing-points-table-wrap,
-  .offline-address-results,
-  .reverse-geocode-table-wrap,
-  .mbtiles-map-list
-) {
-  width: 100% !important;
-  max-width: 100% !important;
-  min-width: 0 !important;
-  box-sizing: border-box !important;
-}
-.map-window :is(
-  .gpx-database-table,
-  .download-source-table-wrap,
-  .offline-catalogue-table-wrap,
-  .custom-poi-table-scroll,
-  .routing-points-table-wrap,
-  .offline-address-results,
-  .reverse-geocode-table-wrap,
-  .mbtiles-map-list
-) > table,
-.map-window :is(
-  .gpx-database-native-table,
-  .download-source-table,
-  .offline-catalogue-table,
-  .offline-files-resizable-table,
-  .custom-poi-native-table,
-  .routing-points-native-table,
-  .offline-address-results-table,
-  .reverse-geocode-values-table,
-  .mbtiles-map-table
-) {
-  width: max-content;
-  min-width: 100%;
-  max-width: 100%;
-  box-sizing: border-box;
-}
