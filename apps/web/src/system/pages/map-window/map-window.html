@@ -594,7 +594,7 @@
     <div class="routing-points-table-wrap">
       <div class="routing-points-list" [style.max-height]="routingPointListMaxHeight()">
         <table class="routing-points-native-table" aria-label="Route points"
-          [appTableColumnReorder]="['actions-left', 'use', 'mark', 'name', 'location', 'actions-right']"
+          [appTableColumnReorder]="['number', 'actions-left', 'use', 'mark', 'name', 'location', 'actions-right']"
           [columnOrder]="tableColumnOrder('routing-points', ['number', 'actions-left', 'use', 'mark', 'name', 'location', 'actions-right'])"
           [columnTracks]="['34px', '46px', 'auto', 'auto', 'auto', 'auto', '46px']"
           (columnOrderChange)="saveTableColumnOrder('routing-points', $event)"
@@ -710,7 +710,7 @@
     </div>
     <div class="custom-poi-table-scroll">
     <table class="custom-poi-native-table" aria-label="User-defined POIs"
-      [appTableColumnReorder]="['actions-left', 'preview', 'name', 'feature', 'coordinates', 'actions-right']"
+      [appTableColumnReorder]="['number', 'actions-left', 'preview', 'name', 'feature', 'coordinates', 'actions-right']"
       [columnOrder]="tableColumnOrder('custom-poi', ['number', 'actions-left', 'preview', 'name', 'feature', 'coordinates', 'actions-right'])"
       [columnTracks]="['34px', '52px', 'auto', 'auto', 'auto', 'auto', '34px']"
       (columnOrderChange)="saveTableColumnOrder('custom-poi', $event)"
@@ -1568,7 +1568,7 @@
       </div>
       <div class="mbtiles-map-table-wrap download-source-table-wrap">
         <table class="mbtiles-map-table download-source-table offline-column-resizable"
-          [appTableColumnReorder]="['actions-left', 'url', 'filetype', 'updates', 'actions-right']"
+          [appTableColumnReorder]="['number', 'actions-left', 'url', 'filetype', 'updates', 'actions-right']"
           [columnOrder]="tableColumnOrder('download-sources', ['number', 'actions-left', 'url', 'filetype', 'updates', 'actions-right'])"
           [columnTracks]="['34px', '80px', '480px', '130px', '120px', '80px']"
           (columnOrderChange)="saveTableColumnOrder('download-sources', $event)">
@@ -1601,7 +1601,7 @@
       @if (offlineMapCatalogueFiles().length > 0) {
         <div class="mbtiles-map-table-wrap offline-catalogue-table-wrap">
           <table class="mbtiles-map-table offline-catalogue-table offline-column-resizable"
-            [appTableColumnReorder]="['actions-left', 'filename', 'type', 'date', 'source', 'actions-right']"
+            [appTableColumnReorder]="['number', 'actions-left', 'filename', 'type', 'date', 'source', 'actions-right']"
             [columnOrder]="tableColumnOrder('offline-catalogue', ['number', 'actions-left', 'filename', 'type', 'date', 'source', 'actions-right'])"
             [columnTracks]="['34px', '80px', 'auto', 'auto', 'auto', 'auto', '80px']"
             (columnOrderChange)="saveTableColumnOrder('offline-catalogue', $event)">
@@ -1720,7 +1720,7 @@
             <div class="mbtiles-map-list">
               @if (filteredOffline().length + filteredHillshadeDatabases().length + filteredResourcePackageEntries().length > 0) {
                 <table class="mbtiles-map-table offline-files-resizable-table offline-column-resizable"
-                  [appTableColumnReorder]="['actions-left', 'in-use', 'active', 'type', 'file', 'path', 'size', 'modified', 'updates', 'bounds', 'zoom', 'actions-right']"
+                  [appTableColumnReorder]="['number', 'actions-left', 'in-use', 'active', 'type', 'file', 'path', 'size', 'modified', 'updates', 'bounds', 'zoom', 'actions-right']"
                   [columnOrder]="tableColumnOrder('offline-files', ['number', 'actions-left', 'in-use', 'active', 'type', 'file', 'path', 'size', 'modified', 'updates', 'bounds', 'zoom', 'actions-right'])"
                   [columnTracks]="['34px', '80px', 'auto', 'auto', 'auto', 'auto', 'auto', 'auto', 'auto', 'auto', 'auto', 'auto', '80px']"
                   (columnOrderChange)="saveTableColumnOrder('offline-files', $event)">
