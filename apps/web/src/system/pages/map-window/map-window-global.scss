@@ -2455,3 +2455,18 @@ html body app-map-window .map-window .mbtiles-map-table > thead > tr > th:not(.o
 .map-window .gpx-database-native-table .gpx-row-number .lumascope-table-row-number {
   margin: 0;
 }
+
+/* Dedicated number columns for Routing and Custom POI tables. */
+.map-window .routing-points-native-table .routing-row-number,
+.map-window .custom-poi-native-table:not(.custom-poi-disabled-native-table) .custom-poi-index {
+  width: 34px;
+  min-width: 34px;
+  max-width: 34px;
+  padding: 2px;
+  text-align: center;
+  vertical-align: middle;
+}
+.map-window .routing-points-native-table .routing-row-number .lumascope-table-row-number,
+.map-window .custom-poi-native-table:not(.custom-poi-disabled-native-table) .custom-poi-index .lumascope-table-row-number {
+  margin: 0;
+}
