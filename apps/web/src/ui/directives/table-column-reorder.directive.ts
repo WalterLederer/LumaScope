@@ -167,6 +167,26 @@ export class TableColumnReorderDirective implements AfterViewInit, OnChanges, On
       return this.columnTracks[index] ?? 'auto';
     }).join(' ');
 
+    const colgroup = this.table.querySelector(':scope > colgroup');
+    if (colgroup) {
+      const columns = Array.from(colgroup.children).filter((child): child is HTMLTableColElement =>
+        child instanceof HTMLTableColElement);
+      if (columns.length === keys.length) {
+        const hasAnyKeys = columns.some(column => !!column.dataset['tableColumnKey']);
+        const hasAllKeys = columns.every(column => !!column.dataset['tableColumnKey']);
+        if (!hasAnyKeys) columns.forEach((column, index) => { column.dataset['tableColumnKey'] = keys[index]; });
+        if (hasAllKeys || !hasAnyKeys) {
+          const byKey = new Map(columns.map(column => [column.dataset['tableColumnKey']!, column]));
+          if (keys.every(key => byKey.has(key))) {
+            for (const key of order) {
+              const column = byKey.get(key);
+              if (column) colgroup.appendChild(column);
+            }
+          }
+        }
+      }
+    }
+
     const rows = Array.from(this.table.querySelectorAll<HTMLTableRowElement>('thead > tr, tbody > tr, tfoot > tr'));
     for (const row of rows) {
       if (row.classList.contains('detail-virtual-spacer')) continue;
