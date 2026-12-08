@@ -13,7 +13,7 @@ export function measureTableColumnContentWidth(table: HTMLTableElement, columnIn
     if (!cell || cell.hidden || cell.getClientRects().length === 0) continue;
     const style = table.ownerDocument.defaultView?.getComputedStyle(cell);
     context.font = style?.font ?? '12px sans-serif';
-    const content = (cell.textContent ?? '').replace(/\\s+/g, ' ').trim();
+    const content = (cell.textContent ?? '').replace(/\s+/g, ' ').trim();
     if (content) maximum = Math.max(maximum, context.measureText(content).width + 28);
   }
   return Math.min(1600, Math.ceil(maximum));
