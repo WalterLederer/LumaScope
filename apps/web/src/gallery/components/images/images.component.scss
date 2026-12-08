@@ -3,12 +3,24 @@
   vertical-align: middle;
 }
 .detail-native-table > thead > tr > th.thumb-statistics > small {
-  display: block;
+  display: block !important;
+  width: 100%;
+  margin: 0 !important;
   line-height: 1.2;
+  white-space: nowrap !important;
+  text-align: center;
 }
 .detail-native-table > thead > tr > th.thumb-statistics > .thumbnail-resolution-percent {
+  display: block !important;
+  margin-top: 2px !important;
   opacity: .72;
   font-size: .9em;
+}
+.detail-native-table > thead > tr.detail-header-statistics > th.detail-actions-statistics .column-count {
+  display: inline-block;
+  white-space: nowrap !important;
+  line-height: 1.2;
+  border-radius: 2px;
 }
 
 :host {
@@ -781,7 +793,7 @@
 /* File and folder rows share one selection frame. Hover is also visible
    on unselected file rows; selected rows retain a stronger hover tint. */
 .detail-native-table > tbody.images.details-list > tr.detail-virtual-row:hover > td {
-  background-color: color-mix(in srgb, var(--detail-selected-row-color, #d18b24) 18%, var(--detail-odd-row-color, #ffffff)) !important;
+  background-color: color-mix(in srgb, var(--detail-selected-row-color, #d18b24) 8%, var(--detail-odd-row-color, #ffffff)) !important;
   filter: none !important;
 }
 .detail-native-table > tbody.images.details-list > tr:is(.selected-image, .selected-folder-row) {
@@ -792,24 +804,7 @@
   background-color: color-mix(in srgb, var(--detail-selected-row-color, #d18b24) 24%, var(--detail-odd-row-color, #ffffff)) !important;
 }
 .detail-native-table > tbody.images.details-list > tr:is(.selected-image, .selected-folder-row):hover > td {
-  background-color: color-mix(in srgb, var(--detail-selected-row-color, #d18b24) 38%, var(--detail-odd-row-color, #ffffff)) !important;
-}
-
-/* One numbering treatment for file and folder action cells. */
-.detail-native-table :is(app-thumbnail.view-details-mode, tr.detail-folder-row) > .detail-actions::before {
-  content: attr(data-row-number);
-  position: absolute;
-  left: 8px;
-  top: 50%;
-  transform: translateY(-50%);
-  display: block;
-  margin: 0;
-  color: var(--color-content-default-medium, #555);
-  font-size: 10px;
-  line-height: 11px;
-  font-weight: 400;
-  text-align: center;
-  min-width: 20px;
+  background-color: color-mix(in srgb, var(--detail-selected-row-color, #d18b24) 8%, var(--detail-odd-row-color, #ffffff)) !important;
 }
 
 /* Browse folder rows use the same date alignment and folder glyph size as
