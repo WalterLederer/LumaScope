@@ -716,28 +716,15 @@ app-map-window {
     
     .routing-key-row label{font-weight:600}
     .routing-key-row input{width:min(420px,45vw);min-width:180px;padding:6px 8px;border:1px solid var(--color-content-default-low,#666);border-radius:4px;background:var(--color-surface-default,#303030);color:inherit}
-.routing-points-list{max-height:180px;overflow:auto}
     .routing-points-height-resizer{display:flex;align-items:center;justify-content:center;height:10px;margin-top:1px;cursor:ns-resize;touch-action:none;user-select:none}.routing-points-height-resizer span{display:block;width:42px;height:3px;border-radius:3px;background:var(--color-content-default-low,#666);opacity:.8}.routing-points-height-resizer:hover span{background:var(--theme-button-color,#8ab4f8);opacity:1}
     .routing-points-header{display:flex;align-items:center;gap:8px;min-height:28px;padding:0 6px;border-bottom:1px solid var(--color-content-default-low,#555)}.routing-points-header strong{font-size:11px;font-weight:600;color:var(--color-content-default-medium,#aaa);flex:1}
-    .routing-point-row{display:grid;grid-template-columns:26px 28px 34px minmax(100px,1.1fr) minmax(130px,1fr) 46px;align-items:center;column-gap:8px;min-width:0;min-height:38px;padding:4px 6px;box-sizing:border-box;border-bottom:1px solid var(--color-content-default-low,#555)}
-    .routing-point-remove-button{display:inline-flex;align-items:center;justify-content:center;flex:0 0 22px;width:22px;height:22px;margin:0;padding:0;border:0;border-radius:4px;background:transparent;color:var(--color-content-default-medium,#aaa);font:inherit;font-size:18px;line-height:1;cursor:pointer}
-    .routing-point-remove-button:hover{background:rgba(220,70,70,.16);color:#e45b5b}
-    .routing-point-remove-button:disabled{opacity:.35;cursor:default}
-    .routing-point-actions{display:flex;align-items:center;justify-content:center;gap:3px;flex:0 0 46px;min-width:46px}.routing-point-row.actions-left>.routing-point-actions{order:-1}
-    .routing-point-action-menu{min-width:170px;width:170px}.routing-point-header-action-menu{min-width:230px;width:230px}
-    .routing-point-active{width:14px;height:14px;flex:0 0 14px;margin:0;accent-color:var(--theme-button-color,#287fc4);cursor:pointer}
-    .routing-point-row.inactive .routing-point-location{opacity:.48}
-    .routing-point-row.inactive .routing-point-index{opacity:.5}
-    .routing-point-location{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1;font-family:inherit;overflow:hidden}.routing-point-location strong{font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.routing-point-location small{font-family:Consolas,monospace;font-size:11px;font-variant-numeric:tabular-nums;color:var(--color-content-default-medium,#aaa)}
-    .routing-point-index{width:16px;flex:0 0 16px;text-align:right;font-weight:700;color:#0a84ff}
-    .routing-point-endpoint-column{display:flex;align-items:center;justify-content:center;width:28px;flex:0 0 28px}.routing-point-endpoint{font-size:12px;font-weight:800;white-space:nowrap;padding:3px 5px;border-radius:5px}
+    .routing-point-action-menu{min-width:170px;width:170px}.routing-point-header-action-menu{min-width:230px;width:230px}.routing-point-endpoint{font-size:12px;font-weight:800;white-space:nowrap;padding:3px 5px;border-radius:5px}
     .routing-point-endpoint.start{color:#067647;background:#d1fadf}
     .routing-point-endpoint.end{color:#b42318;background:#fee4e2}
     .routing-route-preview{display:flex;flex-direction:column;gap:5px;min-width:0;padding:7px 9px;border:1px solid var(--color-content-default-low,#555);border-radius:6px;background:color-mix(in srgb,CanvasText 4%,Canvas)}.routing-route-preview-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12px;font-weight:700}.routing-route-preview .gpx-track-style-preview{padding:3px 0}
     .routing-last-saved-gpx{display:flex;align-items:center;gap:8px;min-width:0}
     .routing-last-saved-gpx .offline-map-status{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1}
-    .hillshade-clear-visible-button{margin-left:auto}
-    .routing-point-row .offline-map-remove-button{margin-left:0}.routing-point-reorder{display:flex;flex-direction:column;gap:1px}.routing-point-move-button{width:24px;height:15px;padding:0;border:1px solid var(--color-content-default-low,#666);border-radius:3px;background:var(--color-surface-default,#303030);color:inherit;font-size:11px;line-height:12px;cursor:pointer}.routing-point-move-button:disabled{opacity:.3;cursor:default}
+    .hillshade-clear-visible-button{margin-left:auto}.routing-point-reorder{display:flex;flex-direction:column;gap:1px}.routing-point-move-button{width:24px;height:15px;padding:0;border:1px solid var(--color-content-default-low,#666);border-radius:3px;background:var(--color-surface-default,#303030);color:inherit;font-size:11px;line-height:12px;cursor:pointer}.routing-point-move-button:disabled{opacity:.3;cursor:default}
     .routing-waypoint-icon{background:transparent;border:0}
     .routing-waypoint-icon span{display:flex;width:36px;height:36px;align-items:center;justify-content:center;border:3px solid #fff;border-radius:50%;background:#087cff;color:#fff;font-weight:800;font-size:15px;letter-spacing:.2px;white-space:nowrap;text-shadow:0 1px 2px #000;box-shadow:0 2px 8px #000c}.routing-waypoint-icon span.start,.routing-waypoint-icon span.end{width:42px;height:42px;font-size:15px}.routing-waypoint-icon span.start{background:#00a84f}.routing-waypoint-icon span.end{background:#e32636}
     .routing-actions .offline-map-status{flex:1;min-width:180px}
@@ -1875,25 +1862,9 @@ app-map-window .location-reverse-geocoding .fix-location-position-table tr.fix-l
   min-width: 74px;
   max-width: 74px;
 }
-.map-window .gpx-database-file-row,
-.map-window .mbtiles-map-table tbody tr,
-.map-window .routing-point-row {
-  cursor: pointer;
-}
 .map-window .gpx-database-native-table tr.gpx-database-file-row.selected > td,
 .map-window .mbtiles-map-table tbody tr.selected > td {
   background-color: color-mix(in srgb, var(--detail-selected-row-color, #d18b24) 24%, var(--color-surface-default-low, #fff)) !important;
-}
-.map-window .routing-point-row.selected {
-  background-color: color-mix(in srgb, var(--detail-selected-row-color, #d18b24) 24%, var(--color-surface-default-low, #fff));
-  outline: 1px solid color-mix(in srgb, var(--detail-selected-row-color, #d18b24) 45%, transparent);
-  outline-offset: -1px;
-}
-.map-window .gpx-track-menu-icon[hidden],
-.map-window .gpx-track-edit-button[hidden],
-.map-window .offline-row-menu-trigger[hidden],
-.map-window .routing-point-row .file-row-menu-trigger[hidden] {
-  display: none !important;
 }
 
 
@@ -1993,50 +1964,6 @@ app-map-window .location-reverse-geocoding .fix-location-position-table tr.fix-l
   line-height: 1;
   vertical-align: middle;
 }
-.map-window .mbtiles-map-table td.offline-row-actions::before,
-.map-window .gpx-file-row > .gpx-row-actions::before,
-.map-window .gpx-database-native-table tbody tr.gpx-database-file-row > .gpx-row-actions::before,
-.map-window .routing-point-index.table-row-number {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  box-sizing: border-box;
-  min-width: 22px;
-  height: 20px;
-  margin-right: 5px;
-  padding: 0 4px;
-  border: 1px solid #fff;
-  border-radius: 3px;
-  background: var(--color-surface-default-high, #454b55);
-  color: #fff;
-  font-size: 11px;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-  line-height: 1;
-  text-align: center;
-}
-.map-window .routing-points-header,
-.map-window .routing-point-row {
-  box-sizing: border-box;
-  border: var(--lumascope-table-line-width, 1px) solid var(--lumascope-table-line-color, var(--color-content-default-low, #454545));
-  border-radius: 0;
-}
-.map-window .routing-point-row {
-  gap: 0;
-  padding: 0;
-}
-.map-window .routing-point-row > * {
-  box-sizing: border-box;
-  min-height: 30px;
-  padding: 2px 6px;
-  border-right: 1px solid var(--lumascope-table-line-color, var(--color-content-default-low, #454545));
-}
-.map-window .routing-point-row > :last-child {
-  border-right: 0;
-}
-.map-window .routing-point-row .routing-point-actions {
-  padding: 2px 4px;
-}
 .map-window .routing-points-header {
   min-height: 34px;
   padding: 2px 6px;
@@ -2052,121 +1979,16 @@ app-map-window .location-reverse-geocoding .fix-location-position-table tr.fix-l
 .map-window .gpx-database-native-table tbody tr.gpx-database-file-row > .gpx-row-actions::before {
   content: counter(track-table-row);
 }
-
-
-
-/* Routing points: one continuous table grid with aligned column headings. */
-.map-window .routing-points-list {
-  gap: 0;
-  border: 1px solid var(--lumascope-table-line-color, var(--color-content-default-low, #454545));
-}
 .map-window .routing-points-header {
   min-height: 30px;
   border: 0;
   border-bottom: 1px solid var(--lumascope-table-line-color, var(--color-content-default-low, #454545));
-}
-.map-window .routing-points-column-header {
-  display: flex;
-  align-items: center;
-  min-height: 28px;
-  border-bottom: 1px solid var(--lumascope-table-line-color, var(--color-content-default-low, #454545));
-  background: var(--color-surface-secondary, rgba(128, 128, 128, .08));
-  font-size: 10px;
-  font-weight: 650;
-  color: var(--color-content-default-medium, #aaa);
-  white-space: nowrap;
-}
-.map-window .routing-points-column-header > *,
-.map-window .routing-point-row > * {
-  box-sizing: border-box;
-  min-height: 30px;
-  padding: 2px 6px;
-  border-right: 1px solid var(--lumascope-table-line-color, var(--color-content-default-low, #454545));
-}
-.map-window .routing-points-column-header > :last-child,
-.map-window .routing-point-row > :last-child {
-  border-right: 0;
-}
-.map-window .routing-point-row {
-  gap: 0;
-  padding: 0;
-  border: 0;
-  border-bottom: 1px solid var(--lumascope-table-line-color, var(--color-content-default-low, #454545));
-  border-radius: 0;
-}
-.map-window .routing-point-row:last-child {
-  border-bottom: 0;
-}
-.map-window .routing-point-remove-button,
-.map-window .routing-header-remove {
-  flex: 0 0 32px;
-  width: 32px;
-  min-width: 32px;
-  justify-content: center;
-  text-align: center;
-}
-.map-window .routing-point-active,
-.map-window .routing-header-active {
-  flex: 0 0 38px;
-  width: 38px;
-  min-width: 38px;
-}
-.map-window .routing-point-active {
-  justify-self: center;
-  margin: 0 auto;
-}
-.map-window .routing-point-endpoint-column,
-.map-window .routing-header-endpoint {
-  flex: 0 0 64px;
-  width: 64px;
-  min-width: 64px;
-}
-.map-window .routing-header-location {
-  flex: 1 1 0;
-  min-width: 0;
-  padding-left: 8px;
-}
-.map-window .routing-point-actions,
-.map-window .routing-header-actions {
-  display: flex;
-  flex: 0 0 60px;
-  width: 60px;
-  min-width: 60px;
-  align-items: center;
-  justify-content: center;
-  gap: 2px;
-  padding: 2px 3px;
-  text-align: center;
-}
-.map-window .routing-header-actions {
-  min-height: 30px;
-  font-size: 9px;
-}
-.map-window .routing-header-actions.actions-left,
-.map-window .routing-point-row.actions-left > .routing-point-actions {
-  order: -1;
-}
-.map-window .routing-point-actions .routing-point-index {
-  width: auto;
-  min-width: 22px;
-  flex: 0 0 22px;
-}
-
-.map-window .routing-header-actions.actions-left,
-.map-window .routing-point-row.actions-left > .routing-point-actions {
-  border-right: 1px solid var(--lumascope-table-line-color, var(--color-content-default-low, #454545));
 }
 
 
 /* User-defined POI table shares the global table header and row-number styles. */
 .custom-poi-tab{min-width:0}
 .custom-poi-toolbar{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px}
-.custom-poi-list{display:flex;flex-direction:column;gap:3px;max-height:360px;overflow:auto;min-width:0}
-.custom-poi-column-header,.custom-poi-row{display:grid;grid-template-columns:34px 42px minmax(130px,1.1fr) minmax(150px,1fr) minmax(150px,1fr) 34px;align-items:center;column-gap:8px;min-width:0}
-.custom-poi-column-header{padding:4px 7px}
-.custom-poi-row{min-height:34px;padding:4px 7px;border:1px solid var(--color-border-subtle,rgba(128,128,128,.22));border-radius:4px;background:var(--color-surface-default,transparent);cursor:pointer}
-.custom-poi-row:hover{background:var(--color-surface-hover,rgba(128,128,128,.08))}
-.custom-poi-row.selected{border-color:var(--color-border-strong,rgba(120,100,170,.75));background:var(--color-surface-selected,rgba(120,100,170,.12))}
 .custom-poi-index{justify-self:center}
 .custom-poi-preview{display:flex;align-items:center;justify-content:center;min-width:0}
 .custom-poi-preview-circle{display:flex;width:28px;height:28px;align-items:center;justify-content:center;border:1px solid #fff;border-radius:50%;box-shadow:0 0 0 1px rgba(0,0,0,.35);overflow:hidden}
@@ -2181,35 +2003,7 @@ app-map-window .location-reverse-geocoding .fix-location-position-table tr.fix-l
 .custom-poi-create-form>input,.custom-poi-create-form>select{width:100%;min-width:0}
 .custom-poi-create-coordinates{font-size:11px;color:var(--color-text-secondary, #888);padding-top:4px}
 .custom-poi-create-form .geonames-poi-icon-dialog-footer{padding:8px 0 0}
-@media(max-width:620px){.custom-poi-column-header,.custom-poi-row{grid-template-columns:30px 38px minmax(100px,1fr) minmax(130px,1fr) 34px}.custom-poi-column-header span:nth-child(5),.custom-poi-coordinates{display:none}}
-
-
-/* Match Routing row checkbox sizing and row height to the Track table. */
-.map-window .routing-point-row {
-  min-height: 34px !important;
-}
-.map-window .routing-point-row > * {
-  min-height: 34px !important;
-  padding: 8px !important;
-}
-.map-window .routing-point-active-cell {
-  display: flex;
-  flex: 0 0 38px;
-  width: 38px;
-  min-width: 38px;
-  align-items: center;
-  justify-content: center;
-}
-.map-window .routing-point-active {
-  display: inline-block;
-  flex: 0 0 auto !important;
-  width: 13px !important;
-  height: 13px !important;
-  min-width: 13px !important;
-  margin: 0 !important;
-  padding: 0 !important;
-  accent-color: var(--theme-button-color, #287fc4);
-}
+@media(max-width:620px){}
 
 
 /* Location-window tables follow Browse's live Table Font Size preference.
@@ -2222,103 +2016,6 @@ app-map-window .location-reverse-geocoding .fix-location-position-table tr.fix-l
 .map-window .gpx-database-native-table :is(th, td):nth-child(n+3):not(.gpx-row-actions) {
   font-size: var(--gallery-detail-font-size, 12px) !important;
 }
-/* Routing: start at Route; POI: start at Name. Keep action, Use, and preview columns compact. */
-.map-window .routing-points-column-header > :nth-child(n+3):not(.routing-header-actions),
-.map-window .routing-point-row > :nth-child(n+3):not(.routing-point-actions),
-.map-window .custom-poi-column-header > .custom-poi-data-heading,
-.map-window .custom-poi-row > .custom-poi-name,
-.map-window .custom-poi-row > .custom-poi-feature-code,
-.map-window .custom-poi-row > .custom-poi-coordinates {
-  font-size: var(--gallery-detail-font-size, 12px) !important;
-}
-.map-window .routing-point-location > strong,
-.map-window .routing-point-location > small,
-.map-window .custom-poi-feature-code > small {
-  font-size: var(--gallery-detail-font-size, 12px) !important;
-}
-
-
-/* Routing table: give the control columns usable width and enough row height
-   for the location name and coordinates to breathe. */
-.map-window .routing-point-row {
-  min-height: 48px;
-}
-.map-window .routing-points-column-header > *,
-.map-window .routing-point-row > * {
-  min-height: 46px;
-}
-.map-window .routing-point-remove-button,
-.map-window .routing-header-remove {
-  flex: 0 0 44px;
-  width: 44px;
-  min-width: 44px;
-}
-.map-window .routing-point-active,
-.map-window .routing-header-active {
-  flex: 0 0 54px;
-  width: 54px;
-  min-width: 54px;
-}
-.map-window .routing-point-endpoint-column,
-.map-window .routing-header-endpoint {
-  flex: 0 0 48px;
-  width: 48px;
-  min-width: 48px;
-}
-.map-window .routing-header-location,
-.map-window .routing-point-location {
-  flex: 1 1 240px;
-  min-width: 180px;
-  padding-left: 10px;
-}
-.map-window .routing-point-location {
-  justify-content: center;
-  gap: 4px;
-}
-.map-window .routing-point-location strong {
-  line-height: 1.3;
-}
-.map-window .routing-point-location small {
-  line-height: 1.25;
-}
-/* Keep routing points compact: the endpoint column only marks start/end,
-   while the location name and coordinates share one line. */
-.map-window .routing-point-row > *,
-.map-window .routing-points-column-header > * {
-  min-height: 30px;
-}
-.map-window .routing-header-endpoint,
-.map-window .routing-point-endpoint-column {
-  flex: 0 0 48px;
-  width: 48px;
-  min-width: 48px;
-}
-.map-window .routing-header-location,
-.map-window .routing-point-location {
-  flex: 1 1 0;
-  min-width: 0;
-  max-width: 100%;
-}
-.map-window .routing-point-location {
-  display: flex;
-  flex-direction: row;
-  align-items: center;
-  gap: 8px;
-  overflow: hidden;
-  white-space: nowrap;
-}
-.map-window .routing-point-location strong {
-  flex: 1 1 auto;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.map-window .routing-point-location small {
-  flex: 0 0 auto;
-  white-space: nowrap;
-  line-height: 1.2;
-}
 
 
 
@@ -2327,27 +2024,6 @@ app-map-window .location-reverse-geocoding .fix-location-position-table tr.fix-l
 .custom-poi-header-trigger{margin:0 auto}
 .custom-poi-import-input{display:none}
 .custom-poi-import-status{display:block;margin-top:6px;overflow-wrap:anywhere}
-
-
-/* Custom POI actions can be moved to the leading column like the other tables. */
-.map-window .custom-poi-column-header.actions-left,
-.map-window .custom-poi-row.actions-left {
-  grid-template-columns: 58px 42px minmax(130px, 1.1fr) minmax(150px, 1fr) minmax(150px, 1fr) 34px;
-}
-.map-window .custom-poi-row.actions-left .custom-poi-row-actions {
-  order: -1;
-  display: flex;
-  align-items: center;
-  justify-content: flex-start;
-  gap: 2px;
-}
-.map-window .custom-poi-row.actions-left .custom-poi-row-actions .custom-poi-index {
-  flex: 0 0 22px;
-  margin: 0;
-}
-.map-window .custom-poi-row.actions-left .custom-poi-index[hidden] {
-  display: none !important;
-}
 
 
 /* Keep fixed table headers visibly separated while their rows scroll.
@@ -2362,17 +2038,6 @@ app-map-window .location-reverse-geocoding .fix-location-position-table tr.fix-l
 .map-window table thead tr > :last-child {
   border-right: 0;
 }
-
-
-/* POI-tab SVG preview: 2x display size, sourced from the same 4x SVG raster
-   data used by the map and the POI Settings dialog. */
-.map-window .custom-poi-column-header,
-.map-window .custom-poi-row {
-  grid-template-columns: 34px 54px minmax(130px, 1.1fr) minmax(150px, 1fr) minmax(150px, 1fr) 34px;
-}
-.map-window .custom-poi-row {
-  min-height: 48px;
-}
 .map-window .custom-poi-preview-circle {
   width: 44px;
   height: 44px;
@@ -2382,190 +2047,13 @@ app-map-window .location-reverse-geocoding .fix-location-position-table tr.fix-l
   height: 38px;
 }
 @media(max-width:620px) {
-  .map-window .custom-poi-column-header,
-  .map-window .custom-poi-row {
-    grid-template-columns: 30px 54px minmax(100px, 1fr) minmax(130px, 1fr) 34px;
-  }
 }
-
-
-/* Keep POI and Routing lists visually identical to the Track table grid. */
-.map-window .custom-poi-list {
-  gap: 0 !important;
-  border: var(--lumascope-table-line-width, 1px) solid var(--lumascope-table-line-color, var(--color-content-default-low, #454545));
-  box-sizing: border-box;
-}
-.map-window .custom-poi-column-header,
-.map-window .custom-poi-row {
-  column-gap: 0 !important;
-  border-radius: 0 !important;
-  box-sizing: border-box;
-}
-.map-window .custom-poi-column-header {
-  min-height: 34px;
-  padding: 0 !important;
-  background: var(--color-surface-default-low, #202124) !important;
-  color: var(--color-content-default-medium, #aaa) !important;
-  border: 0 !important;
-  border-bottom: var(--lumascope-table-line-width, 1px) solid var(--lumascope-table-line-color, var(--color-content-default-low, #454545)) !important;
-}
-.map-window .custom-poi-row {
-  min-height: 48px;
-  padding: 0 !important;
-  background: var(--color-surface-default, transparent);
-  border: 0 !important;
-  border-bottom: var(--lumascope-table-line-width, 1px) solid var(--lumascope-table-line-color, var(--color-content-default-low, #454545)) !important;
-}
-.map-window .custom-poi-row:last-child { border-bottom: 0 !important; }
-.map-window .custom-poi-column-header > *,
-.map-window .custom-poi-row > * {
-  display: flex;
-  align-items: center;
-  align-self: stretch;
-  min-width: 0;
-  box-sizing: border-box;
-  padding: 6px 8px;
-  border-right: var(--lumascope-table-line-width, 1px) solid var(--lumascope-table-line-color, var(--color-content-default-low, #454545));
-}
-.map-window .custom-poi-column-header > :last-child,
-.map-window .custom-poi-row > :last-child { border-right: 0; }
 .map-window .custom-poi-header-actions {
   justify-content: flex-start;
   gap: 3px;
   white-space: nowrap;
 }
 .map-window .custom-poi-header-trigger { margin: 0 !important; }
-.map-window .custom-poi-row.selected {
-  background: color-mix(in srgb, var(--detail-selected-row-color, #d18b24) 24%, var(--color-surface-default-low, #fff)) !important;
-  outline: 1px solid color-mix(in srgb, var(--detail-selected-row-color, #d18b24) 45%, transparent);
-  outline-offset: -1px;
-}
-.map-window .custom-poi-row:hover:not(.selected) {
-  background: color-mix(in srgb, var(--color-content-default-high, #fff) 5%, var(--color-surface-default, transparent));
-}
-.map-window .custom-poi-column-header.actions-left,
-.map-window .custom-poi-row.actions-left {
-  grid-template-columns: 58px 54px minmax(130px, 1.1fr) minmax(150px, 1fr) minmax(150px, 1fr) 34px !important;
-}
-.map-window .custom-poi-column-header:not(.actions-left),
-.map-window .custom-poi-row:not(.actions-left) {
-  grid-template-columns: 34px 54px minmax(130px, 1.1fr) minmax(150px, 1fr) minmax(150px, 1fr) 34px !important;
-}
-.map-window .custom-poi-row.actions-left .custom-poi-row-actions {
-  order: -1;
-  justify-content: flex-start;
-}
-.map-window .custom-poi-column-header .custom-poi-header-actions,
-.map-window .custom-poi-row .custom-poi-row-actions { min-width: 0; }
-
-/* Routing uses the same fixed grid tracks for headings and data rows.
-   The row-action column follows the configured left/right position. */
-.map-window .routing-points-list {
-  display: flex;
-  flex-direction: column;
-  gap: 0 !important;
-  border: var(--lumascope-table-line-width, 1px) solid var(--lumascope-table-line-color, var(--color-content-default-low, #454545));
-}
-.map-window .routing-points-column-header,
-.map-window .routing-point-row {
-  display: grid !important;
-  grid-template-columns: 44px 54px 48px minmax(180px, 1fr) 60px;
-  align-items: stretch;
-  column-gap: 0 !important;
-  gap: 0 !important;
-  width: 100%;
-  min-width: 0;
-  box-sizing: border-box;
-  padding: 0 !important;
-  border: 0 !important;
-  border-radius: 0 !important;
-}
-.map-window .routing-points-column-header {
-  min-height: 34px !important;
-  background: var(--color-surface-default-low, #202124) !important;
-  border-bottom: var(--lumascope-table-line-width, 1px) solid var(--lumascope-table-line-color, var(--color-content-default-low, #454545)) !important;
-}
-.map-window .routing-point-row {
-  min-height: 48px !important;
-  border-bottom: var(--lumascope-table-line-width, 1px) solid var(--lumascope-table-line-color, var(--color-content-default-low, #454545)) !important;
-}
-.map-window .routing-point-row:last-child { border-bottom: 0 !important; }
-.map-window .routing-points-column-header > *,
-.map-window .routing-point-row > * {
-  display: flex;
-  align-items: center;
-  align-self: stretch;
-  min-width: 0;
-  min-height: 0 !important;
-  width: auto;
-  box-sizing: border-box;
-  padding: 6px 8px !important;
-  border-right: var(--lumascope-table-line-width, 1px) solid var(--lumascope-table-line-color, var(--color-content-default-low, #454545)) !important;
-}
-.map-window .routing-points-column-header > :last-child,
-.map-window .routing-point-row > :last-child { border-right: 0 !important; }
-.map-window .routing-header-remove,
-.map-window .routing-point-remove-button {
-  flex: none !important;
-  width: 100% !important;
-  min-width: 0 !important;
-  justify-content: center;
-}
-.map-window .routing-point-remove-button {
-  justify-self: center;
-  align-self: center;
-  width: 28px !important;
-  min-width: 28px !important;
-  max-width: 28px !important;
-  height: 27px !important;
-  min-height: 27px !important;
-  max-height: 27px !important;
-  aspect-ratio: auto;
-  padding: 0 !important;
-  font-size: 18px !important;
-  line-height: 1 !important;
-}
-.map-window .routing-header-active,
-.map-window .routing-point-active-cell,
-.map-window .routing-header-endpoint,
-.map-window .routing-point-endpoint-column,
-.map-window .routing-header-location,
-.map-window .routing-point-location,
-.map-window .routing-header-actions,
-.map-window .routing-point-actions {
-  width: 100% !important;
-  min-width: 0 !important;
-  max-width: none !important;
-  flex: none !important;
-  box-sizing: border-box;
-}
-.map-window .routing-point-active-cell,
-.map-window .routing-header-active,
-.map-window .routing-point-endpoint-column,
-.map-window .routing-header-endpoint { justify-content: center; }
-.map-window .routing-point-location {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  justify-content: center;
-  gap: 3px;
-  overflow: hidden;
-}
-.map-window .routing-header-actions,
-.map-window .routing-point-actions {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 3px;
-  padding: 4px !important;
-}
-.map-window .routing-header-actions.actions-left,
-.map-window .routing-point-row.actions-left > .routing-point-actions { order: -1; }
-.map-window .routing-header-actions .table-header-row-count { margin: 0; }
-.map-window .routing-header-actions .lumascope-table-icon-button {
-  flex: 0 0 22px !important;
-}
-.map-window .routing-point-actions .routing-point-index { margin: 0; }
 
 
 /* Map source picker: match the Offline table palette and improve readability. */
@@ -2586,51 +2074,6 @@ app-map-window .location-reverse-geocoding .fix-location-position-table tr.fix-l
 }
 .map-window .map-source-picker-table tr.map-source-garmin-row > td {
   background: color-mix(in srgb, var(--offline-garmin-bg) 9%, var(--color-surface-default-low, #252525));
-}
-
-/* Routing: the Route marker column is deliberately compact. Use matches the
-   Track table's Active checkbox; the remove control uses the shared zoom-step button treatment. */
-.map-window .routing-points-column-header,
-.map-window .routing-point-row {
-  grid-template-columns: 44px 54px 32px minmax(180px, 1fr) 60px !important;
-}
-.map-window .routing-header-endpoint,
-.map-window .routing-point-endpoint-column {
-  width: 32px !important;
-  min-width: 32px !important;
-  max-width: 32px !important;
-}
-.map-window .routing-point-active {
-  appearance: auto !important;
-  -webkit-appearance: auto !important;
-  width: 13px !important;
-  height: 13px !important;
-  min-width: 13px !important;
-  min-height: 13px !important;
-  margin: 0 !important;
-  padding: 0 !important;
-  accent-color: var(--theme-button-color, #287fc4);
-}
-.map-window .routing-point-remove-button {
-  box-sizing: border-box !important;
-  width: 24px !important;
-  min-width: 24px !important;
-  max-width: 24px !important;
-  height: 24px !important;
-  min-height: 24px !important;
-  max-height: 24px !important;
-  padding: 0 !important;
-  border: 1px solid var(--button-border) !important;
-  border-radius: 8px !important;
-  background: var(--button-gradient) !important;
-  color: #fff !important;
-  text-shadow: 0 1px 2px rgb(0 0 0 / 55%) !important;
-  box-shadow: inset 0 2px 2px rgb(255 255 255 / 55%), inset 0 -2px 3px rgb(0 0 0 / 28%), 0 2px 0 var(--button-shadow), 0 4px 8px rgb(0 0 0 / 22%) !important;
-  font-size: 16px !important;
-  line-height: 1 !important;
-}
-.map-window .routing-point-remove-button:hover:not(:disabled) {
-  filter: brightness(1.08);
 }
 
 .map-window .routing-points-height-resizer {
@@ -2659,37 +2102,6 @@ app-map-window .location-reverse-geocoding .fix-location-position-table tr.fix-l
 /* Explicit leading edge for both native and custom Track table presentations. */
 .map-window .gpx-database-table > .gpx-database-native-table {
   border-left: var(--lumascope-table-line-width, 1px) solid var(--lumascope-table-line-color, var(--color-content-default-low, #454545)) !important;
-}
-
-
-/* Routing table refinements: disabling Use must not dim the location text.
-   Give the human-readable Name column more room than the coordinate column. */
-.map-window .routing-point-row.inactive .routing-point-location,
-.map-window .routing-point-row.inactive .routing-point-location > strong,
-.map-window .routing-point-row.inactive .routing-point-location > small {
-  opacity: 1 !important;
-}
-.map-window .routing-header-name,
-.map-window .routing-point-name {
-  flex: 2.4 1 0 !important;
-  min-width: 220px !important;
-  max-width: none !important;
-}
-.map-window .routing-header-location,
-.map-window .routing-point-location {
-  flex: 1 1 0 !important;
-  min-width: 0 !important;
-}
-
-/* The POI preview gets a usable track, while its symbol remains compact.
-   Feature/category and its code are kept on one line. */
-.map-window .custom-poi-column-header,
-.map-window .custom-poi-row {
-  grid-template-columns: 34px 56px minmax(130px, 1.1fr) minmax(150px, 1fr) minmax(150px, 1fr) 34px !important;
-}
-.map-window .custom-poi-column-header.actions-left,
-.map-window .custom-poi-row.actions-left {
-  grid-template-columns: 58px 56px minmax(130px, 1.1fr) minmax(150px, 1fr) minmax(150px, 1fr) 34px !important;
 }
 .map-window .custom-poi-preview-circle {
   width: 20px !important;
@@ -2737,34 +2149,6 @@ html body app-map-window .map-window .mbtiles-map-table > thead > tr > th:not(.o
   font-size: var(--gallery-detail-font-size, 12px) !important;
 }
 
-/* Feature/category and its code share one line; the code remains visible
-   after the name instead of being placed on a second row. */
-html body .map-window .custom-poi-row > .custom-poi-feature-code {
-  display: flex !important;
-  flex-direction: row !important;
-  align-items: baseline !important;
-  gap: 5px !important;
-  min-width: 0 !important;
-  white-space: nowrap !important;
-  overflow: hidden !important;
-  text-overflow: ellipsis !important;
-}
-html body .map-window .custom-poi-row > .custom-poi-feature-code > strong,
-html body .map-window .custom-poi-row > .custom-poi-feature-code > small {
-  display: inline !important;
-  flex: 0 1 auto !important;
-  min-width: 0 !important;
-  max-width: 100% !important;
-  overflow: hidden !important;
-  text-overflow: ellipsis !important;
-  white-space: nowrap !important;
-  font-size: var(--lumascope-table-font-size, var(--gallery-detail-font-size, 12px)) !important;
-  line-height: inherit !important;
-}
-html body .map-window .custom-poi-row > .custom-poi-feature-code > strong {
-  flex-shrink: 1 !important;
-}
-
 
 
 /* Sort direction occupies a dedicated centered line below each sortable title. */
@@ -2778,6 +2162,15 @@ html body .map-window .custom-poi-row > .custom-poi-feature-code > strong {
   text-align: center;
 }
 
+
+/* Routing points: one native table with the route order preserved. */
+.map-window .routing-points-table-wrap { position: relative; display: block; width: 100%; min-width: 0; }
+.map-window .routing-points-list { display: block; max-height: 180px; overflow: auto; min-width: 0; }
+.map-window .routing-points-native-table .routing-point-index { display: inline-block; min-width: 18px; text-align: center; font-weight: 700; color: var(--color-content-primary-high, #0a84ff); }
+.map-window .routing-points-native-table .routing-point-endpoint { display: inline-block; padding: 3px 5px; border-radius: 5px; font-size: 12px; font-weight: 800; white-space: nowrap; }
+.map-window .routing-points-native-table .routing-point-endpoint.start { color: #067647; background: #d1fadf; }
+.map-window .routing-points-native-table .routing-point-endpoint.end { color: #b42318; background: #fee4e2; }
+.map-window .routing-points-native-table .routing-point-actions { text-align: center; }
 /* Custom POIs now use the same native table structure as other data tables. */
 .map-window .custom-poi-native-table {
   width: max-content;
