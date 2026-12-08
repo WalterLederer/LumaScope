@@ -971,13 +971,16 @@ export class ImagesComponent {
     const context = table.ownerDocument.createElement('canvas').getContext('2d');
     if (!context) return null;
 
-    const headers = Array.from(table.querySelectorAll<HTMLTableCellElement>('thead > tr > th'));
-    const rows = Array.from(table.querySelectorAll<HTMLElement>('tbody.images > tr:not(.detail-virtual-spacer)')).slice(0, 300);
+    const headerRows = Array.from(table.querySelectorAll<HTMLTableRowElement>('thead > tr'));
+    const rows = Array.from(table.querySelectorAll<HTMLTableRowElement>('tbody.images > tr:not(.detail-virtual-spacer)')).slice(0, 300);
     let maximum = 40;
-    // The single actions cell remains first in the DOM in both layouts.
-    // The thumbnail cell exists only in the regular Details layout.
+    // Both header rows participate. The action column moves with the user's
+    // preference; the thumbnail cell exists only in regular Details mode.
     const domColumn = column + (this.viewMode() === 'details-no-thumbnails' ? 0 : 1) - (this.detailActionsColumnPosition() === 'right' ? 1 : 0);
-    const cells = [...headers.map(row => row), ...rows.map(row => row.children.item(domColumn) as HTMLElement | null)];
+    const cells = [
+      ...headerRows.map(row => row.children.item(domColumn) as HTMLElement | null),
+      ...rows.map(row => row.children.item(domColumn) as HTMLElement | null)
+    ];
     for (const cell of cells) {
       if (!cell) continue;
       const style = table.ownerDocument.defaultView?.getComputedStyle(cell);
