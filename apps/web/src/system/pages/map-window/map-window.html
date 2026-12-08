@@ -589,6 +589,10 @@
     <div class="routing-points-table-wrap">
       <div class="routing-points-list" [style.max-height]="routingPointListMaxHeight()">
         <table class="routing-points-native-table" aria-label="Route points"
+          [appTableColumnReorder]="['actions-left', 'use', 'mark', 'name', 'location', 'actions-right']"
+          [columnOrder]="tableColumnOrder('routing-points', ['actions-left', 'use', 'mark', 'name', 'location', 'actions-right'])"
+          [columnTracks]="['46px', 'auto', 'auto', 'auto', 'auto', '46px']"
+          (columnOrderChange)="saveTableColumnOrder('routing-points', $event)"
           [style.--routingPointColumnWidths-0]="mapGridColumnWidth('routingPointColumnWidths', 0)"
           [style.--routingPointColumnWidths-1]="mapGridColumnWidth('routingPointColumnWidths', 1)"
           [style.--routingPointColumnWidths-2]="mapGridColumnWidth('routingPointColumnWidths', 2)"
@@ -702,6 +706,10 @@
     </div>
     <div class="custom-poi-table-scroll">
     <table class="custom-poi-native-table" aria-label="User-defined POIs"
+      [appTableColumnReorder]="['actions-left', 'preview', 'name', 'feature', 'coordinates', 'actions-right']"
+      [columnOrder]="tableColumnOrder('custom-poi', ['actions-left', 'preview', 'name', 'feature', 'coordinates', 'actions-right'])"
+      [columnTracks]="['52px', 'auto', 'auto', 'auto', 'auto', '34px']"
+      (columnOrderChange)="saveTableColumnOrder('custom-poi', $event)"
       [style.--customPoiColumnWidths-1]="mapGridColumnWidth('customPoiColumnWidths', 1)"
       [style.--customPoiColumnWidths-2]="mapGridColumnWidth('customPoiColumnWidths', 2)"
       [style.--customPoiColumnWidths-3]="mapGridColumnWidth('customPoiColumnWidths', 3)"
@@ -761,6 +769,10 @@
           <div class="offline-map-status">Hidden imported POIs · removing an entry restores it on the map</div>
           <div class="custom-poi-table-scroll">
           <table class="custom-poi-native-table custom-poi-disabled-native-table" aria-label="Disabled imported POIs"
+            [appTableColumnReorder]="['number', 'preview', 'name', 'source', 'coordinates', 'actions']"
+            [columnOrder]="tableColumnOrder('disabled-pois', ['number', 'preview', 'name', 'source', 'coordinates', 'actions'])"
+            [columnTracks]="['34px', 'auto', 'auto', 'auto', 'auto', '34px']"
+            (columnOrderChange)="saveTableColumnOrder('disabled-pois', $event)"
             [style.--customPoiColumnWidths-1]="mapGridColumnWidth('customPoiColumnWidths', 1)"
             [style.--customPoiColumnWidths-2]="mapGridColumnWidth('customPoiColumnWidths', 2)"
             [style.--customPoiColumnWidths-3]="mapGridColumnWidth('customPoiColumnWidths', 3)"
@@ -1547,7 +1559,11 @@
         <span class="offline-map-status">Configure the catalogue URLs used to discover offline maps.</span>
       </div>
       <div class="mbtiles-map-table-wrap download-source-table-wrap">
-        <table class="mbtiles-map-table download-source-table offline-column-resizable">
+        <table class="mbtiles-map-table download-source-table offline-column-resizable"
+          [appTableColumnReorder]="['actions-left', 'url', 'filetype', 'updates', 'actions-right']"
+          [columnOrder]="tableColumnOrder('download-sources', ['actions-left', 'url', 'filetype', 'updates', 'actions-right'])"
+          [columnTracks]="['80px', '480px', '130px', '120px', '80px']"
+          (columnOrderChange)="saveTableColumnOrder('download-sources', $event)">
           <colgroup><col style="width:var(--offline-col-0,80px)" [class.action-column-collapsed]="offlineActionsColumnPosition() !== 'left'"><col style="width:var(--offline-col-1,480px)"><col style="width:var(--offline-col-2,130px)"><col style="width:var(--offline-col-3,120px)"><col style="width:80px" [class.action-column-collapsed]="offlineActionsColumnPosition() !== 'right'"></colgroup>
           <thead><tr><th class="offline-row-actions offline-actions-header" [class.action-column-collapsed]="offlineActionsColumnPosition() !== 'left'"><span class="table-header-row-count lumascope-table-row-number" [attr.aria-label]="downloadSources().length + ' rows'">{{ downloadSources().length }}</span><button type="button" class="file-row-menu-trigger offline-row-menu-trigger download-sources-header-trigger" (click)="toggleDownloadSourcesHeaderActionMenu($event)" [attr.aria-expanded]="downloadSourcesHeaderActionMenuOpen()" aria-label="Download sources options" title="Download sources options">☰</button></th><th>URL<span class="offline-column-resizer" role="separator" aria-orientation="vertical" aria-label="Resize URL column" (pointerdown)="startOfflineColumnResize($event, 1)"></span></th><th>Filetype<span class="offline-column-resizer" role="separator" aria-orientation="vertical" aria-label="Resize filetype column" (pointerdown)="startOfflineColumnResize($event, 2)"></span></th><th>Use for updates<span class="offline-column-resizer" role="separator" aria-orientation="vertical" aria-label="Resize updates column" (pointerdown)="startOfflineColumnResize($event, 3)"></span></th><th class="offline-row-actions offline-actions-header" [class.action-column-collapsed]="offlineActionsColumnPosition() !== 'right'"><span class="table-header-row-count lumascope-table-row-number" [attr.aria-label]="downloadSources().length + ' rows'">{{ downloadSources().length }}</span><button type="button" class="file-row-menu-trigger offline-row-menu-trigger download-sources-header-trigger" (click)="toggleDownloadSourcesHeaderActionMenu($event)" [attr.aria-expanded]="downloadSourcesHeaderActionMenuOpen()" aria-label="Download sources options" title="Download sources options">☰</button></th></tr></thead>
           <tbody>
@@ -1576,7 +1592,11 @@
       <p class="offline-map-status" role="status">{{ offlineMapCatalogueSummary() }}</p>
       @if (offlineMapCatalogueFiles().length > 0) {
         <div class="mbtiles-map-table-wrap offline-catalogue-table-wrap">
-          <table class="mbtiles-map-table offline-catalogue-table offline-column-resizable">
+          <table class="mbtiles-map-table offline-catalogue-table offline-column-resizable"
+            [appTableColumnReorder]="['actions-left', 'filename', 'type', 'date', 'source', 'actions-right']"
+            [columnOrder]="tableColumnOrder('offline-catalogue', ['actions-left', 'filename', 'type', 'date', 'source', 'actions-right'])"
+            [columnTracks]="['80px', 'auto', 'auto', 'auto', 'auto', '80px']"
+            (columnOrderChange)="saveTableColumnOrder('offline-catalogue', $event)">
             <colgroup><col style="width:80px" [class.action-column-collapsed]="offlineActionsColumnPosition() !== 'left'"><col style="width:auto"><col style="width:auto"><col style="width:auto"><col style="width:auto"><col style="width:80px" [class.action-column-collapsed]="offlineActionsColumnPosition() !== 'right'"></colgroup>
             <thead><tr><th class="offline-row-actions offline-actions-header" [class.action-column-collapsed]="offlineActionsColumnPosition() !== 'left'"><span class="table-header-row-count lumascope-table-row-number" [attr.aria-label]="offlineMapCatalogueFiles().length + ' rows'">{{ offlineMapCatalogueFiles().length }}</span><button type="button" class="file-row-menu-trigger offline-row-menu-trigger" (click)="toggleOfflineHeaderActionMenu($event); $event.stopPropagation()" [attr.aria-expanded]="offlineHeaderActionMenuOpen()" aria-label="Offline files list options" title="Offline files list options">☰</button></th><th>File name<span class="offline-column-resizer" role="separator" aria-orientation="vertical" aria-label="Resize file name column" (pointerdown)="startOfflineColumnResize($event, 1)"></span></th><th>Type<span class="offline-column-resizer" role="separator" aria-orientation="vertical" aria-label="Resize type column" (pointerdown)="startOfflineColumnResize($event, 2)"></span></th><th>Catalogue date<span class="offline-column-resizer" role="separator" aria-orientation="vertical" aria-label="Resize catalogue date column" (pointerdown)="startOfflineColumnResize($event, 3)"></span></th><th>Source<span class="offline-column-resizer" role="separator" aria-orientation="vertical" aria-label="Resize source column" (pointerdown)="startOfflineColumnResize($event, 4)"></span></th><th class="offline-row-actions offline-actions-header" [class.action-column-collapsed]="offlineActionsColumnPosition() !== 'right'"><span class="table-header-row-count lumascope-table-row-number" [attr.aria-label]="offlineMapCatalogueFiles().length + ' rows'">{{ offlineMapCatalogueFiles().length }}</span><button type="button" class="file-row-menu-trigger offline-row-menu-trigger" (click)="toggleOfflineHeaderActionMenu($event); $event.stopPropagation()" [attr.aria-expanded]="offlineHeaderActionMenuOpen()" aria-label="Offline files list options" title="Offline files list options">☰</button></th></tr></thead>
             <tbody>
