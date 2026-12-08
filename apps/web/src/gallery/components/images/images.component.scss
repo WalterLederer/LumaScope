@@ -29,12 +29,6 @@
   margin-top: 2px !important;
   font-size: .9em;
 }
-.detail-native-table > thead > tr.detail-header-statistics > th.detail-actions-statistics .column-count {
-  display: inline-block;
-  white-space: nowrap !important;
-  line-height: 1.2;
-  border-radius: 2px;
-}
 
 :host {
   display: block;
@@ -144,7 +138,6 @@
     background: transparent;
     color: inherit;
     font: inherit;
-    text-align: center;
     white-space: nowrap;
     cursor: pointer;
 
