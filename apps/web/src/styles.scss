@@ -359,7 +359,7 @@ html body :is(table thead th, .lumascope-table-column-header, .gpx-database-head
   font-size: inherit !important;
 }
 html body :is(table thead th, .lumascope-table-column-header, .gpx-database-header) :is(.lumascope-table-row-number, .table-header-row-count, .gpx-loaded-track-count) {
-  font-size: 11px !important;
+  font-size: 10px !important;
 }
 
 /* Ensure map-window table headers use the shared Browse Details typography. */
@@ -509,9 +509,12 @@ html body app-images .detail-native-table > thead > tr.detail-header-statistics 
   font-weight: 700 !important;
 }
 html body app-images .detail-native-table > thead > tr > th {
-  display: table-cell !important;
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  justify-content: center !important;
+  min-width: 0 !important;
   text-align: center !important;
-  vertical-align: middle !important;
 }
 
 
