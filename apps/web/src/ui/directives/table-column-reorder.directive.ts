@@ -35,11 +35,14 @@ export class TableColumnReorderDirective implements AfterViewInit, OnChanges, On
   private readonly onPointerDown = (event: PointerEvent): void => {
     if (event.button !== 0 || this.pointerId !== null) return;
     const target = event.target;
-    if (!(target instanceof Element) || target.closest('.column-resizer, .gpx-column-resizer, .offline-column-resizer, .grid-column-resizer, .file-row-menu-trigger, [role="menu"], input, select, textarea')) return;
+    if (!(target instanceof Element) || target.closest(
+      '.column-resizer, .gpx-column-resizer, .offline-column-resizer, .grid-column-resizer, .file-row-menu-trigger, [role="menu"], input, select, textarea'
+    )) return;
     const header = target.closest('thead > tr:first-child > th, thead > tr:first-child > td') as HTMLTableCellElement | null;
     if (!header || header.parentElement?.parentElement !== this.table.tHead) return;
     const key = header.dataset['tableColumnKey'];
     if (!key || !this.appTableColumnReorder.includes(key)) return;
+
     this.pointerId = event.pointerId;
     this.pointerStartX = event.clientX;
     this.dragSourceKey = key;
@@ -57,6 +60,7 @@ export class TableColumnReorderDirective implements AfterViewInit, OnChanges, On
     if (!this.dragStarted && Math.abs(event.clientX - this.pointerStartX) < 6) return;
     this.dragStarted = true;
     event.preventDefault();
+
     const headers = Array.from(this.table.tHead?.rows[0]?.cells ?? []);
     const target = headers.find(cell => {
       const rect = cell.getBoundingClientRect();
@@ -157,29 +161,43 @@ export class TableColumnReorderDirective implements AfterViewInit, OnChanges, On
     const keys = this.appTableColumnReorder ?? [];
     if (!keys.length) return;
     const order = this.getCurrentOrder();
-    const visualIndexes = new Map(order.map((key, index) => [key, index + 1]));
-    const tracks = new Map(keys.map((key, index) => [key, this.columnTracks[index] ?? 'auto']));
-    const orderedTracks = order.map(key => tracks.get(key) ?? 'auto').join(' ');
+    const orderedTracks = order.map(key => {
+      const index = keys.indexOf(key);
+      return this.columnTracks[index] ?? 'auto';
+    }).join(' ');
+
     const rows = Array.from(this.table.querySelectorAll<HTMLTableRowElement>('thead > tr, tbody > tr, tfoot > tr'));
     for (const row of rows) {
+      if (row.classList.contains('detail-virtual-spacer')) continue;
       const cells = Array.from(row.children).filter((child): child is HTMLTableCellElement =>
         child instanceof HTMLTableCellElement);
-      if (row.classList.contains('detail-virtual-spacer')) continue;
-      if (row.classList.contains('detail-empty-state') && cells.length === 1) {
+      if (row.classList.contains('detail-empty-state') && cells.length === 1 && cells[0].colSpan > 1) {
         row.style.gridTemplateColumns = orderedTracks;
         cells[0].style.gridColumn = '1 / -1';
         continue;
       }
       if (cells.length !== keys.length || cells.some(cell => cell.colSpan !== 1)) continue;
-      cells.forEach((cell, index) => {
-        if (!cell.dataset['tableColumnKey']) cell.dataset['tableColumnKey'] = keys[index];
-        const visualIndex = visualIndexes.get(cell.dataset['tableColumnKey'] ?? '');
-        if (visualIndex) cell.style.gridColumn = String(visualIndex);
-        cell.classList.toggle('table-column-visual-first', visualIndex === 1);
-        cell.classList.toggle('table-column-visual-last', visualIndex === keys.length);
-      });
+
+      // Newly rendered Angular rows arrive in the template's canonical order.
+      // Stamp their stable identities once, then keep those identities while
+      // physically moving the cells. This avoids grid-column placement gaps.
+      const hasAnyKeys = cells.some(cell => !!cell.dataset['tableColumnKey']);
+      const hasAllKeys = cells.every(cell => !!cell.dataset['tableColumnKey']);
+      if (!hasAnyKeys) {
+        cells.forEach((cell, index) => { cell.dataset['tableColumnKey'] = keys[index]; });
+      } else if (!hasAllKeys) {
+        continue;
+      }
+
+      const byKey = new Map(cells.map(cell => [cell.dataset['tableColumnKey']!, cell]));
+      if (keys.some(key => !byKey.has(key))) continue;
+      for (const key of order) {
+        const cell = byKey.get(key);
+        if (cell && cell.parentElement === row) row.appendChild(cell);
+      }
       row.style.gridTemplateColumns = orderedTracks;
     }
+
     this.table.classList.add('table-columns-reorder-enabled');
   }
 
