@@ -2588,7 +2588,11 @@ export class MapWindow implements OnInit, OnDestroy {
       this.persistedTableColumnOrders.set(config.system.tableColumnOrders ?? {});
       const saved = config.system.tableColumnOrders?.['gpx-tracks'] ?? [];
       const valid = saved.filter((key: string) => this.gpxTrackColumnKeys.includes(key));
-      this.gpxTrackColumnOrder.set([...valid, ...this.gpxTrackColumnKeys.filter(key => !valid.includes(key))]);
+      this.gpxTrackColumnOrder.set([
+         ...(this.gpxTrackColumnKeys.includes('number') && !valid.includes('number') ? ['number'] : []),
+         ...valid,
+         ...this.gpxTrackColumnKeys.filter(key => !valid.includes(key))
+       ]);
     });
     window.addEventListener('storage', this.onGalleryDetailFontSizeStorage);
     window.addEventListener('lumascope-geonames-poi-icon-picker', this.onGeoNamesPoiIconPicker);
