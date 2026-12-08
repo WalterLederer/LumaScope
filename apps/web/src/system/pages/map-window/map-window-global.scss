@@ -975,6 +975,14 @@ app-map-window {
 .map-window .mbtiles-map-table>thead>tr>th,.map-window .mbtiles-map-table>tbody>tr>td{border-right:var(--lumascope-table-line-width,1px) solid var(--lumascope-table-line-color,var(--color-content-default-low,#454545))!important;border-bottom:var(--lumascope-table-line-width,1px) solid var(--lumascope-table-line-color,var(--color-content-default-low,#454545))!important;}
 .map-window .mbtiles-map-table>thead>tr>th:last-child,.map-window .mbtiles-map-table>tbody>tr>td:last-child{border-right:0!important;}
 
+/* The Offline list scrolls vertically while its header cells stay sticky.
+   Put the top frame on the sticky cells themselves so it cannot scroll away
+   with the non-sticky THEAD box. */
+.map-window .offline-files-resizable-table > thead > tr:first-child > th {
+  border-top: var(--lumascope-table-line-width, 1px) solid var(--lumascope-table-line-color, var(--color-content-default-low, #454545)) !important;
+  box-shadow: inset 0 1px 0 var(--lumascope-table-line-color, var(--color-content-default-low, #454545)) !important;
+}
+
 
 /* Native GPX track table */
 .gpx-database-table {
