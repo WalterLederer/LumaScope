@@ -714,20 +714,51 @@
   overflow: visible;
 }
 
-.detail-native-table .column-resizer {
-  position: absolute;
-  top: 0;
-  right: 0;
-  bottom: 0;
-  z-index: 50;
-  display: block;
-  width: 12px;
-  margin-right: -6px;
-  cursor: col-resize;
+/* Resizers are anchored to their own header cell, never to the table or
+   header row. The 12px hit area is centered on the exact column boundary. */
+.detail-native-table > thead > tr.detail-header-labels > th {
+  position: relative !important;
+  overflow: visible !important;
+}
+.detail-native-table > thead > tr.detail-header-labels > th > .column-resizer {
+  appearance: none !important;
+  -webkit-appearance: none !important;
+  position: absolute !important;
+  top: 0 !important;
+  right: -6px !important;
+  bottom: 0 !important;
+  z-index: 60 !important;
+  display: block !important;
+  box-sizing: border-box !important;
+  width: 12px !important;
+  min-width: 12px !important;
+  max-width: 12px !important;
+  height: 100% !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  cursor: col-resize !important;
   touch-action: none;
   pointer-events: auto;
 }
-.detail-native-table .column-resizer:hover { background: color-mix(in srgb, var(--color-accent-default, #2688e8) 35%, transparent); }
+.detail-native-table > thead > tr.detail-header-labels > th > .column-resizer:hover,
+.detail-native-table > thead > tr.detail-header-labels > th > .column-resizer:active {
+  background: color-mix(in srgb, var(--color-accent-default, #2688e8) 12%, transparent) !important;
+}
+.detail-native-table > thead > tr.detail-header-labels > th > .column-resizer::after {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 5px;
+  width: 1px;
+  background: transparent;
+  pointer-events: none;
+}
+.detail-native-table > thead > tr.detail-header-labels > th > .column-resizer:hover::after,
+.detail-native-table > thead > tr.detail-header-labels > th > .column-resizer:active::after {
+  background: var(--color-accent-default, var(--color-content-primary-high));
+}
 .detail-native-table .sort-indicator { display: inline-block; min-width: 14px; margin-left: 5px; font-size: 17px; font-weight: 900; line-height: 1; vertical-align: -1px; }
 /* Use near-white opaque surfaces on every detail-list cell. The row host
    and cell backgrounds are both set because the thumbnail component is a
