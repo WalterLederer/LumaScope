@@ -421,26 +421,6 @@
     var(--detail-col-9-width, 220px)
     var(--detail-col-10-width, 65px)    var(--detail-col-11-width, 65px)
     var(--detail-col-12-width, 150px);
-.detail-native-table.actions-column-right {
-  --detail-grid-columns:
-    max(28px, calc(var(--detail-thumb-width, 36px) + 4px + var(--detail-col-0-delta, 0px)))
-    var(--detail-col-1-width, 210px)
-    var(--detail-col-2-width, 150px)
-    var(--detail-col-3-width, 150px)
-    var(--detail-col-4-width, 130px)
-    var(--detail-col-5-width, 100px)
-    var(--detail-col-6-width, 75px)
-    var(--detail-col-7-width, 150px)
-    var(--detail-col-8-width, 240px)
-    var(--detail-col-9-width, 220px)
-    var(--detail-col-10-width, 65px)
-    var(--detail-col-11-width, 65px)
-    var(--detail-col-12-width, 150px)
-    var(--detail-actions-width, 66px);
-}
-
-/* In right-hand mode the action cells are already last in the DOM.
-   Grid auto-placement therefore puts them in the final declared track. */
   display: block;
   width: max-content;
   min-width: 0;
