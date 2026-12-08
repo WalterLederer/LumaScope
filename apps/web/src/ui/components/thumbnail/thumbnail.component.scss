@@ -269,13 +269,16 @@
 }
 /* Grid cells must be ordinary flex items, not native table cells. */
 /* File rows are ThumbnailComponent hosts rather than native TR cells.
-   Apply exactly the same orange hover tint as the folder rows in Browse. */
-:host(.view-details-mode):hover > td {
-  background-color: color-mix(in srgb, var(--lumascope-table-hover-color, #d18b24) var(--lumascope-table-hover-opacity, 10%), var(--detail-odd-row-color, #ffffff)) !important;
-  background-image: none !important;
+   Blend the subtle hover tint with the row's existing odd/even surface. Keep
+   background images intact so progress fills and other cell indicators remain visible. */
+:host(.view-details-mode) {
+  --detail-row-base-color: var(--detail-odd-row-color, #ffffff);
 }
-:host(.view-details-mode.detail-alternate-rows.detail-virtual-even):hover > td {
-  background-color: color-mix(in srgb, var(--lumascope-table-hover-color, #d18b24) var(--lumascope-table-hover-opacity, 10%), var(--detail-even-row-color, #f5f5f5)) !important;
+:host(.view-details-mode.detail-alternate-rows.detail-virtual-even) {
+  --detail-row-base-color: var(--detail-even-row-color, #f5f5f5);
+}
+:host(.view-details-mode):hover > td {
+  background-color: color-mix(in srgb, var(--lumascope-table-hover-color, #d18b24) var(--lumascope-table-hover-opacity, 4%), var(--detail-row-base-color)) !important;
 }
 :host(.view-details-mode) > td {
   display: flex !important;
