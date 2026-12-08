@@ -1068,19 +1068,6 @@ app-map-window {
   color: var(--color-content-default-high, #fff);
   text-decoration: underline;
 }
-.gpx-database-native-table .gpx-column-resizer {
-  position: absolute;
-  top: 0;
-  right: -6px;
-  bottom: 0;
-  z-index: 4;
-  width: 12px;
-  cursor: col-resize;
-  touch-action: none;
-}
-.gpx-database-native-table .gpx-column-resizer:hover {
-  background: color-mix(in srgb, var(--color-accent-default, #2688e8) 12%, transparent);
-}
 .gpx-database-native-table .gpx-active-toggle { text-align: center; }
 .gpx-database-native-table .gpx-active-toggle input { margin: 0; }
 .gpx-database-native-table .gpx-waypoint-count { text-align: center; font-variant-numeric: tabular-nums; }
@@ -1139,13 +1126,8 @@ app-map-window {
 /* Resizable columns in the offline files table. */
 .offline-files-resizable-table{width:100%;table-layout:fixed}
 .offline-files-resizable-table th{position:relative;overflow:visible}
-.offline-files-resizable-table .offline-column-resizer{position:absolute;top:0;right:-4px;bottom:0;width:12px;z-index:5;cursor:col-resize;touch-action:none}
-.offline-files-resizable-table .offline-column-resizer:hover{background:color-mix(in srgb,var(--color-accent-default,#2688e8) 12%,transparent)}
-
 .offline-column-resizable{table-layout:fixed}
 .offline-column-resizable th{position:relative;overflow:visible}
-.offline-column-resizable .offline-column-resizer{position:absolute;top:0;right:-4px;bottom:0;width:12px;z-index:5;cursor:col-resize;touch-action:none}
-.offline-column-resizable .offline-column-resizer:hover{background:color-mix(in srgb,var(--color-accent-default,#2688e8) 12%,transparent)}
 
 /* Action columns are fixed at the first or last table position; hidden cells
    must not retain layout space when the opposite position is active. */
@@ -2217,19 +2199,8 @@ html body app-map-window .map-window .mbtiles-map-table > thead > tr > th:not(.o
   vertical-align: middle;
 }
 .map-window .custom-poi-native-table .custom-poi-preview-circle img { width: 13px; height: 13px; object-fit: contain; }
-.map-window .custom-poi-native-table .grid-column-resizer {
-  position: absolute;
-  top: 0;
-  right: -6px;
-  bottom: 0;
-  z-index: 8;
-  width: 12px;
-  cursor: col-resize;
-  touch-action: none;
-}
-.map-window .custom-poi-native-table .grid-column-resizer:hover {
-  background: color-mix(in srgb, var(--color-accent-default, #2688e8) 12%, transparent);
-}
+
+
 .map-window .custom-poi-native-table tbody tr.selected { background: var(--lumascope-table-selected-background, color-mix(in srgb, var(--color-accent-default, #2688e8) 16%, transparent)); }
 
 .map-window .routing-points-table-wrap { position: relative; display: block; width: 100%; min-width: 0; }
@@ -2292,19 +2263,8 @@ html body app-map-window .map-window .mbtiles-map-table > thead > tr > th:not(.o
 .map-window .routing-points-native-table thead th { position: sticky; top: 0; z-index: 5; }
 .map-window .routing-points-native-table .routing-point-active-cell input { width: 14px; height: 14px; margin: 0; }
 .map-window .routing-points-native-table td.routing-point-actions { display: table-cell !important; padding: 2px; }
-.map-window .routing-points-native-table .grid-column-resizer {
-  position: absolute;
-  top: 0;
-  right: -6px;
-  bottom: 0;
-  z-index: 8;
-  width: 12px;
-  cursor: col-resize;
-  touch-action: none;
-}
-.map-window .routing-points-native-table .grid-column-resizer:hover {
-  background: color-mix(in srgb, var(--color-accent-default, #2688e8) 12%, transparent);
-}
+
+
 .map-window .routing-points-native-table tbody tr.selected { background: var(--lumascope-table-selected-background, color-mix(in srgb, var(--color-accent-default, #2688e8) 16%, transparent)); }
 .map-window .routing-points-native-table tbody tr.inactive .routing-point-location,
 .map-window .routing-points-native-table tbody tr.inactive .routing-point-index { opacity: 1; }
