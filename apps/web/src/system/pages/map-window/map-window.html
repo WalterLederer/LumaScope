@@ -680,9 +680,9 @@
           }
         </span>
         <span class="lumascope-table-column-header-cell custom-poi-header-preview">Preview<span class="grid-column-resizer" (pointerdown)="startMapGridColumnResize($event, '.custom-poi-list', 'customPoiColumnWidths', 1, 32)" title="Resize Preview column"></span></span>
-        <span class="lumascope-table-column-header-cell custom-poi-data-heading">Name<span class="grid-column-resizer" (pointerdown)="startMapGridColumnResize($event, '.custom-poi-list', 'customPoiColumnWidths', 2, 80)" title="Resize Name column"></span></span>
-        <span class="lumascope-table-column-header-cell custom-poi-data-heading">Feature / Category<span class="grid-column-resizer" (pointerdown)="startMapGridColumnResize($event, '.custom-poi-list', 'customPoiColumnWidths', 3, 90)" title="Resize Feature column"></span></span>
-        <span class="lumascope-table-column-header-cell custom-poi-data-heading">Coordinates<span class="grid-column-resizer" (pointerdown)="startMapGridColumnResize($event, '.custom-poi-list', 'customPoiColumnWidths', 4, 90)" title="Resize Coordinates column"></span></span>
+        <span class="lumascope-table-column-header-cell custom-poi-data-heading"><button type="button" class="custom-poi-sort-label" (click)="sortCustomPois('name')"><span>Name</span><span class="table-sort-indicator" aria-hidden="true">{{ customPoiSortIndicator('name') }}</span></button><span class="grid-column-resizer" (pointerdown)="startMapGridColumnResize($event, '.custom-poi-list', 'customPoiColumnWidths', 2, 80)" title="Resize Name column"></span></span>
+        <span class="lumascope-table-column-header-cell custom-poi-data-heading"><button type="button" class="custom-poi-sort-label" (click)="sortCustomPois('feature')"><span>Feature / Category</span><span class="table-sort-indicator" aria-hidden="true">{{ customPoiSortIndicator('feature') }}</span></button><span class="grid-column-resizer" (pointerdown)="startMapGridColumnResize($event, '.custom-poi-list', 'customPoiColumnWidths', 3, 90)" title="Resize Feature / Category column"></span></span>
+        <span class="lumascope-table-column-header-cell custom-poi-data-heading"><button type="button" class="custom-poi-sort-label" (click)="sortCustomPois('coordinates')"><span>Coordinates</span><span class="table-sort-indicator" aria-hidden="true">{{ customPoiSortIndicator('coordinates') }}</span></button><span class="grid-column-resizer" (pointerdown)="startMapGridColumnResize($event, '.custom-poi-list', 'customPoiColumnWidths', 4, 90)" title="Resize Coordinates column"></span></span>
         <span class="lumascope-table-column-header-cell custom-poi-header-actions">
           @if (customPoiActionsColumnPosition() !== 'left') {
             <button type="button" class="file-row-menu-trigger custom-poi-header-trigger lumascope-table-icon-button" (click)="toggleCustomPoiHeaderActionMenu($event)"
@@ -692,7 +692,7 @@
         </span>
       </div>
         @if (customMapPois().length > 0) {
-        @for (poi of customMapPois(); track poi.id; let i = $index) {
+        @for (poi of customMapPoisSorted(); track poi.id; let i = $index) {
           <div class="custom-poi-row" role="row" [class.selected]="selectedCustomPoiId() === poi.id" [class.actions-left]="customPoiActionsColumnPosition() === 'left'" (click)="selectCustomPoi(poi.id)">
             <span class="custom-poi-index lumascope-table-row-number" [hidden]="customPoiActionsColumnPosition() === 'left'">{{ i + 1 }}</span>
             <span class="custom-poi-preview" [attr.aria-label]="'Map symbol preview for ' + poi.name" title="Map symbol preview">
