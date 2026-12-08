@@ -360,6 +360,7 @@ export class MapWindow implements OnInit, OnDestroy {
     if (tab === 'track' && this.favoriteGpxDatabaseKeysReady()) void this.refreshLatestGpxElevationProfile();
     if (tab === 'offlineMaps') this.offlineMapListMounted.set(true);
     this.persistLocationUiState({ activeSettingsTab: tab });
+    this.scheduleVisibleTableAutofit();
   };
   protected readonly settingsOpen = signal(false);
   protected readonly activeSettingsTab = signal<'location' | 'fix' | 'track' | 'routing' | 'poi' | 'timeSlider' | 'marker' | 'view' | 'render' | 'offlineMaps' | 'cache' | 'memory' | 'download' | 'errors'>('location');
