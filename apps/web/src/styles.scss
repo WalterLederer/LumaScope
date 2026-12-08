@@ -4,7 +4,7 @@
 /* Single source of truth for subtle hover feedback across every data table. */
 :root {
   --lumascope-table-hover-color: var(--color-accent-default, var(--detail-selected-row-color, #d18b24));
-  --lumascope-table-hover-opacity: 3%;
+  --lumascope-table-hover-opacity: 10%;
 }
 
 
