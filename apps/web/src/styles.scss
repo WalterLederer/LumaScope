@@ -462,19 +462,11 @@ html body :is(
   border: 0 !important;
   box-shadow: none !important;
 }
-html body :is(
-  table:not([role="presentation"]):not(.detail-native-table) > thead > tr:first-child > th
-) {
+/* Every first-row header cell owns the same top edge. This also covers
+   Browse's grid-backed header without a table-level or column-specific frame. */
+html body table:not([role="presentation"]) > thead > tr:first-child > th {
   border-top: var(--lumascope-table-line-width, 1px) solid var(--lumascope-table-line-color, var(--color-content-default-low, #454545)) !important;
   box-shadow: none !important;
-}
-/* Draw Browse's top frame once across the complete table, not separately on
-   flex header cells whose individual borders can leave visible gaps. */
-html body app-images .detail-native-table {
-  border-top: var(--lumascope-table-line-width, 1px) solid var(--lumascope-table-line-color, var(--color-content-default-low, #454545)) !important;
-}
-html body app-images .detail-native-table > thead > tr:first-child > th {
-  border-top: 0 !important;
 }
 html body :is(
   table:not([role="presentation"]) > thead > tr > th,
