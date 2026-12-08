@@ -702,7 +702,6 @@
    header row. The 12px hit area is centered on the exact column boundary. */
 .detail-native-table > thead > tr.detail-header-labels > th {
   position: relative !important;
-  overflow: visible !important;
 }
 .detail-native-table .sort-indicator { display: block; min-width: 14px; margin: 0; font-size: 14px; font-weight: 600; line-height: 1; text-align: center; }
 /* Use near-white opaque surfaces on every detail-list cell. The row host
