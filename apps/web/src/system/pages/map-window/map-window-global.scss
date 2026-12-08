@@ -2055,7 +2055,7 @@ html body .map-window table.routing-points-native-table > tbody > tr:last-child 
    omitted when its number is integrated into the left action cell. */
 .map-window .custom-poi-native-table :is(col, th, td)[hidden] { display: none !important; }
 
-.custom-poi-table-scroll{display:inline-block;width:fit-content;max-width:100%;min-width:0;overflow:auto;overscroll-behavior:contain;vertical-align:top;box-sizing:border-box}
+.custom-poi-table-scroll{display:block;width:100%;max-width:100%;min-width:0;overflow-x:hidden;overflow-y:visible;overscroll-behavior:contain;vertical-align:top;box-sizing:border-box}
 
 .custom-poi-tab{min-width:0}
 .custom-poi-toolbar{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px}
@@ -2233,9 +2233,10 @@ html body app-map-window .map-window .mbtiles-map-table > thead > tr > th:not(.o
 /* Custom POIs now use the same native table structure as other data tables. */
 .map-window .custom-poi-native-table {
   display: table;
-  width: max-content;
+  width: 100%;
   min-width: 0;
-  table-layout: auto;
+  max-width: 100%;
+  table-layout: fixed;
   border-collapse: collapse;
   border-spacing: 0;
   color: inherit;
@@ -2397,8 +2398,15 @@ html body app-map-window .map-window .mbtiles-map-table > thead > tr > th:not(.o
    headers; vertical scrolling belongs to the surrounding settings panel. */
 .map-window .mbtiles-map-list {
   max-height: min(65vh, 640px) !important;
-  overflow: auto !important;
+  overflow-x: hidden !important;
+  overflow-y: auto !important;
   overscroll-behavior: contain;
+}
+.map-window .mbtiles-map-list > .offline-files-resizable-table {
+  width: 100% !important;
+  min-width: 0 !important;
+  max-width: 100% !important;
+  table-layout: fixed !important;
 }
 
 /* Route points fit the available panel width. Their content may truncate,
