@@ -572,7 +572,7 @@ app-map-window {
     .marker-summary-table tr:nth-child(even) td{background:color-mix(in srgb,var(--color-surface-default-low,#202124) 45%,transparent)}
     @media(max-width:560px){.marker-summary-table th{width:125px}}
     .location-address{display:block;min-width:0;overflow-wrap:anywhere;white-space:pre-line;color:var(--color-content-default-medium,#aaa)}
-    .reverse-geocode-table-wrap{max-width:100%;overflow-x:auto;margin-top:6px;border:1px solid var(--color-content-default-low,#454545);border-radius:4px}
+    .reverse-geocode-table-wrap{display:block;width:max-content;max-width:100%;overflow-x:auto;margin-top:6px;border:1px solid var(--color-content-default-low,#454545);border-radius:4px;box-sizing:border-box}
     .reverse-geocode-values-table{border-collapse:collapse;width:auto;max-width:none;font-size:11px;border:0}
     .reverse-geocode-values-table th,.reverse-geocode-values-table td{border:1px solid var(--color-content-default-low,#454545);padding:3px 6px;text-align:left;white-space:nowrap}
     .reverse-geocode-values-table th{font-weight:600;color:var(--color-content-default,#eee);background:var(--color-content-default-low,#333)}
