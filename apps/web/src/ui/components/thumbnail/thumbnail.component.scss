@@ -352,14 +352,12 @@
 }
 :host(.view-details-mode) > .detail-actions { position: relative; padding: 2px; overflow: visible; text-align: center; }
 
-/* The action cell is last in the DOM when moved right; shared grid
-   auto-placement maps it directly to the final action track. */
-/* The hamburger cell is the first column, so it does not need sticky positioning. */
+/* The Actions cell follows the same reorderable grid placement as every other
+   column; its menu trigger is positioned inside that cell. */
 :host(.view-details-mode) > .detail-actions {
   position: relative;
   isolation: isolate;
 }
-:host(.view-details-mode) > .detail-actions .detail-row-action-menu { position: fixed; z-index: 1000; }
 :host(.view-details-mode) > .detail-actions .detail-row-menu-trigger {
   /* Positioning is shared with the header cell in images.component.scss. */
   right: 8px;
@@ -489,13 +487,6 @@
   align-items: center !important;
   justify-content: center !important;
   margin: 0 !important;
-}
-
-
-/* A CDK menu is positioned by its overlay; do not override it with fixed
-   positioning on the menu panel itself. */
-:host(.view-details-mode) > .detail-actions .detail-row-action-menu {
-  position: static !important;
 }
 
 
