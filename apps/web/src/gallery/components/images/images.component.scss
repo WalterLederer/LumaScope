@@ -448,6 +448,7 @@
 .detail-native-table > thead > tr,
 .detail-native-table > tbody.images.details-list > tr {
   display: grid;
+  box-sizing: border-box;
   grid-template-columns: var(--detail-grid-columns);
   width: max-content;
   min-width: 100%;
