@@ -195,7 +195,7 @@
           <tr class="detail-virtual-row detail-folder-row"
               [class.detail-virtual-even]="folderIndex % 2 === 1"
               [class.detail-virtual-odd]="folderIndex % 2 === 0"
-              [class.selected-folder-row]="selectedFolderRowPath() === folder.path"
+              [class.selected-folder-row]="selectedBrowseRowPath() === folder.path"
               [attr.data-folder-path]="folder.path"
               [title]="folder.path"
               tabindex="0"
@@ -214,7 +214,7 @@
                 </ng-template>
             @if (detailActionsColumnPosition() === 'left') {
               <td class="detail-actions">
-                @if (selectedFolderRowPath() === folder.path) {
+                @if (selectedBrowseRowPath() === folder.path) {
                   <button type="button" class="file-row-menu-trigger detail-row-menu-trigger folder-row-menu-trigger"
                           [cdkMenuTriggerFor]="folderRowActionsMenu"
                           [attr.aria-label]="'Folder actions for ' + folder.name"
@@ -239,7 +239,7 @@
             <td class="detail-path"></td>
             @if (detailActionsColumnPosition() === 'right') {
               <td class="detail-actions">
-                @if (selectedFolderRowPath() === folder.path) {
+                @if (selectedBrowseRowPath() === folder.path) {
                   <button type="button" class="file-row-menu-trigger detail-row-menu-trigger folder-row-menu-trigger"
                           [cdkMenuTriggerFor]="folderRowActionsMenu"
                           [attr.aria-label]="'Folder actions for ' + folder.name"
@@ -257,7 +257,7 @@
           <tr class="detail-virtual-spacer" aria-hidden="true" [style.height.px]="detailVirtualTopSpacer()"><td [attr.colspan]="14"></td></tr>
         }
         @for (image of visibleDetailImages(); track image.path; let rowIndex = $index) {
-          <tr app-thumbnail class="detail-virtual-row" [attr.data-image-path]="image.path" [attr.data-global-index]="windowStart() + detailVirtualStart() + rowIndex" [class.selected-image]="selectedImagePath() === image.path" [selected]="selectedImagePath() === image.path" [class.detail-virtual-even]="(windowStart() + detailVirtualStart() + rowIndex) % 2 === 1" [class.detail-virtual-odd]="(windowStart() + detailVirtualStart() + rowIndex) % 2 === 0" [class.detail-filter-active]="nameFilterActive()" [class.detail-alternate-rows]="detailPreferenceValues().alternateRows" [class.detail-progress-date-disabled]="!detailPreferenceValues().dateProgressEnabled" [class.detail-progress-gps-date-disabled]="!detailPreferenceValues().gpsDateProgressEnabled" [class.detail-progress-dimensions-disabled]="!detailPreferenceValues().dimensionsProgressEnabled" [class.detail-progress-size-disabled]="!detailPreferenceValues().sizeProgressEnabled" [image]="image" [viewMode]="viewMode()" [actionsColumnPosition]="detailActionsColumnPosition()"
+          <tr app-thumbnail class="detail-virtual-row" [attr.data-image-path]="image.path" [attr.data-global-index]="windowStart() + detailVirtualStart() + rowIndex" [class.selected-image]="selectedBrowseRowPath() === image.path" [selected]="selectedBrowseRowPath() === image.path" [class.detail-virtual-even]="(windowStart() + detailVirtualStart() + rowIndex) % 2 === 1" [class.detail-virtual-odd]="(windowStart() + detailVirtualStart() + rowIndex) % 2 === 0" [class.detail-filter-active]="nameFilterActive()" [class.detail-alternate-rows]="detailPreferenceValues().alternateRows" [class.detail-progress-date-disabled]="!detailPreferenceValues().dateProgressEnabled" [class.detail-progress-gps-date-disabled]="!detailPreferenceValues().gpsDateProgressEnabled" [class.detail-progress-dimensions-disabled]="!detailPreferenceValues().dimensionsProgressEnabled" [class.detail-progress-size-disabled]="!detailPreferenceValues().sizeProgressEnabled" [image]="image" [viewMode]="viewMode()" [actionsColumnPosition]="detailActionsColumnPosition()"
               [cacheStatus]="cacheStatuses().get(image.path) ?? null"
                [detailProgress]="detailProgressByPath().get(image.path) ?? null"
               [rowNumber]="windowStart() + detailVirtualStart() + rowIndex + 1"
