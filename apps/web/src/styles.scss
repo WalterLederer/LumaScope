@@ -588,14 +588,38 @@ html body :is(
 
 /* Shared drag-and-drop column reordering for data tables. */
 table.table-columns-reorder-enabled thead > tr:first-child > :is(th, td) {
+  position: relative;
   cursor: grab;
 }
+table.table-columns-reorder-enabled.column-reorder-dragging,
+table.table-columns-reorder-enabled.column-reorder-dragging thead > tr:first-child > :is(th, td) {
+  cursor: grabbing !important;
+  user-select: none;
+}
 table.table-columns-reorder-enabled .column-reorder-source {
-  opacity: 0.55;
+  opacity: 0.72;
+  background: color-mix(in srgb, var(--color-accent-default, #4b9bd8) 18%, var(--color-surface-default-low, #fff)) !important;
+  outline: 2px solid var(--color-accent-default, #4b9bd8);
+  outline-offset: -3px;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-accent-default, #4b9bd8) 45%, transparent) !important;
 }
-table.table-columns-reorder-enabled .column-reorder-target-before {
-  box-shadow: inset 3px 0 0 var(--color-accent, #4b9bd8) !important;
+table.table-columns-reorder-enabled .column-reorder-target-before::before,
+table.table-columns-reorder-enabled .column-reorder-target-after::after {
+  content: '';
+  position: absolute;
+  z-index: 90;
+  top: 2px;
+  bottom: 2px;
+  width: 4px;
+  border-radius: 2px;
+  background: var(--color-accent-default, #4b9bd8);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--color-accent-default, #4b9bd8) 30%, transparent),
+              0 0 8px color-mix(in srgb, var(--color-accent-default, #4b9bd8) 70%, transparent);
+  pointer-events: none;
 }
-table.table-columns-reorder-enabled .column-reorder-target-after {
-  box-shadow: inset -3px 0 0 var(--color-accent, #4b9bd8) !important;
+table.table-columns-reorder-enabled .column-reorder-target-before::before {
+  left: 0;
+}
+table.table-columns-reorder-enabled .column-reorder-target-after::after {
+  right: 0;
 }
