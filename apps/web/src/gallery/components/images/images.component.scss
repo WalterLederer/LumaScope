@@ -875,8 +875,8 @@
 }
 
 
-/* In Thumbnails and Tiles, retain the two sticky Browse header rows as
-   a sort bar above the card layout; the image table body is omitted. */
+/* Thumbnails and Tiles retain the same Browse header grid and column tracks.
+   Only the image body is omitted; do not switch this header back to native-table layout. */
 .detail-table.header-only-mode {
   position: sticky;
   top: 0;
@@ -886,28 +886,4 @@
   padding: 0;
   margin: 0;
   background: var(--color-surface-default-low, #fff);
-}
-.detail-table.header-only-mode > .detail-native-table {
-  display: table !important;
-  table-layout: fixed !important;
-  width: max-content !important;
-  min-width: 0 !important;
-  margin: 0;
-}
-.detail-table.header-only-mode > .detail-native-table > thead {
-  display: table-header-group !important;
-}
-.detail-table.header-only-mode > .detail-native-table > thead > tr.detail-header-labels,
-.detail-table.header-only-mode > .detail-native-table > thead > tr.detail-header-statistics {
-  display: table-row !important;
-  width: auto !important;
-  min-width: 0 !important;
-  grid-template-columns: none !important;
-}
-.detail-table.header-only-mode > .detail-native-table > thead > tr.detail-header-labels > th,
-.detail-table.header-only-mode > .detail-native-table > thead > tr.detail-header-statistics > th {
-  display: table-cell !important;
-  width: auto !important;
-  min-width: 0 !important;
-  vertical-align: middle !important;
 }
