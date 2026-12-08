@@ -471,6 +471,12 @@
   border-bottom: 3px solid var(--lumascope-table-line-color, var(--color-border-default, rgb(128 128 128 / 42%)));
 }
 
+/* The table itself has no left border; draw the frame on the actual first grid cell. */
+.detail-native-table > thead > tr > th:first-child,
+.detail-native-table > tbody.images.details-list > tr:not(.detail-virtual-spacer) > td:first-child {
+  border-left: var(--lumascope-table-line-width, 1px) solid var(--lumascope-table-line-color, var(--color-border-default, rgb(128 128 128 / 42%)));
+}
+
 /* Draw the outer right edge on the actual final cell in every row.
    The final cell may be the action cell or the Full-Size Conversion cell. */
 .detail-native-table > thead > tr > th:last-child,
