@@ -9226,10 +9226,40 @@ export class MapWindow implements OnInit, OnDestroy {
     doc.addEventListener('pointerup', onUp);
     doc.addEventListener('pointercancel', onUp);
   };
-  protected readonly startMapGridColumnResize = (event: PointerEvent, containerSelector: string, settingKey: string, columnIndex: number, minimum: number): void => {
-    if (event.button !== 0) return;
+  private readonly startSharedTableColumnResize = (
+    event: PointerEvent,
+    startWidth: number,
+    minimum: number,
+    maximum: number,
+    applyWidth: (width: number) => void,
+    persist: () => void,
+  ): void => {
+    if (event.button !== 0 || !Number.isFinite(startWidth)) return;
     event.preventDefault();
     event.stopPropagation();
+    const handle = event.currentTarget as HTMLElement;
+    const doc = handle.ownerDocument;
+    const startX = event.clientX;
+    const pointerId = event.pointerId;
+    const onMove = (moveEvent: PointerEvent): void => {
+      if (moveEvent.pointerId !== pointerId) return;
+      applyWidth(Math.max(minimum, Math.min(maximum, Math.round(startWidth + moveEvent.clientX - startX))));
+    };
+    const cleanup = (): void => {
+      doc.removeEventListener('pointermove', onMove);
+      doc.removeEventListener('pointerup', onUp);
+      doc.removeEventListener('pointercancel', onUp);
+    };
+    const onUp = (upEvent: PointerEvent): void => {
+      if (upEvent.pointerId !== pointerId) return;
+      cleanup();
+      persist();
+    };
+    doc.addEventListener('pointermove', onMove);
+    doc.addEventListener('pointerup', onUp);
+    doc.addEventListener('pointercancel', onUp);
+  };
+  protected readonly startMapGridColumnResize = (event: PointerEvent, containerSelector: string, settingKey: string, columnIndex: number, minimum: number): void => {
     const handle = event.currentTarget as HTMLElement;
     const container = handle.closest(containerSelector) as HTMLElement | null;
     const header = handle.parentElement;
@@ -9240,48 +9270,23 @@ export class MapWindow implements OnInit, OnDestroy {
       if (Array.isArray(saved)) widths = saved;
     } catch { /* Use the rendered grid widths. */ }
     const savedWidth = widths[columnIndex] > 0 ? Math.max(minimum, widths[columnIndex]) : 0;
-    const startWidth = savedWidth || (handle.parentElement as HTMLElement).getBoundingClientRect().width;
+    const startWidth = savedWidth || header.getBoundingClientRect().width;
     if (!Number.isFinite(startWidth)) return;
-    const startX = event.clientX;
-    const pointerId = event.pointerId;
-    const doc = container.ownerDocument;
-    const onMove = (moveEvent: PointerEvent): void => {
-      if (moveEvent.pointerId !== pointerId) return;
-      const columnMaximum = settingKey === 'routingPointColumnWidths' ? ([34, 40, 900, 900][columnIndex] ?? 1400) : 1400;
-      const width = Math.max(minimum, Math.min(columnMaximum, Math.round(startWidth + moveEvent.clientX - startX)));
-      widths[columnIndex] = width;
-      container.style.setProperty(`--${settingKey}-${columnIndex}`, `${width}px`);
-    };
-    const cleanup = (): void => {
-      doc.removeEventListener('pointermove', onMove);
-      doc.removeEventListener('pointerup', onUp);
-      doc.removeEventListener('pointercancel', onUp);
-    };
-    const onUp = (upEvent: PointerEvent): void => {
-      if (upEvent.pointerId !== pointerId) return;
-      this.saveSetting(settingKey, JSON.stringify(widths));
-      cleanup();
-    };
-    doc.addEventListener('pointermove', onMove);
-    doc.addEventListener('pointerup', onUp);
-    doc.addEventListener('pointercancel', onUp);
+    const columnMaximum = settingKey === 'routingPointColumnWidths' ? ([34, 40, 900, 900][columnIndex] ?? 1400) : 1400;
+    this.startSharedTableColumnResize(event, startWidth, minimum, columnMaximum,
+      width => {
+        widths[columnIndex] = width;
+        container.style.setProperty(`--${settingKey}-${columnIndex}`, `${width}px`);
+      },
+      () => this.saveSetting(settingKey, JSON.stringify(widths)),
+    );
   };
   protected readonly startGpxColumnResize = (event: PointerEvent, key: string): void => {
-    event.preventDefault();
-    event.stopPropagation();
-    const startX = event.clientX;
     const startWidth = this.gpxDatabaseColumnWidths()[key] ?? 100;
-    const move = (moveEvent: PointerEvent): void => {
-      const width = Math.max(key === 'active' ? 76 : 42, Math.min(900, startWidth + moveEvent.clientX - startX));
-      this.gpxDatabaseColumnWidths.update(current => ({ ...current, [key]: width }));
-    };
-    const up = (): void => {
-      window.removeEventListener('pointermove', move);
-      window.removeEventListener('pointerup', up);
-      this.saveSetting('gpxDatabaseColumnWidths', JSON.stringify(this.gpxDatabaseColumnWidths()));
-    };
-    window.addEventListener('pointermove', move);
-    window.addEventListener('pointerup', up, { once: true });
+    this.startSharedTableColumnResize(event, startWidth, key === 'active' ? 76 : 42, 900,
+      width => this.gpxDatabaseColumnWidths.update(current => ({ ...current, [key]: width })),
+      () => this.saveSetting('gpxDatabaseColumnWidths', JSON.stringify(this.gpxDatabaseColumnWidths())),
+    );
   };
   protected readonly gpxListWaypointCount = (track: GpxTrackFile): number =>
     this.gpxListMode() === 'database' ? this.gpxVisibleWaypointCount(track) : this.gpxWaypointCount(track.path);
