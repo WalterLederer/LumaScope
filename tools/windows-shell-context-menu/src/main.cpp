@@ -948,7 +948,7 @@ LRESULT CALLBACK ContextMenuEditorProc(HWND window, UINT message, WPARAM wParam,
                 // Attach the tooltip directly to the button. TTF_SUBCLASS
                 // subclasses this button (not the editor parent), so its
                 // WM_MOUSEMOVE messages activate the tooltip naturally.
-                tool.uFlags = TTF_IDISHWND | TTF_SUBCLASS;
+                tool.uFlags = TTF_IDISHWND;
                 tool.hwnd = window;
                 tool.uId = reinterpret_cast<UINT_PTR>(button);
                 SetRectEmpty(&tool.rect);
@@ -973,7 +973,7 @@ LRESULT CALLBACK ContextMenuEditorProc(HWND window, UINT message, WPARAM wParam,
             auto addListTip = [&](HWND list) {
                 TOOLINFOW tool{};
                 tool.cbSize = sizeof(tool);
-                tool.uFlags = TTF_IDISHWND | TTF_SUBCLASS;
+                tool.uFlags = TTF_IDISHWND;
                 tool.hwnd = window;
                 tool.uId = reinterpret_cast<UINT_PTR>(list);
                 tool.lpszText = LPSTR_TEXTCALLBACKW;
@@ -1151,13 +1151,13 @@ LRESULT CALLBACK ContextMenuEditorProc(HWND window, UINT message, WPARAM wParam,
 std::wstring ContextEditorTargetTitle(const std::wstring& path, bool folderMenu) {
     const size_t separator = path.find_last_of(L"\\/");
     const std::wstring itemName = separator == std::wstring::npos ? path : path.substr(separator + 1);
-    if (folderMenu) return L"Edit folder context menu — " + (itemName.empty() ? std::wstring(L"(unknown folder)") : itemName) + L" — folder";
+    if (folderMenu) return L"Edit folder context menu - " + (itemName.empty() ? std::wstring(L"(unknown folder)") : itemName) + L" - folder";
 
     const size_t dot = itemName.find_last_of(L'.');
     const bool hasSuffix = dot != std::wstring::npos && dot > 0 && dot + 1 < itemName.size();
     const std::wstring suffix = hasSuffix ? itemName.substr(dot) : L"(none)";
-    return L"Edit file context menu — " + (itemName.empty() ? std::wstring(L"(unknown file)") : itemName)
-        + L" — suffix: " + suffix;
+    return L"Edit file context menu - " + (itemName.empty() ? std::wstring(L"(unknown file)") : itemName)
+        + L" - suffix: " + suffix;
 }
 
 bool EditMenuFilter(std::vector<MenuEntry>& entries, std::set<std::wstring>& selected,
@@ -1204,6 +1204,16 @@ bool EditMenuFilter(std::vector<MenuEntry>& entries, std::set<std::wstring>& sel
     SetForegroundWindow(dialog);
     MSG message{};
     while (IsWindow(dialog) && GetMessageW(&message, nullptr, 0, 0) > 0) {
+        // Relay mouse input explicitly to the tooltip control. This avoids
+        // depending on tooltip subclass hooks, which can be unreliable for
+        // child controls in this custom modal message loop.
+        if (state.tooltips && (message.message == WM_MOUSEMOVE
+            || message.message == WM_LBUTTONDOWN || message.message == WM_LBUTTONUP
+            || message.message == WM_RBUTTONDOWN || message.message == WM_RBUTTONUP
+            || message.message == WM_MBUTTONDOWN || message.message == WM_MBUTTONUP
+            || message.message == WM_XBUTTONDOWN || message.message == WM_XBUTTONUP)) {
+            SendMessageW(state.tooltips, TTM_RELAYEVENT, 0, reinterpret_cast<LPARAM>(&message));
+        }
         if (!IsDialogMessageW(dialog, &message)) {
             TranslateMessage(&message);
             DispatchMessageW(&message);
