@@ -1012,9 +1012,46 @@ app-map-window {
   color: inherit;
   font-size: 12px;
 }
-.gpx-database-native-table col[hidden],
-.gpx-database-native-table th[hidden],
-.gpx-database-native-table td[hidden] { display: none !important; }
+/* Keep both action-column slots in the table model. Collapse only the inactive
+   cell content and its box so auto table layout cannot redistribute data widths. */
+.gpx-database-native-table :is(col, th, td).action-column-collapsed,
+.download-source-table :is(col, th, td).action-column-collapsed,
+.offline-catalogue-table :is(col, th, td).action-column-collapsed,
+.offline-files-resizable-table :is(col, th, td).action-column-collapsed,
+.routing-points-native-table :is(col, th, td).action-column-collapsed,
+.custom-poi-native-table :is(col, th, td).action-column-collapsed {
+  width: 0 !important;
+  min-width: 0 !important;
+  max-width: 0 !important;
+}
+.gpx-database-native-table :is(th, td).action-column-collapsed,
+.download-source-table :is(th, td).action-column-collapsed,
+.offline-catalogue-table :is(th, td).action-column-collapsed,
+.offline-files-resizable-table :is(th, td).action-column-collapsed,
+.routing-points-native-table :is(th, td).action-column-collapsed,
+.custom-poi-native-table :is(th, td).action-column-collapsed {
+  padding: 0 !important;
+  border: 0 !important;
+  overflow: hidden !important;
+  font-size: 0 !important;
+  line-height: 0 !important;
+}
+.gpx-database-native-table :is(th, td).action-column-collapsed > *,
+.download-source-table :is(th, td).action-column-collapsed > *,
+.offline-catalogue-table :is(th, td).action-column-collapsed > *,
+.offline-files-resizable-table :is(th, td).action-column-collapsed > *,
+.routing-points-native-table :is(th, td).action-column-collapsed > *,
+.custom-poi-native-table :is(th, td).action-column-collapsed > * {
+  display: none !important;
+}
+.gpx-database-native-table :is(th, td).action-column-collapsed::before,
+.download-source-table :is(th, td).action-column-collapsed::before,
+.offline-catalogue-table :is(th, td).action-column-collapsed::before,
+.offline-files-resizable-table :is(th, td).action-column-collapsed::before,
+.routing-points-native-table :is(th, td).action-column-collapsed::before,
+.custom-poi-native-table :is(th, td).action-column-collapsed::before {
+  content: none !important;
+}
 .gpx-database-native-table th,
 .gpx-database-native-table td {
   position: relative;
@@ -1151,19 +1188,6 @@ app-map-window {
 .offline-column-resizable th{position:relative;overflow:visible}
 .offline-column-resizable .offline-column-resizer{user-select:none;-webkit-user-select:none;touch-action:none}
 
-/* Action columns are fixed at the first or last table position; hidden cells
-   must not retain layout space when the opposite position is active. */
-.download-source-table col[hidden],
-.download-source-table th[hidden],
-.download-source-table td[hidden],
-.offline-catalogue-table col[hidden],
-.offline-catalogue-table th[hidden],
-.offline-catalogue-table td[hidden],
-.offline-files-resizable-table col[hidden],
-.offline-files-resizable-table th[hidden],
-.offline-files-resizable-table td[hidden] {
-  display: none !important;
-}
 .actions-column-position-toggle,
 .offline-actions-column-toggle {
   appearance: none !important;
@@ -2020,8 +2044,8 @@ html body .map-window table.routing-points-native-table > tbody > tr:last-child 
 }
 
 /* User-defined POI table shares the global table header and row-number styles. */
-/* Hidden action/index columns must not leave a narrow phantom table column. */
-.map-window .routing-points-native-table :is(col, th, td)[hidden],
+/* The custom POI index column is a separate semantic column and may be
+   omitted when its number is integrated into the left action cell. */
 .map-window .custom-poi-native-table :is(col, th, td)[hidden] { display: none !important; }
 
 .custom-poi-table-scroll{display:inline-block;width:fit-content;max-width:100%;min-width:0;overflow:auto;overscroll-behavior:contain;vertical-align:top;box-sizing:border-box}
@@ -2220,9 +2244,6 @@ html body app-map-window .map-window .mbtiles-map-table > thead > tr > th:not(.o
   color: inherit;
   font-size: var(--lumascope-table-font-size, var(--gallery-detail-font-size, 12px));
 }
-.map-window .custom-poi-native-table col[hidden],
-.map-window .custom-poi-native-table th[hidden],
-.map-window .custom-poi-native-table td[hidden] { display: none !important; }
 .map-window .custom-poi-native-table th,
 .map-window .custom-poi-native-table td {
   position: relative;
@@ -2284,9 +2305,6 @@ html body app-map-window .map-window .mbtiles-map-table > thead > tr > th:not(.o
   color: inherit;
   font-size: var(--lumascope-table-font-size, var(--gallery-detail-font-size, 12px));
 }
-.map-window .routing-points-native-table col[hidden],
-.map-window .routing-points-native-table th[hidden],
-.map-window .routing-points-native-table td[hidden] { display: none !important; }
 .map-window .routing-points-native-table th,
 .map-window .routing-points-native-table td {
   position: relative;
