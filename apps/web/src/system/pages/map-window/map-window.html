@@ -445,9 +445,6 @@
           <div class="gpx-row-action-menu gpx-row-action-menu-floating" role="menu" aria-label="Track list options"
                [style.top.px]="gpxHeaderActionMenuPosition().top" [style.left.px]="gpxHeaderActionMenuPosition().left"
                (click)="$event.stopPropagation()">
-            <button type="button" role="menuitem" (click)="toggleGpxActionsColumnPosition(); gpxHeaderActionMenuOpen.set(false)">
-              <span aria-hidden="true">⇄</span> {{ gpxActionsColumnPosition() === 'left' ? 'Move actions column to right' : 'Move actions column to left' }}
-            </button>
             <button type="button" role="menuitem" (click)="importGpxTrack(); gpxHeaderActionMenuOpen.set(false)">
               <span aria-hidden="true">＋</span> Add GPX files...
             </button>
@@ -655,9 +652,6 @@
            aria-label="Routing points list options"
            [style.top.px]="routePointHeaderActionMenuPosition().top" [style.left.px]="routePointHeaderActionMenuPosition().left"
            (click)="$event.stopPropagation()">
-        <button type="button" role="menuitem" (click)="toggleRoutePointActionsColumnPosition()">
-          <span aria-hidden="true">⇄</span> {{ routePointActionsColumnPosition() === 'left' ? 'Move actions column to right' : 'Move actions column to left' }}
-        </button>
       </div>
     }
     @if (routePointActionMenuOpen() !== null) {
@@ -822,9 +816,6 @@
         <div class="gpx-row-action-menu gpx-row-action-menu-floating custom-poi-header-action-menu" role="menu"
              [style.top.px]="customPoiHeaderActionMenuPosition().top" [style.left.px]="customPoiHeaderActionMenuPosition().left"
              (click)="$event.stopPropagation()">
-          <button type="button" role="menuitem" (click)="toggleCustomPoiActionsColumnPosition()">
-            <span aria-hidden="true">⇄</span> {{ customPoiActionsColumnPosition() === 'left' ? 'Move actions column to right' : 'Move actions column to left' }}
-          </button>
           <button type="button" role="menuitem" [disabled]="customPoiImportBusy()" (click)="customPoiHeaderActionMenuOpen.set(false); customPoiImportInput.click()">
             <span aria-hidden="true">⇧</span> Import…
           </button>
@@ -1665,9 +1656,6 @@
       <div class="gpx-row-action-menu offline-row-action-menu offline-header-action-menu" role="menu" aria-label="Offline files list options"
            [style.top.px]="offlineHeaderActionMenuPosition().top" [style.left.px]="offlineHeaderActionMenuPosition().left"
            (click)="$event.stopPropagation()">
-        <button type="button" role="menuitem" (click)="toggleOfflineActionsColumnPosition(); offlineHeaderActionMenuOpen.set(false)">
-          <span aria-hidden="true">⇄</span> {{ offlineActionsColumnPosition() === 'left' ? 'Move actions column to right' : 'Move actions column to left' }}
-        </button>
       </div>
     }
 <div class="settings-tab-panel" data-settings-tab="errors" role="tabpanel" [hidden]="activeSettingsTab() !== 'errors'">
