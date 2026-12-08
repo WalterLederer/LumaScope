@@ -1996,8 +1996,9 @@ export class ImagesComponent {
     effect(onCleanup => {
       const isDetails = this.viewMode() === 'details' || this.viewMode() === 'details-no-thumbnails';
       if (!isDetails) return;
-      // Track only the virtualized rows currently rendered by Browse. The
-      // measurement itself is capped at 300 data rows as a hard safety limit.
+      // A font-size change alters every measured text width. Refit all rendered
+      // Browse columns, with the measurement capped at 300 data rows.
+      this.detailFontSize();
       this.visibleDetailImages();
       this.browseFolders();
       this.detailSummary();
@@ -2005,7 +2006,7 @@ export class ImagesComponent {
       const host = this.elementRef.nativeElement as HTMLElement;
       const win = host.ownerDocument.defaultView;
       if (!win) return;
-      const frame = win.requestAnimationFrame(() => this.autofitUnconfiguredDetailColumns());
+      const frame = win.requestAnimationFrame(() => this.autofitDetailColumns());
       onCleanup(() => win.cancelAnimationFrame(frame));
     });
 
