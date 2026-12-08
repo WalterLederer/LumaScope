@@ -371,13 +371,14 @@ html body app-map-window .map-window .lumascope-table-column-header {
 }
 
 
-/* Data tables: columns without an explicit width use their intrinsic content
-   width. Explicit pixel/percentage widths and user-resized column widths remain
-   authoritative; tables may scroll horizontally instead of stretching columns. */
+/* Data tables fill the available width by default. Auto table layout then
+   distributes the available space across columns; horizontal overflow is
+   reserved for content whose minimum intrinsic widths genuinely exceed it. */
 html body table {
-  width: max-content;
+  width: 100%;
   min-width: 0;
-  max-width: none;
+  max-width: 100%;
+  box-sizing: border-box;
   table-layout: auto;
 }
 
