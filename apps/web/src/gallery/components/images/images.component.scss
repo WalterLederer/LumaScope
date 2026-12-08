@@ -187,17 +187,6 @@
     }
   }
 
-  .sort-indicator {
-    display: inline-block;
-    min-width: 14px;
-    margin-left: 5px;
-    color: var(--color-content-primary-high);
-    font-size: 14px;
-    font-weight: 900;
-    line-height: 1;
-    vertical-align: 0;
-  }
-
 }
 
   .detail-header {
@@ -709,10 +698,6 @@
   line-height: 1.25;
   white-space: nowrap;
 }
-.detail-native-table thead tr.detail-header-labels > th {
-  overflow: visible;
-}
-
 /* Resizers are anchored to their own header cell, never to the table or
    header row. The 12px hit area is centered on the exact column boundary. */
 .detail-native-table > thead > tr.detail-header-labels > th {
