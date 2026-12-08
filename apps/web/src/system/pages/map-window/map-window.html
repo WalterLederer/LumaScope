@@ -678,9 +678,9 @@
         <col [style.width.px]="customPoiActionsColumnPosition() === 'left' ? 52 : 34">
         <col [hidden]="customPoiActionsColumnPosition() === 'left'" style="width:34px">
         <col [style.width]="'var(--customPoiColumnWidths-1, 42px)'">
-        <col [style.width]="'var(--customPoiColumnWidths-2, minmax(130px, 1.1fr))'">
-        <col [style.width]="'var(--customPoiColumnWidths-3, minmax(150px, 1fr))'">
-        <col [style.width]="'var(--customPoiColumnWidths-4, minmax(150px, 1fr))'">
+        <col [style.width]="'var(--customPoiColumnWidths-2, 180px)'">
+        <col [style.width]="'var(--customPoiColumnWidths-3, 170px)'">
+        <col [style.width]="'var(--customPoiColumnWidths-4, 170px)'">
         <col [hidden]="customPoiActionsColumnPosition() === 'left'" style="width:34px">
       </colgroup>
       <thead>
@@ -706,7 +706,7 @@
       <tbody>
         @for (poi of customMapPoisSorted(); track poi.id; let i = $index) {
           <tr class="custom-poi-native-row" [class.selected]="selectedCustomPoiId() === poi.id" (click)="selectCustomPoi(poi.id)">
-            <td class="custom-poi-row-actions" [hidden]="customPoiActionsColumnPosition() !== 'left'>
+            <td class="custom-poi-row-actions" [hidden]="customPoiActionsColumnPosition() !== 'left'">
               <span class="custom-poi-index lumascope-table-row-number">{{ i + 1 }}</span>
               @if (selectedCustomPoiId() === poi.id) {
                 <button type="button" class="file-row-menu-trigger" (click)="toggleCustomPoiActionMenu(poi.id, $event)" [attr.aria-expanded]="customPoiActionMenuOpen() === poi.id" aria-haspopup="menu" [attr.aria-label]="'Actions for ' + poi.name" title="POI actions">☰</button>
@@ -717,7 +717,7 @@
             <td class="custom-poi-name"><strong>{{ poi.name }}</strong></td>
             <td class="custom-poi-feature-code">{{ (poi.categoryName || poi.featureName) + ' · ' + (poi.categoryId || (poi.featureClass + '.' + poi.featureCode)) }}</td>
             <td class="custom-poi-coordinates">{{ formatGpsCoordinates(poi.latitude, poi.longitude) }}</td>
-            <td class="custom-poi-row-actions" [hidden]="customPoiActionsColumnPosition() === 'left'>
+            <td class="custom-poi-row-actions" [hidden]="customPoiActionsColumnPosition() === 'left'">
               @if (selectedCustomPoiId() === poi.id) {
                 <button type="button" class="file-row-menu-trigger" (click)="toggleCustomPoiActionMenu(poi.id, $event)" [attr.aria-expanded]="customPoiActionMenuOpen() === poi.id" aria-haspopup="menu" [attr.aria-label]="'Actions for ' + poi.name" title="POI actions">☰</button>
               }
