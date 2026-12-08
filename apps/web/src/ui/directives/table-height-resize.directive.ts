@@ -1,7 +1,7 @@
 import { Directive, ElementRef, OnDestroy, OnInit } from '@angular/core';
 
 @Directive({
-  selector: 'table.detail-native-table, table.custom-poi-native-table, table.offline-column-resizable',
+  selector: 'table:not(.routing-points-native-table)',
   standalone: true
 })
 export class TableHeightResizeDirective implements OnInit, OnDestroy {
