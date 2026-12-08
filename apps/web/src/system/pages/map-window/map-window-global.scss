@@ -2220,16 +2220,6 @@ html body app-map-window .map-window .mbtiles-map-table > thead > tr > th:not(.o
 
 
 
-/* Sort direction occupies a dedicated centered line below each sortable title. */
-.gpx-database-native-table .gpx-db-sort-label .table-sort-indicator {
-  display: block;
-  min-width: 14px;
-  margin: 0;
-  font-size: 14px;
-  font-weight: 600;
-  line-height: 1;
-  text-align: center;
-}
 
 
 /* Routing points: one native table with the route order preserved. */
