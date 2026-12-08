@@ -89,7 +89,7 @@ export class TableColumnReorderDirective implements AfterViewInit, OnChanges, On
           this.applyOrder();
           this.columnOrderChange.emit(next);
           this.suppressClick = true;
-          queueMicrotask(() => { this.suppressClick = false; });
+          this.table.ownerDocument.defaultView?.setTimeout(() => { this.suppressClick = false; }, 0);
         }
       }
     }
