@@ -377,6 +377,7 @@ html body table {
   width: auto;
   min-width: 0;
   max-width: none;
+  box-sizing: border-box;
   table-layout: auto;
 }
 
