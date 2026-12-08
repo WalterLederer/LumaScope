@@ -59,6 +59,7 @@ export class TableColumnReorderDirective implements AfterViewInit, OnChanges, On
     if (this.pointerId !== event.pointerId || !this.dragSourceKey) return;
     if (!this.dragStarted && Math.abs(event.clientX - this.pointerStartX) < 6) return;
     this.dragStarted = true;
+    this.table.classList.add('column-reorder-dragging');
     event.preventDefault();
 
     const headers = Array.from(this.table.tHead?.rows[0]?.cells ?? []);
@@ -215,6 +216,7 @@ export class TableColumnReorderDirective implements AfterViewInit, OnChanges, On
     doc.removeEventListener('pointercancel', this.onPointerCancel, true);
     this.table.querySelectorAll('.column-reorder-source, .column-reorder-target-before, .column-reorder-target-after')
       .forEach(element => element.classList.remove('column-reorder-source', 'column-reorder-target-before', 'column-reorder-target-after'));
+    this.table.classList.remove('column-reorder-dragging');
     this.pointerId = null;
     this.dragSourceKey = null;
     this.dragTargetKey = null;
