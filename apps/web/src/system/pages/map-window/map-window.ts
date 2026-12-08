@@ -1750,6 +1750,20 @@ export class MapWindow implements OnInit, OnDestroy {
   });
   protected readonly gpxListMode = signal<'recent' | 'database'>('recent');
   protected readonly gpxDatabaseSort = signal<{ key: 'active' | 'name' | 'points' | 'rendered' | 'time' | 'size' | 'modified' | 'path' | 'color' | 'line' | 'width' | 'arrows'; direction: 'asc' | 'desc' }>({ key: 'time', direction: 'asc' });
+  readonly persistedTableColumnOrders = signal<Record<string, string[]>>({});
+  protected tableColumnOrder(tableId: string, keys: string[]): string[] {
+    const saved = this.persistedTableColumnOrders()[tableId] ?? [];
+    const valid = saved.filter(key => keys.includes(key));
+    return [...valid, ...keys.filter(key => !valid.includes(key))];
+  }
+  protected saveTableColumnOrder(tableId: string, order: string[]): void {
+    this.persistedTableColumnOrders.update(current => ({ ...current, [tableId]: order }));
+    this.configuration.config().pipe(take(1)).subscribe(config => {
+      this.configuration.updateSystemConfig({
+        tableColumnOrders: { ...(config.system.tableColumnOrders ?? {}), [tableId]: order }
+      });
+    });
+  }
   readonly gpxTrackColumnKeys = ['actions-left', 'active', 'name', 'points', 'rendered', 'modified', 'time', 'size', 'path', 'preview', 'actions-right'];
   readonly gpxTrackColumnTracks = ['74px', 'auto', 'auto', 'auto', 'auto', 'auto', 'auto', 'auto', 'auto', 'auto', '74px'];
   readonly gpxTrackColumnOrder = signal<string[]>(this.gpxTrackColumnKeys);
@@ -2565,6 +2579,7 @@ export class MapWindow implements OnInit, OnDestroy {
 
   ngOnInit(): void {
     this.configuration.config().pipe(take(1)).subscribe(config => {
+      this.persistedTableColumnOrders.set(config.system.tableColumnOrders ?? {});
       const saved = config.system.tableColumnOrders?.['gpx-tracks'] ?? [];
       const valid = saved.filter((key: string) => this.gpxTrackColumnKeys.includes(key));
       this.gpxTrackColumnOrder.set([...valid, ...this.gpxTrackColumnKeys.filter(key => !valid.includes(key))]);
