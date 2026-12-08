@@ -131,6 +131,33 @@ export class MapWindow implements OnInit, OnDestroy {
     this.scheduleVisibleTableAutofit();
   };
 
+  /**
+   * Freeze current data-column widths before the optional action column moves.
+   * Otherwise native auto table layout redistributes widths when the first or
+   * last action column is hidden, changing every column at once.
+   */
+  private preserveTableColumnWidths(tableSelector: string): void {
+    const root = this.elementRef.nativeElement as HTMLElement;
+    const tables = Array.from(root.querySelectorAll(tableSelector)) as HTMLTableElement[];
+    for (const table of tables) {
+      if (table.getClientRects().length === 0) continue;
+      const columns = Array.from(table.querySelectorAll(':scope > colgroup > col')) as HTMLTableColElement[];
+      if (columns.length === 0) continue;
+      const headerRow = table.querySelector('thead > tr') as HTMLTableRowElement | null;
+      if (!headerRow) continue;
+      for (const header of Array.from(headerRow.cells)) {
+        if (header.hidden || header.classList.contains('offline-row-actions')
+          || header.classList.contains('gpx-row-actions')
+          || header.classList.contains('routing-header-actions')
+          || header.classList.contains('custom-poi-header-actions')) continue;
+        const column = columns[header.cellIndex];
+        if (!column || column.hidden) continue;
+        const width = header.getBoundingClientRect().width;
+        if (Number.isFinite(width) && width > 0) column.style.width = `${width}px`;
+      }
+    }
+  }
+
   private scheduleVisibleTableAutofit(): void {
     const win = this.document.defaultView;
     if (!win) return;
@@ -1144,11 +1171,13 @@ export class MapWindow implements OnInit, OnDestroy {
     this.gpxHeaderActionMenuOpen.set(true);
   };
   protected readonly toggleGpxActionsColumnPosition = (): void => {
+    this.preserveTableColumnWidths('.gpx-database-native-table');
     const next = this.gpxActionsColumnPosition() === 'left' ? 'right' : 'left';
     this.gpxActionsColumnPosition.set(next);
     this.configuration.updateSystemConfig({ gpxTrackActionsColumnPosition: next });
   };
   protected readonly toggleOfflineActionsColumnPosition = (): void => {
+    this.preserveTableColumnWidths('.download-source-table, .offline-catalogue-table, .offline-files-resizable-table');
     const next = this.offlineActionsColumnPosition() === 'left' ? 'right' : 'left';
     this.offlineActionsColumnPosition.set(next);
     this.configuration.updateSystemConfig({ offlineFilesActionsColumnPosition: next });
@@ -1196,6 +1225,7 @@ export class MapWindow implements OnInit, OnDestroy {
     this.routePointHeaderActionMenuOpen.set(true);
   };
   protected readonly toggleRoutePointActionsColumnPosition = (): void => {
+    this.preserveTableColumnWidths('.routing-points-native-table');
     const next = this.routePointActionsColumnPosition() === 'left' ? 'right' : 'left';
     this.routePointActionsColumnPosition.set(next);
     this.configuration.updateSystemConfig({ routeWaypointActionsColumnPosition: next });
@@ -1850,6 +1880,7 @@ export class MapWindow implements OnInit, OnDestroy {
     }
   };
   protected readonly toggleCustomPoiActionsColumnPosition = (): void => {
+    this.preserveTableColumnWidths('.custom-poi-native-table');
     const next = this.customPoiActionsColumnPosition() === 'left' ? 'right' : 'left';
     this.customPoiActionsColumnPosition.set(next);
     this.configuration.updateSystemConfig({ customPoiActionsColumnPosition: next });
