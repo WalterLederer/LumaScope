@@ -1734,6 +1734,19 @@ export class MapWindow implements OnInit, OnDestroy {
   private gpxDatabaseQueryGeneration = 0;
   private gpxDatabaseViewportRefreshTimer: number | null = null;
   protected readonly customMapPois = signal<CustomMapPoi[]>([]);
+  protected readonly customPoiSort = signal<{ key: 'name' | 'feature' | 'coordinates'; direction: 'asc' | 'desc' }>({ key: 'name', direction: 'asc' });
+  protected readonly customMapPoisSorted = computed(() => {
+    const sort = this.customPoiSort();
+    return [...this.customMapPois()].sort((a, b) => {
+      let result = 0;
+      if (sort.key === 'name') result = a.name.localeCompare(b.name, undefined, { sensitivity: 'base' });
+      else if (sort.key === 'feature') result = (a.categoryName || a.featureName).localeCompare(b.categoryName || b.featureName, undefined, { sensitivity: 'base' });
+      else result = a.latitude - b.latitude || a.longitude - b.longitude;
+      return sort.direction === 'asc' ? result : -result;
+    });
+  });
+  protected readonly sortCustomPois = (key: 'name' | 'feature' | 'coordinates'): void => this.customPoiSort.update(sort => ({ key, direction: sort.key === key && sort.direction === 'asc' ? 'desc' : 'asc' }));
+  protected readonly customPoiSortIndicator = (key: 'name' | 'feature' | 'coordinates'): string => this.customPoiSort().key === key ? (this.customPoiSort().direction === 'asc' ? '▲' : '▼') : '↕';
   protected readonly excludedPois = signal<import('internal-api').ExcludedPoi[]>([]);
   protected readonly showExcludedPois = signal(false);
   protected readonly excludedPoiStatus = signal('');
