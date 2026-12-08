@@ -914,16 +914,3 @@
 
 
 
-/* Shared column drag affordance for the virtualized Browse table. */
-.detail-native-table.table-columns-reorder-enabled thead > tr:first-child > th {
-  cursor: grab;
-}
-.detail-native-table .column-reorder-source {
-  opacity: 0.55;
-}
-.detail-native-table .column-reorder-target-before {
-  box-shadow: inset 3px 0 0 var(--color-accent, #4b9bd8) !important;
-}
-.detail-native-table .column-reorder-target-after {
-  box-shadow: inset -3px 0 0 var(--color-accent, #4b9bd8) !important;
-}
