@@ -469,19 +469,7 @@ html body table:not([role="presentation"]) > thead > tr:first-child > th {
   box-shadow: none !important;
 }
 
-/* Browse uses grid rows inside the table, so define the complete header-cell
-   frame explicitly on those grid cells. This remains one shared header rule,
-   not per-column styling. */
-html body app-images table.detail-native-table > thead > tr > th {
-  border-right: var(--lumascope-table-line-width, 1px) solid var(--lumascope-table-line-color, var(--color-content-default-low, #454545)) !important;
-  border-bottom: var(--lumascope-table-line-width, 1px) solid var(--lumascope-table-line-color, var(--color-content-default-low, #454545)) !important;
-}
-html body app-images table.detail-native-table > thead > tr > th:first-child {
-  border-left: var(--lumascope-table-line-width, 1px) solid var(--lumascope-table-line-color, var(--color-content-default-low, #454545)) !important;
-}
-html body app-images table.detail-native-table > thead > tr:first-child > th {
-  border-top: var(--lumascope-table-line-width, 1px) solid var(--lumascope-table-line-color, var(--color-content-default-low, #454545)) !important;
-}
+
 html body :is(
   table:not([role="presentation"]) > thead > tr > th,
   .detail-native-table > thead > tr > th
