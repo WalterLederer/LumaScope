@@ -238,7 +238,7 @@
             <td class="detail-location"></td>
             <td class="detail-path"></td>
             @if (detailActionsColumnPosition() === 'right') {
-              <td class="detail-actions">
+              <td class="detail-actions" [attr.data-row-number]="folderIndex + 1">
                 @if (selectedBrowseRowPath() === folder.path) {
                   <button type="button" class="file-row-menu-trigger detail-row-menu-trigger folder-row-menu-trigger"
                           [cdkMenuTriggerFor]="folderRowActionsMenu"
