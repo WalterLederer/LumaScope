@@ -815,7 +815,7 @@ void DrawContextEditorListItem(const DRAWITEMSTRUCT* draw, ContextMenuEditorStat
         textRect.left += 26;
         textRect.right -= 6;
         DrawTextW(draw->hDC, label.c_str(), static_cast<int>(label.size()), &textRect,
-            DT_SINGLELINE | DT_VCENTER | DT_LEFT | DT_END_ELLIPSIS | DT_NOPREFIX);
+            DT_SINGLELINE | DT_VCENTER | DT_LEFT | DT_END_ELLIPSIS);
     }
     if (draw->itemState & ODS_FOCUS) DrawFocusRect(draw->hDC, &draw->rcItem);
 }
@@ -1277,7 +1277,7 @@ LRESULT CALLBACK HostWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
             const int savedDc = SaveDC(draw->hDC);
             IntersectClipRect(draw->hDC, textRect.left, textRect.top, textRect.right, textRect.bottom);
             DrawTextW(draw->hDC, colored->label.c_str(), -1, &textRect,
-                DT_SINGLELINE | DT_VCENTER | DT_LEFT | DT_END_ELLIPSIS | DT_NOPREFIX);
+                DT_SINGLELINE | DT_VCENTER | DT_LEFT | DT_END_ELLIPSIS);
             if (savedDc) RestoreDC(draw->hDC, savedDc);
             if (draw->itemState & ODS_CHECKED) {
                 RECT checkRect = draw->rcItem; checkRect.left += 6; checkRect.right = checkRect.left + 16;
@@ -1323,7 +1323,7 @@ LRESULT CALLBACK HostWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
             textRect.left += 28;
             textRect.right -= 10;
             const wchar_t* label = draw->itemID == kLumaScopeMenuCommand ? L"LumaScope" : L"Edit context menu...";
-            DrawTextW(draw->hDC, label, -1, &textRect, DT_SINGLELINE | DT_VCENTER | DT_LEFT | DT_NOPREFIX);
+            DrawTextW(draw->hDC, label, -1, &textRect, DT_SINGLELINE | DT_VCENTER | DT_LEFT);
             if (previousFont) SelectObject(draw->hDC, previousFont);
             return TRUE;
         }
