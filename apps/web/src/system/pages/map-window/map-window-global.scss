@@ -1024,7 +1024,7 @@ app-map-window {
   height: 34px;
   background: var(--color-surface-default-low, #202124);
   color: var(--color-content-default-medium, #aaa);
-  font-weight: 700;
+  font-weight: 600;
 }
 /* The legacy flex/grid header rules must not change native table row/cell layout. */
 .gpx-database-native-table > thead { display: table-header-group; }
