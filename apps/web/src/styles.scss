@@ -246,19 +246,6 @@ html body app-images .detail-native-table > tbody.images.details-list > tr.detai
   background-image: none !important;
 }
 
-/* Keep selected rows distinguishable even while the filter tint is active:
-   blend the selection color into every cell and retain a strong leading marker. */
-html body app-images .detail-native-table > tbody.images.details-list > tr.detail-filter-active.selected-image:not(.detail-virtual-spacer) > td {
-  background: color-mix(in srgb, var(--detail-selected-row-color, #d18b24) 38%, var(--detail-filtered-row-color, #e8f1fb)) !important;
-  background-color: color-mix(in srgb, var(--detail-selected-row-color, #d18b24) 38%, var(--detail-filtered-row-color, #e8f1fb)) !important;
-}
-html body app-images .detail-native-table > tbody.images.details-list > tr.detail-filter-active.selected-image:not(.detail-virtual-spacer) > td:first-child {
-  box-shadow: inset 4px 0 0 var(--detail-selected-row-color, #d18b24) !important;
-}
-
-
-
-
 /* Consistent interaction styling for selectable rows in data tables outside
    the Browse gallery. The Browse table has its own shared file/folder rule. */
 html body table:not([role="presentation"]):not(.detail-native-table) > tbody > tr.selected > td {
