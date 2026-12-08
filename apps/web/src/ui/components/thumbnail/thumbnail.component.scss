@@ -277,9 +277,6 @@
 :host(.view-details-mode.detail-alternate-rows.detail-virtual-even) {
   --detail-row-base-color: var(--detail-even-row-color, #f5f5f5);
 }
-:host(.view-details-mode):hover > td {
-  background-color: color-mix(in srgb, var(--lumascope-table-hover-color, #d18b24) var(--lumascope-table-hover-opacity, 4%), var(--detail-row-base-color)) !important;
-}
 :host(.view-details-mode) > td {
   display: flex !important;
   align-items: center;
@@ -632,4 +629,15 @@
   padding: 0 !important;
   background: transparent !important;
   cursor: default !important;
+}
+
+
+/* Apply Browse file-row hover after zebra, progress and selection base styles.
+   Keep progress gradients intact and leave selected rows governed by selection. */
+:host(.view-details-mode):not(.selected-image):hover > td {
+  background-color: color-mix(
+    in srgb,
+    var(--lumascope-table-hover-color, #d18b24) var(--lumascope-table-hover-opacity, 4%),
+    var(--detail-row-base-color, var(--detail-odd-row-color, #ffffff))
+  ) !important;
 }
