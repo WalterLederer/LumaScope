@@ -543,9 +543,9 @@
   background-color: var(--color-surface-default-low, #fff) !important;
   background-image: none !important;
   color: var(--color-content-default-medium);
-  font-size: 14px;
-  font-weight: 700;
-  vertical-align: top;
+  font-size: var(--lumascope-table-header-font-size, var(--gallery-detail-font-size, 12px));
+  font-weight: 600;
+  vertical-align: middle;
 }
 .detail-native-table thead tr { height: auto; }
 .detail-native-table thead .detail-header-labels th {
@@ -561,8 +561,8 @@
   vertical-align: top;
   border-top: 0;
   border-bottom: 1px solid var(--color-border-default, rgb(128 128 128 / 45%));
-  font-size: 11px;
-  font-weight: 700;
+  font-size: var(--lumascope-table-header-font-size, var(--gallery-detail-font-size, 12px));
+  font-weight: 600;
   text-align: center;
 }
 .detail-native-table thead .detail-header-statistics th small {
