@@ -35,7 +35,7 @@
         }
               </section>
     }
-    <table class="detail-native-table" [appTableColumnReorder]="detailColumnKeys" [columnOrder]="detailColumnOrder()" [columnTracks]="detailColumnTracks" (columnOrderChange)="saveDetailColumnOrder($event)" [class.without-thumbnails]="viewMode() === 'details-no-thumbnails'" aria-label="Image details"
+    <table class="detail-native-table" [class.without-thumbnails]="viewMode() === 'details-no-thumbnails'" aria-label="Image details"
       [style.--detail-number-width.px]="detailColumnWidths()[-2]"
       [style.--detail-actions-width.px]="detailColumnWidths()[-1]"
       [style.--detail-col-0-delta.px]="detailColumnWidths()[0]"
