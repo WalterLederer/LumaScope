@@ -698,7 +698,7 @@ app-map-window {
     .routing-tab{display:flex;flex-direction:column;gap:10px;align-items:stretch}
     .routing-waypoints-visibility{display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;width:24px;height:30px;cursor:pointer}.routing-waypoints-visibility input{width:15px;height:15px;margin:0;accent-color:var(--theme-button-color,#287fc4);cursor:pointer}
     .routing-toolbar,.routing-key-row,.routing-actions,.routing-calculate-row,.routing-toolbar-actions{display:flex;align-items:center;gap:12px;flex-wrap:nowrap}
-    .routing-toolbar{width:100%;justify-content:flex-start;min-width:0;overflow-x:auto}
+    .routing-toolbar{display:flex;width:max-content;max-width:100%;align-self:flex-start;justify-content:flex-start;min-width:0;overflow-x:auto}
     .routing-calculate-row{min-height:32px;flex:0 0 auto}
     .routing-toolbar-actions{align-items:center;gap:12px;margin-left:auto;flex:0 0 auto}
     .routing-empty-message{padding:7px 6px;color:var(--color-content-default-medium,#aaa);font-size:12px}
