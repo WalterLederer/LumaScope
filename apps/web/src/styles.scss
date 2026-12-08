@@ -258,26 +258,6 @@ html body app-images .detail-native-table > tbody.images.details-list > tr.detai
 
 
 
-/* Shared selected-row interaction for data tables throughout the application.
-   The inset frame stays inside the cells and does not change table geometry. */
-html body table:not([role="presentation"]) > tbody > tr:is(.selected, .selected-row, .is-selected, [aria-selected="true"]) > td {
-  box-shadow: inset 0 2px 0 color-mix(in srgb, var(--detail-selected-row-color, #d18b24) 88%, #171717),
-              inset 0 -2px 0 color-mix(in srgb, var(--detail-selected-row-color, #d18b24) 88%, #171717);
-}
-html body table:not([role="presentation"]) > tbody > tr:is(.selected, .selected-row, .is-selected, [aria-selected="true"]) > td:first-child {
-  box-shadow: inset 2px 0 0 color-mix(in srgb, var(--detail-selected-row-color, #d18b24) 88%, #171717),
-              inset 0 2px 0 color-mix(in srgb, var(--detail-selected-row-color, #d18b24) 88%, #171717),
-              inset 0 -2px 0 color-mix(in srgb, var(--detail-selected-row-color, #d18b24) 88%, #171717);
-}
-html body table:not([role="presentation"]) > tbody > tr:is(.selected, .selected-row, .is-selected, [aria-selected="true"]) > td:last-child {
-  box-shadow: inset -2px 0 0 color-mix(in srgb, var(--detail-selected-row-color, #d18b24) 88%, #171717),
-              inset 0 2px 0 color-mix(in srgb, var(--detail-selected-row-color, #d18b24) 88%, #171717),
-              inset 0 -2px 0 color-mix(in srgb, var(--detail-selected-row-color, #d18b24) 88%, #171717);
-}
-html body table:not([role="presentation"]) > tbody > tr:is(.selected, .selected-row, .is-selected, [aria-selected="true"]):hover > td {
-  background-color: color-mix(in srgb, var(--detail-selected-row-color, #d18b24) 38%, var(--color-surface-default-low, #fff)) !important;
-}
-
 /* One shared badge for every table row number and table header count. */
 .lumascope-table-row-number,
 .table-header-row-count,
