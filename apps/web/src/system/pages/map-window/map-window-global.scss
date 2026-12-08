@@ -2471,8 +2471,9 @@ html body app-map-window .map-window .mbtiles-map-table > thead > tr > th:not(.o
   margin: 0;
 }
 
-/* Offline table numbering occupies a dedicated first column. */
-.map-window .mbtiles-map-table .offline-row-number {
+/* Offline, catalogue and download-source tables use the same dedicated
+   numbering column, independent of the movable action columns. */
+.map-window :is(.mbtiles-map-table, .offline-catalogue-table, .download-source-table) .offline-row-number {
   width: 34px;
   min-width: 34px;
   max-width: 34px;
@@ -2480,9 +2481,9 @@ html body app-map-window .map-window .mbtiles-map-table > thead > tr > th:not(.o
   text-align: center;
   vertical-align: middle;
 }
-.map-window .mbtiles-map-table tbody { counter-reset: offline-table-row; }
-.map-window .mbtiles-map-table tbody tr { counter-increment: offline-table-row; }
-.map-window .mbtiles-map-table tbody .offline-row-number::before {
+.map-window :is(.mbtiles-map-table, .offline-catalogue-table, .download-source-table) tbody { counter-reset: offline-table-row; }
+.map-window :is(.mbtiles-map-table, .offline-catalogue-table, .download-source-table) tbody tr { counter-increment: offline-table-row; }
+.map-window :is(.mbtiles-map-table, .offline-catalogue-table, .download-source-table) tbody .offline-row-number::before {
   content: counter(offline-table-row);
   display: inline-flex;
   align-items: center;
