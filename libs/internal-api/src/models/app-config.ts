@@ -171,8 +171,8 @@ export interface AppConfigV1System {
   comparisonSplit?: number;
   /** Expanded/collapsed sections in the gallery's general-settings sidebar. */
   gallerySidebarSections?: Record<string, boolean>;
-  /** Left/right position of the gallery detail-table actions column. */
-  galleryDetailActionsColumnPosition?: 'left' | 'right';
+  /** User-defined column order for each data table, keyed by stable table ID. */
+  tableColumnOrders?: Record<string, string[]>;
   /** Left/right position of the favorites-folder tree actions column. */
   galleryFavoritesActionsColumnPosition?: 'left' | 'right';
   /** Left/right position of the GPX track table actions column. */
@@ -243,7 +243,7 @@ export const isAppConfig: (input: unknown) => input is AppConfigV1 = (() => {
     && (undefined === input.comparisonSplit || 'number' === typeof input.comparisonSplit && input.comparisonSplit >= 1 && input.comparisonSplit <= 99)
     && (undefined === input.gallerySidebarSections || 'object' === typeof input.gallerySidebarSections && null !== input.gallerySidebarSections && Object.values(input.gallerySidebarSections).every((elem: any) => 'boolean' === typeof elem))
     && (undefined === input.imageSidebarSections || 'object' === typeof input.imageSidebarSections && null !== input.imageSidebarSections && Object.values(input.imageSidebarSections).every((elem: any) => 'boolean' === typeof elem))
-    && (undefined === input.galleryDetailActionsColumnPosition || 'left' === input.galleryDetailActionsColumnPosition || 'right' === input.galleryDetailActionsColumnPosition)
+    && (undefined === input.tableColumnOrders || ('object' === typeof input.tableColumnOrders && null !== input.tableColumnOrders && !Array.isArray(input.tableColumnOrders) && Object.values(input.tableColumnOrders).every((order: any) => Array.isArray(order) && order.length <= 64 && order.every((key: any) => typeof key === 'string' && key.length > 0 && key.length <= 80)))
     && (undefined === input.galleryFavoritesActionsColumnPosition || 'left' === input.galleryFavoritesActionsColumnPosition || 'right' === input.galleryFavoritesActionsColumnPosition)
     && (undefined === input.gpxTrackActionsColumnPosition || 'left' === input.gpxTrackActionsColumnPosition || 'right' === input.gpxTrackActionsColumnPosition)
     && (undefined === input.routeWaypointActionsColumnPosition || 'left' === input.routeWaypointActionsColumnPosition || 'right' === input.routeWaypointActionsColumnPosition)
