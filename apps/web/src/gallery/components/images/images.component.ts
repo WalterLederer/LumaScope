@@ -767,7 +767,6 @@ export class ImagesComponent {
   };
 
   readonly detailColumnWidths = signal<Record<number, number>>({});
-  private readonly manuallyResizedDetailColumns = new Set<number>();
   readonly detailActionsColumnPosition = computed<'left' | 'right'>(() =>
     this.appConfig()?.system.galleryDetailActionsColumnPosition === 'right' ? 'right' : 'left'
   );
@@ -934,8 +933,6 @@ export class ImagesComponent {
     }
 
     this.detailColumnWidths.set(widths);
-    for (let column = 1; column <= 12; column++) this.manuallyResizedDetailColumns.add(column);
-    this.saveDetailColumnWidths();
   }
 
   private autofitUnconfiguredDetailColumns(): void {
@@ -943,7 +940,6 @@ export class ImagesComponent {
     if (!table) return;
     const measured: Record<number, number> = {};
     for (let column = 1; column <= 12; column++) {
-      if (this.manuallyResizedDetailColumns.has(column)) continue;
       const width = this.measureDetailColumnWidth(table, column);
       if (width !== null) measured[column] = width;
     }
@@ -963,8 +959,6 @@ export class ImagesComponent {
     if (width === null) return;
 
     this.detailColumnWidths.update(current => ({ ...current, [columnIndex]: width }));
-    if (columnIndex >= 1) this.manuallyResizedDetailColumns.add(columnIndex);
-    this.saveDetailColumnWidths();
   }
 
   private measureDetailColumnWidth(table: HTMLTableElement, column: number): number | null {
@@ -998,16 +992,6 @@ export class ImagesComponent {
     return Math.min(maximumWidth, Math.ceil(maximum));
   }
 
-  private saveDetailColumnWidths(): void {
-    try {
-      if (typeof localStorage !== 'undefined') {
-        localStorage.setItem('lumascope.thumbnail-list.detail-column-widths', JSON.stringify(this.detailColumnWidths()));
-      }
-    } catch (error) {
-      console.warn('Could not save thumbnail-list column widths', error);
-    }
-  }
-
   protected startColumnResize(event: PointerEvent, columnIndex: number): void {
     const handle = event.currentTarget as HTMLElement;
     const cell = handle.closest('th') as HTMLTableCellElement | null;
@@ -1029,10 +1013,8 @@ export class ImagesComponent {
       width => {
         const storedWidth = columnIndex === 0 ? width - initialThumbWidth : width;
         this.detailColumnWidths.update(current => ({ ...current, [columnIndex]: storedWidth }));
-        if (columnIndex >= 1) this.manuallyResizedDetailColumns.add(columnIndex);
-        this.saveDetailColumnWidths();
       },
-      () => this.saveDetailColumnWidths(),
+      () => {},
     );
   }
 
@@ -1766,30 +1748,6 @@ export class ImagesComponent {
         this.selectedBrowseRowPath.set(null);
       }
     });
-
-    try {
-      if (typeof localStorage !== 'undefined') {
-        const savedWidths = localStorage.getItem('lumascope.thumbnail-list.detail-column-widths');
-        if (savedWidths) {
-          const parsed: unknown = JSON.parse(savedWidths);
-          if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
-            const validWidths: Record<number, number> = {};
-            for (const [key, value] of Object.entries(parsed)) {
-              const index = Number(key);
-              if (Number.isInteger(index) && index >= -1 && index <= 12
-                && typeof value === 'number' && Number.isFinite(value)
-                && (index === 0 ? value >= -1000 && value <= 3000 : index === -1 ? value >= 44 && value <= 3000 : value >= 40 && value <= 3000)) {
-                validWidths[index] = index === -1 ? 44 : value;
-                if (index >= 1) this.manuallyResizedDetailColumns.add(index);
-              }
-            }
-            this.detailColumnWidths.set(validWidths);
-          }
-        }
-      }
-    } catch (error) {
-      console.warn('Could not restore thumbnail-list column widths', error);
-    }
 
     const refreshReverseGeocodingStatus = (): void => {
       void this.cacheManager.getBackgroundReverseGeocodingStatus(this.folderPath() ?? undefined).then(status => {
