@@ -73,6 +73,7 @@ struct MenuEntry {
     int position = -1;
     bool separator = false;
     bool customSeparator = false;
+    bool available = true;
 };
 struct ColoredMenuItem { std::wstring label; COLORREF color; bool submenu = false; };
 std::map<std::wstring, COLORREF> g_menuColors;
@@ -234,6 +235,25 @@ struct MenuItemSnapshot {
     MENUITEMINFOW info{};
     std::wstring text;
 };
+
+void MergeStoredMenuEntries(std::vector<MenuEntry>& entries, const std::vector<std::wstring>& orderedKeys) {
+    std::set<std::wstring> known;
+    for (const auto& entry : entries) known.insert(entry.key);
+    for (const auto& key : orderedKeys) {
+        if (known.find(key) != known.end() || key.rfind(L"__LUMASCOPE_SEPARATOR__", 0) == 0
+            || key.rfind(L"__LUMASCOPE_SHELL_SEPARATOR__", 0) == 0) continue;
+        const size_t separator = key.find_last_of(L'\\x1f');
+        if (separator == std::wstring::npos || separator + 1 >= key.size()) continue;
+        std::wstring label = key.substr(separator + 1);
+        const size_t suffix = label.find_last_of(L'#');
+        if (suffix != std::wstring::npos && suffix + 1 < label.size()
+            && std::all_of(label.begin() + static_cast<std::ptrdiff_t>(suffix + 1), label.end(),
+                [](wchar_t ch) { return ch >= L'0' && ch <= L'9'; })) label.resize(suffix);
+        if (label.empty()) continue;
+        entries.push_back({key, label, L"Windows / Unknown", 0, -1, false, false, false});
+        known.insert(key);
+    }
+}
 
 void ApplyMenuOrder(HMENU menu, std::vector<MenuEntry>& entries, const std::vector<std::wstring>& orderedKeys) {
     if (entries.size() < 2 || orderedKeys.empty()) return;
@@ -768,7 +788,18 @@ void DrawContextEditorListItem(const DRAWITEMSTRUCT* draw, ContextMenuEditorStat
     } else {
         const std::wstring label = EditorEntryLabel(entry);
         RECT textRect = draw->rcItem;
-        textRect.left += 8;
+        if (!entry.available) {
+            const int cy = (draw->rcItem.top + draw->rcItem.bottom) / 2;
+            RECT marker{ draw->rcItem.left + 7, cy - 5, draw->rcItem.left + 17, cy + 5 };
+            HBRUSH markerBrush = CreateSolidBrush(RGB(205, 48, 48));
+            HBRUSH oldBrush = static_cast<HBRUSH>(SelectObject(draw->hDC, markerBrush));
+            HPEN markerPen = CreatePen(PS_SOLID, 1, RGB(150, 25, 25));
+            HPEN oldPen = static_cast<HPEN>(SelectObject(draw->hDC, markerPen));
+            Ellipse(draw->hDC, marker.left, marker.top, marker.right, marker.bottom);
+            SelectObject(draw->hDC, oldPen); SelectObject(draw->hDC, oldBrush);
+            DeleteObject(markerPen); DeleteObject(markerBrush);
+        }
+        textRect.left += 26;
         textRect.right -= 6;
         DrawTextW(draw->hDC, label.c_str(), static_cast<int>(label.size()), &textRect,
             DT_SINGLELINE | DT_VCENTER | DT_LEFT | DT_END_ELLIPSIS | DT_NOPREFIX);
@@ -801,6 +832,48 @@ LRESULT CALLBACK ContextMenuEditorProc(HWND window, UINT message, WPARAM wParam,
             && (measure->CtlID == kAvailableList || measure->CtlID == kVisibleList)) {
             measure->itemHeight = 24;
             return TRUE;
+        }
+        break;
+    }
+    case WM_NOTIFY: {
+        auto* header = reinterpret_cast<NMHDR*>(lParam);
+        if (header && header->code == TTN_GETDISPINFOW) {
+            auto* info = reinterpret_cast<NMTTDISPINFOW*>(lParam);
+            HWND control = reinterpret_cast<HWND>(header->idFrom);
+            if (control == state->available || control == state->visible) {
+                POINT point{}; GetCursorPos(&point); ScreenToClient(control, &point);
+                const LRESULT hit = SendMessageW(control, LB_ITEMFROMPOINT, 0, MAKELPARAM(point.x, point.y));
+                const int item = LOWORD(hit);
+                const LRESULT count = SendMessageW(control, LB_GETCOUNT, 0, 0);
+                if (HIWORD(hit) == 0 && item >= 0 && item < count) {
+                    const LRESULT data = SendMessageW(control, LB_GETITEMDATA, static_cast<WPARAM>(item), 0);
+                    if (data >= 0 && static_cast<size_t>(data) < state->originalEntries.size()) {
+                        const auto& entry = state->originalEntries[static_cast<size_t>(data)];
+                        info->lpszText = const_cast<LPWSTR>(entry.available
+                            ? L"This entry is currently available for the selected file."
+                            : L"Not available for the selected file. This entry remains saved and may be available for other file types.");
+                        return 0;
+                    }
+                }
+                info->lpszText = const_cast<LPWSTR>(L"Context-menu entry");
+                return 0;
+            }
+            const int id = GetDlgCtrlID(control);
+            const wchar_t* description = nullptr;
+            switch (id) {
+                case kAddAllEntries: description = L"Add all available entries to the visible menu."; break;
+                case kRemoveAllEntries: description = L"Remove all entries from the visible menu."; break;
+                case kAddEntry: description = L"Add the selected available entry to the visible menu."; break;
+                case kRemoveEntry: description = L"Remove the selected entry from the visible menu."; break;
+                case kMoveUp: description = L"Move the selected visible entry one position up."; break;
+                case kMoveDown: description = L"Move the selected visible entry one position down."; break;
+                case kAddSeparator: description = L"Insert a separator at the selected position."; break;
+                case kChooseColor: description = L"Choose a background color for the selected visible entry."; break;
+                case kClearColor: description = L"Remove the custom background color."; break;
+                case kEditorOk: description = L"Apply and save the menu configuration."; break;
+                case kEditorCancel: description = L"Discard changes made in this editor."; break;
+            }
+            if (description) { info->lpszText = const_cast<LPWSTR>(description); return 0; }
         }
         break;
     }
@@ -864,10 +937,10 @@ LRESULT CALLBACK ContextMenuEditorProc(HWND window, UINT message, WPARAM wParam,
                 // Attach the tooltip directly to the button. TTF_SUBCLASS
                 // subclasses this button (not the editor parent), so its
                 // WM_MOUSEMOVE messages activate the tooltip naturally.
-                tool.uFlags = TTF_SUBCLASS;
-                tool.hwnd = button;
-                tool.uId = 0;
-                GetClientRect(button, &tool.rect);
+                tool.uFlags = TTF_IDISHWND | TTF_SUBCLASS;
+                tool.hwnd = window;
+                tool.uId = reinterpret_cast<UINT_PTR>(button);
+                SetRectEmpty(&tool.rect);
                 tool.lpszText = const_cast<LPWSTR>(description);
                 const LRESULT added = SendMessageW(state->tooltips, TTM_ADDTOOLW, 0,
                     reinterpret_cast<LPARAM>(&tool));
@@ -886,6 +959,18 @@ LRESULT CALLBACK ContextMenuEditorProc(HWND window, UINT message, WPARAM wParam,
             addTip(kClearColor, L"Remove the custom background color from the selected entry.");
             addTip(kEditorOk, L"Apply the changes and save the menu configuration.");
             addTip(kEditorCancel, L"Discard all changes made in this editor.");
+            auto addListTip = [&](HWND list) {
+                TOOLINFOW tool{};
+                tool.cbSize = sizeof(tool);
+                tool.uFlags = TTF_IDISHWND | TTF_SUBCLASS;
+                tool.hwnd = window;
+                tool.uId = reinterpret_cast<UINT_PTR>(list);
+                tool.lpszText = LPSTR_TEXTCALLBACKW;
+                if (!SendMessageW(state->tooltips, TTM_ADDTOOLW, 0, reinterpret_cast<LPARAM>(&tool)))
+                    fwprintf(stderr, L"[ContextMenuEditor] Tooltip registration failed for list=%p.\\n", list);
+            };
+            addListTip(state->available);
+            addListTip(state->visible);
         }
         RefreshEditorLists(window, *state);
         return 0;
@@ -1499,7 +1584,8 @@ LRESULT CALLBACK HostWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
                                     g_coloredMenuData.clear();
                                     fwprintf(stderr, L"[LumaScopeShellHost] TrackPopupMenuEx returned command=%u.\n", selected);
                                     if (selected == kEditContextMenuCommand) {
-                                        if (EditMenuFilter(menuEntries, selectedFilter, filterConfigured, folderMenu, x, y)) {
+                                        MergeStoredMenuEntries(menuEntries, orderedKeys);
+                                        if (EditMenuFilter(menuEntries, selectedFilter, filterConfigured, folderMenu, x, y))
                                             EmitMenuFilter(menuEntries, selectedFilter, folderMenu);
                                             Log(folderMenu
                                                 ? "[LumaScopeShellHost] Folder context-menu selection saved.\\n"
