@@ -1167,7 +1167,9 @@ bool EditMenuFilter(std::vector<MenuEntry>& entries, std::set<std::wstring>& sel
                 default: break;
             }
         }
-        if (!description.empty() && description != state.lastStatus) {
+        if (description.empty())
+            description = L"Move the pointer over a control or entry to see its explanation.";
+        if (description != state.lastStatus) {
             SetWindowTextW(state.status, description.c_str());
             state.lastStatus = std::move(description);
         }
