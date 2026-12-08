@@ -160,10 +160,8 @@
   }
 }
 
- :host(.view-details-mode) {
-  display: table-row;
-  grid-column: auto;
-  grid-template-columns: none;
+:host(.view-details-mode) {
+  /* Detail rows use the shared grid track layout; no legacy native table-row mode. */
   align-items: stretch;
   gap: 0;
   height: auto;
