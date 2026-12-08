@@ -2298,3 +2298,15 @@ html body app-map-window .map-window .mbtiles-map-table > thead > tr > th:not(.o
 
 .map-window .offline-address-results-table { width: max-content; min-width: 100%; max-width: none; table-layout: auto; }
 .map-window .offline-address-results-table th { position: relative; overflow: visible; }
+
+/* Map-window data tables use their intrinsic column width. Their scrollport may
+   fill the available space, but the table itself must never stretch to it. */
+html body app-map-window .map-window table.mbtiles-map-table:not(.offline-catalogue-table),
+html body app-map-window .map-window table.gpx-database-native-table,
+html body app-map-window .map-window table.routing-points-native-table,
+html body app-map-window .map-window table.custom-poi-native-table {
+  width: max-content !important;
+  min-width: 0 !important;
+  max-width: none !important;
+  table-layout: auto !important;
+}
