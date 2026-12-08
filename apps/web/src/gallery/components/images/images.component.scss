@@ -130,13 +130,7 @@
   color: var(--color-content-default-medium);
 
   .thumb-column-heading {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: flex-start;
-    gap: 3px;
     min-height: 30px;
-    text-align: center;
     white-space: nowrap;
 
     small {
@@ -170,36 +164,6 @@
 }
 
   .detail-header {
-    .column-count {
-      display: inline-block;
-      min-width: 1.5em;
-      width: max-content;
-      flex-shrink: 0;
-      white-space: nowrap;
-      text-align: center;
-      justify-self: center;
-      padding: 1px 5px;
-      border-radius: 3px;
-      color: var(--color-content-default-medium);
-      background: var(--color-surface-default-medium);
-      font-variant-numeric: tabular-nums;
-
-      &.incomplete {
-        color: #fff;
-        background: #c62828;
-      }
-
-      &.worker-running {
-        color: var(--color-content-default-highest);
-        background: var(--color-accent-default, var(--color-surface-default-high));
-      }
-
-      &.worker-error {
-        color: #fff;
-        background: #c62828;
-      }
-    }
-
     .worker-progress {
       display: inline-block;
       color: var(--color-content-default-medium);
@@ -210,18 +174,6 @@
       font-variant-numeric: tabular-nums;
     }
 
-    .column-summary {
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      gap: 1px;
-      text-align: center;
-      color: var(--color-content-default-medium);
-      font-size: 10px;
-      font-weight: 400;
-      line-height: 1.25;
-      font-variant-numeric: tabular-nums;
-    }
   }
 
 .images {
@@ -509,15 +461,6 @@
 .detail-native-table thead .detail-header-statistics th small {
   margin-top: 0;
 }
-.detail-native-table thead .detail-header-statistics .column-summary {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 1px;
-}
-.detail-native-table thead .detail-header-statistics .column-count {
-  margin: 0 auto 3px;
-}
 .detail-native-table thead .detail-header-statistics .worker-progress {
   margin-top: 3px;
 }
@@ -577,13 +520,6 @@
 
 
 .detail-native-table .column-count.incomplete { color: #fff; background: #c62828; }
-.detail-native-table .column-summary {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 1px;
-  text-align: center;
-}
 .detail-native-table .column-summary > span {
   display: block;
   white-space: nowrap;
