@@ -762,10 +762,11 @@
 .detail-native-table > tbody.images.details-list > tr > td.detail-size {
   --detail-progress-color: var(--detail-size-progress-color, #8e63ce);
 }
-/* File and folder rows share one selection frame. Hover is also visible
-   on unselected file rows; selected rows retain a stronger hover tint. */
-.detail-native-table > tbody.images.details-list > tr.detail-virtual-row:hover > td {
-  background-color: color-mix(in srgb, var(--detail-selected-row-color, #d18b24) 8%, var(--detail-odd-row-color, #ffffff)) !important;
+/* Every Browse file and folder row uses the same very subtle hover tint.
+   Do not restrict this to virtual-row markers: file-row hosts may not carry
+   that class even though they are real, interactive data rows. */
+.detail-native-table > tbody.images.details-list > tr:not(.detail-virtual-spacer):hover > td {
+  background-color: color-mix(in srgb, var(--detail-selected-row-color, #d18b24) 6%, var(--detail-odd-row-color, #ffffff)) !important;
   filter: none !important;
 }
 .detail-native-table > tbody.images.details-list > tr:is(.selected-image, .selected-folder-row) {
