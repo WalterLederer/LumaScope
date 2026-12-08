@@ -295,7 +295,7 @@ html body table:not([role="presentation"]):not(.detail-native-table) > tbody > t
               inset 0 -2px 0 color-mix(in srgb, var(--detail-selected-row-color, #d18b24) 88%, #171717);
 }
 html body table:not([role="presentation"]):not(.detail-native-table) > tbody > tr:is(.selected, [aria-selected="true"]):hover > td {
-  background-color: color-mix(in srgb, var(--lumascope-table-hover-color) var(--lumascope-table-hover-opacity), var(--detail-odd-row-color, #ffffff)) !important;
+  background-color: color-mix(in srgb, var(--detail-selected-row-color, #d18b24) 24%, var(--detail-odd-row-color, #ffffff)) !important;
   background-image: none !important;
   filter: none !important;
 }
@@ -655,4 +655,17 @@ table.table-columns-reorder-enabled .column-reorder-target-before::before {
 }
 table.table-columns-reorder-enabled .column-reorder-target-after::after {
   right: 0;
+}
+
+
+/* Table header counters use exactly the same badge typography as row numbers.
+   Do not let header-specific font inheritance change their appearance. */
+html body table:not([role="presentation"]) thead :is(.lumascope-table-row-number, .table-header-row-count, .gpx-loaded-track-count, .column-count) {
+  font-family: inherit !important;
+  font-size: 10px !important;
+  font-weight: 700 !important;
+  font-variant-numeric: tabular-nums !important;
+  line-height: 1 !important;
+  color: #111 !important;
+  text-shadow: none !important;
 }
