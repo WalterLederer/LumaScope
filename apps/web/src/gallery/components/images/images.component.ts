@@ -767,6 +767,7 @@ export class ImagesComponent {
   };
 
   readonly detailColumnWidths = signal<Record<number, number>>({});
+  private readonly manuallyResizedDetailColumns = new Set<number>();
   readonly detailActionsColumnPosition = computed<'left' | 'right'>(() =>
     this.appConfig()?.system.galleryDetailActionsColumnPosition === 'right' ? 'right' : 'left'
   );
@@ -933,7 +934,20 @@ export class ImagesComponent {
     }
 
     this.detailColumnWidths.set(widths);
+    for (let column = 1; column <= 12; column++) this.manuallyResizedDetailColumns.add(column);
     this.saveDetailColumnWidths();
+  }
+
+  private autofitUnconfiguredDetailColumns(): void {
+    const table = (this.elementRef.nativeElement as HTMLElement).querySelector<HTMLTableElement>('table.detail-native-table');
+    if (!table) return;
+    const measured: Record<number, number> = {};
+    for (let column = 1; column <= 12; column++) {
+      if (this.manuallyResizedDetailColumns.has(column)) continue;
+      const width = this.measureDetailColumnWidth(table, column);
+      if (width !== null) measured[column] = width;
+    }
+    if (Object.keys(measured).length) this.detailColumnWidths.update(current => ({ ...current, ...measured }));
   }
 
   protected autofitDetailColumn(event: MouseEvent, columnIndex: number): void {
@@ -949,6 +963,7 @@ export class ImagesComponent {
     if (width === null) return;
 
     this.detailColumnWidths.update(current => ({ ...current, [columnIndex]: width }));
+    if (columnIndex >= 1) this.manuallyResizedDetailColumns.add(columnIndex);
     this.saveDetailColumnWidths();
   }
 
@@ -956,13 +971,13 @@ export class ImagesComponent {
     const context = table.ownerDocument.createElement('canvas').getContext('2d');
     if (!context) return null;
 
-    const headers = Array.from(table.querySelectorAll<HTMLTableCellElement>('thead tr.detail-header-labels > th'));
-    const rows = Array.from(table.querySelectorAll<HTMLElement>('tbody.images > tr'));
+    const headers = Array.from(table.querySelectorAll<HTMLTableCellElement>('thead > tr > th'));
+    const rows = Array.from(table.querySelectorAll<HTMLElement>('tbody.images > tr:not(.detail-virtual-spacer)')).slice(0, 300);
     let maximum = 40;
     // The single actions cell remains first in the DOM in both layouts.
     // The thumbnail cell exists only in the regular Details layout.
     const domColumn = column + (this.viewMode() === 'details-no-thumbnails' ? 0 : 1);
-    const cells = [headers[domColumn], ...rows.map(row => row.children.item(domColumn) as HTMLElement | null)];
+    const cells = [...headers.map(row => row), ...rows.map(row => row.children.item(domColumn) as HTMLElement | null)];
     for (const cell of cells) {
       if (!cell) continue;
       const style = table.ownerDocument.defaultView?.getComputedStyle(cell);
@@ -1011,6 +1026,7 @@ export class ImagesComponent {
       width => {
         const storedWidth = columnIndex === 0 ? width - initialThumbWidth : width;
         this.detailColumnWidths.update(current => ({ ...current, [columnIndex]: storedWidth }));
+        if (columnIndex >= 1) this.manuallyResizedDetailColumns.add(columnIndex);
         this.saveDetailColumnWidths();
       },
       () => this.saveDetailColumnWidths(),
@@ -1761,6 +1777,7 @@ export class ImagesComponent {
                 && typeof value === 'number' && Number.isFinite(value)
                 && (index === 0 ? value >= -1000 && value <= 3000 : index === -1 ? value >= 44 && value <= 3000 : value >= 40 && value <= 3000)) {
                 validWidths[index] = index === -1 ? 44 : value;
+                if (index >= 1) this.manuallyResizedDetailColumns.add(index);
               }
             }
             this.detailColumnWidths.set(validWidths);
@@ -2013,6 +2030,22 @@ export class ImagesComponent {
       // If no row is selected yet, select the first available item. A saved
       // path outside this page remains authoritative while its page is loading.
       if (!selectedPath) this.selectedImagePathChanged.emit(images[0].path);
+    });
+
+    effect(onCleanup => {
+      const isDetails = this.viewMode() === 'details' || this.viewMode() === 'details-no-thumbnails';
+      if (!isDetails) return;
+      // Track only the virtualized rows currently rendered by Browse. The
+      // measurement itself is capped at 300 data rows as a hard safety limit.
+      this.visibleDetailImages();
+      this.browseFolders();
+      this.detailSummary();
+      this.cacheStats();
+      const host = this.elementRef.nativeElement as HTMLElement;
+      const win = host.ownerDocument.defaultView;
+      if (!win) return;
+      const frame = win.requestAnimationFrame(() => this.autofitUnconfiguredDetailColumns());
+      onCleanup(() => win.cancelAnimationFrame(frame));
     });
 
     this.destroyRef.onDestroy(() => {
