@@ -747,7 +747,7 @@ void DrawContextEditorArrowButton(const DRAWITEMSTRUCT* draw) {
     const int direction = (draw->CtlID == kAddEntry || draw->CtlID == kAddAllEntries) ? 1
         : (draw->CtlID == kRemoveEntry || draw->CtlID == kRemoveAllEntries) ? -1 : 0;
     const bool doubleArrow = draw->CtlID == kAddAllEntries || draw->CtlID == kRemoveAllEntries;
-    HPEN pen = CreatePen(PS_SOLID, 2, disabled ? GetSysColor(COLOR_GRAYTEXT) : GetSysColor(COLOR_BTNTEXT));
+    HPEN pen = CreatePen(PS_SOLID, 3, disabled ? GetSysColor(COLOR_GRAYTEXT) : GetSysColor(COLOR_BTNTEXT));
     HGDIOBJ oldPen = SelectObject(draw->hDC, pen);
     auto horizontalArrow = [&](int x, int dir) {
         const int tip = x + dir * 13;
@@ -911,12 +911,13 @@ LRESULT CALLBACK ContextMenuEditorProc(HWND window, UINT message, WPARAM wParam,
         SetWindowPos(GetDlgItem(window, kVisibleTitle), nullptr, rightX, 14, rightWidth, 22, SWP_NOZORDER | SWP_NOACTIVATE);
         SetWindowPos(state->availableSearch, nullptr, leftX, 40, availableWidth, 26, SWP_NOZORDER | SWP_NOACTIVATE);
         SetWindowPos(state->available, nullptr, leftX, listTop, availableWidth, std::max(100, height - listTop - bottomArea), SWP_NOZORDER | SWP_NOACTIVATE);
-        SetWindowPos(GetDlgItem(window, kAddAllEntries), nullptr, middleX + 8, 112, middleWidth - 16, 28, SWP_NOZORDER | SWP_NOACTIVATE);
-        SetWindowPos(GetDlgItem(window, kRemoveAllEntries), nullptr, middleX + 8, 152, middleWidth - 16, 28, SWP_NOZORDER | SWP_NOACTIVATE);
-        SetWindowPos(GetDlgItem(window, kAddEntry), nullptr, middleX + 8, 220, middleWidth - 16, 28, SWP_NOZORDER | SWP_NOACTIVATE);
-        SetWindowPos(GetDlgItem(window, kRemoveEntry), nullptr, middleX + 8, 260, middleWidth - 16, 28, SWP_NOZORDER | SWP_NOACTIVATE);
-        SetWindowPos(GetDlgItem(window, kMoveUp), nullptr, middleX + 8, 330, middleWidth - 16, 28, SWP_NOZORDER | SWP_NOACTIVATE);
-        SetWindowPos(GetDlgItem(window, kMoveDown), nullptr, middleX + 8, 370, middleWidth - 16, 28, SWP_NOZORDER | SWP_NOACTIVATE);
+        constexpr int arrowButtonHeight = 34;
+        SetWindowPos(GetDlgItem(window, kAddAllEntries), nullptr, middleX + 8, 112, middleWidth - 16, arrowButtonHeight, SWP_NOZORDER | SWP_NOACTIVATE);
+        SetWindowPos(GetDlgItem(window, kRemoveAllEntries), nullptr, middleX + 8, 152, middleWidth - 16, arrowButtonHeight, SWP_NOZORDER | SWP_NOACTIVATE);
+        SetWindowPos(GetDlgItem(window, kAddEntry), nullptr, middleX + 8, 220, middleWidth - 16, arrowButtonHeight, SWP_NOZORDER | SWP_NOACTIVATE);
+        SetWindowPos(GetDlgItem(window, kRemoveEntry), nullptr, middleX + 8, 260, middleWidth - 16, arrowButtonHeight, SWP_NOZORDER | SWP_NOACTIVATE);
+        SetWindowPos(GetDlgItem(window, kMoveUp), nullptr, middleX + 8, 330, middleWidth - 16, arrowButtonHeight, SWP_NOZORDER | SWP_NOACTIVATE);
+        SetWindowPos(GetDlgItem(window, kMoveDown), nullptr, middleX + 8, 370, middleWidth - 16, arrowButtonHeight, SWP_NOZORDER | SWP_NOACTIVATE);
         SetWindowPos(state->visibleSearch, nullptr, rightX, 40, rightWidth, 26, SWP_NOZORDER | SWP_NOACTIVATE);
         SetWindowPos(state->visible, nullptr, rightX, listTop, rightWidth, std::max(100, height - listTop - bottomArea), SWP_NOZORDER | SWP_NOACTIVATE);
         const int actionGap = 8;
