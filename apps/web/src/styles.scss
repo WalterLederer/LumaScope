@@ -501,9 +501,19 @@ html body :is(
 html body :is(
   table:not([role="presentation"]) > thead > tr > th,
   .detail-native-table > thead > tr > th
-) :is(span, strong, small, button, ui-icon, .sort-indicator, .table-sort-indicator):not(.column-count) {
+) :is(span, strong, small, button, ui-icon, .sort-indicator, .table-sort-indicator):not(.column-count, .detail-row-number-heading > span) {
   font-weight: 600 !important;
   text-align: center !important;
+}
+/* The row-number marker and all count badges use the same exact typography
+   as the numbered badges in Browse data rows. */
+html body app-images .detail-native-table > thead > tr > th.detail-row-number-heading > span {
+  font-family: inherit !important;
+  font-size: 11px !important;
+  font-weight: 700 !important;
+  line-height: 1 !important;
+  color: #111 !important;
+  font-variant-numeric: tabular-nums !important;
 }
 html body app-images .detail-native-table > thead > tr > th {
   display: flex !important;
