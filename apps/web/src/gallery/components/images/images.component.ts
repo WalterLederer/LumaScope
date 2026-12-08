@@ -976,7 +976,7 @@ export class ImagesComponent {
     let maximum = 40;
     // The single actions cell remains first in the DOM in both layouts.
     // The thumbnail cell exists only in the regular Details layout.
-    const domColumn = column + (this.viewMode() === 'details-no-thumbnails' ? 0 : 1);
+    const domColumn = column + (this.viewMode() === 'details-no-thumbnails' ? 0 : 1) - (this.detailActionsColumnPosition() === 'right' ? 1 : 0);
     const cells = [...headers.map(row => row), ...rows.map(row => row.children.item(domColumn) as HTMLElement | null)];
     for (const cell of cells) {
       if (!cell) continue;
