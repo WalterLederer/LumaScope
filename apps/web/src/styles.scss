@@ -596,6 +596,30 @@ html body :is(
   touch-action: none !important;
   pointer-events: auto !important;
 }
+/* The final column has no following boundary to straddle. Keep its hit area
+   inside the table edge so it cannot create a phantom horizontal scroll range. */
+html body :is(
+  .detail-native-table,
+  .gpx-database-native-table,
+  .offline-column-resizable,
+  .routing-points-native-table,
+  .custom-poi-native-table
+) thead > tr > :last-child > :is(.column-resizer, .gpx-column-resizer, .offline-column-resizer, .grid-column-resizer) {
+  right: 0 !important;
+  width: 6px !important;
+  min-width: 6px !important;
+  max-width: 6px !important;
+}
+html body :is(
+  .detail-native-table,
+  .gpx-database-native-table,
+  .offline-column-resizable,
+  .routing-points-native-table,
+  .custom-poi-native-table
+) thead > tr > :last-child > :is(.column-resizer, .gpx-column-resizer, .offline-column-resizer, .grid-column-resizer)::after {
+  left: 0 !important;
+}
+
 html body :is(
   .detail-native-table .column-resizer,
   .gpx-database-native-table .gpx-column-resizer,
