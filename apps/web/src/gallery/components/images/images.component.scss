@@ -661,17 +661,24 @@
   white-space: normal;
 }
 .detail-native-table .column-count {
-  display: inline-block;
-  min-width: 1.5em;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 22px;
   width: max-content;
-  padding: 1px 5px;
-  border-radius: 3px;
-  background: var(--color-surface-default-medium);
+  height: 20px;
+  min-height: 20px;
+  margin: 0 auto 3px !important;
+  padding: 0 4px;
+  border: 1px solid var(--color-content-default-low, #aaa);
+  border-radius: 4px;
+  background: var(--color-surface-default-medium, #e6e6e6);
+  color: #111;
   box-shadow: 0 1px 3px rgb(0 0 0 / 35%);
   font-family: inherit !important;
-  font-size: 10px !important;
-  font-weight: 400 !important;
-  line-height: 1.2 !important;
+  font-size: 11px !important;
+  font-weight: 700 !important;
+  line-height: 1 !important;
   letter-spacing: normal !important;
   text-transform: none !important;
   text-align: center;
