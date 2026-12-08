@@ -53,7 +53,6 @@ const supportedThumbnailExtensions = new Set([
     '[class.view-details-no-thumbnails]': "viewMode() === 'details-no-thumbnails'",
     '[class.sdr-detail-preview]': "viewMode() === 'details' && comparisonMode() === 'sdr'",
     '[attr.title]': "(viewMode() === 'thumbnails' || viewMode() === 'tiles') ? tooltipText() : null",
-    '[class.actions-column-right]': "actionsColumnPosition() === 'right'",
     '(mouseenter)': 'hovered.emit(image())',
     '(mouseleave)': 'hovered.emit(null)',
     '(click)': 'clicked.emit(image())',
@@ -107,7 +106,6 @@ export class ThumbnailComponent implements OnDestroy {
   };
 
   readonly viewMode = input<GalleryViewMode>('thumbnails');
-  readonly actionsColumnPosition = input<'left' | 'right'>('left');
 
   readonly cacheStatus = input<CacheImageStatus | null>(null);
 
