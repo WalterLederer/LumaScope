@@ -246,9 +246,13 @@ html body app-images .detail-native-table > tbody.images.details-list > tr.detai
   background-image: none !important;
 }
 
-/* Consistent interaction styling for selectable rows in data tables outside
-   the Browse gallery. The Browse table has its own shared file/folder rule. */
+/* Shared row interaction treatment for all native data tables. Browse keeps
+   its virtual-row selector, but uses the same 8% hover and 24% selection tint. */
+html body table:not([role="presentation"]):not(.detail-native-table) > tbody > tr:hover:not(.selected) > td {
+  background-color: color-mix(in srgb, var(--detail-selected-row-color, #d18b24) 8%, var(--color-surface-default-low, #fff)) !important;
+}
 html body table:not([role="presentation"]):not(.detail-native-table) > tbody > tr.selected > td {
+  background-color: color-mix(in srgb, var(--detail-selected-row-color, #d18b24) 24%, var(--color-surface-default-low, #fff)) !important;
   box-shadow: inset 0 2px 0 color-mix(in srgb, var(--detail-selected-row-color, #d18b24) 88%, #171717),
               inset 0 -2px 0 color-mix(in srgb, var(--detail-selected-row-color, #d18b24) 88%, #171717);
 }
@@ -263,7 +267,7 @@ html body table:not([role="presentation"]):not(.detail-native-table) > tbody > t
               inset 0 -2px 0 color-mix(in srgb, var(--detail-selected-row-color, #d18b24) 88%, #171717);
 }
 html body table:not([role="presentation"]):not(.detail-native-table) > tbody > tr.selected:hover > td {
-  background-color: color-mix(in srgb, var(--detail-selected-row-color, #d18b24) 38%, var(--color-surface-default-low, #fff)) !important;
+  background-color: color-mix(in srgb, var(--detail-selected-row-color, #d18b24) 8%, var(--color-surface-default-low, #fff)) !important;
 }
 
 /* One shared badge for every table row number and table header count. */
