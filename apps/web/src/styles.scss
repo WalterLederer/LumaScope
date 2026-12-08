@@ -580,3 +580,18 @@ html body :is(
 ):active::after {
   background: var(--color-accent-default, var(--color-content-primary-high));
 }
+
+
+/* Shared drag-and-drop column reordering for data tables. */
+table.table-columns-reorder-enabled thead > tr:first-child > :is(th, td) {
+  cursor: grab;
+}
+table.table-columns-reorder-enabled .column-reorder-source {
+  opacity: 0.55;
+}
+table.table-columns-reorder-enabled .column-reorder-target-before {
+  box-shadow: inset 3px 0 0 var(--color-accent, #4b9bd8) !important;
+}
+table.table-columns-reorder-enabled .column-reorder-target-after {
+  box-shadow: inset -3px 0 0 var(--color-accent, #4b9bd8) !important;
+}
