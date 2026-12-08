@@ -148,31 +148,7 @@
     }
   }
 
-  .column-resizer {
-    grid-row: 1;
-    position: relative;
-    z-index: 4;
-    pointer-events: auto;
-    align-self: stretch;
-    justify-self: end;
-    width: 12px;
-    margin-right: -6px;
-    cursor: col-resize;
-    touch-action: none;
 
-    &::after {
-      content: "";
-      display: block;
-      width: 1px;
-      height: 100%;
-      margin: 0 auto;
-      background: transparent;
-      transition: background 100ms ease;
-    }
-
-    &:hover::after,
-    &:active::after { background: var(--color-accent-default, var(--color-content-primary-high)); }
-  }
 
   button {
     min-width: 0;
