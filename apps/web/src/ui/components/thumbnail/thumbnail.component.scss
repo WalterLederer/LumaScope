@@ -352,11 +352,8 @@
 }
 :host(.view-details-mode) > .detail-actions { position: relative; width: var(--detail-actions-width,66px); min-width: 66px; padding: 2px; overflow: visible; text-align: center; }
 
-/* Grid rows keep their DOM cells in a shared order. Pin the action cell to
-   the final grid track when the user moves it to the right. */
-:host(.view-details-mode.actions-column-right) > .detail-actions {
-  grid-column: -1;
-}
+/* The action cell is last in the DOM when moved right; shared grid
+   auto-placement maps it directly to the final action track. */
 /* The hamburger cell is the first column, so it does not need sticky positioning. */
 :host(.view-details-mode) > .detail-actions {
   position: relative;
