@@ -987,12 +987,15 @@ export class ImagesComponent {
     const headerRows = Array.from(table.querySelectorAll<HTMLTableRowElement>('thead > tr'));
     const rows = Array.from(table.querySelectorAll<HTMLTableRowElement>('tbody.images > tr:not(.detail-virtual-spacer)')).slice(0, 300);
     let maximum = 40;
-    // Both header rows participate. The action column moves with the user's
-    // preference; the thumbnail cell exists only in regular Details mode.
-    const domColumn = column + (this.viewMode() === 'details-no-thumbnails' ? 0 : 1);
+    // Resolve the logical column by its stable key. The user may move any
+    // column, so DOM child indexes are no longer column identities.
+    const columnKey = column === 0 ? 'thumbnail' : this.detailColumnKeys[column + 1];
+    if (!columnKey) return null;
+    const findCell = (row: HTMLTableRowElement): HTMLElement | null =>
+      Array.from(row.cells).find(cell => cell.dataset['tableColumnKey'] === columnKey) ?? null;
     const cells = [
-      ...headerRows.map(row => row.children.item(domColumn) as HTMLElement | null),
-      ...rows.map(row => row.children.item(domColumn) as HTMLElement | null)
+      ...headerRows.map(findCell),
+      ...rows.map(findCell)
     ];
     for (const cell of cells) {
       if (!cell) continue;
