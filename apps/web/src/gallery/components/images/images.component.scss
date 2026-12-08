@@ -132,8 +132,6 @@
   gap: 0;
   padding: 0;
   color: var(--color-content-default-medium);
-  font-size: var(--lumascope-table-header-font-size, var(--gallery-detail-font-size, 12px));
-  font-weight: 600;
 
   > :not(.column-resizer):not(:last-child) {
     display: flex;
