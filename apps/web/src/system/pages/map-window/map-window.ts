@@ -1758,7 +1758,7 @@ export class MapWindow implements OnInit, OnDestroy {
     const cached = this.tableColumnOrderCache.get(tableId);
     if (cached?.saved === saved && cached.keySignature === keySignature) return cached.order;
     const valid = saved.filter(key => keys.includes(key));
-    const order = [...valid, ...keys.filter(key => !valid.includes(key))];
+    const order = [...(keys.includes('number') && !valid.includes('number') ? ['number'] : []), ...valid, ...keys.filter(key => !valid.includes(key))];
     this.tableColumnOrderCache.set(tableId, { saved, keySignature, order });
     return order;
   }
@@ -1770,8 +1770,8 @@ export class MapWindow implements OnInit, OnDestroy {
       });
     });
   }
-  readonly gpxTrackColumnKeys = ['actions-left', 'active', 'name', 'points', 'rendered', 'modified', 'time', 'size', 'path', 'preview', 'actions-right'];
-  readonly gpxTrackColumnTracks = ['74px', 'auto', 'auto', 'auto', 'auto', 'auto', 'auto', 'auto', 'auto', 'auto', '74px'];
+  readonly gpxTrackColumnKeys = ['number', 'actions-left', 'active', 'name', 'points', 'rendered', 'modified', 'time', 'size', 'path', 'preview', 'actions-right'];
+  readonly gpxTrackColumnTracks = ['34px', '74px', 'auto', 'auto', 'auto', 'auto', 'auto', 'auto', 'auto', 'auto', 'auto', '74px'];
   readonly gpxTrackColumnOrder = signal<string[]>(this.gpxTrackColumnKeys);
   protected saveGpxTrackColumnOrder(order: string[]): void {
     this.gpxTrackColumnOrder.set(order);
