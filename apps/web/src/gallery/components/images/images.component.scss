@@ -778,31 +778,22 @@
 .detail-native-table > tbody.images.details-list > tr > td.detail-size {
   --detail-progress-color: var(--detail-size-progress-color, #8e63ce);
 }
-.detail-native-table > tbody.images.details-list > tr.selected-image,
-
-/* File and folder rows share exactly the same selected-row frame and hover
-   treatment. Only the selection-state class differs between the row types. */
+/* File and folder rows share one selection frame. Hover is also visible
+   on unselected file rows; selected rows retain a stronger hover tint. */
+.detail-native-table > tbody.images.details-list > tr.detail-virtual-row:hover > td {
+  background-color: color-mix(in srgb, var(--detail-selected-row-color, #d18b24) 18%, var(--detail-odd-row-color, #ffffff)) !important;
+  filter: none !important;
+}
+.detail-native-table > tbody.images.details-list > tr:is(.selected-image, .selected-folder-row) {
+  outline: 2px solid color-mix(in srgb, var(--detail-selected-row-color, #d18b24) 88%, #171717);
+  outline-offset: -2px;
+}
 .detail-native-table > tbody.images.details-list > tr:is(.selected-image, .selected-folder-row) > td {
   background-color: color-mix(in srgb, var(--detail-selected-row-color, #d18b24) 24%, var(--detail-odd-row-color, #ffffff)) !important;
-  box-shadow: inset 0 1px 0 #171717, inset 0 3px 0 #ffdf00,
-              inset 0 -1px 0 #171717, inset 0 -3px 0 #ffdf00 !important;
-}
-.detail-native-table > tbody.images.details-list > tr:is(.selected-image, .selected-folder-row) > td:first-child {
-  box-shadow: inset 1px 0 0 #171717, inset 3px 0 0 #ffdf00,
-              inset 0 1px 0 #171717, inset 0 3px 0 #ffdf00,
-              inset 0 -1px 0 #171717, inset 0 -3px 0 #ffdf00 !important;
-}
-.detail-native-table > tbody.images.details-list > tr:is(.selected-image, .selected-folder-row) > td:last-child {
-  box-shadow: inset -1px 0 0 #171717, inset -3px 0 0 #ffdf00,
-              inset 0 1px 0 #171717, inset 0 3px 0 #ffdf00,
-              inset 0 -1px 0 #171717, inset 0 -3px 0 #ffdf00 !important;
 }
 .detail-native-table > tbody.images.details-list > tr:is(.selected-image, .selected-folder-row):hover > td {
   background-color: color-mix(in srgb, var(--detail-selected-row-color, #d18b24) 38%, var(--detail-odd-row-color, #ffffff)) !important;
-  filter: none !important;
 }
-
-
 
 /* Browse folder rows use the same date alignment and folder glyph size as
    the Favorites folder list. */
@@ -825,16 +816,6 @@
 ) :not(button, input, select, ui-icon, .lumascope-table-row-number) {
   font-size: inherit !important;
 }
-
-
-/* Selected Browse rows use a stronger hover tint, independent of row type. */
-.detail-native-table > tbody.images.details-list > tr:is(.selected-image, .selected-folder-row):hover > td {
-  background-color: color-mix(in srgb, var(--detail-selected-row-color, #d18b24) 38%, var(--detail-odd-row-color, #ffffff)) !important;
-  filter: none !important;
-}
-
-/* Folder rows participate in the same explicit selection model and visual
-   treatment as file rows, while retaining their separate folder identity. */
 
 
 /* Details without previews retains the Thumb column for folder/file alignment.
