@@ -766,7 +766,7 @@
    Do not restrict this to virtual-row markers: file-row hosts may not carry
    that class even though they are real, interactive data rows. */
 .detail-native-table > tbody.images.details-list > tr:not(.detail-virtual-spacer):hover > td {
-  background-color: color-mix(in srgb, var(--detail-selected-row-color, #d18b24) 3%, var(--detail-odd-row-color, #ffffff)) !important;
+  background-color: color-mix(in srgb, var(--lumascope-table-hover-color) var(--lumascope-table-hover-opacity), var(--detail-odd-row-color, #ffffff)) !important;
   filter: none !important;
 }
 .detail-native-table > tbody.images.details-list > tr:is(.selected-image, .selected-folder-row) {
@@ -777,7 +777,7 @@
   background-color: color-mix(in srgb, var(--detail-selected-row-color, #d18b24) 24%, var(--detail-odd-row-color, #ffffff)) !important;
 }
 .detail-native-table > tbody.images.details-list > tr:is(.selected-image, .selected-folder-row):hover > td {
-  background-color: color-mix(in srgb, var(--detail-selected-row-color, #d18b24) 8%, var(--detail-odd-row-color, #ffffff)) !important;
+  background-color: color-mix(in srgb, var(--lumascope-table-hover-color) var(--lumascope-table-hover-opacity), var(--detail-odd-row-color, #ffffff)) !important;
 }
 
 /* Browse folder rows use the same date alignment and folder glyph size as
