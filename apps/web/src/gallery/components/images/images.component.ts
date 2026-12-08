@@ -34,6 +34,7 @@ import {
   ThumbnailSize
 } from 'internal-api';
 import { ThumbnailComponent } from '../../../ui/components/thumbnail/thumbnail.component';
+import { TableColumnReorderDirective } from '../../../ui/directives/table-column-reorder.directive';
 import { TimelineIndicatorsComponent } from '../timeline-indicators/timeline-indicators.component';
 import { imageUrl, thumbUrl } from '../../../viewer/utils/image-url';
 import { formatDecimalNumber, formatNumber } from '../../../ui/utils/format-number';
@@ -82,6 +83,7 @@ const defaultDetailTablePreferences: DetailTablePreferences = {
   selector: 'app-images',
   imports: [
     ThumbnailComponent,
+    TableColumnReorderDirective,
     IconComponent,
     TitleComponent,
     CdkMenu,
@@ -771,6 +773,37 @@ export class ImagesComponent {
     'number', 'actions', 'thumbnail', 'name', 'date', 'gpsDate', 'dimensions', 'size',
     'suffix', 'gps', 'location', 'path', 'dynamicRange', 'thumbnailStatus', 'fullSize'
   ];
+  readonly detailColumnTracks = [
+    'var(--detail-number-width, 42px)',
+    'var(--detail-actions-width, 66px)',
+    'max(28px, calc(var(--detail-thumb-width, 36px) + 4px + var(--detail-col-0-delta, 0px)))',
+    'var(--detail-col-1-width, 210px)',
+    'var(--detail-col-2-width, 150px)',
+    'var(--detail-col-3-width, 150px)',
+    'var(--detail-col-4-width, 130px)',
+    'var(--detail-col-5-width, 100px)',
+    'var(--detail-col-6-width, 75px)',
+    'var(--detail-col-7-width, 150px)',
+    'var(--detail-col-8-width, 240px)',
+    'var(--detail-col-9-width, 220px)',
+    'var(--detail-col-10-width, 65px)',
+    'var(--detail-col-11-width, 65px)',
+    'var(--detail-col-12-width, 150px)'
+  ];
+  readonly detailColumnOrder = computed<string[]>(() => {
+    const keys = this.detailColumnKeys;
+    const saved = this.appConfig()?.system.tableColumnOrders?.['browse-details'] ?? [];
+    const valid = saved.filter(key => keys.includes(key));
+    return [...valid, ...keys.filter(key => !valid.includes(key))];
+  });
+
+  protected saveDetailColumnOrder(order: string[]): void {
+    const tableColumnOrders = {
+      ...(this.appConfig()?.system.tableColumnOrders ?? {}),
+      'browse-details': order
+    };
+    this.configuration.updateSystemConfig({ tableColumnOrders });
+  }
   readonly detailActionsColumnPosition = computed<'left' | 'right'>(() => 'left');
 
   protected readonly relativeDetailPath = (image: FileInfo): string => {
@@ -963,12 +996,8 @@ export class ImagesComponent {
     const context = table.ownerDocument.createElement('canvas').getContext('2d');
     if (!context) return null;
 
-    // Browse's original column order is fixed again. The reorder directive used
-    // to stamp data-table-column-key attributes at runtime; after removing that
-    // directive, autofit must use the actual cell position instead.
-    const cellIndex = column + 2;
-    if (cellIndex < 0 || cellIndex >= this.detailColumnKeys.length) return null;
-
+    const columnKey = this.detailColumnKeys[column + 2];
+    if (!columnKey) return null;
     const headerRows = Array.from(table.querySelectorAll<HTMLTableRowElement>('thead > tr'));
     const bodyRows = Array.from(
       table.querySelectorAll<HTMLElement>('tbody.images > :not(.detail-virtual-spacer)')
@@ -977,14 +1006,13 @@ export class ImagesComponent {
     let maximum = column === -2 ? 40 : column === -1 ? 44 : 40;
     const rows: HTMLElement[] = [...headerRows, ...bodyRows];
     for (const row of rows) {
-      const cell = row.children.item(cellIndex) as HTMLElement | null;
+      const cell = Array.from(row.children).find(child =>
+        (child as HTMLElement).dataset?.['tableColumnKey'] === columnKey
+      ) as HTMLElement | undefined;
       if (!cell) continue;
 
       const style = table.ownerDocument.defaultView?.getComputedStyle(cell);
       context.font = style?.font ?? '12px sans-serif';
-
-      // Measure visible cell content only. Tooltip titles can contain entire
-      // inventories and must not dictate the actual column width.
       const text = (cell.textContent ?? '').replace(/\\s+/g, ' ').trim();
       if (text) {
         const cellChrome = style
@@ -997,8 +1025,6 @@ export class ImagesComponent {
       }
     }
 
-    // Keep the row number, actions and suffix columns compact. Location and
-    // path remain content-sized without the former arbitrary narrow cap.
     const maximumWidth = column === -2 ? 80
       : column === -1 ? 120
       : column === 6 ? 100
