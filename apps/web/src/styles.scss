@@ -181,6 +181,7 @@ html body :is(button, span, ui-action-button).file-row-menu-trigger[aria-expande
 html body table:not([role="presentation"]) {
   border-collapse: collapse;
   border-spacing: 0;
+  box-shadow: var(--lumascope-surface-shadow) !important;
 }
 html body table:not([role="presentation"]) > :is(thead, tbody, tfoot) > tr > :is(th, td) {
   border-right: var(--lumascope-table-line-width) solid var(--lumascope-table-line-color);
