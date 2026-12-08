@@ -635,9 +635,11 @@
 /* Apply Browse file-row hover after zebra, progress and selection base styles.
    Keep progress gradients intact and leave selected rows governed by selection. */
 :host(.view-details-mode):not(.selected-image):hover > td {
-  background-color: color-mix(
+  /* Tint the rendered cell instead of replacing its background. This preserves
+     zebra colors, per-cell progress gradients and any existing status colors. */
+  box-shadow: inset 0 0 0 999px color-mix(
     in srgb,
     var(--lumascope-table-hover-color, #d18b24) var(--lumascope-table-hover-opacity, 4%),
-    var(--detail-row-base-color, var(--detail-odd-row-color, #ffffff))
-  ) !important;
+    transparent
+  );
 }
