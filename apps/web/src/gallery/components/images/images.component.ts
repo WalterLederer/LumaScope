@@ -986,9 +986,10 @@ export class ImagesComponent {
       if (text) maximum = Math.max(maximum, context.measureText(text).width + 24);
     }
 
-    // Compact metadata columns should remain compact even when a status
-    // label or an unusually long suffix is present.
-    const maximumWidth = column === 6 ? 100 : column === 8 ? 110 : 1600;
+    // Keep only the suffix column compact. Location names can be long and
+    // autofit must measure their complete visible text rather than imposing
+    // the former 110px cap.
+    const maximumWidth = column === 6 ? 100 : 1600;
     return Math.min(maximumWidth, Math.ceil(maximum));
   }
 
