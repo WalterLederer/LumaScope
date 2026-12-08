@@ -1842,6 +1842,7 @@
                     }
                     @for (entry of filteredResourcePackageEntries().filter(entry => entry.type === 'poi-source'); track entry.sourceId) {
                       <tr class="resource-package-entry-row resource-poi-row" [class.selected]="selectedOfflineRowKey() === 'poi-source:' + entry.sourceId" (click)="selectOfflineRow('poi-source:' + entry.sourceId)">
+                        <td class="offline-row-number"></td>
                         <td class="offline-row-actions" [class.action-column-collapsed]="offlineActionsColumnPosition() !== 'left'"></td>
                         <td class="mbtiles-inuse-column"><span class="mbtiles-inuse-symbol">—</span></td>
                         <td class="mbtiles-enabled-column"><input type="checkbox" [checked]="resourcePackageEntryActive(entry)" [attr.aria-label]="'Active POI source ' + entry.fileName" (change)="setPoiSourceEnabled(entry.sourceId || '', $any($event.target).checked)"></td>
