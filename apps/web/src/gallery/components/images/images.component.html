@@ -139,34 +139,34 @@
           </th>
         </tr>
         <tr class="detail-header detail-header-statistics" [class.cache-build-active]="cacheRunActive() || !cacheStatsLoaded()">
-          <th class="detail-row-number-statistics" scope="col"><span class="column-count">{{ totalFileCountKnown() ? formatNumber(totalFileCount()) : '?' }}</span></th>
-          <th class="detail-actions-statistics" scope="col" aria-label="Folder actions statistics"></th>
-          <th class="thumb-statistics" scope="col">
+          <th class="detail-row-number-statistics lumascope-table-column-header-cell" scope="col"><span class="column-count">{{ totalFileCountKnown() ? formatNumber(totalFileCount()) : '?' }}</span></th>
+          <th class="detail-actions-statistics lumascope-table-column-header-cell" scope="col" aria-label="Folder actions statistics"></th>
+          <th class="thumb-statistics lumascope-table-column-header-cell" scope="col">
             @if (viewMode() === 'details') {
               <small class="thumbnail-resolution-percent">{{ thumbnailResolutionPercent() }}%</small>
             }
           </th>
-          <th scope="col" class="name-filter-header">@if (nameFilterActive()) {<small class="column-count" [class.incomplete]="!totalFileCountKnown() || unfilteredFileCount() === null">{{ nameFilterCountLabel() }}</small>}</th>
-          <th scope="col"></th>
-          <th scope="col">
+          <th scope="col" class="name-filter-header lumascope-table-column-header-cell">@if (nameFilterActive()) {<small class="column-count" [class.incomplete]="!totalFileCountKnown() || unfilteredFileCount() === null">{{ nameFilterCountLabel() }}</small>}</th>
+          <th class="lumascope-table-column-header-cell" scope="col"></th>
+          <th class="lumascope-table-column-header-cell" scope="col">
             <small class="column-summary">Different: {{ cacheStatusLoading() ? "…" : formatNumber(gpsDateDifferenceCount()) }}</small>
           </th>
-          <th scope="col"></th>
-          <th scope="col"></th>
-          <th scope="col" [attr.title]="distinctSuffixTooltip()">
+          <th class="lumascope-table-column-header-cell" scope="col"></th>
+          <th class="lumascope-table-column-header-cell" scope="col"></th>
+          <th class="lumascope-table-column-header-cell" scope="col" [attr.title]="distinctSuffixTooltip()">
             <small class="column-count">{{ formatNumber(distinctSuffixCount()) }}</small>
           </th>
-          <th scope="col"><small class="column-count" [class.incomplete]="cacheStatsLoaded() && cacheStats().gps < totalFileCount()">{{ cacheStatsLoaded() ? formatNumber(cacheStats().gps) : '?' }}</small></th>
-          <th scope="col">
+          <th class="lumascope-table-column-header-cell" scope="col"><small class="column-count" [class.incomplete]="cacheStatsLoaded() && cacheStats().gps < totalFileCount()">{{ cacheStatsLoaded() ? formatNumber(cacheStats().gps) : '?' }}</small></th>
+          <th class="lumascope-table-column-header-cell" scope="col">
             <small class="column-count" [class.incomplete]="cacheStatsLoaded() && cacheStats().location < totalFileCount()">{{ cacheStatsLoaded() ? formatNumber(cacheStats().location) : '?' }}</small>
             @if (reverseGeocodingStatus().status === 'running' && !reverseGeocodingStatus().paused) {
               <small class="worker-progress" aria-live="polite">Running: {{ formatNumber(reverseGeocodingStatus().resolved + reverseGeocodingStatus().errors + reverseGeocodingStatus().inProgress) }} / {{ formatNumber(reverseGeocodingStatus().total) }}</small>
             }
           </th>
-          <th scope="col"></th>
-          <th scope="col"><small class="column-count" [class.incomplete]="cacheStatsLoaded() && cacheStats().hdr < totalFileCount()">{{ cacheStatsLoaded() ? formatNumber(cacheStats().hdr) : '?' }}</small></th>
-          <th scope="col"><small class="column-count" [class.incomplete]="cacheStatsLoaded() && cacheStats().thumbnails < totalFileCount()">{{ cacheStatsLoaded() ? formatNumber(cacheStats().thumbnails) : '?' }}</small></th>
-          <th scope="col"><small class="column-count" [class.incomplete]="!cacheStatusLoading() && cacheStats().fullSizeConversions < fullSizeConversionTotal()">{{ cacheStatsLoaded() ? formatNumber(cacheStats().fullSizeConversions) + ' / ' + formatNumber(fullSizeConversionTotal()) : '?' }}</small></th>
+          <th class="lumascope-table-column-header-cell" scope="col"></th>
+          <th class="lumascope-table-column-header-cell" scope="col"><small class="column-count" [class.incomplete]="cacheStatsLoaded() && cacheStats().hdr < totalFileCount()">{{ cacheStatsLoaded() ? formatNumber(cacheStats().hdr) : '?' }}</small></th>
+          <th class="lumascope-table-column-header-cell" scope="col"><small class="column-count" [class.incomplete]="cacheStatsLoaded() && cacheStats().thumbnails < totalFileCount()">{{ cacheStatsLoaded() ? formatNumber(cacheStats().thumbnails) : '?' }}</small></th>
+          <th class="lumascope-table-column-header-cell" scope="col"><small class="column-count" [class.incomplete]="!cacheStatusLoading() && cacheStats().fullSizeConversions < fullSizeConversionTotal()">{{ cacheStatsLoaded() ? formatNumber(cacheStats().fullSizeConversions) + ' / ' + formatNumber(fullSizeConversionTotal()) : '?' }}</small></th>
         </tr>
       </thead>
       @if (viewMode() === 'details' || viewMode() === 'details-no-thumbnails') {
