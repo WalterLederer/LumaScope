@@ -477,28 +477,23 @@
 }
 
 
-/* Native table row: let the parent table's colgroup size every cell. */
+/* File rows use the same explicit grid tracks as native folder rows.
+   Keeping both row types on this layout prevents independent table auto-sizing. */
 :host(.view-details-mode) {
-  display: table-row !important;
-  width: auto !important;
-  min-width: 0 !important;
+  display: grid !important;
+  grid-template-columns: var(--detail-grid-columns) !important;
+  align-items: stretch !important;
+  width: max-content !important;
+  min-width: 100% !important;
   min-height: 0 !important;
   height: var(--detail-row-height, 44px) !important;
-  grid-template-columns: none !important;
 }
 :host(.view-details-mode) > td {
-  display: table-cell !important;
+  display: flex !important;
   width: auto !important;
   min-width: 0 !important;
+  align-items: center !important;
   vertical-align: middle !important;
-}
-:host(.view-details) > .detail-thumb {
-  width: auto !important;
-  min-width: 0 !important;
-}
-:host(.view-details-mode) > .detail-actions {
-  width: auto !important;
-  min-width: 0 !important;
 }
 
 /* Filter highlighting must win over alternate-row and selected-row paints.
