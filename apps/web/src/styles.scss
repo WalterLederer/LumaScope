@@ -306,6 +306,7 @@ html body table:not([role="presentation"]):not(.detail-native-table) > tbody > t
 .table-header-row-count,
 .gpx-loaded-track-count,
 html body app-images .detail-actions::before,
+html body app-images .detail-native-table thead .column-count,
 .mbtiles-map-table td.offline-row-actions::before,
 .gpx-database-native-table tbody tr.gpx-database-file-row > .gpx-row-actions::before,
 .gpx-file-row > .gpx-row-actions::before {
@@ -462,11 +463,18 @@ html body :is(
   box-shadow: none !important;
 }
 html body :is(
-  table:not([role="presentation"]) > thead > tr:first-child > th,
-  .detail-native-table > thead > tr:first-child > th
+  table:not([role="presentation"]):not(.detail-native-table) > thead > tr:first-child > th
 ) {
   border-top: var(--lumascope-table-line-width, 1px) solid var(--lumascope-table-line-color, var(--color-content-default-low, #454545)) !important;
   box-shadow: none !important;
+}
+/* Draw Browse's top frame once across the complete table, not separately on
+   flex header cells whose individual borders can leave visible gaps. */
+html body app-images .detail-native-table {
+  border-top: var(--lumascope-table-line-width, 1px) solid var(--lumascope-table-line-color, var(--color-content-default-low, #454545)) !important;
+}
+html body app-images .detail-native-table > thead > tr:first-child > th {
+  border-top: 0 !important;
 }
 html body :is(
   table:not([role="presentation"]) > thead > tr > th,
