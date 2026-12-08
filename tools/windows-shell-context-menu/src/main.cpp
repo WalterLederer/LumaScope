@@ -602,7 +602,8 @@ struct ContextMenuEditorState {
     HWND visible = nullptr;
     HWND availableSearch = nullptr;
     HWND visibleSearch = nullptr;
-    HWND tooltips = nullptr;
+    HWND status = nullptr;
+    std::wstring lastStatus;
     bool accepted = false;
 };
 
@@ -624,6 +625,7 @@ constexpr int kAvailableTitle = 4114;
 constexpr int kVisibleTitle = 4115;
 constexpr int kAddAllEntries = 4116;
 constexpr int kRemoveAllEntries = 4117;
+constexpr int kEditorStatus = 4118;
 
 std::wstring EditorEntryLabel(const MenuEntry& entry) {
     if (entry.separator) return L"----------------  [Separator]";
@@ -846,48 +848,6 @@ LRESULT CALLBACK ContextMenuEditorProc(HWND window, UINT message, WPARAM wParam,
         }
         break;
     }
-    case WM_NOTIFY: {
-        auto* header = reinterpret_cast<NMHDR*>(lParam);
-        if (header && header->code == TTN_GETDISPINFOW) {
-            auto* info = reinterpret_cast<NMTTDISPINFOW*>(lParam);
-            HWND control = reinterpret_cast<HWND>(header->idFrom);
-            if (control == state->available || control == state->visible) {
-                POINT point{}; GetCursorPos(&point); ScreenToClient(control, &point);
-                const LRESULT hit = SendMessageW(control, LB_ITEMFROMPOINT, 0, MAKELPARAM(point.x, point.y));
-                const int item = LOWORD(hit);
-                const LRESULT count = SendMessageW(control, LB_GETCOUNT, 0, 0);
-                if (HIWORD(hit) == 0 && item >= 0 && item < count) {
-                    const LRESULT data = SendMessageW(control, LB_GETITEMDATA, static_cast<WPARAM>(item), 0);
-                    if (data >= 0 && static_cast<size_t>(data) < state->originalEntries.size()) {
-                        const auto& entry = state->originalEntries[static_cast<size_t>(data)];
-                        info->lpszText = const_cast<LPWSTR>(entry.available
-                            ? L"This entry is currently available for the selected file."
-                            : L"Not available for the selected file. This entry remains saved and may be available for other file types.");
-                        return 0;
-                    }
-                }
-                info->lpszText = const_cast<LPWSTR>(L"Context-menu entry");
-                return 0;
-            }
-            const int id = GetDlgCtrlID(control);
-            const wchar_t* description = nullptr;
-            switch (id) {
-                case kAddAllEntries: description = L"Add all available entries to the visible menu."; break;
-                case kRemoveAllEntries: description = L"Remove all entries from the visible menu."; break;
-                case kAddEntry: description = L"Add the selected available entry to the visible menu."; break;
-                case kRemoveEntry: description = L"Remove the selected entry from the visible menu."; break;
-                case kMoveUp: description = L"Move the selected visible entry one position up."; break;
-                case kMoveDown: description = L"Move the selected visible entry one position down."; break;
-                case kAddSeparator: description = L"Insert a separator at the selected position."; break;
-                case kChooseColor: description = L"Choose a background color for the selected visible entry."; break;
-                case kClearColor: description = L"Remove the custom background color."; break;
-                case kEditorOk: description = L"Apply and save the menu configuration."; break;
-                case kEditorCancel: description = L"Discard changes made in this editor."; break;
-            }
-            if (description) { info->lpszText = const_cast<LPWSTR>(description); return 0; }
-        }
-        break;
-    }
     case WM_DRAWITEM: {
         auto* draw = reinterpret_cast<DRAWITEMSTRUCT*>(lParam);
         if (draw && draw->CtlType == ODT_LISTBOX
@@ -932,57 +892,9 @@ LRESULT CALLBACK ContextMenuEditorProc(HWND window, UINT message, WPARAM wParam,
         make(0, L"BUTTON", L"OK", BS_DEFPUSHBUTTON, kEditorOk, 694, 536, 84, 30);
         make(0, L"BUTTON", L"Cancel", BS_PUSHBUTTON, kEditorCancel, 786, 536, 84, 30);
 
-        INITCOMMONCONTROLSEX controls{ sizeof(controls), ICC_WIN95_CLASSES };
-        InitCommonControlsEx(&controls);
-        state->tooltips = CreateWindowExW(WS_EX_TOPMOST, TOOLTIPS_CLASSW, nullptr,
-            WS_POPUP | TTS_ALWAYSTIP | TTS_NOPREFIX, CW_USEDEFAULT, CW_USEDEFAULT,
-            CW_USEDEFAULT, CW_USEDEFAULT, window, nullptr, instance, nullptr);
-        if (state->tooltips) {
-            SendMessageW(state->tooltips, TTM_SETMAXTIPWIDTH, 0, 360);
-            SendMessageW(state->tooltips, TTM_SETDELAYTIME, TTDT_INITIAL, 450);
-            auto addTip = [&](int id, const wchar_t* description) {
-                HWND button = GetDlgItem(window, id);
-                if (!button) return;
-                TOOLINFOW tool{};
-                tool.cbSize = sizeof(tool);
-                // Attach the tooltip directly to the button. TTF_SUBCLASS
-                // subclasses this button (not the editor parent), so its
-                // WM_MOUSEMOVE messages activate the tooltip naturally.
-                tool.uFlags = TTF_IDISHWND | TTF_SUBCLASS;
-                tool.hwnd = window;
-                tool.uId = reinterpret_cast<UINT_PTR>(button);
-                SetRectEmpty(&tool.rect);
-                tool.lpszText = const_cast<LPWSTR>(description);
-                const LRESULT added = SendMessageW(state->tooltips, TTM_ADDTOOLW, 0,
-                    reinterpret_cast<LPARAM>(&tool));
-                if (!added) {
-                    fwprintf(stderr, L"[ContextMenuEditor] Tooltip registration failed for control id=%d.\\n", id);
-                }
-            };
-            addTip(kAddAllEntries, L"Add all available entries to the visible menu.");
-            addTip(kRemoveAllEntries, L"Remove all entries from the visible menu.");
-            addTip(kAddEntry, L"Add the selected available entry to the visible menu.");
-            addTip(kRemoveEntry, L"Remove the selected entry from the visible menu.");
-            addTip(kMoveUp, L"Move the selected visible entry one position up.");
-            addTip(kMoveDown, L"Move the selected visible entry one position down.");
-            addTip(kAddSeparator, L"Insert a separator at the selected position in the visible menu.");
-            addTip(kChooseColor, L"Choose a background color for the selected visible entry.");
-            addTip(kClearColor, L"Remove the custom background color from the selected entry.");
-            addTip(kEditorOk, L"Apply the changes and save the menu configuration.");
-            addTip(kEditorCancel, L"Discard all changes made in this editor.");
-            auto addListTip = [&](HWND list) {
-                TOOLINFOW tool{};
-                tool.cbSize = sizeof(tool);
-                tool.uFlags = TTF_IDISHWND;
-                tool.hwnd = window;
-                tool.uId = reinterpret_cast<UINT_PTR>(list);
-                tool.lpszText = LPSTR_TEXTCALLBACKW;
-                if (!SendMessageW(state->tooltips, TTM_ADDTOOLW, 0, reinterpret_cast<LPARAM>(&tool)))
-                    fwprintf(stderr, L"[ContextMenuEditor] Tooltip registration failed for list=%p.\\n", list);
-            };
-            addListTip(state->available);
-            addListTip(state->visible);
-        }
+        state->status = make(WS_EX_CLIENTEDGE, L"STATIC",
+            L"Move the pointer over a control or entry to see its explanation.",
+            SS_LEFT | SS_CENTERIMAGE, kEditorStatus, 16, 580, 820, 28);
         RefreshEditorLists(window, *state);
         return 0;
     }
@@ -1016,6 +928,7 @@ LRESULT CALLBACK ContextMenuEditorProc(HWND window, UINT message, WPARAM wParam,
         SetWindowPos(GetDlgItem(window, kClearColor), nullptr, rightX + separatorWidth + colorWidth + actionGap * 2, height - 104, clearWidth, 30, SWP_NOZORDER | SWP_NOACTIVATE);
         SetWindowPos(GetDlgItem(window, kEditorOk), nullptr, width - 192, height - 48, 84, 30, SWP_NOZORDER | SWP_NOACTIVATE);
         SetWindowPos(GetDlgItem(window, kEditorCancel), nullptr, width - 100, height - 48, 84, 30, SWP_NOZORDER | SWP_NOACTIVATE);
+        SetWindowPos(state->status, nullptr, 16, height - 48, std::max(240, width - 216), 30, SWP_NOZORDER | SWP_NOACTIVATE);
 
         // Child controls are repositioned during live resizing. Force a complete
         // parent/child repaint so owner-drawn arrow buttons and separator rows
@@ -1209,19 +1122,59 @@ bool EditMenuFilter(std::vector<MenuEntry>& entries, std::set<std::wstring>& sel
     UpdateWindow(dialog);
     SetForegroundWindow(dialog);
     MSG message{};
-    while (IsWindow(dialog) && GetMessageW(&message, nullptr, 0, 0) > 0) {
-        // Relay mouse input explicitly to the tooltip control. This avoids
-        // depending on tooltip subclass hooks, which can be unreliable for
-        // child controls in this custom modal message loop.
-        if (state.tooltips && (message.message == WM_MOUSEMOVE
-            || message.message == WM_NCMOUSEMOVE
-            || message.message == WM_LBUTTONDOWN || message.message == WM_LBUTTONUP
-            || message.message == WM_RBUTTONDOWN || message.message == WM_RBUTTONUP
-            || message.message == WM_MBUTTONDOWN || message.message == WM_MBUTTONUP
-            || message.message == WM_XBUTTONDOWN || message.message == WM_XBUTTONUP
-            || message.message == WM_MOUSELEAVE)) {
-            SendMessageW(state.tooltips, TTM_RELAYEVENT, 0, reinterpret_cast<LPARAM>(&message));
+    const auto updateStatus = [&state, dialog]() {
+        POINT cursor{};
+        if (!GetCursorPos(&cursor)) return;
+        HWND control = WindowFromPoint(cursor);
+        if (!control || control == state.status || GetAncestor(control, GA_ROOT) != dialog) return;
+        std::wstring description;
+        const int id = GetDlgCtrlID(control);
+        if (control == state.available || control == state.visible) {
+            POINT local = cursor;
+            ScreenToClient(control, &local);
+            const LRESULT hit = SendMessageW(control, LB_ITEMFROMPOINT, 0, MAKELPARAM(local.x, local.y));
+            const int item = LOWORD(hit);
+            const LRESULT count = SendMessageW(control, LB_GETCOUNT, 0, 0);
+            if (HIWORD(hit) == 0 && item >= 0 && item < count) {
+                const LRESULT data = SendMessageW(control, LB_GETITEMDATA, static_cast<WPARAM>(item), 0);
+                if (data >= 0 && static_cast<size_t>(data) < state.originalEntries.size()) {
+                    const auto& entry = state.originalEntries[static_cast<size_t>(data)];
+                    description = entry.available
+                        ? L"Available for this file type. Double-click or use the arrow buttons to change its visibility."
+                        : L"Currently unavailable for this file type. It remains saved and may appear for other file types.";
+                }
+            }
+            if (description.empty()) description = control == state.available
+                ? L"Available entries for this file. Select an entry and add it to the visible menu."
+                : L"Entries shown here appear in the Windows context menu. Their order is the menu order.";
+        } else {
+            switch (id) {
+                case kAvailableSearch: description = L"Filter the available context-menu entries by name."; break;
+                case kVisibleSearch: description = L"Filter the visible entries by name without changing their saved order."; break;
+                case kAddAllEntries: description = L"Add all available entries to the visible menu."; break;
+                case kRemoveAllEntries: description = L"Remove all entries from the visible menu."; break;
+                case kAddEntry: description = L"Add the selected available entry to the visible menu."; break;
+                case kRemoveEntry: description = L"Remove the selected entry from the visible menu."; break;
+                case kMoveUp: description = L"Move the selected visible entry one position up."; break;
+                case kMoveDown: description = L"Move the selected visible entry one position down."; break;
+                case kAddSeparator: description = L"Insert a separator at the selected position in the visible menu."; break;
+                case kChooseColor: description = L"Choose a background color for the selected visible entry."; break;
+                case kClearColor: description = L"Remove the custom background color from the selected entry."; break;
+                case kEditorOk: description = L"Apply the changes and save the menu configuration."; break;
+                case kEditorCancel: description = L"Discard all changes made in this editor."; break;
+                case kAvailableTitle: description = L"Entries currently supplied by Windows and installed applications for this file."; break;
+                case kVisibleTitle: description = L"Entries enabled for this file type, in the order they will appear."; break;
+                default: break;
+            }
         }
+        if (!description.empty() && description != state.lastStatus) {
+            SetWindowTextW(state.status, description.c_str());
+            state.lastStatus = std::move(description);
+        }
+    };
+    while (IsWindow(dialog) && GetMessageW(&message, nullptr, 0, 0) > 0) {
+        if (message.message == WM_MOUSEMOVE || message.message == WM_NCMOUSEMOVE)
+            updateStatus();
         if (!IsDialogMessageW(dialog, &message)) {
             TranslateMessage(&message);
             DispatchMessageW(&message);
