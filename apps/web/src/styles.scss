@@ -297,6 +297,13 @@ html body table:not([role="presentation"]):not(.detail-native-table) > tbody > t
   background-color: color-mix(in srgb, var(--lumascope-table-hover-color) var(--lumascope-table-hover-opacity), var(--color-surface-default-low, #fff)) !important;
 }
 
+/* Location search results use the exact same hover mix and base row surface as Browse. */
+html body .map-window .offline-address-results table > tbody > tr:hover > td {
+  background-color: color-mix(in srgb, var(--lumascope-table-hover-color) var(--lumascope-table-hover-opacity), var(--detail-odd-row-color, #ffffff)) !important;
+  background-image: none !important;
+  filter: none !important;
+}
+
 /* One shared badge for every table row number and table header count. */
 .lumascope-table-row-number,
 .table-header-row-count,
