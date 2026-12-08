@@ -399,43 +399,6 @@ html body table tbody td:not(
 ) {
   font-size: var(--lumascope-table-font-size) !important;
 }
-/* Text cells in the two non-native grid tables used by the Location window. */
-html body .routing-point-row > :not(
-  .routing-point-actions,
-  .routing-point-active,
-  .routing-point-endpoint,
-  .routing-point-use,
-  .routing-point-mark
-),
-html body .custom-poi-row > :is(
-  .custom-poi-name,
-  .custom-poi-feature-code,
-  .custom-poi-coordinates
-),
-html body .gpx-file-row > :is(
-  .gpx-file-name,
-  .gpx-hover-info,
-  .gpx-time-range
-) {
-  font-size: var(--lumascope-table-font-size) !important;
-}
-/* Header text in custom grid-based tables follows the same live size. */
-html body .custom-poi-column-header {
-  font-size: var(--lumascope-table-header-font-size) !important;
-}
-html body :is(
-  .routing-points-column-header,
-  .custom-poi-column-header
-) :not(
-  .lumascope-table-row-number,
-  .table-header-row-count,
-  input,
-  button
-) {
-  font-size: inherit !important;
-}
-
-
 /* Detail-table plain-text columns use the same live font size in every cell,
    including nested text wrappers. Controls and icons keep their own sizing. */
 html body app-images .detail-native-table > tbody.images.details-list > tr > td:is(
@@ -453,30 +416,6 @@ html body app-images .detail-native-table > tbody.images.details-list > tr > td:
   font-size: inherit !important;
 }
 
-/* Location-window custom table headers: bind the actual caption elements to
-   the live Browse > Preferences > Table Font Size value. These tables use
-   native table cells or custom grid cells rather than the standard header
-   class on every individual caption. */
-html body app-map-window .map-window .gpx-database-native-table > thead > tr.gpx-database-header > th:not(.gpx-row-actions),
-html body app-map-window .map-window .routing-points-list > .routing-points-column-header > :not(.routing-header-actions),
-html body app-map-window .map-window .custom-poi-list > .custom-poi-column-header > .custom-poi-data-heading {
-  font-family: inherit !important;
-  font-size: var(--lumascope-table-header-font-size, var(--gallery-detail-font-size, 12px)) !important;
-  font-weight: 700 !important;
-  line-height: 1.2 !important;
-}
-html body app-map-window .map-window .gpx-database-native-table > thead > tr.gpx-database-header > th:not(.gpx-row-actions) *,
-html body app-map-window .map-window .routing-points-list > .routing-points-column-header > :not(.routing-header-actions) *,
-html body app-map-window .map-window .custom-poi-list > .custom-poi-column-header > .custom-poi-data-heading * {
-  font-size: inherit !important;
-}
-html body app-map-window .map-window .gpx-database-native-table > thead > tr.gpx-database-header > th:not(.gpx-row-actions) .table-sort-indicator,
-html body app-map-window .map-window .routing-points-list > .routing-points-column-header .table-header-row-count,
-html body app-map-window .map-window .custom-poi-list > .custom-poi-column-header .table-header-row-count {
-  font-size: 11px !important;
-}
-
-
 /* Authoritative shared table-header contract. Browse defines the reference
    surface; every table header uses the same frame, alignment and weight. */
 html body :is(
@@ -488,13 +427,8 @@ html body :is(
 }
 html body :is(
   table:not([role="presentation"]) > thead > tr > th,
-  .detail-native-table > thead > tr > th,
-  .routing-points-column-header > *,
-  .custom-poi-column-header > *
-),
-html body app-map-window .map-window .gpx-database-native-table > thead > tr > th,
-html body app-map-window .map-window .routing-points-list > .routing-points-column-header > *,
-html body app-map-window .map-window .custom-poi-list > .custom-poi-column-header > * {
+  .detail-native-table > thead > tr > th
+) {
   box-sizing: border-box !important;
   background: var(--color-surface-default-low, #fff) !important;
   background-color: var(--color-surface-default-low, #fff) !important;
@@ -509,22 +443,9 @@ html body app-map-window .map-window .custom-poi-list > .custom-poi-column-heade
 }
 html body :is(
   table:not([role="presentation"]) > thead > tr > th,
-  .detail-native-table > thead > tr > th,
-  .routing-points-column-header > *,
-  .custom-poi-column-header > *
+  .detail-native-table > thead > tr > th
 ) :is(span, strong, small, button, ui-icon, .sort-indicator, .table-sort-indicator) {
   font-weight: 600 !important;
   text-align: center !important;
 }
-html body :is(
-  .routing-points-column-header,
-  .custom-poi-column-header
-) {
-  box-sizing: border-box !important;
-  border: var(--lumascope-table-line-width, 1px) solid var(--lumascope-table-line-color, var(--color-content-default-low, #454545)) !important;
-  border-bottom-width: 1px !important;
-  background: var(--color-surface-default-low, #fff) !important;
-  color: var(--color-content-default-medium, #aaa) !important;
-  font-weight: 600 !important;
-  text-align: center !important;
-}
+
