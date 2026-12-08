@@ -420,10 +420,7 @@ html body .gpx-file-row > :is(
   font-size: var(--lumascope-table-font-size) !important;
 }
 /* Header text in custom grid-based tables follows the same live size. */
-html body :is(
-  .routing-points-column-header,
-  .custom-poi-column-header
-) {
+html body .custom-poi-column-header {
   font-size: var(--lumascope-table-header-font-size) !important;
 }
 html body :is(
