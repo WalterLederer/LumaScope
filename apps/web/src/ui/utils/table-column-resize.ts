@@ -14,7 +14,36 @@ export function measureTableColumnContentWidth(table: HTMLTableElement, columnIn
     const style = table.ownerDocument.defaultView?.getComputedStyle(cell);
     context.font = style?.font ?? '12px sans-serif';
     const content = (cell.textContent ?? '').replace(/\s+/g, ' ').trim();
-    if (content) maximum = Math.max(maximum, context.measureText(content).width + 28);
+    let contentWidth = content ? context.measureText(content).width : 0;
+
+    // Form controls do not contribute their displayed value to textContent.
+    // Measure editable inputs by their current value (or placeholder), and
+    // selects by their widest option so autofit accounts for the real control.
+    const controls = Array.from(cell.querySelectorAll('input, select, textarea')) as Array<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>;
+    for (const control of controls) {
+      const controlStyle = table.ownerDocument.defaultView?.getComputedStyle(control);
+      context.font = controlStyle?.font ?? style?.font ?? '12px sans-serif';
+      let controlText = '';
+      if (control instanceof table.ownerDocument.defaultView!.HTMLSelectElement) {
+        const options = Array.from(control.options);
+        controlText = options.reduce((widest, option) =>
+          context.measureText(option.textContent?.trim() ?? '').width > context.measureText(widest).width
+            ? (option.textContent?.trim() ?? '')
+            : widest, '');
+      } else {
+        controlText = control.value || control.placeholder || '';
+      }
+      const horizontalChrome = controlStyle
+        ? (Number.parseFloat(controlStyle.paddingLeft) || 0)
+          + (Number.parseFloat(controlStyle.paddingRight) || 0)
+          + (Number.parseFloat(controlStyle.borderLeftWidth) || 0)
+          + (Number.parseFloat(controlStyle.borderRightWidth) || 0)
+        : 16;
+      const arrowAllowance = control instanceof table.ownerDocument.defaultView!.HTMLSelectElement ? 24 : 0;
+      contentWidth = Math.max(contentWidth, context.measureText(controlText).width + horizontalChrome + arrowAllowance);
+    }
+
+    if (contentWidth > 0) maximum = Math.max(maximum, contentWidth + 28);
   }
   return Math.min(1600, Math.ceil(maximum));
 }
