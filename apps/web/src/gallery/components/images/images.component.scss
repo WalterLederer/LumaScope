@@ -114,8 +114,8 @@
   padding: 0;
   border-bottom: 1px solid var(--color-border-default, rgb(128 128 128 / 35%));
   color: var(--color-content-default-medium);
-  font-size: 14px;
-  font-weight: 700;
+  font-size: var(--lumascope-table-header-font-size, var(--gallery-detail-font-size, 12px));
+  font-weight: 600;
 
   > :not(.column-resizer):not(:last-child) {
     display: flex;
