@@ -465,8 +465,8 @@ html body :is(
   table:not([role="presentation"]) > thead > tr:first-child > th,
   .detail-native-table > thead > tr:first-child > th
 ) {
-  border-top: 0 !important;
-  box-shadow: inset 0 1px 0 var(--lumascope-table-line-color, var(--color-content-default-low, #454545)) !important;
+  border-top: var(--lumascope-table-line-width, 1px) solid var(--lumascope-table-line-color, var(--color-content-default-low, #454545)) !important;
+  box-shadow: none !important;
 }
 html body :is(
   table:not([role="presentation"]) > thead > tr > th,
@@ -487,7 +487,7 @@ html body :is(
 html body :is(
   table:not([role="presentation"]) > thead > tr > th,
   .detail-native-table > thead > tr > th
-) :is(span, strong, small, button, ui-icon, .sort-indicator, .table-sort-indicator) {
+) :is(span, strong, small, button, ui-icon, .sort-indicator, .table-sort-indicator):not(.column-count) {
   font-weight: 600 !important;
   text-align: center !important;
 }
