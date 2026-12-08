@@ -795,6 +795,23 @@
   background-color: color-mix(in srgb, var(--detail-selected-row-color, #d18b24) 38%, var(--detail-odd-row-color, #ffffff)) !important;
 }
 
+/* One numbering treatment for file and folder action cells. */
+.detail-native-table :is(app-thumbnail.view-details-mode, tr.detail-folder-row) > .detail-actions::before {
+  content: attr(data-row-number);
+  position: absolute;
+  left: 8px;
+  top: 50%;
+  transform: translateY(-50%);
+  display: block;
+  margin: 0;
+  color: var(--color-content-default-medium, #555);
+  font-size: 10px;
+  line-height: 11px;
+  font-weight: 400;
+  text-align: center;
+  min-width: 20px;
+}
+
 /* Browse folder rows use the same date alignment and folder glyph size as
    the Favorites folder list. */
 .detail-native-table > tbody.images.details-list > tr.detail-folder-row > td.detail-date {
