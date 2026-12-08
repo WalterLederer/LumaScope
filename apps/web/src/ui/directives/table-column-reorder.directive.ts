@@ -31,7 +31,6 @@ export class TableColumnReorderDirective implements AfterViewInit, OnChanges, On
   private dragStarted = false;
   private sourceHeader: HTMLTableCellElement | null = null;
   private suppressClick = false;
-  private applyingOrder = false;
 
   private readonly onPointerDown = (event: PointerEvent): void => {
     if (event.button !== 0 || this.pointerId !== null) return;
@@ -149,50 +148,37 @@ export class TableColumnReorderDirective implements AfterViewInit, OnChanges, On
 
   private containsUnkeyedCells(node: Node): boolean {
     if (!(node instanceof Element)) return false;
-    if ((node.matches('th, td, col') && !node.hasAttribute('data-table-column-key'))) return true;
-    return Array.from(node.querySelectorAll('th, td, col'))
+    if (node.matches('th, td') && !node.hasAttribute('data-table-column-key')) return true;
+    return Array.from(node.querySelectorAll('th, td'))
       .some(cell => !cell.hasAttribute('data-table-column-key'));
   }
 
   private applyOrder(): void {
-    if (this.applyingOrder) return;
     const keys = this.appTableColumnReorder ?? [];
     if (!keys.length) return;
     const order = this.getCurrentOrder();
-    this.applyingOrder = true;
-    try {
-      const colgroups = Array.from(this.table.querySelectorAll<HTMLTableColElement>(':scope > colgroup'));
-      for (const group of colgroups) {
-        const cols = Array.from(group.children).filter((child): child is HTMLTableColElement => child instanceof HTMLTableColElement);
-        if (cols.length !== keys.length) continue;
-        cols.forEach((col, index) => {
-          if (!col.dataset['tableColumnKey']) col.dataset['tableColumnKey'] = keys[index];
-        });
-        const byKey = new Map(cols.map(col => [col.dataset['tableColumnKey']!, col]));
-        if (order.every(key => byKey.has(key))) order.forEach(key => group.appendChild(byKey.get(key)!));
+    const visualIndexes = new Map(order.map((key, index) => [key, index + 1]));
+    const tracks = new Map(keys.map((key, index) => [key, this.columnTracks[index] ?? 'auto']));
+    const orderedTracks = order.map(key => tracks.get(key) ?? 'auto').join(' ');
+    const rows = Array.from(this.table.querySelectorAll<HTMLTableRowElement>('thead > tr, tbody > tr, tfoot > tr'));
+    for (const row of rows) {
+      const cells = Array.from(row.children).filter((child): child is HTMLTableCellElement =>
+        child instanceof HTMLTableCellElement);
+      if (row.classList.contains('detail-virtual-spacer')) continue;
+      if (row.classList.contains('detail-empty-state') && cells.length === 1) {
+        row.style.gridTemplateColumns = orderedTracks;
+        cells[0].style.gridColumn = '1 / -1';
+        continue;
       }
-
-      const rows = Array.from(this.table.querySelectorAll<HTMLTableRowElement>('thead > tr, tbody > tr, tfoot > tr'));
-      for (const row of rows) {
-        if (row.classList.contains('detail-virtual-spacer') || row.classList.contains('detail-empty-state')) continue;
-        const cells = Array.from(row.children).filter((child): child is HTMLTableCellElement =>
-          child instanceof HTMLTableCellElement);
-        if (cells.length !== keys.length || cells.some(cell => cell.colSpan !== 1)) continue;
-        cells.forEach((cell, index) => {
-          if (!cell.dataset['tableColumnKey']) cell.dataset['tableColumnKey'] = keys[index];
-        });
-        const byKey = new Map(cells.map(cell => [cell.dataset['tableColumnKey']!, cell]));
-        if (!order.every(key => byKey.has(key))) continue;
-        order.forEach(key => row.appendChild(byKey.get(key)!));
-        if (this.columnTracks.length === keys.length && this.table.ownerDocument.defaultView?.getComputedStyle(row).display === 'grid') {
-          const tracks = new Map(keys.map((key, index) => [key, this.columnTracks[index]]));
-          row.style.gridTemplateColumns = order.map(key => tracks.get(key) ?? 'auto').join(' ');
-        }
-      }
-      this.table.classList.add('table-columns-reorder-enabled');
-    } finally {
-      this.applyingOrder = false;
+      if (cells.length !== keys.length || cells.some(cell => cell.colSpan !== 1)) continue;
+      cells.forEach((cell, index) => {
+        if (!cell.dataset['tableColumnKey']) cell.dataset['tableColumnKey'] = keys[index];
+        const visualIndex = visualIndexes.get(cell.dataset['tableColumnKey'] ?? '');
+        if (visualIndex) cell.style.gridColumn = String(visualIndex);
+      });
+      row.style.gridTemplateColumns = orderedTracks;
     }
+    this.table.classList.add('table-columns-reorder-enabled');
   }
 
   private updateDragMarkers(target: HTMLTableCellElement): void {
