@@ -276,7 +276,9 @@ html body table:not([role="presentation"]):not(.detail-native-table) > tbody > t
 /* Shared row interaction treatment for all native data tables. Browse keeps
    its virtual-row selector, but uses the same 8% hover and 24% selection tint. */
 html body table:not([role="presentation"]):not(.detail-native-table) > tbody > tr:hover:not(.selected):not([aria-selected="true"]) > td {
-  background-color: color-mix(in srgb, var(--lumascope-table-hover-color) var(--lumascope-table-hover-opacity), var(--color-surface-default-low, #fff)) !important;
+  background-color: color-mix(in srgb, var(--lumascope-table-hover-color) var(--lumascope-table-hover-opacity), var(--detail-odd-row-color, #ffffff)) !important;
+  background-image: none !important;
+  filter: none !important;
 }
 html body table:not([role="presentation"]):not(.detail-native-table) > tbody > tr:is(.selected, [aria-selected="true"]) > td {
   background-color: color-mix(in srgb, var(--detail-selected-row-color, #d18b24) 24%, var(--color-surface-default-low, #fff)) !important;
@@ -294,15 +296,11 @@ html body table:not([role="presentation"]):not(.detail-native-table) > tbody > t
               inset 0 -2px 0 color-mix(in srgb, var(--detail-selected-row-color, #d18b24) 88%, #171717);
 }
 html body table:not([role="presentation"]):not(.detail-native-table) > tbody > tr:is(.selected, [aria-selected="true"]):hover > td {
-  background-color: color-mix(in srgb, var(--lumascope-table-hover-color) var(--lumascope-table-hover-opacity), var(--color-surface-default-low, #fff)) !important;
-}
-
-/* Location search results use the exact same hover mix and base row surface as Browse. */
-html body .map-window .offline-address-results table > tbody > tr:hover > td {
   background-color: color-mix(in srgb, var(--lumascope-table-hover-color) var(--lumascope-table-hover-opacity), var(--detail-odd-row-color, #ffffff)) !important;
   background-image: none !important;
   filter: none !important;
 }
+
 
 /* One shared badge for every table row number and table header count. */
 .lumascope-table-row-number,
