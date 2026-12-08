@@ -55,7 +55,7 @@ export interface AppConfigV1Gallery {
 export interface AppConfigV1System {
   minimiseOnStart: boolean;
   theme?: 'dark' | 'light';
-  galleryDetailActionsColumnPosition?: 'left' | 'right';
+  tableColumnOrders?: Record<string, string[]>;
   bounds?: {
     x: number;
     y: number;
