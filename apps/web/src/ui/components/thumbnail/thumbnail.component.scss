@@ -523,10 +523,13 @@
 :host(.view-details-mode) > .detail-actions::before {
   content: attr(data-row-number);
   position: absolute;
-  left: 8px;
+  /* Center the row-number badge in the free area to the left of the hamburger. */
+  left: 18px;
   top: 50%;
-  transform: translateY(-50%);
-  display: block;
+  transform: translate(-50%, -50%);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   margin: 0;
   color: var(--color-content-default-medium, #555);
   font-size: 10px;
