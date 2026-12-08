@@ -990,7 +990,7 @@ app-map-window {
   overscroll-behavior: contain;
   scrollbar-gutter: stable;
   position: relative;
-  border-bottom: 1px solid var(--lumascope-table-line-color, var(--color-content-default-low, #454545));
+  border-bottom: 0;
 }
 .gpx-database-native-table {
   width: max-content;
@@ -998,6 +998,7 @@ app-map-window {
   table-layout: auto;
   border-collapse: collapse;
   border-spacing: 0;
+  border-bottom: var(--lumascope-table-line-width, 1px) solid var(--lumascope-table-line-color, var(--color-content-default-low, #454545));
   color: inherit;
   font-size: 12px;
 }
@@ -1080,6 +1081,10 @@ app-map-window {
   justify-content: center;
   gap: 4px;
   padding: 2px 4px;
+  text-align: center;
+}
+.gpx-database-native-table .gpx-row-actions::before {
+  margin-right: 0 !important;
 }
 .gpx-database-native-table .gpx-file-name,
 .gpx-database-native-table .gpx-time-range { overflow: hidden; text-overflow: ellipsis; }
@@ -1235,6 +1240,10 @@ app-map-window .location-reverse-geocoding .fix-location-position-table tr.fix-l
   display: table-cell;
   text-align: center;
   white-space: nowrap;
+}
+.gpx-database-native-table .gpx-header-actions-cell .table-header-row-count,
+.gpx-database-native-table .gpx-header-actions-cell .gpx-loaded-track-count {
+  margin-right: 0 !important;
 }
 .gpx-database-native-table .gpx-header-actions-cell .gpx-loaded-track-count {
   display: inline-flex;
