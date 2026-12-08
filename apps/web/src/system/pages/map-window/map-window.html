@@ -703,7 +703,7 @@
     </div>
     <div class="custom-poi-table-scroll">
     <table class="custom-poi-native-table" aria-label="User-defined POIs"
-      [appTableColumnReorder]="['number', 'actions', 'preview', 'name', 'feature', 'coordinates']"
+      [appTableColumnReorder]="['number', 'actions-left', 'preview', 'name', 'feature', 'coordinates']"
       [columnOrder]="tableColumnOrder('custom-poi', ['number', 'actions', 'preview', 'name', 'feature', 'coordinates'])"
       [columnTracks]="['34px', '52px', 'auto', 'auto', 'auto', 'auto']"
       (columnOrderChange)="saveTableColumnOrder('custom-poi', $event)"
