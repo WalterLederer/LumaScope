@@ -246,6 +246,17 @@ html body app-images .detail-native-table > tbody.images.details-list > tr.detai
   background-image: none !important;
 }
 
+/* Every data table uses the same alternating row surfaces as Browse.
+   Keep this before hover/selection rules so interactive row states remain stronger. */
+html body table:not([role="presentation"]):not(.detail-native-table) > tbody > tr:nth-child(odd):not(.detail-virtual-spacer) > td {
+  background-color: var(--detail-odd-row-color, #ffffff) !important;
+  background-image: none;
+}
+html body table:not([role="presentation"]):not(.detail-native-table) > tbody > tr:nth-child(even):not(.detail-virtual-spacer) > td {
+  background-color: var(--detail-even-row-color, #f5f5f5) !important;
+  background-image: none;
+}
+
 /* Shared row interaction treatment for all native data tables. Browse keeps
    its virtual-row selector, but uses the same 8% hover and 24% selection tint. */
 html body table:not([role="presentation"]):not(.detail-native-table) > tbody > tr:hover:not(.selected):not([aria-selected="true"]) > td {
