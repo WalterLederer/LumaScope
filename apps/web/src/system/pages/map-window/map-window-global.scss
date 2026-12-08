@@ -1998,6 +1998,8 @@ html body .map-window table.routing-points-native-table > tbody > tr:last-child 
 }
 
 /* User-defined POI table shares the global table header and row-number styles. */
+.custom-poi-table-scroll{display:inline-block;width:fit-content;max-width:100%;min-width:0;overflow:auto;overscroll-behavior:contain;vertical-align:top;box-sizing:border-box}
+
 .custom-poi-tab{min-width:0}
 .custom-poi-toolbar{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px}
 .custom-poi-index{justify-self:center}
