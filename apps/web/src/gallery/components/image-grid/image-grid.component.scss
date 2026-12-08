@@ -473,9 +473,8 @@ ui-toolbar {
   padding-right: var(--dim-large);
 
   &.details-mode {
-    width: max-content;
-    max-width: 100%;
-    align-self: flex-start;
+    width: 100%;
+    max-width: none;
     overflow-x: auto;
     border-radius: 0;
     /* Keep square corners so scrolling rows are never exposed through rounded edges. */
