@@ -148,7 +148,6 @@
     min-height: 100%;
     min-width: 0;
     box-sizing: border-box;
-    border-left: 0;
     padding: 7px 0 7px 12px;
   }
 
@@ -342,7 +341,6 @@
       height: auto;
       min-height: var(--detail-thumb-height, 27px);
       border-radius: 0;
-      border-bottom: var(--lumascope-table-line-width,1px) solid var(--lumascope-table-line-color, var(--color-border-default, rgb(128 128 128 / 25%)));
     }
   }
 }
