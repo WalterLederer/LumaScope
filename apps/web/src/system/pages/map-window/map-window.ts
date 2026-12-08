@@ -138,16 +138,16 @@ export class MapWindow implements OnInit, OnDestroy {
     this.tableAutofitFrame = win.requestAnimationFrame(() => {
       this.tableAutofitFrame = null;
       const root = this.elementRef.nativeElement as HTMLElement;
-      const tables = root.querySelectorAll<HTMLTableElement>('table:has(.offline-column-resizer, .gpx-column-resizer, .grid-column-resizer)');
+      const tables = Array.from(root.querySelectorAll('table:has(.offline-column-resizer, .gpx-column-resizer, .grid-column-resizer)')) as HTMLTableElement[];
       for (const table of tables) {
         if (table.getClientRects().length === 0) continue;
-        const headers = Array.from(table.querySelectorAll<HTMLTableCellElement>('thead th'));
+        const headers = Array.from(table.querySelectorAll('thead th')) as HTMLTableCellElement[];
         for (const header of headers) {
-          const handle = header.querySelector<HTMLElement>('.offline-column-resizer, .gpx-column-resizer, .grid-column-resizer');
+          const handle = header.querySelector('.offline-column-resizer, .gpx-column-resizer, .grid-column-resizer') as HTMLElement | null;
           if (!handle || header.hidden || header.getClientRects().length === 0) continue;
           const width = measureTableColumnContentWidth(table, header.cellIndex);
           if (width === null) continue;
-          const column = table.querySelectorAll<HTMLTableColElement>(':scope > colgroup > col').item(header.cellIndex);
+          const column = (Array.from(table.querySelectorAll(':scope > colgroup > col')) as HTMLTableColElement[])[header.cellIndex] ?? null;
           const fittedWidth = Math.max(42, width) + 'px';
           if (column && !column.hidden) column.style.width = fittedWidth;
           else header.style.width = fittedWidth;
