@@ -126,6 +126,7 @@ export class GalleryPage {
         textInputTarget: this.keyboard.isTextInputTarget(event),
         target: event.target instanceof Element ? event.target.tagName + (event.target.className ? '.' + String(event.target.className).trim().replace(/\\s+/g, '.') : '') : null,
         imageViewMounted: !!this.document.querySelector('app-image-view'),
+        previewVisibilityActive: this.previewVisibilityActive(),
         time: Math.round(this.document.defaultView?.performance.now() ?? 0)
       }));
     }
