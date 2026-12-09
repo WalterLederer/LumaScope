@@ -963,15 +963,6 @@ app-map-window {
 .gpx-style-select-menu>button{display:block;width:100%;min-height:27px;padding:4px 8px;border:0;border-radius:3px;background:transparent;color:var(--color-content-default,#eee);font:inherit;font-size:12px;text-align:left;cursor:pointer}
 .gpx-style-select-menu>button:hover,.gpx-style-select-menu>button:focus-visible,.gpx-style-select-menu>button[aria-selected="true"]{outline:0;background:var(--color-accent,#287fc4);color:#fff}
 
-/* The Offline list scrolls vertically while its header cells stay sticky.
-   Put the top frame on the sticky cells themselves so it cannot scroll away
-   with the non-sticky THEAD box. */
-.map-window .offline-files-resizable-table > thead > tr:first-child > th {
-  border-top: var(--lumascope-table-line-width, 1px) solid var(--lumascope-table-line-color, var(--color-content-default-low, #454545)) !important;
-  box-shadow: inset 0 1px 0 var(--lumascope-table-line-color, var(--color-content-default-low, #454545)) !important;
-}
-
-
 /* Native GPX track table */
 .gpx-database-table {
   display: block;
