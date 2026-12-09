@@ -203,14 +203,14 @@ export default class App {
         let registerReturned: boolean | null = null;
         let wasRegisteredBefore = false;
         let isRegisteredAfter = false;
-        console.info('[Capture] Global shortcut registration starting', {
-          id, label, accelerator, time: new Date().toISOString()
+        App.logStartup('Global capture shortcut registration starting', {
+          id, label, accelerator
         });
         try {
           wasRegisteredBefore = globalShortcut.isRegistered(accelerator);
           if (wasRegisteredBefore) globalShortcut.unregister(accelerator);
           registerReturned = globalShortcut.register(accelerator, () => {
-            console.info('[Capture] Registered global shortcut triggered', { label, channel, time: new Date().toISOString() });
+            App.logStartup('Registered global capture shortcut triggered', { label, channel });
             App.triggerCaptureHotkey(channel);
           });
           isRegisteredAfter = globalShortcut.isRegistered(accelerator);
@@ -227,9 +227,9 @@ export default class App {
           error = registrationError instanceof Error ? registrationError.message : String(registrationError);
         }
 
-        console.info('[Capture] Global shortcut registration result', {
+        App.logStartup('Global capture shortcut registration result', {
           id, label, accelerator, wasRegisteredBefore, registerReturned, isRegisteredAfter,
-          active, error, time: new Date().toISOString()
+          active, error
         });
         const status = App.globalCaptureShortcutStatuses.find(item => item.id === id);
         if (status) {
