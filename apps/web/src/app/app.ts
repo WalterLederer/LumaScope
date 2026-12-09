@@ -158,6 +158,7 @@ export class App {
         target,
         button: typeof mouse.button === 'number' ? mouse.button : null,
         detail: typeof mouse.detail === 'number' ? mouse.detail : null,
+        isTrusted: event.isTrusted,
         pointerId: 'pointerId' in event ? (event as PointerEvent).pointerId : null,
         defaultPrevented: event.defaultPrevented,
         activeElement: doc.activeElement?.tagName ?? null,
