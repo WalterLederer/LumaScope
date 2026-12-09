@@ -619,7 +619,7 @@
               <th scope="col" class="routing-header-name">Name<span class="grid-column-resizer" (pointerdown)="startMapGridColumnResize($event, '.routing-points-native-table', 'routingPointColumnWidths', 2, 100)" title="Resize Name column"></span></th>
               <th scope="col" class="routing-header-location">Location<span class="grid-column-resizer" (pointerdown)="startMapGridColumnResize($event, '.routing-points-native-table', 'routingPointColumnWidths', 3, 120)" title="Resize Location column"></span></th>
               <th scope="col" class="routing-header-actions" [class.action-column-collapsed]="routePointActionsColumnPosition() !== 'right'"><span class="grid-column-resizer" (pointerdown)="startTableHeaderColumnResize($event, 42)" title="Resize actions column"></span>
-                <button type="button" class="file-row-menu-trigger lumascope-table-icon-button" (click)="toggleRoutePointHeaderActionMenu($event)" [attr.aria-expanded]="routePointHeaderActionMenuOpen()" aria-haspopup="menu" aria-label="Routing points list options" title="Routing points list options">☰</button>
+                
               </th>
             </tr>
           </thead>
