@@ -401,6 +401,7 @@
             <col data-table-column-key="time" style="width:var(--table-column-width-time, auto)">
             <col data-table-column-key="size" style="width:var(--table-column-width-size, auto)">
             <col data-table-column-key="path" style="width:var(--table-column-width-path, auto)">
+            <col data-table-column-key="edit" style="width:var(--table-column-width-edit, 40px)">
             <col data-table-column-key="preview" style="width:var(--table-column-width-preview, auto)">
           </colgroup>
           <thead>
@@ -413,6 +414,7 @@
               <th scope="col"><span class="gpx-db-sort-label" (click)="sortGpxDatabase('time')">Track time <span class="table-sort-indicator">{{ gpxDatabaseSortIndicator('time') }}</span></span><span class="gpx-column-resizer" (pointerdown)="startTableHeaderColumnResize($event, 42)" (click)="$event.stopPropagation(); $event.preventDefault()"></span></th>
               <th scope="col"><span class="gpx-db-sort-label" (click)="sortGpxDatabase('size')">Size <span class="table-sort-indicator">{{ gpxDatabaseSortIndicator('size') }}</span></span><span class="gpx-column-resizer" (pointerdown)="startTableHeaderColumnResize($event, 42)" (click)="$event.stopPropagation(); $event.preventDefault()"></span></th>
               <th scope="col"><span class="gpx-db-sort-label" (click)="sortGpxDatabase('path')">Path <span class="table-sort-indicator">{{ gpxDatabaseSortIndicator('path') }}</span></span><span class="gpx-column-resizer" (pointerdown)="startTableHeaderColumnResize($event, 42)" (click)="$event.stopPropagation(); $event.preventDefault()"></span></th>
+              <th scope="col" aria-label="Track settings"><span class="gpx-column-resizer" (pointerdown)="startTableHeaderColumnResize($event, 42)" title="Resize settings column"></span></th>
               <th scope="col">Track preview<span class="gpx-column-resizer" (pointerdown)="startTableHeaderColumnResize($event, 42)" (click)="$event.stopPropagation(); $event.preventDefault()"></span></th>
               
             </tr>
@@ -430,7 +432,8 @@
                 <td class="gpx-time-range" [title]="gpxTrackTimeRange(track.path)">{{ track.missing || track.readError ? '—' : gpxTrackTimeRange(track.path) }}</td>
                 <td>{{ track.missing || track.readError ? '—' : formatGpxFileSize(track.sizeBytes) }}</td>
                 <td class="gpx-file-name" [title]="gpxTrackDirectoryPath(track)">{{ gpxTrackDirectoryPath(track) }}</td>
-                <td class="gpx-track-preview-cell"><div class="gpx-track-preview-content">@if (selectedGpxTrackPath() === track.path) { <button type="button" class="gpx-track-edit-button" (click)="openGpxTrackSettings(track)" title="Track Settings" aria-label="Track Settings">✎</button> }<app-gpx-track-preview [track]="track" variant="list" /></div></td>
+                <td class="gpx-track-edit-cell">@if (selectedGpxTrackPath() === track.path) { <button type="button" class="gpx-track-edit-button" (click)="openGpxTrackSettings(track); $event.stopPropagation()" title="Track Settings" aria-label="Track Settings">✎</button> }</td>
+                <td class="gpx-track-preview-cell"><app-gpx-track-preview [track]="track" variant="list" /></td>
                 
               </tr>
             }
