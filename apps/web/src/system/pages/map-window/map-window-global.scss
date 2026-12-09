@@ -1849,16 +1849,6 @@ app-map-window .location-reverse-geocoding .fix-location-position-table tr.fix-l
 
 
 
-/* Location-window tables follow Browse's live Table Font Size preference.
-   Keep the hamburger/action and row-number columns at their compact fixed size. */
-.map-window .settings-tab-panel table:not(.mbtiles-map-table):not(.gpx-database-native-table) :is(th, td):not(.offline-row-actions):not(.gpx-row-actions):not(.routing-point-actions):not(.custom-poi-row-actions) {
-  font-size: var(--gallery-detail-font-size, 12px) !important;
-}
-/* Offline: start at File (after actions, enabled and type). Track: start at File (after actions and Active). */
-.map-window .mbtiles-map-table :is(th, td):nth-child(n+4):not(.offline-row-actions),
-.map-window .gpx-database-native-table :is(th, td):nth-child(n+3):not(.gpx-row-actions) {
-  font-size: var(--gallery-detail-font-size, 12px) !important;
-}
 
 
 
@@ -1964,7 +1954,6 @@ app-map-window .location-reverse-geocoding .fix-location-position-table tr.fix-l
   min-width: 0;
   table-layout: auto;
   color: inherit;
-  font-size: var(--lumascope-table-font-size, var(--gallery-detail-font-size, 12px));
 }
 .map-window .custom-poi-native-table th,
 .map-window .custom-poi-native-table td {
@@ -2019,7 +2008,6 @@ app-map-window .location-reverse-geocoding .fix-location-position-table tr.fix-l
   border-collapse: collapse;
   border-spacing: 0;
   color: inherit;
-  font-size: var(--lumascope-table-font-size, var(--gallery-detail-font-size, 12px));
 }
 .map-window .routing-points-native-table th,
 .map-window .routing-points-native-table td {
@@ -2041,7 +2029,6 @@ app-map-window .location-reverse-geocoding .fix-location-position-table tr.fix-l
 .map-window .routing-points-native-table .routing-point-location { text-align: left; }
 .map-window .routing-points-native-table .routing-point-location {
   font-family: Consolas, monospace;
-  font-size: var(--lumascope-table-font-size, var(--gallery-detail-font-size, 12px));
   font-variant-numeric: tabular-nums;
   color: var(--color-content-default-medium, #aaa);
 }
