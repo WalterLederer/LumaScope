@@ -972,10 +972,8 @@ app-map-window {
 .gpx-database-native-table th,
 .gpx-database-native-table td {
   position: relative;
-  box-sizing: border-box;
   min-width: 0;
   text-align: left;
-  vertical-align: middle;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -1056,9 +1054,7 @@ app-map-window {
     }
 
 
-/* Resizable columns in the offline files table. */
-.offline-files-resizable-table{width:auto;min-width:0;max-width:none;table-layout:auto}
-.offline-files-resizable-table th{position:relative;overflow:visible}
+/* Shared resizer positioning for offline table headers. */
 .offline-column-resizable{table-layout:auto}
 .offline-column-resizable th{position:relative;overflow:visible}
 .offline-column-resizable .offline-column-resizer{user-select:none;-webkit-user-select:none;touch-action:none}
