@@ -159,6 +159,14 @@ export class MapWindow implements OnInit, OnDestroy {
       const root = this.elementRef.nativeElement as HTMLElement;
       const targets = Array.from(root.querySelectorAll(this.horizontalScrollDiagnosticSelectors)) as HTMLElement[];
       const candidates = new Set<HTMLElement>();
+      // Include every actual horizontal/vertical scrollport in the map window,
+      // not only the known table wrappers. This catches regressions introduced
+      // by a different wrapper class or by a nested generic scroll container.
+      for (const element of Array.from(root.querySelectorAll('*')) as HTMLElement[]) {
+        if (element.getClientRects().length === 0) continue;
+        const overflowX = win.getComputedStyle(element).overflowX;
+        if (overflowX === 'auto' || overflowX === 'scroll' || overflowX === 'overlay') candidates.add(element);
+      }
       for (const target of targets) {
         if (target.getClientRects().length === 0) continue;
         candidates.add(target);
