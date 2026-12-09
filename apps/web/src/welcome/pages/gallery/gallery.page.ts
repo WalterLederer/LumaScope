@@ -115,6 +115,20 @@ export class GalleryPage {
 
   @HostListener('document:keydown', ['$event'])
   protected readonly onMainWindowShortcut = (event: KeyboardEvent): void => {
+    if (event.code === 'KeyL') {
+      console.info('[GalleryShortcutTrace] ' + JSON.stringify({
+        type: 'keydown',
+        repeat: event.repeat,
+        shift: event.shiftKey,
+        ctrl: event.ctrlKey,
+        alt: event.altKey,
+        meta: event.metaKey,
+        textInputTarget: this.keyboard.isTextInputTarget(event),
+        target: event.target instanceof Element ? event.target.tagName + (event.target.className ? '.' + String(event.target.className).trim().replace(/\\s+/g, '.') : '') : null,
+        imageViewMounted: !!this.document.querySelector('app-image-view'),
+        time: Math.round(this.document.defaultView?.performance.now() ?? 0)
+      }));
+    }
     if (event.repeat || event.shiftKey || event.ctrlKey || event.altKey || event.metaKey) return;
     if (event.code !== 'KeyL' && event.code !== 'KeyS') return;
     if (this.keyboard.isTextInputTarget(event)) return;
