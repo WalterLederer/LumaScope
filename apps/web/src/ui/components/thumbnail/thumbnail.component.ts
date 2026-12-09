@@ -88,7 +88,7 @@ export class ThumbnailComponent implements OnDestroy {
   private clickSequence = 0;
   private fallbackClickTimer: ReturnType<typeof setTimeout> | null = null;
 
-  private readonly onPrimaryPointerDown = (event: PointerEvent): void => {
+  readonly onPrimaryPointerDown = (event: PointerEvent): void => {
     this.primaryPointerId = null;
     if (event.button !== 0 || !(event.target instanceof Element)
       || event.target.closest('button, a, input, select, textarea, [role="button"], [role="menuitem"]')) return;
@@ -97,7 +97,7 @@ export class ThumbnailComponent implements OnDestroy {
     this.primaryPointerStartY = event.clientY;
   };
 
-  private readonly onPrimaryPointerUp = (event: PointerEvent): void => {
+  readonly onPrimaryPointerUp = (event: PointerEvent): void => {
     if (event.button !== 0 || this.primaryPointerId !== event.pointerId) return;
     this.primaryPointerId = null;
     if (Math.hypot(event.clientX - this.primaryPointerStartX, event.clientY - this.primaryPointerStartY) > 6) return;
@@ -116,7 +116,7 @@ export class ThumbnailComponent implements OnDestroy {
     }, 0);
   };
 
-  private readonly onHostClick = (): void => {
+  readonly onHostClick = (): void => {
     this.clickSequence++;
     if (this.fallbackClickTimer !== null) {
       clearTimeout(this.fallbackClickTimer);
