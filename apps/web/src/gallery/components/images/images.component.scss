@@ -334,9 +334,8 @@
     var(--detail-col-10-width, 65px)    var(--detail-col-11-width, 65px)
     var(--detail-col-12-width, 150px);
 
-  /* The reorder directive builds a track list from stable column keys.
-     Define every key with the exact same width expression as the canonical
-     grid so rows cannot fall back to independently-sized "auto" tracks. */
+  /* Stable column keys provide the preferred widths for the shared
+     native colgroup; the browser calculates each column once for the table. */
   --table-column-width-number: var(--detail-number-width, 42px);
   --table-column-width-actions: var(--detail-actions-width, 66px);
   --table-column-width-thumbnail: max(28px, calc(var(--detail-thumb-width, 36px) + 4px + var(--detail-col-0-delta, 0px)));
