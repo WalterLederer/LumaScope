@@ -306,13 +306,13 @@ html body table:not([role="presentation"]):not(.mbtiles-map-table) > tbody > tr:
 
 /* Location-window data tables use exactly the same row interaction colors as Browse.
    The app-map-window scope raises specificity above the legacy per-table cell surfaces. */
-html body app-map-window .map-window table:not([role="presentation"]):not(.mbtiles-map-table) > tbody > tr:hover:not(.selected):not([aria-selected="true"]) > td {
+html body app-map-window .map-window table:not([role="presentation"]) > tbody > tr:hover:not(.selected):not([aria-selected="true"]) > td {
   background-color: color-mix(in srgb, var(--lumascope-table-hover-color) var(--lumascope-table-hover-opacity), var(--detail-row-base-color, var(--detail-odd-row-color, #ffffff))) !important;
 }
-html body app-map-window .map-window table:not([role="presentation"]):not(.mbtiles-map-table) > tbody > tr:is(.selected, [aria-selected="true"]) > td {
+html body app-map-window .map-window table:not([role="presentation"]) > tbody > tr:is(.selected, [aria-selected="true"]) > td {
   background-color: color-mix(in srgb, var(--detail-selected-row-color, #d18b24) 24%, var(--detail-row-base-color, var(--detail-odd-row-color, #ffffff))) !important;
 }
-html body app-map-window .map-window table:not([role="presentation"]):not(.mbtiles-map-table) > tbody > tr:is(.selected, [aria-selected="true"]):hover > td {
+html body app-map-window .map-window table:not([role="presentation"]) > tbody > tr:is(.selected, [aria-selected="true"]):hover > td {
   background-color: color-mix(in srgb, var(--detail-selected-row-color, #d18b24) 24%, var(--detail-row-base-color, var(--detail-odd-row-color, #ffffff))) !important;
 }
 
