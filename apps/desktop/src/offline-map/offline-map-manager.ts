@@ -8,7 +8,7 @@ import { getOfflineFileEntries, readAppSettings, updateAppSettingsSection } from
 import { addCustomGeoNamesPoi as insertCustomGeoNamesPoi, getCustomGeoNamesPois as readCustomGeoNamesPois, getGeoNamesFeatureCode, getGeoNamesFeatureCodes, getGeoNamesPoiDatabasePath, getGeoNamesPoiSources as readGeoNamesPoiSources, prepareGeoNamesPoiDatabase, queryGeoNamesPois, removeCustomGeoNamesPoi as deleteCustomGeoNamesPoi, updateCustomGeoNamesPoi as saveCustomGeoNamesPoi, setGeoNamesPoiSourceEnabled, type CustomGeoNamesPoiInput, type GeoNamesFeatureCode, type GeoNamesPoi, type GeoNamesPoiImportProgress } from './geonames-poi-database';
 import { getPocketNavigationCategories as readPocketNavigationCategories, importPocketNavigationPois, queryPocketNavigationPois, type PocketNavigationImportProgress } from './pocketnavigation-poi-database';
 export interface OfflineMapStatus { obfMetadataAvailable?:boolean; obfSectionCount?:number; obfSections?:Array<{name:string;minZoom:number;maxZoom:number}>; obfIsBasemap?:boolean; obfMetadataError?:string; type?:'mbtiles'|'obf'|'mapsforge'|'garmin-img'; updateMatched?:boolean; id:string; available:boolean; enabled:boolean; filePath:string; fileName:string; fileSize:number; lastModified:number; name:string; format:string; minZoom:number; maxZoom:number; bounds:string|null; error:string|null; schema?:'shortbread'|'openmaptiles'; vectorLayers?:string[]; updateAvailable?:boolean|null; updateChecked?:boolean; updateDate?:string|null; updateSource?:string|null; }
-export interface OfflineMapCatalogueFile { fileName:string; fileType:'obf'|'mbtiles'|'mapsforge'; dateMs:number|null; source:string; url:string; matched:boolean; }
+export interface OfflineMapCatalogueFile { fileName:string; fileType:'obf'|'mbtiles'|'mapsforge'; dateMs:number|null; source:string; url:string; matched:boolean; localMapsMatched:number; updateAvailable:boolean|null; }
 export interface OfflineMapUpdateCheckResult { maps:OfflineMapStatus[]; checkedAt:string; filesFound:number; matchedMaps:number; unmatchedMaps:number; catalogueFiles:OfflineMapCatalogueFile[]; sourceErrors:string[]; }
 interface RemoteMapFile { fileName:string; dateMs:number|null; source:string; fileType:'obf'|'mbtiles'|'mapsforge'; url:string; }
 export interface OfflineMapImportResult { maps:OfflineMapStatus[]; errors:string[]; }
@@ -529,14 +529,12 @@ export class OfflineMapManager {
   const normalize=(name:string):string=>name.split(/[\\/]/).pop()!.toLowerCase().replace(/\.zip$/i,'').replace(/_2(?=\.obf$)/i,'').normalize('NFKC').replace(/\s+/g,' ').trim();
   const maps=[...this.opened.values()].map(value=>value.status).concat([...this.obfFiles.values()],[...this.mapsforgeFiles.values()]);
   let matchedMaps=0;
-  const matchedCatalogueKeys=new Set<string>();
   for(const item of maps){
    const key=normalize(item.fileName);
    // A catalogue entry is a match by filename and file type. A missing date
    // must not turn an existing download into an unmatched map.
    const matches=files.filter(file=>file.fileType===(item.type??'mbtiles')&&normalize(file.fileName)===key).sort((a,b)=>(b.dateMs??0)-(a.dateMs??0));
    const latest=matches[0];
-   for(const file of matches)matchedCatalogueKeys.add(file.fileType+':'+normalize(file.fileName));
    item.updateChecked=true;
    item.updateMatched=!!latest;
    if(latest)matchedMaps++;
@@ -544,7 +542,12 @@ export class OfflineMapManager {
    item.updateDate=latest?.dateMs!==null&&latest?.dateMs!==undefined?new Date(latest.dateMs).toISOString():null;
    item.updateSource=latest?.source??null;
   }
-  return {maps:await this.getMaps(),checkedAt:new Date().toISOString(),filesFound:files.length,matchedMaps,unmatchedMaps:maps.length-matchedMaps,catalogueFiles:files.map(file=>({...file,matched:matchedCatalogueKeys.has(file.fileType+':'+normalize(file.fileName))})).sort((a,b)=>a.fileName.localeCompare(b.fileName)),sourceErrors};
+  const catalogueFiles=files.map(file=>{
+   const localMatches=maps.filter(item=>file.fileType===(item.type??'mbtiles')&&normalize(file.fileName)===normalize(item.fileName));
+   const updateAvailable=localMatches.some(item=>item.updateAvailable===true)?true:localMatches.length>0&&localMatches.every(item=>item.updateAvailable===false)?false:null;
+   return {...file,matched:localMatches.length>0,localMapsMatched:localMatches.length,updateAvailable};
+  }).sort((a,b)=>a.fileName.localeCompare(b.fileName));
+  return {maps:await this.getMaps(),checkedAt:new Date().toISOString(),filesFound:files.length,matchedMaps,unmatchedMaps:maps.length-matchedMaps,catalogueFiles,sourceErrors};
  };
  @IpcHandler({name:'OfflineMap.setEnabled'})
  readonly setEnabled=async(_event:IpcMainInvokeEvent,id:string,enabled:boolean):Promise<OfflineMapStatus[]>=>{
