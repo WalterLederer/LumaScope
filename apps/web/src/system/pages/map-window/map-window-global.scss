@@ -2305,3 +2305,11 @@ html body app-map-window .map-window .mbtiles-map-table > thead > tr > th:not(.o
   font-variant-numeric: tabular-nums;
   line-height: 1;
 }
+
+/* The catalogue summary sits above the table and must not inherit the
+   narrow, wrapping limit used by compact status labels elsewhere. */
+.map-window .offline-catalogue-summary-status {
+  max-width: none;
+  white-space: nowrap;
+  overflow-wrap: normal;
+}
