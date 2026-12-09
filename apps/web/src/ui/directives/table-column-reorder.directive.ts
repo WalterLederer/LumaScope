@@ -312,11 +312,8 @@ export class TableColumnReorderDirective implements AfterViewInit, OnChanges, On
     const keys = this.appTableColumnReorder ?? [];
     if (!keys.length) return;
     const order = this.getCurrentOrder();
-    const orderedTracks = order.map(key => {
-      const index = keys.indexOf(key);
-      const baseTrack = this.columnTracks[index] ?? 'auto';
-      return `var(--table-column-width-${key}, ${baseTrack})`;
-    }).join(' ');
+    const baseTrackForKey = (key: string): string => this.columnTracks[keys.indexOf(key)] ?? 'auto';
+    const orderedTracks = order.map(key => `var(--table-column-width-${key}, ${baseTrackForKey(key)})`).join(' ');
 
     const usesNativeTableLayout = !this.table.matches('.detail-native-table');
     const colgroup = this.table.querySelector(':scope > colgroup');
@@ -333,7 +330,7 @@ export class TableColumnReorderDirective implements AfterViewInit, OnChanges, On
             for (const key of order) {
               const column = byKey.get(key);
               if (column) {
-                if (usesNativeTableLayout) column.style.width = `var(--table-column-width-${key}, auto)`;
+                if (usesNativeTableLayout) column.style.width = `var(--table-column-width-${key}, ${baseTrackForKey(key)})`;
                 colgroup.appendChild(column);
               }
             }
@@ -372,7 +369,7 @@ export class TableColumnReorderDirective implements AfterViewInit, OnChanges, On
       for (const key of order) {
         const cell = byKey.get(key);
         if (cell && cell.parentElement === row) {
-          if (usesNativeTableLayout) cell.style.width = `var(--table-column-width-${key}, auto)`;
+          if (usesNativeTableLayout) cell.style.width = `var(--table-column-width-${key}, ${baseTrackForKey(key)})`;
           row.appendChild(cell);
         }
       }
