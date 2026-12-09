@@ -57,6 +57,8 @@ const supportedThumbnailExtensions = new Set([
     '(mouseleave)': 'hovered.emit(null)',
     '(pointerdown)': 'onPrimaryPointerDown($event)',
     '(pointerup)': 'onPrimaryPointerUp($event)',
+    '(mousedown)': 'onCompatibilityMouseEvent($event)',
+    '(mouseup)': 'onCompatibilityMouseEvent($event)',
     '(pointercancel)': 'onPrimaryPointerCancel($event)',
     '(gotpointercapture)': 'onPrimaryPointerCaptureChange($event)',
     '(lostpointercapture)': 'onPrimaryPointerCaptureChange($event)',
@@ -93,6 +95,18 @@ export class ThumbnailComponent implements OnDestroy {
   private clickSequence = 0;
   private fallbackClickTimer: ReturnType<typeof setTimeout> | null = null;
   private fallbackPointerSequence = 0;
+
+  readonly onCompatibilityMouseEvent = (event: MouseEvent): void => {
+    if (event.button !== 0) return;
+    console.info('[ClickFallbackTrace] ' + JSON.stringify({
+      table: 'browse', stage: event.type, detail: event.detail,
+      button: event.button, buttons: event.buttons, isTrusted: event.isTrusted,
+      target: event.target instanceof Element
+        ? event.target.tagName + '.' + String(event.target.className ?? '') : null,
+      hostConnected: this.elementRef.nativeElement.isConnected,
+      defaultPrevented: event.defaultPrevented, time: performance.now()
+    }));
+  };
 
   readonly onPrimaryPointerDown = (event: PointerEvent): void => {
     this.primaryPointerId = null;
