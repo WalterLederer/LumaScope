@@ -5,7 +5,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { mkdir, readFile, readdir, rename, unlink, writeFile } from 'node:fs/promises';
 import { delimiter, dirname, join } from 'node:path';
 import { IpcHandler } from '../app/decorators/ipc-handler';
-import { registerAppShutdownTask } from '../app/shutdown-tasks';
+import { registerAppShutdownTask, stopChildProcess } from '../app/shutdown-tasks';
 import { getOfflineFileEntries, readAppSettings, updateAppSettingsSection } from '../settings/app-settings';
 
 const TILE_SIZE = 256;
@@ -148,7 +148,7 @@ class OsmAndHelperWorker {
     const child = this.child;
     this.child = null;
     this.reader = null;
-    if (child && child.exitCode === null) child.kill();
+    if (child) await stopChildProcess(child);
   }
 
   private async renderQueued(z: number, x: number, y: number, generation: number): Promise<Buffer> {
