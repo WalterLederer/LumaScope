@@ -147,25 +147,32 @@ export class MapWindow implements OnInit, OnDestroy {
     this.horizontalScrollDiagnosticFrame = win.requestAnimationFrame(() => {
       this.horizontalScrollDiagnosticFrame = null;
       const root = this.elementRef.nativeElement as HTMLElement;
-      const candidates = Array.from(root.querySelectorAll(this.horizontalScrollDiagnosticSelectors)) as HTMLElement[];
+      const targets = Array.from(root.querySelectorAll(this.horizontalScrollDiagnosticSelectors)) as HTMLElement[];
+      const candidates = new Set<HTMLElement>();
+      for (const target of targets) {
+        if (target.getClientRects().length === 0) continue;
+        candidates.add(target);
+        let ancestor = target.parentElement;
+        while (ancestor && root.contains(ancestor)) {
+          candidates.add(ancestor);
+          if (ancestor === root) break;
+          ancestor = ancestor.parentElement;
+        }
+        target.querySelectorAll('table').forEach(table => {
+          candidates.add(table as HTMLElement);
+          if (table.parentElement) candidates.add(table.parentElement);
+        });
+      }
       for (const element of candidates) {
         if (element.getClientRects().length === 0) continue;
         const style = win.getComputedStyle(element);
-        const overflowX = style.overflowX;
-        if (overflowX !== 'auto' && overflowX !== 'scroll' && overflowX !== 'overlay') continue;
         const rect = element.getBoundingClientRect();
         const table = element.matches('table') ? element : element.querySelector('table');
         const tableRect = table?.getBoundingClientRect();
-        const tableMetrics = table ? {
-          clientWidth: table.clientWidth,
-          scrollWidth: table.scrollWidth,
-          offsetWidth: table.offsetWidth,
-          rectLeft: Math.round(tableRect!.left * 100) / 100,
-          rectRight: Math.round(tableRect!.right * 100) / 100,
-          rectWidth: Math.round(tableRect!.width * 100) / 100
-        } : null;
         const payload = {
           element: element.className || element.tagName.toLowerCase(),
+          tag: element.tagName.toLowerCase(),
+          isTarget: element.matches(this.horizontalScrollDiagnosticSelectors),
           clientWidth: element.clientWidth,
           scrollWidth: element.scrollWidth,
           offsetWidth: element.offsetWidth,
@@ -175,15 +182,22 @@ export class MapWindow implements OnInit, OnDestroy {
           rectWidth: Math.round(rect.width * 100) / 100,
           clientLeft: element.clientLeft,
           clientRight: element.clientLeft + element.clientWidth,
-          overflowX,
+          overflowX: style.overflowX,
           overflowY: style.overflowY,
           scrollbarGutter: style.scrollbarGutter,
-          table: tableMetrics
+          table: table ? {
+            clientWidth: table.clientWidth,
+            scrollWidth: table.scrollWidth,
+            offsetWidth: table.offsetWidth,
+            rectLeft: Math.round(tableRect!.left * 100) / 100,
+            rectRight: Math.round(tableRect!.right * 100) / 100,
+            rectWidth: Math.round(tableRect!.width * 100) / 100
+          } : null
         };
         const signature = JSON.stringify(payload);
         if (this.horizontalScrollDiagnosticSignatures.get(element) === signature) continue;
         this.horizontalScrollDiagnosticSignatures.set(element, signature);
-        console.info('[HSCROLL-DIAG]', payload);
+        console.warn('[HSCROLL-DIAG]', payload);
       }
     });
   }
@@ -2714,6 +2728,8 @@ export class MapWindow implements OnInit, OnDestroy {
     });
     window.addEventListener('storage', this.onGalleryDetailFontSizeStorage);
     window.addEventListener('resize', this.onHorizontalScrollDiagnosticResize, { passive: true });
+    console.warn('[HSCROLL-DIAG] instrumentation active', { selectors: this.horizontalScrollDiagnosticSelectors });
+    this.elementRef.nativeElement.addEventListener('scroll', this.onHorizontalScrollDiagnosticResize, true);
     this.horizontalScrollDiagnosticObserver = new MutationObserver(() => this.scheduleHorizontalScrollDiagnostics());
     this.horizontalScrollDiagnosticObserver.observe(this.elementRef.nativeElement, {
       subtree: true,
@@ -3219,6 +3235,7 @@ export class MapWindow implements OnInit, OnDestroy {
   ngOnDestroy(): void {
     window.removeEventListener('storage', this.onGalleryDetailFontSizeStorage);
     window.removeEventListener('resize', this.onHorizontalScrollDiagnosticResize);
+    this.elementRef.nativeElement.removeEventListener('scroll', this.onHorizontalScrollDiagnosticResize, true);
     this.horizontalScrollDiagnosticObserver?.disconnect();
     this.horizontalScrollDiagnosticObserver = null;
     if (this.horizontalScrollDiagnosticFrame !== null) {
