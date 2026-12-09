@@ -2161,12 +2161,15 @@ html body app-map-window .map-window .mbtiles-map-table > thead > tr > th:not(.o
   text-align: center !important;
 }
 html body app-map-window .map-window .mbtiles-map-table > thead > tr > th:not(.offline-row-actions) .table-sort-button {
-  display: flex !important;
-  flex-direction: column !important;
+  display: inline-flex !important;
+  flex-direction: row !important;
   align-items: center !important;
   justify-content: center !important;
-  gap: 2px !important;
-  width: 100% !important;
+  gap: 4px !important;
+  width: auto !important;
+  max-width: 100% !important;
+  white-space: nowrap !important;
+  vertical-align: middle !important;
 }
 html body app-map-window .map-window .mbtiles-map-table > thead > tr > th:not(.offline-row-actions) {
   font-size: var(--gallery-detail-font-size, 12px) !important;
