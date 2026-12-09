@@ -317,6 +317,7 @@ export class TableColumnReorderDirective implements AfterViewInit, OnChanges, On
 
     const usesNativeTableLayout = !this.table.matches('.detail-native-table');
     const colgroup = this.table.querySelector(':scope > colgroup');
+    let nativeColumnGroupControlsWidth = false;
     if (colgroup) {
       const columns = Array.from(colgroup.children).filter((child): child is HTMLTableColElement =>
         child instanceof HTMLTableColElement);
@@ -327,6 +328,7 @@ export class TableColumnReorderDirective implements AfterViewInit, OnChanges, On
         if (hasAllKeys || !hasAnyKeys) {
           const byKey = new Map(columns.map(column => [column.dataset['tableColumnKey']!, column]));
           if (keys.every(key => byKey.has(key))) {
+            nativeColumnGroupControlsWidth = usesNativeTableLayout;
             for (const key of order) {
               const column = byKey.get(key);
               if (column) {
@@ -369,7 +371,9 @@ export class TableColumnReorderDirective implements AfterViewInit, OnChanges, On
       for (const key of order) {
         const cell = byKey.get(key);
         if (cell && cell.parentElement === row) {
-          if (usesNativeTableLayout) cell.style.width = `var(--table-column-width-${key}, ${baseTrackForKey(key)})`;
+          if (usesNativeTableLayout && !nativeColumnGroupControlsWidth) {
+            cell.style.width = `var(--table-column-width-${key}, ${baseTrackForKey(key)})`;
+          }
           row.appendChild(cell);
         }
       }
