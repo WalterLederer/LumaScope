@@ -173,7 +173,8 @@ export class MapWindow implements OnInit, OnDestroy {
           if (width === null) continue;
           const columnKey = header.dataset['tableColumnKey'];
           if (!columnKey) continue;
-          table.style.setProperty(`--table-column-width-${columnKey}`, `${Math.max(42, width)}px`);
+          const minimumWidth = columnKey === 'number' ? 34 : 42;
+          table.style.setProperty(`--table-column-width-${columnKey}`, `${Math.max(minimumWidth, width)}px`);
         }
       }
     });
