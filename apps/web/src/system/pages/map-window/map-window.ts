@@ -1303,8 +1303,6 @@ export class MapWindow implements OnInit, OnDestroy {
   protected readonly gpxTrackColorMenuPosition = signal({ top: 8, left: 8 });
   protected readonly autoFixLogMenuOpen = signal(false);
   protected readonly gpxRowActionMenuOpen = signal<string | null>(null);
-  protected readonly gpxActionsColumnPosition = signal<'left' | 'right'>('left');
-  protected readonly offlineActionsColumnPosition = signal<'left' | 'right'>('left');
   protected readonly gpxHeaderActionMenuOpen = signal(false);
   protected readonly gpxHeaderActionMenuPosition = signal({ top: 8, left: 8 });
   protected readonly toggleGpxHeaderActionMenu = (event: MouseEvent): void => {
@@ -1318,16 +1316,6 @@ export class MapWindow implements OnInit, OnDestroy {
       position => this.gpxHeaderActionMenuPosition.set(position),
       () => this.gpxHeaderActionMenuOpen()
     );
-  };
-  protected readonly toggleGpxActionsColumnPosition = (): void => {
-    const next = this.gpxActionsColumnPosition() === 'left' ? 'right' : 'left';
-    this.gpxActionsColumnPosition.set(next);
-    this.configuration.updateSystemConfig({ gpxTrackActionsColumnPosition: next });
-  };
-  protected readonly toggleOfflineActionsColumnPosition = (): void => {
-    const next = this.offlineActionsColumnPosition() === 'left' ? 'right' : 'left';
-    this.offlineActionsColumnPosition.set(next);
-    this.configuration.updateSystemConfig({ offlineFilesActionsColumnPosition: next });
   };
   protected readonly gpxRowActionTrack = signal<GpxTrackFile | null>(null);
   protected readonly gpxRowActionMenuPosition = signal({ top: 8, left: 8 });
@@ -1361,7 +1349,6 @@ export class MapWindow implements OnInit, OnDestroy {
     if (this.routePointActionMenuOpen() !== index) this.routePointActionMenuOpen.set(null);
   };
   protected readonly routePointActionMenuPosition = signal({ top: 8, left: 8 });
-  protected readonly routePointActionsColumnPosition = signal<'left' | 'right'>('left');
   protected readonly routePointHeaderActionMenuOpen = signal(false);
   protected readonly routePointHeaderActionMenuPosition = signal({ top: 8, left: 8 });
   protected readonly toggleRoutePointHeaderActionMenu = (event: MouseEvent): void => {
@@ -1370,12 +1357,6 @@ export class MapWindow implements OnInit, OnDestroy {
     if (this.routePointHeaderActionMenuOpen()) { this.routePointHeaderActionMenuOpen.set(false); return; }
     this.routePointHeaderActionMenuPosition.set(this.getRowActionMenuPosition(event, 230, 52, true));
     this.routePointHeaderActionMenuOpen.set(true);
-  };
-  protected readonly toggleRoutePointActionsColumnPosition = (): void => {
-    const next = this.routePointActionsColumnPosition() === 'left' ? 'right' : 'left';
-    this.routePointActionsColumnPosition.set(next);
-    this.configuration.updateSystemConfig({ routeWaypointActionsColumnPosition: next });
-    this.routePointHeaderActionMenuOpen.set(false);
   };
   protected readonly offlineHeaderActionMenuOpen = signal(false);
   protected readonly offlineHeaderActionMenuPosition = signal({ top: 8, left: 8 });
@@ -1969,7 +1950,8 @@ export class MapWindow implements OnInit, OnDestroy {
     const keySignature = keys.join('|');
     const cached = this.tableColumnOrderCache.get(tableId);
     if (cached?.saved === saved && cached.keySignature === keySignature) return cached.order;
-    const valid = saved.filter(key => keys.includes(key));
+    const migrated = saved.map(key => key === 'actions-left' ? 'actions' : key);
+    const valid = migrated.filter(key => keys.includes(key));
     const order = [...(keys.includes('number') && !valid.includes('number') ? ['number'] : []), ...valid, ...keys.filter(key => !valid.includes(key))];
     this.tableColumnOrderCache.set(tableId, { saved, keySignature, order });
     return order;
@@ -1982,8 +1964,8 @@ export class MapWindow implements OnInit, OnDestroy {
       });
     });
   }
-  readonly gpxTrackColumnKeys = ['number', 'actions-left', 'active', 'name', 'points', 'rendered', 'modified', 'time', 'size', 'path', 'preview', 'actions-right'];
-  readonly gpxTrackColumnTracks = ['34px', '46px', 'auto', 'auto', 'auto', 'auto', 'auto', 'auto', 'auto', 'auto', 'auto', '46px'];
+  readonly gpxTrackColumnKeys = ['number', 'actions', 'active', 'name', 'points', 'rendered', 'modified', 'time', 'size', 'path', 'preview'];
+  readonly gpxTrackColumnTracks = ['34px', '46px', 'auto', 'auto', 'auto', 'auto', 'auto', 'auto', 'auto', 'auto', 'auto'];
   readonly gpxTrackColumnOrder = signal<string[]>(this.gpxTrackColumnKeys);
   protected saveGpxTrackColumnOrder(order: string[]): void {
     this.gpxTrackColumnOrder.set(order);
@@ -2019,7 +2001,6 @@ export class MapWindow implements OnInit, OnDestroy {
   protected readonly excludedPoiStatus = signal('');
   protected readonly customPoiHeaderActionMenuOpen = signal(false);
   protected readonly customPoiHeaderActionMenuPosition = signal({ top: 8, left: 8 });
-  protected readonly customPoiActionsColumnPosition = signal<'left' | 'right'>('left');
   protected readonly customPoiImportBusy = signal(false);
   protected readonly customPoiImportStatus = signal('');
   protected readonly customPoiPreviewIcons = signal<Record<string, string>>({});
@@ -2094,12 +2075,6 @@ export class MapWindow implements OnInit, OnDestroy {
     } catch (error) {
       this.resourcePackageScanError.set(error instanceof Error ? error.message : String(error));
     }
-  };
-  protected readonly toggleCustomPoiActionsColumnPosition = (): void => {
-    const next = this.customPoiActionsColumnPosition() === 'left' ? 'right' : 'left';
-    this.customPoiActionsColumnPosition.set(next);
-    this.configuration.updateSystemConfig({ customPoiActionsColumnPosition: next });
-    this.customPoiHeaderActionMenuOpen.set(false);
   };
   protected readonly toggleCustomPoiHeaderActionMenu = (event: MouseEvent): void => {
     event.preventDefault();
@@ -2809,7 +2784,8 @@ export class MapWindow implements OnInit, OnDestroy {
       });
       this.persistedTableColumnOrders.set(config.system.tableColumnOrders ?? {});
       const saved = config.system.tableColumnOrders?.['gpx-tracks'] ?? [];
-      const valid = saved.filter((key: string) => this.gpxTrackColumnKeys.includes(key));
+      const migrated = saved.map((key: string) => key === 'actions-left' ? 'actions' : key);
+      const valid = migrated.filter((key: string) => this.gpxTrackColumnKeys.includes(key));
       this.gpxTrackColumnOrder.set([
          ...(this.gpxTrackColumnKeys.includes('number') && !valid.includes('number') ? ['number'] : []),
          ...valid,
@@ -2837,10 +2813,6 @@ export class MapWindow implements OnInit, OnDestroy {
     document.addEventListener('toggle', this.onDisclosureStateToggle, true);
     document.addEventListener('toggle', this.onTableDisclosureToggle, true);
     this.configuration.config().pipe(take(1)).subscribe(config => {
-      this.gpxActionsColumnPosition.set(config.system.gpxTrackActionsColumnPosition === 'right' ? 'right' : 'left');
-      this.routePointActionsColumnPosition.set(config.system.routeWaypointActionsColumnPosition === 'right' ? 'right' : 'left');
-      this.customPoiActionsColumnPosition.set(config.system.customPoiActionsColumnPosition === 'right' ? 'right' : 'left');
-      this.offlineActionsColumnPosition.set(config.system.offlineFilesActionsColumnPosition === 'right' ? 'right' : 'left');
       this.offlineAddressSearchHistory.set((config.system.offlineAddressSearchHistory ?? []).filter(value => typeof value === 'string' && value.trim().length > 0).slice(0, 15));
     });
     const favoriteLocationsSubscription = this.galleryLocations.locations().subscribe(locations => {
