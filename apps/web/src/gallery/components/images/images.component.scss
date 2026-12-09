@@ -333,6 +333,25 @@
     var(--detail-col-9-width, 220px)
     var(--detail-col-10-width, 65px)    var(--detail-col-11-width, 65px)
     var(--detail-col-12-width, 150px);
+
+  /* The reorder directive builds a track list from stable column keys.
+     Define every key with the exact same width expression as the canonical
+     grid so rows cannot fall back to independently-sized "auto" tracks. */
+  --table-column-width-number: var(--detail-number-width, 42px);
+  --table-column-width-actions: var(--detail-actions-width, 66px);
+  --table-column-width-thumbnail: max(28px, calc(var(--detail-thumb-width, 36px) + 4px + var(--detail-col-0-delta, 0px)));
+  --table-column-width-name: var(--detail-col-1-width, 210px);
+  --table-column-width-date: var(--detail-col-2-width, 150px);
+  --table-column-width-gpsDate: var(--detail-col-3-width, 150px);
+  --table-column-width-dimensions: var(--detail-col-4-width, 130px);
+  --table-column-width-size: var(--detail-col-5-width, 100px);
+  --table-column-width-suffix: var(--detail-col-6-width, 75px);
+  --table-column-width-gps: var(--detail-col-7-width, 150px);
+  --table-column-width-location: var(--detail-col-8-width, 240px);
+  --table-column-width-path: var(--detail-col-9-width, 220px);
+  --table-column-width-dynamicRange: var(--detail-col-10-width, 65px);
+  --table-column-width-thumbnailStatus: var(--detail-col-11-width, 65px);
+  --table-column-width-fullSize: var(--detail-col-12-width, 150px);
   display: block;
   width: max-content;
   min-width: 0;
