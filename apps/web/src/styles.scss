@@ -645,6 +645,8 @@ html body :is(
   cursor: col-resize !important;
   touch-action: none !important;
   pointer-events: auto !important;
+  user-select: none !important;
+  -webkit-user-select: none !important;
 }
 /* The final column has no following boundary to straddle. Keep its hit area
    inside the table edge so it cannot create a phantom horizontal scroll range. */
