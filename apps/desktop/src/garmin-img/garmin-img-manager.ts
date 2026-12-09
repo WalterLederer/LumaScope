@@ -92,7 +92,7 @@ class GarminImgWorkerClient {
             const levels = (map.zoom_levels ?? []).map(level => `L${level.level}/B${level.bits}`).join(',');
             return `  ${map.name}: ${boundsText}; overview=${map.has_overview_levels ? 'yes' : 'no'}; levels=${levels || 'n/a'}`;
           });
-          console.info(`[Garmin IMG] Loaded ${response.maps.length} map(s):\\n${mapSummary.join('\\n')}`);
+          console.info(`[Garmin IMG] Loaded ${response.maps.length} map(s):\\n${mapSummary.join('\n')}`);
         }
         const workerResponseMs = Math.round(performance.now() - workerStartedAt);
         const totalMs = Math.round(performance.now() - requestedAt);
@@ -148,7 +148,7 @@ class GarminImgWorkerClient {
     if (!child) return;
     await stopChildProcess(child, () => {
       if (child.stdin.writable && !child.stdin.destroyed && !child.stdin.writableEnded) {
-        child.stdin.write(JSON.stringify({ command: 'quit' }) + '\\n');
+        child.stdin.write(JSON.stringify({ command: 'quit' }) + '\n');
       }
     });
 
