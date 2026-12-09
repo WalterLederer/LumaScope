@@ -31,10 +31,55 @@ export class TableColumnReorderDirective implements AfterViewInit, OnChanges, On
   private sourceHeader: HTMLTableCellElement | null = null;
   private suppressClickUntil = 0;
   private selectionTracePointerId: number | null = null;
+  private offlineRowPointerId: number | null = null;
+  private offlineRowPointerStartX = 0;
+  private offlineRowPointerStartY = 0;
+  private offlinePointerRow: HTMLTableRowElement | null = null;
+  private offlineClickSequence = 0;
+  private offlineFallbackClickTimer: ReturnType<typeof setTimeout> | null = null;
+  private offlineFallbackSequence = 0;
   private readonly onSelectionPointerEnd = (event: PointerEvent): void => {
     if (!this.isSelectionDiagnosticTable() || this.selectionTracePointerId !== event.pointerId) return;
     this.logSelectionEvent(event.type, event);
     this.selectionTracePointerId = null;
+    if (event.type !== 'pointerup' || !this.table.matches('.mbtiles-map-table')
+      || this.offlineRowPointerId !== event.pointerId) return;
+    const row = event.target instanceof Element ? event.target.closest('tbody > tr') as HTMLTableRowElement | null : null;
+    const startRow = this.offlinePointerRow;
+    this.offlineRowPointerId = null;
+    this.offlinePointerRow = null;
+    const movement = Math.hypot(event.clientX - this.offlineRowPointerStartX, event.clientY - this.offlineRowPointerStartY);
+    const sequence = ++this.offlineFallbackSequence;
+    console.info('[ClickFallbackTrace] ' + JSON.stringify({
+      table: 'offline', stage: 'pointerup', pointerId: event.pointerId, sequence,
+      sameRow: !!row && row === startRow, movement,
+      startRow: startRow?.textContent?.trim().slice(0, 80) ?? null,
+      endRow: row?.textContent?.trim().slice(0, 80) ?? null,
+      defaultPrevented: event.defaultPrevented, time: performance.now()
+    }));
+    if (!row || row !== startRow || movement > 6) return;
+    const clickSequence = this.offlineClickSequence;
+    if (this.offlineFallbackClickTimer !== null) clearTimeout(this.offlineFallbackClickTimer);
+    const scheduledAt = performance.now();
+    this.offlineFallbackClickTimer = setTimeout(() => {
+      this.offlineFallbackClickTimer = null;
+      const nativeClickMissing = this.offlineClickSequence === clickSequence;
+      console.info('[ClickFallbackTrace] ' + JSON.stringify({
+        table: 'offline', stage: 'fallback-decision', pointerId: event.pointerId, sequence,
+        nativeClickMissing, clickSequenceBefore: clickSequence, clickSequenceAfter: this.offlineClickSequence,
+        rowConnected: row.isConnected, delayMs: performance.now() - scheduledAt, time: performance.now()
+      }));
+      if (!nativeClickMissing || !row.isConnected) return;
+      console.warn('[ClickFallbackTrace] ' + JSON.stringify({
+        table: 'offline', stage: 'fallback-fired', pointerId: event.pointerId, sequence, time: performance.now()
+      }));
+      row.dispatchEvent(new MouseEvent('click', {
+        bubbles: true, cancelable: true, view: this.table.ownerDocument.defaultView, button: 0, detail: 1
+      }));
+    }, 0);
+    console.info('[ClickFallbackTrace] ' + JSON.stringify({
+      table: 'offline', stage: 'fallback-scheduled', pointerId: event.pointerId, sequence, time: performance.now()
+    }));
   };
 
   private readonly onDocumentClickCapture = (event: MouseEvent): void => {
@@ -79,6 +124,21 @@ export class TableColumnReorderDirective implements AfterViewInit, OnChanges, On
     if (event.button === 0 && this.isSelectionDiagnosticTable()) {
       this.selectionTracePointerId = event.pointerId;
       this.logSelectionEvent('pointerdown', event);
+    }
+    if (event.button === 0 && this.table.matches('.mbtiles-map-table')) {
+      const target = event.target instanceof Element ? event.target : null;
+      const row = target?.closest('tbody > tr') as HTMLTableRowElement | null;
+      const interactive = target?.closest('button, a, input, select, textarea, [role="button"], [role="menuitem"]');
+      this.offlineRowPointerId = row && !interactive ? event.pointerId : null;
+      this.offlinePointerRow = row && !interactive ? row : null;
+      this.offlineRowPointerStartX = event.clientX;
+      this.offlineRowPointerStartY = event.clientY;
+      console.info('[ClickFallbackTrace] ' + JSON.stringify({
+        table: 'offline', stage: 'pointerdown', pointerId: event.pointerId,
+        eligibleRow: !!row && !interactive, row: row?.textContent?.trim().slice(0, 80) ?? null,
+        target: target?.tagName + '.' + String(target?.className ?? ''),
+        defaultPrevented: event.defaultPrevented, time: performance.now()
+      }));
     }
     if (event.button !== 0 || this.pointerId !== null) return;
     const target = event.target;
@@ -160,6 +220,19 @@ export class TableColumnReorderDirective implements AfterViewInit, OnChanges, On
 
   private readonly onClickCapture = (event: MouseEvent): void => {
     if (this.isSelectionDiagnosticTable()) this.logSelectionEvent('click-capture', event);
+    if (this.table.matches('.mbtiles-map-table')) {
+      this.offlineClickSequence++;
+      if (this.offlineFallbackClickTimer !== null) {
+        clearTimeout(this.offlineFallbackClickTimer);
+        this.offlineFallbackClickTimer = null;
+      }
+      console.info('[ClickFallbackTrace] ' + JSON.stringify({
+        table: 'offline', stage: 'native-click-capture', clickSequence: this.offlineClickSequence,
+        detail: event.detail, button: event.button, defaultPrevented: event.defaultPrevented,
+        target: event.target instanceof Element ? event.target.tagName + '.' + String(event.target.className ?? '') : null,
+        time: performance.now()
+      }));
+    }
     if (this.suppressClickUntil <= 0) return;
     const view = this.table.ownerDocument.defaultView;
     const now = view?.performance.now() ?? Number.POSITIVE_INFINITY;
@@ -257,6 +330,10 @@ export class TableColumnReorderDirective implements AfterViewInit, OnChanges, On
 
   ngOnDestroy(): void {
     this.observer?.disconnect();
+    if (this.offlineFallbackClickTimer !== null) clearTimeout(this.offlineFallbackClickTimer);
+    this.offlineFallbackClickTimer = null;
+    this.offlineRowPointerId = null;
+    this.offlinePointerRow = null;
     this.table.removeEventListener('pointerdown', this.onPointerDown);
     this.table.removeEventListener('click', this.onClickCapture, true);
     const doc = this.table.ownerDocument;
