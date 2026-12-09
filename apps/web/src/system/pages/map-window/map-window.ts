@@ -210,6 +210,43 @@ export class MapWindow implements OnInit, OnDestroy {
             rectLeft: Math.round(tableRect!.left * 100) / 100,
             rectRight: Math.round(tableRect!.right * 100) / 100,
             rectWidth: Math.round(tableRect!.width * 100) / 100,
+            computed: (() => {
+              const tableStyle = win.getComputedStyle(table);
+              return {
+                width: tableStyle.width,
+                minWidth: tableStyle.minWidth,
+                maxWidth: tableStyle.maxWidth,
+                boxSizing: tableStyle.boxSizing,
+                borderCollapse: tableStyle.borderCollapse,
+                borderSpacing: tableStyle.borderSpacing
+              };
+            })(),
+            columns: (() => {
+              const columns = Array.from(table.querySelectorAll(':scope > colgroup > col')) as HTMLTableColElement[];
+              const headers = Array.from(table.querySelectorAll('thead th')) as HTMLTableCellElement[];
+              const firstRow = table.querySelector('tbody tr');
+              const cells = firstRow ? Array.from(firstRow.children) as HTMLTableCellElement[] : [];
+              return columns.map((column, index) => {
+                const header = headers[index] ?? null;
+                const cell = cells[index] ?? null;
+                const columnStyle = win.getComputedStyle(column);
+                const cellStyle = cell ? win.getComputedStyle(cell) : null;
+                const cellRect = cell?.getBoundingClientRect();
+                return {
+                  index,
+                  colWidth: columnStyle.width,
+                  colInlineWidth: column.style.width,
+                  header: header?.textContent?.trim().replace(/\\s+/g, ' ').slice(0, 40) ?? '',
+                  headerWidth: header ? Math.round(header.getBoundingClientRect().width * 100) / 100 : null,
+                  cellWidth: cellRect ? Math.round(cellRect.width * 100) / 100 : null,
+                  cellComputedWidth: cellStyle?.width ?? null,
+                  cellMinWidth: cellStyle?.minWidth ?? null,
+                  cellPadding: cellStyle ? [cellStyle.paddingLeft, cellStyle.paddingRight] : null,
+                  cellBorders: cellStyle ? [cellStyle.borderLeftWidth, cellStyle.borderRightWidth] : null,
+                  cellBoxSizing: cellStyle?.boxSizing ?? null
+                };
+              });
+            })(),
             parentChain: (() => {
               const chain: Array<Record<string, unknown>> = [];
               let parent = table.parentElement;
