@@ -179,13 +179,11 @@ html body :is(button, span, ui-action-button).file-row-menu-trigger[aria-expande
 }
 
 html body table:not([role="presentation"]) {
-  /* All data tables use the same collapsed-border model. Component styles
-     must not switch an individual table back to separate borders. */
-  border-collapse: collapse !important;
+  /* Separate borders give every grid edge exactly one owner. Collapsed
+     borders can be suppressed or doubled by sticky header painting. */
+  border-collapse: separate !important;
   border-spacing: 0 !important;
-  /* Collapsed table borders and low-opacity shadows made the previous
-     surface shadow effectively invisible. Give every data table a clear edge. */
-  box-shadow: 0 2px 7px rgb(0 0 0 / 34%), 0 0 1px 1px rgb(128 128 128 / 42%) !important;
+  box-shadow: 0 2px 7px rgb(0 0 0 / 34%) !important;
 }
 
 /* Scroll containers clip descendant table shadows at their viewport edge.
@@ -480,36 +478,14 @@ html body :is(
   border: 0 !important;
   box-shadow: none !important;
 }
-/* Sticky header cells use the same configurable line width and color as the
-   body grid. Inset edges stay painted above scrolling rows in Chromium. */
+/* Sticky headers keep an opaque surface. Their real borders are
+   supplied by the same single-owner cell-border contract as body rows. */
 html body table:not([role="presentation"]) > thead > tr > th {
-  background-color: var(--color-surface-default-low, #fff) !important;
+  background: var(--color-surface-default-low, #fff) !important;
   background-image: none !important;
-  /* Collapsed borders can be painted underneath a sticky thead in Chromium.
-     Draw the shared one-pixel header grid inside each opaque sticky cell. */
-  border: 0 !important;
-  box-shadow:
-    inset calc(-1 * var(--lumascope-table-line-width, 1px)) 0 0 var(--lumascope-table-line-color, var(--color-content-default-low, #454545)),
-    inset 0 calc(-1 * var(--lumascope-table-line-width, 1px)) 0 var(--lumascope-table-line-color, var(--color-content-default-low, #454545)) !important;
 }
 html body table:not([role="presentation"]) > thead > tr:first-child > th {
-  box-shadow:
-    inset calc(-1 * var(--lumascope-table-line-width, 1px)) 0 0 var(--lumascope-table-line-color, var(--color-content-default-low, #454545)),
-    inset 0 calc(-1 * var(--lumascope-table-line-width, 1px)) 0 var(--lumascope-table-line-color, var(--color-content-default-low, #454545)),
-    inset 0 var(--lumascope-table-line-width, 1px) 0 var(--lumascope-table-line-color, var(--color-content-default-low, #454545)) !important;
-}
-html body table:not([role="presentation"]) > thead > tr > th:first-child {
-  box-shadow:
-    inset calc(-1 * var(--lumascope-table-line-width, 1px)) 0 0 var(--lumascope-table-line-color, var(--color-content-default-low, #454545)),
-    inset 0 calc(-1 * var(--lumascope-table-line-width, 1px)) 0 var(--lumascope-table-line-color, var(--color-content-default-low, #454545)),
-    inset var(--lumascope-table-line-width, 1px) 0 0 var(--lumascope-table-line-color, var(--color-content-default-low, #454545)) !important;
-}
-html body table:not([role="presentation"]) > thead > tr:first-child > th:first-child {
-  box-shadow:
-    inset calc(-1 * var(--lumascope-table-line-width, 1px)) 0 0 var(--lumascope-table-line-color, var(--color-content-default-low, #454545)),
-    inset 0 calc(-1 * var(--lumascope-table-line-width, 1px)) 0 var(--lumascope-table-line-color, var(--color-content-default-low, #454545)),
-    inset 0 var(--lumascope-table-line-width, 1px) 0 var(--lumascope-table-line-color, var(--color-content-default-low, #454545)),
-    inset var(--lumascope-table-line-width, 1px) 0 0 var(--lumascope-table-line-color, var(--color-content-default-low, #454545)) !important;
+  border-top: var(--lumascope-table-line-width) solid var(--lumascope-table-line-color) !important;
 }
 
 
