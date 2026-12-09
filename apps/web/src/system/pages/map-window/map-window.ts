@@ -158,6 +158,7 @@ export class MapWindow implements OnInit, OnDestroy {
     };
   });
   private tableAutofitFrame: number | null = null;
+  private readonly manuallyResizedTables = new WeakSet<HTMLTableElement>();
   private readonly onGalleryDetailFontSizeStorage = (event: StorageEvent): void => {
     if (event.key !== 'galleryDetailFontSize' && event.key !== null) return;
     this.galleryDetailFontSize.set(this.readGalleryDetailFontSize());
@@ -175,10 +176,16 @@ export class MapWindow implements OnInit, OnDestroy {
       for (const table of tables) {
         if (table.getClientRects().length === 0) continue;
         const headers = Array.from(table.querySelectorAll('thead th')) as HTMLTableCellElement[];
-        const measurableHeaders = headers.filter(header =>
-          header.querySelector('.offline-column-resizer, .gpx-column-resizer, .grid-column-resizer')
-          && !header.hidden && header.getClientRects().length > 0 && !!header.dataset['tableColumnKey']
-        );
+        const measurableHeaders = headers.filter(header => {
+          const key = header.dataset['tableColumnKey'];
+          return !!key
+            && !!header.querySelector('.offline-column-resizer, .gpx-column-resizer, .grid-column-resizer')
+            && !header.hidden
+            && header.getClientRects().length > 0
+            // Autofit only initializes a column. Never replace a measured or
+            // user-resized width on a later tab/disclosure refresh.
+            && !table.style.getPropertyValue(`--table-column-width-${key}`).trim();
+        });
         const measuredWidths = measureTableColumnsContentWidths(table, measurableHeaders.map(header => header.cellIndex));
         for (const header of measurableHeaders) {
           const columnKey = header.dataset['tableColumnKey'];
@@ -9304,8 +9311,41 @@ export class MapWindow implements OnInit, OnDestroy {
     const startWidth = header.getBoundingClientRect().width;
     if (!Number.isFinite(startWidth) || startWidth <= 0) return;
 
+    // Freeze the current rendered widths before dragging. With auto table
+    // layout Chromium redistributes intrinsic width between neighboring
+    // columns on every pointer move, making the wrong columns appear to resize.
+    const colgroup = table.querySelector(':scope > colgroup');
+    const columns = colgroup
+      ? Array.from(colgroup.children).filter((node): node is HTMLTableColElement => node instanceof HTMLTableColElement)
+      : [];
+    const headerByKey = new Map(
+      Array.from(table.tHead?.rows[0]?.cells ?? [])
+        .map(cell => [cell.dataset['tableColumnKey'], cell] as const)
+        .filter((entry): entry is readonly [string, HTMLTableCellElement] => !!entry[0])
+    );
+    let totalWidth = 0;
+    for (const column of columns) {
+      const key = column.dataset['tableColumnKey'];
+      const cell = key ? headerByKey.get(key) : undefined;
+      if (!key || !cell || cell.hidden) continue;
+      const renderedWidth = cell.getBoundingClientRect().width;
+      if (!Number.isFinite(renderedWidth) || renderedWidth <= 0) continue;
+      table.style.setProperty(`--table-column-width-${key}`, `${renderedWidth}px`);
+      totalWidth += renderedWidth;
+    }
+    if (totalWidth > 0) {
+      this.manuallyResizedTables.add(table);
+      table.classList.add('table-column-resize-active');
+      table.style.setProperty('--table-resize-total-width', `${totalWidth}px`);
+    }
+
     startTableColumnResize(event, startWidth, effectiveMinimum, maximumWidth,
-      width => table.style.setProperty(`--table-column-width-${columnKey}`, `${width}px`),
+      width => {
+        table.style.setProperty(`--table-column-width-${columnKey}`, `${width}px`);
+        if (totalWidth > 0) {
+          table.style.setProperty('--table-resize-total-width', `${Math.max(1, totalWidth - startWidth + width)}px`);
+        }
+      },
       () => {},
     );
   };
