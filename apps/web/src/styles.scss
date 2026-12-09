@@ -562,14 +562,11 @@ html body app-images .detail-native-table > thead > tr > th.detail-row-number-he
   color: #111 !important;
   font-variant-numeric: tabular-nums !important;
 }
-/* Browse header rows are grid-backed rather than native table rows.
-   Use one shared cell layout so every header item is centered on both axes;
-   this applies identically to the label and statistics rows. */
+/* Browse headers are native table cells, just like every other table.
+   Center their content without changing the table-cell display model. */
 html body app-images .detail-native-table > thead > tr > th {
-  display: flex !important;
-  flex-direction: column !important;
-  align-items: center !important;
-  justify-content: center !important;
+  display: table-cell !important;
+  vertical-align: middle !important;
   min-width: 0 !important;
   text-align: center !important;
 }
