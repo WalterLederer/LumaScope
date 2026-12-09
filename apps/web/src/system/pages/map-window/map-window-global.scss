@@ -434,7 +434,6 @@ app-map-window {
     .memory-process-table th:first-child,.memory-process-table td:first-child{text-align:left}
     .memory-process-table th:not(:first-child),.memory-process-table td:not(:first-child){text-align:right}
     .mbtiles-map-table td{text-align:left;vertical-align:middle}
-    .mbtiles-map-table th{position:sticky;top:0;z-index:1}
     .mbtiles-map-table th .table-sort-button{background-color:transparent!important;color:inherit!important;border:0!important;box-shadow:none!important}
     .mbtiles-map-table .mbtiles-enabled-column{text-align:center}
     .mbtiles-enabled-column input{margin:0;accent-color:var(--theme-button-color,#287fc4);vertical-align:middle}
@@ -2038,11 +2037,13 @@ app-map-window .location-reverse-geocoding .fix-location-position-table tr.fix-l
 
 
 
+/* The offline catalogue scrolls inside its own viewport. Keep only the
+   sticky positioning here; the shared table-header contract owns its frame
+   and background, including the inset borders that remain visible on scroll. */
 .map-window .mbtiles-map-table thead th {
   position: sticky !important;
   top: 0 !important;
   z-index: 20 !important;
-  background: var(--color-surface-default-low, #252629) !important;
 }
 
 /* The offline list must not become a vertical scroll container for sticky
