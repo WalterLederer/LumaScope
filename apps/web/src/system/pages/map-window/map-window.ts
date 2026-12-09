@@ -9289,19 +9289,16 @@ export class MapWindow implements OnInit, OnDestroy {
     const cell = handle.closest('th') as HTMLTableCellElement | null;
     if (!table || !cell) return;
     const columnKey = cell.dataset['tableColumnKey'];
-    const columns = Array.from(table.querySelectorAll<HTMLTableColElement>(':scope > colgroup > col'));
-    const column = (columnKey ? columns.find(value => value.dataset['tableColumnKey'] === columnKey) : null)
-      ?? columns[cell.cellIndex]
-      ?? null;
-    const startWidth = column?.getBoundingClientRect().width || cell.getBoundingClientRect().width;
+    if (!columnKey) return;
+    const startWidth = cell.getBoundingClientRect().width;
     if (!Number.isFinite(startWidth) || startWidth <= 0) return;
     const minimum = table.classList.contains('offline-address-results-table')
       ? ([200, 64, 72, 72, 60, 70, 64, 32, 120][cell.cellIndex] ?? 42)
       : 42;
-    startTableColumnResize(event, startWidth, minimum, 1200, width => {
-      if (column) column.style.width = `${width}px`;
-      if (columnKey) table.style.setProperty(`--table-column-width-${columnKey}`, `${width}px`);
-    }, () => {});
+    startTableColumnResize(event, startWidth, minimum, 1200,
+      width => table.style.setProperty(`--table-column-width-${columnKey}`, `${width}px`),
+      () => {},
+    );
   };
   protected readonly offlineAddressResultsColumnWidth = (_columnIndex: number): string => 'auto';
   protected readonly routingPointListMaxHeight = (): string => {
