@@ -378,10 +378,6 @@ app-map-window {
     .map-source-picker-table th,.map-source-picker-table td{white-space:nowrap}
 
 
-.map-source-picker-table tr.map-source-mbtiles-row>td{background:color-mix(in srgb,var(--offline-mbtiles-bg) 16%,var(--color-surface-default-high,#252932))}
-.map-source-picker-table tr.map-source-obf-row>td{background:color-mix(in srgb,var(--offline-obf-bg) 16%,var(--color-surface-default-high,#252932))}
-.map-source-picker-table tr.map-source-mapsforge-row>td{background:color-mix(in srgb,var(--offline-mapsforge-bg) 16%,var(--color-surface-default-high,#252932))}
-.map-source-picker-table tr.map-source-garmin-row>td{background:color-mix(in srgb,var(--offline-garmin-bg) 16%,var(--color-surface-default-high,#252932))}
     .map-source-picker-table tbody tr.map-source-debug-only,.map-source-picker-table tbody tr.map-source-debug-only td,.map-source-picker-table tbody tr.map-source-debug-only td *{color:#a0a0a0!important}
     .map-source-debug-hint{color:inherit;font-size:.88em;font-style:italic;opacity:.9}
     .map-source-picker-table td:nth-child(2){font-family:monospace}
