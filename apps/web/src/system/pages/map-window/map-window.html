@@ -433,7 +433,7 @@
                 <td class="gpx-time-range" [title]="gpxTrackTimeRange(track.path)">{{ track.missing || track.readError ? '—' : gpxTrackTimeRange(track.path) }}</td>
                 <td>{{ track.missing || track.readError ? '—' : formatGpxFileSize(track.sizeBytes) }}</td>
                 <td class="gpx-file-name" [title]="gpxTrackDirectoryPath(track)">{{ gpxTrackDirectoryPath(track) }}</td>
-                <td class="gpx-track-preview-cell">@if (selectedGpxTrackPath() === track.path) { <button type="button" class="gpx-track-edit-button" (click)="openGpxTrackSettings(track)" title="Track Settings" aria-label="Track Settings">✎</button> }<app-gpx-track-preview [track]="track" variant="list" /></td>
+                <td class="gpx-track-preview-cell"><div class="gpx-track-preview-content">@if (selectedGpxTrackPath() === track.path) { <button type="button" class="gpx-track-edit-button" (click)="openGpxTrackSettings(track)" title="Track Settings" aria-label="Track Settings">✎</button> }<app-gpx-track-preview [track]="track" variant="list" /></div></td>
                 
               </tr>
             }
