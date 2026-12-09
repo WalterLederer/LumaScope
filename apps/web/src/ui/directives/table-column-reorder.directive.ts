@@ -349,7 +349,7 @@ export class TableColumnReorderDirective implements AfterViewInit, OnChanges, On
         child instanceof HTMLTableCellElement);
       if (row.classList.contains('detail-empty-state') && cells.length === 1 && cells[0].colSpan > 1) {
         if (!usesNativeTableLayout) {
-          if (!usesNativeTableLayout) row.style.gridTemplateColumns = orderedTracks;
+          row.style.gridTemplateColumns = orderedTracks;
           cells[0].style.gridColumn = '1 / -1';
         }
         continue;
@@ -376,7 +376,7 @@ export class TableColumnReorderDirective implements AfterViewInit, OnChanges, On
           row.appendChild(cell);
         }
       }
-      row.style.gridTemplateColumns = orderedTracks;
+      if (!usesNativeTableLayout) row.style.gridTemplateColumns = orderedTracks;
     }
 
     this.table.classList.add('table-columns-reorder-enabled');
