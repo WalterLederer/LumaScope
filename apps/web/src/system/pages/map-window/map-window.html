@@ -590,21 +590,14 @@
       <div class="routing-points-list" [style.max-height]="routingPointListMaxHeight()">
         <table class="routing-points-native-table" aria-label="Route points"
           [appTableColumnReorder]="['number', 'actions', 'use', 'mark', 'name', 'location']"
-          [columnOrder]="tableColumnOrder('routing-points', ['number', 'actions', 'use', 'mark', 'name', 'location'])"
-          [columnTracks]="['34px', '46px', 'auto', 'auto', 'auto', 'auto']"
-          (columnOrderChange)="saveTableColumnOrder('routing-points', $event)"
-          [style.--routingPointColumnWidths-0]="mapGridColumnWidth('routingPointColumnWidths', 0)"
-          [style.--routingPointColumnWidths-1]="mapGridColumnWidth('routingPointColumnWidths', 1)"
-          [style.--routingPointColumnWidths-2]="mapGridColumnWidth('routingPointColumnWidths', 2)"
-          [style.--routingPointColumnWidths-3]="mapGridColumnWidth('routingPointColumnWidths', 3)">
+          [columnOrder]="tableColumnOrder('routing-points', ['number', 'actions', 'use', 'mark', 'name', 'location'])"(columnOrderChange)="saveTableColumnOrder('routing-points', $event)">
           <colgroup>
-            <col style="width:34px">
-            <col style="width:46px">
-            <col style="width:auto">
-            <col style="width:auto">
-            <col style="width:auto">
-            <col style="width:auto">
-            
+            <col style="width:var(--table-column-width-number, 34px)">
+            <col style="width:var(--table-column-width-actions, 42px)">
+            <col style="width:var(--table-column-width-use, auto)">
+            <col style="width:var(--table-column-width-mark, auto)">
+            <col style="width:var(--table-column-width-name, auto)">
+            <col style="width:var(--table-column-width-location, auto)">
           </colgroup>
           <thead>
             <tr class="routing-points-native-header">
@@ -612,10 +605,10 @@
               <th scope="col" class="routing-header-actions"><span class="grid-column-resizer" (pointerdown)="startTableHeaderColumnResize($event, 42)" title="Resize actions column"></span>
                 <button type="button" class="file-row-menu-trigger lumascope-table-icon-button" (click)="toggleRoutePointHeaderActionMenu($event)" [attr.aria-expanded]="routePointHeaderActionMenuOpen()" aria-haspopup="menu" aria-label="Routing points list options" title="Routing points list options">☰</button>
               </th>
-              <th scope="col" class="routing-header-active">Use<span class="grid-column-resizer" (pointerdown)="startMapGridColumnResize($event, '.routing-points-native-table', 'routingPointColumnWidths', 0, 28)" title="Resize Use column"></span></th>
-              <th scope="col" class="routing-header-endpoint">Mark<span class="grid-column-resizer" (pointerdown)="startMapGridColumnResize($event, '.routing-points-native-table', 'routingPointColumnWidths', 1, 32)" title="Resize Mark column"></span></th>
-              <th scope="col" class="routing-header-name">Name<span class="grid-column-resizer" (pointerdown)="startMapGridColumnResize($event, '.routing-points-native-table', 'routingPointColumnWidths', 2, 100)" title="Resize Name column"></span></th>
-              <th scope="col" class="routing-header-location">Location<span class="grid-column-resizer" (pointerdown)="startMapGridColumnResize($event, '.routing-points-native-table', 'routingPointColumnWidths', 3, 120)" title="Resize Location column"></span></th>
+              <th scope="col" class="routing-header-active">Use<span class="grid-column-resizer" (pointerdown)="startMapGridColumnResize($event, '.routing-points-native-table', 28)" title="Resize Use column"></span></th>
+              <th scope="col" class="routing-header-endpoint">Mark<span class="grid-column-resizer" (pointerdown)="startMapGridColumnResize($event, '.routing-points-native-table', 32)" title="Resize Mark column"></span></th>
+              <th scope="col" class="routing-header-name">Name<span class="grid-column-resizer" (pointerdown)="startMapGridColumnResize($event, '.routing-points-native-table', 100)" title="Resize Name column"></span></th>
+              <th scope="col" class="routing-header-location">Location<span class="grid-column-resizer" (pointerdown)="startMapGridColumnResize($event, '.routing-points-native-table', 120)" title="Resize Location column"></span></th>
               
             </tr>
           </thead>
@@ -698,21 +691,14 @@
     <div class="custom-poi-table-scroll">
     <table class="custom-poi-native-table" aria-label="User-defined POIs"
       [appTableColumnReorder]="['number', 'actions', 'preview', 'name', 'feature', 'coordinates']"
-      [columnOrder]="tableColumnOrder('custom-poi', ['number', 'actions', 'preview', 'name', 'feature', 'coordinates'])"
-      [columnTracks]="['34px', '52px', 'auto', 'auto', 'auto', 'auto']"
-      (columnOrderChange)="saveTableColumnOrder('custom-poi', $event)"
-      [style.--customPoiColumnWidths-1]="mapGridColumnWidth('customPoiColumnWidths', 1)"
-      [style.--customPoiColumnWidths-2]="mapGridColumnWidth('customPoiColumnWidths', 2)"
-      [style.--customPoiColumnWidths-3]="mapGridColumnWidth('customPoiColumnWidths', 3)"
-      [style.--customPoiColumnWidths-4]="mapGridColumnWidth('customPoiColumnWidths', 4)">
+      [columnOrder]="tableColumnOrder('custom-poi', ['number', 'actions', 'preview', 'name', 'feature', 'coordinates'])"(columnOrderChange)="saveTableColumnOrder('custom-poi', $event)">
       <colgroup>
-        <col [style.width]="'var(--table-column-width-number, 34px)'">
-        <col [style.width]="'var(--table-column-width-actions, 52px)'">
-        <col style="width:auto">
-        <col style="width:auto">
-        <col style="width:auto">
-        <col style="width:auto">
-
+        <col style="width:var(--table-column-width-number, 34px)">
+        <col style="width:var(--table-column-width-actions, 42px)">
+        <col style="width:var(--table-column-width-preview, auto)">
+        <col style="width:var(--table-column-width-name, auto)">
+        <col style="width:var(--table-column-width-feature, auto)">
+        <col style="width:var(--table-column-width-coordinates, auto)">
       </colgroup>
       <thead>
         <tr class="custom-poi-native-header">
@@ -720,10 +706,10 @@
           <th scope="col" class="custom-poi-header-actions"><span class="grid-column-resizer" (pointerdown)="startTableHeaderColumnResize($event, 42)" title="Resize actions column"></span>
             <button type="button" class="file-row-menu-trigger custom-poi-header-trigger lumascope-table-icon-button" (click)="toggleCustomPoiHeaderActionMenu($event)" [attr.aria-expanded]="customPoiHeaderActionMenuOpen()" aria-haspopup="menu" aria-label="POI table options" title="POI table options">☰</button>
           </th>
-          <th scope="col" class="custom-poi-header-preview">Preview<span class="grid-column-resizer" (pointerdown)="startMapGridColumnResize($event, '.custom-poi-native-table', 'customPoiColumnWidths', 1, 32)" title="Resize Preview column"></span></th>
-          <th scope="col" class="custom-poi-data-heading"><span class="table-sort-button custom-poi-sort-label" role="button" tabindex="0" (click)="sortCustomPois('name')" (keydown.enter)="sortCustomPois('name')" (keydown.space)="$event.preventDefault(); sortCustomPois('name')"><span>Name</span><span class="table-sort-indicator" aria-hidden="true">{{ customPoiSortIndicator('name') }}</span></span><span class="grid-column-resizer" (pointerdown)="startMapGridColumnResize($event, '.custom-poi-native-table', 'customPoiColumnWidths', 2, 80)" title="Resize Name column"></span></th>
-          <th scope="col" class="custom-poi-data-heading"><span class="table-sort-button custom-poi-sort-label" role="button" tabindex="0" (click)="sortCustomPois('feature')" (keydown.enter)="sortCustomPois('feature')" (keydown.space)="$event.preventDefault(); sortCustomPois('feature')"><span>Feature / Category</span><span class="table-sort-indicator" aria-hidden="true">{{ customPoiSortIndicator('feature') }}</span></span><span class="grid-column-resizer" (pointerdown)="startMapGridColumnResize($event, '.custom-poi-native-table', 'customPoiColumnWidths', 3, 90)" title="Resize Feature column"></span></th>
-          <th scope="col" class="custom-poi-data-heading"><span class="table-sort-button custom-poi-sort-label" role="button" tabindex="0" (click)="sortCustomPois('coordinates')" (keydown.enter)="sortCustomPois('coordinates')" (keydown.space)="$event.preventDefault(); sortCustomPois('coordinates')"><span>Coordinates</span><span class="table-sort-indicator" aria-hidden="true">{{ customPoiSortIndicator('coordinates') }}</span></span><span class="grid-column-resizer" (pointerdown)="startMapGridColumnResize($event, '.custom-poi-native-table', 'customPoiColumnWidths', 4, 90)" title="Resize Coordinates column"></span></th>
+          <th scope="col" class="custom-poi-header-preview">Preview<span class="grid-column-resizer" (pointerdown)="startMapGridColumnResize($event, '.custom-poi-native-table', 32)" title="Resize Preview column"></span></th>
+          <th scope="col" class="custom-poi-data-heading"><span class="table-sort-button custom-poi-sort-label" role="button" tabindex="0" (click)="sortCustomPois('name')" (keydown.enter)="sortCustomPois('name')" (keydown.space)="$event.preventDefault(); sortCustomPois('name')"><span>Name</span><span class="table-sort-indicator" aria-hidden="true">{{ customPoiSortIndicator('name') }}</span></span><span class="grid-column-resizer" (pointerdown)="startMapGridColumnResize($event, '.custom-poi-native-table', 80)" title="Resize Name column"></span></th>
+          <th scope="col" class="custom-poi-data-heading"><span class="table-sort-button custom-poi-sort-label" role="button" tabindex="0" (click)="sortCustomPois('feature')" (keydown.enter)="sortCustomPois('feature')" (keydown.space)="$event.preventDefault(); sortCustomPois('feature')"><span>Feature / Category</span><span class="table-sort-indicator" aria-hidden="true">{{ customPoiSortIndicator('feature') }}</span></span><span class="grid-column-resizer" (pointerdown)="startMapGridColumnResize($event, '.custom-poi-native-table', 90)" title="Resize Feature column"></span></th>
+          <th scope="col" class="custom-poi-data-heading"><span class="table-sort-button custom-poi-sort-label" role="button" tabindex="0" (click)="sortCustomPois('coordinates')" (keydown.enter)="sortCustomPois('coordinates')" (keydown.space)="$event.preventDefault(); sortCustomPois('coordinates')"><span>Coordinates</span><span class="table-sort-indicator" aria-hidden="true">{{ customPoiSortIndicator('coordinates') }}</span></span><span class="grid-column-resizer" (pointerdown)="startMapGridColumnResize($event, '.custom-poi-native-table', 90)" title="Resize Coordinates column"></span></th>
                   </tr>
       </thead>
       <tbody>
@@ -751,27 +737,21 @@
           <div class="custom-poi-table-scroll">
           <table class="custom-poi-native-table custom-poi-disabled-native-table" aria-label="Disabled imported POIs"
             [appTableColumnReorder]="['number', 'preview', 'name', 'source', 'coordinates', 'actions']"
-            [columnOrder]="tableColumnOrder('disabled-pois', ['number', 'preview', 'name', 'source', 'coordinates', 'actions'])"
-            [columnTracks]="['34px', 'auto', 'auto', 'auto', 'auto', '34px']"
-            (columnOrderChange)="saveTableColumnOrder('disabled-pois', $event)"
-            [style.--customPoiColumnWidths-1]="mapGridColumnWidth('customPoiColumnWidths', 1)"
-            [style.--customPoiColumnWidths-2]="mapGridColumnWidth('customPoiColumnWidths', 2)"
-            [style.--customPoiColumnWidths-3]="mapGridColumnWidth('customPoiColumnWidths', 3)"
-            [style.--customPoiColumnWidths-4]="mapGridColumnWidth('customPoiColumnWidths', 4)">
+            [columnOrder]="tableColumnOrder('disabled-pois', ['number', 'preview', 'name', 'source', 'coordinates', 'actions'])"(columnOrderChange)="saveTableColumnOrder('disabled-pois', $event)">
             <colgroup>
-              <col [style.width]="'var(--table-column-width-number, 34px)'">
-              <col [style.width]="'var(--customPoiColumnWidths-1, 42px)'">
-              <col [style.width]="'var(--customPoiColumnWidths-2, 180px)'">
-              <col [style.width]="'var(--customPoiColumnWidths-3, 170px)'">
-              <col [style.width]="'var(--customPoiColumnWidths-4, 170px)'">
-              <col [style.width]="'var(--table-column-width-actions, 34px)'">
+              <col style="width:var(--table-column-width-number, 34px)">
+              <col style="width:var(--table-column-width-preview, auto)">
+              <col style="width:var(--table-column-width-name, auto)">
+              <col style="width:var(--table-column-width-source, auto)">
+              <col style="width:var(--table-column-width-coordinates, auto)">
+              <col style="width:var(--table-column-width-actions, 42px)">
             </colgroup>
             <thead><tr>
               <th scope="col"><span class="grid-column-resizer" (pointerdown)="startTableHeaderColumnResize($event, 34)" title="Resize row number column"></span>#</th>
-              <th scope="col" class="custom-poi-header-preview">Preview<span class="grid-column-resizer" (pointerdown)="startMapGridColumnResize($event, '.custom-poi-disabled-native-table', 'customPoiColumnWidths', 1, 32)" title="Resize Preview column"></span></th>
-              <th scope="col">Name<span class="grid-column-resizer" (pointerdown)="startMapGridColumnResize($event, '.custom-poi-disabled-native-table', 'customPoiColumnWidths', 2, 80)" title="Resize Name column"></span></th>
-              <th scope="col">Source / Category<span class="grid-column-resizer" (pointerdown)="startMapGridColumnResize($event, '.custom-poi-disabled-native-table', 'customPoiColumnWidths', 3, 90)" title="Resize Source column"></span></th>
-              <th scope="col">Coordinates<span class="grid-column-resizer" (pointerdown)="startMapGridColumnResize($event, '.custom-poi-disabled-native-table', 'customPoiColumnWidths', 4, 90)" title="Resize Coordinates column"></span></th>
+              <th scope="col" class="custom-poi-header-preview">Preview<span class="grid-column-resizer" (pointerdown)="startMapGridColumnResize($event, '.custom-poi-disabled-native-table', 32)" title="Resize Preview column"></span></th>
+              <th scope="col">Name<span class="grid-column-resizer" (pointerdown)="startMapGridColumnResize($event, '.custom-poi-disabled-native-table', 80)" title="Resize Name column"></span></th>
+              <th scope="col">Source / Category<span class="grid-column-resizer" (pointerdown)="startMapGridColumnResize($event, '.custom-poi-disabled-native-table', 90)" title="Resize Source column"></span></th>
+              <th scope="col">Coordinates<span class="grid-column-resizer" (pointerdown)="startMapGridColumnResize($event, '.custom-poi-disabled-native-table', 90)" title="Resize Coordinates column"></span></th>
               <th scope="col">Actions<span class="grid-column-resizer" (pointerdown)="startTableHeaderColumnResize($event, 42)" title="Resize actions column"></span></th>
             </tr></thead>
             <tbody>
