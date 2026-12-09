@@ -9278,13 +9278,10 @@ export class MapWindow implements OnInit, OnDestroy {
     const table = header?.closest('table') as HTMLTableElement | null;
     if (!header || !table) return;
     const columnKey = header.dataset['tableColumnKey'];
-    const column = columnKey
-      ? Array.from(table.querySelectorAll<HTMLTableColElement>(':scope > colgroup > col')).find(item => item.dataset['tableColumnKey'] === columnKey) ?? null
-      : null;
-    const startWidth = column?.getBoundingClientRect().width || header.getBoundingClientRect().width;
+    const startWidth = header.getBoundingClientRect().width;
     if (!Number.isFinite(startWidth) || startWidth <= 0) return;
     startTableColumnResize(event, startWidth, minimumWidth, 900, width => {
-      if (column) column.style.width = `${width}px`;
+      if (columnKey) table.style.setProperty(`--table-column-width-${columnKey}`, `${width}px`);
       else header.style.width = `${width}px`;
     }, () => {});
   };
