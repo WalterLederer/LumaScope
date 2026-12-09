@@ -623,6 +623,14 @@ html body :is(
   .custom-poi-native-table thead th:has(.grid-column-resizer)
 ) { overflow: visible !important; }
 
+/* During a drag, freeze every keyed column at its current pixel width and
+   change only the active column. This prevents auto-layout redistribution. */
+html body table.table-column-resize-active {
+  table-layout: fixed !important;
+  width: var(--table-resize-total-width) !important;
+  min-width: 0 !important;
+}
+
 /* One resizer hit-area and visual treatment for every table, including Browse. */
 html body :is(
   .detail-native-table .column-resizer,
@@ -689,7 +697,8 @@ html body :is(
   position: absolute;
   inset: 0 auto 0 5px;
   width: 1px;
-  background: transparent;
+  background: var(--lumascope-table-line-color, var(--color-content-default-low, #454545));
+  opacity: .55;
   pointer-events: none;
 }
 html body :is(
