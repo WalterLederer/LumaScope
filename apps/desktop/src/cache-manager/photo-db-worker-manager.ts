@@ -1,12 +1,17 @@
 import { randomUUID } from 'node:crypto';
 import { join } from 'node:path';
 import { Worker } from 'node:worker_threads';
+import { registerAppShutdownTask } from '../app/shutdown-tasks';
 import type {
   PhotoMetadataScanUpdate,
   PhotoMetadataScanWorkerResponse
 } from './photo-db-worker.types';
 
 export class PhotoDbWorkerManager {
+  constructor() {
+    registerAppShutdownTask('Photo database worker', () => this.shutdown());
+  }
+
   private worker: Worker | null = null;
   private readonly pending = new Map<string, { resolve: (result?: number) => void; reject: (error: Error) => void }>();
   private shuttingDown = false;
