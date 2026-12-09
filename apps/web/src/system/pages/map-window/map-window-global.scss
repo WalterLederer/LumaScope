@@ -1847,15 +1847,7 @@ app-map-window .location-reverse-geocoding .fix-location-position-table tr.fix-l
 }
 
 
-/* Unified Browse-details cell borders and row-number badges for map tables. */
-.map-window .mbtiles-map-table th,
-.map-window .mbtiles-map-table td {
-  border-right: var(--lumascope-table-line-width, 1px) solid var(--lumascope-table-line-color, var(--color-content-default-low, #454545));
-  border-bottom: var(--lumascope-table-line-width, 1px) solid var(--lumascope-table-line-color, var(--color-content-default-low, #454545));
-}
-.map-window .mbtiles-map-table tr > :last-child {
-  border-right: 0;
-}
+/* Cell borders are defined once in the application-wide table contract. */
 /* Track numbering is rendered only in the dedicated row-number column. */
 .map-window .routing-points-header {
   min-height: 30px;
@@ -1915,11 +1907,8 @@ app-map-window .location-reverse-geocoding .fix-location-position-table tr.fix-l
 .custom-poi-import-status{display:block;margin-top:6px;overflow-wrap:anywhere}
 
 
-/* Sticky headers use the same single cell border as every other row.
-   Do not add an inset shadow over the shared bottom border. */
+/* Sticky headers retain the shared cell border and clip their background. */
 .map-window table thead th {
-  border-right: var(--lumascope-table-line-width, 1px) solid var(--lumascope-table-line-color, var(--color-content-default-low, #454545));
-  border-bottom: var(--lumascope-table-line-width, 1px) solid var(--lumascope-table-line-color, var(--color-content-default-low, #454545));
   background-clip: padding-box;
 }
 .map-window .custom-poi-preview-circle {
