@@ -6,6 +6,7 @@ import { mkdir, readFile, readdir, rename, unlink, writeFile } from 'node:fs/pro
 import { delimiter, dirname, join, resolve } from 'node:path';
 import { tmpdir } from 'node:os';
 import { IpcHandler } from '../app/decorators/ipc-handler';
+import { registerAppShutdownTask } from '../app/shutdown-tasks';
 import { getOfflineFileEntries, readAppSettings, updateAppSettingsSection } from '../settings/app-settings';
 
 interface HillshadeDatabaseInfo { id: string; path: string; enabled: boolean; available: boolean; lastModified: number | null; sizeBytes: number | null; }
@@ -707,12 +708,14 @@ export class OsmAndAtlasManager {
 
   constructor() {
     this.hillshadeWorkers = this.createHillshadeWorkers();
-    app.once('will-quit', () => {
-      for (const worker of this.workers) void worker.shutdown();
-      for (const worker of this.largeWorkers) void worker.shutdown();
-      for (const worker of this.labelWorkers) void worker.shutdown();
-      for (const worker of this.labelsLargeWorkers) void worker.shutdown();
-      for (const worker of this.hillshadeWorkers) void worker.shutdown();
+    registerAppShutdownTask('OsmAnd Atlas workers', async () => {
+      await Promise.all([
+        ...this.workers.map(worker => worker.shutdown()),
+        ...this.largeWorkers.map(worker => worker.shutdown()),
+        ...this.labelWorkers.map(worker => worker.shutdown()),
+        ...this.labelsLargeWorkers.map(worker => worker.shutdown()),
+        ...this.hillshadeWorkers.map(worker => worker.shutdown())
+      ]);
       this.stopSearchWorker();
     });
   }
