@@ -55,7 +55,9 @@ const supportedThumbnailExtensions = new Set([
     '[attr.title]': "(viewMode() === 'thumbnails' || viewMode() === 'tiles') ? tooltipText() : null",
     '(mouseenter)': 'hovered.emit(image())',
     '(mouseleave)': 'hovered.emit(null)',
-    '(click)': 'onHostClick()',
+    '(pointerdown)': 'onPrimaryPointerDown($event)',
+    '(pointerup)': 'onPrimaryPointerUp($event)',
+    '(click)': 'onHostClick($event)',
     '(dblclick)': 'doubleClicked.emit(image())',
     '(contextmenu)': 'openWindowsContextMenu($event)'
   }
@@ -81,7 +83,84 @@ export class ThumbnailComponent implements OnDestroy {
 
   private readonly elementRef = inject(ElementRef);
 
-  readonly onHostClick = (): void => {
+  private primaryPointerId: number | null = null;
+  private primaryPointerStartX = 0;
+  private primaryPointerStartY = 0;
+  private clickSequence = 0;
+  private fallbackClickTimer: ReturnType<typeof setTimeout> | null = null;
+  private fallbackPointerSequence = 0;
+
+  readonly onPrimaryPointerDown = (event: PointerEvent): void => {
+    this.primaryPointerId = null;
+    if (event.button !== 0 || !(event.target instanceof Element)
+      || event.target.closest('button, a, input, select, textarea, [role="button"], [role="menuitem"]')) return;
+    this.primaryPointerId = event.pointerId;
+    this.primaryPointerStartX = event.clientX;
+    this.primaryPointerStartY = event.clientY;
+    this.fallbackPointerSequence++;
+    console.info('[ClickFallbackTrace] ' + JSON.stringify({
+      table: 'browse', stage: 'pointerdown', pointerId: event.pointerId,
+      sequence: this.fallbackPointerSequence, path: this.image().path,
+      target: (event.target as Element).tagName + '.' + String((event.target as Element).className ?? ''),
+      defaultPrevented: event.defaultPrevented, time: performance.now()
+    }));
+  };
+
+  readonly onPrimaryPointerUp = (event: PointerEvent): void => {
+    if (event.button !== 0 || this.primaryPointerId !== event.pointerId) return;
+    this.primaryPointerId = null;
+    const movement = Math.hypot(event.clientX - this.primaryPointerStartX, event.clientY - this.primaryPointerStartY);
+    const sequence = this.clickSequence;
+    const fallbackSequence = this.fallbackPointerSequence;
+    const image = this.image();
+    console.info('[ClickFallbackTrace] ' + JSON.stringify({
+      table: 'browse', stage: 'pointerup', pointerId: event.pointerId,
+      sequence: fallbackSequence, clickSequence: sequence, movement,
+      path: image.path, defaultPrevented: event.defaultPrevented, time: performance.now()
+    }));
+    if (movement > 6) return;
+
+    if (this.fallbackClickTimer !== null) clearTimeout(this.fallbackClickTimer);
+    const scheduledAt = performance.now();
+    this.fallbackClickTimer = setTimeout(() => {
+      this.fallbackClickTimer = null;
+      const nativeClickMissing = this.clickSequence === sequence;
+      const sameImage = this.image().path === image.path;
+      console.info('[ClickFallbackTrace] ' + JSON.stringify({
+        table: 'browse', stage: 'fallback-decision', pointerId: event.pointerId,
+        sequence: fallbackSequence, nativeClickMissing, sameImage,
+        clickSequenceBefore: sequence, clickSequenceAfter: this.clickSequence,
+        delayMs: performance.now() - scheduledAt, path: image.path, time: performance.now()
+      }));
+      if (nativeClickMissing && sameImage) {
+        console.warn('[ClickFallbackTrace] ' + JSON.stringify({
+          table: 'browse', stage: 'fallback-fired', pointerId: event.pointerId,
+          sequence: fallbackSequence, path: image.path, time: performance.now()
+        }));
+        this.clicked.emit(image);
+      }
+    }, 0);
+    console.info('[ClickFallbackTrace] ' + JSON.stringify({
+      table: 'browse', stage: 'fallback-scheduled', pointerId: event.pointerId,
+      sequence: fallbackSequence, path: image.path, delayMs: 0, time: performance.now()
+    }));
+  };
+
+  readonly onHostClick = (event: MouseEvent): void => {
+    this.clickSequence++;
+    console.info('[ClickFallbackTrace] ' + JSON.stringify({
+      table: 'browse', stage: 'native-click', clickSequence: this.clickSequence,
+      detail: event.detail, button: event.button, defaultPrevented: event.defaultPrevented,
+      path: this.image().path, time: performance.now()
+    }));
+    if (this.fallbackClickTimer !== null) {
+      clearTimeout(this.fallbackClickTimer);
+      this.fallbackClickTimer = null;
+      console.info('[ClickFallbackTrace] ' + JSON.stringify({
+        table: 'browse', stage: 'fallback-cancelled-by-native-click',
+        clickSequence: this.clickSequence, path: this.image().path, time: performance.now()
+      }));
+    }
     this.clicked.emit(this.image());
   };
   private readonly fileSystem = inject(FileSystem);
@@ -551,5 +630,8 @@ export class ThumbnailComponent implements OnDestroy {
   ngOnDestroy() {
     this.intersectionObserver?.disconnect();
     this.loaderSubscription?.unsubscribe();
+    if (this.fallbackClickTimer !== null) clearTimeout(this.fallbackClickTimer);
+    this.fallbackClickTimer = null;
+    this.primaryPointerId = null;
   }
 }
