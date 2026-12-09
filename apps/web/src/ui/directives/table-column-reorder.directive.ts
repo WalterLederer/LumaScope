@@ -33,6 +33,7 @@ export class TableColumnReorderDirective implements AfterViewInit, OnChanges, On
   private suppressClickUntil = 0;
 
   private readonly onPointerDown = (event: PointerEvent): void => {
+    if (event.button === 0 && this.isSelectionDiagnosticTable()) this.logSelectionEvent('pointerdown', event);
     if (event.button !== 0 || this.pointerId !== null) return;
     const target = event.target;
     if (!(target instanceof Element) || target.closest(
@@ -108,6 +109,7 @@ export class TableColumnReorderDirective implements AfterViewInit, OnChanges, On
   };
 
   private readonly onClickCapture = (event: MouseEvent): void => {
+    if (this.isSelectionDiagnosticTable()) this.logSelectionEvent('click-capture', event);
     if (this.suppressClickUntil <= 0) return;
     const view = this.table.ownerDocument.defaultView;
     const now = view?.performance.now() ?? Number.POSITIVE_INFINITY;
@@ -126,6 +128,24 @@ export class TableColumnReorderDirective implements AfterViewInit, OnChanges, On
     event.stopImmediatePropagation();
     this.suppressClickUntil = 0;
   };
+
+  private isSelectionDiagnosticTable(): boolean {
+    return this.table.matches('.detail-native-table, .mbtiles-map-table');
+  }
+
+  private logSelectionEvent(type: string, event: MouseEvent): void {
+    const target = event.target instanceof Element ? event.target : null;
+    const row = target?.closest('tbody > tr') as HTMLTableRowElement | null;
+    console.info('[TableSelectionTrace]', {
+      type,
+      table: this.table.className,
+      target: target?.tagName + (target?.className ? '.' + String(target.className).trim().replace(/\\s+/g, '.') : ''),
+      row: row?.getAttribute('data-image-path') ?? row?.getAttribute('data-folder-path') ?? row?.textContent?.trim().slice(0, 100) ?? null,
+      button: event.button,
+      defaultPrevented: event.defaultPrevented,
+      time: Math.round(this.table.ownerDocument.defaultView?.performance.now() ?? 0)
+    });
+  }
 
   constructor(elementRef: ElementRef<HTMLTableElement>) {
     this.table = elementRef.nativeElement;
