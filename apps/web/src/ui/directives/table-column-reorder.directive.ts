@@ -31,9 +31,41 @@ export class TableColumnReorderDirective implements AfterViewInit, OnChanges, On
   private dragStarted = false;
   private sourceHeader: HTMLTableCellElement | null = null;
   private suppressClickUntil = 0;
+  private selectionTracePointerId: number | null = null;
+
+  private readonly onSelectionPointerEnd = (event: PointerEvent): void => {
+    if (!this.isSelectionDiagnosticTable() || this.selectionTracePointerId !== event.pointerId) return;
+    this.logSelectionEvent(event.type, event);
+    this.selectionTracePointerId = null;
+  };
+
+  private readonly onWindowBlur = (): void => {
+    if (!this.isSelectionDiagnosticTable()) return;
+    console.info('[TableSelectionTrace] ' + JSON.stringify({
+      type: 'window-blur',
+      table: this.table.className,
+      activeElement: this.table.ownerDocument.activeElement?.tagName ?? null,
+      pointerId: this.selectionTracePointerId,
+      time: Math.round(this.table.ownerDocument.defaultView?.performance.now() ?? 0)
+    }));
+  };
+
+  private readonly onWindowFocus = (): void => {
+    if (!this.isSelectionDiagnosticTable()) return;
+    console.info('[TableSelectionTrace] ' + JSON.stringify({
+      type: 'window-focus',
+      table: this.table.className,
+      activeElement: this.table.ownerDocument.activeElement?.tagName ?? null,
+      pointerId: this.selectionTracePointerId,
+      time: Math.round(this.table.ownerDocument.defaultView?.performance.now() ?? 0)
+    }));
+  };
 
   private readonly onPointerDown = (event: PointerEvent): void => {
-    if (event.button === 0 && this.isSelectionDiagnosticTable()) this.logSelectionEvent('pointerdown', event);
+    if (event.button === 0 && this.isSelectionDiagnosticTable()) {
+      this.selectionTracePointerId = event.pointerId;
+      this.logSelectionEvent('pointerdown', event);
+    }
     if (event.button !== 0 || this.pointerId !== null) return;
     const target = event.target;
     if (!(target instanceof Element) || target.closest(
@@ -154,7 +186,14 @@ export class TableColumnReorderDirective implements AfterViewInit, OnChanges, On
   ngAfterViewInit(): void {
     this.table.addEventListener('pointerdown', this.onPointerDown);
     this.table.addEventListener('click', this.onClickCapture, true);
-    const view = this.table.ownerDocument.defaultView;
+    const doc = this.table.ownerDocument;
+    const view = doc.defaultView;
+    if (this.isSelectionDiagnosticTable()) {
+      doc.addEventListener('pointerup', this.onSelectionPointerEnd, true);
+      doc.addEventListener('pointercancel', this.onSelectionPointerEnd, true);
+      view?.addEventListener('blur', this.onWindowBlur);
+      view?.addEventListener('focus', this.onWindowFocus);
+    }
     if (view?.MutationObserver) {
       this.observer = new view.MutationObserver(records => {
         if (records.some(record => Array.from(record.addedNodes).some(node => this.containsUnkeyedCells(node)))) {
@@ -177,6 +216,12 @@ export class TableColumnReorderDirective implements AfterViewInit, OnChanges, On
     this.observer?.disconnect();
     this.table.removeEventListener('pointerdown', this.onPointerDown);
     this.table.removeEventListener('click', this.onClickCapture, true);
+    const doc = this.table.ownerDocument;
+    const view = doc.defaultView;
+    doc.removeEventListener('pointerup', this.onSelectionPointerEnd, true);
+    doc.removeEventListener('pointercancel', this.onSelectionPointerEnd, true);
+    view?.removeEventListener('blur', this.onWindowBlur);
+    view?.removeEventListener('focus', this.onWindowFocus);
     this.finishDrag();
   }
 
