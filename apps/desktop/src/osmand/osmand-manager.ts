@@ -5,6 +5,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { mkdir, readFile, readdir, rename, unlink, writeFile } from 'node:fs/promises';
 import { delimiter, dirname, join } from 'node:path';
 import { IpcHandler } from '../app/decorators/ipc-handler';
+import { registerAppShutdownTask } from '../app/shutdown-tasks';
 import { getOfflineFileEntries, readAppSettings, updateAppSettingsSection } from '../settings/app-settings';
 
 const TILE_SIZE = 256;
@@ -296,7 +297,9 @@ export class OsmAndManager {
 
   constructor() {
     this.workers = this.createWorkers(this.createEnvironment());
-    app.once('will-quit', () => { for (const worker of this.workers) void worker.shutdown(); });
+    registerAppShutdownTask('OsmAnd workers', async () => {
+      await Promise.all(this.workers.map(worker => worker.shutdown()));
+    });
   }
 
   private readSavedResourcesPath(): string {
