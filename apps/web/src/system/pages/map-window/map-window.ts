@@ -66,6 +66,11 @@ interface RouteCalculationResult {
   coordinates: Array<{ latitude: number; longitude: number }>;
 }
 
+const OFFLINE_ADDRESS_COLUMN_MINIMUMS: Readonly<Record<string, number>> = {
+  address: 200, type: 64, category: 72, subcategory: 72,
+  match: 60, distance: 70, direction: 64, arrow: 32, coordinates: 120,
+};
+
 interface TimeSliderSymbolSettings { rotation: number; flipHorizontal: boolean; }
 
 
@@ -9283,12 +9288,8 @@ export class MapWindow implements OnInit, OnDestroy {
     const columnKey = header.dataset['tableColumnKey'];
     if (!columnKey) return;
 
-    const addressColumnMinimums: Record<string, number> = {
-      address: 200, type: 64, category: 72, subcategory: 72,
-      match: 60, distance: 70, direction: 64, arrow: 32, coordinates: 120,
-    };
     const effectiveMinimum = table.classList.contains('offline-address-results-table')
-      ? (addressColumnMinimums[columnKey] ?? minimumWidth)
+      ? (OFFLINE_ADDRESS_COLUMN_MINIMUMS[columnKey] ?? minimumWidth)
       : table.classList.contains('gpx-database-native-table') && columnKey === 'active'
         ? 76
         : minimumWidth;
