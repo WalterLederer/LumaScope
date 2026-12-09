@@ -128,6 +128,66 @@ export class MapWindow implements OnInit, OnDestroy {
   private readonly elementRef = inject(ElementRef);
   readonly galleryDetailFontSize = signal(this.readGalleryDetailFontSize());
   private tableAutofitFrame: number | null = null;
+  private horizontalScrollDiagnosticObserver: MutationObserver | null = null;
+  private horizontalScrollDiagnosticFrame: number | null = null;
+  private readonly horizontalScrollDiagnosticSignatures = new WeakMap<HTMLElement, string>();
+  private readonly horizontalScrollDiagnosticSelectors = [
+    '.gpx-database-table',
+    '.routing-points-table-wrap',
+    '.routing-points-list',
+    '.custom-poi-table-scroll',
+    '.download-source-table-wrap',
+    '.offline-catalogue-table-wrap',
+    '.offline-map-list-view',
+    '.mbtiles-map-list'
+  ].join(',');
+  private scheduleHorizontalScrollDiagnostics(): void {
+    const win = this.document.defaultView;
+    if (!win || this.horizontalScrollDiagnosticFrame !== null) return;
+    this.horizontalScrollDiagnosticFrame = win.requestAnimationFrame(() => {
+      this.horizontalScrollDiagnosticFrame = null;
+      const root = this.elementRef.nativeElement as HTMLElement;
+      const candidates = Array.from(root.querySelectorAll(this.horizontalScrollDiagnosticSelectors)) as HTMLElement[];
+      for (const element of candidates) {
+        if (element.getClientRects().length === 0) continue;
+        const style = win.getComputedStyle(element);
+        const overflowX = style.overflowX;
+        if (overflowX !== 'auto' && overflowX !== 'scroll' && overflowX !== 'overlay') continue;
+        const rect = element.getBoundingClientRect();
+        const table = element.matches('table') ? element : element.querySelector('table');
+        const tableRect = table?.getBoundingClientRect();
+        const tableMetrics = table ? {
+          clientWidth: table.clientWidth,
+          scrollWidth: table.scrollWidth,
+          offsetWidth: table.offsetWidth,
+          rectLeft: Math.round(tableRect!.left * 100) / 100,
+          rectRight: Math.round(tableRect!.right * 100) / 100,
+          rectWidth: Math.round(tableRect!.width * 100) / 100
+        } : null;
+        const payload = {
+          element: element.className || element.tagName.toLowerCase(),
+          clientWidth: element.clientWidth,
+          scrollWidth: element.scrollWidth,
+          offsetWidth: element.offsetWidth,
+          horizontalOverflow: element.scrollWidth - element.clientWidth,
+          rectLeft: Math.round(rect.left * 100) / 100,
+          rectRight: Math.round(rect.right * 100) / 100,
+          rectWidth: Math.round(rect.width * 100) / 100,
+          clientLeft: element.clientLeft,
+          clientRight: element.clientLeft + element.clientWidth,
+          overflowX,
+          overflowY: style.overflowY,
+          scrollbarGutter: style.scrollbarGutter,
+          table: tableMetrics
+        };
+        const signature = JSON.stringify(payload);
+        if (this.horizontalScrollDiagnosticSignatures.get(element) === signature) continue;
+        this.horizontalScrollDiagnosticSignatures.set(element, signature);
+        console.info('[HSCROLL-DIAG]', payload);
+      }
+    });
+  }
+  private readonly onHorizontalScrollDiagnosticResize = (): void => this.scheduleHorizontalScrollDiagnostics();
   private readonly onGalleryDetailFontSizeStorage = (event: StorageEvent): void => {
     if (event.key !== 'galleryDetailFontSize' && event.key !== null) return;
     this.galleryDetailFontSize.set(this.readGalleryDetailFontSize());
@@ -2653,6 +2713,16 @@ export class MapWindow implements OnInit, OnDestroy {
        ]);
     });
     window.addEventListener('storage', this.onGalleryDetailFontSizeStorage);
+    window.addEventListener('resize', this.onHorizontalScrollDiagnosticResize, { passive: true });
+    this.horizontalScrollDiagnosticObserver = new MutationObserver(() => this.scheduleHorizontalScrollDiagnostics());
+    this.horizontalScrollDiagnosticObserver.observe(this.elementRef.nativeElement, {
+      subtree: true,
+      childList: true,
+      characterData: true,
+      attributes: true,
+      attributeFilter: ['class', 'style', 'hidden']
+    });
+    this.scheduleHorizontalScrollDiagnostics();
     window.addEventListener('lumascope-geonames-poi-icon-picker', this.onGeoNamesPoiIconPicker);
     window.addEventListener('lumascope-pocketnavigation-poi-icon-picker', this.onPocketNavigationPoiIconPicker);
     window.addEventListener('lumascope-exclude-imported-poi', this.onExcludeImportedPoi);
@@ -3148,6 +3218,13 @@ export class MapWindow implements OnInit, OnDestroy {
 
   ngOnDestroy(): void {
     window.removeEventListener('storage', this.onGalleryDetailFontSizeStorage);
+    window.removeEventListener('resize', this.onHorizontalScrollDiagnosticResize);
+    this.horizontalScrollDiagnosticObserver?.disconnect();
+    this.horizontalScrollDiagnosticObserver = null;
+    if (this.horizontalScrollDiagnosticFrame !== null) {
+      window.cancelAnimationFrame(this.horizontalScrollDiagnosticFrame);
+      this.horizontalScrollDiagnosticFrame = null;
+    }
     document.removeEventListener('toggle', this.onTableDisclosureToggle, true);
     if (this.tableAutofitFrame !== null) {
       window.cancelAnimationFrame(this.tableAutofitFrame);
