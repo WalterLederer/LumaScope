@@ -706,8 +706,8 @@
       [style.--customPoiColumnWidths-3]="mapGridColumnWidth('customPoiColumnWidths', 3)"
       [style.--customPoiColumnWidths-4]="mapGridColumnWidth('customPoiColumnWidths', 4)">
       <colgroup>
-        <col style="width:34px">
-        <col style="width:52px">
+        <col [style.width]="'var(--table-column-width-number, 34px)'">
+        <col [style.width]="'var(--table-column-width-actions, 52px)'">
         <col style="width:auto">
         <col style="width:auto">
         <col style="width:auto">
@@ -759,12 +759,12 @@
             [style.--customPoiColumnWidths-3]="mapGridColumnWidth('customPoiColumnWidths', 3)"
             [style.--customPoiColumnWidths-4]="mapGridColumnWidth('customPoiColumnWidths', 4)">
             <colgroup>
-              <col style="width:34px">
+              <col [style.width]="'var(--table-column-width-number, 34px)'">
               <col [style.width]="'var(--customPoiColumnWidths-1, 42px)'">
               <col [style.width]="'var(--customPoiColumnWidths-2, 180px)'">
               <col [style.width]="'var(--customPoiColumnWidths-3, 170px)'">
               <col [style.width]="'var(--customPoiColumnWidths-4, 170px)'">
-              <col style="width:34px">
+              <col [style.width]="'var(--table-column-width-actions, 34px)'">
             </colgroup>
             <thead><tr>
               <th scope="col"><span class="grid-column-resizer" (pointerdown)="startTableHeaderColumnResize($event, 34)" title="Resize row number column"></span>#</th>
