@@ -195,6 +195,11 @@ html body :is(.download-source-table-wrap, .offline-catalogue-table-wrap, .gpx-d
 }
 /* One border contract for every table cell: same right/bottom separators,
    with the first cell providing the shared left edge. No last-cell exception. */
+/* Shared cell inset: table text and controls must never touch grid lines.
+   Component-specific content alignment may still override this default. */
+table:not([role="presentation"]) > :is(thead, tbody, tfoot) > tr > :is(th, td) {
+  padding: 4px 8px;
+}
 html body table:not([role="presentation"]) > :is(thead, tbody, tfoot) > tr > :is(th, td) {
   border-right: var(--lumascope-table-line-width) solid var(--lumascope-table-line-color) !important;
   border-bottom: var(--lumascope-table-line-width) solid var(--lumascope-table-line-color) !important;
