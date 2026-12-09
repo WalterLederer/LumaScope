@@ -1013,6 +1013,7 @@ app-map-window {
 .offline-files-resizable-table :is(col, th, td).action-column-collapsed,
 .routing-points-native-table :is(col, th, td).action-column-collapsed,
 .custom-poi-native-table :is(col, th, td).action-column-collapsed {
+  display: none !important;
   width: 0 !important;
   min-width: 0 !important;
   max-width: 0 !important;
