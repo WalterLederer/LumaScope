@@ -455,7 +455,7 @@
 
 
 
-/* Column widths come exclusively from the shared, reorderable grid tracks. */
+/* Column widths come exclusively from the shared, reorderable native colgroup. */
 /* Keep the column title on its own visual line and separate it from
    the statistics row beneath it. */
 .detail-native-table thead tr.detail-header-labels .thumb-column-heading > span:first-child {
