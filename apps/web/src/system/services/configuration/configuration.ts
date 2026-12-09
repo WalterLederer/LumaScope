@@ -41,7 +41,34 @@ export class Configuration {
 
   private pendingPreferences: Partial<NonNullable<AppConfigV1['preferences']>> = {};
 
+  private currentConfig?: AppConfigV1;
+
   constructor() {
+    // Keep the latest emitted configuration so cross-window updates can be
+    // merged without replacing unrelated settings in this renderer.
+    this.config$.subscribe(config => {
+      this.currentConfig = config;
+    });
+
+    // The main process broadcasts preference changes to every other window.
+    // Apply them locally, but do not persist or rebroadcast the received update.
+    this.processManager.onAppSettingsChanged((section, values) => {
+      if (section !== 'preferences' || !values || typeof values !== 'object' || Array.isArray(values)) {
+        return;
+      }
+
+      const preferences = values as Partial<NonNullable<AppConfigV1['preferences']>>;
+      this.pendingPreferences = { ...this.pendingPreferences, ...preferences };
+
+      if (this.currentConfig) {
+        const updatedConfig: AppConfigV1 = {
+          ...this.currentConfig,
+          preferences: { ...this.currentConfig.preferences, ...preferences }
+        };
+        this.config$.next(updatedConfig);
+      }
+    });
+
     this.init();
   }
 
