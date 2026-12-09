@@ -11,7 +11,7 @@
             title="File actions" (click)="$event.stopPropagation()">☰</button>
     }
   </td>
-    <td class="thumbnail-preview detail-thumb" [class.detail-missing-value]="viewMode() === 'details' && (hasError() || detailMissing.thumbnail())" [title]="image().name" (click)="onDetailThumbnailCellClick($event)">
+    <td class="thumbnail-preview detail-thumb" [class.detail-missing-value]="viewMode() === 'details' && (hasError() || detailMissing.thumbnail())" [title]="image().name">
       @if (viewMode() === 'details') {
       @if (!isSupportedThumbnail()) {
         <div class="message unsupported-thumbnail-placeholder">
