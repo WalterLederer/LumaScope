@@ -141,14 +141,14 @@ export class ImagesComponent {
 
   protected readonly selectFolderRow = (path: string): void => {
     const startedAt = performance.now();
-    console.info('[BrowseSelectionTrace] folder-handler-start', { path, time: startedAt });
+    console.info('[BrowseSelectionTrace] ' + JSON.stringify({ event: 'folder-handler-start', path, time: startedAt }));
     if (!path?.trim()) return;
     this.folderRowSelectionActive = true;
     this.selectedBrowseRowPath.set(path);
     this.selectedImagePathChanged.emit(null);
     (this.elementRef.nativeElement as HTMLElement).focus({ preventScroll: true });
-    console.info('[BrowseSelectionTrace] folder-handler-end', { path, durationMs: performance.now() - startedAt });
-    requestAnimationFrame(() => console.info('[BrowseSelectionTrace] folder-next-frame', { path, time: performance.now() }));
+    console.info('[BrowseSelectionTrace] ' + JSON.stringify({ event: 'folder-handler-end', path, durationMs: performance.now() - startedAt }));
+    requestAnimationFrame(() => console.info('[BrowseSelectionTrace] ' + JSON.stringify({ event: 'folder-next-frame', path, time: performance.now() })));
   };
 
   protected readonly openBrowseFolder = (path: string): void => {
@@ -764,7 +764,7 @@ export class ImagesComponent {
 
   protected readonly onDetailRowSelected = (image: FileInfo): void => {
     const startedAt = performance.now();
-    console.info('[BrowseSelectionTrace] file-handler-start', { path: image.path, time: startedAt });
+    console.info('[BrowseSelectionTrace] ' + JSON.stringify({ event: 'file-handler-start', path: image.path, time: startedAt }));
     this.folderRowSelectionActive = false;
     this.selectedBrowseRowPath.set(image.path);
     // Keep the Image tab's explicit-open target in sync with row selection.
@@ -774,8 +774,8 @@ export class ImagesComponent {
     this.lastUsedPhotoPathSelected.emit(image.path);
     (this.elementRef.nativeElement as HTMLElement).focus({ preventScroll: true });
     this.selected.emit(image);
-    console.info('[BrowseSelectionTrace] file-handler-end', { path: image.path, durationMs: performance.now() - startedAt });
-    requestAnimationFrame(() => console.info('[BrowseSelectionTrace] file-next-frame', { path: image.path, time: performance.now() }));
+    console.info('[BrowseSelectionTrace] ' + JSON.stringify({ event: 'file-handler-end', path: image.path, durationMs: performance.now() - startedAt }));
+    requestAnimationFrame(() => console.info('[BrowseSelectionTrace] ' + JSON.stringify({ event: 'file-next-frame', path: image.path, time: performance.now() })));
   };
 
   readonly detailColumnWidths = signal<Record<number, number>>({});
