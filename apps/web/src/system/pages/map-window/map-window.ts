@@ -1853,7 +1853,6 @@ export class MapWindow implements OnInit, OnDestroy {
     });
   }
   readonly gpxTrackColumnKeys = ['number', 'actions', 'active', 'name', 'points', 'rendered', 'modified', 'time', 'size', 'path', 'preview'];
-  readonly gpxTrackColumnTracks = ['34px', '46px', 'auto', 'auto', 'auto', 'auto', 'auto', 'auto', 'auto', 'auto', 'auto'];
   readonly gpxTrackColumnOrder = signal<string[]>(this.gpxTrackColumnKeys);
   protected saveGpxTrackColumnOrder(order: string[]): void {
     this.gpxTrackColumnOrder.set(order);
@@ -1865,7 +1864,6 @@ export class MapWindow implements OnInit, OnDestroy {
       this.configuration.updateSystemConfig({ tableColumnOrders });
     });
   }
-  protected readonly gpxDatabaseColumnWidths = signal<Record<string, number>>({});
   protected readonly gpxDatabaseQueryBusy = signal(false);
   protected readonly gpxDatabaseQueryStatus = signal('');
   private gpxDatabaseQueryGeneration = 0;
@@ -9354,17 +9352,16 @@ export class MapWindow implements OnInit, OnDestroy {
       () => {},
     );
   };
-  protected readonly startGpxColumnResize = (event: PointerEvent, key: string): void => {
-    const handle = event.currentTarget as HTMLElement;
-    const header = handle.closest('th') as HTMLElement | null;
-    if (!header) return;
-    const startWidth = header.getBoundingClientRect().width;
-    startTableColumnResize(event, startWidth, key === 'active' ? 76 : 42, 900, width => {
-      this.gpxDatabaseColumnWidths.update(current => ({ ...current, [key]: width }));
-      const table = header.closest('table') as HTMLTableElement | null;
-      const columnKey = header.dataset['tableColumnKey'];
-      if (table && columnKey) table.style.setProperty(`--table-column-width-${columnKey}`, `${width}px`);
-    }, () => {});
+  protected readonly startGpxColumnResize = (event: PointerEvent, _key: string): void => {
+    const header = (event.currentTarget as HTMLElement).closest('th') as HTMLTableCellElement | null;
+    const table = header?.closest('table') as HTMLTableElement | null;
+    const columnKey = header?.dataset['tableColumnKey'];
+    const startWidth = header?.getBoundingClientRect().width ?? 0;
+    if (!table || !header || !columnKey || !Number.isFinite(startWidth) || startWidth <= 0) return;
+    startTableColumnResize(event, startWidth, columnKey === 'active' ? 76 : 42, 900,
+      width => table.style.setProperty(`--table-column-width-${columnKey}`, `${width}px`),
+      () => {},
+    );
   };
   protected readonly gpxListWaypointCount = (track: GpxTrackFile): number =>
     this.gpxListMode() === 'database' ? this.gpxVisibleWaypointCount(track) : this.gpxWaypointCount(track.path);
