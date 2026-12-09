@@ -5,6 +5,7 @@ import { copyFile, mkdir, open, opendir, readdir, readFile, stat, unlink, writeF
 import { dirname, extname, join } from 'node:path';
 import { Worker } from 'node:worker_threads';
 import { IpcHandler } from '../app/decorators/ipc-handler';
+import { registerAppShutdownTask } from '../app/shutdown-tasks';
 import { writeJsonAtomically } from './json-file';
 
 
@@ -142,7 +143,7 @@ class DirectoryWorkerPool {
     });
   }
 
-  close(): void {
+  async close(): Promise<void> {
     if (this.closed) return;
     this.closed = true;
     const error = new Error('Directory worker pool was closed.');
@@ -151,7 +152,7 @@ class DirectoryWorkerPool {
       if (slot.task) slot.task.reject(error);
       slot.task = undefined;
       this.removeSlot(slot);
-      void slot.worker.terminate();
+      await slot.worker.terminate();
     }
   }
 
@@ -247,9 +248,10 @@ let directoryWorkerPool: DirectoryWorkerPool | null = null;
 const getDirectoryWorkerPool = (workerPath: string): DirectoryWorkerPool => {
   if (!directoryWorkerPool) {
     directoryWorkerPool = new DirectoryWorkerPool(workerPath, 2);
-    app.once('before-quit', () => {
-      directoryWorkerPool?.close();
+    registerAppShutdownTask('Directory worker pool', async () => {
+      const pool = directoryWorkerPool;
       directoryWorkerPool = null;
+      await pool?.close();
     });
   }
   return directoryWorkerPool;
