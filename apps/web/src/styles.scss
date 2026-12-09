@@ -281,32 +281,36 @@ html body table:not([role="presentation"]) > tbody > tr:hover:not(.selected):not
   background-color: color-mix(in srgb, var(--lumascope-table-hover-color) var(--lumascope-table-hover-opacity), var(--detail-row-base-color, var(--detail-odd-row-color, #ffffff))) !important;
   filter: none !important;
 }
-html body table:not([role="presentation"]) > tbody > tr:is(.selected, [aria-selected="true"], .selected-image, .selected-folder-row) {
+html body table:not([role="presentation"]):not(.detail-native-table) > tbody > tr:is(.selected, [aria-selected="true"], .selected-image, .selected-folder-row):not(.detail-virtual-spacer) {
   outline: 2px solid color-mix(in srgb, var(--detail-selected-row-color, #d18b24) 88%, #171717) !important;
   outline-offset: -2px;
 }
-html body table:not([role="presentation"]) > tbody > tr:is(.selected, [aria-selected="true"], .selected-image, .selected-folder-row) > td {
+html body table:not([role="presentation"]):not(.detail-native-table) > tbody > tr:is(.selected, [aria-selected="true"], .selected-image, .selected-folder-row):not(.detail-virtual-spacer) > td {
   background-color: color-mix(in srgb, var(--detail-selected-row-color, #d18b24) 24%, var(--detail-odd-row-color, #ffffff)) !important;
   background-image: none !important;
   box-shadow: inset 0 2px 0 color-mix(in srgb, var(--detail-selected-row-color, #d18b24) 88%, #171717),
               inset 0 -2px 0 color-mix(in srgb, var(--detail-selected-row-color, #d18b24) 88%, #171717);
 }
-html body table:not([role="presentation"]) > tbody > tr:is(.selected, [aria-selected="true"], .selected-image, .selected-folder-row) > td:first-child {
+html body table:not([role="presentation"]):not(.detail-native-table) > tbody > tr:is(.selected, [aria-selected="true"], .selected-image, .selected-folder-row):not(.detail-virtual-spacer) > td:first-child {
   box-shadow: inset 2px 0 0 color-mix(in srgb, var(--detail-selected-row-color, #d18b24) 88%, #171717),
               inset 0 2px 0 color-mix(in srgb, var(--detail-selected-row-color, #d18b24) 88%, #171717),
               inset 0 -2px 0 color-mix(in srgb, var(--detail-selected-row-color, #d18b24) 88%, #171717);
 }
-html body table:not([role="presentation"]) > tbody > tr:is(.selected, [aria-selected="true"], .selected-image, .selected-folder-row) > td:last-child {
+html body table:not([role="presentation"]):not(.detail-native-table) > tbody > tr:is(.selected, [aria-selected="true"], .selected-image, .selected-folder-row):not(.detail-virtual-spacer) > td:last-child {
   box-shadow: inset -2px 0 0 color-mix(in srgb, var(--detail-selected-row-color, #d18b24) 88%, #171717),
               inset 0 2px 0 color-mix(in srgb, var(--detail-selected-row-color, #d18b24) 88%, #171717),
               inset 0 -2px 0 color-mix(in srgb, var(--detail-selected-row-color, #d18b24) 88%, #171717);
 }
-html body table:not([role="presentation"]) > tbody > tr:is(.selected, [aria-selected="true"], .selected-image, .selected-folder-row):hover > td {
+html body table:not([role="presentation"]):not(.detail-native-table) > tbody > tr:is(.selected, [aria-selected="true"], .selected-image, .selected-folder-row):not(.detail-virtual-spacer):hover > td {
   /* Keep the configured selection fill and add only a subtle hover tint. */
   background-color: color-mix(in srgb, var(--detail-selected-row-color, #d18b24) 24%, var(--detail-row-base-color, var(--detail-odd-row-color, #ffffff))) !important;
   filter: none !important;
 }
 
+
+/* Native sortable table headers: sorting is a header interaction, not a nested button. */
+html body table thead th[aria-sort] { cursor: pointer; }
+html body table thead th[aria-sort]:focus-visible { outline: 2px solid var(--color-content-primary-high, #0a84ff); outline-offset: -2px; }
 
 /* One shared badge for every table row number and table header count. */
 .lumascope-table-row-number,
