@@ -200,20 +200,37 @@ export default class App {
       ): void => {
         let active = false;
         let error: string | null = null;
+        let registerReturned: boolean | null = null;
+        let wasRegisteredBefore = false;
+        let isRegisteredAfter = false;
+        console.info('[Capture] Global shortcut registration starting', {
+          id, label, accelerator, time: new Date().toISOString()
+        });
         try {
-          if (globalShortcut.isRegistered(accelerator)) globalShortcut.unregister(accelerator);
-          const registered = globalShortcut.register(accelerator, () => {
+          wasRegisteredBefore = globalShortcut.isRegistered(accelerator);
+          if (wasRegisteredBefore) globalShortcut.unregister(accelerator);
+          registerReturned = globalShortcut.register(accelerator, () => {
             console.info('[Capture] Registered global shortcut triggered', { label, channel, time: new Date().toISOString() });
             App.triggerCaptureHotkey(channel);
           });
-          active = registered && globalShortcut.isRegistered(accelerator);
+          isRegisteredAfter = globalShortcut.isRegistered(accelerator);
+          active = registerReturned && isRegisteredAfter;
           if (!active) {
             error = 'Could not register this shortcut. Another application may already use it.';
           }
         } catch (registrationError) {
+          try {
+            isRegisteredAfter = globalShortcut.isRegistered(accelerator);
+          } catch {
+            isRegisteredAfter = false;
+          }
           error = registrationError instanceof Error ? registrationError.message : String(registrationError);
         }
 
+        console.info('[Capture] Global shortcut registration result', {
+          id, label, accelerator, wasRegisteredBefore, registerReturned, isRegisteredAfter,
+          active, error, time: new Date().toISOString()
+        });
         const status = App.globalCaptureShortcutStatuses.find(item => item.id === id);
         if (status) {
           status.accelerator = label;
