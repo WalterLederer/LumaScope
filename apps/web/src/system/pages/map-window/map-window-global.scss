@@ -2101,8 +2101,10 @@ app-map-window .location-reverse-geocoding .fix-location-position-table tr.fix-l
 .map-window .gpx-database-native-table .gpx-row-number .lumascope-table-row-number {
   margin: 0;
 }
+/* The shared badge has an !important right margin. Reset it with equal
+   specificity for every map-table number header so the badge stays centered. */
 .map-window .offline-row-number .table-header-row-count {
-  margin: 0;
+  margin: 0 !important;
 }
 
 
