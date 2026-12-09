@@ -57,6 +57,9 @@ const supportedThumbnailExtensions = new Set([
     '(mouseleave)': 'hovered.emit(null)',
     '(pointerdown)': 'onPrimaryPointerDown($event)',
     '(pointerup)': 'onPrimaryPointerUp($event)',
+    '(pointercancel)': 'onPrimaryPointerCancel($event)',
+    '(gotpointercapture)': 'onPrimaryPointerCaptureChange($event)',
+    '(lostpointercapture)': 'onPrimaryPointerCaptureChange($event)',
     '(click)': 'onHostClick($event)',
     '(dblclick)': 'doubleClicked.emit(image())',
     '(contextmenu)': 'openWindowsContextMenu($event)'
@@ -102,6 +105,35 @@ export class ThumbnailComponent implements OnDestroy {
       table: 'browse', stage: 'pointerdown', pointerId: event.pointerId,
       sequence: this.fallbackPointerSequence, path: this.image().path,
       target: (event.target as Element).tagName + '.' + String((event.target as Element).className ?? ''),
+      pointerType: event.pointerType, isPrimary: event.isPrimary, buttons: event.buttons,
+      cancelable: event.cancelable, isTrusted: event.isTrusted,
+      hostConnected: this.elementRef.nativeElement.isConnected,
+      defaultPrevented: event.defaultPrevented, time: performance.now()
+    }));
+  };
+
+  readonly onPrimaryPointerCancel = (event: PointerEvent): void => {
+    if (this.primaryPointerId !== event.pointerId) return;
+    console.warn('[ClickFallbackTrace] ' + JSON.stringify({
+      table: 'browse', stage: 'pointercancel', pointerId: event.pointerId,
+      sequence: this.fallbackPointerSequence, path: this.image().path,
+      pointerType: event.pointerType, isPrimary: event.isPrimary, buttons: event.buttons,
+      target: event.target instanceof Element ? event.target.tagName + '.' + String(event.target.className ?? '') : null,
+      cancelable: event.cancelable, isTrusted: event.isTrusted,
+      defaultPrevented: event.defaultPrevented, hostConnected: this.elementRef.nativeElement.isConnected,
+      time: performance.now()
+    }));
+    this.primaryPointerId = null;
+  };
+
+  readonly onPrimaryPointerCaptureChange = (event: PointerEvent): void => {
+    if (this.primaryPointerId !== event.pointerId) return;
+    console.info('[ClickFallbackTrace] ' + JSON.stringify({
+      table: 'browse', stage: event.type, pointerId: event.pointerId,
+      sequence: this.fallbackPointerSequence, path: this.image().path,
+      target: event.target instanceof Element ? event.target.tagName + '.' + String(event.target.className ?? '') : null,
+      hostHasCapture: this.elementRef.nativeElement.hasPointerCapture?.(event.pointerId) ?? null,
+      hostConnected: this.elementRef.nativeElement.isConnected,
       defaultPrevented: event.defaultPrevented, time: performance.now()
     }));
   };
@@ -116,7 +148,19 @@ export class ThumbnailComponent implements OnDestroy {
     console.info('[ClickFallbackTrace] ' + JSON.stringify({
       table: 'browse', stage: 'pointerup', pointerId: event.pointerId,
       sequence: fallbackSequence, clickSequence: sequence, movement,
-      path: image.path, defaultPrevented: event.defaultPrevented, time: performance.now()
+      path: image.path, pointerType: event.pointerType, isPrimary: event.isPrimary,
+      buttons: event.buttons, cancelable: event.cancelable, isTrusted: event.isTrusted,
+      target: event.target instanceof Element ? event.target.tagName + '.' + String(event.target.className ?? '') : null,
+      targetConnected: event.target instanceof Node ? event.target.isConnected : null,
+      hostConnected: this.elementRef.nativeElement.isConnected,
+      hitTest: this.elementRef.nativeElement.ownerDocument.elementFromPoint(event.clientX, event.clientY) instanceof Element
+        ? (this.elementRef.nativeElement.ownerDocument.elementFromPoint(event.clientX, event.clientY) as Element).tagName + '.'
+          + String((this.elementRef.nativeElement.ownerDocument.elementFromPoint(event.clientX, event.clientY) as Element).className ?? '') : null,
+      hitTestWithinHost: (() => {
+        const hit = this.elementRef.nativeElement.ownerDocument.elementFromPoint(event.clientX, event.clientY);
+        return !!hit && this.elementRef.nativeElement.contains(hit);
+      })(),
+      defaultPrevented: event.defaultPrevented, time: performance.now()
     }));
     if (movement > 6) return;
 
@@ -165,7 +209,13 @@ export class ThumbnailComponent implements OnDestroy {
     console.info('[ClickFallbackTrace] ' + JSON.stringify({
       table: 'browse', stage: 'click-event', clickSequence: this.clickSequence,
       detail: event.detail, button: event.button, isTrusted: event.isTrusted,
-      defaultPrevented: event.defaultPrevented, path: this.image().path, time: performance.now()
+      defaultPrevented: event.defaultPrevented, path: this.image().path,
+      target: event.target instanceof Element ? event.target.tagName + '.' + String(event.target.className ?? '') : null,
+      targetConnected: event.target instanceof Node ? event.target.isConnected : null,
+      hostConnected: this.elementRef.nativeElement.isConnected,
+      composedPath: event.composedPath().slice(0, 5).map(item => item instanceof Element
+        ? item.tagName + '.' + String(item.className ?? '') : (item instanceof Window ? 'window' : String(item))),
+      time: performance.now()
     }));
     if (this.fallbackClickTimer !== null) {
       clearTimeout(this.fallbackClickTimer);
