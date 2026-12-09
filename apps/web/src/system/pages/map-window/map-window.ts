@@ -9300,7 +9300,6 @@ export class MapWindow implements OnInit, OnDestroy {
       () => {},
     );
   };
-  protected readonly offlineAddressResultsColumnWidth = (_columnIndex: number): string => 'auto';
   protected readonly routingPointListMaxHeight = (): string => {
     const saved = Number(this.readSetting('routingPointListHeight', '180'));
     return `${Math.max(120, Math.min(900, Number.isFinite(saved) ? saved : 180))}px`;
