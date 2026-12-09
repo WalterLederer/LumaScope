@@ -137,7 +137,21 @@ export class ThumbnailComponent implements OnDestroy {
           table: 'browse', stage: 'fallback-fired', pointerId: event.pointerId,
           sequence: fallbackSequence, path: image.path, time: performance.now()
         }));
-        this.clicked.emit(image);
+        const host = this.elementRef.nativeElement as HTMLElement;
+        console.warn('[ClickFallbackTrace] ' + JSON.stringify({
+          table: 'browse', stage: 'fallback-dispatch', pointerId: event.pointerId,
+          sequence: fallbackSequence, path: image.path, targetConnected: host.isConnected,
+          time: performance.now()
+        }));
+        if (host.isConnected) {
+          host.dispatchEvent(new MouseEvent('click', {
+            bubbles: true,
+            cancelable: true,
+            view: host.ownerDocument.defaultView,
+            button: 0,
+            detail: 1
+          }));
+        }
       }
     }, 0);
     console.info('[ClickFallbackTrace] ' + JSON.stringify({
