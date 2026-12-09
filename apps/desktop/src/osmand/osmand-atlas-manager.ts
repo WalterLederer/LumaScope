@@ -716,7 +716,17 @@ export class OsmAndAtlasManager {
         ...this.labelsLargeWorkers.map(worker => worker.shutdown()),
         ...this.hillshadeWorkers.map(worker => worker.shutdown())
       ]);
+      const searchWorker = this.searchWorker;
       this.stopSearchWorker();
+      if (searchWorker && searchWorker.exitCode === null) {
+        await new Promise<void>(resolveExit => {
+          const timeout = setTimeout(() => {
+            if (searchWorker.exitCode === null) searchWorker.kill();
+            resolveExit();
+          }, 1500);
+          searchWorker.once('exit', () => { clearTimeout(timeout); resolveExit(); });
+        });
+      }
     });
   }
 
