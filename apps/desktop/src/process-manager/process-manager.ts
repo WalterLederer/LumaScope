@@ -40,7 +40,7 @@ export class ProcessManager {
 
   constructor() {
     registerAppShutdownTask('Windows helper processes', async () => {
-      await Promise.all([this.stopWindowsPreviewHost(), this.stopWindowsShellHost()]);
+      await Promise.all([this.stopWindowsPreviewHost(false), this.stopWindowsShellHost()]);
     });
   }
 
