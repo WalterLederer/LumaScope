@@ -19,7 +19,7 @@ import { Configuration } from '../../services/configuration/configuration';
 import { take } from 'rxjs';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { formatNumber } from '../../../ui/utils/format-number';
-import { measureTableColumnContentWidth, measureTableColumnsContentWidths, startTableColumnResize } from '../../../ui/utils/table-column-resize';
+import { measureTableColumnsContentWidths, startTableColumnResize } from '../../../ui/utils/table-column-resize';
 import { TableColumnReorderDirective } from '../../../ui/directives/table-column-reorder.directive';
 import { TableHeightResizeDirective } from '../../../ui/directives/table-height-resize.directive';
 import { buildGpxSymbolTransform, GPX_SYMBOLS, GPX_VEHICLE_SYMBOLS, gpxAnimationDuration, normalizeGpxSymbolSettings } from './gpx-animation';
