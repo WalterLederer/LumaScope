@@ -1035,7 +1035,7 @@ export class ImagesComponent {
     return Math.min(maximumWidth, Math.ceil(maximum));
   }
 
-  startColumnResize(event: PointerEvent, columnIndex: number): void {
+  startColumnResize(event: PointerEvent, _columnIndex: number): void {
     const handle = event.currentTarget as HTMLElement;
     const cell = handle.closest('th') as HTMLTableCellElement | null;
     const table = handle.closest('table.detail-native-table') as HTMLTableElement | null;
