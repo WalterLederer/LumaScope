@@ -1851,7 +1851,7 @@ app-map-window .location-reverse-geocoding .fix-location-position-table tr.fix-l
 
 /* Location-window tables follow Browse's live Table Font Size preference.
    Keep the hamburger/action and row-number columns at their compact fixed size. */
-.map-window .settings-tab-panel table:not(.mbtiles-map-table):not(.gpx-database-native-table):not(.map-source-picker-table) :is(th, td):not(.offline-row-actions):not(.gpx-row-actions):not(.routing-point-actions):not(.custom-poi-row-actions) {
+.map-window .settings-tab-panel table:not(.mbtiles-map-table):not(.gpx-database-native-table) :is(th, td):not(.offline-row-actions):not(.gpx-row-actions):not(.routing-point-actions):not(.custom-poi-row-actions) {
   font-size: var(--gallery-detail-font-size, 12px) !important;
 }
 /* Offline: start at File (after actions, enabled and type). Track: start at File (after actions and Active). */
@@ -1890,13 +1890,6 @@ app-map-window .location-reverse-geocoding .fix-location-position-table tr.fix-l
 .map-window .custom-poi-header-trigger { margin: 0 !important; }
 
 
-/* Map source picker: match the Offline table palette and improve readability. */
-.map-window .map-source-picker-table {
-  font-size: 18px !important;
-}
-.map-window .map-source-picker-table th {
-  font-size: 15px !important;
-}
 .map-window .map-source-picker-table tr.map-source-mbtiles-row > td {
   background: color-mix(in srgb, var(--offline-mbtiles-bg) 10%, var(--color-surface-default-low, #252525));
 }
