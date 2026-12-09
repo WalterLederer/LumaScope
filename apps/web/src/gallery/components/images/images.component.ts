@@ -1035,36 +1035,64 @@ export class ImagesComponent {
     return Math.min(maximumWidth, Math.ceil(maximum));
   }
 
-  protected startColumnResize(event: PointerEvent, columnIndex: number): void {
+  startColumnResize(event: PointerEvent, columnIndex: number): void {
     const handle = event.currentTarget as HTMLElement;
     const cell = handle.closest('th') as HTMLTableCellElement | null;
     const table = handle.closest('table.detail-native-table') as HTMLTableElement | null;
     if (!table || !cell) return;
 
-    const defaultWidths: Record<number, number> = {
-      1: 210, 2: 150, 3: 150, 4: 130, 5: 100, 6: 75,
-      7: 65, 8: 65, 9: 150, 10: 150, 11: 240, 12: 220
-    };
-    // Resolve the logical column from the keyed header cell. Header cells are
-    // physically reordered with their <col> elements, so their DOM position is
-    // not a reliable identity after a user changes the column order.
+    // Header cells and <col> elements carry the same stable key. Never infer
+    // the resized column from its current visual position after reordering.
     const columnKey = cell.dataset['tableColumnKey'];
-    const keyedIndex = columnKey ? this.detailColumnKeys.indexOf(columnKey) - 2 : columnIndex;
-    if (keyedIndex < -2 || keyedIndex > 12) return;
-    const targetIndex = keyedIndex;
-    const configuredWidth = this.detailColumnWidths()[targetIndex];
+    const targetIndex = columnKey ? this.detailColumnKeys.indexOf(columnKey) - 2 : -99;
+    if (targetIndex < -2 || targetIndex > 12) return;
+
     const initialThumbWidth = this.detailThumbnailWidth();
-    const startWidth = targetIndex === 0
-      ? Math.max(28, initialThumbWidth + 4 + (configuredWidth ?? 0))
-      : configuredWidth ?? defaultWidths[targetIndex] ?? cell.getBoundingClientRect().width;
+    const columns = Array.from(table.querySelectorAll<HTMLTableColElement>(':scope > colgroup > col[data-table-column-key]'));
+    const headerByKey = new Map(
+      Array.from(table.tHead?.rows[0]?.cells ?? [])
+        .map(header => [header.dataset['tableColumnKey'], header] as const)
+        .filter((entry): entry is readonly [string, HTMLTableCellElement] => !!entry[0])
+    );
+    let totalWidth = 0;
+    const frozenWidths: Record<number, number> = {};
+    for (const column of columns) {
+      const key = column.dataset['tableColumnKey'];
+      const headerCell = key ? headerByKey.get(key) : undefined;
+      const index = key ? this.detailColumnKeys.indexOf(key) - 2 : -99;
+      if (!key || !headerCell || index < -2 || index > 12 || headerCell.hidden) continue;
+      const renderedWidth = headerCell.getBoundingClientRect().width;
+      if (!Number.isFinite(renderedWidth) || renderedWidth <= 0) continue;
+      totalWidth += renderedWidth;
+      frozenWidths[index] = index === 0 ? renderedWidth - initialThumbWidth - 4 : renderedWidth;
+      table.style.setProperty(`--table-column-width-${key}`, `${renderedWidth}px`);
+    }
+    if (totalWidth > 0) {
+      // Save the rendered starting geometry before dragging. This prevents
+      // native table layout from redistributing neighboring columns.
+      this.detailColumnWidths.update(current => ({ ...current, ...frozenWidths }));
+      table.classList.add('table-column-resize-active');
+      table.style.setProperty('--table-resize-total-width', `${totalWidth}px`);
+    }
+
+    const startWidth = cell.getBoundingClientRect().width;
     const minimumWidth = targetIndex === -2 ? 32 : targetIndex === -1 ? 44 : targetIndex === 0 ? 28 : targetIndex === 8 ? 0 : targetIndex >= 10 ? 80 : 40;
+    if (!Number.isFinite(startWidth) || startWidth <= 0) return;
 
     startTableColumnResize(event, startWidth, minimumWidth, Number.POSITIVE_INFINITY,
       width => {
-        const storedWidth = targetIndex === 0 ? width - initialThumbWidth : width;
+        const storedWidth = targetIndex === 0 ? width - initialThumbWidth - 4 : width;
         this.detailColumnWidths.update(current => ({ ...current, [targetIndex]: storedWidth }));
+        table.style.setProperty(`--table-column-width-${columnKey}`, `${width}px`);
+        if (totalWidth > 0) {
+          table.style.setProperty('--table-resize-total-width', `${Math.max(1, totalWidth - startWidth + width)}px`);
+        }
       },
-      () => {},
+      () => {
+        for (const key of this.detailColumnKeys) table.style.removeProperty(`--table-column-width-${key}`);
+        table.classList.remove('table-column-resize-active');
+        table.style.removeProperty('--table-resize-total-width');
+      },
     );
   }
 
