@@ -118,7 +118,11 @@ interface MapErrorEntry {
     '[class.overlay-mode]': 'overlayMode',
     '[style.--gallery-detail-font-size]': 'galleryDetailFontSize() + "px"',
     '[style.--lumascope-table-font-size]': 'galleryDetailFontSize() + "px"',
-    '[style.--lumascope-table-header-font-size]': 'galleryDetailFontSize() + "px"'
+    '[style.--lumascope-table-header-font-size]': 'galleryDetailFontSize() + "px"',
+    '[style.--detail-selected-row-color]': 'detailTableColors().selectedRow',
+    '[style.--detail-odd-row-color]': 'detailTableColors().oddRow',
+    '[style.--detail-even-row-color]': 'detailTableColors().evenRow',
+    '[style.--detail-filtered-row-color]': 'detailTableColors().filteredRow'
   },
   templateUrl: './map-window.html',
   changeDetection: ChangeDetectionStrategy.OnPush
@@ -127,6 +131,12 @@ export class MapWindow implements OnInit, OnDestroy {
   private readonly document = inject(DOCUMENT);
   private readonly elementRef = inject(ElementRef);
   readonly galleryDetailFontSize = signal(this.readGalleryDetailFontSize());
+  readonly detailTableColors = signal({
+    selectedRow: '#d18b24',
+    oddRow: '#ffffff',
+    evenRow: '#f5f5f5',
+    filteredRow: '#e8f1fb'
+  });
   private tableAutofitFrame: number | null = null;
   private horizontalScrollDiagnosticObserver: MutationObserver | null = null;
   private horizontalScrollDiagnosticFrame: number | null = null;
@@ -2716,7 +2726,17 @@ export class MapWindow implements OnInit, OnDestroy {
   }
 
   ngOnInit(): void {
+    console.info('[HSCROLL-DIAG] MapWindow ngOnInit', {
+      href: this.document.defaultView?.location?.href ?? '',
+      rootAvailable: !!this.elementRef.nativeElement
+    });
     this.configuration.config().pipe(take(1)).subscribe(config => {
+      this.detailTableColors.set({
+        selectedRow: config.preferences?.galleryDetailSelectedRowColor ?? '#d18b24',
+        oddRow: config.preferences?.galleryDetailOddRowColor ?? '#ffffff',
+        evenRow: config.preferences?.galleryDetailEvenRowColor ?? '#f5f5f5',
+        filteredRow: config.preferences?.galleryDetailFilteredRowColor ?? '#e8f1fb'
+      });
       this.persistedTableColumnOrders.set(config.system.tableColumnOrders ?? {});
       const saved = config.system.tableColumnOrders?.['gpx-tracks'] ?? [];
       const valid = saved.filter((key: string) => this.gpxTrackColumnKeys.includes(key));
