@@ -1,4 +1,26 @@
+import type { ChildProcess } from 'node:child_process';
+
 type ShutdownTask = { name: string; run: () => void | Promise<void> };
+
+export const stopChildProcess = async (
+  child: ChildProcess,
+  gracefulStop?: () => void,
+  gracefulTimeoutMs = 1500,
+  forcedTimeoutMs = 1000
+): Promise<void> => {
+  if (child.exitCode !== null) return;
+  let resolveExit!: () => void;
+  const exited = new Promise<void>(resolve => { resolveExit = resolve; });
+  const onExit = (): void => resolveExit();
+  child.once('exit', onExit);
+  try { gracefulStop?.(); } catch { /* The process may already be closing. */ }
+  await Promise.race([exited, new Promise<void>(resolve => setTimeout(resolve, gracefulTimeoutMs))]);
+  if (child.exitCode === null) {
+    try { child.kill(); } catch { /* The process may already be gone. */ }
+    await Promise.race([exited, new Promise<void>(resolve => setTimeout(resolve, forcedTimeoutMs))]);
+  }
+  child.removeListener('exit', onExit);
+};
 
 const shutdownTasks = new Map<string, ShutdownTask>();
 let shutdownPromise: Promise<void> | null = null;
