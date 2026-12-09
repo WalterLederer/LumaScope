@@ -3,6 +3,7 @@ import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { basename, delimiter, dirname, isAbsolute, join, resolve } from 'node:path';
 import { IpcHandler } from '../app/decorators/ipc-handler';
+import { registerAppShutdownTask } from '../app/shutdown-tasks';
 import { getOfflineFileEntries, readAppSettings, updateAppSettingsSection } from '../settings/app-settings';
 
 export type ValhallaRouteProfile = 'driving-car' | 'cycling-regular' | 'foot-walking';
@@ -123,7 +124,7 @@ export class ValhallaManager {
       this.configPath = this.configurations[0].path;
       void this.persistConfigurations();
     }
-    app.once('will-quit', () => { void this.stop(); });
+    registerAppShutdownTask('Valhalla helper', () => this.stop());
   }
 
   private resolveHelperPath(): string {
@@ -525,7 +526,14 @@ export class ValhallaManager {
     this.child = null;
     this.reader = null;
     if (child && child.exitCode === null) {
-      child.kill();
+      await new Promise<void>(resolveExit => {
+        const timeout = setTimeout(() => {
+          if (child.exitCode === null) child.kill();
+          resolveExit();
+        }, 1500);
+        child.once('exit', () => { clearTimeout(timeout); resolveExit(); });
+        child.kill();
+      });
     }
   }
 }
