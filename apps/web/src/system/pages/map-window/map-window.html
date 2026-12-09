@@ -967,7 +967,6 @@
             <table class="map-source-picker-table"
               [appTableColumnReorder]="['type', 'suffix', 'online']"
               [columnOrder]="tableColumnOrder('map-source-picker', ['type', 'suffix', 'online'])"
-              [columnTracks]="['auto', 'auto', 'auto']"
               (columnOrderChange)="saveTableColumnOrder('map-source-picker', $event)">
               <thead><tr><th>Type</th><th>Suffix</th><th>Online</th></tr></thead>
               <tbody>
