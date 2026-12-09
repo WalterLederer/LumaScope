@@ -390,21 +390,19 @@
         <table class="gpx-database-native-table"
           [appTableColumnReorder]="gpxTrackColumnKeys"
           [columnOrder]="gpxTrackColumnOrder()"
-          [columnTracks]="gpxTrackColumnTracks"
           (columnOrderChange)="saveGpxTrackColumnOrder($event)">
           <colgroup>
-            <col style="width:34px">
-            <col style="width:46px">
-            <col [style.width.px]="gpxDatabaseColumnWidths()['active']">
-            <col [style.width.px]="gpxDatabaseColumnWidths()['name']">
-            <col [style.width.px]="gpxDatabaseColumnWidths()['points']">
-            <col [style.width.px]="gpxDatabaseColumnWidths()['rendered']">
-            <col [style.width.px]="gpxDatabaseColumnWidths()['modified']">
-            <col [style.width.px]="gpxDatabaseColumnWidths()['time']">
-            <col [style.width.px]="gpxDatabaseColumnWidths()['size']">
-            <col [style.width.px]="gpxDatabaseColumnWidths()['path']">
-            <col [style.width.px]="gpxDatabaseColumnWidths()['preview']">
-            
+            <col style="width:var(--table-column-width-number, 34px)">
+            <col style="width:var(--table-column-width-actions, 42px)">
+            <col style="width:var(--table-column-width-active, auto)">
+            <col style="width:var(--table-column-width-name, auto)">
+            <col style="width:var(--table-column-width-points, auto)">
+            <col style="width:var(--table-column-width-rendered, auto)">
+            <col style="width:var(--table-column-width-modified, auto)">
+            <col style="width:var(--table-column-width-time, auto)">
+            <col style="width:var(--table-column-width-size, auto)">
+            <col style="width:var(--table-column-width-path, auto)">
+            <col style="width:var(--table-column-width-preview, auto)">
           </colgroup>
           <thead>
             <tr class="gpx-database-header"><th scope="col" class="gpx-row-number-heading"><span class="gpx-column-resizer" (pointerdown)="startTableHeaderColumnResize($event, 34)" title="Resize row number column"></span><span class="table-header-row-count lumascope-table-row-number" [attr.aria-label]="gpxDatabaseVisibleTracks().length + ' visible GPX tracks'">{{ gpxDatabaseVisibleTracks().length }}</span></th><th scope="col" class="gpx-row-actions gpx-header-actions-cell"><span class="gpx-column-resizer" (pointerdown)="startTableHeaderColumnResize($event, 42)" title="Resize actions column"></span><button type="button" class="gpx-track-menu-icon lumascope-table-icon-button" (click)="toggleGpxHeaderActionMenu($event); $event.stopPropagation()" [attr.aria-expanded]="gpxHeaderActionMenuOpen()" aria-label="Track list options" title="Track list options">☰</button></th>
