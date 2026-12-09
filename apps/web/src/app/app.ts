@@ -47,18 +47,23 @@ export class App {
     ? new PerformanceObserver(entries => {
       for (const entry of entries.getEntries()) {
         if (entry.duration < 100) continue;
-        console.warn('[Performance] Renderer long task', {
-          durationMs: Math.round(entry.duration),
-          startTimeMs: Math.round(entry.startTime),
+        const attribution = (entry as PerformanceEntry & { attribution?: Array<{ name?: string; containerType?: string; containerName?: string; containerId?: string }> }).attribution?.map(item => ({
+          name: item.name,
+          containerType: item.containerType,
+          containerName: item.containerName,
+          containerId: item.containerId
+        })) ?? [];
+        // Electron's console-message event preserves the rendered message text,
+        // not additional console arguments. Serialize details into the first
+        // argument so renderer diagnostics are not reduced to "[object Object]".
+        console.warn('[Performance] Renderer long task ' + JSON.stringify({
+          durationMs: Number(entry.duration.toFixed(1)),
+          startTimeMs: Number(entry.startTime.toFixed(1)),
+          entryName: entry.name,
           page: window.location.href,
           visibility: document.visibilityState,
-          attribution: (entry as PerformanceEntry & { attribution?: Array<{ name?: string; containerType?: string; containerName?: string; containerId?: string }> }).attribution?.map(item => ({
-            name: item.name,
-            containerType: item.containerType,
-            containerName: item.containerName,
-            containerId: item.containerId
-          })) ?? []
-        });
+          attribution
+        }));
       }
     })
     : null;
