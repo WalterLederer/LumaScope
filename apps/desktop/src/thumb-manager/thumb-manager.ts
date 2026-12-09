@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { extname, join, resolve } from 'node:path';
 import { Worker } from 'node:worker_threads';
 import type { ImageHistogram } from 'internal-api';
+import { registerAppShutdownTask } from '../app/shutdown-tasks';
 import type {
   ThumbWorkerCancelRequest,
   ThumbWorkerGenerateRequest,
@@ -47,6 +48,7 @@ export class ThumbManager {
     this.workerPath = customWorkerPath ? customWorkerPath : join(__dirname, `thumb-worker.js`);
 
     this.initWorker();
+    registerAppShutdownTask('Thumbnail worker', () => this.terminate());
   }
 
   readonly generate = (
@@ -239,13 +241,14 @@ export class ThumbManager {
     }
   };
 
-  readonly terminate = () => {
+  readonly terminate = async (): Promise<void> => {
     this.isTerminated = true;
     this.flushPendingRequests(false);
-
-    if (this.worker) {
-      this.worker.terminate().catch(err => console.error('[ThumbManager] Failed to terminate worker:', err));
-      this.worker = null;
+    const worker = this.worker;
+    this.worker = null;
+    if (worker) {
+      try { await worker.terminate(); }
+      catch (err) { console.error('[ThumbManager] Failed to terminate worker:', err); }
     }
   };
 
