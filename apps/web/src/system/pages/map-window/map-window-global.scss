@@ -1815,7 +1815,7 @@ app-map-window .location-reverse-geocoding .fix-location-position-table tr.fix-l
 
 /* Match Browse details: row selection is persistent and row actions are shown
    only for the selected item. Keep numbering visible in every action column. */
-.map-window .mbtiles-map-table :is(th, td).offline-row-actions:not(.action-column-collapsed) {
+.map-window .mbtiles-map-table :is(th, td).offline-row-actions {
   width: 80px !important;
   min-width: 80px !important;
   max-width: 80px !important;
