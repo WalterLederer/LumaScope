@@ -1773,7 +1773,7 @@ export class MapWindow implements OnInit, OnDestroy {
     });
   }
   readonly gpxTrackColumnKeys = ['number', 'actions-left', 'active', 'name', 'points', 'rendered', 'modified', 'time', 'size', 'path', 'preview', 'actions-right'];
-  readonly gpxTrackColumnTracks = ['34px', '74px', 'auto', 'auto', 'auto', 'auto', 'auto', 'auto', 'auto', 'auto', 'auto', '74px'];
+  readonly gpxTrackColumnTracks = ['34px', '46px', 'auto', 'auto', 'auto', 'auto', 'auto', 'auto', 'auto', 'auto', 'auto', '46px'];
   readonly gpxTrackColumnOrder = signal<string[]>(this.gpxTrackColumnKeys);
   protected saveGpxTrackColumnOrder(order: string[]): void {
     this.gpxTrackColumnOrder.set(order);
