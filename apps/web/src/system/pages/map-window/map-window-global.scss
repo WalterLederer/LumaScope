@@ -994,7 +994,6 @@ app-map-window {
   position: relative;
   box-sizing: border-box;
   min-width: 0;
-  padding: 4px 8px;
   text-align: left;
   vertical-align: middle;
   overflow: hidden;
@@ -1005,12 +1004,8 @@ app-map-window {
   position: sticky;
   top: 0;
   z-index: 3;
-  height: 34px;
-  background: var(--color-surface-default-low, #202124);
-  color: var(--color-content-default-medium, #aaa);
-  font-weight: 600;
 }
-/* The legacy flex/grid header rules must not change native table row/cell layout. */
+/* Preserve native table row layout; shared styles own header sizing and spacing. */
 .gpx-database-native-table > thead { display: table-header-group; }
 .gpx-database-native-table > thead > tr.gpx-database-header {
   display: table-row;
@@ -1020,31 +1015,8 @@ app-map-window {
 }
 .gpx-database-native-table > thead > tr.gpx-database-header > th {
   display: table-cell;
-  height: 34px;
-  min-height: 34px;
-  padding: 4px 8px;
   writing-mode: horizontal-tb;
   text-orientation: mixed;
-  vertical-align: middle;
-}
-.gpx-database-native-table .gpx-db-sort-label {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 2px;
-  width: 100%;
-  min-width: 0;
-  padding: 2px 8px 2px 0;
-  border: 0;
-  background: transparent;
-  color: inherit;
-  font: inherit;
-  text-align: left;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  cursor: pointer;
 }
 .gpx-database-native-table .gpx-db-sort-label:hover {
   color: var(--color-content-default-high, #fff);
@@ -1057,7 +1029,6 @@ app-map-window {
   position: relative;
   min-width: 0;
   overflow: visible;
-  padding: 2px 4px;
   text-align: center;
 }
 .gpx-database-native-table .gpx-file-name,
