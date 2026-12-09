@@ -149,15 +149,15 @@ export class ThumbnailComponent implements OnDestroy {
   readonly onHostClick = (event: MouseEvent): void => {
     this.clickSequence++;
     console.info('[ClickFallbackTrace] ' + JSON.stringify({
-      table: 'browse', stage: 'native-click', clickSequence: this.clickSequence,
-      detail: event.detail, button: event.button, defaultPrevented: event.defaultPrevented,
-      path: this.image().path, time: performance.now()
+      table: 'browse', stage: 'click-event', clickSequence: this.clickSequence,
+      detail: event.detail, button: event.button, isTrusted: event.isTrusted,
+      defaultPrevented: event.defaultPrevented, path: this.image().path, time: performance.now()
     }));
     if (this.fallbackClickTimer !== null) {
       clearTimeout(this.fallbackClickTimer);
       this.fallbackClickTimer = null;
       console.info('[ClickFallbackTrace] ' + JSON.stringify({
-        table: 'browse', stage: 'fallback-cancelled-by-native-click',
+        table: 'browse', stage: 'fallback-cancelled-by-click-event',
         clickSequence: this.clickSequence, path: this.image().path, time: performance.now()
       }));
     }
