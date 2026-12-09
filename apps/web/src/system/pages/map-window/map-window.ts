@@ -865,6 +865,33 @@ export class MapWindow implements OnInit, OnDestroy {
   protected readonly offlineMapUpdateCheckBusy = signal(false);
   protected readonly offlineMapUpdateCheckStatus = signal('');
   protected readonly offlineMapCatalogueFiles = signal<import('internal-api').OfflineMapCatalogueFile[]>([]);
+  protected readonly offlineCatalogueSort = signal<{ column: string; direction: 'asc' | 'desc' }>({ column: 'filename', direction: 'asc' });
+  protected readonly sortedOfflineMapCatalogueFiles = computed(() => {
+    const { column, direction } = this.offlineCatalogueSort();
+    const value = (file: import('internal-api').OfflineMapCatalogueFile): string | number | boolean | null => {
+      switch (column) {
+        case 'type': return file.fileType;
+        case 'date': return file.dateMs;
+        case 'source': return file.source;
+        case 'localMapsMatched': return file.localMapsMatched;
+        case 'updatesAvailable': return file.updateAvailable;
+        default: return file.fileName;
+      }
+    };
+    return [...this.offlineMapCatalogueFiles()].sort((a, b) => {
+      const left = value(a), right = value(b);
+      if (left === right) return a.fileName.localeCompare(b.fileName);
+      if (left === null || left === undefined) return 1;
+      if (right === null || right === undefined) return -1;
+      let result: number;
+      if (typeof left === 'number' && typeof right === 'number') result = left - right;
+      else if (typeof left === 'boolean' && typeof right === 'boolean') result = Number(left) - Number(right);
+      else result = String(left).localeCompare(String(right), undefined, { numeric: true, sensitivity: 'base' });
+      return result * (direction === 'asc' ? 1 : -1);
+    });
+  });
+  protected readonly offlineCatalogueSortIndicator = (column: string): string => this.offlineCatalogueSort().column === column ? (this.offlineCatalogueSort().direction === 'asc' ? '▲' : '▼') : '↕';
+  protected readonly sortOfflineCatalogue = (column: string): void => this.offlineCatalogueSort.update(current => ({ column, direction: current.column === column && current.direction === 'asc' ? 'desc' : 'asc' }));
   protected readonly offlineMapCatalogueSummary = signal('No catalogue has been checked yet.');
   private readonly offlineMapStats = computed(() => {
     let activeCount = 0;
