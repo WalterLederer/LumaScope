@@ -171,10 +171,9 @@ export class MapWindow implements OnInit, OnDestroy {
           if (!handle || header.hidden || header.getClientRects().length === 0) continue;
           const width = measureTableColumnContentWidth(table, header.cellIndex);
           if (width === null) continue;
-          const column = (Array.from(table.querySelectorAll(':scope > colgroup > col')) as HTMLTableColElement[])[header.cellIndex] ?? null;
-          const fittedWidth = Math.max(42, width) + 'px';
-          if (column && !column.hidden) column.style.width = fittedWidth;
-          else header.style.width = fittedWidth;
+          const columnKey = header.dataset['tableColumnKey'];
+          if (!columnKey) continue;
+          table.style.setProperty(`--table-column-width-${columnKey}`, `${Math.max(42, width)}px`);
         }
       }
     });
