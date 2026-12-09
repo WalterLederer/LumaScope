@@ -1088,11 +1088,10 @@ export class ImagesComponent {
           table.style.setProperty('--table-resize-total-width', `${Math.max(1, totalWidth - startWidth + width)}px`);
         }
       },
-      () => {
-        for (const key of this.detailColumnKeys) table.style.removeProperty(`--table-column-width-${key}`);
-        table.classList.remove('table-column-resize-active');
-        table.style.removeProperty('--table-resize-total-width');
-      },
+      // Keep the measured column widths and fixed layout after pointerup.
+      // Removing these temporary styles here made the table fall back to its
+      // previous intrinsic widths, undoing the visible resize.
+      () => {},
     );
   }
 
