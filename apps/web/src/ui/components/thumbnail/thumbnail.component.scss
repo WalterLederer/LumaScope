@@ -447,13 +447,13 @@
 :host(.view-details-mode) > .detail-actions[hidden] {
   display: none !important;
 }
-/* Number and Actions are independent cells; each owns its own fixed track. */
+/* Number and Actions are independent native table cells. */
 :host(.view-details-mode) > .detail-row-number {
-  display: flex !important;
+  display: table-cell !important;
   width: var(--detail-number-width, 42px) !important;
   min-width: 0 !important;
-  justify-content: center !important;
   text-align: center;
+  vertical-align: middle;
   color: var(--color-content-default-medium);
   font-size: 10px;
   font-variant-numeric: tabular-nums;
