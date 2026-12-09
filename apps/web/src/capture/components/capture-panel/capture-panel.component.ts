@@ -1,6 +1,5 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, effect, ElementRef, HostListener, inject, signal, viewChild } from '@angular/core';
 import { SliderComponent, ButtonTooltipDirective} from '@light-matter/ui';
-import { Keyboard } from '../../../system/services/keyboard/keyboard';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CaptureFormat, CaptureMonitor, CapturePreview, CaptureTarget, CaptureWindow } from 'internal-api';
 import { filter, take } from 'rxjs';
@@ -66,7 +65,6 @@ export class CapturePanelComponent {
   private readonly galleryLocations = inject(GalleryLocations);
   private readonly destroyRef = inject(DestroyRef);
   private readonly hostElement = inject(ElementRef<HTMLElement>);
-  private readonly keyboard = inject(Keyboard);
 
   protected readonly monitors = signal<CaptureMonitor[]>([]);
   protected readonly windows = signal<CaptureWindow[]>([]);
@@ -268,20 +266,6 @@ export class CapturePanelComponent {
     this.sourceMenuOpen.set(false);
     const menu = this.hostElement.nativeElement.querySelector('.capture-source-menu') as HTMLElement & { hidePopover?: () => void };
     if (menu?.matches(':popover-open')) menu.hidePopover?.();
-  };
-
-  @HostListener('window:keydown', ['$event'])
-  protected readonly focusLocationWindowOnShortcut = (event: KeyboardEvent): void => {
-    if (event.code !== 'KeyL' || event.repeat || event.shiftKey || event.ctrlKey || event.altKey || event.metaKey) return;
-    if (this.keyboard.isTextInputTarget(event)) return;
-    event.preventDefault();
-
-    const mapWindow = window.desktop?.MapWindow;
-    if (!mapWindow) return;
-    void mapWindow.isOpen().then(isOpen => {
-      if (isOpen) return mapWindow.focus();
-      return mapWindow.open(null, null);
-    });
   };
 
   protected readonly selectSourceRow = (value: string): void => {
