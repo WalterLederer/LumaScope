@@ -17,7 +17,6 @@ import {
 export class TableColumnReorderDirective implements AfterViewInit, OnChanges, OnDestroy {
   @Input({ required: true }) appTableColumnReorder: string[] = [];
   @Input() columnOrder: string[] = [];
-  @Input() columnTracks: string[] = [];
   @Output() columnOrderChange = new EventEmitter<string[]>();
 
   private readonly table: HTMLTableElement;
@@ -312,7 +311,7 @@ export class TableColumnReorderDirective implements AfterViewInit, OnChanges, On
     const keys = this.appTableColumnReorder ?? [];
     if (!keys.length) return;
     const order = this.getCurrentOrder();
-    const baseTrackForKey = (key: string): string => this.columnTracks[keys.indexOf(key)] ?? 'auto';
+    const baseTrackForKey = (_key: string): string => 'auto';
     const orderedTracks = order.map(key => `var(--table-column-width-${key}, ${baseTrackForKey(key)})`).join(' ');
 
     const usesNativeTableLayout = !this.table.matches('.detail-native-table');
