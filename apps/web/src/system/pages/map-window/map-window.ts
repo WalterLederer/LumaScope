@@ -903,6 +903,7 @@ export class MapWindow implements OnInit, OnDestroy {
   protected readonly offlineOsmandResourceRows = computed(() => this.filteredResourcePackageEntries().filter(entry => entry.type === 'osmand-resources'));
   protected readonly offlinePoiSourceRows = computed(() => this.filteredResourcePackageEntries().filter(entry => entry.type === 'poi-source'));
   protected readonly offlineValhallaRows = computed(() => this.filteredResourcePackageEntries().filter(entry => entry.type === 'valhalla'));
+  protected readonly offlineMapsforgeThemeRows = computed(() => this.filteredResourcePackageEntries().filter(entry => entry.type === 'mapsforge-theme'));
   protected readonly offlineMapDuplicateIds = signal<ReadonlySet<string>>(new Set());
   protected readonly offlineMapMissingCount = computed(() => this.offlineFilesChecked() ? this.offlineMapStats().missingCount : 0);
   protected readonly offlineMapDuplicateCount = computed(() => this.offlineFilesChecked() ? this.offlineMapDuplicateIds().size : 0);
