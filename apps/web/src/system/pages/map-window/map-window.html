@@ -1571,7 +1571,7 @@
         <span class="offline-map-status">Check configured catalogues for available offline-map updates.</span>
         <button type="button" class="offline-map-add-button" (click)="checkForOfflineMapUpdates()" [disabled]="offlineMapUpdateCheckBusy()">{{ offlineMapUpdateCheckBusy() ? 'Checking…' : 'Check for updates' }}</button>
       </div>
-      <p class="offline-map-status" role="status">{{ offlineMapCatalogueSummary() }}</p>
+      <p class="offline-map-status offline-catalogue-summary-status" role="status">{{ offlineMapCatalogueSummary() }}</p>
       @if (offlineMapCatalogueFiles().length > 0) {
         <div class="mbtiles-map-table-wrap offline-catalogue-table-wrap">
           <table class="mbtiles-map-table offline-catalogue-table offline-column-resizable"
