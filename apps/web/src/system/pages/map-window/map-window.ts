@@ -9220,44 +9220,29 @@ export class MapWindow implements OnInit, OnDestroy {
     if (!Number.isFinite(startWidth) || startWidth <= 0) return;
     startTableColumnResize(event, startWidth, minimumWidth, 900, width => {
       if (column) column.style.width = `${width}px`;
+      if (columnKey) table.style.setProperty(`--table-column-width-${columnKey}`, `${width}px`);
       header.style.width = `${width}px`;
     }, () => {});
   };
-  protected readonly startOfflineColumnResize = (event: PointerEvent, columnIndex: number): void => {
+  protected readonly startOfflineColumnResize = (event: PointerEvent): void => {
     const handle = event.currentTarget as HTMLElement;
     const table = handle.closest('table.offline-column-resizable') as HTMLTableElement | null;
-    if (!table) return;
-    const cell = handle.closest('th') as HTMLElement | null;
-    if (!cell) return;
+    const cell = handle.closest('th') as HTMLTableCellElement | null;
+    if (!table || !cell) return;
     const columnKey = cell.dataset['tableColumnKey'];
     const columns = Array.from(table.querySelectorAll<HTMLTableColElement>(':scope > colgroup > col'));
     const column = (columnKey ? columns.find(value => value.dataset['tableColumnKey'] === columnKey) : null)
-      ?? columns[columnIndex]
+      ?? columns[cell.cellIndex]
       ?? null;
-    const configuredWidth = Number.parseFloat(getComputedStyle(table).getPropertyValue(`--offline-col-${columnIndex}`));
-    const widthDeclaration = column?.style.width ?? '';
-    const declaredWidthMatch = widthDeclaration.match(/([0-9.]+)px/);
-    const declaredWidth = declaredWidthMatch ? Number.parseFloat(declaredWidthMatch[1]) : Number.NaN;
-    const startWidth = Number.isFinite(configuredWidth) && configuredWidth > 0
-      ? configuredWidth
-      : Number.isFinite(declaredWidth) && declaredWidth > 0
-        ? declaredWidth
-        : cell.getBoundingClientRect().width;
-    const addressResults = table.classList.contains('offline-address-results-table');
-    const minimum = addressResults
-      ? ([200, 64, 72, 72, 60, 70, 64, 32, 120][columnIndex] ?? 42)
-      : columnIndex === 0 ? 44 : columnIndex === 3 ? 64 : columnIndex === 5 ? 180 : 42;
-    startTableColumnResize(event, startWidth, minimum, 1200,
-      width => {
-        // Some offline tables bind their widths through CSS variables, while
-        // content-sized catalogue tables use plain colgroup widths. Update
-        // the actual column as well so drag-resize and double-click autofit
-        // work consistently for both structures.
-        if (column) column.style.width = `${width}px`;
-        table.style.setProperty(`--offline-col-${columnIndex}`, `${width}px`);
-      },
-      () => {},
-    );
+    const startWidth = column?.getBoundingClientRect().width || cell.getBoundingClientRect().width;
+    if (!Number.isFinite(startWidth) || startWidth <= 0) return;
+    const minimum = table.classList.contains('offline-address-results-table')
+      ? ([200, 64, 72, 72, 60, 70, 64, 32, 120][cell.cellIndex] ?? 42)
+      : 42;
+    startTableColumnResize(event, startWidth, minimum, 1200, width => {
+      if (column) column.style.width = `${width}px`;
+      if (columnKey) table.style.setProperty(`--table-column-width-${columnKey}`, `${width}px`);
+    }, () => {});
   };
   protected readonly offlineAddressResultsColumnWidth = (_columnIndex: number): string => 'auto';
   protected readonly mapGridColumnWidth = (_settingKey: string, _columnIndex: number): string | null => null;
@@ -9306,7 +9291,11 @@ export class MapWindow implements OnInit, OnDestroy {
     if (!Number.isFinite(startWidth)) return;
     const columnMaximum = settingKey === 'routingPointColumnWidths' ? ([34, 40, 900, 900][columnIndex] ?? 1400) : 1400;
     startTableColumnResize(event, startWidth, minimum, columnMaximum,
-      width => container.style.setProperty(`--${settingKey}-${columnIndex}`, `${width}px`),
+      width => {
+        container.style.setProperty(`--${settingKey}-${columnIndex}`, `${width}px`);
+        const columnKey = header.dataset['tableColumnKey'];
+        if (columnKey) container.style.setProperty(`--table-column-width-${columnKey}`, `${width}px`);
+      },
       () => {},
     );
   };
@@ -9315,10 +9304,12 @@ export class MapWindow implements OnInit, OnDestroy {
     const header = handle.closest('th') as HTMLElement | null;
     if (!header) return;
     const startWidth = header.getBoundingClientRect().width;
-    startTableColumnResize(event, startWidth, key === 'active' ? 76 : 42, 900,
-      width => this.gpxDatabaseColumnWidths.update(current => ({ ...current, [key]: width })),
-      () => {},
-    );
+    startTableColumnResize(event, startWidth, key === 'active' ? 76 : 42, 900, width => {
+      this.gpxDatabaseColumnWidths.update(current => ({ ...current, [key]: width }));
+      const table = header.closest('table') as HTMLTableElement | null;
+      const columnKey = header.dataset['tableColumnKey'];
+      if (table && columnKey) table.style.setProperty(`--table-column-width-${columnKey}`, `${width}px`);
+    }, () => {});
   };
   protected readonly gpxListWaypointCount = (track: GpxTrackFile): number =>
     this.gpxListMode() === 'database' ? this.gpxVisibleWaypointCount(track) : this.gpxWaypointCount(track.path);
