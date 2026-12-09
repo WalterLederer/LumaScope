@@ -74,7 +74,7 @@ class MapsforgeWorkerClient {
     if (!child) return;
     await stopChildProcess(child, () => {
       if (child.stdin.writable && !child.stdin.destroyed && !child.stdin.writableEnded) {
-        child.stdin.write(JSON.stringify({ command: 'quit' }) + '\\n');
+        child.stdin.write(JSON.stringify({ command: 'quit' }) + '\n');
       }
     });
 
