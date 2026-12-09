@@ -384,10 +384,7 @@ app-map-window {
 .map-source-picker-table tr.map-source-garmin-row>td{background:color-mix(in srgb,var(--offline-garmin-bg) 16%,var(--color-surface-default-high,#252932))}
     .map-source-picker-table tbody tr.map-source-debug-only,.map-source-picker-table tbody tr.map-source-debug-only td,.map-source-picker-table tbody tr.map-source-debug-only td *{color:#a0a0a0!important}
     .map-source-debug-hint{color:inherit;font-size:.88em;font-style:italic;opacity:.9}
-    .map-source-picker-table tr:last-child td{border-bottom:0}
-    .map-source-picker-table td:first-child{width:52%}
-    .map-source-picker-table td:nth-child(2){width:20%;font-family:monospace}
-    .map-source-picker-table td:last-child{width:28%}
+    .map-source-picker-table td:nth-child(2){font-family:monospace}
      .map-source-picker-table tbody tr{cursor:pointer;outline-offset:-2px}
      .map-source-picker-table tbody tr:hover > td,.map-source-picker-table tbody tr:focus-visible > td{background-color:color-mix(in srgb,var(--lumascope-table-hover-color) var(--lumascope-table-hover-opacity),var(--color-surface-default-low,#252525))!important;background-image:none!important;outline:0}
      
