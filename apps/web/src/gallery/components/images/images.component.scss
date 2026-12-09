@@ -361,6 +361,9 @@
 
 /* Native table layout makes every cell in a column share one browser-computed
    width. Empty and virtual spacer rows remain ordinary spanning table rows. */
+.detail-native-table > tbody.images.details-list > tr.detail-empty-state {
+  display: table-row;
+}
 .detail-native-table > tbody.images.details-list > tr.detail-empty-state > td {
   min-width: 0;
   box-sizing: border-box;
