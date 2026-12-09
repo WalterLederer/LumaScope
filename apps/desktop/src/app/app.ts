@@ -9,6 +9,7 @@ import { StartupConfig } from '../startup-config/startup-config';
 import { cleanupStaleJsonTemporaryFiles } from '../file-system/json-file';
 import { flushAppSettingsWrites, startAppSettingsCheckpoint } from '../settings/app-settings';
 import { rendererAppName, rendererAppPort } from './constants';
+import { runAppShutdownTasks } from './shutdown-tasks';
 
 // Register the app protocol before Electron becomes ready. A stable standard
 // origin is required for Chromium media range requests and seeking.
@@ -937,9 +938,12 @@ export default class App {
           });
           console.error('[Settings] Could not flush settings before quit:', error);
         })
-        .finally(() => {
+        .finally(async () => {
           watchdogs.forEach(timer => clearTimeout(timer));
-          App.logShutdown('quit-requested', { source: 'settings-flush-complete' });
+          App.logShutdown('shutdown-tasks-start');
+          await runAppShutdownTasks();
+          App.logShutdown('shutdown-tasks-complete');
+          App.logShutdown('quit-requested', { source: 'settings-flush-and-workers-complete' });
           app.quit();
         });
     });
