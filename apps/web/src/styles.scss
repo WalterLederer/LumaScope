@@ -476,6 +476,7 @@ html body :is(
   .detail-native-table > thead > tr > th
 ) {
   box-sizing: border-box !important;
+  border-bottom: var(--lumascope-table-line-width, 1px) solid var(--lumascope-table-line-color, var(--color-content-default-low, #454545)) !important;
   background: var(--color-surface-default-low, #fff) !important;
   background-color: var(--color-surface-default-low, #fff) !important;
   color: var(--color-content-default-medium, #aaa) !important;
