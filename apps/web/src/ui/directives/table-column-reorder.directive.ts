@@ -125,7 +125,7 @@ export class TableColumnReorderDirective implements AfterViewInit, OnChanges, On
     if (event.button !== 0 || this.pointerId !== null) return;
     const target = event.target;
     if (!(target instanceof Element) || target.closest(
-      '.column-resizer, .gpx-column-resizer, .offline-column-resizer, .grid-column-resizer, .file-row-menu-trigger, [role="menu"], input, select, textarea'
+      '.column-resizer, .gpx-column-resizer, .offline-column-resizer, .grid-column-resizer, button, a, [role="button"], [role="menuitem"], [role="menu"], input, select, textarea'
     )) return;
     const header = target.closest('thead > tr:first-child > th, thead > tr:first-child > td') as HTMLTableCellElement | null;
     if (!header || header.parentElement?.parentElement !== this.table.tHead) return;
