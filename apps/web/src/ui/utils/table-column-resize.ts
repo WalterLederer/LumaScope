@@ -16,7 +16,7 @@ export function measureTableColumnsContentWidths(table: HTMLTableElement, column
       if (!cell || cell.hidden || cell.getClientRects().length === 0) continue;
       const style = table.ownerDocument.defaultView?.getComputedStyle(cell);
       context.font = style?.font ?? '12px sans-serif';
-      const content = (cell.textContent ?? '').replace(/\\s+/g, ' ').trim();
+      const content = (cell.textContent ?? '').replace(/\s+/g, ' ').trim();
       let contentWidth = content ? context.measureText(content).width : 0;
 
       // Form controls do not contribute their displayed value to textContent.
