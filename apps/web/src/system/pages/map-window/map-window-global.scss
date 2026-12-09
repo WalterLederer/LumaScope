@@ -2044,8 +2044,8 @@ html body app-map-window .map-window .mbtiles-map-table > thead > tr > th:not(.o
   margin: 0;
 }
 .map-window .routing-points-native-table {
-  width: max-content;
-  min-width: 100%;
+  width: auto;
+  min-width: 0;
   table-layout: auto;
   border-collapse: collapse;
   border-spacing: 0;
@@ -2189,27 +2189,30 @@ html body app-map-window .map-window .mbtiles-map-table > thead > tr > th:not(.o
 }
 
 
-/* Dedicated number columns for Routing and Custom POI tables. */
-.map-window .routing-points-native-table .routing-row-number,
-.map-window .custom-poi-native-table:not(.custom-poi-disabled-native-table) .custom-poi-index {
-  width: 34px;
-  min-width: 34px;
-  max-width: 34px;
+/* Number columns share one width and compact badge spacing across map tables. */
+.map-window :is(
+  .gpx-database-native-table .gpx-row-number-heading,
+  .gpx-database-native-table .gpx-row-number,
+  .routing-points-native-table .routing-row-number,
+  .custom-poi-native-table .custom-poi-index,
+  .mbtiles-map-table .offline-row-number,
+  .offline-catalogue-table .offline-row-number,
+  .download-source-table .offline-row-number
+) {
+  width: var(--table-column-width-number, 34px);
+  min-width: var(--table-column-width-number, 34px);
+  max-width: var(--table-column-width-number, 34px);
   padding: 2px;
   text-align: center;
   vertical-align: middle;
 }
-.map-window .routing-points-native-table .routing-row-number .lumascope-table-row-number,
-.map-window .custom-poi-native-table:not(.custom-poi-disabled-native-table) .custom-poi-index .lumascope-table-row-number {
+.map-window :is(
+  .gpx-database-native-table .gpx-row-number-heading,
+  .gpx-database-native-table .gpx-row-number,
+  .routing-points-native-table .routing-row-number,
+  .custom-poi-native-table .custom-poi-index
+) .lumascope-table-row-number {
   margin: 0;
-}
-
-/* Offline, catalogue and download-source tables use the same dedicated
-   numbering column, independent of the movable action columns. */
-.map-window :is(.mbtiles-map-table, .offline-catalogue-table, .download-source-table) .offline-row-number {
-  padding: 2px;
-  text-align: center;
-  vertical-align: middle;
 }
 .map-window :is(.mbtiles-map-table, .offline-catalogue-table, .download-source-table) tbody { counter-reset: offline-table-row; }
 .map-window :is(.mbtiles-map-table, .offline-catalogue-table, .download-source-table) tbody tr { counter-increment: offline-table-row; }
