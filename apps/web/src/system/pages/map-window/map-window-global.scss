@@ -375,7 +375,7 @@ app-map-window {
     .map-source-picker-trigger::after{content:'▾';position:absolute;right:11px;top:50%;transform:translateY(-52%);font-size:18px;font-weight:700;line-height:1;opacity:.95;pointer-events:none}
     .map-source-picker-menu{position:absolute;left:42px;top:calc(100% + 5px);min-width:460px;max-width:min(620px,80vw);padding:4px;border:1px solid var(--color-content-default-low,#555);border-radius:6px;background:var(--color-surface-default-high,#252932);box-shadow:0 8px 24px #0008;z-index:2147483003}
     .map-source-picker-table{width:100%;border-collapse:collapse;font-size:16px;white-space:nowrap}
-    .map-window table th,.map-window table td{border-right:1px solid var(--color-content-default-low,#555)}.map-window table th:last-child,.map-window table td:last-child{border-right:0}
+    .map-window table th,.map-window table td{border-right:1px solid var(--color-content-default-low,#555)}
     .map-source-picker-table th,.map-source-picker-table td{padding:7px 10px;border-bottom:1px solid var(--color-content-default-low,#454545)}
 .map-source-picker-table th{text-align:center;vertical-align:middle}
     .map-source-picker-table th{font-size:var(--lumascope-table-header-font-size,var(--gallery-detail-font-size,12px));font-weight:600;color:var(--color-content-default-medium,#aaa)}
@@ -771,8 +771,7 @@ app-map-window {
      html[data-theme='dark'] & .settings-tabs.image-sidebar-tabs button[role="tab"]:not(.active):not(:disabled):hover{background:#3d4956!important;background-color:#3d4956!important}
     /* Row numbers have their own column, separate from hamburger actions. */
     .mbtiles-map-table td.offline-row-actions{white-space:nowrap;vertical-align:middle;text-align:center}
-    .gpx-file-row>.gpx-row-actions{gap:4px}
-    
+        
     .offline-row-action-menu{right:0;left:auto;min-width:280px}
     .mbtiles-map-table td.offline-row-actions{overflow:visible}
      .mbtiles-map-table:not(.hillshade-map-table) th.offline-row-actions,.mbtiles-map-table:not(.hillshade-map-table) td.offline-row-actions{width:46px;min-width:46px;max-width:46px;box-sizing:border-box}
@@ -1001,7 +1000,6 @@ app-map-window {
   table-layout: auto;
   border-collapse: collapse;
   border-spacing: 0;
-  border-bottom: var(--lumascope-table-line-width, 1px) solid var(--lumascope-table-line-color, var(--color-content-default-low, #454545));
   color: inherit;
   font-size: 12px;
 }
@@ -1072,10 +1070,9 @@ app-map-window {
 .gpx-database-native-table .gpx-active-toggle input { margin: 0; }
 .gpx-database-native-table .gpx-waypoint-count { text-align: center; font-variant-numeric: tabular-nums; }
 .gpx-database-native-table .gpx-row-actions {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 4px;
+  position: relative;
+  min-width: 0;
+  overflow: visible;
   padding: 2px 4px;
   text-align: center;
 }
@@ -1097,7 +1094,6 @@ app-map-window {
   resize: none;
   position: static;
 }
-.gpx-database-native-table .gpx-row-actions { display: table-cell; }
 
     /* Keep the View tab's icon-only map action glyphs geometrically centered
        inside their fixed-size buttons, independent of inherited span styles. */
