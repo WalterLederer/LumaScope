@@ -783,23 +783,7 @@ export class ImagesComponent {
     'number', 'actions', 'thumbnail', 'name', 'date', 'gpsDate', 'dimensions', 'size',
     'suffix', 'gps', 'location', 'path', 'dynamicRange', 'thumbnailStatus', 'fullSize'
   ];
-  readonly detailColumnTracks = [
-    'var(--detail-number-width, 42px)',
-    'var(--detail-actions-width, 66px)',
-    'max(28px, calc(var(--detail-thumb-width, 36px) + 4px + var(--detail-col-0-delta, 0px)))',
-    'var(--detail-col-1-width, 210px)',
-    'var(--detail-col-2-width, 150px)',
-    'var(--detail-col-3-width, 150px)',
-    'var(--detail-col-4-width, 130px)',
-    'var(--detail-col-5-width, 100px)',
-    'var(--detail-col-6-width, 75px)',
-    'var(--detail-col-7-width, 150px)',
-    'var(--detail-col-8-width, 240px)',
-    'var(--detail-col-9-width, 220px)',
-    'var(--detail-col-10-width, 65px)',
-    'var(--detail-col-11-width, 65px)',
-    'var(--detail-col-12-width, 150px)'
-  ];
+
   readonly detailColumnOrder = computed<string[]>(() => {
     const keys = this.detailColumnKeys;
     const saved = this.appConfig()?.system.tableColumnOrders?.['browse-details'] ?? [];
