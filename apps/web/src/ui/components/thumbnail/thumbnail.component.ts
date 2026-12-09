@@ -87,6 +87,7 @@ export class ThumbnailComponent implements OnDestroy {
   private readonly elementRef = inject(ElementRef);
 
   private primaryPointerId: number | null = null;
+  private pendingPointerDiagnosticId: number | null = null;
   private primaryPointerStartX = 0;
   private primaryPointerStartY = 0;
   private clickSequence = 0;
@@ -124,10 +125,11 @@ export class ThumbnailComponent implements OnDestroy {
       time: performance.now()
     }));
     this.primaryPointerId = null;
+    this.pendingPointerDiagnosticId = null;
   };
 
   readonly onPrimaryPointerCaptureChange = (event: PointerEvent): void => {
-    if (this.primaryPointerId !== event.pointerId) return;
+    if (this.primaryPointerId !== event.pointerId && this.pendingPointerDiagnosticId !== event.pointerId) return;
     console.info('[ClickFallbackTrace] ' + JSON.stringify({
       table: 'browse', stage: event.type, pointerId: event.pointerId,
       sequence: this.fallbackPointerSequence, path: this.image().path,
@@ -141,6 +143,7 @@ export class ThumbnailComponent implements OnDestroy {
   readonly onPrimaryPointerUp = (event: PointerEvent): void => {
     if (event.button !== 0 || this.primaryPointerId !== event.pointerId) return;
     this.primaryPointerId = null;
+    this.pendingPointerDiagnosticId = event.pointerId;
     const movement = Math.hypot(event.clientX - this.primaryPointerStartX, event.clientY - this.primaryPointerStartY);
     const sequence = this.clickSequence;
     const fallbackSequence = this.fallbackPointerSequence;
@@ -168,6 +171,7 @@ export class ThumbnailComponent implements OnDestroy {
     const scheduledAt = performance.now();
     this.fallbackClickTimer = setTimeout(() => {
       this.fallbackClickTimer = null;
+      this.pendingPointerDiagnosticId = null;
       const nativeClickMissing = this.clickSequence === sequence;
       const sameImage = this.image().path === image.path;
       console.info('[ClickFallbackTrace] ' + JSON.stringify({
@@ -217,6 +221,7 @@ export class ThumbnailComponent implements OnDestroy {
         ? item.tagName + '.' + String(item.className ?? '') : (item instanceof Window ? 'window' : String(item))),
       time: performance.now()
     }));
+    this.pendingPointerDiagnosticId = null;
     if (this.fallbackClickTimer !== null) {
       clearTimeout(this.fallbackClickTimer);
       this.fallbackClickTimer = null;
@@ -697,5 +702,6 @@ export class ThumbnailComponent implements OnDestroy {
     if (this.fallbackClickTimer !== null) clearTimeout(this.fallbackClickTimer);
     this.fallbackClickTimer = null;
     this.primaryPointerId = null;
+    this.pendingPointerDiagnosticId = null;
   }
 }
