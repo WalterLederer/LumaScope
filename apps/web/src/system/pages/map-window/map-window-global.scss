@@ -1269,22 +1269,6 @@ app-map-window .location-reverse-geocoding .fix-location-position-table tr.fix-l
 .gpx-database-native-table .gpx-header-actions-cell .gpx-loaded-track-count {
   margin-right: 0 !important;
 }
-.gpx-database-native-table .gpx-header-actions-cell .gpx-loaded-track-count {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 18px;
-  height: 20px;
-  margin-right: 5px;
-  padding: 0 4px;
-  border-radius: 4px;
-  background: var(--color-surface-default-high, #454b55);
-  color: var(--color-content-default-high, #fff);
-  font-size: 11px;
-  font-weight: 800;
-  font-variant-numeric: tabular-nums;
-  line-height: 1;
-}
 .gpx-database-native-table .gpx-header-actions-cell .gpx-track-menu-icon {
   vertical-align: middle;
 }
@@ -1341,7 +1325,6 @@ app-map-window .location-reverse-geocoding .fix-location-position-table tr.fix-l
 
 
 /* Compact row counts beside table header action menus. */
-.table-header-row-count{display:inline-flex;align-items:center;justify-content:center;min-width:18px;height:20px;margin-right:5px;padding:0 4px;box-sizing:border-box;border-radius:4px;background:var(--color-surface-default-high,#454b55);color:var(--color-content-default-high,#fff);font-size:11px;font-weight:800;font-variant-numeric:tabular-nums;line-height:1;vertical-align:middle}
 .offline-actions-header{white-space:nowrap;text-align:center}
 
 
@@ -2493,8 +2476,6 @@ html body app-map-window .map-window .mbtiles-map-table > thead > tr > th:not(.o
   border-radius: 3px;
   background: var(--color-surface-default-high, #454b55);
   color: var(--color-content-default-high, #fff);
-  font-size: 10px;
-  font-weight: 700;
   font-variant-numeric: tabular-nums;
   line-height: 1;
 }
