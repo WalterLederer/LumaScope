@@ -394,7 +394,7 @@
           (columnOrderChange)="saveGpxTrackColumnOrder($event)">
           <colgroup>
             <col style="width:34px">
-            <col style="width:74px" [class.action-column-collapsed]="gpxActionsColumnPosition() !== 'left'">
+            <col style="width:46px" [class.action-column-collapsed]="gpxActionsColumnPosition() !== 'left'">
             <col [style.width.px]="gpxDatabaseColumnWidths()['active']">
             <col [style.width.px]="gpxDatabaseColumnWidths()['name']">
             <col [style.width.px]="gpxDatabaseColumnWidths()['points']">
@@ -404,7 +404,7 @@
             <col [style.width.px]="gpxDatabaseColumnWidths()['size']">
             <col [style.width.px]="gpxDatabaseColumnWidths()['path']">
             <col [style.width.px]="gpxDatabaseColumnWidths()['preview']">
-            <col style="width:74px" [class.action-column-collapsed]="gpxActionsColumnPosition() !== 'right'">
+            <col style="width:46px" [class.action-column-collapsed]="gpxActionsColumnPosition() !== 'right'">
           </colgroup>
           <thead>
             <tr class="gpx-database-header"><th scope="col" class="gpx-row-number-heading"><span class="gpx-column-resizer" (pointerdown)="startTableHeaderColumnResize($event, 34)" title="Resize row number column"></span><span class="table-header-row-count lumascope-table-row-number" [attr.aria-label]="gpxDatabaseVisibleTracks().length + ' visible GPX tracks'">{{ gpxDatabaseVisibleTracks().length }}</span></th><th scope="col" class="gpx-row-actions gpx-header-actions-cell" [class.action-column-collapsed]="gpxActionsColumnPosition() !== 'left'"><span class="gpx-column-resizer" (pointerdown)="startTableHeaderColumnResize($event, 42)" title="Resize actions column"></span><button type="button" class="gpx-track-menu-icon lumascope-table-icon-button" (click)="toggleGpxHeaderActionMenu($event); $event.stopPropagation()" [attr.aria-expanded]="gpxHeaderActionMenuOpen()" aria-label="Track list options" title="Track list options">☰</button></th>
