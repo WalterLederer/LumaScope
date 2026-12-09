@@ -136,7 +136,7 @@ export class TableColumnReorderDirective implements AfterViewInit, OnChanges, On
   private logSelectionEvent(type: string, event: MouseEvent): void {
     const target = event.target instanceof Element ? event.target : null;
     const row = target?.closest('tbody > tr') as HTMLTableRowElement | null;
-    console.info('[TableSelectionTrace]', {
+    console.info('[TableSelectionTrace] ' + JSON.stringify({
       type,
       table: this.table.className,
       target: target?.tagName + (target?.className ? '.' + String(target.className).trim().replace(/\\s+/g, '.') : ''),
@@ -144,7 +144,7 @@ export class TableColumnReorderDirective implements AfterViewInit, OnChanges, On
       button: event.button,
       defaultPrevented: event.defaultPrevented,
       time: Math.round(this.table.ownerDocument.defaultView?.performance.now() ?? 0)
-    });
+    }));
   }
 
   constructor(elementRef: ElementRef<HTMLTableElement>) {
