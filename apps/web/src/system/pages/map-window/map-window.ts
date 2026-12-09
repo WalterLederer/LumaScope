@@ -9306,7 +9306,6 @@ export class MapWindow implements OnInit, OnDestroy {
     }, () => {});
   };
   protected readonly offlineAddressResultsColumnWidth = (_columnIndex: number): string => 'auto';
-  protected readonly mapGridColumnWidth = (_settingKey: string, _columnIndex: number): string | null => null;
   protected readonly routingPointListMaxHeight = (): string => {
     const saved = Number(this.readSetting('routingPointListHeight', '180'));
     return `${Math.max(120, Math.min(900, Number.isFinite(saved) ? saved : 180))}px`;
@@ -9343,20 +9342,15 @@ export class MapWindow implements OnInit, OnDestroy {
     doc.addEventListener('pointerup', onUp);
     doc.addEventListener('pointercancel', onUp);
   };
-  protected readonly startMapGridColumnResize = (event: PointerEvent, containerSelector: string, settingKey: string, columnIndex: number, minimum: number): void => {
-    const handle = event.currentTarget as HTMLElement;
-    const container = handle.closest(containerSelector) as HTMLElement | null;
-    const header = handle.closest('th') as HTMLElement | null;
-    if (!container || !header) return;
+  protected readonly startMapGridColumnResize = (event: PointerEvent, containerSelector: string, minimum: number): void => {
+    const header = (event.currentTarget as HTMLElement).closest('th') as HTMLTableCellElement | null;
+    const table = header?.closest('table') as HTMLTableElement | null;
+    if (!table || !header) return;
+    const columnKey = header.dataset['tableColumnKey'];
     const startWidth = header.getBoundingClientRect().width;
-    if (!Number.isFinite(startWidth)) return;
-    const columnMaximum = settingKey === 'routingPointColumnWidths' ? ([34, 40, 900, 900][columnIndex] ?? 1400) : 1400;
-    startTableColumnResize(event, startWidth, minimum, columnMaximum,
-      width => {
-        container.style.setProperty(`--${settingKey}-${columnIndex}`, `${width}px`);
-        const columnKey = header.dataset['tableColumnKey'];
-        if (columnKey) container.style.setProperty(`--table-column-width-${columnKey}`, `${width}px`);
-      },
+    if (!columnKey || !Number.isFinite(startWidth) || startWidth <= 0) return;
+    startTableColumnResize(event, startWidth, minimum, 1400,
+      width => table.style.setProperty(`--table-column-width-${columnKey}`, `${width}px`),
       () => {},
     );
   };
