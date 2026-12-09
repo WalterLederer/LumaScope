@@ -408,7 +408,7 @@ app-map-window {
     .download-source-table th{color:var(--color-content-default-medium,#aaa);background:var(--color-surface-default-medium,#343943);border-bottom:1px solid var(--color-content-default-low,#454545)}
     .download-source-table td{border-bottom:1px solid var(--color-content-default-low,#454545)}
     .download-source-table input,.download-source-table select{color:var(--color-content-default-high,#eee);background:var(--color-surface-default-high,#454b55);border:1px solid var(--color-content-default-low,#626a75)}.download-source-table-wrap{display:block;width:100%!important;max-width:100%;min-width:0;overflow-x:auto;flex:1 1 100%;align-self:stretch}.download-section{width:100%;max-width:none;min-width:0;box-sizing:border-box}.download-source-table th:first-child,.download-source-table td:first-child{width:42px;min-width:42px;max-width:42px}.download-source-table td{box-sizing:border-box}.download-source-url input{display:block;width:100%;min-width:0;max-width:100%;box-sizing:border-box}.offline-catalogue-toolbar{margin-top:14px}
-    .offline-catalogue-table-wrap{display:block;width:100%;max-width:100%;min-width:0;max-height:360px;overflow:auto;overflow-y:auto;overflow-x:auto;scrollbar-gutter:auto;vertical-align:top;box-sizing:border-box;margin-top:6px}
+    .offline-catalogue-table-wrap{display:block;position:relative;width:100%;max-width:100%;min-width:0;height:360px;max-height:360px;overflow-x:auto;overflow-y:scroll;scrollbar-gutter:stable;vertical-align:top;box-sizing:border-box;margin-top:6px}
     .offline-catalogue-table{display:table;width:auto;min-width:0;max-width:none;table-layout:auto}
     /* Each table family owns its intrinsic sizing; scrollports constrain the rendered table width. */
     :is([class*="table-wrap"], .gpx-database-table, .custom-poi-table-scroll, .offline-address-results) > table { width: auto; min-width: 0; max-width: none; table-layout: auto; }
@@ -1964,16 +1964,7 @@ app-map-window .location-reverse-geocoding .fix-location-position-table tr.fix-l
 .map-window .mbtiles-map-table tr > :last-child {
   border-right: 0;
 }
-/* The native Track table uses its own row class (not the legacy flex list). */
-.map-window .gpx-database-native-table tbody {
-  counter-reset: track-table-row;
-}
-.map-window .gpx-database-native-table tbody tr.gpx-database-file-row {
-  counter-increment: track-table-row;
-}
-.map-window .gpx-database-native-table tbody tr.gpx-database-file-row > .gpx-row-actions::before {
-  content: counter(track-table-row);
-}
+/* Track numbering is rendered only in the dedicated row-number column. */
 .map-window .routing-points-header {
   min-height: 30px;
   border: 0;
@@ -2010,6 +2001,20 @@ html body .map-window table.routing-points-native-table {
 }
 html body .map-window table.routing-points-native-table > tbody > tr:last-child > :is(th, td) {
   border-bottom: var(--lumascope-table-line-width, 1px) solid var(--lumascope-table-line-color, var(--color-content-default-low, #454545)) !important;
+}
+
+/* Offline and POI tables use the same intrinsic table sizing contract as Routing.
+   Their scrollports may fill the panel; the tables themselves must not be forced
+   to stretch to the panel width. */
+html body app-map-window .map-window :is(
+  table.offline-files-resizable-table,
+  table.offline-catalogue-table,
+  table.custom-poi-native-table
+) {
+  width: auto !important;
+  min-width: 0 !important;
+  max-width: none !important;
+  table-layout: auto !important;
 }
 
 /* User-defined POI table shares the global table header and row-number styles. */
