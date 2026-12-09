@@ -2086,9 +2086,7 @@ app-map-window .location-reverse-geocoding .fix-location-position-table tr.fix-l
    the hamburger control and can move independently. */
 .map-window .gpx-database-native-table .gpx-row-number-heading,
 .map-window .gpx-database-native-table .gpx-row-number {
-  width: 34px;
-  min-width: 34px;
-  max-width: 34px;
+  /* Width comes from the shared 40px number-column contract below. */
   padding: 2px;
   text-align: center;
   vertical-align: middle;
