@@ -625,7 +625,8 @@ html body :is(
 
 /* During a drag, freeze every keyed column at its current pixel width and
    change only the active column. This prevents auto-layout redistribution. */
-html body table.table-column-resize-active {
+html body :is(.map-window, app-images) table.table-column-resize-active {
+  /* Higher specificity than the legacy map-family table sizing selectors. */
   table-layout: fixed !important;
   width: var(--table-resize-total-width) !important;
   min-width: 0 !important;
