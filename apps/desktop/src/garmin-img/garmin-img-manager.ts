@@ -3,7 +3,7 @@ import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { delimiter, dirname, join } from 'node:path';
 import { IpcHandler } from '../app/decorators/ipc-handler';
-import { registerAppShutdownTask } from '../app/shutdown-tasks';
+import { registerAppShutdownTask, stopChildProcess } from '../app/shutdown-tasks';
 
 interface GarminImgResponse {
   status: 'ok' | 'error';
@@ -144,19 +144,13 @@ class GarminImgWorkerClient {
 
   async shutdown(): Promise<void> {
     const child = this.child;
-    if (!child) return;
     this.child = null;
-    if (child.exitCode !== null || child.killed) return;
-    try {
-      if (child.stdin.writable && !child.stdin.destroyed) child.stdin.write(JSON.stringify({ command: 'quit' }) + '\n');
-    } catch { /* The helper may already be closing. */ }
-    await new Promise<void>(resolve => {
-      if (child.exitCode !== null) return resolve();
-      const timer = setTimeout(resolve, 1500);
-      child.once('close', () => { clearTimeout(timer); resolve(); });
+    if (!child) return;
+    await stopChildProcess(child, () => {
+      if (child.stdin.writable && !child.stdin.destroyed && !child.stdin.writableEnded) {
+        child.stdin.write(JSON.stringify({ command: 'quit' }) + '\\n');
+      }
     });
-    if (child.exitCode === null) child.kill();
-  }
 
   private async ensureStarted(): Promise<void> {
     if (this.child && this.child.exitCode === null && this.child.stdin.writable && !this.child.stdin.destroyed) return;
