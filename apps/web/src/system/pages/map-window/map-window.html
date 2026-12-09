@@ -1708,7 +1708,7 @@
                   <tbody>
                     @let duplicateIds = offlineMapDuplicateIds();
                     @let hillshadeDuplicateSet = hillshadeDuplicateIds();
-                    @for (map of sortedOffline().filter(map => map.type === 'obf' || map.type === 'garmin-img'); track map.id) {
+                    @for (map of offlineObfAndGarminRows(); track map.id) {
                       @let inUse = isOfflineMapInUse(map);
                       <tr [class.selected]="selectedOfflineRowKey() === map.filePath" (click)="selectOfflineRow(map.filePath)" (contextmenu)="openTableRowWindowsContextMenu($event, map.filePath)" [class.mbtiles-map-disabled]="!map.enabled" [class.obf-map-row]="map.type === 'obf'" [class.mbtiles-map-row]="map.type === 'mbtiles' || !map.type" [class.mapsforge-map-row]="map.type === 'mapsforge'" [class.resource-package-entry-row]="map.type === 'garmin-img'" [class.resource-garmin-row]="map.type === 'garmin-img'" [class.file-path-error]="offlineFilesChecked() && (offlineMapHasMissingFile(map) || duplicateIds.has(map.id))"><td class="offline-row-number"></td><td class="offline-row-actions" [class.action-column-collapsed]="offlineActionsColumnPosition() !== 'left'">
                           @if (selectedOfflineRowKey() === map.filePath) { <button type="button" class="file-row-menu-trigger offline-row-menu-trigger" (click)="toggleOfflineRowActionMenu(map.filePath, $event); $event.stopPropagation()" [attr.aria-expanded]="offlineRowActionMenuOpen() === map.filePath" [attr.aria-label]="'Actions for ' + map.filePath" title="File actions">☰</button> }
@@ -1727,7 +1727,7 @@
                           @if (selectedOfflineRowKey() === map.filePath) { <button type="button" class="file-row-menu-trigger offline-row-menu-trigger" (click)="toggleOfflineRowActionMenu(map.filePath, $event); $event.stopPropagation()" [attr.aria-expanded]="offlineRowActionMenuOpen() === map.filePath" [attr.aria-label]="'Actions for ' + map.filePath" title="File actions">☰</button> }
                         </td></tr>
                     }
-                    @for (entry of filteredResourcePackageEntries().filter(entry => entry.type === 'osmand-resources'); track entry.type + '|' + entry.path + '|' + entry.fileName) {
+                    @for (entry of offlineOsmandResourceRows(); track entry.type + '|' + entry.path + '|' + entry.fileName) {
                       <tr class="resource-package-entry-row" [class.selected]="selectedOfflineRowKey() === resourcePackageEntrySelectionKey(entry)" (click)="selectOfflineRow(resourcePackageEntrySelectionKey(entry))" (contextmenu)="openTableRowWindowsContextMenu($event, entry.path)" [class.resource-valhalla-row]="entry.type === 'valhalla'" [class.resource-osmand-row]="entry.type === 'osmand-resources'" [class.resource-mapsforge-row]="entry.type === 'mapsforge-theme'"><td class="offline-row-number"></td><td class="offline-row-actions" [class.action-column-collapsed]="offlineActionsColumnPosition() !== 'left'">
                           @if (selectedOfflineRowKey() === resourcePackageEntrySelectionKey(entry)) { <button type="button" class="file-row-menu-trigger offline-row-menu-trigger" (click)="toggleOfflineRowActionMenu(entry.path, $event); $event.stopPropagation()" [attr.aria-expanded]="offlineRowActionMenuOpen() === entry.path" [attr.aria-label]="'Actions for ' + entry.path" title="File actions">☰</button> }
                         </td>
@@ -1745,7 +1745,7 @@
                           @if (selectedOfflineRowKey() === resourcePackageEntrySelectionKey(entry)) { <button type="button" class="file-row-menu-trigger offline-row-menu-trigger" (click)="toggleOfflineRowActionMenu(entry.path, $event); $event.stopPropagation()" [attr.aria-expanded]="offlineRowActionMenuOpen() === entry.path" [attr.aria-label]="'Actions for ' + entry.path" title="File actions">☰</button> }
                         </td></tr>
                     }
-                    @for (map of sortedOffline().filter(map => map.type === 'mapsforge'); track map.id) {
+                    @for (map of offlineMapsforgeRows(); track map.id) {
                       @let inUse = isOfflineMapInUse(map);
                       <tr [class.mbtiles-map-disabled]="!map.enabled" [class.obf-map-row]="map.type === 'obf'" [class.mbtiles-map-row]="map.type === 'mbtiles' || !map.type" [class.mapsforge-map-row]="map.type === 'mapsforge'" [class.file-path-error]="offlineFilesChecked() && (offlineMapHasMissingFile(map) || duplicateIds.has(map.id))" [class.selected]="selectedOfflineRowKey() === map.filePath" (click)="selectOfflineRow(map.filePath)" (contextmenu)="openTableRowWindowsContextMenu($event, map.filePath)"><td class="offline-row-number"></td><td class="offline-row-actions" [class.action-column-collapsed]="offlineActionsColumnPosition() !== 'left'">
                           @if (selectedOfflineRowKey() === map.filePath) { <button type="button" class="file-row-menu-trigger offline-row-menu-trigger" (click)="toggleOfflineRowActionMenu(map.filePath, $event); $event.stopPropagation()" [attr.aria-expanded]="offlineRowActionMenuOpen() === map.filePath" [attr.aria-label]="'Actions for ' + map.filePath" title="File actions">☰</button> }
@@ -1782,7 +1782,7 @@
                           @if (selectedOfflineRowKey() === resourcePackageEntrySelectionKey(entry)) { <button type="button" class="file-row-menu-trigger offline-row-menu-trigger" (click)="toggleOfflineRowActionMenu(entry.path, $event); $event.stopPropagation()" [attr.aria-expanded]="offlineRowActionMenuOpen() === entry.path" [attr.aria-label]="'Actions for ' + entry.path" title="File actions">☰</button> }
                         </td></tr>
                     }
-                    @for (map of sortedOffline().filter(map => map.type !== 'obf' && map.type !== 'mapsforge' && map.type !== 'garmin-img'); track map.id) {
+                    @for (map of offlineStandardMapRows(); track map.id) {
                       @let inUse = isOfflineMapInUse(map);
                       <tr [class.mbtiles-map-disabled]="!map.enabled" [class.obf-map-row]="map.type === 'obf'" [class.mbtiles-map-row]="map.type !== 'obf'" [class.file-path-error]="offlineFilesChecked() && (offlineMapHasMissingFile(map) || duplicateIds.has(map.id))" [class.selected]="selectedOfflineRowKey() === map.filePath" (click)="selectOfflineRow(map.filePath)" (contextmenu)="openTableRowWindowsContextMenu($event, map.filePath)"><td class="offline-row-number"></td><td class="offline-row-actions" [class.action-column-collapsed]="offlineActionsColumnPosition() !== 'left'">
                           @if (selectedOfflineRowKey() === map.filePath) { <button type="button" class="file-row-menu-trigger offline-row-menu-trigger" (click)="toggleOfflineRowActionMenu(map.filePath, $event); $event.stopPropagation()" [attr.aria-expanded]="offlineRowActionMenuOpen() === map.filePath" [attr.aria-label]="'Actions for ' + map.filePath" title="File actions">☰</button> }
@@ -1817,7 +1817,7 @@
                           @if (selectedOfflineRowKey() === database.path) { <button type="button" class="file-row-menu-trigger offline-row-menu-trigger" (click)="toggleOfflineRowActionMenu(database.path, $event); $event.stopPropagation()" [attr.aria-expanded]="offlineRowActionMenuOpen() === database.path" [attr.aria-label]="'Actions for ' + database.path" title="File actions">☰</button> }
                         </td></tr>
                     }
-                    @for (entry of filteredResourcePackageEntries().filter(entry => entry.type === 'poi-source'); track entry.sourceId) {
+                    @for (entry of offlinePoiSourceRows(); track entry.sourceId) {
                       <tr class="resource-package-entry-row resource-poi-row" [class.selected]="selectedOfflineRowKey() === 'poi-source:' + entry.sourceId" (click)="selectOfflineRow('poi-source:' + entry.sourceId)">
                         <td class="offline-row-number"></td>
                         <td class="offline-row-actions" [class.action-column-collapsed]="offlineActionsColumnPosition() !== 'left'"></td>
@@ -1833,7 +1833,7 @@
                         <td class="offline-row-actions" [class.action-column-collapsed]="offlineActionsColumnPosition() !== 'right'"></td>
                       </tr>
                     }
-                    @for (entry of filteredResourcePackageEntries().filter(entry => entry.type === 'valhalla'); track entry.type + '|' + entry.path + '|' + entry.fileName) {
+                    @for (entry of offlineValhallaRows(); track entry.type + '|' + entry.path + '|' + entry.fileName) {
                       <tr class="resource-package-entry-row" [class.resource-valhalla-row]="entry.type === 'valhalla'" [class.resource-osmand-row]="entry.type === 'osmand-resources'" [class.resource-mapsforge-row]="entry.type === 'mapsforge-theme'" [class.selected]="selectedOfflineRowKey() === resourcePackageEntrySelectionKey(entry)" (click)="selectOfflineRow(resourcePackageEntrySelectionKey(entry))" (contextmenu)="openTableRowWindowsContextMenu($event, entry.path)"><td class="offline-row-number"></td><td class="offline-row-actions" [class.action-column-collapsed]="offlineActionsColumnPosition() !== 'left'">
                           @if (selectedOfflineRowKey() === resourcePackageEntrySelectionKey(entry)) { <button type="button" class="file-row-menu-trigger offline-row-menu-trigger" (click)="toggleOfflineRowActionMenu(entry.path, $event); $event.stopPropagation()" [attr.aria-expanded]="offlineRowActionMenuOpen() === entry.path" [attr.aria-label]="'Actions for ' + entry.path" title="File actions">☰</button> }
                         </td>
