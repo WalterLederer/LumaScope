@@ -9336,29 +9336,6 @@ export class MapWindow implements OnInit, OnDestroy {
     doc.addEventListener('pointerup', onUp);
     doc.addEventListener('pointercancel', onUp);
   };
-  protected readonly startMapGridColumnResize = (event: PointerEvent, containerSelector: string, minimum: number): void => {
-    const header = (event.currentTarget as HTMLElement).closest('th') as HTMLTableCellElement | null;
-    const table = header?.closest('table') as HTMLTableElement | null;
-    if (!table || !header || !table.matches(containerSelector)) return;
-    const columnKey = header.dataset['tableColumnKey'];
-    const startWidth = header.getBoundingClientRect().width;
-    if (!columnKey || !Number.isFinite(startWidth) || startWidth <= 0) return;
-    startTableColumnResize(event, startWidth, minimum, 1400,
-      width => table.style.setProperty(`--table-column-width-${columnKey}`, `${width}px`),
-      () => {},
-    );
-  };
-  protected readonly startGpxColumnResize = (event: PointerEvent, _key: string): void => {
-    const header = (event.currentTarget as HTMLElement).closest('th') as HTMLTableCellElement | null;
-    const table = header?.closest('table') as HTMLTableElement | null;
-    const columnKey = header?.dataset['tableColumnKey'];
-    const startWidth = header?.getBoundingClientRect().width ?? 0;
-    if (!table || !header || !columnKey || !Number.isFinite(startWidth) || startWidth <= 0) return;
-    startTableColumnResize(event, startWidth, columnKey === 'active' ? 76 : 42, 900,
-      width => table.style.setProperty(`--table-column-width-${columnKey}`, `${width}px`),
-      () => {},
-    );
-  };
   protected readonly gpxListWaypointCount = (track: GpxTrackFile): number =>
     this.gpxListMode() === 'database' ? this.gpxVisibleWaypointCount(track) : this.gpxWaypointCount(track.path);
   protected readonly changeGpxListTrack = (path: string, patch: Partial<Pick<GpxTrackFile, 'active' | 'color' | 'colorMode' | 'speedPalette' | 'customColor1' | 'customColor2' | 'customColor3' | 'speedMinKmh' | 'speedMaxKmh' | 'elevationMinM' | 'elevationMaxM' | 'lineStyle' | 'lineWidth' | 'showDirection' | 'directionIntervalPx' | 'directionArrowSizePx' | 'directionArrowOutlineWidthPx' | 'trackShadowStrength' | 'arrowShadowStrength' | 'trackOutlineStrength' | 'directionStyle'>>): void => {
