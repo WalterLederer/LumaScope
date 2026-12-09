@@ -132,8 +132,10 @@ export class GalleryPage {
     if (event.repeat || event.shiftKey || event.ctrlKey || event.altKey || event.metaKey) return;
     if (event.code !== 'KeyL' && event.code !== 'KeyS') return;
     if (this.keyboard.isTextInputTarget(event)) return;
-    // The Image View has its own capture-phase handler while it is mounted.
-    if (this.document.querySelector('app-image-view')) return;
+    // The Image View component remains mounted while its Gallery tab is hidden.
+    // Use the explicit visibility input so Browse shortcuts remain available
+    // whenever this Gallery instance is the active view.
+    if (!this.previewVisibilityActive()) return;
     event.preventDefault();
     if (event.code === 'KeyL') {
       const api = this.desktopApi?.MapWindow;
@@ -152,8 +154,9 @@ export class GalleryPage {
     if (event.repeat || event.ctrlKey || event.altKey || event.metaKey) return;
     if (!(key === 'c' && event.shiftKey)) return;
     if (this.keyboard.isTextInputTarget(event)) return;
-    // The Image View owns the shortcut while it is active.
-    if (this.document.querySelector('app-image-view')) return;
+    // The Image View component remains mounted while its Gallery tab is hidden.
+    // Only defer to it while this Gallery instance is actually inactive.
+    if (!this.previewVisibilityActive()) return;
     event.preventDefault();
     void this.openCaptureWindow();
   };
