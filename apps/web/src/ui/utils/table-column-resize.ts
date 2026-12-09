@@ -5,7 +5,7 @@ export function measureTableColumnsContentWidths(table: HTMLTableElement, column
   const context = table.ownerDocument.createElement('canvas').getContext('2d');
   if (!context) return new Map();
   const targets = new Set(columnIndices);
-  const widths = new Map<number, number>(columnIndices.map(index => [index, 40]));
+  const widths = new Map<number, number>(columnIndices.map(index => [index, 40] as [number, number]));
   const rows = Array.from(table.rows);
   const headerRows = rows.filter(row => row.parentElement?.tagName === 'THEAD');
   const dataRows = rows.filter(row => row.parentElement?.tagName !== 'THEAD' && !row.classList.contains('detail-virtual-spacer')).slice(0, 300);
