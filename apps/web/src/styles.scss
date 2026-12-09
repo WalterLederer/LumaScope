@@ -497,7 +497,7 @@ html body table:not([role="presentation"]) > thead > tr:first-child > th {
   box-shadow:
     inset calc(-1 * var(--lumascope-table-line-width, 1px)) 0 0 var(--lumascope-table-line-color, var(--color-content-default-low, #454545)),
     inset 0 calc(-1 * var(--lumascope-table-line-width, 1px)) 0 var(--lumascope-table-line-color, var(--color-content-default-low, #454545)),
-    inset 0 var(--lumascope-table-line-width, 1px) 0 var(--color-content-default-low, #454545) !important;
+    inset 0 var(--lumascope-table-line-width, 1px) 0 var(--lumascope-table-line-color, var(--color-content-default-low, #454545)) !important;
 }
 html body table:not([role="presentation"]) > thead > tr > th:first-child {
   box-shadow:
