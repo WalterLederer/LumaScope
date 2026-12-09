@@ -277,8 +277,8 @@ html body table:not([role="presentation"]):not(.detail-native-table) > tbody > t
 /* Shared row interaction treatment for all native data tables. Browse keeps
    its virtual-row selector, but uses the same 8% hover and 24% selection tint. */
 html body table:not([role="presentation"]) > tbody > tr:hover:not(.selected):not([aria-selected="true"]) > td {
-  background-color: color-mix(in srgb, var(--lumascope-table-hover-color) var(--lumascope-table-hover-opacity), var(--detail-odd-row-color, #ffffff)) !important;
-  background-image: none !important;
+  /* Tint the existing cell surface; do not remove zebra/progress backgrounds. */
+  background-color: color-mix(in srgb, var(--lumascope-table-hover-color) var(--lumascope-table-hover-opacity), var(--detail-row-base-color, var(--detail-odd-row-color, #ffffff))) !important;
   filter: none !important;
 }
 html body table:not([role="presentation"]) > tbody > tr:is(.selected, [aria-selected="true"]) > td {
@@ -298,8 +298,8 @@ html body table:not([role="presentation"]) > tbody > tr:is(.selected, [aria-sele
               inset 0 -2px 0 color-mix(in srgb, var(--detail-selected-row-color, #d18b24) 88%, #171717);
 }
 html body table:not([role="presentation"]) > tbody > tr:is(.selected, [aria-selected="true"]):hover > td {
-  background-color: color-mix(in srgb, var(--detail-selected-row-color, #d18b24) 24%, var(--detail-odd-row-color, #ffffff)) !important;
-  background-image: none !important;
+  /* Keep the configured selection fill and add only a subtle hover tint. */
+  background-color: color-mix(in srgb, var(--detail-selected-row-color, #d18b24) 24%, var(--detail-row-base-color, var(--detail-odd-row-color, #ffffff))) !important;
   filter: none !important;
 }
 
