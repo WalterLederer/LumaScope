@@ -92,6 +92,8 @@ export class ThumbnailComponent implements OnDestroy {
   private pendingPointerDiagnosticId: number | null = null;
   private primaryPointerStartX = 0;
   private primaryPointerStartY = 0;
+  private primaryPointerTarget: Element | null = null;
+  private primaryPointerDownHitTest: Element | null = null;
   private clickSequence = 0;
   private fallbackClickTimer: ReturnType<typeof setTimeout> | null = null;
   private fallbackPointerSequence = 0;
@@ -115,6 +117,8 @@ export class ThumbnailComponent implements OnDestroy {
     this.primaryPointerId = event.pointerId;
     this.primaryPointerStartX = event.clientX;
     this.primaryPointerStartY = event.clientY;
+    this.primaryPointerTarget = event.target as Element;
+    this.primaryPointerDownHitTest = this.elementRef.nativeElement.ownerDocument.elementFromPoint(event.clientX, event.clientY);
     this.fallbackPointerSequence++;
     console.info('[ClickFallbackTrace] ' + JSON.stringify({
       table: 'browse', stage: 'pointerdown', pointerId: event.pointerId,
@@ -158,6 +162,14 @@ export class ThumbnailComponent implements OnDestroy {
     if (event.button !== 0 || this.primaryPointerId !== event.pointerId) return;
     this.primaryPointerId = null;
     this.pendingPointerDiagnosticId = event.pointerId;
+    const pointerDownTarget = this.primaryPointerTarget;
+    const pointerDownHitTest = this.primaryPointerDownHitTest;
+    this.primaryPointerTarget = null;
+    this.primaryPointerDownHitTest = null;
+    const pointerUpTarget = event.target instanceof Element ? event.target : null;
+    const pointerUpHitTest = this.elementRef.nativeElement.ownerDocument.elementFromPoint(event.clientX, event.clientY);
+    const describeElement = (element: Element | null): string | null => element
+      ? element.tagName + '.' + String(element.className ?? '') : null;
     const movement = Math.hypot(event.clientX - this.primaryPointerStartX, event.clientY - this.primaryPointerStartY);
     const sequence = this.clickSequence;
     const fallbackSequence = this.fallbackPointerSequence;
@@ -167,8 +179,15 @@ export class ThumbnailComponent implements OnDestroy {
       sequence: fallbackSequence, clickSequence: sequence, movement,
       path: image.path, pointerType: event.pointerType, isPrimary: event.isPrimary,
       buttons: event.buttons, cancelable: event.cancelable, isTrusted: event.isTrusted,
-      target: event.target instanceof Element ? event.target.tagName + '.' + String(event.target.className ?? '') : null,
-      targetConnected: event.target instanceof Node ? event.target.isConnected : null,
+      target: describeElement(pointerUpTarget),
+      pointerDownTarget: describeElement(pointerDownTarget),
+      pointerUpTarget: describeElement(pointerUpTarget),
+      samePointerTarget: pointerDownTarget === pointerUpTarget,
+      pointerDownTargetConnected: pointerDownTarget?.isConnected ?? null,
+      pointerDownHitTest: describeElement(pointerDownHitTest),
+      pointerUpHitTest: describeElement(pointerUpHitTest),
+      sameHitTestTarget: pointerDownHitTest === pointerUpHitTest,
+      targetConnected: pointerUpTarget?.isConnected ?? null,
       hostConnected: this.elementRef.nativeElement.isConnected,
       hitTest: this.elementRef.nativeElement.ownerDocument.elementFromPoint(event.clientX, event.clientY) instanceof Element
         ? (this.elementRef.nativeElement.ownerDocument.elementFromPoint(event.clientX, event.clientY) as Element).tagName + '.'
