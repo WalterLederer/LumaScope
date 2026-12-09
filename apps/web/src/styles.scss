@@ -630,6 +630,7 @@ html body :is(.map-window, app-images) table.table-column-resize-active {
   table-layout: fixed !important;
   width: var(--table-resize-total-width) !important;
   min-width: 0 !important;
+  max-width: none !important;
 }
 
 /* One resizer hit-area and visual treatment for every table, including Browse. */
