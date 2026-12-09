@@ -19,7 +19,7 @@ import { Configuration } from '../../services/configuration/configuration';
 import { take } from 'rxjs';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { formatNumber } from '../../../ui/utils/format-number';
-import { measureTableColumnContentWidth, startTableColumnResize } from '../../../ui/utils/table-column-resize';
+import { measureTableColumnContentWidth, measureTableColumnsContentWidths, startTableColumnResize } from '../../../ui/utils/table-column-resize';
 import { TableColumnReorderDirective } from '../../../ui/directives/table-column-reorder.directive';
 import { TableHeightResizeDirective } from '../../../ui/directives/table-height-resize.directive';
 import { buildGpxSymbolTransform, GPX_SYMBOLS, GPX_VEHICLE_SYMBOLS, gpxAnimationDuration, normalizeGpxSymbolSettings } from './gpx-animation';
@@ -75,9 +75,8 @@ function tableColumnMinimumWidth(table: HTMLTableElement, columnKey: string, fal
   if (table.classList.contains('offline-address-results-table')) {
     return OFFLINE_ADDRESS_COLUMN_MINIMUMS[columnKey] ?? fallback;
   }
-  if (table.classList.contains('gpx-database-native-table') && columnKey === 'active') return 76;
-  if (columnKey === 'number') return 34;
-  if (columnKey === 'actions') return 42;
+  if (table.classList.contains('gpx-database-native-table') && columnKey === 'active') return 40;
+  if (columnKey === 'number' || columnKey === 'actions') return 40;
   return fallback;
 }
 
@@ -176,13 +175,16 @@ export class MapWindow implements OnInit, OnDestroy {
       for (const table of tables) {
         if (table.getClientRects().length === 0) continue;
         const headers = Array.from(table.querySelectorAll('thead th')) as HTMLTableCellElement[];
-        for (const header of headers) {
-          const handle = header.querySelector('.offline-column-resizer, .gpx-column-resizer, .grid-column-resizer') as HTMLElement | null;
-          if (!handle || header.hidden || header.getClientRects().length === 0) continue;
-          const width = measureTableColumnContentWidth(table, header.cellIndex);
-          if (width === null) continue;
+        const measurableHeaders = headers.filter(header =>
+          header.querySelector('.offline-column-resizer, .gpx-column-resizer, .grid-column-resizer')
+          && !header.hidden && header.getClientRects().length > 0 && !!header.dataset['tableColumnKey']
+        );
+        const measuredWidths = measureTableColumnsContentWidths(table, measurableHeaders.map(header => header.cellIndex));
+        for (const header of measurableHeaders) {
           const columnKey = header.dataset['tableColumnKey'];
           if (!columnKey) continue;
+          const width = measuredWidths.get(header.cellIndex);
+          if (width === undefined) continue;
           const minimumWidth = tableColumnMinimumWidth(table, columnKey, 42);
           table.style.setProperty(`--table-column-width-${columnKey}`, `${Math.max(minimumWidth, width)}px`);
         }
