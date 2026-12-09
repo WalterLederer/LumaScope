@@ -624,8 +624,34 @@ export default class App {
     if (App.isMapOverlayWindowOpen()) App.mapOverlayWindow.webContents.send('MapWindow.locationChanged', location);
 
     if (App.isMapWindowOpen()) {
-      App.mapWindow.webContents.send('MapWindow.locationChanged', location);
-      if (focusWindow) App.focusWindow(App.mapWindow);
+      const window = App.mapWindow;
+      const webContents = window.webContents;
+      const rendererLoading = !webContents.isDestroyed() && webContents.isLoading();
+      App.logStartup('Location window reuse state', {
+        rendererLoading,
+        rendererDestroyed: webContents.isDestroyed(),
+        visible: window.isVisible(),
+        minimized: window.isMinimized(),
+        focusWindow,
+        hasCoordinates: hasResolvedCoordinates,
+        hasImage: Boolean(location.imagePath),
+        hasFolder: Boolean(location.folderPath)
+      });
+      // A locationChanged event sent while Chromium is navigating can be lost
+      // before the Angular listener exists. MapWindow reads mapWindowLocation
+      // through getLocation() after subscribing during renderer initialization.
+      if (!webContents.isDestroyed() && !rendererLoading) {
+        webContents.send('MapWindow.locationChanged', location);
+        App.logStartup('Location update sent to existing renderer');
+      } else {
+        App.logStartup('Location update retained for renderer initialization', {
+          rendererLoading,
+          rendererDestroyed: webContents.isDestroyed()
+        });
+      }
+      if (window.isMinimized()) window.restore();
+      if (focusWindow) App.focusWindow(window);
+      else if (!window.isVisible() && !rendererLoading) window.showInactive();
       return true;
     }
 
@@ -653,6 +679,27 @@ export default class App {
       App.mapWindow?.setTitle(mapWindowTitle);
     });
     App.mapWindow.setTitle(mapWindowTitle);
+    App.mapWindow.webContents.on('did-start-loading', () => {
+      App.logStartup('Location renderer navigation started');
+    });
+    App.mapWindow.webContents.on('dom-ready', () => {
+      App.logStartup('Location renderer DOM ready');
+    });
+    App.mapWindow.webContents.on('did-finish-load', () => {
+      App.logStartup('Location renderer load finished');
+    });
+    App.mapWindow.webContents.on('did-fail-load', (_event, errorCode, errorDescription, validatedURL, isMainFrame) => {
+      App.logStartup('Location renderer load failed', { errorCode, errorDescription, validatedURL, isMainFrame });
+    });
+    App.mapWindow.webContents.on('render-process-gone', (_event, details) => {
+      App.logStartup('Location renderer process gone', { details });
+    });
+    App.mapWindow.webContents.on('unresponsive', () => {
+      App.logStartup('Location renderer became unresponsive');
+    });
+    App.mapWindow.webContents.on('responsive', () => {
+      App.logStartup('Location renderer became responsive');
+    });
     App.mapWindow.on('move', () => App.scheduleAuxiliaryBoundsSave('map'));
     App.mapWindow.on('resize', () => App.scheduleAuxiliaryBoundsSave('map'));
     App.mapWindow.on('close', () => {
