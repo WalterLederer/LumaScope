@@ -172,6 +172,9 @@ export class MapWindow implements OnInit, OnDestroy {
   private leaflet: LeafletMapApi | null = null;
   private readonly desktop = (window as unknown as { desktop?: Desktop }).desktop;
   private unsubscribeLocation: (() => void) | null = null;
+  private latestLocation: { latitude: number | null; longitude: number | null; bearing: number | null; imagePath: string | null; folderPath: string | null; recursive: boolean } | null = null;
+  private locationRevision = 0;
+  private mapInitializationStarted = false;
   private tileLayer: { remove(): void } | null = null;
   private trackLayers: Array<{ remove(): void }> = [];
   private gpxSegments: [number, number][][] = [];
@@ -204,15 +207,58 @@ export class MapWindow implements OnInit, OnDestroy {
     document.body.style.backgroundColor = 'transparent';
     document.documentElement.style.colorScheme = this.themeService.current();
     this.applyAlwaysOnTop();
+
+    // Subscribe before reading the current state: an update can arrive while
+    // this renderer is bootstrapping and must not be lost before Leaflet loads.
+    this.unsubscribeLocation = this.desktop?.MapWindow.onLocationChanged(location => {
+      this.locationRevision++;
+      this.applyLocation(location);
+    }) ?? null;
+
+    const revisionBeforeRead = this.locationRevision;
+    void this.desktop?.MapWindow.getLocation().then(location => {
+      // A newer push event wins over this asynchronous snapshot.
+      if (this.locationRevision === revisionBeforeRead) this.applyLocation(location);
+    }).catch(error => console.error('Failed to read the current image location', error));
+
+    // Keep URL-based startup working for standalone map links. The main
+    // process snapshot above remains authoritative if a newer update arrives.
     const bearingParameter = this.route.snapshot.queryParamMap.get('bearing');
     const initialBearing = bearingParameter === null ? NaN : Number(bearingParameter);
-    this.bearing.set(Number.isFinite(initialBearing) && initialBearing >= 0 && initialBearing < 360 ? initialBearing : null);
     const latitude = Number(this.route.snapshot.queryParamMap.get('lat'));
     const longitude = Number(this.route.snapshot.queryParamMap.get('lon'));
     if (Number.isFinite(latitude) && Number.isFinite(longitude)
       && latitude >= -90 && latitude <= 90 && longitude >= -180 && longitude <= 180) {
-      this.updateCoordinateLabels(latitude, longitude);
-      void this.initialize(latitude, longitude);
+      this.applyLocation({
+        latitude, longitude,
+        bearing: Number.isFinite(initialBearing) && initialBearing >= 0 && initialBearing < 360 ? initialBearing : null,
+        imagePath: null, folderPath: null, recursive: false
+      });
+    }
+  }
+
+  private applyLocation(location: { latitude: number | null; longitude: number | null; bearing: number | null; imagePath: string | null; folderPath: string | null; recursive: boolean }): void {
+    this.latestLocation = location;
+    const { latitude, longitude } = location;
+    const hasCoordinates = Number.isFinite(latitude) && Number.isFinite(longitude)
+      && latitude! >= -90 && latitude! <= 90 && longitude! >= -180 && longitude! <= 180;
+    this.bearing.set(typeof location.bearing === 'number' && Number.isFinite(location.bearing) ? location.bearing : null);
+    if (!hasCoordinates) {
+      this.coordinateLabel.set('');
+      this.decimalCoordinateLabel.set('');
+      return;
+    }
+    this.updateCoordinateLabels(latitude!, longitude!);
+    const next: [number, number] = [latitude!, longitude!];
+    if (this.marker && this.map) {
+      this.marker.setLatLng(next);
+      this.map.setView(next, this.map.getZoom());
+    } else if (!this.mapInitializationStarted) {
+      this.mapInitializationStarted = true;
+      void this.initialize(latitude!, longitude!).catch(error => {
+        this.mapInitializationStarted = false;
+        console.error('Failed to initialize the location map', error);
+      });
     }
   }
 
@@ -301,7 +347,11 @@ export class MapWindow implements OnInit, OnDestroy {
 
   private async initialize(latitude: number, longitude: number): Promise<void> {
     this.leaflet = await this.loadLeaflet();
-    const center: [number, number] = [latitude, longitude];
+    const current = this.latestLocation;
+    const center: [number, number] = current
+      && Number.isFinite(current.latitude) && Number.isFinite(current.longitude)
+      ? [current.latitude!, current.longitude!]
+      : [latitude, longitude];
     this.map = this.leaflet.map(this.mapElement().nativeElement, { zoomControl: false, keyboard: false, minZoom: 1, maxZoom: 20 })
       .setView(center, this.validZoom(this.zoomLevel()));
     this.map.on('zoomend', () => {
@@ -314,13 +364,6 @@ export class MapWindow implements OnInit, OnDestroy {
     this.applyMapColor();
     this.applyMapOpacity();
     await this.restoreGpxTrack();
-    this.unsubscribeLocation = this.desktop?.MapWindow.onLocationChanged(location => {
-      const next: [number, number] = [location.latitude, location.longitude];
-      this.updateCoordinateLabels(location.latitude, location.longitude);
-      this.bearing.set(typeof location.bearing === 'number' && Number.isFinite(location.bearing) ? location.bearing : null);
-      this.marker?.setLatLng(next);
-      this.map?.setView(next, this.map.getZoom());
-    }) ?? null;
     window.addEventListener('resize', this.onResize);
   }
 
