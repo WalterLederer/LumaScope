@@ -2950,9 +2950,6 @@ export class MapWindow implements OnInit, OnDestroy {
     this.currentImagePath = this.route.snapshot.queryParamMap.get('imagePath');
     this.currentFolderPath = this.route.snapshot.queryParamMap.get('folderPath');
     this.currentFolderRecursive = this.route.snapshot.queryParamMap.get('recursive') === 'true';
-    if (this.fixLocationEnabled() && !this.coordinatesAvailable()) {
-      void this.initializeFixLocationMap();
-    }
     void this.refreshOsmAndTileCache();
     if (this.desktop) {
       this.osmAndStyleRestore = (async () => {
@@ -3124,6 +3121,12 @@ export class MapWindow implements OnInit, OnDestroy {
         this.coordinateLabel.set('GPS coordinates unavailable');
         this.locationAddress.set('');
         this.offlineRenderer?.setCurrentOpacity(0);
+        // Wait until the retained Location snapshot has supplied the current
+        // image path before starting the special GPS-fix map.
+        if (this.fixLocationEnabled() && this.currentImagePath && !this.offlineRenderer && !this.mapInitialization) {
+          void this.initializeFixLocationMap();
+          return;
+        }
         if (!this.offlineRenderer && !this.mapInitialization) {
           const savedLatitude = Number(this.readSetting('lastLatitude', '48.2082'));
           const savedLongitude = Number(this.readSetting('lastLongitude', '16.3738'));
