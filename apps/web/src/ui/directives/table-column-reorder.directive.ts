@@ -318,6 +318,7 @@ export class TableColumnReorderDirective implements AfterViewInit, OnChanges, On
       return `var(--table-column-width-${key}, ${baseTrack})`;
     }).join(' ');
 
+    const usesNativeTableLayout = !this.table.matches('.detail-native-table');
     const colgroup = this.table.querySelector(':scope > colgroup');
     if (colgroup) {
       const columns = Array.from(colgroup.children).filter((child): child is HTMLTableColElement =>
@@ -331,7 +332,10 @@ export class TableColumnReorderDirective implements AfterViewInit, OnChanges, On
           if (keys.every(key => byKey.has(key))) {
             for (const key of order) {
               const column = byKey.get(key);
-              if (column) colgroup.appendChild(column);
+              if (column) {
+                if (usesNativeTableLayout) column.style.width = `var(--table-column-width-${key}, auto)`;
+                colgroup.appendChild(column);
+              }
             }
           }
         }
@@ -365,7 +369,10 @@ export class TableColumnReorderDirective implements AfterViewInit, OnChanges, On
       if (keys.some(key => !byKey.has(key))) continue;
       for (const key of order) {
         const cell = byKey.get(key);
-        if (cell && cell.parentElement === row) row.appendChild(cell);
+        if (cell && cell.parentElement === row) {
+          if (usesNativeTableLayout) cell.style.width = `var(--table-column-width-${key}, auto)`;
+          row.appendChild(cell);
+        }
       }
       row.style.gridTemplateColumns = orderedTracks;
     }
