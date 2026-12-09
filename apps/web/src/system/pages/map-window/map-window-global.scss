@@ -429,6 +429,9 @@ app-map-window {
      .map-window .mbtiles-map-table th .table-sort-button:hover,.map-window .gpx-database-header .gpx-db-sort-button:hover{background:transparent!important;background-color:transparent!important;color:var(--color-content-default-high,#eee)!important;text-decoration:underline}
     .offline-map-path-cell{min-width:0;max-width:none;white-space:nowrap;overflow-wrap:normal;word-break:normal;font:11px/1.35 Consolas,monospace;color:var(--color-content-default-medium,#bbb)}
     .mbtiles-map-table .offline-map-path-cell{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;overflow-wrap:normal;word-break:normal}
+    /* Keep the Offline path column shrinkable and give File a useful readable minimum. */
+    .offline-files-resizable-table th:nth-child(6),.offline-files-resizable-table td:nth-child(6){min-width:180px}
+    .offline-files-resizable-table th:nth-child(7),.offline-files-resizable-table td:nth-child(7){width:1px;min-width:0}
     .hillshade-map-table .offline-map-path-cell{white-space:nowrap;overflow-wrap:normal;word-break:normal}
     .file-path-error{background:rgba(210,35,35,.30)!important}.file-path-error:hover{background:rgba(225,45,45,.42)!important}
     .resource-section-error{background:rgba(180,25,25,.18)!important;border:1px solid rgba(255,80,80,.55)!important;border-radius:5px}
