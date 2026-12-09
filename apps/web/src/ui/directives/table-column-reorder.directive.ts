@@ -39,6 +39,22 @@ export class TableColumnReorderDirective implements AfterViewInit, OnChanges, On
     this.selectionTracePointerId = null;
   };
 
+  private readonly onDocumentClickCapture = (event: MouseEvent): void => {
+    if (!this.isSelectionDiagnosticTable()) return;
+    const target = event.target instanceof Element ? event.target : null;
+    const hitTable = target?.closest('table.detail-native-table') === this.table;
+    console.info('[TableSelectionTrace] ' + JSON.stringify({
+      type: 'document-click-capture',
+      table: this.table.className,
+      hitTable,
+      target: target?.tagName + (target?.className ? '.' + String(target.className).trim().replace(/\\s+/g, '.') : ''),
+      button: event.button,
+      detail: event.detail,
+      defaultPrevented: event.defaultPrevented,
+      time: Math.round(this.table.ownerDocument.defaultView?.performance.now() ?? 0)
+    }));
+  };
+
   private readonly onWindowBlur = (): void => {
     if (!this.isSelectionDiagnosticTable()) return;
     console.info('[TableSelectionTrace] ' + JSON.stringify({
@@ -190,6 +206,7 @@ export class TableColumnReorderDirective implements AfterViewInit, OnChanges, On
     const view = doc.defaultView;
     if (this.isSelectionDiagnosticTable()) {
       doc.addEventListener('pointerup', this.onSelectionPointerEnd, true);
+      doc.addEventListener('click', this.onDocumentClickCapture, true);
       doc.addEventListener('pointercancel', this.onSelectionPointerEnd, true);
       view?.addEventListener('blur', this.onWindowBlur);
       view?.addEventListener('focus', this.onWindowFocus);
@@ -219,6 +236,7 @@ export class TableColumnReorderDirective implements AfterViewInit, OnChanges, On
     const doc = this.table.ownerDocument;
     const view = doc.defaultView;
     doc.removeEventListener('pointerup', this.onSelectionPointerEnd, true);
+    doc.removeEventListener('click', this.onDocumentClickCapture, true);
     doc.removeEventListener('pointercancel', this.onSelectionPointerEnd, true);
     view?.removeEventListener('blur', this.onWindowBlur);
     view?.removeEventListener('focus', this.onWindowFocus);
