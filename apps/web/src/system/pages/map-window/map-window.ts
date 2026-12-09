@@ -9270,43 +9270,32 @@ export class MapWindow implements OnInit, OnDestroy {
   });
   protected readonly sortGpxDatabase = (key: 'active' | 'name' | 'points' | 'rendered' | 'time' | 'size' | 'modified' | 'path' | 'color' | 'line' | 'width' | 'arrows'): void => this.gpxDatabaseSort.update(sort => ({ key, direction: sort.key === key && sort.direction === 'asc' ? 'desc' : 'asc' }));
   protected readonly gpxDatabaseSortIndicator = (key: 'active' | 'name' | 'points' | 'rendered' | 'time' | 'size' | 'modified' | 'path' | 'color' | 'line' | 'width' | 'arrows'): string => this.gpxDatabaseSort().key === key ? (this.gpxDatabaseSort().direction === 'asc' ? '▲' : '▼') : '↕';
-  protected readonly startTableHeaderColumnResize = (event: PointerEvent, minimumWidth: number): void => {
+  protected readonly startTableHeaderColumnResize = (
+    event: PointerEvent,
+    minimumWidth: number,
+    maximumWidth = 900,
+    tableSelector?: string,
+  ): void => {
     const handle = event.currentTarget as HTMLElement;
     const header = handle.closest('th') as HTMLTableCellElement | null;
     const table = header?.closest('table') as HTMLTableElement | null;
-    if (!header || !table) return;
+    if (!header || !table || (tableSelector && !table.matches(tableSelector))) return;
     const columnKey = header.dataset['tableColumnKey'];
+    if (!columnKey) return;
+
+    const addressColumnMinimums: Record<string, number> = {
+      address: 200, type: 64, category: 72, subcategory: 72,
+      match: 60, distance: 70, direction: 64, arrow: 32, coordinates: 120,
+    };
+    const effectiveMinimum = table.classList.contains('offline-address-results-table')
+      ? (addressColumnMinimums[columnKey] ?? minimumWidth)
+      : table.classList.contains('gpx-database-table') && columnKey === 'active'
+        ? 76
+        : minimumWidth;
     const startWidth = header.getBoundingClientRect().width;
     if (!Number.isFinite(startWidth) || startWidth <= 0) return;
-    startTableColumnResize(event, startWidth, minimumWidth, 900, width => {
-      if (columnKey) table.style.setProperty(`--table-column-width-${columnKey}`, `${width}px`);
-      else header.style.width = `${width}px`;
-    }, () => {});
-  };
-  protected readonly startOfflineColumnResize = (event: PointerEvent): void => {
-    const handle = event.currentTarget as HTMLElement;
-    const table = handle.closest('table.offline-column-resizable') as HTMLTableElement | null;
-    const cell = handle.closest('th') as HTMLTableCellElement | null;
-    if (!table || !cell) return;
-    const columnKey = cell.dataset['tableColumnKey'];
-    if (!columnKey) return;
-    const startWidth = cell.getBoundingClientRect().width;
-    if (!Number.isFinite(startWidth) || startWidth <= 0) return;
-    const addressColumnMinimums: Record<string, number> = {
-      address: 200,
-      type: 64,
-      category: 72,
-      subcategory: 72,
-      match: 60,
-      distance: 70,
-      direction: 64,
-      arrow: 32,
-      coordinates: 120,
-    };
-    const minimum = table.classList.contains('offline-address-results-table')
-      ? (addressColumnMinimums[columnKey] ?? 42)
-      : 42;
-    startTableColumnResize(event, startWidth, minimum, 1200,
+
+    startTableColumnResize(event, startWidth, effectiveMinimum, maximumWidth,
       width => table.style.setProperty(`--table-column-width-${columnKey}`, `${width}px`),
       () => {},
     );
