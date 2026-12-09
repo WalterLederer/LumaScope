@@ -391,17 +391,17 @@
           [columnOrder]="gpxTrackColumnOrder()"
           (columnOrderChange)="saveGpxTrackColumnOrder($event)">
           <colgroup>
-            <col style="width:var(--table-column-width-number, 40px)">
-            <col style="width:var(--table-column-width-actions, 40px)">
-            <col style="width:var(--table-column-width-active, auto)">
-            <col style="width:var(--table-column-width-name, auto)">
-            <col style="width:var(--table-column-width-points, auto)">
-            <col style="width:var(--table-column-width-rendered, auto)">
-            <col style="width:var(--table-column-width-modified, auto)">
-            <col style="width:var(--table-column-width-time, auto)">
-            <col style="width:var(--table-column-width-size, auto)">
-            <col style="width:var(--table-column-width-path, auto)">
-            <col style="width:var(--table-column-width-preview, auto)">
+            <col data-table-column-key="number" style="width:var(--table-column-width-number, 40px)">
+            <col data-table-column-key="actions" style="width:var(--table-column-width-actions, 40px)">
+            <col data-table-column-key="active" style="width:var(--table-column-width-active, auto)">
+            <col data-table-column-key="name" style="width:var(--table-column-width-name, auto)">
+            <col data-table-column-key="points" style="width:var(--table-column-width-points, auto)">
+            <col data-table-column-key="rendered" style="width:var(--table-column-width-rendered, auto)">
+            <col data-table-column-key="modified" style="width:var(--table-column-width-modified, auto)">
+            <col data-table-column-key="time" style="width:var(--table-column-width-time, auto)">
+            <col data-table-column-key="size" style="width:var(--table-column-width-size, auto)">
+            <col data-table-column-key="path" style="width:var(--table-column-width-path, auto)">
+            <col data-table-column-key="preview" style="width:var(--table-column-width-preview, auto)">
           </colgroup>
           <thead>
             <tr class="gpx-database-header"><th scope="col" class="gpx-row-number-heading"><span class="gpx-column-resizer" (pointerdown)="startTableHeaderColumnResize($event, 34)" title="Resize row number column"></span><span class="table-header-row-count lumascope-table-row-number" [attr.aria-label]="gpxDatabaseVisibleTracks().length + ' visible GPX tracks'">{{ gpxDatabaseVisibleTracks().length }}</span></th><th scope="col" class="gpx-row-actions gpx-header-actions-cell"><span class="gpx-column-resizer" (pointerdown)="startTableHeaderColumnResize($event, 42)" title="Resize actions column"></span><button type="button" class="gpx-track-menu-icon lumascope-table-icon-button" (click)="toggleGpxHeaderActionMenu($event); $event.stopPropagation()" [attr.aria-expanded]="gpxHeaderActionMenuOpen()" aria-label="Track list options" title="Track list options">☰</button></th>
@@ -589,12 +589,12 @@
           [appTableColumnReorder]="['number', 'actions', 'use', 'mark', 'name', 'location']"
           [columnOrder]="tableColumnOrder('routing-points', ['number', 'actions', 'use', 'mark', 'name', 'location'])"(columnOrderChange)="saveTableColumnOrder('routing-points', $event)">
           <colgroup>
-            <col style="width:var(--table-column-width-number, 40px)">
-            <col style="width:var(--table-column-width-actions, 40px)">
-            <col style="width:var(--table-column-width-use, auto)">
-            <col style="width:var(--table-column-width-mark, auto)">
-            <col style="width:var(--table-column-width-name, auto)">
-            <col style="width:var(--table-column-width-location, auto)">
+            <col data-table-column-key="number" style="width:var(--table-column-width-number, 40px)">
+            <col data-table-column-key="actions" style="width:var(--table-column-width-actions, 40px)">
+            <col data-table-column-key="use" style="width:var(--table-column-width-use, auto)">
+            <col data-table-column-key="mark" style="width:var(--table-column-width-mark, auto)">
+            <col data-table-column-key="name" style="width:var(--table-column-width-name, auto)">
+            <col data-table-column-key="location" style="width:var(--table-column-width-location, auto)">
           </colgroup>
           <thead>
             <tr class="routing-points-native-header">
@@ -690,12 +690,12 @@
       [appTableColumnReorder]="['number', 'actions', 'preview', 'name', 'feature', 'coordinates']"
       [columnOrder]="tableColumnOrder('custom-poi', ['number', 'actions', 'preview', 'name', 'feature', 'coordinates'])"(columnOrderChange)="saveTableColumnOrder('custom-poi', $event)">
       <colgroup>
-        <col style="width:var(--table-column-width-number, 40px)">
-        <col style="width:var(--table-column-width-actions, 40px)">
-        <col style="width:var(--table-column-width-preview, auto)">
-        <col style="width:var(--table-column-width-name, auto)">
-        <col style="width:var(--table-column-width-feature, auto)">
-        <col style="width:var(--table-column-width-coordinates, auto)">
+        <col data-table-column-key="number" style="width:var(--table-column-width-number, 40px)">
+        <col data-table-column-key="actions" style="width:var(--table-column-width-actions, 40px)">
+        <col data-table-column-key="preview" style="width:var(--table-column-width-preview, auto)">
+        <col data-table-column-key="name" style="width:var(--table-column-width-name, auto)">
+        <col data-table-column-key="feature" style="width:var(--table-column-width-feature, auto)">
+        <col data-table-column-key="coordinates" style="width:var(--table-column-width-coordinates, auto)">
       </colgroup>
       <thead>
         <tr class="custom-poi-native-header">
