@@ -63,7 +63,6 @@
                     <div class="offline-address-results"><table class="offline-column-resizable offline-address-results-table" aria-label="Offline address search results"
                       [appTableColumnReorder]="['address', 'type', 'category', 'subcategory', 'match', 'distance', 'direction', 'arrow', 'coordinates', 'fill']"
                       [columnOrder]="tableColumnOrder('offline-address-results', ['address', 'type', 'category', 'subcategory', 'match', 'distance', 'direction', 'arrow', 'coordinates', 'fill'])"
-                      [columnTracks]="['auto', 'auto', 'auto', 'auto', 'auto', 'auto', 'auto', 'auto', 'auto', '20px']"
                       (columnOrderChange)="saveTableColumnOrder('offline-address-results', $event)"
                       >
                       <colgroup><col><col><col><col><col><col><col><col><col><col></colgroup>
