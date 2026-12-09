@@ -1277,8 +1277,15 @@ export class MapWindow implements OnInit, OnDestroy {
   protected readonly resourcePackageEntrySelectionKey = (entry: import('internal-api').ResourcePackageEntry): string =>
     'resource:' + entry.type + '|' + entry.path + '|' + entry.fileName;
   protected readonly selectOfflineRow = (key: string): void => {
+    const startedAt = performance.now();
+    console.info('[OfflineSelectionTrace] handler-start', { key, time: startedAt });
     this.selectedOfflineRowKey.set(key);
     if (this.offlineRowActionMenuOpen() !== key) this.offlineRowActionMenuOpen.set(null);
+    console.info('[OfflineSelectionTrace] handler-end', { key, durationMs: performance.now() - startedAt });
+    requestAnimationFrame(() => {
+      console.info('[OfflineSelectionTrace] next-frame', { key, time: performance.now() });
+      requestAnimationFrame(() => console.info('[OfflineSelectionTrace] second-frame', { key, time: performance.now() }));
+    });
   };
   protected readonly offlineRowActionMenuPosition = signal({ top: 8, left: 8 });
   protected readonly toggleOfflineRowActionMenu = (path: string, event: MouseEvent): void => {
