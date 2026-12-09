@@ -6,7 +6,7 @@ import { mkdir, readFile, readdir, rename, unlink, writeFile } from 'node:fs/pro
 import { delimiter, dirname, join, resolve } from 'node:path';
 import { tmpdir } from 'node:os';
 import { IpcHandler } from '../app/decorators/ipc-handler';
-import { registerAppShutdownTask } from '../app/shutdown-tasks';
+import { registerAppShutdownTask, stopChildProcess } from '../app/shutdown-tasks';
 import { getOfflineFileEntries, readAppSettings, updateAppSettingsSection } from '../settings/app-settings';
 
 interface HillshadeDatabaseInfo { id: string; path: string; enabled: boolean; available: boolean; lastModified: number | null; sizeBytes: number | null; }
@@ -404,10 +404,11 @@ class OsmAndAtlasWorker {
       reason,
       activeRequestId: this.activeRequestId
     });
-    try {
-      if (child.stdin.writable) child.stdin.write(JSON.stringify({ type: 'quit' }) + '\n');
-    } catch { /* The process may already be closing. */ }
-    child.kill();
+    await stopChildProcess(child, () => {
+      if (child.stdin.writable && !child.stdin.destroyed && !child.stdin.writableEnded) {
+        child.stdin.write(JSON.stringify({ type: 'quit' }) + '\n');
+      }
+    });
   }
 
   private cleanupConfigurationDirectory(directory: string): void {
@@ -718,15 +719,7 @@ export class OsmAndAtlasManager {
       ]);
       const searchWorker = this.searchWorker;
       this.stopSearchWorker();
-      if (searchWorker && searchWorker.exitCode === null) {
-        await new Promise<void>(resolveExit => {
-          const timeout = setTimeout(() => {
-            if (searchWorker.exitCode === null) searchWorker.kill();
-            resolveExit();
-          }, 1500);
-          searchWorker.once('exit', () => { clearTimeout(timeout); resolveExit(); });
-        });
-      }
+      if (searchWorker) await stopChildProcess(searchWorker);
     });
   }
 
