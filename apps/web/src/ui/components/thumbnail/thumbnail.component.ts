@@ -55,7 +55,9 @@ const supportedThumbnailExtensions = new Set([
     '[attr.title]': "(viewMode() === 'thumbnails' || viewMode() === 'tiles') ? tooltipText() : null",
     '(mouseenter)': 'hovered.emit(image())',
     '(mouseleave)': 'hovered.emit(null)',
-    '(click)': 'clicked.emit(image())',
+    '(pointerdown)': 'onPrimaryPointerDown($event)',
+    '(pointerup)': 'onPrimaryPointerUp($event)',
+    '(click)': 'onHostClick()',
     '(dblclick)': 'doubleClicked.emit(image())',
     '(contextmenu)': 'openWindowsContextMenu($event)'
   }
@@ -79,6 +81,49 @@ export class ThumbnailComponent implements OnDestroy {
   private readonly thumbnailLoader = inject(ThumbnailLoaderService);
 
   private readonly elementRef = inject(ElementRef);
+
+  private primaryPointerId: number | null = null;
+  private primaryPointerStartX = 0;
+  private primaryPointerStartY = 0;
+  private clickSequence = 0;
+  private fallbackClickTimer: ReturnType<typeof setTimeout> | null = null;
+
+  private readonly onPrimaryPointerDown = (event: PointerEvent): void => {
+    this.primaryPointerId = null;
+    if (event.button !== 0 || !(event.target instanceof Element)
+      || event.target.closest('button, a, input, select, textarea, [role="button"], [role="menuitem"]')) return;
+    this.primaryPointerId = event.pointerId;
+    this.primaryPointerStartX = event.clientX;
+    this.primaryPointerStartY = event.clientY;
+  };
+
+  private readonly onPrimaryPointerUp = (event: PointerEvent): void => {
+    if (event.button !== 0 || this.primaryPointerId !== event.pointerId) return;
+    this.primaryPointerId = null;
+    if (Math.hypot(event.clientX - this.primaryPointerStartX, event.clientY - this.primaryPointerStartY) > 6) return;
+
+    const sequence = this.clickSequence;
+    const image = this.image();
+    if (this.fallbackClickTimer !== null) clearTimeout(this.fallbackClickTimer);
+    this.fallbackClickTimer = setTimeout(() => {
+      this.fallbackClickTimer = null;
+      // Chromium normally dispatches click immediately after pointerup.
+      // Some Electron window-focus transitions deliver pointerup without
+      // synthesizing click; only then provide the row's normal selection.
+      if (this.clickSequence === sequence && this.image().path === image.path) {
+        this.clicked.emit(image);
+      }
+    }, 0);
+  };
+
+  private readonly onHostClick = (): void => {
+    this.clickSequence++;
+    if (this.fallbackClickTimer !== null) {
+      clearTimeout(this.fallbackClickTimer);
+      this.fallbackClickTimer = null;
+    }
+    this.clicked.emit(this.image());
+  };
 
   private readonly fileSystem = inject(FileSystem);
 
@@ -534,5 +579,8 @@ export class ThumbnailComponent implements OnDestroy {
   ngOnDestroy() {
     this.intersectionObserver?.disconnect();
     this.loaderSubscription?.unsubscribe();
+    if (this.fallbackClickTimer !== null) clearTimeout(this.fallbackClickTimer);
+    this.fallbackClickTimer = null;
+    this.primaryPointerId = null;
   }
 }
