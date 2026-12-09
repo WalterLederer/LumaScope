@@ -1877,8 +1877,15 @@ html body .map-window table.offline-catalogue-table {
   border: var(--lumascope-table-line-width, 1px) solid var(--lumascope-table-line-color, var(--color-content-default-low, #454545)) !important;
   box-shadow: inset 0 0 0 var(--lumascope-table-line-width, 1px) var(--lumascope-table-line-color, var(--color-content-default-low, #454545)) !important;
 }
+html body .map-window table.offline-catalogue-table > thead > tr:first-child > th {
+  border-top: var(--lumascope-table-line-width, 1px) solid var(--lumascope-table-line-color, var(--color-content-default-low, #454545)) !important;
+}
 html body .map-window table.offline-catalogue-table > tbody > tr:last-child > :is(th, td) {
   border-bottom: var(--lumascope-table-line-width, 1px) solid var(--lumascope-table-line-color, var(--color-content-default-low, #454545)) !important;
+}
+.map-window .offline-catalogue-status-column {
+  text-align: center !important;
+  white-space: nowrap;
 }
 
 /* Keep the complete outer frame visible on both POI tables. The global table
