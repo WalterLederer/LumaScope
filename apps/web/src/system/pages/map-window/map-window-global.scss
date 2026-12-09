@@ -2003,20 +2003,6 @@ html body .map-window table.routing-points-native-table > tbody > tr:last-child 
   border-bottom: var(--lumascope-table-line-width, 1px) solid var(--lumascope-table-line-color, var(--color-content-default-low, #454545)) !important;
 }
 
-/* Offline and POI tables use the same intrinsic table sizing contract as Routing.
-   Their scrollports may fill the panel; the tables themselves must not be forced
-   to stretch to the panel width. */
-html body app-map-window .map-window :is(
-  table.offline-files-resizable-table,
-  table.offline-catalogue-table,
-  table.custom-poi-native-table
-) {
-  width: auto !important;
-  min-width: 0 !important;
-  max-width: none !important;
-  table-layout: auto !important;
-}
-
 /* User-defined POI table shares the global table header and row-number styles. */
 /* The custom POI index column is a separate semantic column and may be
    omitted when its number is integrated into the left action cell. */
