@@ -1590,7 +1590,7 @@
                   <td>{{ file.fileType.toUpperCase() }}</td>
                   <td class="mbtiles-map-number">{{ file.dateMs === null ? '—' : formatOfflineMapDate(file.dateMs) }}</td>
                   <td>{{ file.source }}</td>
-                  <td class="offline-catalogue-status-column">{{ file.localMapsMatched || '—' }}</td>
+                  <td class="offline-catalogue-status-column">{{ file.localMapsMatched }}</td>
                   <td class="offline-catalogue-status-column">{{ file.updateAvailable === null ? '—' : file.updateAvailable ? 'Yes' : 'No' }}</td>
                 </tr>
               }
