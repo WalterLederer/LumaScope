@@ -1005,46 +1005,6 @@ app-map-window {
   color: inherit;
   font-size: 12px;
 }
-/* Keep both action-column slots in the table model. Collapse only the inactive
-   cell content and its box so auto table layout cannot redistribute data widths. */
-.gpx-database-native-table :is(col, th, td).action-column-collapsed,
-.download-source-table :is(col, th, td).action-column-collapsed,
-.offline-catalogue-table :is(col, th, td).action-column-collapsed,
-.offline-files-resizable-table :is(col, th, td).action-column-collapsed,
-.routing-points-native-table :is(col, th, td).action-column-collapsed,
-.custom-poi-native-table :is(col, th, td).action-column-collapsed {
-  width: 0 !important;
-  min-width: 0 !important;
-  max-width: 0 !important;
-}
-.gpx-database-native-table :is(th, td).action-column-collapsed,
-.download-source-table :is(th, td).action-column-collapsed,
-.offline-catalogue-table :is(th, td).action-column-collapsed,
-.offline-files-resizable-table :is(th, td).action-column-collapsed,
-.routing-points-native-table :is(th, td).action-column-collapsed,
-.custom-poi-native-table :is(th, td).action-column-collapsed {
-  padding: 0 !important;
-  border: 0 !important;
-  overflow: hidden !important;
-  font-size: 0 !important;
-  line-height: 0 !important;
-}
-.gpx-database-native-table :is(th, td).action-column-collapsed > *,
-.download-source-table :is(th, td).action-column-collapsed > *,
-.offline-catalogue-table :is(th, td).action-column-collapsed > *,
-.offline-files-resizable-table :is(th, td).action-column-collapsed > *,
-.routing-points-native-table :is(th, td).action-column-collapsed > *,
-.custom-poi-native-table :is(th, td).action-column-collapsed > * {
-  display: none !important;
-}
-.gpx-database-native-table :is(th, td).action-column-collapsed::before,
-.download-source-table :is(th, td).action-column-collapsed::before,
-.offline-catalogue-table :is(th, td).action-column-collapsed::before,
-.offline-files-resizable-table :is(th, td).action-column-collapsed::before,
-.routing-points-native-table :is(th, td).action-column-collapsed::before,
-.custom-poi-native-table :is(th, td).action-column-collapsed::before {
-  content: none !important;
-}
 .gpx-database-native-table th,
 .gpx-database-native-table td {
   position: relative;
@@ -1860,25 +1820,6 @@ app-map-window .location-reverse-geocoding .fix-location-position-table tr.fix-l
   min-width: 80px !important;
   max-width: 80px !important;
   box-sizing: border-box;
-}
-/* The fixed 80px action-column rule must never override the inactive slot.
-   Also suppress its generated row number, not just its hamburger contents. */
-.map-window .mbtiles-map-table :is(th, td).offline-row-actions.action-column-collapsed {
-  width: 0 !important;
-  min-width: 0 !important;
-  max-width: 0 !important;
-  padding: 0 !important;
-  border: 0 !important;
-  overflow: hidden !important;
-  font-size: 0 !important;
-  line-height: 0 !important;
-}
-.map-window .mbtiles-map-table td.offline-row-actions.action-column-collapsed::before {
-  content: none !important;
-  display: none !important;
-}
-.map-window .mbtiles-map-table :is(th, td).offline-row-actions.action-column-collapsed > * {
-  display: none !important;
 }
 .map-window .gpx-database-native-table .gpx-row-actions {
   width: 74px;
