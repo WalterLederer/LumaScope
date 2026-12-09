@@ -2282,9 +2282,9 @@ html body app-map-window .map-window .mbtiles-map-table > thead > tr > th:not(.o
 /* Offline, catalogue and download-source tables use the same dedicated
    numbering column, independent of the movable action columns. */
 .map-window :is(.mbtiles-map-table, .offline-catalogue-table, .download-source-table) .offline-row-number {
-  width: 34px;
-  min-width: 34px;
-  max-width: 34px;
+  width: 42px;
+  min-width: 42px;
+  max-width: 42px;
   padding: 2px;
   text-align: center;
   vertical-align: middle;
