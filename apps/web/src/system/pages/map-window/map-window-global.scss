@@ -1971,9 +1971,6 @@ app-map-window .location-reverse-geocoding .fix-location-position-table tr.fix-l
   margin: 0;
 }
 .map-window .routing-points-native-table {
-  width: auto;
-  min-width: 0;
-  table-layout: auto;
   border-collapse: collapse;
   border-spacing: 0;
   color: inherit;
@@ -2068,19 +2065,6 @@ app-map-window .location-reverse-geocoding .fix-location-position-table tr.fix-l
   min-width: 0 !important;
   overflow: hidden !important;
   text-overflow: ellipsis !important;
-}
-/* Dedicated GPX row-number column mirrors Browse; action columns contain only
-   the hamburger control and can move independently. */
-.map-window .gpx-database-native-table .gpx-row-number-heading,
-.map-window .gpx-database-native-table .gpx-row-number {
-  /* Width comes from the shared 40px number-column contract below. */
-  padding: 2px;
-  text-align: center;
-  vertical-align: middle;
-}
-.map-window .gpx-database-native-table .gpx-row-number-heading .lumascope-table-row-number,
-.map-window .gpx-database-native-table .gpx-row-number .lumascope-table-row-number {
-  margin: 0;
 }
 /* The shared badge has an !important right margin. Reset it with equal
    specificity for every map-table number header so the badge stays centered. */
