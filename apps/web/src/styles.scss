@@ -506,6 +506,22 @@ html body table:not([role="presentation"]) > thead > tr:first-child > th:first-c
     inset 0 -1px 0 var(--lumascope-table-line-color, var(--color-content-default-low, #454545)) !important;
 }
 
+/* Browse uses separate native-table borders. Do not combine inset header
+   shadows with real borders: that doubled some edges to 2px. Keep every
+   header separator on the same one-pixel border contract as the body. */
+html body app-images table.detail-native-table > thead > tr > th {
+  box-shadow: none !important;
+  border-top: 0 !important;
+  border-right: var(--lumascope-table-line-width, 1px) solid var(--lumascope-table-line-color, var(--color-content-default-low, #454545)) !important;
+  border-bottom: var(--lumascope-table-line-width, 1px) solid var(--lumascope-table-line-color, var(--color-content-default-low, #454545)) !important;
+}
+html body app-images table.detail-native-table > thead > tr:first-child > th {
+  border-top: var(--lumascope-table-line-width, 1px) solid var(--lumascope-table-line-color, var(--color-content-default-low, #454545)) !important;
+}
+html body app-images table.detail-native-table > thead > tr > th:first-child {
+  border-left: var(--lumascope-table-line-width, 1px) solid var(--lumascope-table-line-color, var(--color-content-default-low, #454545)) !important;
+}
+
 
 html body :is(
   table:not([role="presentation"]) > thead > tr > th,
