@@ -562,9 +562,23 @@ html body app-images .detail-native-table > thead > tr > th.detail-row-number-he
   color: #111 !important;
   font-variant-numeric: tabular-nums !important;
 }
-/* Browse headers are native table cells, just like every other table.
-   Center their content without changing the table-cell display model. */
-html body app-images .detail-native-table > thead > tr > th {
+/* Keep the Browse header inside the native table formatting context.
+   Explicitly enforce each structural display role: a conflicting generic
+   row rule must never turn the header cells into a vertical stack. */
+html body app-images table.detail-native-table {
+  display: table !important;
+  table-layout: auto !important;
+}
+html body app-images table.detail-native-table > colgroup {
+  display: table-column-group !important;
+}
+html body app-images table.detail-native-table > thead {
+  display: table-header-group !important;
+}
+html body app-images table.detail-native-table > thead > tr {
+  display: table-row !important;
+}
+html body app-images table.detail-native-table > thead > tr > th {
   display: table-cell !important;
   vertical-align: middle !important;
   min-width: 0 !important;
