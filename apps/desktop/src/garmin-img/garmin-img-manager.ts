@@ -119,7 +119,8 @@ class GarminImgWorkerClient {
           );
           const summary = [
             '[Garmin IMG] ' + label.replace('[Garmin IMG][timing] ', '') + ': ' +
-              totalMs + 'ms (' + workerResponseMs + 'ms worker, ' + response.status + ')',
+              totalMs + 'ms (queue=' + Math.round(queueWaitMs) + 'ms, startup=' + Math.round(startupMs) +
+              'ms, worker=' + workerResponseMs + 'ms, ' + response.status + ')',
             maps.length ? 'maps[' + maps.join('; ') + ']' : '',
             tre.length ? 'TRE[' + tre.join('; ') + ']' : ''
           ].filter(Boolean).join(' | ');
