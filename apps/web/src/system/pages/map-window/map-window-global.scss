@@ -410,7 +410,7 @@ app-map-window {
     :is([class*="table-wrap"], .gpx-database-table, .custom-poi-table-scroll, .offline-address-results, .routing-points-list, .mbtiles-map-list) > table { width: auto; min-width: 0; max-width: none; table-layout: auto; }
     .offline-catalogue-table th,.offline-catalogue-table td{box-sizing:border-box;padding-left:12px;padding-right:12px}
     .offline-catalogue-table th{white-space:nowrap}
-    .offline-catalogue-table th:first-child,.offline-catalogue-table td:first-child{width:42px;min-width:42px;max-width:42px}
+    .offline-catalogue-table th:first-child,.offline-catalogue-table td:first-child{width:var(--table-column-width-number,34px)}
     .offline-catalogue-table th:nth-child(2),.offline-catalogue-table td:nth-child(2){width:auto}
     .offline-catalogue-table th:nth-child(3),.offline-catalogue-table td:nth-child(3){width:auto}
     .offline-catalogue-table th:nth-child(4),.offline-catalogue-table td:nth-child(4){width:auto;white-space:nowrap;overflow-wrap:normal}
@@ -773,7 +773,7 @@ app-map-window {
         
     .offline-row-action-menu{right:0;left:auto;min-width:280px}
     .mbtiles-map-table td.offline-row-actions{overflow:visible}
-     .mbtiles-map-table:not(.hillshade-map-table) th.offline-row-actions,.mbtiles-map-table:not(.hillshade-map-table) td.offline-row-actions{width:46px;min-width:46px;max-width:46px;box-sizing:border-box}
+     .mbtiles-map-table:not(.hillshade-map-table) :is(th,td).offline-row-actions{width:var(--table-column-width-actions,42px);box-sizing:border-box}
 
 
 
@@ -1776,11 +1776,7 @@ app-map-window .location-reverse-geocoding .fix-location-position-table tr.fix-l
 .map-window .mbtiles-map-table :is(th, td).offline-row-actions {
   box-sizing: border-box;
 }
-.map-window .gpx-database-native-table .gpx-row-actions {
-  width: 74px;
-  min-width: 74px;
-  max-width: 74px;
-}
+
 
 
 
