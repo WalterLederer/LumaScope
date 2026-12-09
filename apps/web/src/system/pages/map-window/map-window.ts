@@ -3063,31 +3063,25 @@ export class MapWindow implements OnInit, OnDestroy {
     const longitude = longitudeParameter === null ? NaN : Number(longitudeParameter);
     if (Number.isFinite(latitude) && Number.isFinite(longitude)
       && latitude >= -90 && latitude <= 90 && longitude >= -180 && longitude <= 180) {
-      this.coordinatesAvailable.set(true);
-      this.currentImageHasGps.set(true);
-      this.currentLatitude = latitude; this.currentLongitude = longitude;
-      this.coordinateLabel.set(this.formatCoordinates(latitude, longitude));
-      this.photoCoordinateLabel.set(this.formatCoordinates(latitude, longitude).replace(/^Coordinates: /, 'Photo: '));
-      this.locationAddress.set('');
-      void this.initialize(latitude, longitude);
-    } else {
-      const savedLatitude = Number(this.readSetting('lastLatitude', ''));
-      const savedLongitude = Number(this.readSetting('lastLongitude', ''));
-      const hasSavedPosition = Number.isFinite(savedLatitude) && Number.isFinite(savedLongitude)
-        && savedLatitude >= -90 && savedLatitude <= 90
-        && savedLongitude >= -180 && savedLongitude <= 180;
-      if (hasSavedPosition) {
-        this.currentLatitude = savedLatitude;
-        this.currentLongitude = savedLongitude;
+      // The main-process location snapshot is authoritative for the detached
+      // Location window. Do not initialize a provisional map from URL values
+      // before that snapshot arrives; it can trigger a second full MapLibre
+      // initialization as soon as the retained image update is applied.
+      if (this.overlayMode) {
         this.coordinatesAvailable.set(true);
-        this.coordinateLabel.set(this.formatCoordinates(savedLatitude, savedLongitude));
-        this.photoCoordinateLabel.set(this.formatCoordinates(savedLatitude, savedLongitude).replace(/^Coordinates: /, 'Photo: '));
+        this.currentImageHasGps.set(true);
+        this.currentLatitude = latitude; this.currentLongitude = longitude;
+        this.coordinateLabel.set(this.formatCoordinates(latitude, longitude));
+        this.photoCoordinateLabel.set(this.formatCoordinates(latitude, longitude).replace(/^Coordinates: /, 'Photo: '));
         this.locationAddress.set('');
-        void this.initialize(savedLatitude, savedLongitude);
-      } else {
-        this.locationAddress.set('');
-        void this.initialize(48.2082, 16.3738);
+        void this.initialize(latitude, longitude);
       }
+    } else {
+      // For the detached Location window, wait for getLocation() below. Its
+      // snapshot includes updates retained by the main process while this
+      // renderer was loading. applyLocation() supplies the saved/default
+      // fallback only when that snapshot genuinely has no coordinates.
+      this.locationAddress.set('');
     }
     const applyLocation = (location: { latitude: number | null; longitude: number | null; bearing?: number | null; imagePath?: string | null; folderPath?: string | null; recursive?: boolean }): void => {
       const previousImagePath = this.currentImagePath;
