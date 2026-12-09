@@ -66,6 +66,7 @@ export class ThumbnailComponent implements OnDestroy {
   private static startupConstructionCount = 0;
   private static windowsPlatformPromise: Promise<boolean> | null = null;
   private static windowsContextMenuActionInitialized = false;
+  private static lastWindowsContextMenuTarget: { path: string; target: ThumbnailComponent } | null = null;
   private static readonly instancesByPath = new Map<string, Set<ThumbnailComponent>>();
 
   /* DI */
@@ -243,10 +244,12 @@ export class ThumbnailComponent implements OnDestroy {
     if (!this.isWindows()) return;
     event.preventDefault();
     event.stopPropagation();
-    console.info('[WindowsShellContextMenu] Renderer right-click received at ' + new Date().toISOString() + '; source=thumbnail; path=' + this.image().path);
+    const path = this.image().path;
+    console.info('[WindowsShellContextMenu] Renderer right-click received at ' + new Date().toISOString() + '; source=thumbnail; path=' + path);
     this.rowSelected.emit(this.image());
+    ThumbnailComponent.lastWindowsContextMenuTarget = { path: path.toLocaleLowerCase(), target: this };
     try {
-      await this.processManager.showWindowsContextMenu(this.image().path, event.screenX, event.screenY);
+      await this.processManager.showWindowsContextMenu(path, event.screenX, event.screenY);
     } catch (error) {
       window.alert(error instanceof Error ? error.message : String(error));
     }
@@ -428,7 +431,18 @@ export class ThumbnailComponent implements OnDestroy {
   constructor() {
     if (!ThumbnailComponent.windowsContextMenuActionInitialized) {
       this.processManager.onWindowsContextMenuAction(filePath => {
-        const target = ThumbnailComponent.instancesByPath.get(filePath.toLocaleLowerCase())?.values().next().value;
+        const key = filePath.toLocaleLowerCase();
+        const lastTarget = ThumbnailComponent.lastWindowsContextMenuTarget;
+        const matchingInvocation = lastTarget?.path === key ? lastTarget.target : null;
+        const candidates = [...(ThumbnailComponent.instancesByPath.get(key) ?? [])];
+        const target = matchingInvocation?.elementRef.nativeElement.isConnected
+          ? matchingInvocation
+          : candidates.find(candidate => candidate.elementRef.nativeElement.isConnected
+            && candidate.elementRef.nativeElement.getClientRects().length > 0)
+            ?? candidates.find(candidate => candidate.elementRef.nativeElement.isConnected);
+        ThumbnailComponent.lastWindowsContextMenuTarget = null;
+        console.info('[WindowsShellContextMenu] LumaScope action target=' + (target ? (target === matchingInvocation ? 'invoking-thumbnail' : 'visible-thumbnail-fallback') : 'not-found')
+          + '; path=' + filePath + '; candidates=' + candidates.length);
         target?.openRowActionsMenu();
       });
       ThumbnailComponent.windowsContextMenuActionInitialized = true;
