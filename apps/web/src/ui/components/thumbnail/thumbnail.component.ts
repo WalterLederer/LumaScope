@@ -198,7 +198,20 @@ export class ThumbnailComponent implements OnDestroy {
       })(),
       defaultPrevented: event.defaultPrevented, time: performance.now()
     }));
-    if (movement > 6) return;
+    const samePointerTarget = pointerDownTarget !== null && pointerDownTarget === pointerUpTarget;
+    const sameHitTestTarget = pointerDownHitTest !== null && pointerDownHitTest === pointerUpHitTest;
+    const hitTestWithinHost = !!pointerUpHitTest && this.elementRef.nativeElement.contains(pointerUpHitTest);
+    // Small hand movement can suppress Chromium's native click even when the
+    // press and release stay on exactly the same table cell. Keep a modest
+    // tolerance, but never synthesize a click across targets or outside the row.
+    if (movement > 16 || !samePointerTarget || !sameHitTestTarget || !hitTestWithinHost) {
+      console.info('[ClickFallbackTrace] ' + JSON.stringify({
+        table: 'browse', stage: 'fallback-skipped', pointerId: event.pointerId,
+        sequence: fallbackSequence, movement, samePointerTarget, sameHitTestTarget,
+        hitTestWithinHost, path: image.path, time: performance.now()
+      }));
+      return;
+    }
 
     if (this.fallbackClickTimer !== null) clearTimeout(this.fallbackClickTimer);
     const scheduledAt = performance.now();
