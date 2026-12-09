@@ -179,8 +179,10 @@ html body :is(button, span, ui-action-button).file-row-menu-trigger[aria-expande
 }
 
 html body table:not([role="presentation"]) {
-  border-collapse: collapse;
-  border-spacing: 0;
+  /* All data tables use the same collapsed-border model. Component styles
+     must not switch an individual table back to separate borders. */
+  border-collapse: collapse !important;
+  border-spacing: 0 !important;
   /* Collapsed table borders and low-opacity shadows made the previous
      surface shadow effectively invisible. Give every data table a clear edge. */
   box-shadow: 0 2px 7px rgb(0 0 0 / 34%), 0 0 1px 1px rgb(128 128 128 / 42%) !important;
@@ -354,8 +356,8 @@ html body app-map-window .offline-row-number::before {
 }
 
 /* Shared table column headings and compact table icon buttons. */
-.lumascope-table-column-header{font-family:inherit!important;font-size:var(--gallery-detail-font-size,12px)!important;font-weight:600!important;line-height:1.2!important;color:var(--color-content-default-medium,#aaa)!important;text-align:center!important;border-bottom:var(--lumascope-table-line-width,1px) solid var(--lumascope-table-line-color,var(--color-content-default-low,#454545))!important}
-.lumascope-table-column-header-cell{display:table-cell!important;box-sizing:border-box!important;min-height:34px!important;padding:4px 8px!important;text-align:center!important;vertical-align:middle!important;border-right:var(--lumascope-table-line-width,1px) solid var(--lumascope-table-line-color,var(--color-content-default-low,#454545))!important}
+.lumascope-table-column-header{font-family:inherit!important;font-size:var(--gallery-detail-font-size,12px)!important;font-weight:600!important;line-height:1.2!important;color:var(--color-content-default-medium,#aaa)!important;text-align:center!important}
+.lumascope-table-column-header-cell{display:table-cell!important;box-sizing:border-box!important;min-height:34px!important;padding:4px 8px!important;text-align:center!important;vertical-align:middle!important}
 .lumascope-table-column-header-cell > .column-count{margin:0 auto!important}
 .lumascope-table-icon-button{appearance:none!important;-webkit-appearance:none!important;display:inline-flex!important;align-items:center!important;justify-content:center!important;box-sizing:border-box!important;flex:0 0 22px!important;width:22px!important;min-width:22px!important;max-width:22px!important;height:22px!important;min-height:22px!important;max-height:22px!important;margin:0!important;padding:0!important;border:1px solid var(--color-content-default-low,#666)!important;border-radius:4px!important;background:var(--color-surface-default-low,#252525)!important;color:var(--color-content-default-high,#111)!important;font-family:inherit!important;font-size:14px!important;font-weight:400!important;line-height:1!important;box-shadow:var(--lumascope-surface-shadow,0 2px 6px rgb(0 0 0 / 14%))!important;cursor:pointer!important}
 .lumascope-table-icon-button:hover:not(:disabled),.lumascope-table-icon-button:focus-visible:not(:disabled){background:var(--color-surface-default-medium,#444)!important;border-color:var(--color-content-default-medium,#999)!important}
@@ -478,33 +480,19 @@ html body :is(
   border: 0 !important;
   box-shadow: none !important;
 }
-/* One header-frame mechanism for every native table, including Browse.
-   Borders are fully cleared before drawing one-pixel inset edges, so separate
-   table borders, sticky painting and adjacent cells cannot stack line widths. */
+/* Header cells use the exact same one-pixel collapsed borders as body
+   cells. The first header row owns the top edge; the shared cell contract
+   supplies right, bottom and first-column left edges. No shadow overlay. */
 html body table:not([role="presentation"]) > thead > tr > th {
   border: 0 !important;
-  box-shadow:
-    inset -1px 0 0 var(--lumascope-table-line-color, var(--color-content-default-low, #454545)),
-    inset 0 -1px 0 var(--lumascope-table-line-color, var(--color-content-default-low, #454545)) !important;
+  border-right: var(--lumascope-table-line-width, 1px) solid var(--lumascope-table-line-color, var(--color-content-default-low, #454545)) !important;
+  border-bottom: var(--lumascope-table-line-width, 1px) solid var(--lumascope-table-line-color, var(--color-content-default-low, #454545)) !important;
 }
 html body table:not([role="presentation"]) > thead > tr:first-child > th {
-  box-shadow:
-    inset 0 1px 0 var(--lumascope-table-line-color, var(--color-content-default-low, #454545)),
-    inset -1px 0 0 var(--lumascope-table-line-color, var(--color-content-default-low, #454545)),
-    inset 0 -1px 0 var(--lumascope-table-line-color, var(--color-content-default-low, #454545)) !important;
+  border-top: var(--lumascope-table-line-width, 1px) solid var(--lumascope-table-line-color, var(--color-content-default-low, #454545)) !important;
 }
 html body table:not([role="presentation"]) > thead > tr > th:first-child {
-  box-shadow:
-    inset 1px 0 0 var(--lumascope-table-line-color, var(--color-content-default-low, #454545)),
-    inset -1px 0 0 var(--lumascope-table-line-color, var(--color-content-default-low, #454545)),
-    inset 0 -1px 0 var(--lumascope-table-line-color, var(--color-content-default-low, #454545)) !important;
-}
-html body table:not([role="presentation"]) > thead > tr:first-child > th:first-child {
-  box-shadow:
-    inset 1px 0 0 var(--lumascope-table-line-color, var(--color-content-default-low, #454545)),
-    inset 0 1px 0 var(--lumascope-table-line-color, var(--color-content-default-low, #454545)),
-    inset -1px 0 0 var(--lumascope-table-line-color, var(--color-content-default-low, #454545)),
-    inset 0 -1px 0 var(--lumascope-table-line-color, var(--color-content-default-low, #454545)) !important;
+  border-left: var(--lumascope-table-line-width, 1px) solid var(--lumascope-table-line-color, var(--color-content-default-low, #454545)) !important;
 }
 
 
