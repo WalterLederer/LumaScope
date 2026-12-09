@@ -117,6 +117,8 @@ export class App {
       });
     }, 1000);
 
+    this.installInputEventTrace();
+
     this.setAppTitle();
     this.keyboard.keydown().pipe(takeUntilDestroyed()).subscribe(event => {
       if (event.repeat || event.shiftKey || event.ctrlKey || event.altKey || event.metaKey) return;
@@ -127,6 +129,56 @@ export class App {
       event.preventDefault();
       void window.desktop.CapturePreviewWindow.open();
     });
+  }
+
+  private installInputEventTrace(): void {
+    const doc = document;
+    const view = window;
+    const describeTarget = (target: EventTarget | null): string | null => {
+      if (!(target instanceof Element)) return null;
+      const locationButton = target.closest('.status-location-button, .capture-window-open-button');
+      const browseRow = target.closest('table.detail-native-table tbody > tr');
+      const offlineRow = target.closest('table.mbtiles-map-table tbody > tr');
+      if (!locationButton && !browseRow && !offlineRow) return null;
+      const element = locationButton ?? browseRow ?? offlineRow!;
+      const row = element.matches('tr') ? element as HTMLTableRowElement : null;
+      return [
+        element.tagName.toLowerCase(),
+        element.className ? '.' + String(element.className).trim().replace(/\\s+/g, '.') : '',
+        row?.getAttribute('data-image-path') ?? row?.getAttribute('data-folder-path') ?? null
+      ].filter(Boolean).join(' ');
+    };
+    const trace = (phase: 'capture' | 'bubble') => (event: Event): void => {
+      const target = describeTarget(event.target);
+      if (!target) return;
+      const mouse = event as MouseEvent;
+      console.info('[InputEventTrace] ' + JSON.stringify({
+        type: event.type,
+        phase,
+        target,
+        button: typeof mouse.button === 'number' ? mouse.button : null,
+        detail: typeof mouse.detail === 'number' ? mouse.detail : null,
+        pointerId: 'pointerId' in event ? (event as PointerEvent).pointerId : null,
+        defaultPrevented: event.defaultPrevented,
+        activeElement: doc.activeElement?.tagName ?? null,
+        visibility: doc.visibilityState,
+        time: Math.round(view.performance.now())
+      }));
+    };
+    for (const type of ['pointerdown', 'pointerup', 'click'] as const) {
+      doc.addEventListener(type, trace('capture'), true);
+      doc.addEventListener(type, trace('bubble'), false);
+    }
+    const traceFocus = (type: 'blur' | 'focus') => (): void => {
+      console.info('[InputEventTrace] ' + JSON.stringify({
+        type: 'window-' + type,
+        activeElement: doc.activeElement?.tagName ?? null,
+        visibility: doc.visibilityState,
+        time: Math.round(view.performance.now())
+      }));
+    };
+    view.addEventListener('blur', traceFocus('blur'));
+    view.addEventListener('focus', traceFocus('focus'));
   }
 
   setAppTitle = () => this.title.setTitle('LumaScope');
