@@ -968,7 +968,7 @@ app-map-window {
   min-width: 0;
   text-align: left;
   overflow: hidden;
-  text-overflow: ellipsis;
+  text-overflow: clip;
   white-space: nowrap;
 }
 .gpx-database-native-table th {
@@ -1003,7 +1003,7 @@ app-map-window {
   text-align: center;
 }
 .gpx-database-native-table .gpx-file-name,
-.gpx-database-native-table .gpx-time-range { overflow: hidden; text-overflow: ellipsis; }
+.gpx-database-native-table .gpx-time-range { overflow: hidden; text-overflow: clip; }
 /* Emphasize the actual File column; the later directory-path cell remains regular weight. */
 .gpx-database-native-table > tbody.gpx-database-file-list > tr.gpx-database-file-row > td.gpx-file-name:nth-child(3) {
   font-weight: 700;
@@ -1920,7 +1920,7 @@ app-map-window .location-reverse-geocoding .fix-location-position-table tr.fix-l
   position: relative;
   min-width: 0;
   overflow: hidden;
-  text-overflow: ellipsis;
+  text-overflow: clip;
   white-space: nowrap;
 }
 .map-window .custom-poi-native-table .custom-poi-header-preview,
@@ -1969,7 +1969,7 @@ app-map-window .location-reverse-geocoding .fix-location-position-table tr.fix-l
   position: relative;
   min-width: 0;
   overflow: hidden;
-  text-overflow: ellipsis;
+  text-overflow: clip;
   white-space: nowrap;
 }
 .map-window .routing-points-native-table .routing-header-actions,
@@ -2053,7 +2053,7 @@ app-map-window .location-reverse-geocoding .fix-location-position-table tr.fix-l
 .map-window .routing-points-native-table .routing-point-location {
   min-width: 0 !important;
   overflow: hidden !important;
-  text-overflow: ellipsis !important;
+  text-overflow: clip !important;
 }
 /* The shared badge has an !important right margin. Reset it with equal
    specificity for every map-table number header so the badge stays centered. */
