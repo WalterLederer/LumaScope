@@ -1953,30 +1953,6 @@ app-map-window .location-reverse-geocoding .fix-location-position-table tr.fix-l
 }
 
 
-/* The InUse and Active captions are nested sort controls inside table headers.
-   Explicitly inherit the same preference as every other column heading. */
-html body app-map-window .map-window .mbtiles-map-table > thead > tr > th:not(.offline-row-actions) .table-sort-button,
-html body app-map-window .map-window .mbtiles-map-table > thead > tr > th:not(.offline-row-actions) .table-sort-button > :not(.table-sort-indicator) {
-  font-family: inherit !important;
-  font-size: var(--lumascope-table-header-font-size, var(--gallery-detail-font-size, 12px)) !important;
-  font-weight: 600 !important;
-  line-height: 1.2 !important;
-  text-align: center !important;
-}
-html body app-map-window .map-window .mbtiles-map-table > thead > tr > th:not(.offline-row-actions) .table-sort-button {
-  display: inline-flex !important;
-  flex-direction: row !important;
-  align-items: center !important;
-  justify-content: center !important;
-  gap: 4px !important;
-  width: auto !important;
-  max-width: 100% !important;
-  white-space: nowrap !important;
-  vertical-align: middle !important;
-}
-html body app-map-window .map-window .mbtiles-map-table > thead > tr > th:not(.offline-row-actions) {
-  font-size: var(--gallery-detail-font-size, 12px) !important;
-}
 
 
 
@@ -2096,31 +2072,6 @@ html body app-map-window .map-window .mbtiles-map-table > thead > tr > th:not(.o
 .map-window .offline-address-results-table th { position: relative; overflow: visible; }
 
 
-/* Sort direction stays on the same line as its title in every map-window table,
-   matching the Browse header rather than creating a second header tier. */
-.map-window .table-sort-button,
-.map-window .gpx-db-sort-label,
-.map-window .table-sort-button > .table-sort-indicator,
-.map-window .gpx-db-sort-label > .table-sort-indicator {
-  display: inline-flex !important;
-  flex-direction: row !important;
-  align-items: center !important;
-  justify-content: center !important;
-  gap: 4px !important;
-  vertical-align: middle !important;
-}
-.map-window .table-sort-button,
-.map-window .gpx-db-sort-label {
-  width: auto !important;
-  max-width: 100%;
-  white-space: nowrap;
-}
-.map-window .table-sort-button > .table-sort-indicator,
-.map-window .gpx-db-sort-label > .table-sort-indicator {
-  min-width: 0 !important;
-  margin: 0 !important;
-  line-height: 1 !important;
-}
 
 .map-window .mbtiles-map-table thead th {
   position: sticky !important;
