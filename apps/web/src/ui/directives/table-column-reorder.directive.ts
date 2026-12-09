@@ -96,7 +96,7 @@ export class TableColumnReorderDirective implements AfterViewInit, OnChanges, On
           // immediately after pointerup. Use a short deadline rather than a
           // timer: a busy renderer can delay timers and leave a boolean guard
           // active long enough to swallow unrelated row selections.
-          this.suppressClickUntil = this.table.ownerDocument.defaultView?.performance.now()! + 250;
+          this.suppressClickUntil = (this.table.ownerDocument.defaultView?.performance.now() ?? 0) + 250;
         }
       }
     }
