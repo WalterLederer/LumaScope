@@ -164,7 +164,8 @@ export class TableColumnReorderDirective implements AfterViewInit, OnChanges, On
     const order = this.getCurrentOrder();
     const orderedTracks = order.map(key => {
       const index = keys.indexOf(key);
-      return this.columnTracks[index] ?? 'auto';
+      const baseTrack = this.columnTracks[index] ?? 'auto';
+      return `var(--table-column-width-${key}, ${baseTrack})`;
     }).join(' ');
 
     const colgroup = this.table.querySelector(':scope > colgroup');
