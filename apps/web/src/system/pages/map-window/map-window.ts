@@ -17,6 +17,7 @@ import { Desktop, formatGpsCoordinates as formatSystemGpsCoordinates, formatOsDa
 import { ThemeService } from '../../services/theme/theme.service';
 import { Configuration } from '../../services/configuration/configuration';
 import { take } from 'rxjs';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { formatNumber } from '../../../ui/utils/format-number';
 import { measureTableColumnContentWidth, startTableColumnResize } from '../../../ui/utils/table-column-resize';
 import { TableColumnReorderDirective } from '../../../ui/directives/table-column-reorder.directive';
@@ -131,157 +132,17 @@ export class MapWindow implements OnInit, OnDestroy {
   private readonly document = inject(DOCUMENT);
   private readonly elementRef = inject(ElementRef);
   readonly galleryDetailFontSize = signal(this.readGalleryDetailFontSize());
-  readonly detailTableColors = signal({
-    selectedRow: '#d18b24',
-    oddRow: '#ffffff',
-    evenRow: '#f5f5f5',
-    filteredRow: '#e8f1fb'
+  private readonly appConfig = toSignal(this.configuration.config(), { initialValue: null });
+  readonly detailTableColors = computed(() => {
+    const preferences = this.appConfig()?.preferences;
+    return {
+      selectedRow: preferences?.galleryDetailSelectedRowColor ?? '#d18b24',
+      oddRow: preferences?.galleryDetailOddRowColor ?? '#ffffff',
+      evenRow: preferences?.galleryDetailEvenRowColor ?? '#f5f5f5',
+      filteredRow: preferences?.galleryDetailFilteredRowColor ?? '#e8f1fb'
+    };
   });
   private tableAutofitFrame: number | null = null;
-  private horizontalScrollDiagnosticObserver: MutationObserver | null = null;
-  private horizontalScrollDiagnosticFrame: number | null = null;
-  private readonly horizontalScrollDiagnosticSignatures = new WeakMap<HTMLElement, string>();
-  private readonly horizontalScrollDiagnosticSelectors = [
-    '.gpx-database-table',
-    '.routing-points-table-wrap',
-    '.routing-points-list',
-    '.custom-poi-table-scroll',
-    '.download-source-table-wrap',
-    '.offline-catalogue-table-wrap',
-    '.offline-map-list-view',
-    '.mbtiles-map-list'
-  ].join(',');
-  private scheduleHorizontalScrollDiagnostics(): void {
-    const win = this.document.defaultView;
-    if (!win || this.horizontalScrollDiagnosticFrame !== null) return;
-    this.horizontalScrollDiagnosticFrame = win.requestAnimationFrame(() => {
-      this.horizontalScrollDiagnosticFrame = null;
-      const root = this.elementRef.nativeElement as HTMLElement;
-      const targets = Array.from(root.querySelectorAll(this.horizontalScrollDiagnosticSelectors)) as HTMLElement[];
-      const candidates = new Set<HTMLElement>();
-      // Include every actual horizontal/vertical scrollport in the map window,
-      // not only the known table wrappers. This catches regressions introduced
-      // by a different wrapper class or by a nested generic scroll container.
-      for (const element of Array.from(root.querySelectorAll('*')) as HTMLElement[]) {
-        if (element.getClientRects().length === 0) continue;
-        const overflowX = win.getComputedStyle(element).overflowX;
-        if (overflowX === 'auto' || overflowX === 'scroll' || overflowX === 'overlay') candidates.add(element);
-      }
-      for (const target of targets) {
-        if (target.getClientRects().length === 0) continue;
-        candidates.add(target);
-        let ancestor = target.parentElement;
-        while (ancestor && root.contains(ancestor)) {
-          candidates.add(ancestor);
-          if (ancestor === root) break;
-          ancestor = ancestor.parentElement;
-        }
-        target.querySelectorAll('table').forEach(table => {
-          candidates.add(table as HTMLElement);
-          if (table.parentElement) candidates.add(table.parentElement);
-        });
-      }
-      for (const element of candidates) {
-        if (element.getClientRects().length === 0) continue;
-        const style = win.getComputedStyle(element);
-        const rect = element.getBoundingClientRect();
-        const table = element.matches('table') ? element : element.querySelector('table');
-        const tableRect = table?.getBoundingClientRect();
-        const payload = {
-          element: element.className || element.tagName.toLowerCase(),
-          tag: element.tagName.toLowerCase(),
-          isTarget: element.matches(this.horizontalScrollDiagnosticSelectors),
-          clientWidth: element.clientWidth,
-          scrollWidth: element.scrollWidth,
-          offsetWidth: element.offsetWidth,
-          horizontalOverflow: element.scrollWidth - element.clientWidth,
-          rectLeft: Math.round(rect.left * 100) / 100,
-          rectRight: Math.round(rect.right * 100) / 100,
-          rectWidth: Math.round(rect.width * 100) / 100,
-          clientLeft: element.clientLeft,
-          clientRight: element.clientLeft + element.clientWidth,
-          overflowX: style.overflowX,
-          overflowY: style.overflowY,
-          scrollbarGutter: style.scrollbarGutter,
-          table: table ? {
-            clientWidth: table.clientWidth,
-            scrollWidth: table.scrollWidth,
-            offsetWidth: table.offsetWidth,
-            rectLeft: Math.round(tableRect!.left * 100) / 100,
-            rectRight: Math.round(tableRect!.right * 100) / 100,
-            rectWidth: Math.round(tableRect!.width * 100) / 100,
-            computed: (() => {
-              const tableStyle = win.getComputedStyle(table);
-              return {
-                width: tableStyle.width,
-                minWidth: tableStyle.minWidth,
-                maxWidth: tableStyle.maxWidth,
-                boxSizing: tableStyle.boxSizing,
-                borderCollapse: tableStyle.borderCollapse,
-                borderSpacing: tableStyle.borderSpacing
-              };
-            })(),
-            columns: (() => {
-              const columns = Array.from(table.querySelectorAll(':scope > colgroup > col')) as HTMLTableColElement[];
-              const headers = Array.from(table.querySelectorAll('thead th')) as HTMLTableCellElement[];
-              const firstRow = table.querySelector('tbody tr');
-              const cells = firstRow ? Array.from(firstRow.children) as HTMLTableCellElement[] : [];
-              return columns.map((column, index) => {
-                const header = headers[index] ?? null;
-                const cell = cells[index] ?? null;
-                const columnStyle = win.getComputedStyle(column);
-                const cellStyle = cell ? win.getComputedStyle(cell) : null;
-                const cellRect = cell?.getBoundingClientRect();
-                return {
-                  index,
-                  colWidth: columnStyle.width,
-                  colInlineWidth: column.style.width,
-                  header: header?.textContent?.trim().replace(/\\s+/g, ' ').slice(0, 40) ?? '',
-                  headerWidth: header ? Math.round(header.getBoundingClientRect().width * 100) / 100 : null,
-                  cellWidth: cellRect ? Math.round(cellRect.width * 100) / 100 : null,
-                  cellComputedWidth: cellStyle?.width ?? null,
-                  cellMinWidth: cellStyle?.minWidth ?? null,
-                  cellPadding: cellStyle ? [cellStyle.paddingLeft, cellStyle.paddingRight] : null,
-                  cellBorders: cellStyle ? [cellStyle.borderLeftWidth, cellStyle.borderRightWidth] : null,
-                  cellBoxSizing: cellStyle?.boxSizing ?? null
-                };
-              });
-            })(),
-            parentChain: (() => {
-              const chain: Array<Record<string, unknown>> = [];
-              let parent = table.parentElement;
-              while (parent && chain.length < 6) {
-                const parentStyle = win.getComputedStyle(parent);
-                const parentRect = parent.getBoundingClientRect();
-                chain.push({
-                  element: parent.className || parent.tagName.toLowerCase(),
-                  clientWidth: parent.clientWidth,
-                  scrollWidth: parent.scrollWidth,
-                  offsetWidth: parent.offsetWidth,
-                  horizontalOverflow: parent.scrollWidth - parent.clientWidth,
-                  rectLeft: Math.round(parentRect.left * 100) / 100,
-                  rectRight: Math.round(parentRect.right * 100) / 100,
-                  overflowX: parentStyle.overflowX,
-                  overflowY: parentStyle.overflowY,
-                  width: parentStyle.width,
-                  minWidth: parentStyle.minWidth,
-                  maxWidth: parentStyle.maxWidth,
-                  flex: parentStyle.flex
-                });
-                parent = parent.parentElement;
-              }
-              return chain;
-            })()
-          } : null
-        };
-        const signature = JSON.stringify(payload);
-        if (this.horizontalScrollDiagnosticSignatures.get(element) === signature) continue;
-        this.horizontalScrollDiagnosticSignatures.set(element, signature);
-        console.warn('[HSCROLL-DIAG]', payload);
-      }
-    });
-  }
-  private readonly onHorizontalScrollDiagnosticResize = (): void => this.scheduleHorizontalScrollDiagnostics();
   private readonly onGalleryDetailFontSizeStorage = (event: StorageEvent): void => {
     if (event.key !== 'galleryDetailFontSize' && event.key !== null) return;
     this.galleryDetailFontSize.set(this.readGalleryDetailFontSize());
@@ -2771,17 +2632,7 @@ export class MapWindow implements OnInit, OnDestroy {
   }
 
   ngOnInit(): void {
-    console.info('[HSCROLL-DIAG] MapWindow ngOnInit', {
-      href: this.document.defaultView?.location?.href ?? '',
-      rootAvailable: !!this.elementRef.nativeElement
-    });
     this.configuration.config().pipe(take(1)).subscribe(config => {
-      this.detailTableColors.set({
-        selectedRow: config.preferences?.galleryDetailSelectedRowColor ?? '#d18b24',
-        oddRow: config.preferences?.galleryDetailOddRowColor ?? '#ffffff',
-        evenRow: config.preferences?.galleryDetailEvenRowColor ?? '#f5f5f5',
-        filteredRow: config.preferences?.galleryDetailFilteredRowColor ?? '#e8f1fb'
-      });
       this.persistedTableColumnOrders.set(config.system.tableColumnOrders ?? {});
       const saved = config.system.tableColumnOrders?.['gpx-tracks'] ?? [];
       const migrated = saved.map((key: string) => key === 'actions-left' ? 'actions' : key);
@@ -2793,18 +2644,6 @@ export class MapWindow implements OnInit, OnDestroy {
        ]);
     });
     window.addEventListener('storage', this.onGalleryDetailFontSizeStorage);
-    window.addEventListener('resize', this.onHorizontalScrollDiagnosticResize, { passive: true });
-    console.warn('[HSCROLL-DIAG] instrumentation active', { selectors: this.horizontalScrollDiagnosticSelectors });
-    this.elementRef.nativeElement.addEventListener('scroll', this.onHorizontalScrollDiagnosticResize, true);
-    this.horizontalScrollDiagnosticObserver = new MutationObserver(() => this.scheduleHorizontalScrollDiagnostics());
-    this.horizontalScrollDiagnosticObserver.observe(this.elementRef.nativeElement, {
-      subtree: true,
-      childList: true,
-      characterData: true,
-      attributes: true,
-      attributeFilter: ['class', 'style', 'hidden']
-    });
-    this.scheduleHorizontalScrollDiagnostics();
     window.addEventListener('lumascope-geonames-poi-icon-picker', this.onGeoNamesPoiIconPicker);
     window.addEventListener('lumascope-pocketnavigation-poi-icon-picker', this.onPocketNavigationPoiIconPicker);
     window.addEventListener('lumascope-exclude-imported-poi', this.onExcludeImportedPoi);
@@ -3296,14 +3135,6 @@ export class MapWindow implements OnInit, OnDestroy {
 
   ngOnDestroy(): void {
     window.removeEventListener('storage', this.onGalleryDetailFontSizeStorage);
-    window.removeEventListener('resize', this.onHorizontalScrollDiagnosticResize);
-    this.elementRef.nativeElement.removeEventListener('scroll', this.onHorizontalScrollDiagnosticResize, true);
-    this.horizontalScrollDiagnosticObserver?.disconnect();
-    this.horizontalScrollDiagnosticObserver = null;
-    if (this.horizontalScrollDiagnosticFrame !== null) {
-      window.cancelAnimationFrame(this.horizontalScrollDiagnosticFrame);
-      this.horizontalScrollDiagnosticFrame = null;
-    }
     document.removeEventListener('toggle', this.onTableDisclosureToggle, true);
     if (this.tableAutofitFrame !== null) {
       window.cancelAnimationFrame(this.tableAutofitFrame);
