@@ -13,11 +13,16 @@ export const stopChildProcess = async (
   const exited = new Promise<void>(resolve => { resolveExit = resolve; });
   const onExit = (): void => resolveExit();
   child.once('exit', onExit);
+  const waitForExitOrTimeout = async (timeoutMs: number): Promise<void> => {
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    await Promise.race([exited, new Promise<void>(resolve => { timer = setTimeout(resolve, timeoutMs); })]);
+    if (timer) clearTimeout(timer);
+  };
   try { gracefulStop?.(); } catch { /* The process may already be closing. */ }
-  await Promise.race([exited, new Promise<void>(resolve => setTimeout(resolve, gracefulTimeoutMs))]);
+  await waitForExitOrTimeout(gracefulTimeoutMs);
   if (child.exitCode === null) {
     try { child.kill(); } catch { /* The process may already be gone. */ }
-    await Promise.race([exited, new Promise<void>(resolve => setTimeout(resolve, forcedTimeoutMs))]);
+    await waitForExitOrTimeout(forcedTimeoutMs);
   }
   child.removeListener('exit', onExit);
 };
