@@ -227,8 +227,9 @@ export class TableColumnReorderDirective implements AfterViewInit, OnChanges, On
         this.offlineFallbackClickTimer = null;
       }
       console.info('[ClickFallbackTrace] ' + JSON.stringify({
-        table: 'offline', stage: 'native-click-capture', clickSequence: this.offlineClickSequence,
-        detail: event.detail, button: event.button, defaultPrevented: event.defaultPrevented,
+        table: 'offline', stage: 'click-capture', clickSequence: this.offlineClickSequence,
+        detail: event.detail, button: event.button, isTrusted: event.isTrusted,
+        defaultPrevented: event.defaultPrevented,
         target: event.target instanceof Element ? event.target.tagName + '.' + String(event.target.className ?? '') : null,
         time: performance.now()
       }));
