@@ -3,6 +3,7 @@ import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process';
 import { existsSync, readdirSync } from 'node:fs';
 import { delimiter, dirname, join, relative, resolve } from 'node:path';
 import { IpcHandler } from '../app/decorators/ipc-handler';
+import { registerAppShutdownTask } from '../app/shutdown-tasks';
 
 interface MapsforgeResponse {
   status: 'ok' | 'error';
@@ -68,7 +69,6 @@ class MapsforgeWorkerClient {
   }
 
   async shutdown(): Promise<void> {
-    await this.queue.catch(() => undefined);
     const child = this.child;
     if (!child) return;
     this.child = null;
@@ -225,7 +225,7 @@ export class MapsforgeManager {
   private readonly worker = new MapsforgeWorkerClient(this.javaPath, this.jarPath, this.environment);
 
   constructor() {
-    app.once('will-quit', () => { void this.worker.shutdown(); });
+    registerAppShutdownTask('Mapsforge worker', () => this.worker.shutdown());
   }
 
   @IpcHandler({ name: 'Mapsforge.getStatus' })
