@@ -374,10 +374,10 @@ app-map-window {
     .map-source-picker-trigger{min-width:220px;text-align:left;position:relative;padding-right:36px;box-shadow:0 2px 5px rgba(0,0,0,.28)}
     .map-source-picker-trigger::after{content:'▾';position:absolute;right:11px;top:50%;transform:translateY(-52%);font-size:18px;font-weight:700;line-height:1;opacity:.95;pointer-events:none}
     .map-source-picker-menu{position:absolute;left:42px;top:calc(100% + 5px);min-width:460px;max-width:min(620px,80vw);padding:4px;border:1px solid var(--color-content-default-low,#555);border-radius:6px;background:var(--color-surface-default-high,#252932);box-shadow:0 8px 24px #0008;z-index:2147483003}
-    .map-source-picker-table{width:100%;border-collapse:collapse;font-size:16px;white-space:nowrap}
-    .map-source-picker-table th,.map-source-picker-table td{padding:7px 10px;border-bottom:1px solid var(--color-content-default-low,#454545)}
-.map-source-picker-table th{text-align:center;vertical-align:middle}
-    .map-source-picker-table th{font-size:var(--lumascope-table-header-font-size,var(--gallery-detail-font-size,12px));font-weight:600;color:var(--color-content-default-medium,#aaa)}
+    .map-source-picker-table{width:auto;border-collapse:collapse;white-space:nowrap}
+    .map-source-picker-table th,.map-source-picker-table td{white-space:nowrap}
+
+
 .map-source-picker-table tr.map-source-mbtiles-row>td{background:color-mix(in srgb,var(--offline-mbtiles-bg) 16%,var(--color-surface-default-high,#252932))}
 .map-source-picker-table tr.map-source-obf-row>td{background:color-mix(in srgb,var(--offline-obf-bg) 16%,var(--color-surface-default-high,#252932))}
 .map-source-picker-table tr.map-source-mapsforge-row>td{background:color-mix(in srgb,var(--offline-mapsforge-bg) 16%,var(--color-surface-default-high,#252932))}
@@ -2042,7 +2042,7 @@ app-map-window .location-reverse-geocoding .fix-location-position-table tr.fix-l
 
 /* One cell-geometry contract for every native data table in the map window.
    Column-specific alignment and content rules remain independent of cell spacing. */
-.map-window :is(.mbtiles-map-table, .download-source-table, .offline-catalogue-table, .offline-files-resizable-table, .routing-points-native-table, .custom-poi-native-table, .offline-address-results-table) :is(th, td) {
+.map-window :is(.mbtiles-map-table, .download-source-table, .offline-catalogue-table, .offline-files-resizable-table, .routing-points-native-table, .custom-poi-native-table, .offline-address-results-table, .map-source-picker-table) :is(th, td) {
   padding: 4px 8px;
   box-sizing: border-box;
   vertical-align: middle;
