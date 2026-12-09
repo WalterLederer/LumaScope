@@ -1155,8 +1155,15 @@ export class MapWindow implements OnInit, OnDestroy {
   protected readonly gpxHeaderActionMenuPosition = signal({ top: 8, left: 8 });
   protected readonly toggleGpxHeaderActionMenu = (event: MouseEvent): void => {
     if (this.gpxHeaderActionMenuOpen()) { this.gpxHeaderActionMenuOpen.set(false); return; }
+    const pointer = { x: event.clientX, y: event.clientY };
     this.gpxHeaderActionMenuPosition.set(this.getRowActionMenuPosition(event, 230, 52, true));
     this.gpxHeaderActionMenuOpen.set(true);
+    this.positionFloatingMenuAtPointer(
+      '.gpx-row-action-menu-floating[aria-label="Track list options"]',
+      pointer,
+      position => this.gpxHeaderActionMenuPosition.set(position),
+      () => this.gpxHeaderActionMenuOpen()
+    );
   };
   protected readonly toggleGpxActionsColumnPosition = (): void => {
     const next = this.gpxActionsColumnPosition() === 'left' ? 'right' : 'left';
@@ -1609,9 +1616,16 @@ export class MapWindow implements OnInit, OnDestroy {
   protected readonly toggleGpxRowActionMenu = (track: GpxTrackFile, event: MouseEvent): void => {
     this.selectedGpxTrackPath.set(track.path);
     if (this.gpxRowActionMenuOpen() === track.path) { this.gpxRowActionMenuOpen.set(null); this.gpxRowActionTrack.set(null); return; }
+    const pointer = { x: event.clientX, y: event.clientY };
     this.gpxRowActionMenuOpen.set(track.path);
     this.gpxRowActionTrack.set(track);
     this.gpxRowActionMenuPosition.set(this.getRowActionMenuPosition(event, 230, this.gpxListMode() === 'recent' ? 395 : 255, true));
+    this.positionFloatingMenuAtPointer(
+      '.gpx-row-action-menu-floating[aria-label^="Actions for "]',
+      pointer,
+      position => this.gpxRowActionMenuPosition.set(position),
+      () => this.gpxRowActionMenuOpen() === track.path
+    );
   };
   protected readonly deleteGpxDatabaseRecordsForFile = async (track: GpxTrackFile): Promise<void> => {
     if (!this.desktop || track.path.startsWith('memory:')) return;
@@ -1665,6 +1679,29 @@ export class MapWindow implements OnInit, OnDestroy {
       if (waypoint) void this.resolveRouteWaypointName(waypoint);
     } else this.moveRouteWaypoint(index, action === 'up' ? -1 : 1);
   };
+  private positionFloatingMenuAtPointer(
+    selector: string,
+    pointer: { x: number; y: number },
+    update: (position: { top: number; left: number }) => void,
+    isOpen: () => boolean
+  ): void {
+    requestAnimationFrame(() => {
+      if (!isOpen()) return;
+      const menu = document.querySelector<HTMLElement>(selector);
+      if (!menu) return;
+      const rect = menu.getBoundingClientRect();
+      const viewportWidth = window.innerWidth;
+      const viewportHeight = window.innerHeight;
+      let left = pointer.x + 4;
+      if (left + rect.width > viewportWidth - 8) left = pointer.x - rect.width - 4;
+      left = Math.max(8, Math.min(left, Math.max(8, viewportWidth - rect.width - 8)));
+      let top = pointer.y + 4;
+      if (top + rect.height > viewportHeight - 8) top = pointer.y - rect.height - 4;
+      top = Math.max(8, Math.min(top, Math.max(8, viewportHeight - rect.height - 8)));
+      update({ top, left });
+    });
+  }
+
   private getRowActionMenuPosition(event: MouseEvent, width: number, estimatedHeight: number, anchorAtPointer = false): { top: number; left: number } {
     const rect = (event.currentTarget as HTMLElement).getBoundingClientRect();
     const viewportHeight = window.innerHeight;
