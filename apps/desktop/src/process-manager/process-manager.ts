@@ -11,6 +11,7 @@ import yargs from 'yargs';
 import { hideBin } from 'yargs/helpers';
 import App from '../app/app';
 import { IpcHandler } from '../app/decorators/ipc-handler';
+import { registerAppShutdownTask } from '../app/shutdown-tasks';
 import { environment } from '../environments/environment';
 import { migrateOfflineFileSettings, readAppSettings, updateAppSettingsSection } from '../settings/app-settings';
 
@@ -38,9 +39,8 @@ export class ProcessManager {
   private windowsShellRequestQueue: Promise<void> = Promise.resolve();
 
   constructor() {
-    app.on('will-quit', () => {
-      void this.stopWindowsPreviewHost();
-      void this.stopWindowsShellHost();
+    registerAppShutdownTask('Windows helper processes', async () => {
+      await Promise.all([this.stopWindowsPreviewHost(), this.stopWindowsShellHost()]);
     });
   }
 
