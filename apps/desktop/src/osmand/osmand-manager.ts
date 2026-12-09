@@ -148,7 +148,7 @@ class OsmAndHelperWorker {
     const child = this.child;
     this.child = null;
     this.reader = null;
-    if (child) await stopChildProcess(child);
+    if (child) await stopChildProcess(child, undefined, 0);
   }
 
   private async renderQueued(z: number, x: number, y: number, generation: number): Promise<Buffer> {
