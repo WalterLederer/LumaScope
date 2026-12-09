@@ -78,6 +78,8 @@ class MapsforgeWorkerClient {
       }
     });
 
+  }
+
   private async ensureStarted(): Promise<void> {
     if (this.child && this.child.exitCode === null && this.child.stdin.writable && !this.child.stdin.destroyed) return;
     if (this.starting) return this.starting;
