@@ -1101,8 +1101,6 @@ app-map-window {
   resize: none;
   position: static;
 }
-.gpx-database-native-table tr.gpx-file-row.gpx-database-file-row { display: table-row; min-width: 0; gap: 0; }
-.gpx-database-native-table tr.gpx-database-file-row > td { display: table-cell; }
 .gpx-database-native-table .gpx-row-actions { display: table-cell; }
 
     /* Keep the View tab's icon-only map action glyphs geometrically centered
