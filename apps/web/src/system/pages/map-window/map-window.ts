@@ -9289,7 +9289,7 @@ export class MapWindow implements OnInit, OnDestroy {
     };
     const effectiveMinimum = table.classList.contains('offline-address-results-table')
       ? (addressColumnMinimums[columnKey] ?? minimumWidth)
-      : table.classList.contains('gpx-database-table') && columnKey === 'active'
+      : table.classList.contains('gpx-database-native-table') && columnKey === 'active'
         ? 76
         : minimumWidth;
     const startWidth = header.getBoundingClientRect().width;
