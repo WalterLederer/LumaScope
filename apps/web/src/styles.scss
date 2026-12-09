@@ -307,19 +307,13 @@ html body table:not([role="presentation"]) > tbody > tr:is(.selected, [aria-sele
 /* Location-window data tables use exactly the same row interaction colors as Browse.
    The app-map-window scope raises specificity above the legacy per-table cell surfaces. */
 html body app-map-window .map-window table:not([role="presentation"]) > tbody > tr:hover:not(.selected):not([aria-selected="true"]) > td {
-  background: color-mix(in srgb, var(--lumascope-table-hover-color) var(--lumascope-table-hover-opacity), var(--detail-odd-row-color, #ffffff)) !important;
-  background-color: color-mix(in srgb, var(--lumascope-table-hover-color) var(--lumascope-table-hover-opacity), var(--detail-odd-row-color, #ffffff)) !important;
-  background-image: none !important;
+  background-color: color-mix(in srgb, var(--lumascope-table-hover-color) var(--lumascope-table-hover-opacity), var(--detail-row-base-color, var(--detail-odd-row-color, #ffffff))) !important;
 }
 html body app-map-window .map-window table:not([role="presentation"]) > tbody > tr:is(.selected, [aria-selected="true"]) > td {
-  background: color-mix(in srgb, var(--detail-selected-row-color, #d18b24) 24%, var(--detail-odd-row-color, #ffffff)) !important;
-  background-color: color-mix(in srgb, var(--detail-selected-row-color, #d18b24) 24%, var(--detail-odd-row-color, #ffffff)) !important;
-  background-image: none !important;
+  background-color: color-mix(in srgb, var(--detail-selected-row-color, #d18b24) 24%, var(--detail-row-base-color, var(--detail-odd-row-color, #ffffff))) !important;
 }
 html body app-map-window .map-window table:not([role="presentation"]) > tbody > tr:is(.selected, [aria-selected="true"]):hover > td {
-  background: color-mix(in srgb, var(--detail-selected-row-color, #d18b24) 24%, var(--detail-odd-row-color, #ffffff)) !important;
-  background-color: color-mix(in srgb, var(--detail-selected-row-color, #d18b24) 24%, var(--detail-odd-row-color, #ffffff)) !important;
-  background-image: none !important;
+  background-color: color-mix(in srgb, var(--detail-selected-row-color, #d18b24) 24%, var(--detail-row-base-color, var(--detail-odd-row-color, #ffffff))) !important;
 }
 
 /* One shared badge for every table row number and table header count. */
