@@ -276,45 +276,33 @@ html body table:not([role="presentation"]):not(.detail-native-table) > tbody > t
 
 /* Shared row interaction treatment for all native data tables. Browse keeps
    its virtual-row selector, but uses the same 8% hover and 24% selection tint. */
-html body table:not([role="presentation"]):not(.mbtiles-map-table) > tbody > tr:hover:not(.selected):not([aria-selected="true"]) > td {
+html body table:not([role="presentation"]) > tbody > tr:hover:not(.selected):not([aria-selected="true"]) > td {
   /* Tint the existing cell surface; do not remove zebra/progress backgrounds. */
   background-color: color-mix(in srgb, var(--lumascope-table-hover-color) var(--lumascope-table-hover-opacity), var(--detail-row-base-color, var(--detail-odd-row-color, #ffffff))) !important;
   filter: none !important;
 }
-html body table:not([role="presentation"]):not(.mbtiles-map-table) > tbody > tr:is(.selected, [aria-selected="true"]) > td {
+html body table:not([role="presentation"]) > tbody > tr:is(.selected, [aria-selected="true"]) > td {
   background-color: color-mix(in srgb, var(--detail-selected-row-color, #d18b24) 24%, var(--detail-odd-row-color, #ffffff)) !important;
   background-image: none !important;
   box-shadow: inset 0 2px 0 color-mix(in srgb, var(--detail-selected-row-color, #d18b24) 88%, #171717),
               inset 0 -2px 0 color-mix(in srgb, var(--detail-selected-row-color, #d18b24) 88%, #171717);
 }
-html body table:not([role="presentation"]):not(.mbtiles-map-table) > tbody > tr:is(.selected, [aria-selected="true"]) > td:first-child {
+html body table:not([role="presentation"]) > tbody > tr:is(.selected, [aria-selected="true"]) > td:first-child {
   box-shadow: inset 2px 0 0 color-mix(in srgb, var(--detail-selected-row-color, #d18b24) 88%, #171717),
               inset 0 2px 0 color-mix(in srgb, var(--detail-selected-row-color, #d18b24) 88%, #171717),
               inset 0 -2px 0 color-mix(in srgb, var(--detail-selected-row-color, #d18b24) 88%, #171717);
 }
-html body table:not([role="presentation"]):not(.mbtiles-map-table) > tbody > tr:is(.selected, [aria-selected="true"]) > td:last-child {
+html body table:not([role="presentation"]) > tbody > tr:is(.selected, [aria-selected="true"]) > td:last-child {
   box-shadow: inset -2px 0 0 color-mix(in srgb, var(--detail-selected-row-color, #d18b24) 88%, #171717),
               inset 0 2px 0 color-mix(in srgb, var(--detail-selected-row-color, #d18b24) 88%, #171717),
               inset 0 -2px 0 color-mix(in srgb, var(--detail-selected-row-color, #d18b24) 88%, #171717);
 }
-html body table:not([role="presentation"]):not(.mbtiles-map-table) > tbody > tr:is(.selected, [aria-selected="true"]):hover > td {
+html body table:not([role="presentation"]) > tbody > tr:is(.selected, [aria-selected="true"]):hover > td {
   /* Keep the configured selection fill and add only a subtle hover tint. */
   background-color: color-mix(in srgb, var(--detail-selected-row-color, #d18b24) 24%, var(--detail-row-base-color, var(--detail-odd-row-color, #ffffff))) !important;
   filter: none !important;
 }
 
-
-/* Location-window data tables use exactly the same row interaction colors as Browse.
-   The app-map-window scope raises specificity above the legacy per-table cell surfaces. */
-html body app-map-window .map-window table:not([role="presentation"]) > tbody > tr:hover:not(.selected):not([aria-selected="true"]) > td {
-  background-color: color-mix(in srgb, var(--lumascope-table-hover-color) var(--lumascope-table-hover-opacity), var(--detail-row-base-color, var(--detail-odd-row-color, #ffffff))) !important;
-}
-html body app-map-window .map-window table:not([role="presentation"]) > tbody > tr:is(.selected, [aria-selected="true"]) > td {
-  background-color: color-mix(in srgb, var(--detail-selected-row-color, #d18b24) 24%, var(--detail-row-base-color, var(--detail-odd-row-color, #ffffff))) !important;
-}
-html body app-map-window .map-window table:not([role="presentation"]) > tbody > tr:is(.selected, [aria-selected="true"]):hover > td {
-  background-color: color-mix(in srgb, var(--detail-selected-row-color, #d18b24) 24%, var(--detail-row-base-color, var(--detail-odd-row-color, #ffffff))) !important;
-}
 
 /* One shared badge for every table row number and table header count. */
 .lumascope-table-row-number,
