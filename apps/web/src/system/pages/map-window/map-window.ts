@@ -131,6 +131,7 @@ interface MapErrorEntry {
 export class MapWindow implements OnInit, OnDestroy {
   private readonly document = inject(DOCUMENT);
   private readonly elementRef = inject(ElementRef);
+  private readonly configuration = inject(Configuration);
   readonly galleryDetailFontSize = signal(this.readGalleryDetailFontSize());
   private readonly appConfig = toSignal(this.configuration.config(), { initialValue: null });
   readonly detailTableColors = computed(() => {
@@ -332,7 +333,6 @@ export class MapWindow implements OnInit, OnDestroy {
   private markerScanGeneration = 0;
   private readonly desktop = (window as unknown as { desktop?: Desktop }).desktop;
   private readonly photoDatabaseManager = this.desktop ? new PhotoDatabaseManager(this.desktop) : null;
-  private readonly configuration = inject(Configuration);
   private unsubscribeLocation: (() => void) | null = null;
   private locationUpdateVersion = 0;
   private mapInitialization: Promise<void> | null = null;
