@@ -968,7 +968,16 @@ export class ImagesComponent {
       const width = this.measureDetailColumnWidth(table, column);
       if (width !== null) measured[column] = width;
     }
-    if (Object.keys(measured).length) this.detailColumnWidths.update(current => ({ ...current, ...measured }));
+    if (Object.keys(measured).length) {
+      this.detailColumnWidths.update(current => {
+        const next = { ...current };
+        for (const [key, width] of Object.entries(measured)) {
+          const index = Number(key);
+          if (next[index] == null) next[index] = width;
+        }
+        return next;
+      });
+    }
   }
 
   protected autofitDetailColumn(event: MouseEvent, columnIndex: number): void {
@@ -1036,17 +1045,24 @@ export class ImagesComponent {
       1: 210, 2: 150, 3: 150, 4: 130, 5: 100, 6: 75,
       7: 65, 8: 65, 9: 150, 10: 150, 11: 240, 12: 220
     };
-    const configuredWidth = this.detailColumnWidths()[columnIndex];
+    // Resolve the logical column from the keyed header cell. Header cells are
+    // physically reordered with their <col> elements, so their DOM position is
+    // not a reliable identity after a user changes the column order.
+    const columnKey = cell.dataset['tableColumnKey'];
+    const keyedIndex = columnKey ? this.detailColumnKeys.indexOf(columnKey) - 2 : columnIndex;
+    if (keyedIndex < -2 || keyedIndex > 12) return;
+    const targetIndex = keyedIndex;
+    const configuredWidth = this.detailColumnWidths()[targetIndex];
     const initialThumbWidth = this.detailThumbnailWidth();
-    const startWidth = columnIndex === 0
+    const startWidth = targetIndex === 0
       ? Math.max(28, initialThumbWidth + 4 + (configuredWidth ?? 0))
-      : configuredWidth ?? defaultWidths[columnIndex] ?? cell.getBoundingClientRect().width;
-    const minimumWidth = columnIndex === -2 ? 32 : columnIndex === -1 ? 44 : columnIndex === 0 ? 28 : columnIndex === 8 ? 0 : columnIndex >= 10 ? 80 : 40;
+      : configuredWidth ?? defaultWidths[targetIndex] ?? cell.getBoundingClientRect().width;
+    const minimumWidth = targetIndex === -2 ? 32 : targetIndex === -1 ? 44 : targetIndex === 0 ? 28 : targetIndex === 8 ? 0 : targetIndex >= 10 ? 80 : 40;
 
     startTableColumnResize(event, startWidth, minimumWidth, Number.POSITIVE_INFINITY,
       width => {
-        const storedWidth = columnIndex === 0 ? width - initialThumbWidth : width;
-        this.detailColumnWidths.update(current => ({ ...current, [columnIndex]: storedWidth }));
+        const storedWidth = targetIndex === 0 ? width - initialThumbWidth : width;
+        this.detailColumnWidths.update(current => ({ ...current, [targetIndex]: storedWidth }));
       },
       () => {},
     );
