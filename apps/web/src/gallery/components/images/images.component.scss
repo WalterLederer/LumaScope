@@ -352,7 +352,7 @@
   --table-column-width-dynamicRange: var(--detail-col-10-width, 65px);
   --table-column-width-thumbnailStatus: var(--detail-col-11-width, 65px);
   --table-column-width-fullSize: var(--detail-col-12-width, 150px);
-  display: block;
+  display: table;
   width: max-content;
   min-width: 0;
   table-layout: auto;
@@ -361,31 +361,28 @@
   font-size: 12px;
   color: var(--color-content-default-medium);
 }
-.detail-native-table > colgroup { display: none; }
-.detail-native-table > thead,
+.detail-native-table > colgroup {
+  display: table-column-group;
+}
+.detail-native-table > colgroup > col {
+  width: auto;
+}
+.detail-native-table > thead {
+  display: table-header-group;
+}
 .detail-native-table > tbody.images.details-list {
-  display: block;
+  display: table-row-group;
 }
 .detail-native-table > thead > tr,
 .detail-native-table > tbody.images.details-list > tr {
-  display: grid;
-  box-sizing: border-box;
-  grid-template-columns: var(--detail-grid-columns);
-  width: max-content;
-  min-width: 100%;
+  display: table-row;
+  width: auto;
+  min-width: 0;
 }
 
-/* Empty-state rows span the complete virtualized grid instead of behaving
-   like the first (Name) column and clipping their message. */
-.detail-native-table > tbody.images.details-list > tr.detail-empty-state {
-  display: grid;
-  grid-template-columns: var(--detail-grid-columns);
-  width: max-content;
-  min-width: 100%;
-}
+/* Native table layout makes every cell in a column share one browser-computed
+   width. Empty and virtual spacer rows remain ordinary spanning table rows. */
 .detail-native-table > tbody.images.details-list > tr.detail-empty-state > td {
-  grid-column: 1 / -1;
-  width: 100%;
   min-width: 0;
   box-sizing: border-box;
   overflow: visible;
