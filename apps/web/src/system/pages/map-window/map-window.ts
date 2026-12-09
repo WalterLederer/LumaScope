@@ -209,7 +209,32 @@ export class MapWindow implements OnInit, OnDestroy {
             offsetWidth: table.offsetWidth,
             rectLeft: Math.round(tableRect!.left * 100) / 100,
             rectRight: Math.round(tableRect!.right * 100) / 100,
-            rectWidth: Math.round(tableRect!.width * 100) / 100
+            rectWidth: Math.round(tableRect!.width * 100) / 100,
+            parentChain: (() => {
+              const chain: Array<Record<string, unknown>> = [];
+              let parent = table.parentElement;
+              while (parent && chain.length < 6) {
+                const parentStyle = win.getComputedStyle(parent);
+                const parentRect = parent.getBoundingClientRect();
+                chain.push({
+                  element: parent.className || parent.tagName.toLowerCase(),
+                  clientWidth: parent.clientWidth,
+                  scrollWidth: parent.scrollWidth,
+                  offsetWidth: parent.offsetWidth,
+                  horizontalOverflow: parent.scrollWidth - parent.clientWidth,
+                  rectLeft: Math.round(parentRect.left * 100) / 100,
+                  rectRight: Math.round(parentRect.right * 100) / 100,
+                  overflowX: parentStyle.overflowX,
+                  overflowY: parentStyle.overflowY,
+                  width: parentStyle.width,
+                  minWidth: parentStyle.minWidth,
+                  maxWidth: parentStyle.maxWidth,
+                  flex: parentStyle.flex
+                });
+                parent = parent.parentElement;
+              }
+              return chain;
+            })()
           } : null
         };
         const signature = JSON.stringify(payload);
