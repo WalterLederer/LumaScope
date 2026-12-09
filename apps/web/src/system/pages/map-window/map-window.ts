@@ -158,7 +158,6 @@ export class MapWindow implements OnInit, OnDestroy {
     };
   });
   private tableAutofitFrame: number | null = null;
-  private readonly manuallyResizedTables = new WeakSet<HTMLTableElement>();
   private readonly onGalleryDetailFontSizeStorage = (event: StorageEvent): void => {
     if (event.key !== 'galleryDetailFontSize' && event.key !== null) return;
     this.galleryDetailFontSize.set(this.readGalleryDetailFontSize());
@@ -9334,7 +9333,6 @@ export class MapWindow implements OnInit, OnDestroy {
       totalWidth += renderedWidth;
     }
     if (totalWidth > 0) {
-      this.manuallyResizedTables.add(table);
       table.classList.add('table-column-resize-active');
       table.style.setProperty('--table-resize-total-width', `${totalWidth}px`);
     }
