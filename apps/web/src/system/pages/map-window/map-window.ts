@@ -9292,8 +9292,19 @@ export class MapWindow implements OnInit, OnDestroy {
     if (!columnKey) return;
     const startWidth = cell.getBoundingClientRect().width;
     if (!Number.isFinite(startWidth) || startWidth <= 0) return;
+    const addressColumnMinimums: Record<string, number> = {
+      address: 200,
+      type: 64,
+      category: 72,
+      subcategory: 72,
+      match: 60,
+      distance: 70,
+      direction: 64,
+      arrow: 32,
+      coordinates: 120,
+    };
     const minimum = table.classList.contains('offline-address-results-table')
-      ? ([200, 64, 72, 72, 60, 70, 64, 32, 120][cell.cellIndex] ?? 42)
+      ? (addressColumnMinimums[columnKey] ?? 42)
       : 42;
     startTableColumnResize(event, startWidth, minimum, 1200,
       width => table.style.setProperty(`--table-column-width-${columnKey}`, `${width}px`),
