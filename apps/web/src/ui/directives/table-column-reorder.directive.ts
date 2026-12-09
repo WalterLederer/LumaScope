@@ -348,8 +348,10 @@ export class TableColumnReorderDirective implements AfterViewInit, OnChanges, On
       const cells = Array.from(row.children).filter((child): child is HTMLTableCellElement =>
         child instanceof HTMLTableCellElement);
       if (row.classList.contains('detail-empty-state') && cells.length === 1 && cells[0].colSpan > 1) {
-        row.style.gridTemplateColumns = orderedTracks;
-        cells[0].style.gridColumn = '1 / -1';
+        if (!usesNativeTableLayout) {
+          if (!usesNativeTableLayout) row.style.gridTemplateColumns = orderedTracks;
+          cells[0].style.gridColumn = '1 / -1';
+        }
         continue;
       }
       if (cells.length !== keys.length || cells.some(cell => cell.colSpan !== 1)) continue;
