@@ -1278,13 +1278,13 @@ export class MapWindow implements OnInit, OnDestroy {
     'resource:' + entry.type + '|' + entry.path + '|' + entry.fileName;
   protected readonly selectOfflineRow = (key: string): void => {
     const startedAt = performance.now();
-    console.info('[OfflineSelectionTrace] handler-start', { key, time: startedAt });
+    console.info('[OfflineSelectionTrace] ' + JSON.stringify({ event: 'handler-start', key, time: startedAt }));
     this.selectedOfflineRowKey.set(key);
     if (this.offlineRowActionMenuOpen() !== key) this.offlineRowActionMenuOpen.set(null);
-    console.info('[OfflineSelectionTrace] handler-end', { key, durationMs: performance.now() - startedAt });
+    console.info('[OfflineSelectionTrace] ' + JSON.stringify({ event: 'handler-end', key, durationMs: performance.now() - startedAt }));
     requestAnimationFrame(() => {
-      console.info('[OfflineSelectionTrace] next-frame', { key, time: performance.now() });
-      requestAnimationFrame(() => console.info('[OfflineSelectionTrace] second-frame', { key, time: performance.now() }));
+      console.info('[OfflineSelectionTrace] ' + JSON.stringify({ event: 'next-frame', key, time: performance.now() }));
+      requestAnimationFrame(() => console.info('[OfflineSelectionTrace] ' + JSON.stringify({ event: 'second-frame', key, time: performance.now() })));
     });
   };
   protected readonly offlineRowActionMenuPosition = signal({ top: 8, left: 8 });
