@@ -408,7 +408,7 @@ class OsmAndAtlasWorker {
       if (child.stdin.writable && !child.stdin.destroyed && !child.stdin.writableEnded) {
         child.stdin.write(JSON.stringify({ type: 'quit' }) + '\n');
       }
-    });
+    }, 0);
   }
 
   private cleanupConfigurationDirectory(directory: string): void {
@@ -719,7 +719,7 @@ export class OsmAndAtlasManager {
       ]);
       const searchWorker = this.searchWorker;
       this.stopSearchWorker();
-      if (searchWorker) await stopChildProcess(searchWorker);
+      if (searchWorker) await stopChildProcess(searchWorker, undefined, 0);
     });
   }
 
