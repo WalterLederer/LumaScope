@@ -132,6 +132,7 @@ export class TableColumnReorderDirective implements AfterViewInit, OnChanges, On
     if (!key || !this.appTableColumnReorder.includes(key)) return;
 
     this.pointerId = event.pointerId;
+    this.logColumnReorderEvent('drag-candidate', event, { sourceKey: key, action: 'tracking-header-pointer' });
     this.pointerStartX = event.clientX;
     this.dragSourceKey = key;
     this.dragTargetKey = key;
@@ -146,9 +147,11 @@ export class TableColumnReorderDirective implements AfterViewInit, OnChanges, On
   private readonly onPointerMove = (event: PointerEvent): void => {
     if (this.pointerId !== event.pointerId || !this.dragSourceKey) return;
     if (!this.dragStarted && Math.abs(event.clientX - this.pointerStartX) < 6) return;
+    const dragJustStarted = !this.dragStarted;
     this.dragStarted = true;
     this.table.classList.add('column-reorder-dragging');
     event.preventDefault();
+    if (dragJustStarted) this.logColumnReorderEvent('drag-start', event, { sourceKey: this.dragSourceKey, action: 'preventDefault', defaultPrevented: event.defaultPrevented });
 
     const headers = Array.from(this.table.tHead?.rows[0]?.cells ?? []);
     const target = headers.find(cell => {
@@ -185,6 +188,7 @@ export class TableColumnReorderDirective implements AfterViewInit, OnChanges, On
           // timer: a busy renderer can delay timers and leave a boolean guard
           // active long enough to swallow unrelated row selections.
           this.suppressClickUntil = (this.table.ownerDocument.defaultView?.performance.now() ?? 0) + 250;
+          this.logColumnReorderEvent('drag-complete', event, { sourceKey: this.dragSourceKey, targetKey: this.dragTargetKey, action: 'arm-header-click-suppression', suppressForMs: 250 });
         }
       }
     }
@@ -208,6 +212,7 @@ export class TableColumnReorderDirective implements AfterViewInit, OnChanges, On
     const view = this.table.ownerDocument.defaultView;
     const now = view?.performance.now() ?? Number.POSITIVE_INFINITY;
     if (now > this.suppressClickUntil) {
+      this.logColumnReorderEvent('click-guard-expired', event, { action: 'allow-click', now, deadline: this.suppressClickUntil });
       this.suppressClickUntil = 0;
       return;
     }
@@ -216,12 +221,35 @@ export class TableColumnReorderDirective implements AfterViewInit, OnChanges, On
     // Never let a stale drag guard intercept a data-row selection.
     const target = event.target;
     if (!(target instanceof Element)
-      || !target.closest('thead > tr:first-child > th, thead > tr:first-child > td')) return;
+      || !target.closest('thead > tr:first-child > th, thead > tr:first-child > td')) {
+      this.logColumnReorderEvent('click-guard-bypass', event, { action: 'allow-click', reason: 'not-header' });
+      return;
+    }
 
     event.preventDefault();
     event.stopImmediatePropagation();
+    this.logColumnReorderEvent('click-suppressed', event, {
+      action: 'preventDefault+stopImmediatePropagation',
+      defaultPrevented: event.defaultPrevented,
+      suppressDeadline: this.suppressClickUntil
+    });
     this.suppressClickUntil = 0;
   };
+
+  private logColumnReorderEvent(type: string, event: Event, details: Record<string, unknown> = {}): void {
+    const target = event.target instanceof Element ? event.target : null;
+    const cell = target?.closest('th, td') as HTMLTableCellElement | null;
+    console.info('[ColumnReorderTrace] ' + JSON.stringify({
+      type,
+      table: this.table.className,
+      target: target?.tagName.toLowerCase() + (target?.className ? '.' + String(target.className).trim().replace(/\\s+/g, '.') : ''),
+      columnKey: cell?.dataset['tableColumnKey'] ?? null,
+      pointerId: 'pointerId' in event ? (event as PointerEvent).pointerId : null,
+      defaultPrevented: event.defaultPrevented,
+      time: Math.round(this.table.ownerDocument.defaultView?.performance.now() ?? 0),
+      ...details
+    }));
+  }
 
   private isSelectionDiagnosticTable(): boolean {
     return this.table.matches('.detail-native-table, .mbtiles-map-table');
