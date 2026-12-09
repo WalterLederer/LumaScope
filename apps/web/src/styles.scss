@@ -478,15 +478,16 @@ html body :is(
   border: 0 !important;
   box-shadow: none !important;
 }
-/* Draw the header frame inside each cell. Unlike collapsed table borders,
-   inset edges stay attached to sticky header cells while the body scrolls. */
+/* One header-frame mechanism for every native table, including Browse.
+   Borders are fully cleared before drawing one-pixel inset edges, so separate
+   table borders, sticky painting and adjacent cells cannot stack line widths. */
 html body table:not([role="presentation"]) > thead > tr > th {
+  border: 0 !important;
   box-shadow:
     inset -1px 0 0 var(--lumascope-table-line-color, var(--color-content-default-low, #454545)),
     inset 0 -1px 0 var(--lumascope-table-line-color, var(--color-content-default-low, #454545)) !important;
 }
 html body table:not([role="presentation"]) > thead > tr:first-child > th {
-  border-top: 0 !important;
   box-shadow:
     inset 0 1px 0 var(--lumascope-table-line-color, var(--color-content-default-low, #454545)),
     inset -1px 0 0 var(--lumascope-table-line-color, var(--color-content-default-low, #454545)),
@@ -506,29 +507,12 @@ html body table:not([role="presentation"]) > thead > tr:first-child > th:first-c
     inset 0 -1px 0 var(--lumascope-table-line-color, var(--color-content-default-low, #454545)) !important;
 }
 
-/* Browse uses separate native-table borders. Do not combine inset header
-   shadows with real borders: that doubled some edges to 2px. Keep every
-   header separator on the same one-pixel border contract as the body. */
-html body app-images table.detail-native-table > thead > tr > th {
-  box-shadow: none !important;
-  border-top: 0 !important;
-  border-right: var(--lumascope-table-line-width, 1px) solid var(--lumascope-table-line-color, var(--color-content-default-low, #454545)) !important;
-  border-bottom: var(--lumascope-table-line-width, 1px) solid var(--lumascope-table-line-color, var(--color-content-default-low, #454545)) !important;
-}
-html body app-images table.detail-native-table > thead > tr:first-child > th {
-  border-top: var(--lumascope-table-line-width, 1px) solid var(--lumascope-table-line-color, var(--color-content-default-low, #454545)) !important;
-}
-html body app-images table.detail-native-table > thead > tr > th:first-child {
-  border-left: var(--lumascope-table-line-width, 1px) solid var(--lumascope-table-line-color, var(--color-content-default-low, #454545)) !important;
-}
-
 
 html body :is(
   table:not([role="presentation"]) > thead > tr > th,
   .detail-native-table > thead > tr > th
 ) {
   box-sizing: border-box !important;
-  border-bottom: var(--lumascope-table-line-width, 1px) solid var(--lumascope-table-line-color, var(--color-content-default-low, #454545)) !important;
   background: var(--color-surface-default-low, #fff) !important;
   background-color: var(--color-surface-default-low, #fff) !important;
   color: var(--color-content-default-medium, #aaa) !important;
