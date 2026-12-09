@@ -897,6 +897,12 @@ export class MapWindow implements OnInit, OnDestroy {
       ? String(this.offlineMapSortValue(map, 'type')) + '|' + map.name
       : this.offlineMapSortValue(map, sort.column));
   });
+  protected readonly offlineObfAndGarminRows = computed(() => this.sortedOffline().filter(map => map.type === 'obf' || map.type === 'garmin-img'));
+  protected readonly offlineMapsforgeRows = computed(() => this.sortedOffline().filter(map => map.type === 'mapsforge'));
+  protected readonly offlineStandardMapRows = computed(() => this.sortedOffline().filter(map => map.type !== 'obf' && map.type !== 'mapsforge' && map.type !== 'garmin-img'));
+  protected readonly offlineOsmandResourceRows = computed(() => this.filteredResourcePackageEntries().filter(entry => entry.type === 'osmand-resources'));
+  protected readonly offlinePoiSourceRows = computed(() => this.filteredResourcePackageEntries().filter(entry => entry.type === 'poi-source'));
+  protected readonly offlineValhallaRows = computed(() => this.filteredResourcePackageEntries().filter(entry => entry.type === 'valhalla'));
   protected readonly offlineMapDuplicateIds = signal<ReadonlySet<string>>(new Set());
   protected readonly offlineMapMissingCount = computed(() => this.offlineFilesChecked() ? this.offlineMapStats().missingCount : 0);
   protected readonly offlineMapDuplicateCount = computed(() => this.offlineFilesChecked() ? this.offlineMapDuplicateIds().size : 0);
