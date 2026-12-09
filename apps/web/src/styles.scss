@@ -483,15 +483,10 @@ html body :is(
 html body table:not([role="presentation"]) > thead > tr > th {
   background: var(--color-surface-default-low, #fff) !important;
   background-image: none !important;
-  /* Header dividers use a true hairline; body grid lines remain 1 CSS pixel. */
-  border-right: 0.5px solid var(--lumascope-table-line-color) !important;
-  border-bottom: 0.5px solid var(--lumascope-table-line-color) !important;
+  /* Header cells use the same one-pixel cell-border contract as body rows. */
 }
 html body table:not([role="presentation"]) > thead > tr:first-child > th {
-  border-top: 0.5px solid var(--lumascope-table-line-color) !important;
-}
-html body table:not([role="presentation"]) > thead > tr > th:first-child {
-  border-left: 0.5px solid var(--lumascope-table-line-color) !important;
+  border-top: var(--lumascope-table-line-width) solid var(--lumascope-table-line-color) !important;
 }
 
 
