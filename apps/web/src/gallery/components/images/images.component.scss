@@ -567,43 +567,6 @@
 .detail-native-table > tbody.images.details-list > tr > td.detail-size {
   --detail-progress-color: var(--detail-size-progress-color, #8e63ce);
 }
-/* Folder and file rows share the same clearly visible light-orange hover tint.
-   File rows are component hosts, so their cell backgrounds are handled in the
-   thumbnail component stylesheet as well. */
-.detail-native-table > tbody.images.details-list > tr:not(.detail-virtual-spacer):hover > td {
-  background-color: color-mix(in srgb, var(--lumascope-table-hover-color) var(--lumascope-table-hover-opacity), var(--detail-odd-row-color, #ffffff)) !important;
-  filter: none !important;
-}
-.detail-native-table > tbody.images.details-list > tr:is(.selected-image, .selected-folder-row) {
-  outline: 2px solid color-mix(in srgb, var(--detail-selected-row-color, #d18b24) 88%, #171717);
-  outline-offset: -2px;
-}
-.detail-native-table > tbody.images.details-list > tr:is(.selected-image, .selected-folder-row) > td {
-  background-color: color-mix(in srgb, var(--detail-selected-row-color, #d18b24) 24%, var(--detail-odd-row-color, #ffffff)) !important;
-  box-shadow: inset 0 2px 0 color-mix(in srgb, var(--detail-selected-row-color, #d18b24) 88%, #171717),
-              inset 0 -2px 0 color-mix(in srgb, var(--detail-selected-row-color, #d18b24) 88%, #171717);
-}
-.detail-native-table > tbody.images.details-list > tr:is(.selected-image, .selected-folder-row) > td:first-child {
-  box-shadow: inset 2px 0 0 color-mix(in srgb, var(--detail-selected-row-color, #d18b24) 88%, #171717),
-              inset 0 2px 0 color-mix(in srgb, var(--detail-selected-row-color, #d18b24) 88%, #171717),
-              inset 0 -2px 0 color-mix(in srgb, var(--detail-selected-row-color, #d18b24) 88%, #171717);
-}
-.detail-native-table > tbody.images.details-list > tr:is(.selected-image, .selected-folder-row) > td:last-child {
-  box-shadow: inset -2px 0 0 color-mix(in srgb, var(--detail-selected-row-color, #d18b24) 88%, #171717),
-              inset 0 2px 0 color-mix(in srgb, var(--detail-selected-row-color, #d18b24) 88%, #171717),
-              inset 0 -2px 0 color-mix(in srgb, var(--detail-selected-row-color, #d18b24) 88%, #171717);
-}
-
-/* Keep the selection frame visible across the dedicated Actions cell as well.
-   The row is a grid-backed thumbnail host, so give this cell its own inset frame. */
-.detail-native-table > tbody.images.details-list > tr:is(.selected-image, .selected-folder-row) > td:is(.detail-actions, .detail-thumb) {
-  box-shadow: inset 0 2px 0 color-mix(in srgb, var(--detail-selected-row-color, #d18b24) 88%, #171717),
-              inset 0 -2px 0 color-mix(in srgb, var(--detail-selected-row-color, #d18b24) 88%, #171717) !important;
-}
-.detail-native-table > tbody.images.details-list > tr:is(.selected-image, .selected-folder-row):hover > td {
-  background-color: color-mix(in srgb, var(--lumascope-table-hover-color) var(--lumascope-table-hover-opacity), var(--detail-odd-row-color, #ffffff)) !important;
-}
-
 /* Browse folder rows use the same date alignment and folder glyph size as
    the Favorites folder list. */
 .detail-native-table > tbody.images.details-list > tr.detail-folder-row > td.detail-date {
