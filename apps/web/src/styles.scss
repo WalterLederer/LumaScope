@@ -381,6 +381,13 @@ html body app-map-window .map-window .lumascope-table-column-header {
 }
 
 
+/* Shared defaults for the semantic number and actions columns. Resizers override
+   these variables on the table, so every native table starts from the same widths. */
+html body table {
+  --table-column-width-number: 34px;
+  --table-column-width-actions: 42px;
+}
+
 /* Let AutoFit determine the table's natural width from its columns.
    Do not stretch tables to the containing window or clamp their width. */
 html body table {
