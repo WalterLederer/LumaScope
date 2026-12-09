@@ -115,25 +115,12 @@ export class App {
     this.setAppTitle();
     this.keyboard.keydown().pipe(takeUntilDestroyed()).subscribe(event => {
       if (event.repeat || event.shiftKey || event.ctrlKey || event.altKey || event.metaKey) return;
-      if (event.code !== 'KeyL' && event.code !== 'KeyS') return;
+      // The GalleryPage owns the L shortcut because it supplies the
+      // currently selected folder. Keep the app-level listener only for S;
+      // handling L here as well opened the Location window twice per keypress.
+      if (event.code !== 'KeyS') return;
       event.preventDefault();
-      if (event.code === 'KeyL') {
-        // The map window may never have been opened before, so no previous
-        // location is guaranteed to exist. Still open the window without a
-        // starting position in that case.
-        void window.desktop.MapWindow.getLocation().then(location =>
-          window.desktop.MapWindow.open(
-            location?.latitude ?? null,
-            location?.longitude ?? null,
-            location?.bearing ?? undefined,
-            location?.imagePath ?? null,
-            location?.folderPath ?? null,
-            location?.recursive ?? false
-          )
-        ).catch(() => window.desktop.MapWindow.open(null, null));
-      } else {
-        void window.desktop.CapturePreviewWindow.open();
-      }
+      void window.desktop.CapturePreviewWindow.open();
     });
   }
 
