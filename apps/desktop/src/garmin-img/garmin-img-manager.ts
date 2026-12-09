@@ -3,6 +3,7 @@ import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { delimiter, dirname, join } from 'node:path';
 import { IpcHandler } from '../app/decorators/ipc-handler';
+import { registerAppShutdownTask } from '../app/shutdown-tasks';
 
 interface GarminImgResponse {
   status: 'ok' | 'error';
@@ -142,7 +143,6 @@ class GarminImgWorkerClient {
   }
 
   async shutdown(): Promise<void> {
-    await this.queue.catch(() => undefined);
     const child = this.child;
     if (!child) return;
     this.child = null;
@@ -277,7 +277,7 @@ export class GarminImgManager {
   };
   private readonly worker = new GarminImgWorkerClient(this.helperPath, this.environment);
 
-  constructor() { app.once('will-quit', () => { void this.worker.shutdown(); }); }
+  constructor() { registerAppShutdownTask('Garmin IMG worker', () => this.worker.shutdown()); }
 
   @IpcHandler({ name: 'GarminImg.getStatus' })
   readonly getStatus = async (): Promise<GarminImgResponse> => this.worker.request('status');
