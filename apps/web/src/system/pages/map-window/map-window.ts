@@ -954,6 +954,11 @@ export class MapWindow implements OnInit, OnDestroy {
   protected readonly hillshadeUnselectedCount = computed(() => this.hillshadeStats().unselectedCount);
 
   protected readonly fileNameFromPath = (path: string): string => path.replace(/\\/g, '/').split('/').pop()?.toLocaleLowerCase() ?? '';
+  protected readonly offlineFolderFromPath = (path: string | null | undefined): string => {
+    const normalized = (path ?? '').replace(/[\\/]+$/, '');
+    const separator = Math.max(normalized.lastIndexOf('/'), normalized.lastIndexOf('\\\\'));
+    return separator >= 0 ? normalized.slice(0, separator + 1) : normalized;
+  };
   protected readonly hasDuplicatePathName = (path: string, paths: string[]): boolean => {
     const name = this.fileNameFromPath(path);
     return !!name && paths.some(other => other.toLocaleLowerCase() !== path.toLocaleLowerCase() && this.fileNameFromPath(other) === name);
