@@ -71,6 +71,16 @@ const OFFLINE_ADDRESS_COLUMN_MINIMUMS: Readonly<Record<string, number>> = {
   match: 60, distance: 70, direction: 64, arrow: 32, coordinates: 120,
 };
 
+function tableColumnMinimumWidth(table: HTMLTableElement, columnKey: string, fallback: number): number {
+  if (table.classList.contains('offline-address-results-table')) {
+    return OFFLINE_ADDRESS_COLUMN_MINIMUMS[columnKey] ?? fallback;
+  }
+  if (table.classList.contains('gpx-database-native-table') && columnKey === 'active') return 76;
+  if (columnKey === 'number') return 34;
+  if (columnKey === 'actions') return 42;
+  return fallback;
+}
+
 interface TimeSliderSymbolSettings { rotation: number; flipHorizontal: boolean; }
 
 
@@ -173,7 +183,7 @@ export class MapWindow implements OnInit, OnDestroy {
           if (width === null) continue;
           const columnKey = header.dataset['tableColumnKey'];
           if (!columnKey) continue;
-          const minimumWidth = columnKey === 'number' ? 34 : 42;
+          const minimumWidth = tableColumnMinimumWidth(table, columnKey, 42);
           table.style.setProperty(`--table-column-width-${columnKey}`, `${Math.max(minimumWidth, width)}px`);
         }
       }
@@ -9288,11 +9298,7 @@ export class MapWindow implements OnInit, OnDestroy {
     const columnKey = header.dataset['tableColumnKey'];
     if (!columnKey) return;
 
-    const effectiveMinimum = table.classList.contains('offline-address-results-table')
-      ? (OFFLINE_ADDRESS_COLUMN_MINIMUMS[columnKey] ?? minimumWidth)
-      : table.classList.contains('gpx-database-native-table') && columnKey === 'active'
-        ? 76
-        : minimumWidth;
+    const effectiveMinimum = tableColumnMinimumWidth(table, columnKey, minimumWidth);
     const startWidth = header.getBoundingClientRect().width;
     if (!Number.isFinite(startWidth) || startWidth <= 0) return;
 
