@@ -334,7 +334,9 @@
   display: table;
   width: max-content;
   min-width: 0;
-  table-layout: auto;
+  /* Virtualized rows are replaced while scrolling. Fixed layout keeps the
+     browser from recalculating column widths from whichever rows are mounted. */
+  table-layout: fixed;
   border-collapse: separate;
   border-spacing: 0;
   font-size: 12px;
