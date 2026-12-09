@@ -2247,11 +2247,6 @@ html body app-map-window .map-window .mbtiles-map-table > thead > tr > th:not(.o
 .map-window .offline-address-results-table th { position: relative; overflow: visible; }
 
 
-/* Match the Browse selected-row tint exactly, including selected rows under the pointer. */
-.map-window table:not(.detail-native-table) > tbody > tr:is(.selected, [aria-selected="true"]):hover > td {
-  background-color: color-mix(in srgb, var(--detail-selected-row-color, #d18b24) 24%, var(--detail-odd-row-color, #ffffff)) !important;
-}
-
 /* Sort direction stays on the same line as its title in every map-window table,
    matching the Browse header rather than creating a second header tier. */
 .map-window .table-sort-button,
