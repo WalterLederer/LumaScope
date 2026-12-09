@@ -33,6 +33,7 @@ export default class App {
   private static mapBoundsTimer: ReturnType<typeof setTimeout> | null = null;
   private static capturePreviewBoundsTimer: ReturnType<typeof setTimeout> | null = null;
   private static pendingCaptureHotkey: string | null = null;
+  private static capturePreviewRendererReady = false;
   private static shutdownStartedAt: number | null = null;
   private static startupStartedAt: number | null = null;
   private static systemNumberLocaleLogged = false;
@@ -78,20 +79,34 @@ export default class App {
   }
 
   private static triggerCaptureHotkey(channel: string): void {
-    if (App.isCapturePreviewWindowOpen()) {
-      // A global shortcut must not restore, show, activate, or raise the
-      // capture preview. It only forwards the action to its renderer.
-      if (App.capturePreviewWindow.webContents.isLoading()) {
+    const previewOpen = App.isCapturePreviewWindowOpen();
+    const rendererReady = previewOpen && App.capturePreviewRendererReady;
+    App.logStartup('Global capture shortcut received', {
+      channel,
+      previewOpen,
+      rendererReady,
+      rendererLoading: previewOpen ? App.capturePreviewWindow.webContents.isLoading() : null
+    });
+
+    if (previewOpen) {
+      // webContents.isLoading() is not a renderer-readiness signal: Angular may
+      // still be bootstrapping or CapturePanel may not have installed its
+      // hotkey listener. Queue until the explicit rendererReady handshake.
+      if (!rendererReady) {
         App.pendingCaptureHotkey = channel;
+        App.logStartup('Capture hotkey queued until renderer ready', { channel });
       } else {
         App.capturePreviewWindow.webContents.send(channel);
+        App.logStartup('Capture hotkey dispatched to ready renderer', { channel });
       }
       return;
     }
 
-    // Create the renderer in the background and preserve the action until it
-    // has loaded. The hotkey must not show or raise the capture preview.
+    // Create the renderer in the background and preserve the action until its
+    // CapturePanel has installed the hotkey effect. Never show or raise it.
     App.pendingCaptureHotkey = channel;
+    App.capturePreviewRendererReady = false;
+    App.logStartup('Opening hidden capture preview for hotkey', { channel });
     App.openCapturePreviewWindow();
   }
 
@@ -188,6 +203,7 @@ export default class App {
         try {
           if (globalShortcut.isRegistered(accelerator)) globalShortcut.unregister(accelerator);
           const registered = globalShortcut.register(accelerator, () => {
+            console.info('[Capture] Registered global shortcut triggered', { label, channel, time: new Date().toISOString() });
             App.triggerCaptureHotkey(channel);
           });
           active = registered && globalShortcut.isRegistered(accelerator);
@@ -484,14 +500,29 @@ export default class App {
       App.capturePreviewWindow?.setTitle(capturePreviewWindowTitle);
     });
     App.capturePreviewWindow.setTitle(capturePreviewWindowTitle);
+    App.capturePreviewRendererReady = false;
     const onPreviewRendererReady = (event: Electron.IpcMainEvent): void => {
       if (event.sender !== App.capturePreviewWindow?.webContents) return;
+      App.capturePreviewRendererReady = true;
       const pendingHotkey = App.pendingCaptureHotkey;
+      App.logStartup('Capture preview renderer ready', {
+        pendingHotkey,
+        rendererLoading: App.capturePreviewWindow.webContents.isLoading()
+      });
       if (!pendingHotkey || !App.isCapturePreviewWindowOpen()) return;
       App.pendingCaptureHotkey = null;
       App.capturePreviewWindow.webContents.send(pendingHotkey);
+      App.logStartup('Queued capture hotkey dispatched', { channel: pendingHotkey });
     };
     ipcMain.on('CapturePreviewWindow.rendererReady', onPreviewRendererReady);
+    App.capturePreviewWindow.webContents.on('did-start-loading', () => {
+      App.capturePreviewRendererReady = false;
+      App.logStartup('Capture preview renderer navigation started');
+    });
+    App.capturePreviewWindow.webContents.on('render-process-gone', (_event, details) => {
+      App.capturePreviewRendererReady = false;
+      App.logStartup('Capture preview renderer process gone', { details });
+    });
     App.capturePreviewWindow.on('move', () => App.scheduleAuxiliaryBoundsSave('capture'));
     App.capturePreviewWindow.on('resize', () => App.scheduleAuxiliaryBoundsSave('capture'));
     App.capturePreviewWindow.on('close', () => {
@@ -519,6 +550,7 @@ export default class App {
     });
     App.capturePreviewWindow.on('closed', () => {
       App.pendingCaptureHotkey = null;
+      App.capturePreviewRendererReady = false;
       App.logShutdown('window-closed', { window: 'capture-preview' });
       App.capturePreviewWindow = null;
       if (App.mainWindow && !App.mainWindow.isDestroyed()) {
