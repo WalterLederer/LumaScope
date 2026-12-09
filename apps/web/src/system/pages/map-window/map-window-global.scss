@@ -758,7 +758,7 @@ app-map-window {
         
     .offline-row-action-menu{right:0;left:auto;min-width:280px}
     .mbtiles-map-table td.offline-row-actions{overflow:visible}
-     .mbtiles-map-table:not(.hillshade-map-table) :is(th,td).offline-row-actions{width:var(--table-column-width-actions,42px);box-sizing:border-box}
+     .mbtiles-map-table:not(.hillshade-map-table) :is(th,td).offline-row-actions{width:var(--table-column-width-actions,40px);box-sizing:border-box}
 
 
 
@@ -2115,9 +2115,9 @@ app-map-window .location-reverse-geocoding .fix-location-position-table tr.fix-l
   .offline-catalogue-table .offline-row-number,
   .download-source-table .offline-row-number
 ) {
-  width: var(--table-column-width-number, 34px);
-  min-width: var(--table-column-width-number, 34px);
-  max-width: var(--table-column-width-number, 34px);
+  width: var(--table-column-width-number, 40px);
+  min-width: var(--table-column-width-number, 40px);
+  max-width: var(--table-column-width-number, 40px);
   padding: 2px;
   text-align: center;
   vertical-align: middle;
