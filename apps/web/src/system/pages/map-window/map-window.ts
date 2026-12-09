@@ -9345,7 +9345,7 @@ export class MapWindow implements OnInit, OnDestroy {
   protected readonly startMapGridColumnResize = (event: PointerEvent, containerSelector: string, minimum: number): void => {
     const header = (event.currentTarget as HTMLElement).closest('th') as HTMLTableCellElement | null;
     const table = header?.closest('table') as HTMLTableElement | null;
-    if (!table || !header) return;
+    if (!table || !header || !table.matches(containerSelector)) return;
     const columnKey = header.dataset['tableColumnKey'];
     const startWidth = header.getBoundingClientRect().width;
     if (!columnKey || !Number.isFinite(startWidth) || startWidth <= 0) return;
