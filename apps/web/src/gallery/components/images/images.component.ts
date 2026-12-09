@@ -2029,9 +2029,11 @@ export class ImagesComponent {
     effect(() => {
       const images = this.displayedImages();
       const selectedPath = this.selectedImagePath();
-      if (images.length === 0 || selectedPath && images.some(image => image.path === selectedPath)) return;
-      // If no row is selected yet, select the first available item. A saved
-      // path outside this page remains authoritative while its page is loading.
+      if (this.folderRowSelectionActive || images.length === 0
+        || selectedPath && images.some(image => image.path === selectedPath)) return;
+      // A folder row intentionally clears the external image selection. Do not
+      // replace that explicit folder selection with the first file in the list.
+      // A saved path outside this page remains authoritative while its page is loading.
       if (!selectedPath) this.selectedImagePathChanged.emit(images[0].path);
     });
 
