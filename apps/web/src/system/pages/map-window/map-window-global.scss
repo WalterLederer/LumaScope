@@ -278,7 +278,7 @@ app-map-window {
 
      .gpx-database-file-row>span,.gpx-database-file-row>button,.gpx-database-file-row>label,.gpx-database-file-row>select{min-width:0;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
      .gpx-db-mode-toggle{display:inline-flex;align-items:center;gap:6px;font-size:12px;white-space:nowrap;cursor:pointer}.gpx-db-mode-toggle input{margin:0;accent-color:var(--theme-button-color,#287fc4)}
-     .gpx-database-table{display:block;width:100%;max-width:100%;min-width:0;overflow:auto;overscroll-behavior:contain;scrollbar-gutter:auto;box-sizing:border-box}
+     .gpx-database-table{display:block;width:fit-content;max-width:100%;min-width:0;overflow:auto;overscroll-behavior:contain;scrollbar-gutter:auto;box-sizing:border-box}
      
      
      .gpx-database-file-list{height:260px;min-height:120px;max-height:65vh;resize:vertical;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;scrollbar-gutter:auto;position:relative;box-sizing:border-box;min-width:0;padding:0}
@@ -400,15 +400,15 @@ app-map-window {
     .mbtiles-selection{display:flex;flex:1 1 auto;flex-direction:column;align-items:stretch;gap:8px;min-width:0;min-height:0}
     .mbtiles-selection.offline-map-toolbar{flex-direction:row;align-items:center}
     .mbtiles-selection.mbtiles-download-controls{flex-direction:row;align-items:center;flex-wrap:nowrap}
-    .mbtiles-map-list{flex:0 1 auto;align-self:stretch;grid-column:1/-1;width:100%;min-width:0;max-width:100%;height:auto;max-height:none;overflow-x:auto;overflow-y:visible;overscroll-behavior:contain;box-sizing:border-box}
+    .mbtiles-map-list{flex:0 1 auto;align-self:start;grid-column:1/-1;width:fit-content;min-width:0;max-width:100%;height:auto;max-height:none;overflow-x:auto;overflow-y:visible;overscroll-behavior:contain;box-sizing:border-box}
     .offline-map-format-tag{display:inline-block;margin-right:5px;padding:1px 5px;border-radius:3px;font-style:normal;font-size:10px;font-weight:700;letter-spacing:.04em}.obf-format-tag{background:var(--offline-obf-bg);color:var(--offline-obf-fg)}.mbtiles-format-tag{background:var(--offline-mbtiles-bg);color:var(--offline-mbtiles-fg)}.mapsforge-format-tag{background:var(--offline-mapsforge-bg);color:var(--offline-mapsforge-fg)}.hillshade-format-tag{background:var(--offline-hillshade-bg);color:var(--offline-hillshade-fg)}.resource-package-format-tag{background:#3f5268;color:#e2f2ff}.poi-source-format-tag{background:var(--offline-poi-bg);color:var(--offline-poi-fg)}.resource-valhalla-tag{background:var(--offline-valhalla-bg);color:var(--offline-valhalla-fg)}.resource-osmand-tag{background:var(--offline-obf-bg);color:var(--offline-obf-fg)}.resource-mapsforge-tag{background:var(--offline-mapsforge-bg);color:var(--offline-mapsforge-fg)}.resource-garmin-tag{background:var(--offline-garmin-bg);color:var(--offline-garmin-fg)}.offline-map-list-filter option.obf-filter-option{background:var(--offline-obf-bg);color:var(--offline-obf-fg);font-weight:700}.offline-map-list-filter option.mbtiles-filter-option{background:var(--offline-mbtiles-bg);color:var(--offline-mbtiles-fg);font-weight:700}.offline-map-list-filter option.mapsforge-filter-option{background:var(--offline-mapsforge-bg);color:var(--offline-mapsforge-fg);font-weight:700}.offline-map-list-filter option.hillshade-filter-option{background:var(--offline-hillshade-bg);color:var(--offline-hillshade-fg);font-weight:700}.offline-map-list-filter option.resource-valhalla-filter-option{background:var(--offline-valhalla-bg);color:var(--offline-valhalla-fg);font-weight:700}.offline-map-list-filter option.resource-osmand-filter-option{background:var(--offline-obf-bg);color:var(--offline-obf-fg);font-weight:700}.offline-map-list-filter option.resource-mapsforge-filter-option{background:var(--offline-mapsforge-bg);color:var(--offline-mapsforge-fg);font-weight:700}.offline-map-list-filter option.resource-garmin-filter-option{background:var(--offline-garmin-bg);color:var(--offline-garmin-fg);font-weight:700}.offline-map-list-filter option.poi-source-filter-option{background:var(--offline-poi-bg);color:var(--offline-poi-fg);font-weight:700}
     .mbtiles-map-table{width:auto;min-width:0;max-width:none;border-collapse:collapse;font-size:11px;white-space:nowrap;font-variant-numeric:tabular-nums}
     .obf-bounds-preview{display:flex;flex-direction:column;gap:8px;width:min(1100px,100%);margin:12px 0 4px;padding:9px 11px;border:1px solid var(--color-content-default-low,#56616a);border-radius:6px;background:var(--color-surface-default-medium,#292f36);box-sizing:border-box}.obf-bounds-preview-heading{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px;font-size:11px}.obf-bounds-preview-heading span{color:var(--color-content-default-medium,#b6c0c8);font-variant-numeric:tabular-nums}.obf-bounds-map-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;align-items:start}.obf-bounds-map-panel{display:flex;flex-direction:column;gap:5px;min-width:0}.obf-bounds-map-panel>strong{font-size:11px;color:var(--color-content-default-medium,#c5cbd3)}.obf-bounds-world-map,.obf-bounds-europe-map{display:block;width:100%;height:auto;border-radius:4px;border:1px solid rgba(180,200,210,.35);background:#b9dff0;touch-action:none;user-select:none;cursor:grab}.obf-bounds-world-map.is-panning,.obf-bounds-europe-map.is-panning{cursor:grabbing}.obf-bounds-world-map{aspect-ratio:2/1}.obf-bounds-europe-map{aspect-ratio:10/7}@media(max-width:760px){.obf-bounds-map-grid{grid-template-columns:minmax(0,1fr)}}
     .download-source-table{width:auto!important;min-width:0!important;max-width:none;table-layout:auto}
     .download-source-table th{color:var(--color-content-default-medium,#aaa);background:var(--color-surface-default-medium,#343943);border-bottom:1px solid var(--color-content-default-low,#454545)}
     .download-source-table td{border-bottom:1px solid var(--color-content-default-low,#454545)}
-    .download-source-table input,.download-source-table select{color:var(--color-content-default-high,#eee);background:var(--color-surface-default-high,#454b55);border:1px solid var(--color-content-default-low,#626a75)}.download-source-table-wrap{display:block;width:100%;max-width:100%;min-width:0;overflow-x:auto;flex:0 1 auto;align-self:stretch}.download-section{width:100%;max-width:none;min-width:0;box-sizing:border-box}.download-source-table th:first-child,.download-source-table td:first-child{width:42px;min-width:42px;max-width:42px}.download-source-table td{box-sizing:border-box}.download-source-url input{display:block;width:100%;min-width:0;max-width:100%;box-sizing:border-box}.offline-catalogue-toolbar{margin-top:14px}
-    .offline-catalogue-table-wrap{display:block;position:relative;width:100%;max-width:100%;min-width:0;height:360px;max-height:360px;overflow-x:auto;overflow-y:scroll;scrollbar-gutter:stable;vertical-align:top;box-sizing:border-box;margin-top:6px}
+    .download-source-table input,.download-source-table select{color:var(--color-content-default-high,#eee);background:var(--color-surface-default-high,#454b55);border:1px solid var(--color-content-default-low,#626a75)}.download-source-table-wrap{display:block;width:fit-content;max-width:100%;min-width:0;overflow-x:auto;flex:0 1 auto;align-self:flex-start}.download-section{width:100%;max-width:none;min-width:0;box-sizing:border-box}.download-source-table th:first-child,.download-source-table td:first-child{width:42px;min-width:42px;max-width:42px}.download-source-table td{box-sizing:border-box}.download-source-url input{display:block;width:100%;min-width:0;max-width:100%;box-sizing:border-box}.offline-catalogue-toolbar{margin-top:14px}
+    .offline-catalogue-table-wrap{display:block;position:relative;width:fit-content;max-width:100%;min-width:0;height:360px;max-height:360px;overflow-x:auto;overflow-y:scroll;scrollbar-gutter:stable;vertical-align:top;box-sizing:border-box;margin-top:6px}
     .offline-catalogue-table{display:table;width:auto;min-width:0;max-width:none;table-layout:auto}
     /* Each table family owns its intrinsic sizing; scrollports constrain the rendered table width. */
     :is([class*="table-wrap"], .gpx-database-table, .custom-poi-table-scroll, .offline-address-results, .routing-points-list, .mbtiles-map-list) > table { width: auto; min-width: 0; max-width: none; table-layout: auto; }
@@ -984,7 +984,7 @@ app-map-window {
   align-self: stretch;
   margin-left: 0;
   margin-right: 0;
-  width: 100%;
+  width: fit-content;
   max-width: 100%;
   max-height: 325px;
   min-width: 0;
@@ -2179,7 +2179,7 @@ html body app-map-window .map-window .mbtiles-map-table > thead > tr > th:not(.o
 
 
 /* Routing points: one native table with the route order preserved. */
-.map-window .routing-points-table-wrap { position: relative; display: block; width: 100%; max-width: 100%; min-width: 0; vertical-align: top; box-sizing: border-box; }
+.map-window .routing-points-table-wrap { position: relative; display: block; width: fit-content; max-width: 100%; min-width: 0; vertical-align: top; box-sizing: border-box; }
 .map-window .routing-points-list { display: block; width: fit-content; max-width: 100%; max-height: 180px; overflow: auto; min-width: 0; box-sizing: border-box; }
 .map-window .routing-points-native-table .routing-point-index { display: inline-block; min-width: 18px; text-align: center; font-weight: 700; color: var(--color-content-primary-high, #0a84ff); }
 .map-window .routing-points-native-table .routing-point-endpoint { display: inline-block; padding: 3px 5px; border-radius: 5px; font-size: 12px; font-weight: 800; white-space: nowrap; }
@@ -2240,7 +2240,7 @@ html body app-map-window .map-window .mbtiles-map-table > thead > tr > th:not(.o
    and is intentionally not sortable because it changes route semantics. */
 .map-window .routing-points-list {
   display: block;
-  width: 100%;
+  width: fit-content;
   max-width: 100%;
   max-height: 180px;
   overflow: auto;
@@ -2360,12 +2360,12 @@ html body app-map-window .map-window .mbtiles-map-table > thead > tr > th:not(.o
    no horizontal bar while they fit, scrolling when their columns need more room. */
  .map-window .routing-points-table-wrap {
   display: block !important;
-  width: 100% !important;
+  width: fit-content !important;
   max-width: 100% !important;
   overflow: visible !important;
 }
  .map-window .routing-points-list {
-  width: 100% !important;
+  width: fit-content !important;
   max-width: 100% !important;
   overflow: auto !important;
 }
