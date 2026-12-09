@@ -741,3 +741,16 @@ html body .table-height-resize-grip:hover span {
   background: repeating-linear-gradient(135deg, transparent 0 2px, var(--theme-button-color, #8ab4f8) 2px 3px);
   opacity: 1;
 }
+
+
+/* Location-window selection: use the same visible fill strength as Browse.
+   These rows are native tables (plus the Track grid row); apply the tint at
+   the actual painted cell/row level so row-level backgrounds cannot hide it.
+   Keep the existing row backgrounds and borders otherwise unchanged. */
+html body app-map-window .map-window table:not([role="presentation"]) > tbody > tr.selected > td {
+  background-color: color-mix(in srgb, var(--detail-selected-row-color, #d18b24) 34%, var(--detail-odd-row-color, #ffffff)) !important;
+  background-image: none !important;
+}
+html body app-map-window .map-window .gpx-file-row.selected {
+  background-color: color-mix(in srgb, var(--detail-selected-row-color, #d18b24) 34%, var(--color-surface-default-low, #252525)) !important;
+}
