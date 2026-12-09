@@ -314,7 +314,7 @@ export class TableColumnReorderDirective implements AfterViewInit, OnChanges, On
     const baseTrackForKey = (_key: string): string => 'auto';
     const orderedTracks = order.map(key => `var(--table-column-width-${key}, ${baseTrackForKey(key)})`).join(' ');
 
-    const usesNativeTableLayout = !this.table.matches('.detail-native-table');
+    const usesNativeTableLayout = true;
     const colgroup = this.table.querySelector(':scope > colgroup');
     let nativeColumnGroupControlsWidth = false;
     if (colgroup) {
