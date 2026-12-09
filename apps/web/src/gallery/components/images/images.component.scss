@@ -287,7 +287,7 @@
 .database-scan-progress-table td:last-child {
   max-width: 520px;
   overflow: hidden;
-  text-overflow: ellipsis;
+  text-overflow: clip;
   white-space: nowrap;
 }
 .database-scan-details-summary {
@@ -384,7 +384,7 @@
   text-align: left;
   vertical-align: middle;
   overflow: hidden;
-  text-overflow: ellipsis;
+  text-overflow: clip;
   white-space: nowrap;
 }
 .detail-native-table col[hidden],
