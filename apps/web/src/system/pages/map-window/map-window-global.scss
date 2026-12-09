@@ -1873,15 +1873,11 @@ app-map-window .location-reverse-geocoding .fix-location-position-table tr.fix-l
   white-space: nowrap;
 }
 
-/* Keep the complete outer frame visible on both POI tables. The global table
-   reset intentionally removes the final cell separator, so restore the bottom
-   edge explicitly for these scrollable lists. */
-html body .map-window table.custom-poi-native-table {
-  border: var(--lumascope-table-line-width, 1px) solid var(--lumascope-table-line-color, var(--color-content-default-low, #454545)) !important;
-  box-shadow: inset 0 0 0 var(--lumascope-table-line-width, 1px) var(--lumascope-table-line-color, var(--color-content-default-low, #454545)) !important;
-}
-html body .map-window table.custom-poi-native-table > tbody > tr:last-child > :is(th, td) {
-  border-bottom: var(--lumascope-table-line-width, 1px) solid var(--lumascope-table-line-color, var(--color-content-default-low, #454545)) !important;
+/* The POI scrollport owns the continuous outer frame; cell separators
+   remain owned by the shared table-cell border contract. */
+html body .map-window .custom-poi-table-scroll {
+  border: var(--lumascope-table-line-width, 1px) solid var(--lumascope-table-line-color, var(--color-content-default-low, #454545));
+  box-sizing: border-box;
 }
 
 /* Routing points list also needs a continuous outer frame, including its
@@ -1940,13 +1936,11 @@ html body .map-window table.routing-points-native-table > tbody > tr:last-child 
 .custom-poi-import-status{display:block;margin-top:6px;overflow-wrap:anywhere}
 
 
-/* Keep fixed table headers visibly separated while their rows scroll.
-   Use the same shared line tokens as Browse details; the inset shadow keeps
-   the bottom separator visible even with collapsed table borders and sticky cells. */
+/* Sticky headers use the same single cell border as every other row.
+   Do not add an inset shadow over the shared bottom border. */
 .map-window table thead th {
   border-right: var(--lumascope-table-line-width, 1px) solid var(--lumascope-table-line-color, var(--color-content-default-low, #454545));
   border-bottom: var(--lumascope-table-line-width, 1px) solid var(--lumascope-table-line-color, var(--color-content-default-low, #454545));
-  box-shadow: inset 0 calc(-1 * var(--lumascope-table-line-width, 1px)) 0 var(--lumascope-table-line-color, var(--color-content-default-low, #454545));
   background-clip: padding-box;
 }
 .map-window .custom-poi-preview-circle {
