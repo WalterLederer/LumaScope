@@ -1050,10 +1050,6 @@ app-map-window {
     }
 
 
-/* Shared resizer positioning for offline table headers. */
-.offline-column-resizable th{position:relative;overflow:visible}
-.offline-column-resizable .offline-column-resizer{user-select:none;-webkit-user-select:none;touch-action:none}
-
 .actions-column-position-toggle,
 .offline-actions-column-toggle {
   appearance: none !important;
