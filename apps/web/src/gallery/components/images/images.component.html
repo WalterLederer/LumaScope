@@ -77,11 +77,11 @@
 
       <thead>
         <tr class="detail-header detail-header-labels" [class.cache-build-active]="cacheRunActive()">
-<th class="detail-row-number-heading" scope="col" aria-label="Row number">
+<th data-table-column-key="number" class="detail-row-number-heading" scope="col" aria-label="Row number">
             <span>#</span>
             <button type="button" class="column-resizer" role="separator" aria-orientation="vertical" aria-label="Resize row number column" (pointerdown)="startColumnResize($event, -2)" (dblclick)="autofitDetailColumn($event, -2)"></button>
           </th>
-          <th class="detail-actions-heading folder-actions-heading" scope="col" aria-label="Folder actions">
+          <th data-table-column-key="actions" class="detail-actions-heading folder-actions-heading" scope="col" aria-label="Folder actions">
             <button type="button" class="file-row-menu-trigger detail-row-menu-trigger folder-actions-menu-trigger"
                     [cdkMenuTriggerFor]="folderActionsMenu"
                     aria-label="Folder actions" title="Folder actions">☰</button>
@@ -101,88 +101,88 @@
             </ng-template>
             <button type="button" class="column-resizer" role="separator" aria-orientation="vertical" aria-label="Resize actions column" (pointerdown)="startColumnResize($event, -1)" (dblclick)="autofitDetailColumn($event, -1)"></button>
           </th>
-          <th class="thumb-column-heading" scope="col">
+          <th data-table-column-key="thumbnail" class="thumb-column-heading" scope="col">
             <span>Thumb</span>
             <button type="button" class="column-resizer" role="separator" aria-orientation="vertical" aria-label="Resize thumbnail column" (pointerdown)="startColumnResize($event, 0)" (dblclick)="autofitDetailColumn($event, 0)"></button>
           </th>
-          <th class="detail-column-heading" scope="col" [attr.aria-sort]="detailSortAriaSort('name')">
+          <th data-table-column-key="name" class="detail-column-heading" scope="col" [attr.aria-sort]="detailSortAriaSort('name')">
             <button type="button" (click)="sortDetailBy('name')"><span class="sort-label">Name</span><span class="sort-indicator" aria-hidden="true">{{ detailSortIndicator('name') }}</span></button>
             <button type="button" class="column-resizer" role="separator" aria-orientation="vertical" aria-label="Resize name column" (pointerdown)="startColumnResize($event, 1)" (dblclick)="autofitDetailColumn($event, 1)"></button>
           </th>
-          <th class="detail-column-heading" scope="col" [attr.aria-sort]="detailSortAriaSort('date')">
+          <th data-table-column-key="date" class="detail-column-heading" scope="col" [attr.aria-sort]="detailSortAriaSort('date')">
             <button type="button" (click)="sortDetailBy('date')"><span class="sort-label">Date</span><span class="sort-indicator" aria-hidden="true">{{ detailSortIndicator('date') }}</span></button>
             <button type="button" class="column-resizer" role="separator" aria-orientation="vertical" aria-label="Resize date column" (pointerdown)="startColumnResize($event, 2)" (dblclick)="autofitDetailColumn($event, 2)"></button>
           </th>
-          <th class="detail-column-heading" scope="col" [attr.aria-sort]="detailSortAriaSort('gpsDate')">
+          <th data-table-column-key="gpsDate" class="detail-column-heading" scope="col" [attr.aria-sort]="detailSortAriaSort('gpsDate')">
             <button type="button" (click)="sortDetailBy('gpsDate')"><span class="sort-label">GPS Date</span><span class="sort-indicator" aria-hidden="true">{{ detailSortIndicator('gpsDate') }}</span></button>
             <button type="button" class="column-resizer" role="separator" aria-orientation="vertical" aria-label="Resize GPS date column" (pointerdown)="startColumnResize($event, 3)" (dblclick)="autofitDetailColumn($event, 3)"></button>
           </th>
-          <th class="detail-column-heading" scope="col">
+          <th data-table-column-key="dimensions" class="detail-column-heading" scope="col">
             <span class="sort-label">Dimensions</span>
             <button type="button" class="column-resizer" role="separator" aria-orientation="vertical" aria-label="Resize dimensions column" (pointerdown)="startColumnResize($event, 4)" (dblclick)="autofitDetailColumn($event, 4)"></button>
           </th>
-          <th class="detail-column-heading" scope="col" [attr.aria-sort]="detailSortAriaSort('size')">
+          <th data-table-column-key="size" class="detail-column-heading" scope="col" [attr.aria-sort]="detailSortAriaSort('size')">
             <button type="button" (click)="sortDetailBy('size')"><span class="sort-label">File size</span><span class="sort-indicator" aria-hidden="true">{{ detailSortIndicator('size') }}</span></button>
             <button type="button" class="column-resizer" role="separator" aria-orientation="vertical" aria-label="Resize file size column" (pointerdown)="startColumnResize($event, 5)" (dblclick)="autofitDetailColumn($event, 5)"></button>
           </th>
-          <th class="detail-column-heading" scope="col" [attr.title]="distinctSuffixTooltip()" [attr.aria-sort]="detailSortAriaSort('suffix')">
+          <th data-table-column-key="suffix" class="detail-column-heading" scope="col" [attr.title]="distinctSuffixTooltip()" [attr.aria-sort]="detailSortAriaSort('suffix')">
             <button type="button" (click)="sortDetailBy('suffix')"><span class="sort-label">Suffix</span><span class="sort-indicator" aria-hidden="true">{{ detailSortIndicator('suffix') }}</span></button>
             <button type="button" class="column-resizer" role="separator" aria-orientation="vertical" aria-label="Resize suffix column" (pointerdown)="startColumnResize($event, 6)" (dblclick)="autofitDetailColumn($event, 6)"></button>
           </th>
-          <th class="count-heading" scope="col" [attr.aria-sort]="detailSortAriaSort('gps')">
+          <th data-table-column-key="gps" class="count-heading" scope="col" [attr.aria-sort]="detailSortAriaSort('gps')">
             <button type="button" (click)="sortDetailBy('gps')"><span class="sort-label">GPS coordinates</span><span class="sort-indicator" aria-hidden="true">{{ detailSortIndicator('gps') }}</span></button>
             <button type="button" class="column-resizer" role="separator" aria-orientation="vertical" aria-label="Resize GPS column" (pointerdown)="startColumnResize($event, 7)" (dblclick)="autofitDetailColumn($event, 7)"></button>
           </th>
-          <th class="count-heading" scope="col" [attr.aria-sort]="detailSortAriaSort('location')">
+          <th data-table-column-key="location" class="count-heading" scope="col" [attr.aria-sort]="detailSortAriaSort('location')">
             <button type="button" (click)="sortDetailBy('location')"><span class="sort-label">Location</span><span class="sort-indicator" aria-hidden="true">{{ detailSortIndicator('location') }}</span></button>
             <button type="button" class="column-resizer" role="separator" aria-orientation="vertical" aria-label="Resize location column" (pointerdown)="startColumnResize($event, 8)" (dblclick)="autofitDetailColumn($event, 8)"></button>
           </th>
-          <th class="detail-column-heading detail-path-heading" scope="col">
+          <th data-table-column-key="path" class="detail-column-heading detail-path-heading" scope="col">
             <button type="button" (click)="sortDetailBy('path')"><span class="sort-label">Path</span><span class="sort-indicator" aria-hidden="true">{{ detailSortIndicator('path') }}</span></button>
             <button type="button" class="column-resizer" role="separator" aria-orientation="vertical" aria-label="Resize path column" (pointerdown)="startColumnResize($event, 9)" (dblclick)="autofitDetailColumn($event, 9)"></button>
           </th>
-          <th class="detail-column-heading" scope="col">
+          <th data-table-column-key="dynamicRange" class="detail-column-heading" scope="col">
             <span class="sort-label">HDR</span>
             <button type="button" class="column-resizer" role="separator" aria-orientation="vertical" aria-label="Resize HDR column" (pointerdown)="startColumnResize($event, 10)" (dblclick)="autofitDetailColumn($event, 10)"></button>
           </th>
-          <th class="detail-column-heading" scope="col">
+          <th data-table-column-key="thumbnailStatus" class="detail-column-heading" scope="col">
             <span class="sort-label">Thumb</span>
             <button type="button" class="column-resizer" role="separator" aria-orientation="vertical" aria-label="Resize thumbnail status column" (pointerdown)="startColumnResize($event, 11)" (dblclick)="autofitDetailColumn($event, 11)"></button>
           </th>
-          <th class="detail-column-heading" scope="col">
+          <th data-table-column-key="fullSize" class="detail-column-heading" scope="col">
             <span class="sort-label">Full-Size Conversion</span>
             <button type="button" class="column-resizer" role="separator" aria-orientation="vertical" aria-label="Resize full-size column" (pointerdown)="startColumnResize($event, 12)" (dblclick)="autofitDetailColumn($event, 12)"></button>
           </th>
         </tr>
         <tr class="detail-header detail-header-statistics" [class.cache-build-active]="cacheRunActive() || !cacheStatsLoaded()">
-          <th class="detail-row-number-statistics lumascope-table-column-header-cell" scope="col"><span class="column-count">{{ totalFileCountKnown() ? formatNumber(totalFileCount()) : '?' }}</span></th>
-          <th class="detail-actions-statistics lumascope-table-column-header-cell" scope="col" aria-label="Folder actions statistics"></th>
-          <th class="thumb-statistics lumascope-table-column-header-cell" scope="col">
+          <th data-table-column-key="number" class="detail-row-number-statistics lumascope-table-column-header-cell" scope="col"><span class="column-count">{{ totalFileCountKnown() ? formatNumber(totalFileCount()) : '?' }}</span></th>
+          <th data-table-column-key="actions" class="detail-actions-statistics lumascope-table-column-header-cell" scope="col" aria-label="Folder actions statistics"></th>
+          <th data-table-column-key="thumbnail" class="thumb-statistics lumascope-table-column-header-cell" scope="col">
             @if (viewMode() === 'details') {
               <small class="thumbnail-resolution-percent">{{ thumbnailResolutionPercent() }}%</small>
             }
           </th>
-          <th scope="col" class="name-filter-header lumascope-table-column-header-cell">@if (nameFilterActive()) {<small class="column-count" [class.incomplete]="!totalFileCountKnown() || unfilteredFileCount() === null">{{ nameFilterCountLabel() }}</small>}</th>
-          <th class="lumascope-table-column-header-cell" scope="col"></th>
-          <th class="lumascope-table-column-header-cell" scope="col">
+          <th data-table-column-key="name" scope="col" class="name-filter-header lumascope-table-column-header-cell">@if (nameFilterActive()) {<small class="column-count" [class.incomplete]="!totalFileCountKnown() || unfilteredFileCount() === null">{{ nameFilterCountLabel() }}</small>}</th>
+          <th data-table-column-key="date" class="lumascope-table-column-header-cell" scope="col"></th>
+          <th data-table-column-key="gpsDate" class="lumascope-table-column-header-cell" scope="col">
             <small class="column-summary">Different: {{ cacheStatusLoading() ? "…" : formatNumber(gpsDateDifferenceCount()) }}</small>
           </th>
-          <th class="lumascope-table-column-header-cell" scope="col"></th>
-          <th class="lumascope-table-column-header-cell" scope="col"></th>
-          <th class="lumascope-table-column-header-cell" scope="col" [attr.title]="distinctSuffixTooltip()">
+          <th data-table-column-key="dimensions" class="lumascope-table-column-header-cell" scope="col"></th>
+          <th data-table-column-key="size" class="lumascope-table-column-header-cell" scope="col"></th>
+          <th data-table-column-key="suffix" class="lumascope-table-column-header-cell" scope="col" [attr.title]="distinctSuffixTooltip()">
             <small class="column-count">{{ formatNumber(distinctSuffixCount()) }}</small>
           </th>
-          <th class="lumascope-table-column-header-cell" scope="col"><small class="column-count" [class.incomplete]="cacheStatsLoaded() && cacheStats().gps < totalFileCount()">{{ cacheStatsLoaded() ? formatNumber(cacheStats().gps) : '?' }}</small></th>
-          <th class="lumascope-table-column-header-cell" scope="col">
+          <th data-table-column-key="gps" class="lumascope-table-column-header-cell" scope="col"><small class="column-count" [class.incomplete]="cacheStatsLoaded() && cacheStats().gps < totalFileCount()">{{ cacheStatsLoaded() ? formatNumber(cacheStats().gps) : '?' }}</small></th>
+          <th data-table-column-key="location" class="lumascope-table-column-header-cell" scope="col">
             <small class="column-count" [class.incomplete]="cacheStatsLoaded() && cacheStats().location < totalFileCount()">{{ cacheStatsLoaded() ? formatNumber(cacheStats().location) : '?' }}</small>
             @if (reverseGeocodingStatus().status === 'running' && !reverseGeocodingStatus().paused) {
               <small class="worker-progress" aria-live="polite">Running: {{ formatNumber(reverseGeocodingStatus().resolved + reverseGeocodingStatus().errors + reverseGeocodingStatus().inProgress) }} / {{ formatNumber(reverseGeocodingStatus().total) }}</small>
             }
           </th>
-          <th class="lumascope-table-column-header-cell" scope="col"></th>
-          <th class="lumascope-table-column-header-cell" scope="col"><small class="column-count" [class.incomplete]="cacheStatsLoaded() && cacheStats().hdr < totalFileCount()">{{ cacheStatsLoaded() ? formatNumber(cacheStats().hdr) : '?' }}</small></th>
-          <th class="lumascope-table-column-header-cell" scope="col"><small class="column-count" [class.incomplete]="cacheStatsLoaded() && cacheStats().thumbnails < totalFileCount()">{{ cacheStatsLoaded() ? formatNumber(cacheStats().thumbnails) : '?' }}</small></th>
-          <th class="lumascope-table-column-header-cell" scope="col"><small class="column-count" [class.incomplete]="!cacheStatusLoading() && cacheStats().fullSizeConversions < fullSizeConversionTotal()">{{ cacheStatsLoaded() ? formatNumber(cacheStats().fullSizeConversions) + ' / ' + formatNumber(fullSizeConversionTotal()) : '?' }}</small></th>
+          <th data-table-column-key="path" class="lumascope-table-column-header-cell" scope="col"></th>
+          <th data-table-column-key="dynamicRange" class="lumascope-table-column-header-cell" scope="col"><small class="column-count" [class.incomplete]="cacheStatsLoaded() && cacheStats().hdr < totalFileCount()">{{ cacheStatsLoaded() ? formatNumber(cacheStats().hdr) : '?' }}</small></th>
+          <th data-table-column-key="thumbnailStatus" class="lumascope-table-column-header-cell" scope="col"><small class="column-count" [class.incomplete]="cacheStatsLoaded() && cacheStats().thumbnails < totalFileCount()">{{ cacheStatsLoaded() ? formatNumber(cacheStats().thumbnails) : '?' }}</small></th>
+          <th data-table-column-key="fullSize" class="lumascope-table-column-header-cell" scope="col"><small class="column-count" [class.incomplete]="!cacheStatusLoading() && cacheStats().fullSizeConversions < fullSizeConversionTotal()">{{ cacheStatsLoaded() ? formatNumber(cacheStats().fullSizeConversions) + ' / ' + formatNumber(fullSizeConversionTotal()) : '?' }}</small></th>
         </tr>
       </thead>
       @if (viewMode() === 'details' || viewMode() === 'details-no-thumbnails') {
