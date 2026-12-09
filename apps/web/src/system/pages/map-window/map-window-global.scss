@@ -302,7 +302,7 @@ app-map-window {
     .gpx-waypoint-count{font-size:11px;text-align:center;font-variant-numeric:tabular-nums}.gpx-time-range{font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
     .marker-time-range{display:flex;flex-wrap:wrap;gap:14px;font-size:12px;font-variant-numeric:tabular-nums}
     .file-path-copy-button{width:23px;height:22px;padding:0;border:1px solid var(--color-content-default-low,#666);border-radius:4px;background:var(--color-surface-default-low,#252525);color:var(--color-content-default-medium,#bbb);font-size:14px;line-height:18px;cursor:pointer}.file-path-copy-button:hover{background:var(--color-surface-default-medium,#444);color:var(--color-content-default,#fff);border-color:var(--color-content-default-medium,#999)}
-    .gpx-row-actions{position:relative;min-width:0;overflow:visible;text-align:center}.gpx-row-action-menu{position:absolute;right:0;top:calc(100% + 3px);z-index:30;display:flex;flex-direction:column;gap:2px;width:max-content;min-width:260px;max-width:calc(100vw - 16px);box-sizing:border-box;overflow-x:hidden;padding:5px;border:1px solid var(--color-content-default-low,#666);border-radius:7px;background:var(--color-surface-default-high,#303238);color:var(--color-content-default,#eee);box-shadow:0 5px 16px #0008}.gpx-row-action-menu button{display:flex;align-items:center;gap:9px;width:100%;min-height:29px;padding:5px 8px;border:0;border-radius:4px;background:transparent;color:inherit;text-align:left;white-space:nowrap;cursor:pointer}.gpx-row-action-menu button:hover:not(:disabled){background:var(--color-surface-default-medium,#444)}.gpx-row-action-menu button:disabled{opacity:.4;cursor:default}.gpx-row-action-menu button span{display:inline-flex;align-items:center;justify-content:center;width:18px;flex:0 0 18px;font-size:15px}.gpx-row-action-menu-separator{height:1px;margin:4px 3px;background:var(--color-content-default-low,#666);opacity:.8}.gpx-row-action-menu .gpx-row-action-delete-all{color:var(--color-status-danger,#ff6b6b)}.gpx-row-action-menu .gpx-row-action-delete-all:hover:not(:disabled){background:color-mix(in srgb,var(--color-status-danger,#ff6b6b) 14%,transparent)}.gpx-active-toggle{display:flex;align-items:center;justify-content:center}.gpx-active-toggle input{margin:0}.gpx-file-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    .gpx-row-actions{position:relative;min-width:0;overflow:visible;text-align:center}.gpx-row-action-menu{position:absolute;right:0;top:calc(100% + 3px);z-index:30;display:flex;flex-direction:column;gap:2px;width:max-content;min-width:260px;max-width:calc(100vw - 16px);box-sizing:border-box;overflow-x:hidden;padding:5px;border:1px solid var(--color-content-default-low,#666);border-radius:7px;background:var(--color-surface-default-high,#303238);color:var(--color-content-default,#eee);box-shadow:0 5px 16px #0008}.gpx-row-action-menu button{display:flex;align-items:center;gap:9px;width:100%;min-height:29px;padding:5px 8px;border:0;border-radius:4px;background:transparent;color:inherit;text-align:left;white-space:nowrap;cursor:pointer}.gpx-row-action-menu button:hover:not(:disabled){background:var(--color-surface-default-medium,#444)}.gpx-row-action-menu button:disabled{opacity:.4;cursor:default}.gpx-row-action-menu button span{display:inline-flex;align-items:center;justify-content:center;width:18px;flex:0 0 18px;font-size:15px}.gpx-row-action-menu-separator{height:1px;margin:4px 3px;background:var(--color-content-default-low,#666);opacity:.8}.gpx-row-action-menu .gpx-row-action-delete-all{color:var(--color-status-danger,#ff6b6b)}.gpx-row-action-menu .gpx-row-action-delete-all:hover:not(:disabled){background:color-mix(in srgb,var(--color-status-danger,#ff6b6b) 14%,transparent)}.gpx-active-toggle{text-align:center}.gpx-active-toggle input{margin:0;vertical-align:middle}.gpx-file-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
     .gpx-file-row>span:not(:first-child){white-space:nowrap;font-variant-numeric:tabular-nums}
     .gpx-file-row .offline-map-remove-button{justify-self:end}.gpx-track-color-picker .color-picker-trigger{min-width:0;width:100%;max-width:132px;padding:3px 5px;gap:5px}.gpx-track-color-picker .color-swatch{min-width:0;padding:3px 4px}.gpx-track-color-picker .color-picker-menu{min-width:160px}.gpx-file-row select{min-width:0;max-width:100%;width:100%}.gpx-track-preview-content{display:flex;align-items:center;gap:8px;min-width:0;white-space:nowrap;overflow:hidden}.gpx-track-preview-content>.gpx-track-edit-button{display:inline-flex;flex:0 0 28px;width:28px;min-width:28px;margin:0 2px 0 0}.gpx-track-preview-content>app-gpx-track-preview{display:block;flex:1 1 auto;min-width:0}
     .gpx-direction-arrow-icon{background:transparent!important;border:0!important;filter:drop-shadow(0 0 1px #000) drop-shadow(0 0 3px #000) drop-shadow(0 2px 4px #000)}
@@ -375,7 +375,6 @@ app-map-window {
     .map-source-picker-trigger::after{content:'▾';position:absolute;right:11px;top:50%;transform:translateY(-52%);font-size:18px;font-weight:700;line-height:1;opacity:.95;pointer-events:none}
     .map-source-picker-menu{position:absolute;left:42px;top:calc(100% + 5px);min-width:460px;max-width:min(620px,80vw);padding:4px;border:1px solid var(--color-content-default-low,#555);border-radius:6px;background:var(--color-surface-default-high,#252932);box-shadow:0 8px 24px #0008;z-index:2147483003}
     .map-source-picker-table{width:100%;border-collapse:collapse;font-size:16px;white-space:nowrap}
-    .map-window table th,.map-window table td{border-right:1px solid var(--color-content-default-low,#555)}
     .map-source-picker-table th,.map-source-picker-table td{padding:7px 10px;border-bottom:1px solid var(--color-content-default-low,#454545)}
 .map-source-picker-table th{text-align:center;vertical-align:middle}
     .map-source-picker-table th{font-size:var(--lumascope-table-header-font-size,var(--gallery-detail-font-size,12px));font-weight:600;color:var(--color-content-default-medium,#aaa)}
@@ -448,7 +447,7 @@ app-map-window {
     .memory-process-table th,.memory-process-table td{box-sizing:border-box;padding:5px 8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
     .memory-process-table th:first-child,.memory-process-table td:first-child{text-align:left}
     .memory-process-table th:not(:first-child),.memory-process-table td:not(:first-child){text-align:right}
-    .mbtiles-map-table{--list-divider-width:1px;--list-divider-color:var(--color-content-default-low,#454545)}.mbtiles-map-table th,.mbtiles-map-table td{padding:5px 8px;border-bottom:var(--list-divider-width) solid var(--list-divider-color);border-right:var(--list-divider-width) solid var(--list-divider-color);text-align:left;vertical-align:middle}.mbtiles-map-table th:last-child,.mbtiles-map-table td:last-child{border-right:0}
+    .mbtiles-map-table th,.mbtiles-map-table td{padding:5px 8px;text-align:left;vertical-align:middle}
     .mbtiles-map-table th{position:sticky;top:0;z-index:1;font-size:12px;font-weight:600;color:var(--color-content-default-medium,#aaa);background-color:var(--color-surface-default-medium,#343943)!important}
     .mbtiles-map-table th .table-sort-button{background-color:transparent!important;color:inherit!important;border:0!important;box-shadow:none!important}
     .mbtiles-map-table .mbtiles-enabled-column{width:42px;text-align:center}
@@ -964,10 +963,6 @@ app-map-window {
 .gpx-style-select-menu>button{display:block;width:100%;min-height:27px;padding:4px 8px;border:0;border-radius:3px;background:transparent;color:var(--color-content-default,#eee);font:inherit;font-size:12px;text-align:left;cursor:pointer}
 .gpx-style-select-menu>button:hover,.gpx-style-select-menu>button:focus-visible,.gpx-style-select-menu>button[aria-selected="true"]{outline:0;background:var(--color-accent,#287fc4);color:#fff}
 
-/* Keep Offline table column dividers visible through both sticky headings and data rows. */
-.map-window .mbtiles-map-table>thead>tr>th,.map-window .mbtiles-map-table>tbody>tr>td{border-right:var(--lumascope-table-line-width,1px) solid var(--lumascope-table-line-color,var(--color-content-default-low,#454545))!important;border-bottom:var(--lumascope-table-line-width,1px) solid var(--lumascope-table-line-color,var(--color-content-default-low,#454545))!important;}
-.map-window .mbtiles-map-table>thead>tr>th:last-child,.map-window .mbtiles-map-table>tbody>tr>td:last-child{border-right:0!important;}
-
 /* The Offline list scrolls vertically while its header cells stay sticky.
    Put the top frame on the sticky cells themselves so it cannot scroll away
    with the non-sticky THEAD box. */
@@ -1014,8 +1009,6 @@ app-map-window {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  border-right: var(--lumascope-table-line-width, 1px) solid var(--lumascope-table-line-color, var(--color-content-default-low, #454545));
-  border-bottom: var(--lumascope-table-line-width, 1px) solid var(--lumascope-table-line-color, var(--color-content-default-low, #454545));
 }
 .gpx-database-native-table th {
   position: sticky;
@@ -1187,7 +1180,6 @@ app-map-window .location-reverse-geocoding .fix-location-position-table tr.fix-l
 
 /* GPX loaded-track count and responsive loading progress. */
 .gpx-database-native-table .gpx-header-actions-cell {
-  display: table-cell;
   text-align: center;
   white-space: nowrap;
 }
@@ -1965,9 +1957,6 @@ html body .map-window table.routing-points-native-table > tbody > tr:last-child 
   box-shadow: inset 0 calc(-1 * var(--lumascope-table-line-width, 1px)) 0 var(--lumascope-table-line-color, var(--color-content-default-low, #454545));
   background-clip: padding-box;
 }
-.map-window table thead tr > :last-child {
-  border-right: 0;
-}
 .map-window .custom-poi-preview-circle {
   width: 44px;
   height: 44px;
@@ -2085,13 +2074,10 @@ html body app-map-window .map-window .mbtiles-map-table > thead > tr > th:not(.o
 .map-window .routing-points-native-table .routing-point-endpoint.start { color: #067647; background: #d1fadf; }
 .map-window .routing-points-native-table .routing-point-endpoint.end { color: #b42318; background: #fee4e2; }
 .map-window .routing-points-native-table .routing-point-actions { text-align: center; }
-/* Custom POIs now use the same native table structure as other data tables. */
+/* Custom POIs use native table cells and the shared global border/height contract. */
 .map-window .custom-poi-native-table {
-  display: table;
   min-width: 0;
   table-layout: auto;
-  border-collapse: collapse;
-  border-spacing: 0;
   color: inherit;
   font-size: var(--lumascope-table-font-size, var(--gallery-detail-font-size, 12px));
 }
@@ -2099,17 +2085,13 @@ html body app-map-window .map-window .mbtiles-map-table > thead > tr > th:not(.o
 .map-window .custom-poi-native-table td {
   position: relative;
   box-sizing: border-box;
-  height: 34px;
   min-width: 0;
   padding: 4px 6px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  border-right: var(--lumascope-table-line-width, 1px) solid var(--lumascope-table-line-color, var(--color-content-default-low, #454545));
-  border-bottom: var(--lumascope-table-line-width, 1px) solid var(--lumascope-table-line-color, var(--color-content-default-low, #454545));
   vertical-align: middle;
 }
-.map-window .custom-poi-native-table tr > :last-child { border-right: 0; }
 .map-window .custom-poi-native-table .custom-poi-header-preview,
 .map-window .custom-poi-native-table .custom-poi-preview,
 .map-window .custom-poi-native-table .custom-poi-index,
@@ -2160,17 +2142,13 @@ html body app-map-window .map-window .mbtiles-map-table > thead > tr > th:not(.o
 .map-window .routing-points-native-table td {
   position: relative;
   box-sizing: border-box;
-  height: 34px;
   min-width: 0;
   padding: 4px 6px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  border-right: var(--lumascope-table-line-width, 1px) solid var(--lumascope-table-line-color, var(--color-content-default-low, #454545));
-  border-bottom: var(--lumascope-table-line-width, 1px) solid var(--lumascope-table-line-color, var(--color-content-default-low, #454545));
   vertical-align: middle;
 }
-.map-window .routing-points-native-table tr > :last-child { border-right: 0; }
 .map-window .routing-points-native-table .routing-header-actions,
 .map-window .routing-points-native-table .routing-point-actions,
 .map-window .routing-points-native-table .routing-header-active,
@@ -2185,10 +2163,6 @@ html body app-map-window .map-window .mbtiles-map-table > thead > tr > th:not(.o
   font-variant-numeric: tabular-nums;
   color: var(--color-content-default-medium, #aaa);
 }
- .map-window .routing-points-native-table th,
-.map-window .routing-points-native-table td,
-.map-window .custom-poi-native-table th,
-.map-window .custom-poi-native-table td { display: table-cell !important; }
 .map-window .routing-points-native-table thead th { position: sticky; top: 0; z-index: 5; }
 .map-window .routing-points-native-table .routing-point-active-cell input { width: 14px; height: 14px; margin: 0; }
 .map-window .routing-points-native-table td.routing-point-actions:not([hidden]) { padding: 2px; }
