@@ -640,13 +640,11 @@ export class ImagesComponent {
   readonly thumbnailResolutionPercent = computed(() =>
     Math.round((Math.max(this.dimensions().width, this.dimensions().height) / 512) * 100)
   );
-  readonly detailThumbnailWidth = computed(() => {
-    const width = this.dimensions().width;
-    // The Details list is a compact table, not the thumbnail grid. Keep its
-    // preview column bounded even when the grid thumbnail size is set to 512px.
-    return Math.round(24 + ((width - 96) / (512 - 96)) * 296);
-  });
-  readonly detailThumbnailHeight = computed(() => Math.round(this.detailThumbnailWidth() * 0.75));
+  // Details thumbnails use the selected thumbnail dimensions directly.
+  // Keeping the same dimensions here makes the table column track the image
+  // instead of applying a second, unrelated scale to the selected zoom level.
+  readonly detailThumbnailWidth = computed(() => this.dimensions().width);
+  readonly detailThumbnailHeight = computed(() => this.dimensions().height);
   readonly detailVirtualRowContentHeight = computed(() => Math.max(
     Math.ceil(this.detailFontSize() * 1.25),
     this.viewMode() === 'details-no-thumbnails' ? 22 : this.detailThumbnailHeight()
@@ -1006,10 +1004,20 @@ export class ImagesComponent {
     const column = Array.from(table.querySelectorAll<HTMLTableColElement>(':scope > colgroup > col'))
       .find(col => col.dataset['tableColumnKey'] === columnKey);
     const isResizeFrozen = table.classList.contains('table-column-resize-active');
-    // Measure the header's content, not its rendered/scroll width: the latter
-    // includes the current column width and would make every double-click wider.
-    const headerContentWidth = columnIndex === 0 && header
-      ? (measureTableColumnContentWidth(table, header.cellIndex) ?? 0) + 8
+    // Measure only the label itself. Measuring the whole table column also
+    // visits the thumbnail images, whose rendered width is the current column
+    // width; feeding that result back into autofit made each double-click wider.
+    const headerLabel = columnIndex === 0
+      ? header?.querySelector<HTMLElement>(':scope > span')
+      : null;
+    const headerStyle = header ? table.ownerDocument.defaultView?.getComputedStyle(header) : null;
+    const headerContentWidth = headerLabel
+      ? headerLabel.getBoundingClientRect().width
+        + (Number.parseFloat(headerStyle?.paddingLeft ?? '') || 0)
+        + (Number.parseFloat(headerStyle?.paddingRight ?? '') || 0)
+        + (Number.parseFloat(headerStyle?.borderLeftWidth ?? '') || 0)
+        + (Number.parseFloat(headerStyle?.borderRightWidth ?? '') || 0)
+        + 8
       : 0;
     const targetWidth = columnIndex === 0
       ? Math.max(this.detailThumbnailWidth() + 4, headerContentWidth)
