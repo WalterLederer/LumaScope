@@ -150,10 +150,7 @@ export class ImagesComponent {
     selectedFolder?.classList.remove('selected-folder-row');
 
     if (!path) return;
-    const escapedPath = typeof CSS !== 'undefined' && typeof CSS.escape === 'function'
-      ? CSS.escape(path)
-      : path.replace(/\\\\/g, '\\\\\\\\').replace(/"/g, '\\\"');
-    const row = host.querySelector<HTMLElement>(`tr[data-image-path="${escapedPath}"]`);
+    const row = host.querySelector<HTMLElement>(`tr[data-image-path="${CSS.escape(path)}"]`);
     if (row) {
       row.classList.add('selected-image');
       this.selectedDetailRowElement = row;
