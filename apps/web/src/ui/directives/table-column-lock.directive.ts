@@ -29,6 +29,9 @@ export class TableColumnLockDirective implements AfterViewInit, OnDestroy {
 
   private ensureButtons(): void {
     const table = this.elementRef.nativeElement;
+    for (const [key, button] of this.buttons) {
+      if (!button.isConnected || button.closest('table') !== table) this.buttons.delete(key);
+    }
     for (const header of Array.from(table.querySelectorAll<HTMLTableCellElement>('thead th[data-table-column-key]'))) {
       const key = header.dataset['tableColumnKey'];
       if (!key || this.buttons.has(key)) continue;
@@ -40,9 +43,6 @@ export class TableColumnLockDirective implements AfterViewInit, OnDestroy {
       header.appendChild(button);
       this.buttons.set(key, button);
       this.updateButton(key);
-    }
-    for (const [key, button] of this.buttons) {
-      if (!button.isConnected || button.closest('table') !== table) this.buttons.delete(key);
     }
   }
 
