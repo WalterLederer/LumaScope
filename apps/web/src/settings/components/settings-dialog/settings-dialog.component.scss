@@ -765,8 +765,6 @@ section {
   }
 
   th {
-    position: sticky;
-    top: 0;
     background: var(--color-surface-default-highest);
   }
 }
@@ -831,9 +829,6 @@ section {
   }
 
   th {
-    position: sticky;
-    top: 0;
-    z-index: 1;
     background: var(--color-surface-default-highest);
     white-space: nowrap;
   }
@@ -935,9 +930,6 @@ section {
   }
 
   th {
-    position: sticky;
-    top: 0;
-    z-index: 1;
     background: var(--color-surface-default-highest);
     white-space: nowrap;
   }
