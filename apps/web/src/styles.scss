@@ -623,7 +623,13 @@ html body :is(
   .offline-column-resizable thead th:has(.offline-column-resizer),
   .routing-points-native-table thead th:has(.grid-column-resizer),
   .custom-poi-native-table thead th:has(.grid-column-resizer)
-) { overflow: visible !important; }
+) {
+  /* Each absolutely positioned resize handle must use its own header cell as
+     the containing block. Sticky/table positioning alone is not consistent
+     across the Browse and map-window table formatting contexts. */
+  position: relative !important;
+  overflow: visible !important;
+}
 
 /* During a drag, freeze every keyed column at its current pixel width and
    change only the active column. This prevents auto-layout redistribution. */
