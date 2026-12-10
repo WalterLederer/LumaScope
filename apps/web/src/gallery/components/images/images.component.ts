@@ -1029,6 +1029,11 @@ export class ImagesComponent {
   }
 
   private measureDetailColumnWidth(table: HTMLTableElement, column: number): number | null {
+    // The thumbnail column is sized from the selected thumbnail zoom level.
+    // Treating its image cells as text during autofit adds an unrelated delta
+    // and makes the column wider every time unconfigured columns are measured.
+    if (column === 0) return 0;
+
     const context = table.ownerDocument.createElement('canvas').getContext('2d');
     if (!context) return null;
 
