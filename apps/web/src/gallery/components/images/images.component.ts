@@ -1056,7 +1056,10 @@ export class ImagesComponent {
     const labelWidth = label && context
       ? Math.ceil(context.measureText(label.textContent?.trim() ?? '').width) + 8
       : 0;
-    return Math.max(28, this.detailThumbnailWidth() + 4, labelWidth);
+    const imageWidth = Math.max(0, ...Array.from(
+      table.querySelectorAll<HTMLImageElement>('tbody.images .detail-thumbnail-image')
+    ).map(image => image.getBoundingClientRect().width));
+    return Math.max(28, imageWidth + 4, labelWidth);
   }
 
   private measureDetailColumnWidth(table: HTMLTableElement, column: number): number | null {
