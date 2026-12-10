@@ -223,10 +223,12 @@ export class ImageGridComponent {
     const viewMode = this.viewMode();
 
     if (viewMode === 'details' || viewMode === 'details-no-thumbnails') {
-      // Folder rows are rendered before the image window and have no global
-      // image index. Only actual image rows may drive the 250-file window.
+      // Folder and image rows share the same scroll viewport and must both
+      // participate in visibility detection. Only image rows carry an
+      // absolute file index, which is used when deciding whether to replace
+      // the bounded file window.
       const rows = Array.from(viewport.querySelectorAll<HTMLElement>(
-        '.detail-native-table tbody tr[data-global-index]'
+        '.detail-native-table tbody tr.detail-virtual-row'
       ));
       const viewportRect = viewport.getBoundingClientRect();
       const visibleTop = Math.max(
@@ -237,14 +239,15 @@ export class ImageGridComponent {
         const rect = row.getBoundingClientRect();
         return rect.bottom > visibleTop && rect.top < viewportRect.bottom;
       });
+      const visibleImageRows = visibleRows.filter(row => row.dataset['globalIndex'] !== undefined);
 
-      // The viewport can temporarily show only folder rows or the virtual
-      // spacer. Without an intersecting image row there is no valid image index;
-      // wait for the next scroll event instead of guessing from folder heights.
-      if (visibleRows.length === 0) return;
+      // While the viewport is entirely within the folder section, the file
+      // window does not change. As soon as an image row enters the viewport,
+      // its DOM position already includes the height of all preceding folders.
+      if (visibleImageRows.length === 0) return;
 
-      const firstVisibleIndex = Number(visibleRows[0].dataset['globalIndex']);
-      const lastVisibleIndex = Number(visibleRows[visibleRows.length - 1].dataset['globalIndex']);
+      const firstVisibleIndex = Number(visibleImageRows[0].dataset['globalIndex']);
+      const lastVisibleIndex = Number(visibleImageRows[visibleImageRows.length - 1].dataset['globalIndex']);
       if (!Number.isFinite(firstVisibleIndex) || !Number.isFinite(lastVisibleIndex)) return;
       this.detailFirstVisibleIndex.set(Math.max(0, firstVisibleIndex));
 
