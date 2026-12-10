@@ -567,6 +567,42 @@ html body :is(.map-window, app-images) table.table-column-resize-active {
   max-width: none !important;
 }
 
+/* One shared lock control for every reorderable, keyed table. */
+html body table.table-columns-reorder-enabled thead th:has(.table-column-lock) {
+  position: relative !important;
+  padding-right: 28px !important;
+}
+html body table.table-columns-reorder-enabled .table-column-lock {
+  position: absolute !important;
+  top: 2px !important;
+  right: 12px !important;
+  z-index: 61 !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  width: 18px !important;
+  min-width: 18px !important;
+  height: 18px !important;
+  min-height: 18px !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: 3px !important;
+  background: transparent !important;
+  color: var(--color-content-default-medium) !important;
+  font: 11px/1 Arial, sans-serif !important;
+  cursor: pointer !important;
+}
+html body table.table-columns-reorder-enabled .table-column-lock:hover,
+html body table.table-columns-reorder-enabled .table-column-lock:focus-visible {
+  background: var(--color-surface-default-high) !important;
+  color: var(--color-content-primary-high) !important;
+}
+html body table.table-columns-reorder-enabled .table-column-lock:focus-visible {
+  outline: 2px solid var(--color-accent-default) !important;
+  outline-offset: 1px !important;
+}
+
 /* One resizer hit-area and visual treatment for every table, including Browse. */
 html body :is(
   .detail-native-table .column-resizer,
