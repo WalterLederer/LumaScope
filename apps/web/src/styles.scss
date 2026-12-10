@@ -277,7 +277,8 @@ html body app-map-window .offline-row-number::before {
   padding: 0 4px !important;
   border: 1px solid var(--color-content-default-low, #aaa) !important;
   border-radius: 4px !important;
-  background: var(--color-surface-default-medium, #e6e6e6) !important;
+  background: #e6e6e6 !important;
+  background-color: #e6e6e6 !important;
   color: #111 !important;
   box-shadow: 0 1px 3px rgb(0 0 0 / 35%) !important;
   font-family: inherit !important;
@@ -734,17 +735,19 @@ html body .image-controls-sidebar .image-exif-xmp-table > thead > tr:first-child
   z-index: 20 !important;
 }
 
-/* Menu surface follows the table section, regardless of wrappers inside cells. */
-html body table:not([role="presentation"]) thead button.lumascope-menu-trigger:not(:disabled) {
+/* Menu buttons use exactly the same fixed surface colors as the number badges. */
+html body table thead button.lumascope-menu-trigger:not(:disabled),
+html body table thead button.lumascope-menu-trigger:not(:disabled):is(:hover, :focus-visible, [aria-expanded="true"]) {
   background: #fff !important;
   background-color: #fff !important;
   background-image: none !important;
   color: #111 !important;
   -webkit-text-fill-color: #111 !important;
 }
-html body table:not([role="presentation"]) tbody button.lumascope-menu-trigger:not(:disabled) {
-  background: var(--color-surface-default-medium, #e6e6e6) !important;
-  background-color: var(--color-surface-default-medium, #e6e6e6) !important;
+html body table tbody button.lumascope-menu-trigger:not(:disabled),
+html body table tbody button.lumascope-menu-trigger:not(:disabled):is(:hover, :focus-visible, [aria-expanded="true"]) {
+  background: #e6e6e6 !important;
+  background-color: #e6e6e6 !important;
   background-image: none !important;
   color: #111 !important;
   -webkit-text-fill-color: #111 !important;
