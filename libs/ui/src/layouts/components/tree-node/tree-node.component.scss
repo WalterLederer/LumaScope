@@ -12,12 +12,7 @@
   transition: background-color 250ms ease-in-out;
   &.root { font-weight: bold; cursor: default; }
   &:hover { background-color: var(--color-surface-default-high); }
-  &.selected { background-color: transparent; }
-  &.selected:focus-within { background-color: var(--color-surface-default-highest); }
-  &:focus-within {
-    outline: 2px solid var(--color-content-primary-high, #0a84ff);
-    outline-offset: -2px;
-  }
+  &.selected { background-color: color-mix(in srgb, var(--color-content-primary-high, #0a84ff) 10%, transparent); }
 }
 
 .expand-indicator,
