@@ -142,7 +142,7 @@ export class ImagesComponent {
   private selectedDetailRowPath: string | null = null;
   private selectedFolderRowElement: HTMLElement | null = null;
 
-  private updateDetailFileSelection(path: string | null, row?: HTMLElement): void {
+  private updateDetailFileSelection(path: string | null, row?: ThumbnailComponent): void {
     if (path === this.selectedDetailRowPath && this.selectedDetailRowElement?.isConnected) return;
 
     this.selectedDetailRowElement?.classList.remove('selected-image');
@@ -155,7 +155,7 @@ export class ImagesComponent {
     if (!path) return;
     // Click handlers pass the row directly. Only external selection changes
     // need the fallback lookup; normal row selection stays O(1).
-    const selectedRow = row ?? (this.elementRef.nativeElement as HTMLElement)
+    const selectedRow = row?.hostElement ?? (this.elementRef.nativeElement as HTMLElement)
       .querySelector<HTMLElement>(`tr[data-image-path="${CSS.escape(path)}"]`);
     if (selectedRow) {
       selectedRow.classList.add('selected-image');
@@ -827,7 +827,7 @@ export class ImagesComponent {
     this.openRequested.emit(image);
   };
 
-  protected readonly onDetailRowSelected = (image: FileInfo, row?: HTMLElement): void => {
+  protected readonly onDetailRowSelected = (image: FileInfo, row?: ThumbnailComponent): void => {
     const startedAt = performance.now();
     console.info('[BrowseSelectionTrace] ' + JSON.stringify({ event: 'file-handler-start', path: image.path, time: startedAt }));
     this.folderRowSelectionActive = false;
