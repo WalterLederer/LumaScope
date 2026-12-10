@@ -81,6 +81,7 @@ export function startTableColumnResize(
   maximumWidth: number,
   applyWidth: (width: number) => void,
   persist: () => void,
+  autoFit?: (event: MouseEvent) => void,
 ): void {
   if (event.button !== 0 || !Number.isFinite(startWidth)) return;
   // Do not cancel pointerdown: browsers suppress the native dblclick event
@@ -91,12 +92,16 @@ export function startTableColumnResize(
   const handle = event.currentTarget as HTMLElement;
   // Browse has a dedicated virtualized measurement that understands its
   // thumbnail and action-column offsets. All other tables share this handler.
-  if (!handle.closest('table.detail-native-table')) {
+  if (autoFit || !handle.closest('table.detail-native-table')) {
     const previous = autoFitHandlers.get(handle);
     if (previous) handle.removeEventListener('dblclick', previous);
     const onDoubleClick = (doubleClick: MouseEvent): void => {
       doubleClick.preventDefault();
       doubleClick.stopPropagation();
+      if (autoFit) {
+        autoFit(doubleClick);
+        return;
+      }
       const measured = measureColumnContentWidth(handle);
       if (measured !== null) applyWidth(Math.max(minimumWidth, Math.min(maximumWidth, measured)));
     };
