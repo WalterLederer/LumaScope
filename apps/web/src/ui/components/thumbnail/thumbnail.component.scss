@@ -316,7 +316,9 @@
   word-break: normal;
 }
 :host(.view-details-mode) > .thumbnail-preview {
-  width: 100%;
+  /* Let the native table derive this column from the thumbnail's intrinsic
+     size; 100% here makes the cell claim the available table width. */
+  width: auto;
   min-width: 0;
   box-sizing: border-box;
   padding: 0;
