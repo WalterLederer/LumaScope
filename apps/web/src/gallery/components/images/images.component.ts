@@ -785,6 +785,24 @@ export class ImagesComponent {
     'suffix', 'gps', 'location', 'path', 'dynamicRange', 'thumbnailStatus', 'fullSize'
   ];
 
+  @HostListener('table-column-lock-change', ['$event'])
+  protected onDetailColumnLockChange(event: CustomEvent<{ columnKey: string; locked: boolean; width: number }>): void {
+    const index = this.detailColumnKeys.indexOf(event.detail.columnKey) - 2;
+    if (index < -2 || index > 12) return;
+    if (event.detail.locked) {
+      this.detailColumnWidths.update(current => ({
+        ...current,
+        [index]: index === 0 ? event.detail.width - this.detailThumbnailWidth() - 4 : event.detail.width
+      }));
+      return;
+    }
+    this.detailColumnWidths.update(current => {
+      const next = { ...current };
+      delete next[index];
+      return next;
+    });
+  }
+
   readonly detailColumnOrder = computed<string[]>(() => {
     const keys = this.detailColumnKeys;
     const saved = this.appConfig()?.system.tableColumnOrders?.['browse-details'] ?? [];
