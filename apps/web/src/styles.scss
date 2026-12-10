@@ -570,7 +570,6 @@ html body :is(.map-window, app-images) table.table-column-resize-active {
 /* One shared lock control for every reorderable, keyed table. */
 html body table.table-columns-reorder-enabled thead th:has(.table-column-lock) {
   position: relative !important;
-  padding-right: 28px !important;
 }
 html body table.table-columns-reorder-enabled .table-column-lock {
   position: absolute !important;
