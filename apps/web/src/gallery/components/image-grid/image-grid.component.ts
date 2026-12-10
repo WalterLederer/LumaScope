@@ -268,9 +268,10 @@ export class ImageGridComponent {
       const lastVisibleIndex = lastVisibleRowIndex - folderCount;
       this.detailFirstVisibleIndex.set(Math.max(0, firstVisibleIndex));
 
-      // Folder rows share the same row sequence and scroll geometry, but
-      // GalleryState's bounded window contains files only.
-      if (lastVisibleIndex < 0) return;
+      // Filesystem mode keeps the complete directory file list in memory.
+      // Only the table's visible DOM rows are virtualized; never replace the
+      // underlying file list with a moving 250-file window.
+      if (this.dataSource() === 'filesystem' || lastVisibleIndex < 0) return;
 
       const hasMoreAfterWindow = !this.galleryState.totalFileCountKnown()
         || windowStart + images.length < this.galleryState.totalFileCount();
@@ -291,6 +292,7 @@ export class ImageGridComponent {
     }
 
     this.updateThumbnailGridGeometry(viewport);
+    if (this.dataSource() === 'filesystem') return;
     const rowHeight = Math.max(1, this.thumbnailRowHeight());
     const columns = Math.max(1, this.thumbnailColumns());
     const firstVisibleIndex = Math.max(0, Math.floor(viewport.scrollTop / rowHeight) * columns);
