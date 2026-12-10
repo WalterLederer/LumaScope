@@ -462,8 +462,11 @@ export default class App {
   }
 
   static setDevToolsOpen(open: boolean) {
-    for (const window of App.getApplicationWindows()) {
-      if (window.webContents.isDestroyed()) continue;
+    // This setting controls the primary application's DevTools. Opening
+    // DevTools on every auxiliary renderer activates its owning BrowserWindow;
+    // the Location window was last in the list and therefore came to front.
+    const window = App.mainWindow;
+    if (window && !window.isDestroyed() && !window.webContents.isDestroyed()) {
       if (open) {
         if (!window.webContents.isDevToolsOpened()) window.webContents.openDevTools();
       } else if (window.webContents.isDevToolsOpened()) {
