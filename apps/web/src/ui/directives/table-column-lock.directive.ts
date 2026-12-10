@@ -56,6 +56,7 @@ export class TableColumnLockDirective implements AfterViewInit, OnDestroy {
     const column = table.querySelector<HTMLTableColElement>(`:scope > colgroup > col[data-table-column-key="${CSS.escape(key)}"]`);
     if (!header || !column) return;
 
+    const currentWidth = header.getBoundingClientRect().width;
     if (this.lockedColumns.has(key)) {
       this.lockedColumns.delete(key);
       table.style.removeProperty(`--table-column-width-${key}`);
@@ -75,6 +76,10 @@ export class TableColumnLockDirective implements AfterViewInit, OnDestroy {
     }
     table.classList.toggle('table-column-lock-active', this.lockedColumns.size > 0);
     this.updateButton(key);
+    table.dispatchEvent(new CustomEvent('table-column-lock-change', {
+      bubbles: true,
+      detail: { columnKey: key, locked: this.lockedColumns.has(key), width: currentWidth }
+    }));
   }
 
   private updateButton(key: string): void {
