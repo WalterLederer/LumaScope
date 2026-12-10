@@ -821,7 +821,8 @@ html body :is(app-map-window, app-images) :is(
   .routing-points-native-table,
   .custom-poi-native-table,
   .offline-address-results-table
-) > thead > tr:first-child > th {
+) > thead > tr:first-child > th,
+html body .image-controls-sidebar .image-exif-xmp-table > thead > tr:first-child > th {
   position: sticky !important;
   top: 0 !important;
   z-index: 20 !important;
