@@ -21,6 +21,7 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { formatNumber } from '../../../ui/utils/format-number';
 import { measureTableColumnsContentWidths, startTableHeaderColumnResize, startTableColumnResize } from '../../../ui/utils/table-column-resize';
 import { TableColumnReorderDirective } from '../../../ui/directives/table-column-reorder.directive';
+import { TableColumnLockDirective } from '../../../ui/directives/table-column-lock.directive';
 import { TableHeightResizeDirective } from '../../../ui/directives/table-height-resize.directive';
 import { buildGpxSymbolTransform, GPX_SYMBOLS, GPX_VEHICLE_SYMBOLS, gpxAnimationDuration, normalizeGpxSymbolSettings } from './gpx-animation';
 import { OfflineMapRenderer, createOnlineMapStyle, createOsmAndMapStyle, createOsmAndAtlasMapStyle, createOsmAndAtlasLargeMapStyle, cacheHillshadeTile, createHillshadeTileCacheKey, getCachedHillshadeTile, registerOsmAndAtlasTileProtocol, registerOsmAndAtlasLargeTileProtocol, registerOsmAndLabelsTileProtocol, emitOsmAndLabelsTileStatus, registerOsmAndHillshadeTileProtocol, registerOsmAndTileProtocol, registerMapsforgeTileProtocol, setMapsforgeTileProtocolActive, createMapsforgeMapStyle, registerGarminImgTileProtocol, setGarminImgTileProtocolActive, createGarminImgMapStyle, setOfflineRenderConcurrency, runOfflineRenderTask, subscribeOfflineRenderStatus, type OfflineRenderTaskStatus, type OfflinePhotoMarker, type OfflineMapStyle } from './offline-map-renderer';
@@ -125,7 +126,7 @@ interface MapErrorEntry {
 @Component({
   selector: 'app-map-window',
   standalone: true,
-  imports: [SliderComponent, GpxDatabaseImportComponent, GpxTrackPreviewComponent, RendererMemoryPanelComponent, TableColumnReorderDirective,
+  imports: [SliderComponent, GpxDatabaseImportComponent, GpxTrackPreviewComponent, RendererMemoryPanelComponent, TableColumnReorderDirective, TableColumnLockDirective,
     TableHeightResizeDirective,
     ButtonTooltipDirective
   ],
