@@ -39,6 +39,7 @@ export class TableColumnLockDirective implements AfterViewInit, OnDestroy {
       if (!column) continue;
       const button = table.ownerDocument.createElement('button');
       button.type = 'button';
+      button.tabIndex = -1;
       button.className = 'table-column-lock';
       button.dataset['tableColumnLockKey'] = key;
       button.addEventListener('click', event => this.toggleColumn(event, key));
