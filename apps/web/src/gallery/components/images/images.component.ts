@@ -39,7 +39,7 @@ import { TableHeightResizeDirective } from '../../../ui/directives/table-height-
 import { TimelineIndicatorsComponent } from '../timeline-indicators/timeline-indicators.component';
 import { imageUrl, thumbUrl } from '../../../viewer/utils/image-url';
 import { formatDecimalNumber, formatNumber } from '../../../ui/utils/format-number';
-import { startTableColumnResize } from '../../../ui/utils/table-column-resize';
+import { measureTableColumnContentWidth, startTableColumnResize } from '../../../ui/utils/table-column-resize';
 import { GalleryViewMode, groupImagesByYearAndMonth, YearGroup } from './images.component.types';
 
 type DetailSortColumn = 'name' | 'date' | 'gpsDate' | 'size' | 'suffix' | 'gps' | 'location' | 'path';
@@ -1006,8 +1006,13 @@ export class ImagesComponent {
     const column = Array.from(table.querySelectorAll<HTMLTableColElement>(':scope > colgroup > col'))
       .find(col => col.dataset['tableColumnKey'] === columnKey);
     const isResizeFrozen = table.classList.contains('table-column-resize-active');
+    // Measure the header's content, not its rendered/scroll width: the latter
+    // includes the current column width and would make every double-click wider.
+    const headerContentWidth = columnIndex === 0 && header
+      ? (measureTableColumnContentWidth(table, header.cellIndex) ?? 0) + 8
+      : 0;
     const targetWidth = columnIndex === 0
-      ? Math.max(this.detailThumbnailWidth() + 4, header?.scrollWidth ?? 0)
+      ? Math.max(this.detailThumbnailWidth() + 4, headerContentWidth)
       : width;
     const previousWidth = header?.getBoundingClientRect().width ?? 0;
 
