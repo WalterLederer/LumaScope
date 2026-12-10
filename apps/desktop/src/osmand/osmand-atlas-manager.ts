@@ -1054,34 +1054,21 @@ export class OsmAndAtlasManager {
       let selectedPaths = this.getFallbackObfPaths();
       try {
         const appSettings = readAppSettings();
-        const settings = (appSettings.offline ?? appSettings.offlineMaps ?? appSettings.Maps ?? {}) as {
-          paths?: unknown;
-          filePaths?: unknown;
-        };
-        const configuredPaths = Array.isArray(settings.paths) ? settings.paths : settings.filePaths;
-        if (Array.isArray(configuredPaths)) {
-          const savedPaths: Array<{ path: string; enabled: boolean }> = Array.isArray(configuredPaths)
-            ? configuredPaths.flatMap(entry => {
-              if (typeof entry === 'string') return [{ path: entry, enabled: true }];
-              if (entry && typeof entry === 'object'
-                && typeof (entry as { path?: unknown }).path === 'string'
-                && typeof (entry as { enabled?: unknown }).enabled === 'boolean') {
-                return [{ path: (entry as { path: string }).path, enabled: (entry as { enabled: boolean }).enabled }];
-              }
-              return [];
-            })
-            : configuredPaths && typeof configuredPaths === 'object'
-              ? Object.entries(configuredPaths as Record<string, unknown>)
-                .filter((entry): entry is [string, boolean] => typeof entry[1] === 'boolean')
-                .map(([path, enabled]) => ({ path, enabled }))
-              : [];
-          // The enabled flags in paths are the sole source of truth.
-          // Do not apply a separately persisted regional preset here.
-          selectedPaths = savedPaths
-            .filter(entry => entry.enabled && /.obf$/i.test(entry.path))
-            .map(entry => entry.path)
-            .filter(path => existsSync(path));
-        }
+        const settings = appSettings.offline && typeof appSettings.offline === 'object'
+          ? appSettings.offline as { paths?: unknown } : {};
+        const configuredPaths = Array.isArray(settings.paths) ? settings.paths : [];
+        const savedPaths = configuredPaths.flatMap(entry =>
+          entry && typeof entry === 'object'
+            && typeof (entry as { path?: unknown }).path === 'string'
+            && typeof (entry as { enabled?: unknown }).enabled === 'boolean'
+            && (entry as { type?: unknown }).type === 'obf'
+            ? [{ path: (entry as { path: string }).path, enabled: (entry as { enabled: boolean }).enabled }]
+            : []
+        );
+        selectedPaths = savedPaths
+          .filter(entry => entry.enabled)
+          .map(entry => entry.path)
+          .filter(path => existsSync(path));
       } catch { /* Keep configured fallback OBF maps. */ }
       if (selectedPaths.length === this.obfPaths.length
         && selectedPaths.every((path, index) => path === this.obfPaths[index])) return;
