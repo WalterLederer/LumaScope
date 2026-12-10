@@ -53,6 +53,8 @@ interface GarminImgResponse {
     has_overview_levels: boolean;
     zoom_levels: Array<{ level: number; bits: number }>;
   }>;
+  map_timings?: Array<{ name: string; construct_ms: number; load_ms: number; total_ms: number }>;
+  open_total_ms?: number;
   [key: string]: unknown;
 }
 
@@ -93,6 +95,14 @@ class GarminImgWorkerClient {
             return `  ${map.name}: ${boundsText}; overview=${map.has_overview_levels ? 'yes' : 'no'}; levels=${levels || 'n/a'}`;
           });
           console.info(`[Garmin IMG] Loaded ${response.maps.length} map(s):\\n${mapSummary.join('\n')}`);
+          const timings = (response.map_timings ?? []).map(item =>
+            `${item.name}: construct=${item.construct_ms}ms, load=${item.load_ms}ms, total=${item.total_ms}ms`
+          );
+          console.info('[Garmin IMG][open breakdown]', {
+            pid: this.child?.pid ?? null,
+            processOpenMs: response.open_total_ms ?? null,
+            maps: timings
+          });
         }
         const workerResponseMs = Math.round(performance.now() - workerStartedAt);
         const totalMs = Math.round(performance.now() - requestedAt);
@@ -160,6 +170,7 @@ class GarminImgWorkerClient {
     this.starting = (async () => {
       if (!existsSync(this.helperPath)) throw new Error('Garmin IMG renderer helper not found: ' + this.helperPath
         + '. Build it with npm run build:garmin-img-renderer.');
+      const spawnStartedAt = performance.now();
       const child = spawn(this.helperPath, ['--worker'], {
         stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true, cwd: dirname(this.helperPath), env: this.environment
       });
@@ -185,7 +196,14 @@ class GarminImgWorkerClient {
         if (this.child === child) this.child = null;
       });
       await new Promise<void>((resolve, reject) => {
-        child.once('spawn', resolve);
+        child.once('spawn', () => {
+          console.info('[Garmin IMG][process] spawned', {
+            pid: child.pid ?? null,
+            spawnMs: Math.round(performance.now() - spawnStartedAt),
+            helperPath: this.helperPath
+          });
+          resolve();
+        });
         child.once('error', reject);
       });
     })();
