@@ -104,8 +104,6 @@ const defaultDetailTablePreferences: DetailTablePreferences = {
     '[style.--thumb-height.px]': 'dimensions().height',
     '[style.--detail-thumb-width.px]': 'detailThumbnailWidth()',
     '[style.--detail-thumb-height.px]': 'detailThumbnailHeight()',
-    '[style.--detail-row-height.px]': 'detailVirtualRowHeight()',
-    '[style.--detail-row-content-height.px]': 'detailVirtualRowContentHeight()',
     '[style.--detail-row-gap.px]': 'detailPreferenceValues().rowVerticalGap',
     '[style.--detail-date-progress-color]': 'detailPreferenceValues().date',
     '[style.--detail-gps-date-progress-color]': 'detailPreferenceValues().gpsDate',
