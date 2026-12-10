@@ -97,6 +97,30 @@ export class ThumbnailComponent implements OnDestroy {
   private clickSequence = 0;
   private fallbackClickTimer: ReturnType<typeof setTimeout> | null = null;
   private fallbackPointerSequence = 0;
+  private pendingNativeClickDocument: Document | null = null;
+  private pendingNativeClickTimer: ReturnType<typeof setTimeout> | null = null;
+
+  private readonly onDocumentNativeClickCapture = (event: MouseEvent): void => {
+    const host = this.elementRef.nativeElement as HTMLElement;
+    const eventPath = event.composedPath();
+    console.info('[ClickFallbackTrace] ' + JSON.stringify({
+      table: 'browse', stage: 'document-click-capture',
+      isTrusted: event.isTrusted, detail: event.detail, button: event.button,
+      reachesThumbnail: eventPath.includes(host),
+      target: event.target instanceof Element
+        ? event.target.tagName + '.' + String(event.target.className ?? '') : null,
+      hostConnected: host.isConnected, defaultPrevented: event.defaultPrevented,
+      path: this.image().path, time: performance.now()
+    }));
+    this.clearNativeClickObserver();
+  };
+
+  private clearNativeClickObserver(): void {
+    this.pendingNativeClickDocument?.removeEventListener('click', this.onDocumentNativeClickCapture, true);
+    this.pendingNativeClickDocument = null;
+    if (this.pendingNativeClickTimer !== null) clearTimeout(this.pendingNativeClickTimer);
+    this.pendingNativeClickTimer = null;
+  }
 
   readonly onCompatibilityMouseEvent = (event: MouseEvent): void => {
     if (event.button !== 0) return;
@@ -114,6 +138,20 @@ export class ThumbnailComponent implements OnDestroy {
     this.primaryPointerId = null;
     if (event.button !== 0 || !(event.target instanceof Element)
       || event.target.closest('button, a, input, select, textarea, [role="button"], [role="menuitem"]')) return;
+    this.clearNativeClickObserver();
+    const diagnosticDocument = this.elementRef.nativeElement.ownerDocument as Document;
+    this.pendingNativeClickDocument = diagnosticDocument;
+    diagnosticDocument.addEventListener('click', this.onDocumentNativeClickCapture, true);
+    this.pendingNativeClickTimer = setTimeout(() => {
+      this.pendingNativeClickTimer = null;
+      this.pendingNativeClickDocument?.removeEventListener('click', this.onDocumentNativeClickCapture, true);
+      this.pendingNativeClickDocument = null;
+      console.info('[ClickFallbackTrace] ' + JSON.stringify({
+        table: 'browse', stage: 'document-click-not-observed',
+        sequence: this.fallbackPointerSequence, path: this.image().path,
+        hostConnected: this.elementRef.nativeElement.isConnected, time: performance.now()
+      }));
+    }, 100);
     this.primaryPointerId = event.pointerId;
     this.primaryPointerStartX = event.clientX;
     this.primaryPointerStartY = event.clientY;
@@ -144,6 +182,7 @@ export class ThumbnailComponent implements OnDestroy {
     }));
     this.primaryPointerId = null;
     this.pendingPointerDiagnosticId = null;
+    this.clearNativeClickObserver();
   };
 
   readonly onPrimaryPointerCaptureChange = (event: PointerEvent): void => {
