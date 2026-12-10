@@ -640,11 +640,12 @@ export class ImagesComponent {
   readonly thumbnailResolutionPercent = computed(() =>
     Math.round((Math.max(this.dimensions().width, this.dimensions().height) / 512) * 100)
   );
-  // Details thumbnails use the selected thumbnail dimensions directly.
-  // Keeping the same dimensions here makes the table column track the image
-  // instead of applying a second, unrelated scale to the selected zoom level.
-  readonly detailThumbnailWidth = computed(() => this.dimensions().width);
-  readonly detailThumbnailHeight = computed(() => this.dimensions().height);
+  readonly detailThumbnailWidth = computed(() => {
+    const width = this.dimensions().width;
+    // Keep the Details preview independently scaled from the thumbnail grid.
+    return Math.round(24 + ((width - 96) / (512 - 96)) * 296);
+  });
+  readonly detailThumbnailHeight = computed(() => Math.round(this.detailThumbnailWidth() * 0.75));
   readonly detailVirtualRowContentHeight = computed(() => Math.max(
     Math.ceil(this.detailFontSize() * 1.25),
     this.viewMode() === 'details-no-thumbnails' ? 22 : this.detailThumbnailHeight()
@@ -1004,20 +1005,19 @@ export class ImagesComponent {
     const column = Array.from(table.querySelectorAll<HTMLTableColElement>(':scope > colgroup > col'))
       .find(col => col.dataset['tableColumnKey'] === columnKey);
     const isResizeFrozen = table.classList.contains('table-column-resize-active');
-    // Measure only the label itself. Measuring the whole table column also
-    // visits the thumbnail images, whose rendered width is the current column
-    // width; feeding that result back into autofit made each double-click wider.
+    // Measure the fixed label text with canvas. DOM geometry is deliberately
+    // excluded: flex/table layout can make the label's box inherit the current
+    // column width, feeding that width back into every subsequent autofit.
     const headerLabel = columnIndex === 0
       ? header?.querySelector<HTMLElement>(':scope > span')
       : null;
-    const headerStyle = header ? table.ownerDocument.defaultView?.getComputedStyle(header) : null;
-    const headerContentWidth = headerLabel
-      ? headerLabel.getBoundingClientRect().width
-        + (Number.parseFloat(headerStyle?.paddingLeft ?? '') || 0)
-        + (Number.parseFloat(headerStyle?.paddingRight ?? '') || 0)
-        + (Number.parseFloat(headerStyle?.borderLeftWidth ?? '') || 0)
-        + (Number.parseFloat(headerStyle?.borderRightWidth ?? '') || 0)
-        + 8
+    const headerStyle = headerLabel ? table.ownerDocument.defaultView?.getComputedStyle(headerLabel) : null;
+    const measureContext = columnIndex === 0
+      ? table.ownerDocument.createElement('canvas').getContext('2d')
+      : null;
+    if (measureContext && headerStyle) measureContext.font = headerStyle.font;
+    const headerContentWidth = headerLabel && measureContext
+      ? Math.ceil(measureContext.measureText(headerLabel.textContent?.trim() ?? '').width) + 8
       : 0;
     const targetWidth = columnIndex === 0
       ? Math.max(this.detailThumbnailWidth() + 4, headerContentWidth)
