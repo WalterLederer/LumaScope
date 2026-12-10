@@ -139,6 +139,12 @@ export class ImagesComponent {
   readonly selectedBrowseRowPath = signal<string | null>(null);
   private folderRowSelectionActive = false;
 
+  protected readonly focusTableHost = (event: MouseEvent): void => {
+    const target = event.target;
+    if (target instanceof Element && target.closest('button, a, input, select, textarea, [role="separator"], [role="menuitem"]')) return;
+    (this.elementRef.nativeElement as HTMLElement).focus({ preventScroll: true });
+  };
+
   protected readonly selectFolderRow = (path: string): void => {
     const startedAt = performance.now();
     console.info('[BrowseSelectionTrace] ' + JSON.stringify({ event: 'folder-handler-start', path, time: startedAt }));
