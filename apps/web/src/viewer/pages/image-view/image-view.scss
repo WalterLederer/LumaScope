@@ -2122,9 +2122,6 @@
   overflow-wrap: anywhere;
 }
 .image-controls-sidebar .image-exif-xmp-table th {
-  position: sticky;
-  top: 0;
-  z-index: 1;
   background: var(--color-surface-default-high);
   color: var(--color-content-default-high);
   font-weight: 700;
