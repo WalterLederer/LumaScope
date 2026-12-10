@@ -223,12 +223,11 @@ export class ImageGridComponent {
     const viewMode = this.viewMode();
 
     if (viewMode === 'details' || viewMode === 'details-no-thumbnails') {
-      // Folder and image rows share the same scroll viewport and must both
-      // participate in visibility detection. Only image rows carry an
-      // absolute file index, which is used when deciding whether to replace
-      // the bounded file window.
+      // Every rendered row has one absolute row index: folders first,
+      // followed by files. Scroll geometry therefore treats both row types
+      // identically; only the file-window offset is translated past folders.
       const rows = Array.from(viewport.querySelectorAll<HTMLElement>(
-        '.detail-native-table tbody tr.detail-virtual-row'
+        '.detail-native-table tbody tr.detail-virtual-row[data-global-index]'
       ));
       const viewportRect = viewport.getBoundingClientRect();
       const visibleTop = Math.max(
@@ -239,17 +238,20 @@ export class ImageGridComponent {
         const rect = row.getBoundingClientRect();
         return rect.bottom > visibleTop && rect.top < viewportRect.bottom;
       });
-      const visibleImageRows = visibleRows.filter(row => row.dataset['globalIndex'] !== undefined);
+      if (visibleRows.length === 0) return;
 
-      // While the viewport is entirely within the folder section, the file
-      // window does not change. As soon as an image row enters the viewport,
-      // its DOM position already includes the height of all preceding folders.
-      if (visibleImageRows.length === 0) return;
+      const firstVisibleRowIndex = Number(visibleRows[0].dataset['globalIndex']);
+      const lastVisibleRowIndex = Number(visibleRows[visibleRows.length - 1].dataset['globalIndex']);
+      if (!Number.isFinite(firstVisibleRowIndex) || !Number.isFinite(lastVisibleRowIndex)) return;
 
-      const firstVisibleIndex = Number(visibleImageRows[0].dataset['globalIndex']);
-      const lastVisibleIndex = Number(visibleImageRows[visibleImageRows.length - 1].dataset['globalIndex']);
-      if (!Number.isFinite(firstVisibleIndex) || !Number.isFinite(lastVisibleIndex)) return;
+      const folderCount = this.browseFolders().length;
+      const firstVisibleIndex = firstVisibleRowIndex - folderCount;
+      const lastVisibleIndex = lastVisibleRowIndex - folderCount;
       this.detailFirstVisibleIndex.set(Math.max(0, firstVisibleIndex));
+
+      // Folder rows occupy the initial part of the shared row-index sequence,
+      // but are not part of GalleryState's file window.
+      if (lastVisibleIndex < 0) return;
 
       const hasMoreAfterWindow = !this.galleryState.totalFileCountKnown()
         || windowStart + images.length < this.galleryState.totalFileCount();
@@ -259,7 +261,7 @@ export class ImageGridComponent {
       const nearWindowEnd = hasMoreAfterWindow
         && lastVisibleIndex >= windowStart + images.length - threshold;
       if (nearWindowStart || nearWindowEnd) {
-        const anchorIndex = nearWindowEnd ? lastVisibleIndex : firstVisibleIndex;
+        const anchorIndex = nearWindowEnd ? lastVisibleIndex : Math.max(0, firstVisibleIndex);
         // Keep the viewport close to the beginning of the replacement window.
         // Centering the anchor can put it near the end of the new virtual slice
         // and make the list jump when the bounded page is replaced.
