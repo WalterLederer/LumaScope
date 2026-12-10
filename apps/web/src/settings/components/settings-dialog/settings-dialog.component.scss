@@ -654,9 +654,11 @@ section {
 .database-scan-live-table th,
 .database-scan-live-table td {
   padding: 4px 6px;
+  border: 1px solid var(--color-content-default-low);
+}
+.database-scan-live-table td {
   text-align: left;
   vertical-align: top;
-  border: 1px solid var(--color-content-default-low);
 }
 .database-scan-live-table td:last-child {
   max-width: 520px;
@@ -760,6 +762,9 @@ section {
   td {
     padding: var(--dim-small);
     border-bottom: 1px solid var(--color-content-default-low);
+  }
+
+  td {
     text-align: left;
     vertical-align: top;
   }
@@ -824,6 +829,9 @@ section {
   td {
     padding: 6px 8px;
     border-bottom: 1px solid var(--color-content-default-low);
+  }
+
+  td {
     text-align: left;
     vertical-align: top;
   }
@@ -925,6 +933,9 @@ section {
   td {
     padding: var(--dim-small) var(--dim-medium);
     border-bottom: 1px solid var(--color-content-default-low);
+  }
+
+  td {
     text-align: left;
     vertical-align: middle;
   }
@@ -1003,9 +1014,12 @@ section {
   th, td {
     padding: var(--dim-small) var(--dim-medium);
     border-bottom: 1px solid var(--color-content-default-low);
+    white-space: nowrap;
+  }
+
+  td {
     text-align: left;
     vertical-align: top;
-    white-space: nowrap;
   }
 
   thead th {
