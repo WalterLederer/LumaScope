@@ -3,8 +3,6 @@
 .detail-native-table > thead > tr > th.detail-row-number-statistics {
   position: relative;
   min-width: 0;
-  padding-left: 0;
-  padding-right: 0;
 }
 .detail-native-table > tbody.images.details-list > tr > td.detail-row-number {
   display: table-cell;
@@ -281,8 +279,10 @@
 .database-scan-progress-table th,
 .database-scan-progress-table td {
   padding: 3px 7px;
-  text-align: left;
   border: 1px solid var(--color-border-default, rgb(128 128 128 / 25%));
+}
+.database-scan-progress-table td {
+  text-align: left;
 }
 .database-scan-progress-table td:last-child {
   max-width: 520px;
@@ -380,8 +380,7 @@
   position: relative;
   box-sizing: border-box;
   min-width: 0;
-  padding: 5px 8px 5px 12px;
-  text-align: left;
+  padding: 5px 8px;
   vertical-align: middle;
   overflow: hidden;
   text-overflow: clip;
@@ -436,10 +435,9 @@
 }
 
 .detail-native-table thead tr { height: auto; }
+.detail-native-table tbody td { text-align: left; }
 .detail-native-table thead .detail-header-labels th {
   height: 34px;
-  padding: 7px 8px 6px 12px;
-  vertical-align: middle;
 }
 
 .detail-native-table thead .detail-header-statistics th small {
