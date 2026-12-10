@@ -261,6 +261,16 @@ html body :is(table:not([role="presentation"]):focus-within, app-images:focus-wi
   filter: none !important;
 }
 
+/* Tile previews use an overlay rather than cell backgrounds. Hide that
+   overlay whenever focus has moved outside Browse, just like detail rows. */
+html body app-images:not(:focus-within) app-thumbnail.selected-image {
+  background: transparent !important;
+  box-shadow: none !important;
+}
+html body app-images:not(:focus-within) app-thumbnail.selected-image::after {
+  display: none !important;
+}
+
 /* Native sortable table headers: sorting is a header interaction, not a nested button. */
 html body table thead th[aria-sort] { cursor: pointer; }
 html body table thead th[aria-sort]:focus-visible { outline: 2px solid var(--color-content-primary-high, #0a84ff); outline-offset: -2px; }
