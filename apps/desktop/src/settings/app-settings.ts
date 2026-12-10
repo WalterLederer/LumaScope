@@ -22,7 +22,7 @@ const settingsUpdateDiagnostics = new Map<string, SettingsUpdateDiagnostic>();
 let settingsUpdateDiagnosticsTimer: ReturnType<typeof setInterval> | null = null;
 
 const recordSettingsUpdateCall = (section: string, values: Record<string, unknown>): void => {
-  const caller = new Error().stack?.split('\\n').slice(2, 8).join(' | ') ?? 'unknown';
+  const caller = new Error().stack?.split('\n').slice(2, 8).join(' | ') ?? 'unknown';
   const key = section + '|' + caller;
   const current = settingsUpdateDiagnostics.get(key);
   if (current) {
