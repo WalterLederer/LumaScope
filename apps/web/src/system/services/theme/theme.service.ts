@@ -35,11 +35,7 @@ export class ThemeService {
   readonly tabBarStyle = signal<TabBarStyle>('classic');
 
   private readInitialTheme(): AppTheme {
-    try {
-      const stored = this.document.defaultView?.localStorage.getItem('theme');
-      if (stored === 'light' || stored === 'dark') return stored;
-    } catch { /* Fall back to the document theme when storage is unavailable. */ }
-    return this.document.documentElement.dataset['theme'] === 'light' ? 'light' : 'light';
+    return this.document.documentElement.dataset['theme'] === 'dark' ? 'dark' : 'light';
   }
 
   constructor() {
@@ -49,11 +45,6 @@ export class ThemeService {
       this.configuration.applyPreferencesConfig(values as Parameters<Configuration['applyPreferencesConfig']>[0]);
     });
 
-    this.document.defaultView?.addEventListener('storage', event => {
-      if (event.key === 'theme' && (event.newValue === 'light' || event.newValue === 'dark')) {
-        this.setTheme(event.newValue, false);
-      }
-    });
 
     this.configuration.config()
       .pipe(takeUntilDestroyed())
@@ -263,7 +254,6 @@ export class ThemeService {
     this.current.set(theme);
     this.document.documentElement.dataset['theme'] = theme;
     this.document.documentElement.style.colorScheme = theme;
-    try { this.document.defaultView?.localStorage.setItem('theme', theme); } catch { /* Theme remains active for this window. */ }
     if (broadcast && changed) this.desktop?.Theme.broadcast(theme);
   };
 }
