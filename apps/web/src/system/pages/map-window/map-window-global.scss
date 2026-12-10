@@ -562,8 +562,8 @@ app-map-window {
     .color-swatch{display:inline-flex;align-items:center;justify-content:center;min-width:78px;padding:3px 6px;border-radius:3px;font:11px/1.3 ui-monospace,monospace;font-weight:600}
     .color-swatch-off{background:var(--color-surface-default-medium,#555);color:var(--color-content-default-high,#fff)}
     .map-content{position:relative;display:flex;flex:1 1 auto;flex-direction:column;width:100%;min-width:0;min-height:0;overflow:hidden}
-    .offline-map-list-view{display:flex;flex:1 1 auto;flex-direction:column;min-width:0;min-height:0;overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;background:var(--color-surface-default-low,#202124)}
-    .offline-map-list-view .mbtiles-map-list{flex:0 1 auto;max-height:none;overflow-x:auto;overflow-y:visible}
+    .offline-map-list-view{display:flex;flex:1 1 auto;flex-direction:column;min-width:0;min-height:0;overflow-x:auto;overflow-y:auto;overscroll-behavior:contain;background:var(--color-surface-default-low,#202124)}
+    .offline-map-list-view .mbtiles-map-list{flex:0 1 auto;max-height:none;overflow:visible}
     .map-viewport{position:relative;z-index:0;display:flex;flex:1 1 auto;flex-direction:column;width:100%;min-width:0;min-height:0;overflow:hidden}
     .gpx-speed-map-legend{position:absolute;z-index:1200;top:10px;right:10px;display:flex;flex-direction:column;gap:5px;max-width:min(360px,calc(100% - 20px));padding:7px 9px;border:1px solid rgba(128,128,128,.45);border-radius:7px;background:color-mix(in srgb,Canvas 90%,transparent);color:CanvasText;box-shadow:0 2px 8px rgba(0,0,0,.28);pointer-events:none;backdrop-filter:blur(5px)}
     .gpx-speed-map-legend .gpx-speed-legend{display:flex;align-items:center;gap:7px;min-width:0;font-size:10px;font-variant-numeric:tabular-nums}
@@ -970,11 +970,6 @@ app-map-window {
   overflow: hidden;
   text-overflow: clip;
   white-space: nowrap;
-}
-.gpx-database-native-table th {
-  position: sticky;
-  top: 0;
-  z-index: 3;
 }
 /* Preserve native table row layout; shared styles own header sizing and spacing. */
 .gpx-database-native-table > thead { display: table-header-group; }
@@ -1985,7 +1980,6 @@ app-map-window .location-reverse-geocoding .fix-location-position-table tr.fix-l
   font-variant-numeric: tabular-nums;
   color: var(--color-content-default-medium, #aaa);
 }
-.map-window .routing-points-native-table thead th { position: sticky; top: 0; z-index: 5; }
 .map-window .routing-points-native-table .routing-point-active-cell input { width: 14px; height: 14px; margin: 0; }
 
 
@@ -2006,21 +2000,11 @@ app-map-window .location-reverse-geocoding .fix-location-position-table tr.fix-l
 
 
 
-/* The offline catalogue scrolls inside its own viewport. Keep only the
-   sticky positioning here; the shared table-header contract owns its frame
-   and background, including the inset borders that remain visible on scroll. */
-.map-window .mbtiles-map-table thead th {
-  position: sticky !important;
-  top: 0 !important;
-  z-index: 20 !important;
-}
-
 /* The offline list must not become a vertical scroll container for sticky
    headers; vertical scrolling belongs to the surrounding settings panel. */
 .map-window .mbtiles-map-list {
   max-height: none !important;
-  overflow-x: auto !important;
-  overflow-y: visible !important;
+  overflow: visible !important;
   overscroll-behavior: contain;
 }
 .map-window .mbtiles-map-list > .offline-files-resizable-table {
