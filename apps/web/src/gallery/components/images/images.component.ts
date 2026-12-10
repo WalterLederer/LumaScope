@@ -139,21 +139,27 @@ export class ImagesComponent {
   readonly selectedBrowseRowPath = signal<string | null>(null);
   private folderRowSelectionActive = false;
   private selectedDetailRowElement: HTMLElement | null = null;
+  private selectedDetailRowPath: string | null = null;
+  private selectedFolderRowElement: HTMLElement | null = null;
 
-  private updateDetailFileSelection(path: string | null): void {
-    const host = this.elementRef.nativeElement as HTMLElement;
-    const previous = this.selectedDetailRowElement;
-    if (previous?.isConnected) previous.classList.remove('selected-image');
+  private updateDetailFileSelection(path: string | null, row?: HTMLElement): void {
+    if (path === this.selectedDetailRowPath && this.selectedDetailRowElement?.isConnected) return;
+
+    this.selectedDetailRowElement?.classList.remove('selected-image');
     this.selectedDetailRowElement = null;
+    this.selectedDetailRowPath = path;
 
-    const selectedFolder = host.querySelector<HTMLElement>('.selected-folder-row');
-    selectedFolder?.classList.remove('selected-folder-row');
+    this.selectedFolderRowElement?.classList.remove('selected-folder-row');
+    this.selectedFolderRowElement = null;
 
     if (!path) return;
-    const row = host.querySelector<HTMLElement>(`tr[data-image-path="${CSS.escape(path)}"]`);
-    if (row) {
-      row.classList.add('selected-image');
-      this.selectedDetailRowElement = row;
+    // Click handlers pass the row directly. Only external selection changes
+    // need the fallback lookup; normal row selection stays O(1).
+    const selectedRow = row ?? (this.elementRef.nativeElement as HTMLElement)
+      .querySelector<HTMLElement>(`tr[data-image-path="${CSS.escape(path)}"]`);
+    if (selectedRow) {
+      selectedRow.classList.add('selected-image');
+      this.selectedDetailRowElement = selectedRow;
     }
   }
 
@@ -163,10 +169,16 @@ export class ImagesComponent {
     (this.elementRef.nativeElement as HTMLElement).focus({ preventScroll: true });
   };
 
-  protected readonly selectFolderRow = (path: string): void => {
+  protected readonly selectFolderRow = (path: string, row?: HTMLElement): void => {
     const startedAt = performance.now();
     console.info('[BrowseSelectionTrace] ' + JSON.stringify({ event: 'folder-handler-start', path, time: startedAt }));
     if (!path?.trim()) return;
+    this.selectedDetailRowElement?.classList.remove('selected-image');
+    this.selectedDetailRowElement = null;
+    this.selectedDetailRowPath = null;
+    this.selectedFolderRowElement?.classList.remove('selected-folder-row');
+    this.selectedFolderRowElement = row ?? null;
+    this.selectedFolderRowElement?.classList.add('selected-folder-row');
     this.folderRowSelectionActive = true;
     this.selectedBrowseRowPath.set(path);
     this.selectedImagePathChanged.emit(null);
@@ -815,11 +827,11 @@ export class ImagesComponent {
     this.openRequested.emit(image);
   };
 
-  protected readonly onDetailRowSelected = (image: FileInfo): void => {
+  protected readonly onDetailRowSelected = (image: FileInfo, row?: HTMLElement): void => {
     const startedAt = performance.now();
     console.info('[BrowseSelectionTrace] ' + JSON.stringify({ event: 'file-handler-start', path: image.path, time: startedAt }));
     this.folderRowSelectionActive = false;
-    this.updateDetailFileSelection(image.path);
+    this.updateDetailFileSelection(image.path, row);
     if (this.selectedBrowseRowPath() !== null) this.selectedBrowseRowPath.set(null);
     // Keep the Image tab's explicit-open target in sync with row selection.
     // Last-used folder tracking is deliberately limited to explicit detail-row
