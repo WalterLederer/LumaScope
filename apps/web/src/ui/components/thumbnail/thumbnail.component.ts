@@ -214,7 +214,7 @@ export class ThumbnailComponent implements OnDestroy {
     const image = this.image();
     console.info('[ClickFallbackTrace] ' + JSON.stringify({
       table: 'browse', stage: 'pointerup', pointerId: event.pointerId,
-      sequence: fallbackSequence, clickSequence: sequence, movement,
+      sequence: fallbackSequence, clickSequence: this.clickSequence, movement,
       path: image.path, pointerType: event.pointerType, isPrimary: event.isPrimary,
       buttons: event.buttons, cancelable: event.cancelable, isTrusted: event.isTrusted,
       target: describeElement(pointerUpTarget),
