@@ -2,7 +2,7 @@
 @let menuRef = menu();
 
 @if (rootNode !== null) {
-  <div #treeSurface class="tree-surface" tabindex="0" (click)="focusTreeSurface($event)" [style.--last-used-color]="lastUsedColor()" [style.--tree-row-height.px]="rowHeight() ?? null">
+  <div #treeSurface class="tree-surface" [style.--last-used-color]="lastUsedColor()" [style.--tree-row-height.px]="rowHeight() ?? null">
   <svg class="selected-path-overlay" aria-hidden="true">
     <path #selectedPath [attr.stroke]="selectedPathColor()" />
     <path #lastUsedPath [attr.stroke]="lastUsedColor()" stroke-dasharray="4 3" />
