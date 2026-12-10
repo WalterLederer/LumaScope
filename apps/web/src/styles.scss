@@ -229,36 +229,37 @@ html body table:not([role="presentation"]) > tbody > tr:hover:not(.selected):not
   background-color: color-mix(in srgb, var(--lumascope-table-hover-color) var(--lumascope-table-hover-opacity), var(--detail-row-base-color, var(--detail-odd-row-color, #ffffff))) !important;
   filter: none !important;
 }
-/* One selection contract for every selectable native table row.
-   The inset tint overlays existing cell surfaces (including Browse progress
-   gradients) instead of replacing their backgrounds. */
-html body table:not([role="presentation"]) > tbody > tr:is(.selected, [aria-selected="true"], .selected-image, .selected-folder-row):not(.detail-virtual-spacer) {
+/* A row selection is visible only while its table owns focus.
+   Browse uses the focusable app-images host; other tables focus their rows. */
+html body :is(table:not([role="presentation"]):focus-within, app-images:focus-within table:not([role="presentation"])) > tbody > tr:is(.selected, [aria-selected="true"], .selected-image, .selected-folder-row):not(.detail-virtual-spacer) {
   outline: 2px solid color-mix(in srgb, var(--detail-selected-row-color, #d18b24) 88%, #171717) !important;
   outline-offset: -2px;
 }
-html body table:not([role="presentation"]) > tbody > tr:nth-child(n):is(.selected, [aria-selected="true"], .selected-image, .selected-folder-row):not(.detail-virtual-spacer) > td {
+html body :is(table:not([role="presentation"]):focus-within, app-images:focus-within table:not([role="presentation"])) > tbody > tr:nth-child(n):is(.selected, [aria-selected="true"], .selected-image, .selected-folder-row):not(.detail-virtual-spacer) > td {
   background-color: color-mix(in srgb, var(--detail-selected-row-color, #d18b24) 24%, var(--detail-row-base-color, var(--detail-odd-row-color, #ffffff))) !important;
   box-shadow: inset 0 2px 0 color-mix(in srgb, var(--detail-selected-row-color, #d18b24) 88%, #171717),
               inset 0 -2px 0 color-mix(in srgb, var(--detail-selected-row-color, #d18b24) 88%, #171717),
               inset 0 0 0 999px color-mix(in srgb, var(--detail-selected-row-color, #d18b24) 24%, transparent) !important;
 }
-html body table:not([role="presentation"]) > tbody > tr:nth-child(n):is(.selected, [aria-selected="true"], .selected-image, .selected-folder-row):not(.detail-virtual-spacer) > td:first-child {
+html body :is(table:not([role="presentation"]):focus-within, app-images:focus-within table:not([role="presentation"])) > tbody > tr:nth-child(n):is(.selected, [aria-selected="true"], .selected-image, .selected-folder-row):not(.detail-virtual-spacer) > td:first-child {
   box-shadow: inset 2px 0 0 color-mix(in srgb, var(--detail-selected-row-color, #d18b24) 88%, #171717),
               inset 0 2px 0 color-mix(in srgb, var(--detail-selected-row-color, #d18b24) 88%, #171717),
               inset 0 -2px 0 color-mix(in srgb, var(--detail-selected-row-color, #d18b24) 88%, #171717),
               inset 0 0 0 999px color-mix(in srgb, var(--detail-selected-row-color, #d18b24) 24%, transparent) !important;
 }
-html body table:not([role="presentation"]) > tbody > tr:nth-child(n):is(.selected, [aria-selected="true"], .selected-image, .selected-folder-row):not(.detail-virtual-spacer) > td:last-child {
+html body :is(table:not([role="presentation"]):focus-within, app-images:focus-within table:not([role="presentation"])) > tbody > tr:nth-child(n):is(.selected, [aria-selected="true"], .selected-image, .selected-folder-row):not(.detail-virtual-spacer) > td:last-child {
   box-shadow: inset -2px 0 0 color-mix(in srgb, var(--detail-selected-row-color, #d18b24) 88%, #171717),
               inset 0 2px 0 color-mix(in srgb, var(--detail-selected-row-color, #d18b24) 88%, #171717),
               inset 0 -2px 0 color-mix(in srgb, var(--detail-selected-row-color, #d18b24) 88%, #171717),
               inset 0 0 0 999px color-mix(in srgb, var(--detail-selected-row-color, #d18b24) 24%, transparent) !important;
 }
-html body table:not([role="presentation"]) > tbody > tr:nth-child(n):is(.selected, [aria-selected="true"], .selected-image, .selected-folder-row):not(.detail-virtual-spacer):hover > td {
-  /* Selection remains the same while hovered. */
+html body table:not([role="presentation"]) > tbody > tr:focus-visible:not(.detail-virtual-spacer) {
+  outline: 2px solid var(--color-content-primary-high, #0a84ff) !important;
+  outline-offset: -2px;
+}
+html body :is(table:not([role="presentation"]):focus-within, app-images:focus-within table:not([role="presentation"])) > tbody > tr:nth-child(n):is(.selected, [aria-selected="true"], .selected-image, .selected-folder-row):not(.detail-virtual-spacer):hover > td {
   filter: none !important;
 }
-
 
 /* Native sortable table headers: sorting is a header interaction, not a nested button. */
 html body table thead th[aria-sort] { cursor: pointer; }
