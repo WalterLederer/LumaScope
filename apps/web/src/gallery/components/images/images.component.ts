@@ -163,36 +163,12 @@ export class ImagesComponent {
     }
   }
 
-  private focusGalleryHost(reason: string): void {
+  private focusGalleryHost(): void {
     const host = this.elementRef.nativeElement as HTMLElement;
-    if (host.ownerDocument.activeElement === host) return;
-
-    const startedAt = performance.now();
-    const previousActiveElement = host.ownerDocument.activeElement;
-    host.focus({ preventScroll: true });
-    const durationMs = performance.now() - startedAt;
-    if (durationMs >= 16) {
-      console.warn('[BrowseSelectionTrace] ' + JSON.stringify({
-        event: 'slow-gallery-focus',
-        reason,
-        durationMs: Math.round(durationMs * 10) / 10,
-        previousActiveElement: previousActiveElement instanceof HTMLElement
-          ? { tag: previousActiveElement.tagName, className: previousActiveElement.className }
-          : previousActiveElement?.nodeName ?? null,
-        focusSucceeded: host.ownerDocument.activeElement === host
-      }));
-    }
+    if (host.ownerDocument.activeElement !== host) host.focus({ preventScroll: true });
   }
 
-  protected readonly focusTableHost = (event: MouseEvent): void => {
-    const target = event.target;
-    if (target instanceof Element && target.closest('button, a, input, select, textarea, [role="separator"], [role="menuitem"]')) return;
-    this.focusGalleryHost('detail-table-click');
-  };
-
   protected readonly selectFolderRow = (path: string, row?: HTMLElement): void => {
-    const startedAt = performance.now();
-    console.info('[BrowseSelectionTrace] ' + JSON.stringify({ event: 'folder-handler-start', path, time: startedAt }));
     if (!path?.trim()) return;
     this.selectedDetailRowElement?.classList.remove('selected-image');
     this.selectedDetailRowElement = null;
@@ -203,9 +179,7 @@ export class ImagesComponent {
     this.folderRowSelectionActive = true;
     this.selectedBrowseRowPath.set(path);
     this.selectedImagePathChanged.emit(null);
-    this.focusGalleryHost('folder-row-selection');
-    console.info('[BrowseSelectionTrace] ' + JSON.stringify({ event: 'folder-handler-end', path, durationMs: performance.now() - startedAt }));
-    requestAnimationFrame(() => console.info('[BrowseSelectionTrace] ' + JSON.stringify({ event: 'folder-next-frame', path, time: performance.now() })));
+    this.focusGalleryHost();
   };
 
   protected readonly openBrowseFolder = (path: string): void => {
@@ -839,7 +813,7 @@ export class ImagesComponent {
     // Forward the selected path immediately; the parent Image tab can be
     // clicked before the signal-driven synchronization effect runs.
     this.selectedImagePathChanged.emit(image.path);
-    this.focusGalleryHost('thumbnail-selection');
+    this.focusGalleryHost();
     this.selected.emit(image);
   };
 
@@ -849,43 +823,16 @@ export class ImagesComponent {
   };
 
   protected readonly onDetailRowSelected = (image: FileInfo, row?: ThumbnailComponent): void => {
-    const startedAt = performance.now();
-    const timings: Record<string, number> = {};
-    let stageStartedAt = startedAt;
-    const mark = (stage: string): void => {
-      const now = performance.now();
-      timings[stage] = Math.round((now - stageStartedAt) * 10) / 10;
-      stageStartedAt = now;
-    };
-
     this.folderRowSelectionActive = false;
     this.updateDetailFileSelection(image.path, row);
-    mark('row-class');
     if (this.selectedBrowseRowPath() !== null) this.selectedBrowseRowPath.set(null);
-    mark('browse-signal');
     // Keep the Image tab's explicit-open target in sync with row selection.
     this.selectedImagePathChanged.emit(image.path);
-    mark('selected-path-output');
     // Last-used folder tracking is deliberately limited to explicit detail-row
     // selection, not folder navigation or thumbnail selection.
     this.lastUsedPhotoPathSelected.emit(image.path);
-    mark('last-used-output');
-    // The native table click handler focuses the gallery host once when needed.
-    // Do not call focus() again for every selected row.
-    mark('focus-skipped');
+    // The native table retains focus; key events bubble to the gallery host.
     this.selected.emit(image);
-    mark('selected-output');
-
-    console.info('[BrowseSelectionTrace] ' + JSON.stringify({
-      event: 'file-handler-stages',
-      path: image.path,
-      durationMs: Math.round((performance.now() - startedAt) * 10) / 10,
-      timings
-    }));
-    requestAnimationFrame(() => console.info('[BrowseSelectionTrace] ' + JSON.stringify({
-      event: 'file-next-frame',
-      time: performance.now()
-    })));
   };
 
   readonly detailColumnWidths = signal<Record<number, number>>({});
