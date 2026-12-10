@@ -39,7 +39,7 @@ import { TableHeightResizeDirective } from '../../../ui/directives/table-height-
 import { TimelineIndicatorsComponent } from '../timeline-indicators/timeline-indicators.component';
 import { imageUrl, thumbUrl } from '../../../viewer/utils/image-url';
 import { formatDecimalNumber, formatNumber } from '../../../ui/utils/format-number';
-import { measureTableColumnContentWidth, startTableColumnResize } from '../../../ui/utils/table-column-resize';
+import { startTableColumnResize } from '../../../ui/utils/table-column-resize';
 import { GalleryViewMode, groupImagesByYearAndMonth, YearGroup } from './images.component.types';
 
 type DetailSortColumn = 'name' | 'date' | 'gpsDate' | 'size' | 'suffix' | 'gps' | 'location' | 'path';
