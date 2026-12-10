@@ -2145,7 +2145,10 @@ export class ImagesComponent {
       if (!isDetails) return;
       // Measure only after Angular has rendered the current header and virtual
       // rows. This uses the same column measurement as a resizer double-click.
-      this.visibleDetailImages();
+      // Do not depend on the virtual row slice: it changes on every scroll.
+      // Measuring every column for each slice replacement stalls rendering
+      // during fast paging and can leave the table blank.
+      this.sortedDetailImages();
       this.browseFolders();
       this.detailSummary();
       this.cacheStats();
