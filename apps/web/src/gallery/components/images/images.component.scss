@@ -588,16 +588,6 @@
   font-size: inherit !important;
 }
 
-
-/* Details without previews retains the Thumb column for folder/file alignment.
-   File rows keep an empty cell; folder glyphs are deliberately compact. */
-.detail-native-table.without-thumbnails .browse-folder-thumb ui-icon {
-  --icon-size: 18px !important;
-  width: 18px !important;
-  height: 18px !important;
-  min-width: 18px !important;
-  min-height: 18px !important;
-}
 .detail-native-table.without-thumbnails > tbody.images.details-list > tr.detail-virtual-row > td.detail-thumb {
   background: transparent !important;
 }
