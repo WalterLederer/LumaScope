@@ -1128,13 +1128,26 @@ export class ImagesComponent {
         next.delete(columnKey);
         return next;
       });
-      table.style.setProperty(`--table-column-width-${columnKey}`, 'auto');
-      if (column) column.style.width = 'auto';
+      // Remove the width declarations entirely: an explicit "auto" on a
+      // col still participates in the table's fixed total-width calculation.
+      table.style.removeProperty(`--table-column-width-${columnKey}`);
+      if (column) column.style.removeProperty('width');
       this.detailColumnWidths.update(current => {
         const next = { ...current };
         delete next[index];
         return next;
       });
+
+      // A previous resize/autofit may have left the table itself at a fixed
+      // pixel width. With the thumbnail column unlocked, that stale total
+      // width is redistributed into the automatic column and makes it look
+      // as though auto sizing did nothing.
+      if (columnKey === 'thumbnail') {
+        table.style.removeProperty('width');
+        table.style.removeProperty('min-width');
+        table.style.removeProperty('--table-resize-total-width');
+        table.classList.remove('table-column-resize-active');
+      }
       return;
     }
 
