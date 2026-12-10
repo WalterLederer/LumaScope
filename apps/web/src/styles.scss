@@ -170,9 +170,11 @@ html body :is(button, span, ui-action-button).file-row-menu-trigger[aria-expande
 
 /* Table hamburger triggers follow the row-number badge surfaces:
    white in header cells, light gray in data cells. */
+html body app-map-window .map-window table:not([role="presentation"]) thead th :is(.file-row-menu-trigger, .gpx-track-menu-icon, .lumascope-table-icon-button),
 html body table:not([role="presentation"]) thead th :is(.file-row-menu-trigger, .gpx-track-menu-icon, .lumascope-table-icon-button) {
   background: #fff !important;
   background-color: #fff !important;
+  background-image: none !important;
   color: #111 !important;
   -webkit-text-fill-color: #111 !important;
 }
