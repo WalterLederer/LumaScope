@@ -2142,28 +2142,24 @@ export class ImagesComponent {
 
     effect(onCleanup => {
       const isDetails = this.viewMode() === 'details' || this.viewMode() === 'details-no-thumbnails';
+      this.detailFontSize();
       if (!isDetails) return;
-      // Track only the virtualized rows currently rendered by Browse. The
-      // measurement itself is capped at 300 data rows as a hard safety limit.
+      // Measure only after Angular has rendered the current header and virtual
+      // rows. This uses the same column measurement as a resizer double-click.
       this.visibleDetailImages();
       this.browseFolders();
       this.detailSummary();
       this.cacheStats();
-      const host = this.elementRef.nativeElement as HTMLElement;
-      const win = host.ownerDocument.defaultView;
-      if (!win) return;
-      const frame = win.requestAnimationFrame(() => this.autofitUnconfiguredDetailColumns());
-      onCleanup(() => win.cancelAnimationFrame(frame));
-    });
-
-    effect(onCleanup => {
-      const isDetails = this.viewMode() === 'details' || this.viewMode() === 'details-no-thumbnails';
-      this.detailFontSize();
-      if (!isDetails) return;
       const win = (this.elementRef.nativeElement as HTMLElement).ownerDocument.defaultView;
       if (!win) return;
-      const frame = win.requestAnimationFrame(() => this.autofitDetailColumns());
-      onCleanup(() => win.cancelAnimationFrame(frame));
+      let secondFrame = 0;
+      const firstFrame = win.requestAnimationFrame(() => {
+        secondFrame = win.requestAnimationFrame(() => this.autofitDetailColumns());
+      });
+      onCleanup(() => {
+        win.cancelAnimationFrame(firstFrame);
+        if (secondFrame) win.cancelAnimationFrame(secondFrame);
+      });
     });
 
     this.destroyRef.onDestroy(() => {
