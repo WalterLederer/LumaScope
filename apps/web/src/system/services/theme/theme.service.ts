@@ -59,13 +59,13 @@ export class ThemeService {
       .pipe(takeUntilDestroyed())
       .subscribe(config => {
         this.setTheme(config.system.theme ?? 'light', false);
-        const style = config.preferences?.buttonStyle ?? (config.system.flatStandardButtons ? 'flat' : 'blue');
+        const style = config.preferences?.buttonStyle ?? 'blue';
         this.applyButtonStyle(style);
         this.applyButtonColor(config.preferences?.buttonColor ?? 'blue');
         this.applyZoomSliderColor(config.preferences?.zoomSliderColor ?? '#14b8a6');
         this.applySliderColor(config.preferences?.sliderColor ?? '#287fc4');
         this.applyThemeColorSaturation(config.preferences?.themeColorSaturation ?? 100);
-        this.applyThemeTotalBrightness(config.preferences?.themeTotalBrightness ?? config.preferences?.themeColorBrightness ?? 100);
+        this.applyThemeTotalBrightness(config.preferences?.themeTotalBrightness ?? 100);
         this.applyThemeBackgroundBrightness(config.preferences?.themeBackgroundBrightness ?? 100);
         this.applyDisclosureStyle(config.preferences?.disclosureStyle ?? 'classic');
         this.applyTabBarStyle(config.preferences?.tabBarStyle ?? 'classic');
