@@ -471,7 +471,7 @@ export default class App {
       if (window.webContents.isDestroyed()) continue;
       if (open) {
         if (!window.webContents.isDevToolsOpened()) {
-          window.webContents.openDevTools({ activate: false });
+          window.webContents.openDevTools({ mode: 'right', activate: false });
         }
       } else if (window.webContents.isDevToolsOpened()) {
         window.webContents.closeDevTools();
