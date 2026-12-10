@@ -218,6 +218,10 @@ export class ImageGridComponent {
     this.detailViewportHeight.set(viewport.clientHeight);
     this.detailHeaderHeight.set(header?.getBoundingClientRect().height ?? 0);
 
+    // Filesystem mode has the complete list and renders every row/tile.
+    // It does not need scroll-driven DOM virtualization or window paging.
+    if (this.dataSource() === 'filesystem') return;
+
     const images = this.images() ?? [];
     const windowStart = this.galleryState.galleryWindowStart();
     const viewMode = this.viewMode();
@@ -1102,7 +1106,7 @@ export class ImageGridComponent {
         }
         this.detailScrollTop.set(viewport.scrollTop);
         this.detailViewportHeight.set(viewport.clientHeight);
-        this.updateThumbnailGridGeometry(viewport);
+        if (this.dataSource() !== 'filesystem') this.updateThumbnailGridGeometry(viewport);
       };
       const win = viewport.ownerDocument.defaultView;
       let frame = 0;
