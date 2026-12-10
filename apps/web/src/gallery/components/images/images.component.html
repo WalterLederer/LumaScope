@@ -79,7 +79,7 @@
         <tr class="detail-header detail-header-labels" [class.cache-build-active]="cacheRunActive()">
 <th data-table-column-key="number" class="detail-row-number-heading" scope="col" aria-label="Row number">
             <span>#</span>
-            <button type="button" class="column-resizer" role="separator" aria-orientation="vertical" aria-label="Resize row number column" (pointerdown)="startColumnResize($event, -2)" (dblclick)="autofitDetailColumn($event, -2)"></button>
+            <button type="button" class="column-resizer" role="separator" aria-orientation="vertical" aria-label="Resize row number column" (pointerdown)="startColumnResize($event, -2)"></button>
           </th>
           <th data-table-column-key="actions" class="detail-actions-heading folder-actions-heading" scope="col" aria-label="Folder actions">
             <button type="button" class="file-row-menu-trigger detail-row-menu-trigger folder-actions-menu-trigger"
@@ -99,59 +99,59 @@
                 <button type="button" class="gallery-menu-item" cdkMenuItem (click)="openDetailPreferences()"><span aria-hidden="true">⚙</span> Preferences</button>
               </div>
             </ng-template>
-            <button type="button" class="column-resizer" role="separator" aria-orientation="vertical" aria-label="Resize actions column" (pointerdown)="startColumnResize($event, -1)" (dblclick)="autofitDetailColumn($event, -1)"></button>
+            <button type="button" class="column-resizer" role="separator" aria-orientation="vertical" aria-label="Resize actions column" (pointerdown)="startColumnResize($event, -1)"></button>
           </th>
           <th data-table-column-key="thumbnail" class="thumb-column-heading" scope="col">
             <span>Thumb</span>
-            <button type="button" class="column-resizer" role="separator" aria-orientation="vertical" aria-label="Resize thumbnail column" (pointerdown)="startColumnResize($event, 0)" (dblclick)="autofitDetailColumn($event, 0)"></button>
+            <button type="button" class="column-resizer" role="separator" aria-orientation="vertical" aria-label="Resize thumbnail column" (pointerdown)="startColumnResize($event, 0)"></button>
           </th>
           <th data-table-column-key="name" class="detail-column-heading" scope="col" [attr.aria-sort]="detailSortAriaSort('name')">
             <button type="button" (click)="sortDetailBy('name')"><span class="sort-label">Name</span><span class="sort-indicator" aria-hidden="true">{{ detailSortIndicator('name') }}</span></button>
-            <button type="button" class="column-resizer" role="separator" aria-orientation="vertical" aria-label="Resize name column" (pointerdown)="startColumnResize($event, 1)" (dblclick)="autofitDetailColumn($event, 1)"></button>
+            <button type="button" class="column-resizer" role="separator" aria-orientation="vertical" aria-label="Resize name column" (pointerdown)="startColumnResize($event, 1)"></button>
           </th>
           <th data-table-column-key="date" class="detail-column-heading" scope="col" [attr.aria-sort]="detailSortAriaSort('date')">
             <button type="button" (click)="sortDetailBy('date')"><span class="sort-label">Date</span><span class="sort-indicator" aria-hidden="true">{{ detailSortIndicator('date') }}</span></button>
-            <button type="button" class="column-resizer" role="separator" aria-orientation="vertical" aria-label="Resize date column" (pointerdown)="startColumnResize($event, 2)" (dblclick)="autofitDetailColumn($event, 2)"></button>
+            <button type="button" class="column-resizer" role="separator" aria-orientation="vertical" aria-label="Resize date column" (pointerdown)="startColumnResize($event, 2)"></button>
           </th>
           <th data-table-column-key="gpsDate" class="detail-column-heading" scope="col" [attr.aria-sort]="detailSortAriaSort('gpsDate')">
             <button type="button" (click)="sortDetailBy('gpsDate')"><span class="sort-label">GPS Date</span><span class="sort-indicator" aria-hidden="true">{{ detailSortIndicator('gpsDate') }}</span></button>
-            <button type="button" class="column-resizer" role="separator" aria-orientation="vertical" aria-label="Resize GPS date column" (pointerdown)="startColumnResize($event, 3)" (dblclick)="autofitDetailColumn($event, 3)"></button>
+            <button type="button" class="column-resizer" role="separator" aria-orientation="vertical" aria-label="Resize GPS date column" (pointerdown)="startColumnResize($event, 3)"></button>
           </th>
           <th data-table-column-key="dimensions" class="detail-column-heading" scope="col">
             <span class="sort-label">Dimensions</span>
-            <button type="button" class="column-resizer" role="separator" aria-orientation="vertical" aria-label="Resize dimensions column" (pointerdown)="startColumnResize($event, 4)" (dblclick)="autofitDetailColumn($event, 4)"></button>
+            <button type="button" class="column-resizer" role="separator" aria-orientation="vertical" aria-label="Resize dimensions column" (pointerdown)="startColumnResize($event, 4)"></button>
           </th>
           <th data-table-column-key="size" class="detail-column-heading" scope="col" [attr.aria-sort]="detailSortAriaSort('size')">
             <button type="button" (click)="sortDetailBy('size')"><span class="sort-label">File size</span><span class="sort-indicator" aria-hidden="true">{{ detailSortIndicator('size') }}</span></button>
-            <button type="button" class="column-resizer" role="separator" aria-orientation="vertical" aria-label="Resize file size column" (pointerdown)="startColumnResize($event, 5)" (dblclick)="autofitDetailColumn($event, 5)"></button>
+            <button type="button" class="column-resizer" role="separator" aria-orientation="vertical" aria-label="Resize file size column" (pointerdown)="startColumnResize($event, 5)"></button>
           </th>
           <th data-table-column-key="suffix" class="detail-column-heading" scope="col" [attr.title]="distinctSuffixTooltip()" [attr.aria-sort]="detailSortAriaSort('suffix')">
             <button type="button" (click)="sortDetailBy('suffix')"><span class="sort-label">Suffix</span><span class="sort-indicator" aria-hidden="true">{{ detailSortIndicator('suffix') }}</span></button>
-            <button type="button" class="column-resizer" role="separator" aria-orientation="vertical" aria-label="Resize suffix column" (pointerdown)="startColumnResize($event, 6)" (dblclick)="autofitDetailColumn($event, 6)"></button>
+            <button type="button" class="column-resizer" role="separator" aria-orientation="vertical" aria-label="Resize suffix column" (pointerdown)="startColumnResize($event, 6)"></button>
           </th>
           <th data-table-column-key="gps" class="count-heading" scope="col" [attr.aria-sort]="detailSortAriaSort('gps')">
             <button type="button" (click)="sortDetailBy('gps')"><span class="sort-label">GPS coordinates</span><span class="sort-indicator" aria-hidden="true">{{ detailSortIndicator('gps') }}</span></button>
-            <button type="button" class="column-resizer" role="separator" aria-orientation="vertical" aria-label="Resize GPS column" (pointerdown)="startColumnResize($event, 7)" (dblclick)="autofitDetailColumn($event, 7)"></button>
+            <button type="button" class="column-resizer" role="separator" aria-orientation="vertical" aria-label="Resize GPS column" (pointerdown)="startColumnResize($event, 7)"></button>
           </th>
           <th data-table-column-key="location" class="count-heading" scope="col" [attr.aria-sort]="detailSortAriaSort('location')">
             <button type="button" (click)="sortDetailBy('location')"><span class="sort-label">Location</span><span class="sort-indicator" aria-hidden="true">{{ detailSortIndicator('location') }}</span></button>
-            <button type="button" class="column-resizer" role="separator" aria-orientation="vertical" aria-label="Resize location column" (pointerdown)="startColumnResize($event, 8)" (dblclick)="autofitDetailColumn($event, 8)"></button>
+            <button type="button" class="column-resizer" role="separator" aria-orientation="vertical" aria-label="Resize location column" (pointerdown)="startColumnResize($event, 8)"></button>
           </th>
           <th data-table-column-key="path" class="detail-column-heading detail-path-heading" scope="col">
             <button type="button" (click)="sortDetailBy('path')"><span class="sort-label">Path</span><span class="sort-indicator" aria-hidden="true">{{ detailSortIndicator('path') }}</span></button>
-            <button type="button" class="column-resizer" role="separator" aria-orientation="vertical" aria-label="Resize path column" (pointerdown)="startColumnResize($event, 9)" (dblclick)="autofitDetailColumn($event, 9)"></button>
+            <button type="button" class="column-resizer" role="separator" aria-orientation="vertical" aria-label="Resize path column" (pointerdown)="startColumnResize($event, 9)"></button>
           </th>
           <th data-table-column-key="dynamicRange" class="detail-column-heading" scope="col">
             <span class="sort-label">HDR</span>
-            <button type="button" class="column-resizer" role="separator" aria-orientation="vertical" aria-label="Resize HDR column" (pointerdown)="startColumnResize($event, 10)" (dblclick)="autofitDetailColumn($event, 10)"></button>
+            <button type="button" class="column-resizer" role="separator" aria-orientation="vertical" aria-label="Resize HDR column" (pointerdown)="startColumnResize($event, 10)"></button>
           </th>
           <th data-table-column-key="thumbnailStatus" class="detail-column-heading" scope="col">
             <span class="sort-label">Thumb</span>
-            <button type="button" class="column-resizer" role="separator" aria-orientation="vertical" aria-label="Resize thumbnail status column" (pointerdown)="startColumnResize($event, 11)" (dblclick)="autofitDetailColumn($event, 11)"></button>
+            <button type="button" class="column-resizer" role="separator" aria-orientation="vertical" aria-label="Resize thumbnail status column" (pointerdown)="startColumnResize($event, 11)"></button>
           </th>
           <th data-table-column-key="fullSize" class="detail-column-heading" scope="col">
             <span class="sort-label">Full-Size Conversion</span>
-            <button type="button" class="column-resizer" role="separator" aria-orientation="vertical" aria-label="Resize full-size column" (pointerdown)="startColumnResize($event, 12)" (dblclick)="autofitDetailColumn($event, 12)"></button>
+            <button type="button" class="column-resizer" role="separator" aria-orientation="vertical" aria-label="Resize full-size column" (pointerdown)="startColumnResize($event, 12)"></button>
           </th>
         </tr>
         <tr class="detail-header detail-header-statistics" [class.cache-build-active]="cacheRunActive() || !cacheStatsLoaded()">
