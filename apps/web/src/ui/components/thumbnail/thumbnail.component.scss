@@ -188,19 +188,6 @@
     background: var(--color-surface-default-medium);
   }
 
-  &.view-details-no-thumbnails {
-    /* Text-only detail rows have no thumbnail cell or thumbnail-sized row height. */
-    grid-template-columns: none;
-    min-height: 0;
-    height: auto;
-    padding-top: 0;
-    padding-bottom: 0;
-
-    .detail-name {
-      grid-column: auto;
-    }
-  }
-
   .detail-columns {
     display: contents;
     font-size: 12px;
