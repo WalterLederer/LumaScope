@@ -78,16 +78,11 @@ export interface AppConfigV1Gallery {
   showLastUsedPath?: boolean;
   /** Favorite tree row height in pixels. Defaults to a compact 28px. */
   favoriteFolderRowHeight?: number;
-  /** Legacy colors retained for older configuration files. */
-  lastUsedRowColor?: string;
-  lastUsedPathColor?: string;
   thumbWidth?: number;
   thumbHeight?: number;
   sortBy?: SortType;
   sortDir?: SortDirection;
   selectedLocation?: string;
-  /** Legacy last active file selection; migrated to selectedFilesByLocation when possible. */
-  selectedFilePath?: string;
   /** Last selected gallery file per normalized folder path. */
   selectedFilesByLocation?: Record<string, string>;
   /** Last visited subfolder for each favorite root, keyed by the exact favorite path. */
@@ -132,8 +127,6 @@ export interface AppConfigV1Preferences {
   themeTotalBrightness?: number;
   /** Brightness applied only to themed control backgrounds. Defaults to 100%. */
   themeBackgroundBrightness?: number;
-  /** Legacy total-brightness setting retained for existing configuration files. */
-  themeColorBrightness?: number;
   /** Progress-bar fill colors used by the gallery detail table. */
   galleryDetailDateProgressColor?: string;
   galleryDetailGpsDateProgressColor?: string;
@@ -162,8 +155,6 @@ export interface AppConfigV1Preferences {
 export interface AppConfigV1System {
   minimiseOnStart: boolean;
   theme?: 'dark' | 'light';
-  /** Legacy setting migrated to preferences.buttonStyle when loading older configurations. */
-  flatStandardButtons?: boolean;
   devToolsOpen?: boolean;
   histogramVisible?: boolean;
   exifVisible?: boolean;
@@ -217,15 +208,12 @@ export const isAppConfig: (input: unknown) => input is AppConfigV1 = (() => {
     && (undefined === input.lastUsedColor || typeof input.lastUsedColor === 'string' && /^#[0-9A-Fa-f]{6}$/.test(input.lastUsedColor))
     && (undefined === input.showLastUsedPath || 'boolean' === typeof input.showLastUsedPath)
     && (undefined === input.favoriteFolderRowHeight || 'number' === typeof input.favoriteFolderRowHeight && input.favoriteFolderRowHeight >= 24 && input.favoriteFolderRowHeight <= 36)
-    && (undefined === input.lastUsedRowColor || typeof input.lastUsedRowColor === 'string' && /^#[0-9A-Fa-f]{6}$/.test(input.lastUsedRowColor))
-    && (undefined === input.lastUsedPathColor || typeof input.lastUsedPathColor === 'string' && /^#[0-9A-Fa-f]{6}$/.test(input.lastUsedPathColor))
     && (undefined === input.folderStatusColors || 'object' === typeof input.folderStatusColors && null !== input.folderStatusColors && !Array.isArray(input.folderStatusColors) && ['unverified', 'normal', 'cacheOnly', 'empty'].every((key: string) => typeof input.folderStatusColors[key] === 'string' && /^#[0-9A-Fa-f]{6}$/.test(input.folderStatusColors[key])) && (undefined === input.folderStatusColors.noContent || typeof input.folderStatusColors.noContent === 'string' && /^#[0-9A-Fa-f]{6}$/.test(input.folderStatusColors.noContent)))
     && (undefined === input.thumbWidth || 'number' === typeof input.thumbWidth)
     && (undefined === input.thumbHeight || 'number' === typeof input.thumbHeight)
     && (undefined === input.sortBy || allSortTypes.includes(input.sortBy))
     && (undefined === input.sortDir || allSortDirections.includes(input.sortDir))
     && (undefined === input.selectedLocation || 'string' === typeof input.selectedLocation)
-    && (undefined === input.selectedFilePath || 'string' === typeof input.selectedFilePath)
     && (undefined === input.selectedFilesByLocation || 'object' === typeof input.selectedFilesByLocation && null !== input.selectedFilesByLocation && !Array.isArray(input.selectedFilesByLocation) && Object.values(input.selectedFilesByLocation).every((elem: any) => 'string' === typeof elem))
     && (undefined === input.lastUsedFoldersByFavorite || 'object' === typeof input.lastUsedFoldersByFavorite && null !== input.lastUsedFoldersByFavorite && !Array.isArray(input.lastUsedFoldersByFavorite) && Object.values(input.lastUsedFoldersByFavorite).every((elem: any) => 'string' === typeof elem))
     && (undefined === input.dataSource || 'filesystem' === input.dataSource || 'database' === input.dataSource)
@@ -235,7 +223,6 @@ export const isAppConfig: (input: unknown) => input is AppConfigV1 = (() => {
   const _io2 = (input: any): boolean =>
     'boolean' === typeof input.minimiseOnStart
     && (undefined === input.theme || 'dark' === input.theme || 'light' === input.theme)
-    && (undefined === input.flatStandardButtons || 'boolean' === typeof input.flatStandardButtons)
     && (undefined === input.devToolsOpen || 'boolean' === typeof input.devToolsOpen)
     && (undefined === input.histogramVisible || 'boolean' === typeof input.histogramVisible)
     && (undefined === input.exifVisible || 'boolean' === typeof input.exifVisible)
@@ -273,7 +260,6 @@ export const isAppConfig: (input: unknown) => input is AppConfigV1 = (() => {
     && (undefined === input.sliderColor || typeof input.sliderColor === 'string' && /^#[0-9a-fA-F]{6}$/.test(input.sliderColor))
     && (undefined === input.themeTotalBrightness || 'number' === typeof input.themeTotalBrightness && input.themeTotalBrightness >= 50 && input.themeTotalBrightness <= 150)
     && (undefined === input.themeBackgroundBrightness || 'number' === typeof input.themeBackgroundBrightness && input.themeBackgroundBrightness >= 50 && input.themeBackgroundBrightness <= 150)
-    && (undefined === input.themeColorBrightness || 'number' === typeof input.themeColorBrightness && input.themeColorBrightness >= 50 && input.themeColorBrightness <= 150)
     && (undefined === input.galleryDetailDateProgressColor || typeof input.galleryDetailDateProgressColor === 'string' && /^#[0-9a-fA-F]{6}$/.test(input.galleryDetailDateProgressColor))
     && (undefined === input.galleryDetailGpsDateProgressColor || typeof input.galleryDetailGpsDateProgressColor === 'string' && /^#[0-9a-fA-F]{6}$/.test(input.galleryDetailGpsDateProgressColor))
     && (undefined === input.galleryDetailDimensionsProgressColor || typeof input.galleryDetailDimensionsProgressColor === 'string' && /^#[0-9a-fA-F]{6}$/.test(input.galleryDetailDimensionsProgressColor))
