@@ -6,7 +6,7 @@
     <span class="tree-row-number" aria-hidden="true">{{ rowNumber() ?? '' }}</span>
     @if (currentMenu !== null && (isRootNode() || level() <= 1 || isSelected())) {
       <button type="button"
-              class="file-row-menu-trigger tree-row-menu-trigger"
+              class="lumascope-menu-trigger tree-row-menu-trigger"
               [cdkMenuTriggerFor]="currentMenu"
               [cdkMenuTriggerData]="{ data: currentNode }"
               [attr.aria-label]="isRootNode() ? 'My PC actions' : 'Favourite actions for ' + currentNode.label"
@@ -51,7 +51,7 @@
     <span class="tree-row-number" aria-hidden="true">{{ rowNumber() ?? '' }}</span>
     @if (currentMenu !== null && (isRootNode() || level() <= 1 || isSelected())) {
       <button type="button"
-              class="file-row-menu-trigger tree-row-menu-trigger"
+              class="lumascope-menu-trigger tree-row-menu-trigger"
               [cdkMenuTriggerFor]="currentMenu"
               [cdkMenuTriggerData]="{ data: currentNode }"
               [attr.aria-label]="isRootNode() ? 'My PC actions' : 'Favourite actions for ' + currentNode.label"
