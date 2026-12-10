@@ -1,6 +1,7 @@
 import { app, dialog, type IpcMainInvokeEvent } from 'electron';
 import { Worker } from 'node:worker_threads';
 import { existsSync, readFileSync, readdirSync, realpathSync, statSync, writeFileSync } from 'node:fs';
+import { readFileSyncWithDiagnostics } from '../file-system/read-file-diagnostics';
 import { basename, dirname, extname, join, resolve } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { IpcHandler } from '../app/decorators/ipc-handler';
@@ -24,7 +25,7 @@ const getPoiExclusionRecord = (poi: PoiExclusionInput): PoiExclusionRecord => ({
 const readPoiExclusions = (userDataPath: string): PoiExclusionRecord[] => {
  const path = join(userDataPath, 'offline-poi-exclusions.json');
  try {
-  const values = JSON.parse(readFileSync(path, 'utf8')) as unknown;
+  const values = JSON.parse(readFileSyncWithDiagnostics(path, filePath => readFileSync(filePath, 'utf8'), 'OfflineMap.readJsonArray')) as unknown;
   if (!Array.isArray(values)) return [];
   const records: PoiExclusionRecord[] = [];
   for (const value of values) {
@@ -174,7 +175,7 @@ export class OfflineMapManager {
     if(ext==='.img'&&segments.includes('garmin'))add(result.garminImgFiles,path);
     if(['.sqlitedb','.sqlite','.db'].includes(ext)&&segments.includes('osmand')&&segments.includes('tiles'))add(result.hillshadeFiles,path);
     if(ext==='.json'&&segments.includes('openstreetmap')){
-     try{const parsed=JSON.parse(readFileSync(path,'utf8')) as Record<string,unknown>;if(parsed&&typeof parsed==='object'&&'mjolnir' in parsed)add(result.valhallaConfigs,path);}catch{/* Ignore unrelated or invalid JSON files. */}
+     try{const parsed=JSON.parse(readFileSyncWithDiagnostics(path, filePath => readFileSync(filePath, 'utf8'), 'OfflineMap.scanValhallaConfig')) as Record<string,unknown>;if(parsed&&typeof parsed==='object'&&'mjolnir' in parsed)add(result.valhallaConfigs,path);}catch{/* Ignore unrelated or invalid JSON files. */}
     }
    }
   };
@@ -271,7 +272,7 @@ export class OfflineMapManager {
   for(const category of readPocketNavigationCategories(databasePath)){
    if(!existsSync(category.iconPath))continue;
    const fileName=basename(category.iconPath);
-   icons[category.categoryId]={fileName,dataUrl:'data:image/bmp;base64,'+readFileSync(category.iconPath).toString('base64')};
+   icons[category.categoryId]={fileName,dataUrl:'data:image/bmp;base64,'+readFileSyncWithDiagnostics(category.iconPath, filePath => readFileSyncWithDiagnostics(filePath, path => readFileSync(path), 'OfflineMap.readPocketNavigationIcon'), 'OfflineMap.readPocketNavigationIcon').toString('base64')};
   }
   return icons;
  };
@@ -370,7 +371,7 @@ export class OfflineMapManager {
  readonly importExcludedPois=async():Promise<{success:boolean;imported:number;total:number}>=>{
   const result=await dialog.showOpenDialog({title:'Import excluded POIs',properties:['openFile'],filters:[{name:'LumaScope POI exclusions (*.json)',extensions:['json']}]});
   if(result.canceled||!result.filePaths.length)return {success:false,imported:0,total:0};
-  const parsed=JSON.parse(readFileSync(result.filePaths[0],'utf8')) as {format?:unknown;version?:unknown;pois?:unknown};
+  const parsed=JSON.parse(readFileSyncWithDiagnostics(result.filePaths[0], filePath => readFileSync(filePath, 'utf8'), 'OfflineMap.importPoiExclusions')) as {format?:unknown;version?:unknown;pois?:unknown};
   if(parsed?.format!=='lumascope-poi-exclusions'||!Array.isArray(parsed.pois))throw new Error('The selected file is not a valid LumaScope POI exclusion export.');
   const imported:PoiExclusionRecord[]=[];
   for(const item of parsed.pois){
@@ -612,21 +613,10 @@ export class OfflineMapManager {
  private restoreMaps():void{
   try{
    const storedSettings=readAppSettings();
-   let sourceSettings=storedSettings;
-   let offlineSettings={
-    ...(storedSettings.Maps && typeof storedSettings.Maps==='object' ? storedSettings.Maps as Record<string,unknown> : {}),
-    ...(storedSettings.offlineMaps && typeof storedSettings.offlineMaps==='object' ? storedSettings.offlineMaps as Record<string,unknown> : {}),
-    ...(storedSettings.offline && typeof storedSettings.offline==='object' ? storedSettings.offline as Record<string,unknown> : {})
-   };
-   if(!Array.isArray(offlineSettings.paths)&&!Array.isArray(offlineSettings.filePaths)){
-    const legacyPath=join(app.getPath('userData'),'offline-map.json');
-    if(existsSync(legacyPath)){
-     offlineSettings={...offlineSettings,...JSON.parse(readFileSync(legacyPath,'utf8')) as Record<string,unknown>};
-     sourceSettings={...storedSettings,offline:offlineSettings};
-    }
-   }
+   const offlineSettings=storedSettings.offline && typeof storedSettings.offline==='object'
+    ? storedSettings.offline as Record<string,unknown> : {};
    if(typeof offlineSettings.lastDirectory==='string'&&existsSync(offlineSettings.lastDirectory))this.lastDirectory=offlineSettings.lastDirectory;
-   const configuredEntries=getOfflineFileEntries(sourceSettings);
+   const configuredEntries=getOfflineFileEntries(storedSettings);
    const mapEntries=configuredEntries.filter(entry=>['mbtiles','obf','mapsforge-map','garmin-img'].includes(entry.type));
    const retainedEntries:typeof configuredEntries=[];
    let removedMissingPaths=false;
@@ -635,23 +625,19 @@ export class OfflineMapManager {
     if(!existsSync(path)){removedMissingPaths=true;continue;}
     this.enabledByPath.set(path,entry.enabled);
     try{
-     if(entry.type==='obf'||extname(path).toLowerCase()==='.obf')this.openObfFile(path);
-     else if(entry.type==='mbtiles'||extname(path).toLowerCase()==='.mbtiles')this.openFile(path);
-     else if(entry.type==='mapsforge-map'||extname(path).toLowerCase()==='.map')this.openMapsforgeFile(path);
-     else if(entry.type==='garmin-img'||extname(path).toLowerCase()==='.img')this.openGarminImgFile(path);
+     if(entry.type==='obf')this.openObfFile(path);
+     else if(entry.type==='mbtiles')this.openFile(path);
+     else if(entry.type==='mapsforge-map')this.openMapsforgeFile(path);
+     else if(entry.type==='garmin-img')this.openGarminImgFile(path);
      retainedEntries.push(entry);
     }catch(error){console.warn('[OfflineMap] Could not restore offline map:',path,error);}
    }
-   const allEntries=configuredEntries.filter(entry=>!['mbtiles','obf','mapsforge-map','garmin-img'].includes(entry.type)).concat(retainedEntries);
-   const hasTypedEntries=Array.isArray(offlineSettings.paths)
-    && offlineSettings.paths.every((entry:unknown)=>!!entry&&typeof entry==='object'
-      && typeof (entry as {path?:unknown}).path==='string'
-      && typeof (entry as {enabled?:unknown}).enabled==='boolean'
-      && typeof (entry as {type?:unknown}).type==='string'
-      && typeof (entry as {size?:unknown}).size==='number');
-   if(!hasTypedEntries||removedMissingPaths||sourceSettings!==storedSettings){
-    void updateAppSettingsSection('offline',{paths:allEntries,lastDirectory:this.lastDirectory})
-     .catch(error=>console.error('[OfflineMap] Could not migrate or update offline file settings:',error));
+   if(removedMissingPaths){
+    const nonMapEntries=configuredEntries.filter(entry=>!['mbtiles','obf','mapsforge-map','garmin-img'].includes(entry.type));
+    void updateAppSettingsSection('offline',{
+     paths:[...nonMapEntries,...retainedEntries],
+     lastDirectory:this.lastDirectory
+    }).catch(error=>console.error('[OfflineMap] Could not remove unavailable offline map paths:',error));
    }
   }catch(error){console.error('[OfflineMap] Could not restore map list:',error);}
  }
