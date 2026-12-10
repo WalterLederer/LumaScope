@@ -223,13 +223,31 @@ export class ImageGridComponent {
     const viewMode = this.viewMode();
 
     if (viewMode === 'details' || viewMode === 'details-no-thumbnails') {
-      // Every rendered row has one absolute row index: folders first,
-      // followed by files. Scroll geometry therefore treats both row types
-      // identically; only the file-window offset is translated past folders.
+      // Use the scrollport geometry as the source of truth. Virtualization
+      // intentionally removes off-screen rows from the DOM, so a PgDn jump
+      // can land entirely inside a spacer where no indexed row is available.
+      const table = viewport.querySelector<HTMLElement>('.detail-native-table');
+      const tbody = table?.querySelector<HTMLElement>('tbody.details-list');
+      const viewportRect = viewport.getBoundingClientRect();
+      const headerHeight = header?.getBoundingClientRect().height ?? 0;
+      const rowPitch = Math.max(1, this.imagesComponent()?.detailVirtualRowHeight() ?? 36);
+      const tbodyContentTop = tbody
+        ? tbody.getBoundingClientRect().top - viewportRect.top + viewport.scrollTop
+        : viewport.scrollTop + headerHeight;
+      const bodyScrollTop = Math.max(0, viewport.scrollTop + headerHeight - tbodyContentTop);
+      const folderCount = this.browseFolders().length;
+      const visibleBodyRows = Math.max(1, Math.ceil(
+        Math.max(0, viewport.clientHeight - headerHeight) / rowPitch
+      ));
+      const firstGlobalRow = Math.floor(bodyScrollTop / rowPitch);
+      const lastGlobalRow = firstGlobalRow + visibleBodyRows - 1;
+
+      // Prefer actual row indexes when present, but retain scroll-offset
+      // geometry as the recovery path when the viewport contains only a
+      // virtual spacer and therefore has no rendered row to inspect.
       const rows = Array.from(viewport.querySelectorAll<HTMLElement>(
         '.detail-native-table tbody tr.detail-virtual-row[data-global-index]'
       ));
-      const viewportRect = viewport.getBoundingClientRect();
       const visibleTop = Math.max(
         viewportRect.top,
         header?.getBoundingClientRect().bottom ?? viewportRect.top
@@ -238,19 +256,20 @@ export class ImageGridComponent {
         const rect = row.getBoundingClientRect();
         return rect.bottom > visibleTop && rect.top < viewportRect.bottom;
       });
-      if (visibleRows.length === 0) return;
-
-      const firstVisibleRowIndex = Number(visibleRows[0].dataset['globalIndex']);
-      const lastVisibleRowIndex = Number(visibleRows[visibleRows.length - 1].dataset['globalIndex']);
+      const firstVisibleRowIndex = visibleRows.length
+        ? Number(visibleRows[0].dataset['globalIndex'])
+        : firstGlobalRow;
+      const lastVisibleRowIndex = visibleRows.length
+        ? Number(visibleRows[visibleRows.length - 1].dataset['globalIndex'])
+        : lastGlobalRow;
       if (!Number.isFinite(firstVisibleRowIndex) || !Number.isFinite(lastVisibleRowIndex)) return;
 
-      const folderCount = this.browseFolders().length;
       const firstVisibleIndex = firstVisibleRowIndex - folderCount;
       const lastVisibleIndex = lastVisibleRowIndex - folderCount;
       this.detailFirstVisibleIndex.set(Math.max(0, firstVisibleIndex));
 
-      // Folder rows occupy the initial part of the shared row-index sequence,
-      // but are not part of GalleryState's file window.
+      // Folder rows share the same row sequence and scroll geometry, but
+      // GalleryState's bounded window contains files only.
       if (lastVisibleIndex < 0) return;
 
       const hasMoreAfterWindow = !this.galleryState.totalFileCountKnown()
