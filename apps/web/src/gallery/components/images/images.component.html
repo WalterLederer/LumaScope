@@ -238,7 +238,7 @@
           @if (browseFolders().length === 0) {
             <tr class="detail-empty-state"><td [attr.colspan]="15">{{ includeFilesRecursive() ? 'No files found in this folder and subfolders.' : 'No files found in this folder.' }}</td></tr>
           }
-        } @else if (detailVirtualTopSpacer() > 0) {
+        } @else if (dataSource() !== 'filesystem' && detailVirtualTopSpacer() > 0) {
           <tr class="detail-virtual-spacer" aria-hidden="true" [style.height.px]="detailVirtualTopSpacer()"><td [attr.colspan]="15"></td></tr>
         }
         @for (image of visibleDetailImages(); track image.path; let rowIndex = $index) {
@@ -259,7 +259,7 @@
               (rowSelected)="onDetailRowSelected($event)"
               (doubleClicked)="openThumbnail($event)"></tr>
         }
-        @if (detailVirtualBottomSpacer() > 0) {
+        @if (dataSource() !== 'filesystem' && detailVirtualBottomSpacer() > 0) {
           <tr class="detail-virtual-spacer" aria-hidden="true" [style.height.px]="detailVirtualBottomSpacer()"><td [attr.colspan]="15"></td></tr>
         }
       </tbody>
