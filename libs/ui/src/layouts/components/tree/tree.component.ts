@@ -370,12 +370,6 @@ export class TreeComponent<T> implements AfterViewInit, OnDestroy {
     this.notifyTreeChanged([parent.id]);
   };
 
-  protected readonly focusTreeSurface = (event: MouseEvent): void => {
-    const target = event.target;
-    if (target instanceof Element && target.closest('button, a, input, select, textarea, [role="button"], [role="menuitem"]')) return;
-    this.treeSurface?.nativeElement.focus({ preventScroll: true });
-  };
-
   protected readonly nodeSelected = (node: TreeNode<T>) => {
     const root = this.treeRoot();
     if (root === null) return;
