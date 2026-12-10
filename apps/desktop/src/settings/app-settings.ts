@@ -11,6 +11,48 @@ export type AppSettings = Record<string, unknown>;
 const settingsPath = (): string => join(app.getPath('userData'), appConfigName);
 let writeQueue: Promise<void> = Promise.resolve();
 
+type SettingsUpdateDiagnostic = {
+  section: string;
+  count: number;
+  keys: Set<string>;
+  caller: string;
+};
+
+const settingsUpdateDiagnostics = new Map<string, SettingsUpdateDiagnostic>();
+let settingsUpdateDiagnosticsTimer: ReturnType<typeof setInterval> | null = null;
+
+const recordSettingsUpdateCall = (section: string, values: Record<string, unknown>): void => {
+  const caller = new Error().stack?.split('\\n').slice(2, 8).join(' | ') ?? 'unknown';
+  const key = section + '|' + caller;
+  const current = settingsUpdateDiagnostics.get(key);
+  if (current) {
+    current.count++;
+    Object.keys(values).forEach(name => current.keys.add(name));
+  } else {
+    settingsUpdateDiagnostics.set(key, {
+      section,
+      count: 1,
+      keys: new Set(Object.keys(values)),
+      caller
+    });
+  }
+
+  if (!settingsUpdateDiagnosticsTimer) {
+    settingsUpdateDiagnosticsTimer = setInterval(() => {
+      if (!settingsUpdateDiagnostics.size) return;
+      const summary = [...settingsUpdateDiagnostics.values()].map(value => ({
+        section: value.section,
+        count: value.count,
+        keys: [...value.keys],
+        caller: value.caller
+      }));
+      settingsUpdateDiagnostics.clear();
+      console.warn('[Performance] Main settings update call summary ' + JSON.stringify(summary));
+    }, 5000);
+    settingsUpdateDiagnosticsTimer.unref?.();
+  }
+};
+
 // Settings are persisted immediately by each update. This periodic checkpoint
 // also waits for the serialized queue, so shutdown/builds cannot interrupt a
 // write that was already accepted by the main process.
@@ -235,6 +277,7 @@ export const readAppSettings = (): AppSettings =>
 
 export const updateAppSettingsSection = (section: string, values: Record<string, unknown>): Promise<void> => {
   if (!/^[a-zA-Z][a-zA-Z0-9_-]*$/.test(section)) {
+  recordSettingsUpdateCall(section, values);
     return Promise.reject(new Error('Invalid application settings section.'));
   }
   const operation = writeQueue.then(async () => {
