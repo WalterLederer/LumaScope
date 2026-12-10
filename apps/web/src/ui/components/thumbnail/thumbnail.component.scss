@@ -481,13 +481,15 @@
 /* Detail rows are custom app-thumbnail hosts inside the native table body.
    Prevent wrapped metadata cells from silently increasing the table row beyond
    the thumbnail height and keep the rendered row equal to virtual scroll size. */
-:host(.view-details) {
+:host(.view-details-mode) {
+  /* Both Details variants use the exact same physical row and cell geometry.
+     Only the preview content differs when thumbnails are disabled. */
   height: var(--detail-row-height, var(--detail-thumb-height, 27px)) !important;
   min-height: var(--detail-row-height, var(--detail-thumb-height, 27px)) !important;
   max-height: var(--detail-row-height, var(--detail-thumb-height, 27px)) !important;
   overflow: hidden !important;
 }
-:host(.view-details) > td {
+:host(.view-details-mode) > td {
   height: var(--detail-row-height, var(--detail-thumb-height, 27px)) !important;
   min-height: 0 !important;
   max-height: var(--detail-row-height, var(--detail-thumb-height, 27px)) !important;
@@ -498,7 +500,7 @@
   overflow-wrap: normal !important;
   word-break: normal !important;
 }
-:host(.view-details) > .thumbnail-preview {
+:host(.view-details-mode) > .thumbnail-preview {
   height: var(--detail-row-height, var(--detail-thumb-height, 27px)) !important;
   min-height: 0 !important;
   max-height: var(--detail-row-height, var(--detail-thumb-height, 27px)) !important;
