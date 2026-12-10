@@ -315,7 +315,7 @@
   overflow-wrap: anywhere;
   word-break: normal;
 }
-:host(.view-details) > .thumbnail-preview {
+:host(.view-details-mode) > .thumbnail-preview {
   width: 100%;
   min-width: 0;
   box-sizing: border-box;
