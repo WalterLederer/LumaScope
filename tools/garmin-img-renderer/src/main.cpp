@@ -61,8 +61,13 @@ public:
     QJsonObject open(const QJsonObject& request, const QJsonValue& requestId) {
         const QJsonValue pathsValue = request.value(QStringLiteral("map_paths"));
         if (!pathsValue.isArray() || pathsValue.toArray().isEmpty()) return makeError(QStringLiteral("open"), requestId, QStringLiteral("No Garmin IMG map paths were supplied."));
+        QElapsedTimer openTimer;
+        openTimer.start();
+        QJsonArray mapTimings;
         std::vector<OpenMap> nextMaps; QJsonArray normalizedPaths; QJsonArray mapMetadata;
         for (const QJsonValue& pathValue : pathsValue.toArray()) {
+            QElapsedTimer mapTimer;
+            mapTimer.start();
             if (!pathValue.isString() || pathValue.toString().trimmed().isEmpty()) return makeError(QStringLiteral("open"), requestId, QStringLiteral("A Garmin IMG path is empty or invalid."));
             const QString path = QDir::cleanPath(QFileInfo(pathValue.toString().trimmed()).absoluteFilePath());
             const QFileInfo info(path);
@@ -71,9 +76,15 @@ public:
             bool duplicate = false;
             for (const auto& existing : nextMaps) if (existing.path.compare(path, Qt::CaseInsensitive) == 0) { duplicate = true; break; }
             if (duplicate) continue;
+            QElapsedTimer constructTimer;
+            constructTimer.start();
             auto map = std::make_unique<IMGMap>(path, false);
+            const qint64 constructMs = constructTimer.elapsed();
             if (!map->isValid()) return makeError(QStringLiteral("open"), requestId, QStringLiteral("GPXSee could not open '%1': %2").arg(path, map->errorString()));
+            QElapsedTimer loadTimer;
+            loadTimer.start();
             map->load(Projection(), Projection(PCS::pcs(3857)), displayDensity_, false, false, -1, 0);
+            const qint64 loadMs = loadTimer.elapsed();
             const RectC bounds = map->llBounds();
             if (!bounds.isValid()) return makeError(QStringLiteral("open"), requestId, QStringLiteral("GPXSee returned invalid geographic bounds for: %1").arg(path));
             QJsonArray zoomLevels;
@@ -99,13 +110,25 @@ public:
                 {QStringLiteral("has_overview_levels"), hasOverviewLevels},
                 {QStringLiteral("zoom_levels"), zoomLevels}
             });
-            normalizedPaths.append(path); nextMaps.push_back(OpenMap{path, std::move(map), bounds});
+            normalizedPaths.append(path);
+            mapTimings.append(QJsonObject{
+                {QStringLiteral("name"), info.fileName()},
+                {QStringLiteral("construct_ms"), constructMs},
+                {QStringLiteral("load_ms"), loadMs},
+                {QStringLiteral("total_ms"), mapTimer.elapsed()}
+            });
+            nextMaps.push_back(OpenMap{path, std::move(map), bounds});
         }
         if (nextMaps.empty()) return makeError(QStringLiteral("open"), requestId, QStringLiteral("No usable Garmin IMG maps were found."));
 
         maps_.swap(nextMaps);
         auto response = makeResponse(QStringLiteral("ok"), QStringLiteral("open"), requestId);
-        response.insert(QStringLiteral("opened"), true); response.insert(QStringLiteral("map_count"), static_cast<int>(maps_.size())); response.insert(QStringLiteral("map_paths"), normalizedPaths); response.insert(QStringLiteral("maps"), mapMetadata);
+        response.insert(QStringLiteral("opened"), true);
+        response.insert(QStringLiteral("map_count"), static_cast<int>(maps_.size()));
+        response.insert(QStringLiteral("map_paths"), normalizedPaths);
+        response.insert(QStringLiteral("maps"), mapMetadata);
+        response.insert(QStringLiteral("map_timings"), mapTimings);
+        response.insert(QStringLiteral("open_total_ms"), openTimer.elapsed());
         return response;
     }
     QJsonObject render(const QJsonObject& request, const QJsonValue& requestId) {
