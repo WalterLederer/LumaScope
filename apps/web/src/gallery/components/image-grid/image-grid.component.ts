@@ -319,7 +319,6 @@ export class ImageGridComponent {
     }
 
     this.updateThumbnailGridGeometry(viewport);
-    if (this.dataSource() === 'filesystem') return;
     const rowHeight = Math.max(1, this.thumbnailRowHeight());
     const columns = Math.max(1, this.thumbnailColumns());
     const firstVisibleIndex = Math.max(0, Math.floor(viewport.scrollTop / rowHeight) * columns);
