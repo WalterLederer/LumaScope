@@ -1,6 +1,7 @@
 import { app } from 'electron';
 import { appConfigName } from 'internal-api';
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
+import { readFileSyncWithDiagnostics } from '../file-system/read-file-diagnostics';
 import { copyFile, readdir, unlink } from 'node:fs/promises';
 import { basename, dirname, extname, join, resolve } from 'node:path';
 import { withJsonFileTransaction } from '../file-system/json-file';
@@ -32,39 +33,12 @@ export const startAppSettingsCheckpoint = (): void => {
 const isPlainObject = (value: unknown): value is Record<string, unknown> =>
   value !== null && typeof value === 'object' && !Array.isArray(value);
 
-const isLegacyDefaultUpdateSources = (value: unknown): boolean => {
-  const legacy = [
-    ['https://download.geofabrik.de/europe/austria.html', 'mbtiles', false],
-    ['https://www.limaps.org/tileserver.html', 'mbtiles', true],
-    ['https://shortbread-tiles.org/download/', 'mbtiles', false],
-    ['https://download.osmand.net/list.php', 'obf', true],
-    ['https://github.com/osmandapp/OsmAnd-resources', 'obf', false],
-    ['https://fides.fe.uni-lj.si/~arpadb/osmand/', 'obf', true],
-    ['https://download.osmand.net/latest-night-build/', 'android', false],
-    ['https://download.mapsforge.org/maps/', 'mapsforge', false]
-  ] as const;
-  return Array.isArray(value) && value.length === legacy.length
-    && value.every((entry, index) => {
-      if (!isPlainObject(entry)) return false;
-      const expected = legacy[index];
-      return entry['url'] === expected[0]
-        && entry['fileType'] === expected[1]
-        && entry['useForUpdates'] === expected[2];
-    });
-};
-
 const mergeSettings = (defaults: Record<string, unknown>, user: Record<string, unknown>): AppSettings => {
   const merged: Record<string, unknown> = { ...defaults };
   for (const [key, value] of Object.entries(user)) {
-    // Older releases wrote their built-in download-source list into the user
-    // config. Replace only that exact untouched legacy list with current defaults.
-    if (key === 'updateSources' && isLegacyDefaultUpdateSources(value) && Array.isArray(defaults[key])) {
-      merged[key] = defaults[key];
-    } else {
-      merged[key] = isPlainObject(value) && isPlainObject(defaults[key])
-        ? mergeSettings(defaults[key] as Record<string, unknown>, value)
-        : value;
-    }
+    merged[key] = isPlainObject(value) && isPlainObject(defaults[key])
+      ? mergeSettings(defaults[key] as Record<string, unknown>, value)
+      : value;
   }
   return merged;
 };
@@ -80,7 +54,7 @@ const defaultSettingsPath = (): string => {
 const readJsonObject = (path: string): AppSettings => {
   try {
     if (!existsSync(path)) return {};
-    const value: unknown = JSON.parse(readFileSync(path, 'utf8'));
+    const value: unknown = JSON.parse(readFileSyncWithDiagnostics(path, filePath => readFileSync(filePath, 'utf8'), 'AppSettings.readJsonObject'));
     return isPlainObject(value) ? value : {};
   } catch (error) {
     console.warn('[Settings] Could not read configuration file:', path, error);
@@ -96,7 +70,7 @@ export const readUserAppSettings = (): AppSettings => readJsonObject(settingsPat
 const readUserAppSettingsForUpdate = (): AppSettings => {
   const path = settingsPath();
   if (!existsSync(path)) return {};
-  const value: unknown = JSON.parse(readFileSync(path, 'utf8'));
+  const value: unknown = JSON.parse(readFileSyncWithDiagnostics(path, filePath => readFileSync(filePath, 'utf8'), 'AppSettings.readUserAppSettingsForUpdate'));
   if (!isPlainObject(value)) {
     throw new Error('The application configuration must contain a JSON object. No settings were changed: ' + path);
   }
@@ -220,79 +194,32 @@ const offlineEntrySize = (type: OfflineFileType, path: string): number => {
 };
 
 const normalizeOfflineFileEntries = (settings: AppSettings): OfflineFileConfigEntry[] => {
-  const offline = isPlainObject(settings['offline'])
-    ? { ...(isPlainObject(settings['Maps']) ? settings['Maps'] : {}), ...(isPlainObject(settings['offlineMaps']) ? settings['offlineMaps'] : {}), ...settings['offline'] }
-    : isPlainObject(settings['offlineMaps']) ? settings['offlineMaps'] : isPlainObject(settings['Maps']) ? settings['Maps'] : {};
-  const osmand = isPlainObject(settings['osmand']) ? settings['osmand'] : {};
-  const valhalla = isPlainObject(settings['valhalla']) ? settings['valhalla'] : {};
-  const mapsforge = isPlainObject(settings['mapsforge']) ? settings['mapsforge'] : {};
+  const offline = isPlainObject(settings['offline']) ? settings['offline'] : {};
   const entries = new Map<string, OfflineFileConfigEntry>();
-  const computedSizes = new Map<string, number>();
-  const add = (raw: unknown, fallbackType?: OfflineFileType, active = true): void => {
-    if (!isPlainObject(raw) || typeof raw['path'] !== 'string' || !raw['path'].trim()) return;
-    const path = raw['path'].trim();
-    const type = (typeof raw['type'] === 'string' ? raw['type'] : fallbackType ?? inferOfflineFileType(path)) as OfflineFileType | null;
-    if (!type || !['mbtiles','obf','mapsforge-map','garmin-img','hillshade','valhalla-config','osmand-resources','mapsforge-theme-folder','mapsforge-theme'].includes(type)) return;
-    const sourcePath = typeof raw['sourcePath'] === 'string' ? raw['sourcePath'] : undefined;
-    const name = typeof raw['name'] === 'string' ? raw['name'] : undefined;
-    const key = type + '|' + resolve(path).toLocaleLowerCase() + '|' + (sourcePath ? resolve(sourcePath).toLocaleLowerCase() : name ?? '');
-    const previous = entries.get(key);
-    const sizeKey = resolve(type === 'valhalla-config' ? dirname(path) : path).toLocaleLowerCase();
-    const size = typeof raw['size'] === 'number' && Number.isFinite(raw['size']) && raw['size'] >= 0
-      ? raw['size'] : previous?.size ?? computedSizes.get(sizeKey) ?? offlineEntrySize(type, path);
-    computedSizes.set(sizeKey, size);
-    entries.set(key, { type, path, enabled: typeof raw['enabled'] === 'boolean' ? raw['enabled'] : active, size, ...(name ? { name } : {}), ...(sourcePath ? { sourcePath } : {}) });
-  };
-  const storedPaths = Array.isArray(offline['paths']) ? offline['paths'] : offline['filePaths'];
-  if (Array.isArray(storedPaths)) {
-    for (const entry of storedPaths) {
-      if (typeof entry === 'string') add({ path: entry, enabled: true });
-      else add(entry);
+  for (const raw of Array.isArray(offline['paths']) ? offline['paths'] : []) {
+    if (!isPlainObject(raw)
+      || typeof raw['type'] !== 'string'
+      || typeof raw['path'] !== 'string'
+      || !raw['path'].trim()
+      || typeof raw['enabled'] !== 'boolean'
+      || typeof raw['size'] !== 'number'
+      || !Number.isFinite(raw['size'])
+      || raw['size'] < 0
+      || !['mbtiles', 'obf', 'mapsforge-map', 'garmin-img', 'hillshade', 'valhalla-config', 'osmand-resources', 'mapsforge-theme-folder', 'mapsforge-theme'].includes(raw['type'])) {
+      continue;
     }
-  } else if (isPlainObject(storedPaths)) {
-    for (const [path, enabled] of Object.entries(storedPaths)) if (typeof enabled === 'boolean') add({ path, enabled });
-  } else if (typeof offline['filePath'] === 'string' && offline['filePath']) add({ path: offline['filePath'], enabled: true });
-  if (Array.isArray(offline['obfPaths'])) for (const path of offline['obfPaths']) if (typeof path === 'string') add({ path, enabled: true }, 'obf');
-  if (Array.isArray(osmand['hillshadeDatabases'])) for (const entry of osmand['hillshadeDatabases']) add(entry, 'hillshade');
-  if (typeof osmand['hillshadeDatabasePath'] === 'string' && osmand['hillshadeDatabasePath']) add({ path: osmand['hillshadeDatabasePath'], enabled: true }, 'hillshade');
-  if (typeof osmand['resourcesPath'] === 'string' && osmand['resourcesPath']) add({ path: osmand['resourcesPath'], enabled: true }, 'osmand-resources');
-  if (Array.isArray(valhalla['configurations'])) {
-    for (const entry of valhalla['configurations']) {
-      if (isPlainObject(entry) && typeof entry['path'] === 'string') add({ path: entry['path'], enabled: entry['path'].toLocaleLowerCase() === String(valhalla['configPath'] ?? '').toLocaleLowerCase() }, 'valhalla-config');
-    }
+    const entry = raw as unknown as OfflineFileConfigEntry;
+    const key = entry.type + '|' + resolve(entry.path).toLocaleLowerCase() + '|'
+      + (entry.sourcePath ? resolve(entry.sourcePath).toLocaleLowerCase() : entry.name ?? '');
+    entries.set(key, entry);
   }
-  if (typeof valhalla['configPath'] === 'string' && valhalla['configPath']) add({ path: valhalla['configPath'], enabled: true }, 'valhalla-config');
-  if (typeof mapsforge['themeFolder'] === 'string' && mapsforge['themeFolder']) add({ path: mapsforge['themeFolder'], enabled: true }, 'mapsforge-theme-folder');
-  if (typeof mapsforge['themePath'] === 'string' && mapsforge['themePath']) {
-    const themePath = mapsforge['themePath'];
-    const themeFolder = typeof mapsforge['themeFolder'] === 'string' && mapsforge['themeFolder'] ? mapsforge['themeFolder'] : dirname(themePath);
-    add({ path: themeFolder, name: basename(themePath, extname(themePath)), sourcePath: themePath, enabled: true }, 'mapsforge-theme');
-  }
-  return [...entries.values()].sort((a, b) => a.type.localeCompare(b.type) || a.path.localeCompare(b.path, undefined, { numeric: true, sensitivity: 'base' }));
+  return [...entries.values()].sort((a, b) =>
+    a.type.localeCompare(b.type) || a.path.localeCompare(b.path, undefined, { numeric: true, sensitivity: 'base' })
+  );
 };
 
 export const getOfflineFileEntries = (settings: AppSettings = readAppSettings()): OfflineFileConfigEntry[] =>
   normalizeOfflineFileEntries(settings);
-
-export const migrateOfflineFileSettings = async (): Promise<void> => {
-  const userSettings = readUserAppSettings();
-  const offline = isPlainObject(userSettings['offline'])
-    ? { ...(isPlainObject(userSettings['Maps']) ? userSettings['Maps'] : {}), ...(isPlainObject(userSettings['offlineMaps']) ? userSettings['offlineMaps'] : {}), ...userSettings['offline'] }
-    : isPlainObject(userSettings['offlineMaps']) ? userSettings['offlineMaps'] : isPlainObject(userSettings['Maps']) ? userSettings['Maps'] : {};
-  const legacySections = userSettings['Maps'] != null || ['osmand', 'valhalla', 'mapsforge'].some(sectionName => {
-    const section = isPlainObject(userSettings[sectionName]) ? userSettings[sectionName] : {};
-    const keys = sectionName === 'osmand' ? ['hillshadeDatabases', 'hillshadeDatabasePath', 'resourcesPath']
-      : sectionName === 'valhalla' ? ['configurations', 'configPath'] : ['themeFolder', 'themePath'];
-    return keys.some(key => Object.prototype.hasOwnProperty.call(section, key));
-  });
-  const legacyRoot = userSettings['offlineMaps'] != null || userSettings['Maps'] != null;
-  const storedPaths = Array.isArray(offline['paths']) ? offline['paths'] : offline['filePaths'];
-  const needsTypedEntries = legacyRoot || !Array.isArray(storedPaths) || storedPaths.some((entry: unknown) =>
-    !isPlainObject(entry) || typeof entry['type'] !== 'string' || typeof entry['size'] !== 'number'
-  );
-  if (!legacySections && !needsTypedEntries) return;
-  await updateAppSettingsSection('offline', { paths: normalizeOfflineFileEntries(userSettings) });
-};
 
 const replaceOfflineFileTypes = (
   entries: OfflineFileConfigEntry[],
@@ -302,20 +229,6 @@ const replaceOfflineFileTypes = (
   ...entries.filter(entry => !types.includes(entry.type)),
   ...replacements
 ];
-
-const removeLegacyOfflinePathSettings = (settings: AppSettings): void => {
-  for (const [sectionName, keys] of Object.entries({
-    osmand: ['hillshadeDatabases', 'hillshadeDatabasePath', 'resourcesPath'],
-    valhalla: ['configurations', 'configPath'],
-    mapsforge: ['themeFolder', 'themePath']
-  })) {
-    const section = isPlainObject(settings[sectionName]) ? { ...settings[sectionName] as Record<string, unknown> } : null;
-    if (!section) continue;
-    for (const key of keys) delete section[key];
-    if (Object.keys(section).length) settings[sectionName] = section;
-    else delete settings[sectionName];
-  }
-};
 
 export const readAppSettings = (): AppSettings =>
   mergeSettings(readJsonObject(defaultSettingsPath()), readUserAppSettings());
@@ -451,14 +364,9 @@ export const updateAppSettingsSection = (section: string, values: Record<string,
 
     // Every path-backed offline resource is stored exactly once in offline.paths.
     settings['offline'] = {
-      ...(isPlainObject(settings['Maps']) ? settings['Maps'] : {}),
-      ...(isPlainObject(settings['offlineMaps']) ? settings['offlineMaps'] : {}),
       ...(isPlainObject(settings['offline']) ? settings['offline'] : {}),
       paths: offlineEntries.sort((a, b) => a.type.localeCompare(b.type) || a.path.localeCompare(b.path, undefined, { numeric: true, sensitivity: 'base' }) || (a.name ?? '').localeCompare(b.name ?? '', undefined, { sensitivity: 'base' }))
     };
-    removeLegacyOfflinePathSettings(settings);
-    delete settings['offlineMaps'];
-    delete settings['Maps'];
     await writeSettings(settings);
     });
   });
