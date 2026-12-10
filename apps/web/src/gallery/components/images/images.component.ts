@@ -1105,6 +1105,7 @@ export class ImagesComponent {
       totalWidth += renderedWidth;
       frozenWidths[index] = index === 0 ? renderedWidth - initialThumbWidth - 4 : renderedWidth;
       table.style.setProperty(`--table-column-width-${key}`, `${renderedWidth}px`);
+      column.style.width = `${renderedWidth}px`;
     }
     if (totalWidth > 0) {
       // Save the rendered starting geometry before dragging. This prevents
@@ -1129,6 +1130,8 @@ export class ImagesComponent {
         // the Angular signal on every pixel triggers table-wide change detection
         // and makes the Name column feel sluggish.
         table.style.setProperty(`--table-column-width-${columnKey}`, `${width}px`);
+        const targetColumn = columns.find(column => column.dataset['tableColumnKey'] === columnKey);
+        if (targetColumn) targetColumn.style.width = `${width}px`;
         if (totalWidth > 0) {
           table.style.setProperty('--table-resize-total-width', `${Math.max(1, totalWidth - startWidth + width)}px`);
         }
