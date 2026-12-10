@@ -188,14 +188,14 @@
       @if (viewMode() === 'details' || viewMode() === 'details-no-thumbnails') {
       <tbody class="images details-list" [class.without-thumbnails]="viewMode() === 'details-no-thumbnails'">
         @for (folder of browseFolders(); track folder.path; let folderIndex = $index) {
-          <tr class="detail-virtual-row detail-folder-row"
+          <tr #folderRow class="detail-virtual-row detail-folder-row"
               [class.detail-virtual-even]="folderIndex % 2 === 1"
               [class.detail-virtual-odd]="folderIndex % 2 === 0"
               [class.selected-folder-row]="selectedBrowseRowPath() === folder.path"
               [attr.data-folder-path]="folder.path"
               [attr.data-global-index]="folderIndex"
               [title]="folder.path"
-              (click)="selectFolderRow(folder.path)"
+              (click)="selectFolderRow(folder.path, folderRow)"
               (keydown.enter)="openBrowseFolder(folder.path)"
               (keydown.space)="$event.preventDefault(); selectFolderRow(folder.path)"
               (contextmenu)="openFolderWindowsContextMenu($event, folder.path)"
@@ -242,7 +242,7 @@
           <tr class="detail-virtual-spacer" aria-hidden="true" [style.height.px]="detailVirtualTopSpacer()"><td [attr.colspan]="15"></td></tr>
         }
         @for (image of visibleDetailImages(); track image.path; let rowIndex = $index) {
-          <tr app-thumbnail class="detail-virtual-row" [attr.data-image-path]="image.path" [attr.data-global-index]="browseFolders().length + detailImageIndexStart() + rowIndex" [class.detail-virtual-even]="(detailImageIndexStart() + rowIndex) % 2 === 1" [class.detail-virtual-odd]="(detailImageIndexStart() + rowIndex) % 2 === 0" [class.detail-filter-active]="nameFilterActive()" [class.detail-alternate-rows]="detailPreferenceValues().alternateRows" [class.detail-progress-date-disabled]="!detailPreferenceValues().dateProgressEnabled" [class.detail-progress-gps-date-disabled]="!detailPreferenceValues().gpsDateProgressEnabled" [class.detail-progress-dimensions-disabled]="!detailPreferenceValues().dimensionsProgressEnabled" [class.detail-progress-size-disabled]="!detailPreferenceValues().sizeProgressEnabled" [image]="image" [viewMode]="viewMode()" 
+          <tr #detailRow app-thumbnail class="detail-virtual-row" [attr.data-image-path]="image.path" [attr.data-global-index]="browseFolders().length + detailImageIndexStart() + rowIndex" [class.detail-virtual-even]="(detailImageIndexStart() + rowIndex) % 2 === 1" [class.detail-virtual-odd]="(detailImageIndexStart() + rowIndex) % 2 === 0" [class.detail-filter-active]="nameFilterActive()" [class.detail-alternate-rows]="detailPreferenceValues().alternateRows" [class.detail-progress-date-disabled]="!detailPreferenceValues().dateProgressEnabled" [class.detail-progress-gps-date-disabled]="!detailPreferenceValues().gpsDateProgressEnabled" [class.detail-progress-dimensions-disabled]="!detailPreferenceValues().dimensionsProgressEnabled" [class.detail-progress-size-disabled]="!detailPreferenceValues().sizeProgressEnabled" [image]="image" [viewMode]="viewMode()" 
               [cacheStatus]="cacheStatuses().get(image.path) ?? null"
                [detailProgress]="detailProgressByPath().get(image.path) ?? null"
               [rowNumber]="detailImageIndexStart() + rowIndex + 1"
@@ -250,13 +250,13 @@
               [locationDisplayName]="locationDisplayNames().get(image.path) ?? null"
               [detailPath]="relativeDetailPath(image)"
               [refreshToken]="thumbnailRefreshToken()"
-              (clicked)="onDetailRowSelected($event)"
+              (clicked)="onDetailRowSelected($event, detailRow)"
               (cacheUpdated)="refreshCacheStatus($event); cacheUpdated.emit($event)"
               (cacheFolderRequested)="cacheDisplayedFiles()"
               (reCacheFileRequested)="reCacheFile($event)"
               (reCacheFolderRequested)="reCacheDisplayedFiles()"
               (hovered)="hovered.emit($event)"
-              (rowSelected)="onDetailRowSelected($event)"
+              (rowSelected)="onDetailRowSelected($event, detailRow)"
               (doubleClicked)="openThumbnail($event)"></tr>
         }
         @if (detailVirtualBottomSpacer() > 0) {
