@@ -69,7 +69,6 @@ const supportedThumbnailExtensions = new Set([
   }
 })
 export class ThumbnailComponent implements OnDestroy {
-  private static startupConstructionCount = 0;
   private static windowsPlatformPromise: Promise<boolean> | null = null;
   private static windowsContextMenuActionInitialized = false;
   private static lastWindowsContextMenuTarget: { path: string; target: ThumbnailComponent } | null = null;
@@ -664,10 +663,6 @@ export class ThumbnailComponent implements OnDestroy {
       .then(platform => platform === 'win32')
       .catch(() => false);
     void ThumbnailComponent.windowsPlatformPromise.then(isWindows => this.isWindows.set(isWindows));
-    const startupCount = ++ThumbnailComponent.startupConstructionCount;
-    if (startupCount === 1 || startupCount % 50 === 0) {
-      console.warn('[Thumbnail] CONSTRUCTOR PROGRESS', { count: startupCount });
-    }
     effect(onCleanup => {
       this.thumbnailRequestKey();
       const image = untracked(() => this.image());
