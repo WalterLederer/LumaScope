@@ -276,8 +276,8 @@ export const readAppSettings = (): AppSettings =>
   mergeSettings(readJsonObject(defaultSettingsPath()), readUserAppSettings());
 
 export const updateAppSettingsSection = (section: string, values: Record<string, unknown>): Promise<void> => {
-  if (!/^[a-zA-Z][a-zA-Z0-9_-]*$/.test(section)) {
   recordSettingsUpdateCall(section, values);
+  if (!/^[a-zA-Z][a-zA-Z0-9_-]*$/.test(section)) {
     return Promise.reject(new Error('Invalid application settings section.'));
   }
   const operation = writeQueue.then(async () => {
