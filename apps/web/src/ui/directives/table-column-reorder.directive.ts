@@ -301,7 +301,7 @@ export class TableColumnReorderDirective implements AfterViewInit, OnChanges, On
   }
 
   private isSelectionDiagnosticTable(): boolean {
-    return this.table.matches('.detail-native-table, .mbtiles-map-table');
+    return this.table.matches('.mbtiles-map-table');
   }
 
   private logSelectionEvent(type: string, event: MouseEvent): void {
