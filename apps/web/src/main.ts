@@ -71,63 +71,16 @@ Promise.all([
         ? { ...(settings['mapWindow'] as Record<string, unknown>) } : {};
       const preferences = settings['preferences'] && typeof settings['preferences'] === 'object'
         ? { ...(settings['preferences'] as Record<string, unknown>) } : {};
-      const osmand = settings['osmand'] && typeof settings['osmand'] === 'object'
-        ? { ...(settings['osmand'] as Record<string, unknown>) } : {};
       const mapPrefix = 'mapWindow.';
       const values = new Map<string, string>();
-      const migratedMap: Record<string, unknown> = {};
-      const migratedPreferences: Record<string, unknown> = {};
 
-      // The JSON configuration is the only persistent settings store.
-      // Seed the renderer compatibility storage from its existing sections.
+      // Initialize the in-memory Storage facade exclusively from current JSON settings.
       for (const [key, value] of Object.entries(mapWindow)) {
-        if (key === 'osmandStyle') continue;
         if (value !== null && value !== undefined) values.set(mapPrefix + key, String(value));
       }
       for (const [key, value] of Object.entries(preferences)) {
         if (value !== null && value !== undefined) values.set(key, String(value));
       }
-
-      // Import values from the former Chromium localStorage once, but only
-      // when the central JSON file does not already contain that setting.
-      const legacyStorage = window.localStorage;
-      for (let index = 0; index < legacyStorage.length; index++) {
-        const key = legacyStorage.key(index);
-        if (!key) continue;
-        // Do not resurrect preferences from the obsolete Light Matter namespace.
-        if (key.startsWith('light-matter.')) continue;
-        const value = legacyStorage.getItem(key);
-        if (key === mapPrefix + 'osmandStyle' || key === mapPrefix + 'osmandResourcesPath') continue;
-        if (value === null || values.has(key)) continue;
-        values.set(key, value);
-        if (key.startsWith(mapPrefix)) {
-          migratedMap[key.slice(mapPrefix.length)] = value;
-        } else {
-          migratedPreferences[key] = value;
-        }
-      }
-
-      // OsmAnd has one authoritative settings pair under osmand. Do not
-      // import or read any renderer-local or Atlas-specific legacy values.
-      delete mapWindow['osmandStyle'];
-      delete mapWindow['osmandResourcesPath'];
-      delete osmand['atlas'];
-
-      // Persist any one-time imports before replacing browser storage.
-      if (Object.keys(migratedMap).length) {
-        await window.desktop.ProcessManager.setAppSettingsSection('mapWindow', migratedMap);
-      }
-      if (Object.keys(migratedPreferences).length) {
-        await window.desktop.ProcessManager.setAppSettingsSection('preferences', migratedPreferences);
-      }
-      // Remove obsolete duplicate settings without importing their values.
-      await window.desktop.ProcessManager.setAppSettingsSection('osmand', { atlas: undefined });
-      await window.desktop.ProcessManager.setAppSettingsSection('mapWindow', {
-        osmandStyle: undefined,
-        osmandResourcesPath: undefined
-      });
-
-      logStartupTiming('Legacy settings migration completed');
 
       const persistValue = (key: string, value: string | null): void => {
         if (key.startsWith(mapPrefix)) {
@@ -141,9 +94,8 @@ Promise.all([
         }
       };
 
-      // Keep the existing Storage API for current UI components, but back it
-      // only with memory and the central JSON settings file. The native
-      // Chromium localStorage is cleared and is never used again.
+      // Keep the Storage API for current UI components, backed only by memory
+      // and the central JSON settings file.
       const memoryStorage: Storage = {
         get length(): number { return values.size; },
         clear(): void {
@@ -170,9 +122,6 @@ Promise.all([
         }
       };
 
-      // Remove the old duplicate store after importing its values.
-      legacyStorage.clear();
-      logStartupTiming('Legacy browser storage cleared; memory storage installed');
       Object.defineProperty(window, 'localStorage', {
         configurable: true,
         enumerable: true,
