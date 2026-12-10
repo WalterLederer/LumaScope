@@ -138,6 +138,27 @@ export class ImagesComponent {
 
   readonly selectedBrowseRowPath = signal<string | null>(null);
   private folderRowSelectionActive = false;
+  private selectedDetailRowElement: HTMLElement | null = null;
+
+  private updateDetailFileSelection(path: string | null): void {
+    const host = this.elementRef.nativeElement as HTMLElement;
+    const previous = this.selectedDetailRowElement;
+    if (previous?.isConnected) previous.classList.remove('selected-image');
+    this.selectedDetailRowElement = null;
+
+    const selectedFolder = host.querySelector<HTMLElement>('.selected-folder-row');
+    selectedFolder?.classList.remove('selected-folder-row');
+
+    if (!path) return;
+    const escapedPath = typeof CSS !== 'undefined' && typeof CSS.escape === 'function'
+      ? CSS.escape(path)
+      : path.replace(/\\\\/g, '\\\\\\\\').replace(/"/g, '\\\"');
+    const row = host.querySelector<HTMLElement>(`tr[data-image-path="${escapedPath}"]`);
+    if (row) {
+      row.classList.add('selected-image');
+      this.selectedDetailRowElement = row;
+    }
+  }
 
   protected readonly focusTableHost = (event: MouseEvent): void => {
     const target = event.target;
@@ -801,7 +822,8 @@ export class ImagesComponent {
     const startedAt = performance.now();
     console.info('[BrowseSelectionTrace] ' + JSON.stringify({ event: 'file-handler-start', path: image.path, time: startedAt }));
     this.folderRowSelectionActive = false;
-    this.selectedBrowseRowPath.set(image.path);
+    this.updateDetailFileSelection(image.path);
+    if (this.selectedBrowseRowPath() !== null) this.selectedBrowseRowPath.set(null);
     // Keep the Image tab's explicit-open target in sync with row selection.
     // Last-used folder tracking is deliberately limited to explicit detail-row
     // selection, not folder navigation or thumbnail selection.
@@ -1251,7 +1273,9 @@ export class ImagesComponent {
         if (windowOffset !== this.galleryState.galleryWindowStart()) {
           this.galleryState.loadGalleryWindow(windowOffset);
         }
-        this.selectedImagePathChanged.emit(next.path);
+        this.updateDetailFileSelection(next.path);
+      if (this.selectedBrowseRowPath() !== null) this.selectedBrowseRowPath.set(null);
+      this.selectedImagePathChanged.emit(next.path);
       })().catch(error => console.warn('[Gallery] Keyboard navigation failed:', error));
       return;
     }
@@ -1922,8 +1946,10 @@ export class ImagesComponent {
       const path = this.selectedImagePath();
       if (path) {
         this.folderRowSelectionActive = false;
-        this.selectedBrowseRowPath.set(path);
+        this.updateDetailFileSelection(path);
+        if (this.selectedBrowseRowPath() !== null) this.selectedBrowseRowPath.set(null);
       } else if (!this.folderRowSelectionActive) {
+        this.updateDetailFileSelection(null);
         this.selectedBrowseRowPath.set(null);
       }
     });
