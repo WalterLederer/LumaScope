@@ -229,8 +229,15 @@ html body table:not([role="presentation"]) > tbody > tr:hover:not(.detail-virtua
   background-color: color-mix(in srgb, var(--lumascope-table-hover-color) var(--lumascope-table-hover-opacity), var(--detail-row-base-color, var(--detail-odd-row-color, #ffffff))) !important;
   filter: none !important;
 }
-/* A row selection is visible only while its table owns focus.
-   Browse uses the focusable app-images host; other tables focus their rows. */
+/* Selection remains visible when focus leaves the table; focus adds a stronger edge. */
+html body table:not([role="presentation"]) > tbody > tr:is(.selected, [aria-selected="true"], .selected-image, .selected-folder-row):not(.detail-virtual-spacer) {
+  outline: 1px solid color-mix(in srgb, var(--detail-selected-row-color, #d18b24) 48%, transparent) !important;
+  outline-offset: -1px;
+}
+html body table:not([role="presentation"]) > tbody > tr:nth-child(n):is(.selected, [aria-selected="true"], .selected-image, .selected-folder-row):not(.detail-virtual-spacer) > td {
+  background-color: color-mix(in srgb, var(--detail-selected-row-color, #d18b24) 12%, var(--detail-row-base-color, var(--detail-odd-row-color, #ffffff))) !important;
+}
+/* The focused table keeps the stronger shared selection treatment below. */
 html body :is(table:not([role="presentation"]):focus-within, app-images:focus-within table:not([role="presentation"])) > tbody > tr:is(.selected, [aria-selected="true"], .selected-image, .selected-folder-row):not(.detail-virtual-spacer) {
   outline: 2px solid color-mix(in srgb, var(--detail-selected-row-color, #d18b24) 88%, #171717) !important;
   outline-offset: -2px;
@@ -261,14 +268,16 @@ html body :is(table:not([role="presentation"]):focus-within, app-images:focus-wi
   filter: none !important;
 }
 
-/* Tile previews use an overlay rather than cell backgrounds. Hide that
-   overlay whenever focus has moved outside Browse, just like detail rows. */
+/* Tile selection also remains visible without focus, but uses a quieter overlay. */
 html body app-images:not(:focus-within) app-thumbnail.selected-image {
-  background: transparent !important;
-  box-shadow: none !important;
+  background: color-mix(in srgb, var(--detail-selected-row-color, #d18b24) 12%, var(--detail-odd-row-color, #ffffff)) !important;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--detail-selected-row-color, #d18b24) 48%, transparent) !important;
 }
 html body app-images:not(:focus-within) app-thumbnail.selected-image::after {
-  display: none !important;
+  display: block !important;
+  border-width: 1px !important;
+  background: color-mix(in srgb, var(--detail-selected-row-color, #d18b24) 6%, transparent) !important;
+  box-shadow: none !important;
 }
 
 /* Native sortable table headers: sorting is a header interaction, not a nested button. */
