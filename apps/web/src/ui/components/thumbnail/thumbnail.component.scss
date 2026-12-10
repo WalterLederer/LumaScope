@@ -364,9 +364,6 @@
 }
 
 :host(.view-details-mode) > .detail-actions .detail-row-menu-trigger {
-  /* Positioning is shared with the header cell in images.component.scss. */
-  right: 8px;
-}
 
 /* The row must rise above following rows while its fixed menu is open. */
 :host(.view-details-mode.row-action-menu-open) {
