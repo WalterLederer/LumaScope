@@ -632,6 +632,10 @@ export class ThumbnailComponent implements OnDestroy {
     effect(onCleanup => {
       this.thumbnailRequestKey();
       const image = untracked(() => this.image());
+      // A zoom change can rerun this effect while a virtual row is outside
+      // the viewport. Do not reset its completed cache state before visibility
+      // allows a new request to start; otherwise the row can remain Checking.
+      if (this.isSupportedThumbnail() && !this.isVisible()) return;
       this.hasError.set(false);
       this.thumbnailError.set(null);
       this.isLoading.set(true);
@@ -643,7 +647,6 @@ export class ThumbnailComponent implements OnDestroy {
         this.isLoading.set(false);
         return;
       }
-      if (!this.isVisible()) return;
 
       let cancelled = false;
       let preflightTimer: ReturnType<typeof setTimeout> | null = null;
