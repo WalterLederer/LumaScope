@@ -744,23 +744,4 @@ html body table:not([role="presentation"]) > tbody > tr > td > button.lumascope-
   background-color: var(--color-surface-default-medium, #e6e6e6) !important; background-image: none !important;
   color: #111 !important; -webkit-text-fill-color: #111 !important;
 }
-html body app-map-window .map-window table:not([role="presentation"]) > tbody > tr > td :is(
-  button.lumascope-menu-trigger:not(:disabled),
-  button.lumascope-menu-trigger:not(:disabled),
-  button.lumascope-table-icon-button:not(:disabled),
-  button[aria-haspopup="menu"]:not(:disabled),
-  button[aria-label*="options" i]:not(:disabled)
-),
-html body table:not([role="presentation"]) > tbody > tr > td :is(
-  button.lumascope-menu-trigger:not(:disabled),
-  button.lumascope-menu-trigger:not(:disabled),
-  button.lumascope-table-icon-button:not(:disabled),
-  button[aria-haspopup="menu"]:not(:disabled),
-  button[aria-label*="options" i]:not(:disabled)
-) {
-  background: var(--color-surface-default-medium, #e6e6e6) !important;
-  background-color: var(--color-surface-default-medium, #e6e6e6) !important;
-  background-image: none !important;
-  color: #111 !important;
-  -webkit-text-fill-color: #111 !important;
-}
+
