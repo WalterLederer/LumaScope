@@ -481,16 +481,7 @@ export class ProcessManager {
         orderedKeys: stored.entries.filter(entry => typeof entry?.key === 'string').map(entry => entry.key)
       };
     }
-    const legacyPath = join(app.getPath('appData'), 'LumaScope',
-      type === 'folders' ? 'windows-folder-context-menu-filter.txt' : 'windows-file-context-menu-filter.txt');
-    try {
-      const content = await fs.readFile(legacyPath, 'utf8');
-      const selectedKeys = content.split(/\r?\n/).map(line => this.decodeWindowsShellHex(line.trim())).filter(Boolean);
-      return { configured: true, selectedKeys, colors: {}, orderedKeys: [] };
-    } catch (error) {
-      if ((error as NodeJS.ErrnoException).code !== 'ENOENT') console.warn('[WindowsShellContextMenu] Could not read legacy filter:', error);
-      return { configured: false, selectedKeys: [], colors: {}, orderedKeys: [] };
-    }
+    return { configured: false, selectedKeys: [], colors: {}, orderedKeys: [] };
   }
 
   private async ensureWindowsShellHost(): Promise<void> {
@@ -568,9 +559,6 @@ export class ProcessManager {
               await updateAppSettingsSection('root', {
                 windowsContextMenu: { ...current, [type]: snapshot }
               });
-              const legacyPath = join(app.getPath('appData'), 'LumaScope',
-                type === 'folders' ? 'windows-folder-context-menu-filter.txt' : 'windows-file-context-menu-filter.txt');
-              await fs.unlink(legacyPath).catch(() => undefined);
               console.info('[WindowsShellContextMenu] Persisted ' + snapshot.entries.length + ' ' + type
                 + ' context-menu entries (' + snapshot.entries.filter(entry => entry.selected).length + ' visible).');
             }).catch(error => {
