@@ -9300,7 +9300,14 @@ export class MapWindow implements OnInit, OnDestroy {
     const header = handle.closest('th') as HTMLTableCellElement | null;
     const table = header?.closest('table') as HTMLTableElement | null;
     if (!header || !table || (tableSelector && !table.matches(tableSelector))) return;
-    const columnKey = header.dataset['tableColumnKey'];
+    const colgroup = table.querySelector(':scope > colgroup');
+    const columns = colgroup
+      ? Array.from(colgroup.children).filter((node): node is HTMLTableColElement => node instanceof HTMLTableColElement)
+      : [];
+    // The colgroup is the canonical width/order definition. Older Offline
+    // headers do not all carry their own key, so resolve those by cell index.
+    const columnKey = header.dataset['tableColumnKey']
+      ?? columns[header.cellIndex]?.dataset['tableColumnKey'];
     if (!columnKey) return;
 
     const effectiveMinimum = tableColumnMinimumWidth(table, columnKey, minimumWidth);
@@ -9310,13 +9317,12 @@ export class MapWindow implements OnInit, OnDestroy {
     // Freeze the current rendered widths before dragging. With auto table
     // layout Chromium redistributes intrinsic width between neighboring
     // columns on every pointer move, making the wrong columns appear to resize.
-    const colgroup = table.querySelector(':scope > colgroup');
-    const columns = colgroup
-      ? Array.from(colgroup.children).filter((node): node is HTMLTableColElement => node instanceof HTMLTableColElement)
-      : [];
     const headerByKey = new Map(
       Array.from(table.tHead?.rows[0]?.cells ?? [])
-        .map(cell => [cell.dataset['tableColumnKey'], cell] as const)
+        .map((cell, index) => [
+          cell.dataset['tableColumnKey'] ?? columns[index]?.dataset['tableColumnKey'],
+          cell
+        ] as const)
         .filter((entry): entry is readonly [string, HTMLTableCellElement] => !!entry[0])
     );
     let totalWidth = 0;
