@@ -749,8 +749,7 @@ html body table thead button.lumascope-menu-trigger:not(:disabled):not(:hover):n
   color: #111 !important;
   -webkit-text-fill-color: #111 !important;
 }
-html body table tbody button.lumascope-menu-trigger:not(:disabled),
-html body table tbody button.lumascope-menu-trigger:not(:disabled):is(:hover, :focus-visible, [aria-expanded="true"]) {
+html body table tbody button.lumascope-menu-trigger:not(:disabled):not(:hover):not(:focus-visible):not([aria-expanded="true"]) {
   background: #e6e6e6 !important;
   background-color: #e6e6e6 !important;
   background-image: none !important;
