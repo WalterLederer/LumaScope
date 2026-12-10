@@ -786,13 +786,15 @@ export class ImagesComponent {
   ];
 
   @HostListener('table-column-lock-change', ['$event'])
-  protected onDetailColumnLockChange(event: CustomEvent<{ columnKey: string; locked: boolean; width: number }>): void {
-    const index = this.detailColumnKeys.indexOf(event.detail.columnKey) - 2;
+  protected onDetailColumnLockChange(event: Event): void {
+    const detail = (event as CustomEvent<{ columnKey: string; locked: boolean; width: number }>).detail;
+    if (!detail) return;
+    const index = this.detailColumnKeys.indexOf(detail.columnKey) - 2;
     if (index < -2 || index > 12) return;
-    if (event.detail.locked) {
+    if (detail.locked) {
       this.detailColumnWidths.update(current => ({
         ...current,
-        [index]: index === 0 ? event.detail.width - this.detailThumbnailWidth() - 4 : event.detail.width
+        [index]: index === 0 ? detail.width - this.detailThumbnailWidth() - 4 : detail.width
       }));
       return;
     }
