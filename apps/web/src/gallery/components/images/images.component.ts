@@ -778,6 +778,7 @@ export class ImagesComponent {
   };
 
   readonly detailColumnWidths = signal<Record<number, number>>({});
+  readonly detailLockedColumns = signal<Set<string>>(new Set());
   readonly detailColumnKeys = [
     'number', 'actions', 'thumbnail', 'name', 'date', 'gpsDate', 'dimensions', 'size',
     'suffix', 'gps', 'location', 'path', 'dynamicRange', 'thumbnailStatus', 'fullSize'
@@ -1106,48 +1107,60 @@ export class ImagesComponent {
     return Math.min(maximumWidth, Math.ceil(maximum));
   }
 
+  protected isDetailColumnLocked(columnKey: string): boolean {
+    return this.detailLockedColumns().has(columnKey);
+  }
+
+  protected toggleDetailColumnLock(event: MouseEvent): void {
+    event.preventDefault();
+    event.stopPropagation();
+    const button = event.currentTarget as HTMLButtonElement;
+    const header = button.closest('th') as HTMLTableCellElement | null;
+    const table = button.closest('table.detail-native-table') as HTMLTableElement | null;
+    const columnKey = header?.dataset['tableColumnKey'];
+    if (!columnKey || !table) return;
+
+    const column = table.querySelector<HTMLTableColElement>(`:scope > colgroup > col[data-table-column-key="${columnKey}"]`);
+    const index = this.detailColumnKeys.indexOf(columnKey) - 2;
+    if (this.detailLockedColumns().has(columnKey)) {
+      this.detailLockedColumns.update(current => {
+        const next = new Set(current);
+        next.delete(columnKey);
+        return next;
+      });
+      table.style.setProperty(`--table-column-width-${columnKey}`, 'auto');
+      if (column) column.style.width = 'auto';
+      this.detailColumnWidths.update(current => {
+        const next = { ...current };
+        delete next[index];
+        return next;
+      });
+      return;
+    }
+
+    const width = header.getBoundingClientRect().width;
+    if (width <= 0) return;
+    table.style.setProperty(`--table-column-width-${columnKey}`, `${width}px`);
+    if (column) column.style.width = `${width}px`;
+    this.detailLockedColumns.update(current => new Set(current).add(columnKey));
+    this.detailColumnWidths.update(current => ({
+      ...current,
+      [index]: index === 0 ? width - this.detailThumbnailWidth() - 4 : width
+    }));
+  }
+
   startColumnResize(event: PointerEvent, _columnIndex: number): void {
-    console.info('[BrowseResizeTrace] pointerdown-handler', { columnIndex: _columnIndex, target: (event.target as HTMLElement)?.className, currentTarget: (event.currentTarget as HTMLElement)?.className, x: event.clientX });
     const handle = event.currentTarget as HTMLElement;
     const cell = handle.closest('th') as HTMLTableCellElement | null;
     const table = handle.closest('table.detail-native-table') as HTMLTableElement | null;
     if (!table || !cell) return;
 
-    // Header cells and <col> elements carry the same stable key. Never infer
-    // the resized column from its current visual position after reordering.
     const columnKey = cell.dataset['tableColumnKey'];
     const targetIndex = columnKey ? this.detailColumnKeys.indexOf(columnKey) - 2 : -99;
-    if (targetIndex < -2 || targetIndex > 12) return;
+    if (!columnKey || targetIndex < -2 || targetIndex > 12) return;
 
     const initialThumbWidth = this.detailThumbnailWidth();
     const columns = Array.from(table.querySelectorAll<HTMLTableColElement>(':scope > colgroup > col[data-table-column-key]'));
-    const headerByKey = new Map(
-      Array.from(table.tHead?.rows[0]?.cells ?? [])
-        .map(header => [header.dataset['tableColumnKey'], header] as const)
-        .filter((entry): entry is readonly [string, HTMLTableCellElement] => !!entry[0])
-    );
-    let totalWidth = 0;
-    const frozenWidths: Record<number, number> = {};
-    for (const column of columns) {
-      const key = column.dataset['tableColumnKey'];
-      const headerCell = key ? headerByKey.get(key) : undefined;
-      const index = key ? this.detailColumnKeys.indexOf(key) - 2 : -99;
-      if (!key || !headerCell || index < -2 || index > 12 || headerCell.hidden) continue;
-      const renderedWidth = headerCell.getBoundingClientRect().width;
-      if (!Number.isFinite(renderedWidth) || renderedWidth <= 0) continue;
-      totalWidth += renderedWidth;
-      frozenWidths[index] = index === 0 ? renderedWidth - initialThumbWidth - 4 : renderedWidth;
-      table.style.setProperty(`--table-column-width-${key}`, `${renderedWidth}px`);
-      column.style.width = `${renderedWidth}px`;
-    }
-    if (totalWidth > 0) {
-      // Save the rendered starting geometry before dragging. This prevents
-      // native table layout from redistributing neighboring columns.
-      this.detailColumnWidths.update(current => ({ ...current, ...frozenWidths }));
-      table.classList.add('table-column-resize-active');
-      table.style.setProperty('--table-resize-total-width', `${totalWidth}px`);
-    }
-
     const startWidth = cell.getBoundingClientRect().width;
     const minimumWidth = targetIndex === -2 ? 32 : targetIndex === -1 ? 44
       : targetIndex === 0 ? initialThumbWidth + 4
@@ -1157,22 +1170,15 @@ export class ImagesComponent {
     let pendingStoredWidth: number | null = null;
     startTableColumnResize(event, startWidth, minimumWidth, Number.POSITIVE_INFINITY,
       width => {
-        const storedWidth = targetIndex === 0 ? width - initialThumbWidth - 4 : width;
-        pendingStoredWidth = storedWidth;
-        // Update the rendered column directly during pointer movement. Updating
-        // the Angular signal on every pixel triggers table-wide change detection
-        // and makes the Name column feel sluggish.
+        pendingStoredWidth = targetIndex === 0 ? width - initialThumbWidth - 4 : width;
         table.style.setProperty(`--table-column-width-${columnKey}`, `${width}px`);
         const targetColumn = columns.find(column => column.dataset['tableColumnKey'] === columnKey);
         if (targetColumn) targetColumn.style.width = `${width}px`;
-        if (totalWidth > 0) {
-          table.style.setProperty('--table-resize-total-width', `${Math.max(1, totalWidth - startWidth + width)}px`);
-        }
       },
       () => {
-        if (pendingStoredWidth !== null) {
-          this.detailColumnWidths.update(current => ({ ...current, [targetIndex]: pendingStoredWidth! }));
-        }
+        if (pendingStoredWidth === null) return;
+        this.detailColumnWidths.update(current => ({ ...current, [targetIndex]: pendingStoredWidth! }));
+        this.detailLockedColumns.update(current => new Set(current).add(columnKey));
       },
       doubleClick => this.autofitDetailColumn(doubleClick, targetIndex),
     );
