@@ -20,7 +20,6 @@ let treeNodeLive = 0;
   styleUrl: './tree-node.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
-    'tabindex': '0',
     '[style.--level-offset]': 'offset()',
     '[class.selected]': 'isSelected()',
     '[class.group-start]': 'node().groupStart === true',
