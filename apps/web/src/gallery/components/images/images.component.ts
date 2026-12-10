@@ -656,9 +656,11 @@ export class ImagesComponent {
     Math.ceil(this.detailFontSize() * 1.25),
     this.detailThumbnailHeight()
   ));
-  // Includes the CSS table border-spacing so virtual spacers match the actual row pitch.
+  // A rendered row contains its content plus the shared 5px top/bottom cell padding.
+  // Virtual spacer cells have zero padding, so their explicit height represents
+  // exactly the number of omitted rows multiplied by this pitch.
   readonly detailVirtualRowHeight = computed(() =>
-    this.detailVirtualRowContentHeight() + this.detailPreferenceValues().rowVerticalGap
+    this.detailVirtualRowContentHeight() + 10 + this.detailPreferenceValues().rowVerticalGap
   );
   private readonly detailVirtualOverscan = 12;
   readonly detailVirtualCount = computed(() =>
