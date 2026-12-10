@@ -981,6 +981,7 @@ export class ImagesComponent {
   }
 
   protected autofitDetailColumn(event: MouseEvent, columnIndex: number): void {
+    console.info('[BrowseResizeTrace] dblclick-handler', { columnIndex, target: (event.target as HTMLElement)?.className });
     event.preventDefault();
     event.stopPropagation();
 
@@ -1036,6 +1037,7 @@ export class ImagesComponent {
   }
 
   startColumnResize(event: PointerEvent, _columnIndex: number): void {
+    console.info('[BrowseResizeTrace] pointerdown-handler', { columnIndex: _columnIndex, target: (event.target as HTMLElement)?.className, currentTarget: (event.currentTarget as HTMLElement)?.className, x: event.clientX });
     const handle = event.currentTarget as HTMLElement;
     const cell = handle.closest('th') as HTMLTableCellElement | null;
     const table = handle.closest('table.detail-native-table') as HTMLTableElement | null;
