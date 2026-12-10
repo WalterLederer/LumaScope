@@ -43,31 +43,37 @@ export class Configuration {
 
   private currentConfig?: AppConfigV1;
 
-  private readonly persistenceDiagnostics = new Map<string, { count: number; keys: Set<string>; firstCaller: string }>();
+  private readonly persistenceDiagnostics = new Map<string, { section: string; count: number; keys: Set<string>; caller: string }>();
 
   private persistenceDiagnosticsTimer: ReturnType<typeof setInterval> | null = null;
 
   private recordPersistenceCall = (section: string, options: Record<string, unknown>): void => {
-    const current = this.persistenceDiagnostics.get(section);
+    const stack = new Error().stack?.split('\\n').slice(3, 7).join(' | ') ?? 'unknown';
+    const key = section + '|' + stack;
+    const current = this.persistenceDiagnostics.get(key);
     if (current) {
       current.count++;
-      Object.keys(options).forEach(key => current.keys.add(key));
+      Object.keys(options).forEach(name => current.keys.add(name));
     } else {
-      const firstCaller = new Error().stack?.split('\\n').slice(2, 6).join(' | ') ?? 'unknown';
-      this.persistenceDiagnostics.set(section, { count: 1, keys: new Set(Object.keys(options)), firstCaller });
+      this.persistenceDiagnostics.set(key, {
+        section,
+        count: 1,
+        keys: new Set(Object.keys(options)),
+        caller: stack
+      });
     }
 
     if (!this.persistenceDiagnosticsTimer) {
       this.persistenceDiagnosticsTimer = setInterval(() => {
         if (!this.persistenceDiagnostics.size) return;
-        const summary = [...this.persistenceDiagnostics.entries()].map(([name, value]) => ({
-          section: name,
+        const summary = [...this.persistenceDiagnostics.values()].map(value => ({
+          section: value.section,
           count: value.count,
           keys: [...value.keys],
-          firstCaller: value.firstCaller
+          caller: value.caller
         }));
         this.persistenceDiagnostics.clear();
-        console.warn('[Performance] Settings persistence call summary', summary);
+        console.warn('[Performance] Settings persistence call summary ' + JSON.stringify(summary));
       }, 5000);
     }
   };
