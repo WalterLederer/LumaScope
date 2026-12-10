@@ -646,7 +646,6 @@ html body :is(
 /* During a drag, freeze every keyed column at its current pixel width and
    change only the active column. This prevents auto-layout redistribution. */
 html body :is(.map-window, app-images) table.table-column-resize-active {
-  /* Higher specificity than the legacy map-family table sizing selectors. */
   table-layout: fixed !important;
   width: var(--table-resize-total-width) !important;
   min-width: var(--table-resize-total-width) !important;
@@ -819,11 +818,3 @@ html body :is(app-map-window, app-images) :is(
   z-index: 20 !important;
 }
 
-/* Keep drag-time sizing stronger than intrinsic table-family defaults. */
-html body app-map-window .map-window .mbtiles-map-list > table.offline-files-resizable-table.table-column-resize-active,
-html body :is(app-map-window, app-images) table.table-column-resize-active {
-  table-layout: fixed !important;
-  width: var(--table-resize-total-width) !important;
-  min-width: var(--table-resize-total-width) !important;
-  max-width: none !important;
-}
