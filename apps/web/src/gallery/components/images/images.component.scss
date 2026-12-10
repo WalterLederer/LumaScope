@@ -306,7 +306,7 @@
      native colgroup; the browser calculates each column once for the table. */
   --table-column-width-number: var(--detail-number-width, 42px);
   --table-column-width-actions: var(--detail-actions-width, 66px);
-  --table-column-width-thumbnail: max(28px, calc(var(--detail-thumb-width, 36px) + 4px + var(--detail-col-0-delta, 0px)));
+  --table-column-width-thumbnail: auto;
   --table-column-width-name: var(--detail-col-1-width, 210px);
   --table-column-width-date: var(--detail-col-2-width, 150px);
   --table-column-width-gpsDate: var(--detail-col-3-width, 150px);
@@ -322,9 +322,10 @@
   display: table;
   width: max-content;
   min-width: 0;
-  /* Virtualized rows are replaced while scrolling. Fixed layout keeps the
-     browser from recalculating column widths from whichever rows are mounted. */
-  table-layout: fixed;
+  /* Let the browser size columns from their intrinsic content. Explicit
+     col widths still preserve user-sized columns; the thumbnail column stays
+     automatic until the user drags its resizer. */
+  table-layout: auto;
   border-collapse: collapse;
   font-size: 12px;
   color: var(--color-content-default-medium);
