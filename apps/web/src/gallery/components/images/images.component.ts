@@ -644,7 +644,7 @@ export class ImagesComponent {
     const width = this.dimensions().width;
     // The Details list is a compact table, not the thumbnail grid. Keep its
     // preview column bounded even when the grid thumbnail size is set to 512px.
-    return Math.round(24 + ((width - 96) / (512 - 96)) * 72);
+    return Math.round(24 + ((width - 96) / (512 - 96)) * 296);
   });
   readonly detailThumbnailHeight = computed(() => Math.round(this.detailThumbnailWidth() * 0.75));
   readonly detailVirtualRowContentHeight = computed(() => Math.max(
