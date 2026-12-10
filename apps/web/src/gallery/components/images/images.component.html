@@ -82,7 +82,7 @@
             <button type="button" class="column-resizer" role="separator" aria-orientation="vertical" aria-label="Resize row number column" (pointerdown)="startColumnResize($event, -2)"></button>
           </th>
           <th data-table-column-key="actions" class="detail-actions-heading folder-actions-heading" scope="col" aria-label="Folder actions">
-            <button type="button" class="file-row-menu-trigger detail-row-menu-trigger folder-actions-menu-trigger"
+            <button type="button" class="lumascope-menu-trigger detail-row-menu-trigger folder-actions-menu-trigger"
                     [cdkMenuTriggerFor]="folderActionsMenu"
                     aria-label="Folder actions" title="Folder actions">☰</button>
             <ng-template #folderActionsMenu>
@@ -211,7 +211,7 @@
             <td class="detail-row-number"></td>
             <td class="detail-actions">
               @if (selectedBrowseRowPath() === folder.path) {
-                <button type="button" class="file-row-menu-trigger detail-row-menu-trigger folder-row-menu-trigger"
+                <button type="button" class="lumascope-menu-trigger detail-row-menu-trigger folder-row-menu-trigger"
                         [cdkMenuTriggerFor]="folderRowActionsMenu"
                         [attr.aria-label]="'Folder actions for ' + folder.name"
                         title="Folder actions" (click)="$event.stopPropagation()">☰</button>
