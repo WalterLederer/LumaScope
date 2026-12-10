@@ -829,19 +829,41 @@ export class ImagesComponent {
 
   protected readonly onDetailRowSelected = (image: FileInfo, row?: ThumbnailComponent): void => {
     const startedAt = performance.now();
-    console.info('[BrowseSelectionTrace] ' + JSON.stringify({ event: 'file-handler-start', path: image.path, time: startedAt }));
+    const timings: Record<string, number> = {};
+    let stageStartedAt = startedAt;
+    const mark = (stage: string): void => {
+      const now = performance.now();
+      timings[stage] = Math.round((now - stageStartedAt) * 10) / 10;
+      stageStartedAt = now;
+    };
+
     this.folderRowSelectionActive = false;
     this.updateDetailFileSelection(image.path, row);
+    mark('row-class');
     if (this.selectedBrowseRowPath() !== null) this.selectedBrowseRowPath.set(null);
+    mark('browse-signal');
     // Keep the Image tab's explicit-open target in sync with row selection.
+    this.selectedImagePathChanged.emit(image.path);
+    mark('selected-path-output');
     // Last-used folder tracking is deliberately limited to explicit detail-row
     // selection, not folder navigation or thumbnail selection.
-    this.selectedImagePathChanged.emit(image.path);
     this.lastUsedPhotoPathSelected.emit(image.path);
+    mark('last-used-output');
     (this.elementRef.nativeElement as HTMLElement).focus({ preventScroll: true });
+    mark('focus');
     this.selected.emit(image);
-    console.info('[BrowseSelectionTrace] ' + JSON.stringify({ event: 'file-handler-end', path: image.path, durationMs: performance.now() - startedAt }));
-    requestAnimationFrame(() => console.info('[BrowseSelectionTrace] ' + JSON.stringify({ event: 'file-next-frame', path: image.path, time: performance.now() })));
+    mark('selected-output');
+
+    console.info('[BrowseSelectionTrace] ' + JSON.stringify({
+      event: 'file-handler-stages',
+      path: image.path,
+      durationMs: Math.round((performance.now() - startedAt) * 10) / 10,
+      timings
+    }));
+    requestAnimationFrame(() => console.info('[BrowseSelectionTrace] ' + JSON.stringify({
+      event: 'file-next-frame',
+      time: performance.now()
+    })));
   };
 
   readonly detailColumnWidths = signal<Record<number, number>>({});
