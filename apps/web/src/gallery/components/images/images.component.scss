@@ -375,6 +375,9 @@
   text-overflow: clip;
   white-space: nowrap;
 }
+.detail-native-table > tbody.images.details-list > tr:not(.detail-virtual-spacer) > td {
+  padding-bottom: calc(5px + var(--detail-row-gap, 0px));
+}
 .detail-native-table col[hidden],
 .detail-native-table thead th[hidden],
 .detail-native-table tbody td[hidden] {
