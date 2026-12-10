@@ -1006,7 +1006,9 @@ export class ImagesComponent {
     const column = Array.from(table.querySelectorAll<HTMLTableColElement>(':scope > colgroup > col'))
       .find(col => col.dataset['tableColumnKey'] === columnKey);
     const isResizeFrozen = table.classList.contains('table-column-resize-active');
-    const targetWidth = columnIndex === 0 ? this.detailThumbnailWidth() + 4 : width;
+    const targetWidth = columnIndex === 0
+      ? Math.max(this.detailThumbnailWidth() + 4, header?.scrollWidth ?? 0)
+      : width;
     const previousWidth = header?.getBoundingClientRect().width ?? 0;
 
     this.detailColumnWidths.update(current => ({ ...current, [columnIndex]: width }));
