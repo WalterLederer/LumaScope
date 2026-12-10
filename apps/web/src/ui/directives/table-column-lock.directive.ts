@@ -34,7 +34,9 @@ export class TableColumnLockDirective implements AfterViewInit, OnDestroy {
     }
     for (const header of Array.from(table.querySelectorAll<HTMLTableCellElement>('thead th[data-table-column-key]'))) {
       const key = header.dataset['tableColumnKey'];
-      if (!key || this.buttons.has(key)) continue;
+      if (!key || key === 'fill' || this.buttons.has(key)) continue;
+      const column = table.querySelector<HTMLTableColElement>(`:scope > colgroup > col[data-table-column-key="${CSS.escape(key)}"]`);
+      if (!column) continue;
       const button = table.ownerDocument.createElement('button');
       button.type = 'button';
       button.className = 'table-column-lock';
