@@ -736,8 +736,7 @@ html body .image-controls-sidebar .image-exif-xmp-table > thead > tr:first-child
 }
 
 /* Menu buttons use exactly the same fixed surface colors as the number badges. */
-html body table thead button.lumascope-menu-trigger,
-html body table thead button.lumascope-menu-trigger:is(:hover, :focus, :focus-visible, :disabled, [aria-expanded="true"]) {
+html body table thead button.lumascope-menu-trigger:not(:disabled):not(:hover):not(:focus):not([aria-expanded="true"]) {
   background: #ffffff !important;
   background-color: #ffffff !important;
   background-image: none !important;
