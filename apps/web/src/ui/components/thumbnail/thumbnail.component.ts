@@ -210,7 +210,6 @@ export class ThumbnailComponent implements OnDestroy {
     const describeElement = (element: Element | null): string | null => element
       ? element.tagName + '.' + String(element.className ?? '') : null;
     const movement = Math.hypot(event.clientX - this.primaryPointerStartX, event.clientY - this.primaryPointerStartY);
-    const sequence = this.clickSequence;
     const fallbackSequence = this.fallbackPointerSequence;
     const image = this.image();
     console.info('[ClickFallbackTrace] ' + JSON.stringify({
@@ -257,47 +256,6 @@ export class ThumbnailComponent implements OnDestroy {
     console.info('[ClickFallbackTrace] ' + JSON.stringify({
       table: 'browse', stage: 'fallback-disabled-for-test', pointerId: event.pointerId,
       sequence: fallbackSequence, path: image.path, time: performance.now()
-    }));
-    return;
-
-    if (this.fallbackClickTimer !== null) clearTimeout(this.fallbackClickTimer);
-    const scheduledAt = performance.now();
-    this.fallbackClickTimer = setTimeout(() => {
-      this.fallbackClickTimer = null;
-      this.pendingPointerDiagnosticId = null;
-      const nativeClickMissing = this.clickSequence === sequence;
-      const sameImage = this.image().path === image.path;
-      console.info('[ClickFallbackTrace] ' + JSON.stringify({
-        table: 'browse', stage: 'fallback-decision', pointerId: event.pointerId,
-        sequence: fallbackSequence, nativeClickMissing, sameImage,
-        clickSequenceBefore: sequence, clickSequenceAfter: this.clickSequence,
-        delayMs: performance.now() - scheduledAt, path: image.path, time: performance.now()
-      }));
-      if (nativeClickMissing && sameImage) {
-        console.warn('[ClickFallbackTrace] ' + JSON.stringify({
-          table: 'browse', stage: 'fallback-fired', pointerId: event.pointerId,
-          sequence: fallbackSequence, path: image.path, time: performance.now()
-        }));
-        const host = this.elementRef.nativeElement as HTMLElement;
-        console.warn('[ClickFallbackTrace] ' + JSON.stringify({
-          table: 'browse', stage: 'fallback-dispatch', pointerId: event.pointerId,
-          sequence: fallbackSequence, path: image.path, targetConnected: host.isConnected,
-          time: performance.now()
-        }));
-        if (host.isConnected) {
-          host.dispatchEvent(new MouseEvent('click', {
-            bubbles: true,
-            cancelable: true,
-            view: host.ownerDocument.defaultView,
-            button: 0,
-            detail: 1
-          }));
-        }
-      }
-    }, 0);
-    console.info('[ClickFallbackTrace] ' + JSON.stringify({
-      table: 'browse', stage: 'fallback-scheduled', pointerId: event.pointerId,
-      sequence: fallbackSequence, path: image.path, delayMs: 0, time: performance.now()
     }));
   };
 
