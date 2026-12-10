@@ -577,9 +577,7 @@ export class ImageView {
   private readonly readStoredLoupeShape = (): 'circular' | 'rectangular' | 'ruler' | 'vertical-ruler' => {
     try {
       const stored = this.document.defaultView?.localStorage.getItem('loupeShape');
-      // Removed legacy small-circle and double-circle modes; normalize saved settings.
-      if (stored === 'circular' || stored === 'rectangular' || stored === 'ruler' || stored === 'vertical-ruler') return stored;
-      return this.readStoredBoolean('loupeCircular', false) ? 'circular' : 'rectangular';
+      return stored === 'circular' || stored === 'rectangular' || stored === 'ruler' || stored === 'vertical-ruler' ? stored : 'rectangular';
     } catch {
       return 'rectangular';
     }
@@ -806,8 +804,7 @@ export class ImageView {
     try {
       const stored = this.document.defaultView?.localStorage.getItem('activeImageSubTab');
       if (this.imageSubTabs.some(tab => tab.id === stored)) return stored!;
-      const legacy = this.document.defaultView?.localStorage.getItem('activeImageSidebarTab');
-      return this.imageSubTabs.some(tab => tab.id === legacy) ? legacy! : 'summary';
+      return 'summary';
     } catch { return 'summary'; }
   }
   protected readonly activeImageSubTab = signal(this.readActiveImageSubTab());
@@ -1534,11 +1531,7 @@ export class ImageView {
         if (path) selections[key] = path;
         else delete selections[key];
         this.gallerySelectionsByLocation.set(selections);
-        // Keep selectedFilePath as a legacy fallback for older app versions.
-        this.configuration.updateGalleryConfig({
-          selectedFilePath: path ?? '',
-          selectedFilesByLocation: selections
-        });
+        this.configuration.updateGalleryConfig({ selectedFilesByLocation: selections });
       }
     }
     const titlePath = path ?? this.selectedImageSignal()?.path ?? this.gallerySelectedLocation() ?? '';
@@ -2286,44 +2279,12 @@ export class ImageView {
     const settings = await this.processManager.getAppSettings();
     const gpx = settings['gpx'] && typeof settings['gpx'] === 'object'
       ? settings['gpx'] as Record<string, unknown> : {};
-    const preferences = settings['preferences'] && typeof settings['preferences'] === 'object'
-      ? settings['preferences'] as Record<string, unknown> : {};
     const imageView = gpx['imageView'] && typeof gpx['imageView'] === 'object'
-      ? { ...(gpx['imageView'] as Record<string, unknown>) } : {};
-    // Move legacy image-view GPX preferences from the former preferences section.
-    if (imageView['opacity'] === undefined && preferences['gpxTrackOpacity'] !== undefined) imageView['opacity'] = preferences['gpxTrackOpacity'];
-    if (imageView['color'] === undefined && preferences['gpxTrackColor'] !== undefined) imageView['color'] = preferences['gpxTrackColor'];
-    if (imageView['visible'] === undefined && preferences['gpxTrackVisible'] !== undefined) imageView['visible'] = preferences['gpxTrackVisible'] === true || preferences['gpxTrackVisible'] === 'true';
-    let tracks = Array.isArray(gpx['tracks'])
+      ? gpx['imageView'] as Record<string, unknown> : {};
+    const tracks = Array.isArray(gpx['tracks'])
       ? gpx['tracks'].filter((track): track is Record<string, unknown> =>
           !!track && typeof track === 'object' && typeof (track as Record<string, unknown>)['path'] === 'string' && typeof (track as Record<string, unknown>)['name'] === 'string')
       : [];
-
-    const legacyPath = typeof preferences['gpxTrackPath'] === 'string' ? preferences['gpxTrackPath']
-      : typeof settings['gpxTrackPath'] === 'string' ? settings['gpxTrackPath'] as string : '';
-    const legacyName = typeof preferences['gpxTrackFileName'] === 'string' ? preferences['gpxTrackFileName']
-      : typeof settings['gpxTrackFileName'] === 'string' ? settings['gpxTrackFileName'] as string : '';
-    if (!tracks.length && legacyPath && legacyName) {
-      tracks = [{ path: legacyPath, name: legacyName, sizeBytes: 0, lastModified: 0, active: true }];
-    }
-    if (tracks.length && (!Array.isArray(gpx['tracks']) || legacyPath)) {
-      await this.processManager.setAppSettingsSection('gpx', { tracks });
-    }
-    if (Object.keys(imageView).length && JSON.stringify(imageView) !== JSON.stringify(gpx['imageView'] ?? {})) {
-      await this.processManager.setAppSettingsSection('gpx', { imageView });
-    }
-    if (legacyPath || legacyName) {
-      await this.processManager.setAppSettingsSection('root', {
-        gpxTrackPath: undefined, gpxTrackFileName: undefined
-      });
-    }
-    if (legacyPath || legacyName || preferences['gpxTrackOpacity'] !== undefined
-        || preferences['gpxTrackColor'] !== undefined || preferences['gpxTrackVisible'] !== undefined) {
-      await this.processManager.setAppSettingsSection('preferences', {
-        gpxTrackPath: undefined, gpxTrackFileName: undefined,
-        gpxTrackOpacity: undefined, gpxTrackColor: undefined, gpxTrackVisible: undefined
-      });
-    }
 
     const selectedPath = typeof imageView['activePath'] === 'string' ? imageView['activePath'] : '';
     const opacity = Number(imageView['opacity']);
@@ -2938,17 +2899,6 @@ export class ImageView {
   constructor() {
     this.configuration.config().pipe(take(1)).subscribe(config => {
       const selections = { ...(config.gallery.selectedFilesByLocation ?? {}) };
-      const legacyPath = config.gallery.selectedFilePath || null;
-      const configuredLocation = config.gallery.selectedLocation || null;
-      // Migrate the former single global selection only when it belongs to the
-      // folder that was active when the old configuration was saved.
-      if (legacyPath && configuredLocation) {
-        const parent = legacyPath.replace(/[\\/][^\\/]*$/, '');
-        if (this.normalizeGalleryLocationKey(parent) === this.normalizeGalleryLocationKey(configuredLocation)) {
-          const key = this.normalizeGalleryLocationKey(configuredLocation);
-          selections[key] ??= legacyPath;
-        }
-      }
       this.gallerySelectionsByLocation.set(selections);
       this.gallerySelectionPersistenceReady.set(true);
     });
