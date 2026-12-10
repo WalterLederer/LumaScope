@@ -197,16 +197,21 @@
   }
 
   app-thumbnail.selected-image {
-    /* The host background is covered once the preview image has loaded.
-       Paint the selection as an overlay so it remains visible above the image. */
     position: relative;
     outline: none;
-    background: color-mix(in srgb, var(--detail-selected-row-color, #d18b24) 22%, var(--detail-odd-row-color, #ffffff)) !important;
-    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--detail-selected-row-color, #d18b24) 58%, transparent), inset 3px 0 0 color-mix(in srgb, var(--detail-selected-row-color, #d18b24) 75%, transparent);
     border-radius: 3px;
   }
 
-  app-thumbnail.selected-image::after {
+  /* Keep the image selection overlay in step with the shared table focus
+     contract: selected thumbnails are quiet while Browse has no focus. */
+  &:focus-within app-thumbnail.selected-image {
+    background: color-mix(in srgb, var(--detail-selected-row-color, #d18b24) 22%, var(--detail-odd-row-color, #ffffff)) !important;
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--detail-selected-row-color, #d18b24) 58%, transparent), inset 3px 0 0 color-mix(in srgb, var(--detail-selected-row-color, #d18b24) 75%, transparent);
+  }
+
+  app-thumbnail.selected-image::after { display: none; }
+
+  &:focus-within app-thumbnail.selected-image::after {
     content: '';
     position: absolute;
     inset: 0;
