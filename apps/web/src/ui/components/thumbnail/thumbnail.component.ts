@@ -252,6 +252,14 @@ export class ThumbnailComponent implements OnDestroy {
       return;
     }
 
+    // Test the native Chromium/Angular click path without synthetic recovery.
+    // Keep pointer and native-click diagnostics so a missing click remains observable.
+    console.info('[ClickFallbackTrace] ' + JSON.stringify({
+      table: 'browse', stage: 'fallback-disabled-for-test', pointerId: event.pointerId,
+      sequence: fallbackSequence, path: image.path, time: performance.now()
+    }));
+    return;
+
     if (this.fallbackClickTimer !== null) clearTimeout(this.fallbackClickTimer);
     const scheduledAt = performance.now();
     this.fallbackClickTimer = setTimeout(() => {
