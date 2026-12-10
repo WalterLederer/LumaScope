@@ -6,6 +6,20 @@ import { Directive, ElementRef, OnDestroy, OnInit } from '@angular/core';
 })
 export class TableHeightResizeDirective implements OnInit, OnDestroy {
   private handle: HTMLElement | null = null;
+  private resizeObserver: ResizeObserver | null = null;
+  private container: HTMLElement | null = null;
+  private readonly positionHandle = (): void => {
+    const table = this.element.nativeElement;
+    const container = this.container;
+    const handle = this.handle;
+    if (!container || !handle) return;
+    const tableRect = table.getBoundingClientRect();
+    const containerRect = container.getBoundingClientRect();
+    handle.style.left = `${tableRect.right - containerRect.left - container.clientLeft - 16}px`;
+    handle.style.top = `${tableRect.bottom - containerRect.top - container.clientTop - 16}px`;
+    handle.style.right = 'auto';
+    handle.style.bottom = 'auto';
+  };
   private readonly onPointerDown = (event: PointerEvent): void => {
     if (event.button !== 0 || !this.handle) return;
     const container = this.element.nativeElement.parentElement as HTMLElement | null;
@@ -45,6 +59,7 @@ export class TableHeightResizeDirective implements OnInit, OnDestroy {
     const table = this.element.nativeElement;
     const container = table.parentElement;
     if (!container) return;
+    this.container = container;
     if (getComputedStyle(container).position === 'static') container.style.position = 'relative';
     this.handle = container.ownerDocument.createElement('div');
     this.handle.className = 'lumascope-table-resize-grip table-height-resize-grip';
@@ -56,11 +71,20 @@ export class TableHeightResizeDirective implements OnInit, OnDestroy {
     this.handle.appendChild(mark);
     this.handle.addEventListener('pointerdown', this.onPointerDown);
     container.appendChild(this.handle);
+    this.positionHandle();
+    this.resizeObserver = new ResizeObserver(this.positionHandle);
+    this.resizeObserver.observe(table);
+    this.resizeObserver.observe(container);
+    container.ownerDocument.defaultView?.addEventListener('resize', this.positionHandle);
   }
 
   ngOnDestroy(): void {
     this.handle?.removeEventListener('pointerdown', this.onPointerDown);
     this.handle?.remove();
     this.handle = null;
+    this.resizeObserver?.disconnect();
+    this.resizeObserver = null;
+    this.container?.ownerDocument.defaultView?.removeEventListener('resize', this.positionHandle);
+    this.container = null;
   }
 }
