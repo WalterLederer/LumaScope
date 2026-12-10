@@ -127,6 +127,11 @@ export class ThumbnailComponent implements OnDestroy {
 
   private readonly elementRef = inject(ElementRef);
 
+  /** Native host element for lightweight parent-side row selection. */
+  get hostElement(): HTMLElement {
+    return this.elementRef.nativeElement as HTMLElement;
+  }
+
   private primaryPointerId: number | null = null;
   private pendingPointerDiagnosticId: number | null = null;
   private primaryPointerStartX = 0;
