@@ -954,9 +954,8 @@ export class ImagesComponent {
     const renderedWidths: Record<number, number> = {};
     for (let column = -2; column <= 12; column++) {
       if (column === 0) {
-        const targetWidth = this.measureDetailThumbnailColumnWidth(table);
-        renderedWidths[column] = targetWidth;
-        widths[column] = targetWidth - this.detailThumbnailWidth() - 4;
+        // The browser's auto table layout sizes this column from its header and
+        // rendered thumbnail content. Do not feed a measured width back into it.
         continue;
       }
       const width = this.measureDetailColumnWidth(table, column);
@@ -1060,32 +1059,6 @@ export class ImagesComponent {
       table.querySelectorAll<HTMLImageElement>('tbody.images .detail-thumbnail-image')
     ).map(image => image.getBoundingClientRect().width));
     return Math.max(28, imageWidth + 4, labelWidth);
-  }
-
-  private autofitDetailThumbnailColumn(): void {
-    const host = this.elementRef.nativeElement as HTMLElement;
-    const table = host.querySelector<HTMLTableElement>('table.detail-native-table');
-    if (!table || this.viewMode() !== 'details') return;
-
-    const targetWidth = this.measureDetailThumbnailColumnWidth(table);
-    const delta = targetWidth - this.detailThumbnailWidth() - 4;
-    this.detailColumnWidths.update(current => ({ ...current, 0: delta }));
-
-    if (!table.classList.contains('table-column-resize-active')) return;
-    const column = table.querySelector<HTMLTableColElement>(':scope > colgroup > col[data-table-column-key="thumbnail"]');
-    if (!column) return;
-
-    const previousWidth = column.getBoundingClientRect().width;
-    table.style.setProperty('--table-column-width-thumbnail', `${targetWidth}px`);
-    column.style.width = `${targetWidth}px`;
-    const totalWidth = Array.from(table.tHead?.rows[0]?.cells ?? [])
-      .filter(cell => !cell.hidden)
-      .reduce((sum, cell) => sum + cell.getBoundingClientRect().width, 0);
-    if (totalWidth > 0) {
-      table.style.setProperty('--table-resize-total-width', `${totalWidth + targetWidth - previousWidth}px`);
-      table.style.width = `${totalWidth + targetWidth - previousWidth}px`;
-      table.style.minWidth = `${totalWidth + targetWidth - previousWidth}px`;
-    }
   }
 
   private measureDetailColumnWidth(table: HTMLTableElement, column: number): number | null {
@@ -1924,26 +1897,6 @@ export class ImagesComponent {
 
 
   constructor() {
-    // Thumbnail dimensions are only measurable after the image resource loads.
-    // Refit just that column when a virtualized Details preview finishes loading.
-    const host = this.elementRef.nativeElement as HTMLElement;
-    const win = host.ownerDocument.defaultView;
-    let thumbnailFitFrame = 0;
-    const onThumbnailLoad = (event: Event): void => {
-      if (!(event.target instanceof HTMLImageElement)
-        || !event.target.classList.contains('detail-thumbnail-image')
-        || thumbnailFitFrame || !win) return;
-      thumbnailFitFrame = win.requestAnimationFrame(() => {
-        thumbnailFitFrame = 0;
-        this.autofitDetailThumbnailColumn();
-      });
-    };
-    host.addEventListener('load', onThumbnailLoad, true);
-    this.destroyRef.onDestroy(() => {
-      host.removeEventListener('load', onThumbnailLoad, true);
-      if (thumbnailFitFrame && win) win.cancelAnimationFrame(thumbnailFitFrame);
-    });
-
     // One local path controls both file and folder row selection in Browse.
     // Folder selection remains visible although its external image target is null.
     effect(() => {
