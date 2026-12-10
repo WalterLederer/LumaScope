@@ -327,6 +327,13 @@
   overflow: hidden;
   background: color-mix(in srgb, var(--color-surface-default-low) 78%, var(--color-content-default-high) 22%);
 }
+:host(.view-details) > .detail-thumb {
+  /* Reserve the thumbnail's full display height before its image is loaded.
+     Loading a thumbnail must not change the native table row geometry. */
+  height: calc(var(--detail-thumb-height, 27px) + 10px);
+  box-sizing: border-box;
+}
+
 :host(.view-details) > .thumbnail-preview { cursor: pointer; }
 :host(.view-details) > .thumbnail-preview .detail-thumbnail-image {
   display: block;
