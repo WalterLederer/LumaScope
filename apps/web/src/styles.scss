@@ -168,11 +168,30 @@ html body :is(button, span, ui-action-button).file-row-menu-trigger[aria-expande
   border-color: var(--color-content-default-medium, #999) !important;
 }
 
+/* Table hamburger triggers follow the row-number badge surfaces:
+   white in header cells, light gray in data cells. */
+html body table:not([role="presentation"]) thead th :is(.file-row-menu-trigger, .gpx-track-menu-icon, .lumascope-table-icon-button) {
+  background: #fff !important;
+  background-color: #fff !important;
+  color: #111 !important;
+  -webkit-text-fill-color: #111 !important;
+}
+html body table:not([role="presentation"]) tbody td :is(.file-row-menu-trigger, .gpx-track-menu-icon, .lumascope-table-icon-button) {
+  background: var(--color-surface-default-medium, #e6e6e6) !important;
+  background-color: var(--color-surface-default-medium, #e6e6e6) !important;
+  color: #111 !important;
+  -webkit-text-fill-color: #111 !important;
+}
+html body table:not([role="presentation"]) thead th :is(.file-row-menu-trigger, .gpx-track-menu-icon, .lumascope-table-icon-button):is(:hover, :focus-visible, [aria-expanded="true"]) {
+  background: var(--color-surface-default-medium, #e6e6e6) !important;
+  background-color: var(--color-surface-default-medium, #e6e6e6) !important;
+}
+
 
 /* Shared table grid: the Offline list is the reference for every data table. */
 :root {
   /* Subtle default shadow for cards, tables and rounded controls. */
-  --lumascope-surface-shadow: 0 2px 6px rgb(0 0 0 / 14%);
+  --lumascope-surface-shadow: 0 2px 5px rgb(0 0 0 / 12%);
   --lumascope-surface-radius: 12px;
   --lumascope-table-line-width: 1px;
   --lumascope-table-line-color: var(--color-content-default-low, #454545);
@@ -183,7 +202,7 @@ html body table:not([role="presentation"]) {
      borders can be suppressed or doubled by sticky header painting. */
   border-collapse: separate !important;
   border-spacing: 0 !important;
-  box-shadow: 0 2px 7px rgb(0 0 0 / 34%) !important;
+  box-shadow: 0 2px 6px rgb(0 0 0 / 30%) !important;
 }
 
 /* Scroll containers clip descendant table shadows at their viewport edge.
@@ -191,7 +210,7 @@ html body table:not([role="presentation"]) {
 html body :is(.download-source-table-wrap, .offline-catalogue-table-wrap, .gpx-database-table, .custom-poi-table-scroll, .routing-points-table-wrap, .offline-address-results) {
   /* box-shadow preserves the visual edge without creating a containing block
      that traps fixed-position popup menus inside a scroll container. */
-  box-shadow: 0 2px 4px rgb(0 0 0 / 28%);
+  box-shadow: 0 2px 4px rgb(0 0 0 / 24%);
 }
 /* One border contract for every table cell: same right/bottom separators,
    with the first cell providing the shared left edge. No last-cell exception. */
