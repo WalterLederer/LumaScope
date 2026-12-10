@@ -96,7 +96,7 @@ html body button.lumascope-menu-trigger:not(:disabled) {
   background: var(--color-surface-default-low, #252525) !important; background-image: none !important;
   color: var(--color-content-default-high, #111) !important;
   -webkit-text-fill-color: var(--color-content-default-high, #111) !important;
-  box-shadow: var(--lumascope-surface-shadow, 0 2px 6px rgb(0 0 0 / 14%)) !important;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 35%) !important;
   text-shadow: none !important; font-family: "Segoe UI Symbol", "Arial Unicode MS", sans-serif !important;
   font-size: 14px !important; font-weight: 400 !important; font-style: normal !important;
   line-height: 1 !important; text-indent: 0 !important; cursor: pointer !important; opacity: 1 !important;
