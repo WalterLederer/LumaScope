@@ -54,6 +54,10 @@
   dynamic-range-limit: standard !important;
 }
 
+:host(:not(.view-details-mode)) .message ui-caption {
+  color: #ffffff !important;
+}
+
 .message {
   display: flex;
   justify-content: center;
