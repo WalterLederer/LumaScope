@@ -74,6 +74,79 @@ function measureColumnContentWidth(handle: HTMLElement): number | null {
   return header && table ? measureTableColumnContentWidth(table, header.cellIndex) : null;
 }
 
+
+/**
+ * Shared table-header resize implementation. Widths are frozen from the
+ * rendered header geometry before dragging, then the active column and table
+ * width are updated together so intrinsic table layout cannot redistribute
+ * the drag delta into neighboring columns.
+ */
+export function startTableHeaderColumnResize(
+  event: PointerEvent,
+  minimumWidth: number,
+  maximumWidth = 900,
+  resolveMinimumWidth?: (table: HTMLTableElement, columnKey: string | null, fallback: number) => number,
+): void {
+  const handle = event.currentTarget as HTMLElement | null;
+  const header = handle?.closest('th') as HTMLTableCellElement | null;
+  const table = header?.closest('table') as HTMLTableElement | null;
+  if (!handle || !header || !table) return;
+
+  const colgroup = table.querySelector(':scope > colgroup');
+  const columns = colgroup
+    ? Array.from(colgroup.children).filter((node): node is HTMLTableColElement => node instanceof HTMLTableColElement)
+    : [];
+  const keyAt = (index: number): string | null =>
+    (table.tHead?.rows[0]?.cells[index] as HTMLTableCellElement | undefined)?.dataset['tableColumnKey']
+      ?? columns[index]?.dataset['tableColumnKey']
+      ?? null;
+  const columnIndex = header.cellIndex;
+  const columnKey = header.dataset['tableColumnKey'] ?? columns[columnIndex]?.dataset['tableColumnKey'] ?? null;
+  const effectiveMinimum = resolveMinimumWidth
+    ? resolveMinimumWidth(table, columnKey, minimumWidth)
+    : minimumWidth;
+  const startWidth = header.getBoundingClientRect().width;
+  if (!Number.isFinite(startWidth) || startWidth <= 0) return;
+
+  const headers = Array.from(table.tHead?.rows[0]?.cells ?? []) as HTMLTableCellElement[];
+  const widths = headers.map((cell, index) => {
+    const rendered = cell.getBoundingClientRect().width;
+    return cell.hidden || !Number.isFinite(rendered) || rendered <= 0 ? 0 : rendered;
+  });
+  const totalWidth = widths.reduce((sum, width) => sum + width, 0);
+
+  headers.forEach((cell, index) => {
+    const width = widths[index];
+    if (width <= 0) return;
+    cell.style.width = `${width}px`;
+    const column = columns[index];
+    if (column) column.style.width = `${width}px`;
+    const key = keyAt(index);
+    if (key) table.style.setProperty(`--table-column-width-${key}`, `${width}px`);
+  });
+
+  if (totalWidth > 0) {
+    table.classList.add('table-column-resize-active');
+    table.style.tableLayout = 'fixed';
+    table.style.width = `${totalWidth}px`;
+    table.style.minWidth = `${totalWidth}px`;
+    table.style.setProperty('--table-resize-total-width', `${totalWidth}px`);
+  }
+
+  startTableColumnResize(event, startWidth, effectiveMinimum, maximumWidth, width => {
+    const nextTotalWidth = totalWidth > 0 ? Math.max(1, totalWidth - startWidth + width) : 0;
+    header.style.width = `${width}px`;
+    const column = columns[columnIndex];
+    if (column) column.style.width = `${width}px`;
+    if (columnKey) table.style.setProperty(`--table-column-width-${columnKey}`, `${width}px`);
+    if (nextTotalWidth > 0) {
+      table.style.width = `${nextTotalWidth}px`;
+      table.style.minWidth = `${nextTotalWidth}px`;
+      table.style.setProperty('--table-resize-total-width', `${nextTotalWidth}px`);
+    }
+  }, () => {});
+}
+
 export function startTableColumnResize(
   event: PointerEvent,
   startWidth: number,
