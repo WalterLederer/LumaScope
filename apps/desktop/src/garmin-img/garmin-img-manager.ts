@@ -155,13 +155,23 @@ class GarminImgWorkerClient {
   async shutdown(): Promise<void> {
     const child = this.child;
     this.child = null;
-    if (!child) return;
+    if (!child) {
+      console.info('[Garmin IMG][process] shutdown skipped; no worker process was running');
+      return;
+    }
+    const shutdownStartedAt = performance.now();
+    console.info('[Garmin IMG][process] shutdown requested', { pid: child.pid ?? null });
     await stopChildProcess(child, () => {
       if (child.stdin.writable && !child.stdin.destroyed && !child.stdin.writableEnded) {
         child.stdin.write(JSON.stringify({ command: 'quit' }) + '\n');
       }
     });
-
+    console.info('[Garmin IMG][process] shutdown completed', {
+      pid: child.pid ?? null,
+      durationMs: Math.round(performance.now() - shutdownStartedAt),
+      exitCode: child.exitCode,
+      signalCode: child.signalCode
+    });
   }
 
   private async ensureStarted(): Promise<void> {
@@ -190,6 +200,12 @@ class GarminImgWorkerClient {
       });
       child.once('error', error => this.failPending(error));
       child.once('close', (code, signal) => {
+        console.info('[Garmin IMG][process] exited', {
+          pid: child.pid ?? null,
+          code,
+          signal,
+          stderr: this.stderrBuffer.trim().slice(-2000) || undefined
+        });
         const details = this.stderrBuffer.trim();
         this.failPending(new Error('Garmin IMG worker exited (code ' + String(code) + ', signal ' + String(signal) + ').'
           + (details ? ' ' + details : '')));
