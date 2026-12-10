@@ -193,6 +193,7 @@
               [class.detail-virtual-odd]="folderIndex % 2 === 0"
               [class.selected-folder-row]="selectedBrowseRowPath() === folder.path"
               [attr.data-folder-path]="folder.path"
+              [attr.data-global-index]="folderIndex"
               [title]="folder.path"
               tabindex="0"
               (click)="selectFolderRow(folder.path)"
