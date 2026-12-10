@@ -1393,9 +1393,11 @@ export class ImageView {
       }).catch(error => this.currentImageCacheStatus.set(`Could not read cache status: ${error instanceof Error ? error.message : String(error)}`));
     });
   };
-  // Browse and Image derive their selected row from the same ViewNavigator path.
-  protected readonly gallerySelectedFilePath = computed(() => this.selectedImageSignal()?.path ?? null);
+  // Browse row selection is independent from the image currently loaded in the viewer.
+  // Selecting rows must not run the viewer's image-loading and metadata effects.
+  protected readonly gallerySelectedFilePath = signal<string | null>(null);
   protected readonly gallerySelectionPersistenceReady = signal(false);
+  private gallerySelectionPersistTimer: ReturnType<typeof setTimeout> | null = null;
   private readonly gallerySelectionsByLocation = signal<Record<string, string>>({});
   private gallerySelectionRestoreLocation: string | null = null;
   protected readonly gallerySelectedDimensions = signal<ImageDimensions>({ width: 0, height: 0 });
@@ -1413,7 +1415,7 @@ export class ImageView {
 
     const savedPath = this.gallerySelectionsByLocation()[locationKey] ?? null;
     if (!savedPath) {
-      this.viewNavigator.clearSelection();
+      this.gallerySelectedFilePath.set(null);
       return;
     }
 
@@ -1425,27 +1427,21 @@ export class ImageView {
       ));
       if (cancelled) return;
 
-      const found = await firstValueFrom(this.viewNavigator.selectImage(savedPath).pipe(take(1)));
+      const position = await this.galleryState.getGalleryFilePosition(savedPath);
       if (cancelled) return;
-      if (!found) {
+      if (position <= 0) {
         const fallbackPath = this.galleryDiagnosticImages()[0]?.path ?? null;
+        this.gallerySelectedFilePath.set(fallbackPath);
         if (fallbackPath) this.onGallerySelectedFileChanged(fallbackPath);
         return;
       }
-      const position = await this.galleryState.getGalleryFilePosition(savedPath);
-      if (cancelled) return;
-      if (position > 0) {
-        const windowOffset = Math.floor((position - 1) / this.galleryState.galleryWindowSize) * this.galleryState.galleryWindowSize;
-        if (windowOffset !== this.galleryState.galleryWindowStart()) {
-          this.galleryState.loadGalleryWindow(windowOffset);
-        }
-        return;
-      }
 
-      // The saved file is no longer present in this folder; select its first
-      // available file and persist that folder-specific fallback.
-      const fallbackPath = this.galleryDiagnosticImages()[0]?.path ?? null;
-      if (fallbackPath) this.onGallerySelectedFileChanged(fallbackPath);
+      this.gallerySelectedFilePath.set(savedPath);
+      const windowOffset = Math.floor((position - 1) / this.galleryState.galleryWindowSize)
+        * this.galleryState.galleryWindowSize;
+      if (windowOffset !== this.galleryState.galleryWindowStart()) {
+        this.galleryState.loadGalleryWindow(windowOffset);
+      }
     })().catch(error => {
       if (cancelled) return;
       console.warn('[Browse] Could not restore the selected file for folder:', location, error);
@@ -1516,26 +1512,31 @@ export class ImageView {
     // The grid emits null while its folder is being populated. Keep the last
     // persisted path until the restored/current folder has actual rows.
     if (path === null && currentImages.length === 0) return;
-    if (path) {
-      this.viewNavigator.selectImage(path).pipe(take(1)).subscribe(found => {
-        if (!found) console.warn('[Browse] Selected file is not present in the current folder:', path);
-      });
-    } else {
-      this.viewNavigator.clearSelection();
-    }
-    if (this.gallerySelectionPersistenceReady()) {
-      const location = this.gallerySelectedLocation();
-      if (location) {
-        const key = this.normalizeGalleryLocationKey(location);
-        const selections = { ...this.gallerySelectionsByLocation() };
-        if (path) selections[key] = path;
-        else delete selections[key];
-        this.gallerySelectionsByLocation.set(selections);
-        this.configuration.updateGalleryConfig({ selectedFilesByLocation: selections });
-      }
-    }
-    const titlePath = path ?? this.selectedImageSignal()?.path ?? this.gallerySelectedLocation() ?? '';
-    this.processManager.setWindowTitle(this.makeWindowTitle(titlePath)).catch(() => undefined);
+
+    // This is only the highlighted Browse row. Do not route it through
+    // ViewNavigator.selectImage: that updates the active viewer and runs all
+    // image-selection effects on every click and every Up/Down key.
+    this.gallerySelectedFilePath.set(path);
+
+    if (!this.gallerySelectionPersistenceReady()) return;
+    const location = this.gallerySelectedLocation();
+    if (!location) return;
+
+    const key = this.normalizeGalleryLocationKey(location);
+    const selections = { ...this.gallerySelectionsByLocation() };
+    if (path) selections[key] = path;
+    else delete selections[key];
+    this.gallerySelectionsByLocation.set(selections);
+
+    // Keyboard navigation can change the marked row many times per second.
+    // Persist only the final selection after input settles.
+    if (this.gallerySelectionPersistTimer !== null) clearTimeout(this.gallerySelectionPersistTimer);
+    this.gallerySelectionPersistTimer = setTimeout(() => {
+      this.gallerySelectionPersistTimer = null;
+      this.configuration.updateGalleryConfig({ selectedFilesByLocation: selections });
+      const titlePath = path ?? this.selectedImageSignal()?.path ?? this.gallerySelectedLocation() ?? '';
+      this.processManager.setWindowTitle(this.makeWindowTitle(titlePath)).catch(() => undefined);
+    }, 180);
   };
 
   protected readonly onGalleryImageOpened = (): void => {
@@ -2897,6 +2898,10 @@ export class ImageView {
   };
 
   constructor() {
+    this.destroyRef.onDestroy(() => {
+      if (this.gallerySelectionPersistTimer !== null) clearTimeout(this.gallerySelectionPersistTimer);
+      this.gallerySelectionPersistTimer = null;
+    });
     this.configuration.config().pipe(take(1)).subscribe(config => {
       const selections = { ...(config.gallery.selectedFilesByLocation ?? {}) };
       this.gallerySelectionsByLocation.set(selections);
