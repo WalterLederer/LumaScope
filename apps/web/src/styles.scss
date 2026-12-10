@@ -801,12 +801,16 @@ html body .image-controls-sidebar .image-exif-xmp-table > thead > tr:first-child
 html body app-map-window .map-window table:not([role="presentation"]) > thead > tr > th :is(
   button.file-row-menu-trigger:not(:disabled),
   button.gpx-track-menu-icon:not(:disabled),
-  button.lumascope-table-icon-button:not(:disabled)
+  button.lumascope-table-icon-button:not(:disabled),
+  button[aria-haspopup="menu"]:not(:disabled),
+  button[aria-label*="options" i]:not(:disabled)
 ),
 html body table:not([role="presentation"]) > thead > tr > th :is(
   button.file-row-menu-trigger:not(:disabled),
   button.gpx-track-menu-icon:not(:disabled),
-  button.lumascope-table-icon-button:not(:disabled)
+  button.lumascope-table-icon-button:not(:disabled),
+  button[aria-haspopup="menu"]:not(:disabled),
+  button[aria-label*="options" i]:not(:disabled)
 ) {
   background: #fff !important;
   background-color: #fff !important;
@@ -817,12 +821,16 @@ html body table:not([role="presentation"]) > thead > tr > th :is(
 html body app-map-window .map-window table:not([role="presentation"]) > tbody > tr > td :is(
   button.file-row-menu-trigger:not(:disabled),
   button.gpx-track-menu-icon:not(:disabled),
-  button.lumascope-table-icon-button:not(:disabled)
+  button.lumascope-table-icon-button:not(:disabled),
+  button[aria-haspopup="menu"]:not(:disabled),
+  button[aria-label*="options" i]:not(:disabled)
 ),
 html body table:not([role="presentation"]) > tbody > tr > td :is(
   button.file-row-menu-trigger:not(:disabled),
   button.gpx-track-menu-icon:not(:disabled),
-  button.lumascope-table-icon-button:not(:disabled)
+  button.lumascope-table-icon-button:not(:disabled),
+  button[aria-haspopup="menu"]:not(:disabled),
+  button[aria-label*="options" i]:not(:disabled)
 ) {
   background: var(--color-surface-default-medium, #e6e6e6) !important;
   background-color: var(--color-surface-default-medium, #e6e6e6) !important;
