@@ -128,13 +128,24 @@ export function startTableHeaderColumnResize(
   if (!handle || !header || !table) return;
 
   const colgroup = table.querySelector(':scope > colgroup');
-  const columns = colgroup
-    ? Array.from(colgroup.children).filter((node): node is HTMLTableColElement => node instanceof HTMLTableColElement)
-    : [];
+  if (!colgroup) {
+    console.error('[TableColumnResize] Resizable table is missing its required colgroup.', table);
+    return;
+  }
+  const columns = Array.from(colgroup.children).filter(
+    (node): node is HTMLTableColElement => node instanceof HTMLTableColElement,
+  );
+  const headers = Array.from(table.tHead?.rows[0]?.cells ?? []) as HTMLTableCellElement[];
+  if (columns.length !== headers.length) {
+    console.error('[TableColumnResize] Colgroup/header column count mismatch.', {
+      table,
+      colgroupColumns: columns.length,
+      headerColumns: headers.length,
+    });
+    return;
+  }
   const keyAt = (index: number): string | null =>
-    (table.tHead?.rows[0]?.cells[index] as HTMLTableCellElement | undefined)?.dataset['tableColumnKey']
-      ?? columns[index]?.dataset['tableColumnKey']
-      ?? null;
+    headers[index]?.dataset['tableColumnKey'] ?? columns[index]?.dataset['tableColumnKey'] ?? null;
   const columnIndex = header.cellIndex;
   const columnKey = header.dataset['tableColumnKey'] ?? columns[columnIndex]?.dataset['tableColumnKey'] ?? null;
   const effectiveMinimum = resolveMinimumWidth
@@ -143,7 +154,6 @@ export function startTableHeaderColumnResize(
   const startWidth = header.getBoundingClientRect().width;
   if (!Number.isFinite(startWidth) || startWidth <= 0) return;
 
-  const headers = Array.from(table.tHead?.rows[0]?.cells ?? []) as HTMLTableCellElement[];
   const widths = headers.map((cell, index) => {
     const rendered = cell.getBoundingClientRect().width;
     return cell.hidden || !Number.isFinite(rendered) || rendered <= 0 ? 0 : rendered;
@@ -154,11 +164,9 @@ export function startTableHeaderColumnResize(
     const width = widths[index];
     if (width <= 0) return;
     const column = columns[index];
-    // The colgroup is the single source of column geometry when present.
-    // A second width on each TH can make sticky header borders drift from
-    // the body grid after an autofit double-click.
-    if (column) column.style.width = `${width}px`;
-    else cell.style.width = `${width}px`;
+    // The colgroup is the single source of column geometry for every resizable table.
+    // Never set a second, competing width on the header cell.
+    column.style.width = `${width}px`;
     const key = keyAt(index);
     if (key) table.style.setProperty(`--table-column-width-${key}`, `${width}px`);
   });
@@ -174,8 +182,7 @@ export function startTableHeaderColumnResize(
   startTableColumnResize(event, startWidth, effectiveMinimum, maximumWidth, width => {
     const nextTotalWidth = totalWidth > 0 ? Math.max(1, totalWidth - startWidth + width) : 0;
     const column = columns[columnIndex];
-    if (column) column.style.width = `${width}px`;
-    else header.style.width = `${width}px`;
+    column.style.width = `${width}px`;
     if (columnKey) table.style.setProperty(`--table-column-width-${columnKey}`, `${width}px`);
     if (nextTotalWidth > 0) {
       table.style.width = `${nextTotalWidth}px`;
