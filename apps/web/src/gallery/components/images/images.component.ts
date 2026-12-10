@@ -771,6 +771,11 @@ export class ImagesComponent {
       ? this.sortedDetailImages()
       : (this.images() ?? [])
   );
+  private readonly displayedImageIndexByPath = computed(() => {
+    const indices = new Map<string, number>();
+    this.displayedImages().forEach((image, index) => indices.set(image.path, index));
+    return indices;
+  });
 
   protected readonly imageRowNumber = (image: FileInfo): number => {
     const index = this.sortedDetailImages().findIndex(item => item.path === image.path);
@@ -1254,7 +1259,7 @@ export class ImagesComponent {
     if (arrowDelta !== 0 && isDetails) {
       const images = this.displayedImages();
       if (images.length === 0) return;
-      const currentIndex = activePath ? images.findIndex(image => image.path === activePath) : -1;
+      const currentIndex = activePath ? (this.displayedImageIndexByPath().get(activePath) ?? -1) : -1;
       event.preventDefault();
       event.stopPropagation();
       const baseIndex = currentIndex < 0 ? (arrowDelta > 0 ? -1 : 0) : currentIndex;
@@ -1262,8 +1267,8 @@ export class ImagesComponent {
       const next = images[nextIndex];
       this.selectedImagePathChanged.emit(next.path);
       queueMicrotask(() => {
-        const rendered = Array.from(host.querySelectorAll<HTMLElement>('[data-image-path]'))
-          .find(element => element.dataset['imagePath'] === next.path);
+        const globalIndex = this.browseFolders().length + this.detailImageIndexStart() + nextIndex;
+        const rendered = host.querySelector<HTMLElement>(`[data-global-index="${globalIndex}"]`);
         const viewport = host.closest<HTMLElement>('.wrapper');
         if (!viewport || !rendered) {
           if (viewport) this.scrollDetailIndexToTop(viewport, this.windowStart() + nextIndex);
@@ -1280,7 +1285,8 @@ export class ImagesComponent {
 
     if (event.key === 'Enter' && activePath) {
       const images = this.displayedImages();
-      const current = images.find(image => image.path === activePath);
+      const currentIndex = this.displayedImageIndexByPath().get(activePath);
+      const current = currentIndex === undefined ? undefined : images[currentIndex];
       if (current) {
         event.preventDefault();
         event.stopPropagation();
