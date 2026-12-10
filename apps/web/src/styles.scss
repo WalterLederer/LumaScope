@@ -315,6 +315,8 @@ html body :is(table thead th, .lumascope-table-column-header, .gpx-database-head
   font-size: var(--lumascope-table-header-font-size) !important;
   font-weight: 600 !important;
   line-height: 1.2 !important;
+  text-align: center !important;
+  vertical-align: middle !important;
 }
 html body :is(table thead th, .lumascope-table-column-header, .gpx-database-header) :not(.lumascope-table-row-number):not(.table-header-row-count):not(.gpx-loaded-track-count):not(.column-count) {
   font-size: inherit !important;
