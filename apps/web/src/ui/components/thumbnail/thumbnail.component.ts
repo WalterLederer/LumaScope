@@ -74,6 +74,43 @@ export class ThumbnailComponent implements OnDestroy {
   private static windowsContextMenuActionInitialized = false;
   private static lastWindowsContextMenuTarget: { path: string; target: ThumbnailComponent } | null = null;
   private static readonly instancesByPath = new Map<string, Set<ThumbnailComponent>>();
+  private static readonly cacheStatusChecks = new Map<string, Promise<{ cached?: boolean; failed?: boolean }>>();
+
+  private static getCacheStatus(imageUrl: string): Promise<{ cached?: boolean; failed?: boolean }> {
+    const cachedRequest = this.cacheStatusChecks.get(imageUrl);
+    if (cachedRequest) return cachedRequest;
+
+    const request = (async (): Promise<{ cached?: boolean; failed?: boolean }> => {
+      const statusUrl = new URL(imageUrl);
+      statusUrl.searchParams.set('status', '1');
+      let timeout: ReturnType<typeof setTimeout> | null = null;
+      try {
+        const result = await Promise.race([
+          fetch(statusUrl.toString(), { cache: 'no-store', signal: controller.signal })
+            .then(async response => {
+              if (!response.ok) throw new Error(`Cache check failed: HTTP ${response.status} ${response.statusText}`.trim());
+              return await response.json() as { cached?: boolean; failed?: boolean };
+            }),
+          new Promise<never>((_, reject) => {
+            timeout = setTimeout(() => {
+                    reject(new Error('Cache status check timed out after 8 seconds.'));
+            }, 8000);
+          })
+        ]);
+        return result;
+      } finally {
+        if (timeout) clearTimeout(timeout);
+      }
+    })();
+
+    this.cacheStatusChecks.set(imageUrl, request);
+    // Keep the cache bounded while retaining results across virtual-row recreation.
+    if (this.cacheStatusChecks.size > 5000) {
+      const oldestKey = this.cacheStatusChecks.keys().next().value;
+      if (oldestKey !== undefined && oldestKey !== imageUrl) this.cacheStatusChecks.delete(oldestKey);
+    }
+    return request;
+  }
 
   /* DI */
   private readonly devicePixelRatioService = inject(DevicePixelRatioService);
@@ -669,53 +706,36 @@ export class ThumbnailComponent implements OnDestroy {
         let statusUrl: URL | null = null;
         if (!this.isSvg()) {
           try {
-          statusUrl = new URL(imageUrl);
-          statusUrl.searchParams.set('status', '1');
-          const statusResult = await Promise.race([
-            fetch(statusUrl.toString(), { cache: 'no-store', signal: controller.signal })
-              .then(async response => {
-                if (!response.ok) throw new Error(`Cache check failed: HTTP ${response.status} ${response.statusText}`.trim());
-                return await response.json() as { cached?: boolean; failed?: boolean };
-              }),
-            new Promise<null>(resolve => {
-              preflightTimer = setTimeout(() => {
-                controller.abort();
-                resolve(null);
-              }, 8000);
-            })
-          ]);
-          if (statusResult === null) {
-            throw new Error('Cache status check timed out after 8 seconds.');
-          }
-          if (statusResult.failed) {
-            this.hasError.set(true);
-            this.thumbnailError.set('Thumbnail decoding previously failed for this unchanged file. Use Re-Cache file to retry.');
-            this.isCaching.set(false);
-            this.isLoading.set(false);
-            this.isCacheStatusReady.set(true);
-            return;
-          }
-          cached = statusResult.cached === true;
-        } catch (error) {
-          // The cache-status preflight is only an optimization. A failed status
-          // request must not be shown as an image error while the actual image
-          // request can still succeed.
-          cacheCheckFailed = true;
-          if (!cancelled) {
-            const details = error instanceof Error
-              ? { name: error.name, message: error.message, stack: error.stack }
-              : error !== null && typeof error === 'object'
-                ? error as Record<string, unknown>
-                : { message: String(error) };
-            console.warn('[Thumbnail] Cache status check failed; continuing with image request: ' + JSON.stringify({
-              path: image.path,
-              elapsedMs: Math.round(performance.now() - preflightStartedAt),
-              statusUrl: statusUrl?.toString() ?? imageUrl,
-              error: details
-            }));
-          }
-          } finally {
-            if (preflightTimer) clearTimeout(preflightTimer);
+            statusUrl = new URL(imageUrl);
+            statusUrl.searchParams.set('status', '1');
+            const statusResult = await ThumbnailComponent.getCacheStatus(imageUrl);
+            if (cancelled) return;
+            if (statusResult.failed) {
+              this.hasError.set(true);
+              this.thumbnailError.set('Thumbnail decoding previously failed for this unchanged file. Use Re-Cache file to retry.');
+              this.isCaching.set(false);
+              this.isLoading.set(false);
+              this.isCacheStatusReady.set(true);
+              return;
+            }
+            cached = statusResult.cached === true;
+          } catch (error) {
+            // Cache-status checks are shared across virtual-row recreations.
+            // A zoom-only rerender therefore reuses the same result or in-flight request.
+            cacheCheckFailed = true;
+            if (!cancelled) {
+              const details = error instanceof Error
+                ? { name: error.name, message: error.message, stack: error.stack }
+                : error !== null && typeof error === 'object'
+                  ? error as Record<string, unknown>
+                  : { message: String(error) };
+              console.warn('[Thumbnail] Cache status check failed; continuing with image request: ' + JSON.stringify({
+                path: image.path,
+                elapsedMs: Math.round(performance.now() - preflightStartedAt),
+                statusUrl: statusUrl?.toString() ?? imageUrl,
+                error: details
+              }));
+            }
           }
         }
         if (cancelled) return;
