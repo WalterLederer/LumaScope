@@ -1519,6 +1519,9 @@ export class ImageView {
     // This is only the highlighted Browse row. Do not route it through
     // ViewNavigator.selectImage: that updates the active viewer and runs all
     // image-selection effects on every click and every Up/Down key.
+    // The grid can report the same row through more than one synchronization
+    // path. Do not repeat map updates or schedule another settings write.
+    if (this.gallerySelectedFilePath() === path) return;
     this.gallerySelectedFilePath.set(path);
 
     if (!this.gallerySelectionPersistenceReady()) return;
