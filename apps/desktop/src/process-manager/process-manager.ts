@@ -5,7 +5,7 @@ import { promisify } from 'node:util';
 import { ProcessMemorySnapshot, SystemPathMapping, formatOsDateTime } from 'internal-api';
 import * as fs from 'node:fs/promises';
 import { stat } from 'node:fs/promises';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync } from 'node:fs';
 import { dirname, isAbsolute, join } from 'node:path';
 import yargs from 'yargs';
 import { hideBin } from 'yargs/helpers';
@@ -13,7 +13,7 @@ import App from '../app/app';
 import { IpcHandler } from '../app/decorators/ipc-handler';
 import { registerAppShutdownTask } from '../app/shutdown-tasks';
 import { environment } from '../environments/environment';
-import { migrateOfflineFileSettings, readAppSettings, updateAppSettingsSection } from '../settings/app-settings';
+import { readAppSettings, updateAppSettingsSection } from '../settings/app-settings';
 
 const execFileAsync = promisify(execFile);
 
@@ -371,7 +371,6 @@ export class ProcessManager {
 
   @IpcHandler({ name: 'ProcessManager.getAppSettings' })
   readonly getAppSettings = async (): Promise<Record<string, unknown>> => {
-    await migrateOfflineFileSettings();
     return readAppSettings();
   };
 
@@ -391,22 +390,7 @@ export class ProcessManager {
   @IpcHandler({ name: 'MapWindow.getZoom' })
   readonly getMapZoom = async (): Promise<number> => {
     const mapWindow = readAppSettings().mapWindow as Record<string, unknown> | undefined;
-    let zoom = mapWindow?.zoom;
-    if (typeof zoom !== 'number' || !Number.isFinite(zoom)) {
-      // One-time compatibility read for installations using the former file.
-      try {
-        const legacyPath = join(app.getPath('userData'), 'map-window-settings.json');
-        if (existsSync(legacyPath)) {
-          const legacy = JSON.parse(readFileSync(legacyPath, 'utf8')) as { zoom?: unknown };
-          zoom = legacy.zoom;
-          if (typeof zoom === 'number' && Number.isFinite(zoom)) {
-            await updateAppSettingsSection('mapWindow', { zoom: Math.max(1, Math.min(20, Math.round(zoom))) });
-          }
-        }
-      } catch (error) {
-        console.warn('[MapWindow] Could not migrate legacy zoom setting:', error);
-      }
-    }
+    const zoom = mapWindow?.zoom;
     return typeof zoom === 'number' && Number.isFinite(zoom)
       ? Math.max(1, Math.min(20, Math.round(zoom))) : 13;
   };
