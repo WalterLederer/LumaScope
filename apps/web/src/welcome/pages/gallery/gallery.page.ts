@@ -292,7 +292,7 @@ export class GalleryPage {
         ...defaultFavoriteFolderStatusColors,
         ...config.gallery.folderStatusColors
       });
-      this.lastUsedColor.set(config.gallery.lastUsedColor ?? config.gallery.lastUsedRowColor ?? '#b7791f');
+      this.lastUsedColor.set(config.gallery.lastUsedColor ?? '#b7791f');
       this.showLastUsedPath.set(config.gallery.showLastUsedPath ?? false);
       this.favoriteFolderRowHeight.set(config.gallery.favoriteFolderRowHeight ?? 28);
     });
