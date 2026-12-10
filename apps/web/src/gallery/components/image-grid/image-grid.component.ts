@@ -223,9 +223,10 @@ export class ImageGridComponent {
     const viewMode = this.viewMode();
 
     if (viewMode === 'details' || viewMode === 'details-no-thumbnails') {
-      const table = viewport.querySelector<HTMLElement>('.detail-native-table');
+      // Folder rows are rendered before the image window and have no global
+      // image index. Only actual image rows may drive the 250-file window.
       const rows = Array.from(viewport.querySelectorAll<HTMLElement>(
-        '.detail-native-table tbody tr.detail-virtual-row'
+        '.detail-native-table tbody tr[data-global-index]'
       ));
       const viewportRect = viewport.getBoundingClientRect();
       const visibleTop = Math.max(
@@ -237,41 +238,13 @@ export class ImageGridComponent {
         return rect.bottom > visibleTop && rect.top < viewportRect.bottom;
       });
 
-      // Prefer the actual global row marker when a row intersects the viewport.
-      // If the virtual window temporarily leaves a gap during replacement,
-      // derive the requested row from the scroll offset instead of freezing
-      // the virtual index and leaving the table blank.
-      let firstVisibleIndex = visibleRows.length
-        ? Number(visibleRows[0].dataset['globalIndex'])
-        : Number.NaN;
-      let lastVisibleIndex = visibleRows.length
-        ? Number(visibleRows[visibleRows.length - 1].dataset['globalIndex'])
-        : Number.NaN;
+      // The viewport can temporarily show only folder rows or the virtual
+      // spacer. Without an intersecting image row there is no valid image index;
+      // wait for the next scroll event instead of guessing from folder heights.
+      if (visibleRows.length === 0) return;
 
-      if (!Number.isFinite(firstVisibleIndex) || !Number.isFinite(lastVisibleIndex)) {
-        const tableTop = table
-          ? table.getBoundingClientRect().top - viewportRect.top + viewport.scrollTop
-          : 0;
-        const headerHeight = header?.getBoundingClientRect().height ?? 0;
-        const firstRowHeight = rows[0]?.getBoundingClientRect().height ?? 0;
-        const secondRowTop = rows[1]?.getBoundingClientRect().top;
-        const computedRowHeight = Number.parseFloat(
-          table ? this.document.defaultView?.getComputedStyle(table).getPropertyValue('--detail-row-height') ?? '' : ''
-        );
-        const rowPitch = Math.max(1,
-          secondRowTop !== undefined && rows[0]
-            ? secondRowTop - rows[0].getBoundingClientRect().top
-            : firstRowHeight || computedRowHeight || 36
-        );
-        firstVisibleIndex = Math.max(0, Math.floor(
-          (viewport.scrollTop - tableTop - headerHeight) / rowPitch
-        ));
-        const visibleCount = Math.max(1, Math.ceil(
-          Math.max(0, viewport.clientHeight - headerHeight) / rowPitch
-        ));
-        lastVisibleIndex = firstVisibleIndex + visibleCount - 1;
-      }
-
+      const firstVisibleIndex = Number(visibleRows[0].dataset['globalIndex']);
+      const lastVisibleIndex = Number(visibleRows[visibleRows.length - 1].dataset['globalIndex']);
       if (!Number.isFinite(firstVisibleIndex) || !Number.isFinite(lastVisibleIndex)) return;
       this.detailFirstVisibleIndex.set(Math.max(0, firstVisibleIndex));
 
