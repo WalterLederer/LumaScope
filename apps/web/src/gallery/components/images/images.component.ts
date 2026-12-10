@@ -1289,6 +1289,8 @@ export class ImagesComponent {
       const baseIndex = currentIndex < 0 ? (arrowDelta > 0 ? -1 : 0) : currentIndex;
       const nextIndex = Math.max(0, Math.min(images.length - 1, baseIndex + arrowDelta));
       const next = images[nextIndex];
+      this.updateDetailFileSelection(next.path);
+      if (this.selectedBrowseRowPath() !== null) this.selectedBrowseRowPath.set(null);
       this.selectedImagePathChanged.emit(next.path);
       queueMicrotask(() => {
         const globalIndex = this.browseFolders().length + this.detailImageIndexStart() + nextIndex;
