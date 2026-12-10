@@ -106,6 +106,12 @@ html body button.lumascope-menu-trigger:not(:disabled):is(:hover, :focus-visible
   border-color: var(--color-content-default-medium, #999) !important;
 }
 
+html body button.lumascope-menu-trigger:disabled {
+  cursor: not-allowed !important;
+  filter: grayscale(.55) brightness(.72) !important;
+  opacity: .6 !important;
+}
+
 /* Shared table grid: the Offline list is the reference for every data table. */
 :root {
   /* Subtle default shadow for cards, tables and rounded controls. */
