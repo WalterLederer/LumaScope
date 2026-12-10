@@ -953,16 +953,47 @@ export class ImagesComponent {
     if (!table) return;
 
     const widths: Record<number, number> = {};
+    const renderedWidths: Record<number, number> = {};
     for (let column = -2; column <= 12; column++) {
       if (column === 0) {
-        widths[column] = this.measureDetailThumbnailColumnWidth(table) - this.detailThumbnailWidth() - 4;
+        const targetWidth = this.measureDetailThumbnailColumnWidth(table);
+        renderedWidths[column] = targetWidth;
+        widths[column] = targetWidth - this.detailThumbnailWidth() - 4;
         continue;
       }
       const width = this.measureDetailColumnWidth(table, column);
-      if (width !== null) widths[column] = width;
+      if (width !== null) {
+        widths[column] = width;
+        renderedWidths[column] = width;
+      }
     }
 
     this.detailColumnWidths.set(widths);
+
+    // A previous drag freezes widths in inline col styles and table variables.
+    // Apply the same measured result there as well, so reopening Details really
+    // restores the same geometry as double-clicking each column resizer.
+    if (table.classList.contains('table-column-resize-active')) {
+      const columns = Array.from(table.querySelectorAll<HTMLTableColElement>(':scope > colgroup > col[data-table-column-key]'));
+      let totalWidth = 0;
+      for (const column of columns) {
+        const key = column.dataset['tableColumnKey'];
+        const index = key ? this.detailColumnKeys.indexOf(key) - 2 : -99;
+        const header = key
+          ? Array.from(table.tHead?.rows[0]?.cells ?? []).find(cell => cell.dataset['tableColumnKey'] === key)
+          : undefined;
+        const width = renderedWidths[index];
+        if (!key || !header || header.hidden || width == null || width <= 0) continue;
+        table.style.setProperty(`--table-column-width-${key}`, `${width}px`);
+        column.style.width = `${width}px`;
+        totalWidth += width;
+      }
+      if (totalWidth > 0) {
+        table.style.setProperty('--table-resize-total-width', `${totalWidth}px`);
+        table.style.width = `${totalWidth}px`;
+        table.style.minWidth = `${totalWidth}px`;
+      }
+    }
   }
 
   protected autofitDetailColumn(event: MouseEvent, columnIndex: number): void {
