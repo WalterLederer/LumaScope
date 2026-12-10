@@ -388,7 +388,6 @@ export class ImagesComponent {
 
   /* Inputs */
   readonly images = input.required<FileInfo[] | null>();
-  readonly dataSource = input<'filesystem' | 'database'>('filesystem');
   readonly browseFolders = input<Array<{ path: string; name: string; modifiedAt?: number; status: 'unverified' | 'normal' | 'cacheOnly' | 'empty' | 'noContent'; iconFilter: string }>>([]);
   readonly browseFolderOpen = output<string>();
   readonly nameFilter = input('');
@@ -666,20 +665,17 @@ export class ImagesComponent {
     Math.max(1, Math.ceil(Math.max(200, this.detailViewportHeight()) / this.detailVirtualRowHeight()) + this.detailVirtualOverscan * 2)
   );
   readonly detailVirtualStart = computed(() => {
-    if (this.dataSource() === 'filesystem') return 0;
     // Anchor virtualization to the first actual visible row. This remains
     // stable when a 250-file window is replaced by another window.
     const globalRequested = Math.max(0, this.detailFirstVisibleIndex() - this.detailVirtualOverscan);
     const localRequested = Math.max(0, globalRequested - this.windowStart());
     return Math.min(localRequested, Math.max(0, this.sortedDetailImages().length - this.detailVirtualCount()));
   });
-  readonly visibleDetailImages = computed(() => this.dataSource() === 'filesystem'
-    ? this.sortedDetailImages()
-    : this.sortedDetailImages().slice(this.detailVirtualStart(), this.detailVirtualStart() + this.detailVirtualCount())
+  readonly visibleDetailImages = computed(() =>
+    this.sortedDetailImages().slice(this.detailVirtualStart(), this.detailVirtualStart() + this.detailVirtualCount())
   );
-  readonly detailVirtualTopSpacer = computed(() => this.dataSource() === 'filesystem'
-    ? 0
-    : (this.windowStart() + this.detailVirtualStart()) * this.detailVirtualRowHeight()
+  readonly detailVirtualTopSpacer = computed(() =>
+    (this.windowStart() + this.detailVirtualStart()) * this.detailVirtualRowHeight()
   );
   readonly detailVirtualBottomSpacer = computed(() => {
     // The first database window is also bounded (1,000 rows), but the scroll
@@ -692,7 +688,6 @@ export class ImagesComponent {
   });
   private readonly thumbnailVirtualOverscanRows = 2;
   readonly thumbnailVirtualStart = computed(() => {
-    if (this.dataSource() === 'filesystem') return 0;
     const columns = Math.max(1, this.thumbnailColumns());
     const rowHeight = Math.max(1, this.thumbnailRowHeight());
     const firstVisibleRow = Math.max(0, Math.floor(this.detailScrollTop() / rowHeight));
@@ -705,7 +700,6 @@ export class ImagesComponent {
   });
   readonly visibleThumbnailImages = computed(() => {
     const images = this.images() ?? [];
-    if (this.dataSource() === 'filesystem') return images;
     const columns = Math.max(1, this.thumbnailColumns());
     const rowsInViewport = Math.ceil(Math.max(200, this.detailViewportHeight()) / Math.max(1, this.thumbnailRowHeight()));
     const count = (rowsInViewport + this.thumbnailVirtualOverscanRows * 2 + 1) * columns;
@@ -713,7 +707,6 @@ export class ImagesComponent {
     return images.slice(start, start + count);
   });
   readonly thumbnailVirtualTopSpacer = computed(() => {
-    if (this.dataSource() === 'filesystem') return 0;
     const columns = Math.max(1, this.thumbnailColumns());
     const globalStart = this.windowStart() + this.thumbnailVirtualStart();
     return Math.floor(globalStart / columns) * this.thumbnailRowHeight();
@@ -727,7 +720,6 @@ export class ImagesComponent {
     return Array.from({ length: globalStart % columns }, (_, index) => index);
   });
   readonly thumbnailVirtualBottomSpacer = computed(() => {
-    if (this.dataSource() === 'filesystem') return 0;
     const columns = Math.max(1, this.thumbnailColumns());
     const totalRows = Math.ceil(this.totalFileCount() / columns);
     const renderedEndRow = Math.ceil((this.windowStart() + this.thumbnailVirtualStart() + this.visibleThumbnailImages().length) / columns);
