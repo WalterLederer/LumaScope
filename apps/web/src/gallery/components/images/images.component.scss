@@ -475,7 +475,7 @@
   white-space: nowrap;
   cursor: pointer;
 }
-.detail-native-table th > button:hover {
+.detail-native-table th > button:hover:not(.lumascope-menu-trigger) {
   color: var(--color-content-primary-high);
   text-decoration: underline;
 }
