@@ -9296,6 +9296,7 @@ export class MapWindow implements OnInit, OnDestroy {
     maximumWidth = 900,
     tableSelector?: string,
   ): void => {
+    console.info('[MapWindowResizeTrace] pointerdown-handler', { target: (event.target as HTMLElement)?.className, currentTarget: (event.currentTarget as HTMLElement)?.className, x: event.clientX });
     const handle = event.currentTarget as HTMLElement;
     const header = handle.closest('th') as HTMLTableCellElement | null;
     const table = header?.closest('table') as HTMLTableElement | null;
