@@ -153,9 +153,12 @@ export function startTableHeaderColumnResize(
   headers.forEach((cell, index) => {
     const width = widths[index];
     if (width <= 0) return;
-    cell.style.width = `${width}px`;
     const column = columns[index];
+    // The colgroup is the single source of column geometry when present.
+    // A second width on each TH can make sticky header borders drift from
+    // the body grid after an autofit double-click.
     if (column) column.style.width = `${width}px`;
+    else cell.style.width = `${width}px`;
     const key = keyAt(index);
     if (key) table.style.setProperty(`--table-column-width-${key}`, `${width}px`);
   });
@@ -170,9 +173,9 @@ export function startTableHeaderColumnResize(
 
   startTableColumnResize(event, startWidth, effectiveMinimum, maximumWidth, width => {
     const nextTotalWidth = totalWidth > 0 ? Math.max(1, totalWidth - startWidth + width) : 0;
-    header.style.width = `${width}px`;
     const column = columns[columnIndex];
     if (column) column.style.width = `${width}px`;
+    else header.style.width = `${width}px`;
     if (columnKey) table.style.setProperty(`--table-column-width-${columnKey}`, `${width}px`);
     if (nextTotalWidth > 0) {
       table.style.width = `${nextTotalWidth}px`;
