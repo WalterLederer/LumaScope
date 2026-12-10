@@ -183,8 +183,10 @@ html body table:not([role="presentation"]) tbody td :is(.file-row-menu-trigger, 
   -webkit-text-fill-color: #111 !important;
 }
 html body table:not([role="presentation"]) thead th :is(.file-row-menu-trigger, .gpx-track-menu-icon, .lumascope-table-icon-button):is(:hover, :focus-visible, [aria-expanded="true"]) {
-  background: var(--color-surface-default-medium, #e6e6e6) !important;
-  background-color: var(--color-surface-default-medium, #e6e6e6) !important;
+  background: #fff !important;
+  background-color: #fff !important;
+  color: #111 !important;
+  -webkit-text-fill-color: #111 !important;
 }
 
 
