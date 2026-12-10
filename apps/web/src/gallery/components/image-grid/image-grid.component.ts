@@ -251,19 +251,33 @@ export class ImageGridComponent {
       // image rows. If the viewport is inside the virtual top spacer, calculate
       // the file index from that spacer's own position instead of treating the
       // folder rows as if they had the image row pitch.
-      const firstRenderedImage = tbody?.querySelector<HTMLElement>(
-        'tr.detail-virtual-spacer + tr.detail-virtual-row[data-image-path]'
-      );
+      const imageRows = Array.from(tbody?.querySelectorAll<HTMLElement>(
+        'tr.detail-virtual-row[data-image-path][data-global-index]'
+      ) ?? []);
+      const firstRenderedImage = imageRows[0] ?? null;
+      const lastRenderedImage = imageRows[imageRows.length - 1] ?? null;
       const topSpacer = firstRenderedImage?.previousElementSibling instanceof HTMLElement
+        && firstRenderedImage.previousElementSibling.classList.contains('detail-virtual-spacer')
         ? firstRenderedImage.previousElementSibling
         : null;
+      const bottomSpacer = lastRenderedImage?.nextElementSibling instanceof HTMLElement
+        && lastRenderedImage.nextElementSibling.classList.contains('detail-virtual-spacer')
+        ? lastRenderedImage.nextElementSibling
+        : null;
       const topSpacerRect = topSpacer?.getBoundingClientRect();
+      const bottomSpacerRect = bottomSpacer?.getBoundingClientRect();
       const insideTopSpacer = !!topSpacerRect
         && visibleTop >= topSpacerRect.top
         && visibleTop < topSpacerRect.bottom;
+      const insideBottomSpacer = !!bottomSpacerRect
+        && visibleTop >= bottomSpacerRect.top
+        && visibleTop < bottomSpacerRect.bottom;
       const firstGlobalRow = insideTopSpacer
         ? folderCount + Math.max(0, Math.floor((visibleTop - topSpacerRect!.top) / rowPitch))
-        : 0;
+        : insideBottomSpacer && lastRenderedImage
+          ? Number(lastRenderedImage.dataset['globalIndex']) + 1
+            + Math.max(0, Math.floor((visibleTop - bottomSpacerRect!.top) / rowPitch))
+          : 0;
       const lastGlobalRow = firstGlobalRow + visibleBodyRows - 1;
       const firstVisibleRowIndex = visibleRows.length
         ? Number(visibleRows[0].dataset['globalIndex'])
