@@ -182,11 +182,6 @@
     align-self: stretch;
     box-sizing: border-box;
     justify-self: center;
-    /* Keep the image at the configured Details thumbnail zoom; the table row
-       remains content-sized and receives no explicit height. */
-    > .thumbnail-image-button {
-      height: var(--detail-thumb-height, 27px);
-    }
     /* The native table cell owns the column divider; do not draw a second,
        independently positioned divider around the thumbnail preview. */
     border-radius: 3px;
@@ -333,10 +328,10 @@
 :host(.view-details) > .thumbnail-preview { cursor: pointer; }
 :host(.view-details) > .thumbnail-preview .detail-thumbnail-image {
   display: block;
-  width: 100%;
-  max-width: none;
-  height: 100%;
-  max-height: 100%;
+  width: auto;
+  max-width: var(--detail-thumb-width, 36px);
+  height: auto;
+  max-height: var(--detail-thumb-height, 27px);
   object-fit: contain;
   margin: 0 auto;
 }
