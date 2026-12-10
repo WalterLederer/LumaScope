@@ -3765,7 +3765,7 @@ export class ImageView {
       return;
     }
 
-    // Normalize legacy saved shape values before cycling through supported shapes.
+    // Cycle through the supported loupe shapes.
     const currentShape = this.loupeShape();
     const currentIndex = shapes.indexOf(currentShape);
     if (currentIndex === shapes.length - 1) {
