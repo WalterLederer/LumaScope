@@ -24,7 +24,8 @@ let treeNodeLive = 0;
     '[class.selected]': 'isSelected()',
     '[class.group-start]': 'node().groupStart === true',
     '[class.last-used-shortcut]': 'node().lastUsedShortcut === true',
-    '(click)': 'onClick()',
+    'tabindex': '-1',
+    '(click)': 'onClick($event)',
     '(mouseenter)': 'hovered.emit(node())',
     '(mouseleave)': 'hovered.emit(null)',
     '(contextmenu)': 'onContextMenu($event)'
@@ -141,7 +142,12 @@ export class TreeNodeComponent<T> implements OnInit, OnDestroy {
 
   protected readonly isRootNode = (): boolean => String(this.node().id) === ''; 
 
-  protected readonly onClick = () => this.pressed.emit(this.node());
+  protected readonly onClick = (event: MouseEvent): void => {
+    const target = event.target;
+    if (target instanceof Element && target.closest('button, a, input, select, textarea, [role="button"], [role="menuitem"]')) return;
+    (event.currentTarget as HTMLElement).focus({ preventScroll: true });
+    this.pressed.emit(this.node());
+  };
 
   protected readonly onToggle = (event: Event): void => {
     event.stopPropagation();
