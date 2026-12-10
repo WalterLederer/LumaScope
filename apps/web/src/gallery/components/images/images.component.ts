@@ -163,14 +163,31 @@ export class ImagesComponent {
     }
   }
 
+  private focusGalleryHost(reason: string): void {
+    const host = this.elementRef.nativeElement as HTMLElement;
+    if (host.ownerDocument.activeElement === host) return;
+
+    const startedAt = performance.now();
+    const previousActiveElement = host.ownerDocument.activeElement;
+    host.focus({ preventScroll: true });
+    const durationMs = performance.now() - startedAt;
+    if (durationMs >= 16) {
+      console.warn('[BrowseSelectionTrace] ' + JSON.stringify({
+        event: 'slow-gallery-focus',
+        reason,
+        durationMs: Math.round(durationMs * 10) / 10,
+        previousActiveElement: previousActiveElement instanceof HTMLElement
+          ? { tag: previousActiveElement.tagName, className: previousActiveElement.className }
+          : previousActiveElement?.nodeName ?? null,
+        focusSucceeded: host.ownerDocument.activeElement === host
+      }));
+    }
+  }
+
   protected readonly focusTableHost = (event: MouseEvent): void => {
     const target = event.target;
     if (target instanceof Element && target.closest('button, a, input, select, textarea, [role="separator"], [role="menuitem"]')) return;
-    const host = this.elementRef.nativeElement as HTMLElement;
-    // The table host is already the keyboard-navigation target after the first
-    // row click. Calling focus() again on every click needlessly re-enters the
-    // browser's focus/layout path for the entire (potentially huge) detail list.
-    if (host.ownerDocument.activeElement !== host) host.focus({ preventScroll: true });
+    this.focusGalleryHost('detail-table-click');
   };
 
   protected readonly selectFolderRow = (path: string, row?: HTMLElement): void => {
@@ -186,7 +203,7 @@ export class ImagesComponent {
     this.folderRowSelectionActive = true;
     this.selectedBrowseRowPath.set(path);
     this.selectedImagePathChanged.emit(null);
-    (this.elementRef.nativeElement as HTMLElement).focus({ preventScroll: true });
+    this.focusGalleryHost('folder-row-selection');
     console.info('[BrowseSelectionTrace] ' + JSON.stringify({ event: 'folder-handler-end', path, durationMs: performance.now() - startedAt }));
     requestAnimationFrame(() => console.info('[BrowseSelectionTrace] ' + JSON.stringify({ event: 'folder-next-frame', path, time: performance.now() })));
   };
@@ -822,7 +839,7 @@ export class ImagesComponent {
     // Forward the selected path immediately; the parent Image tab can be
     // clicked before the signal-driven synchronization effect runs.
     this.selectedImagePathChanged.emit(image.path);
-    (this.elementRef.nativeElement as HTMLElement).focus({ preventScroll: true });
+    this.focusGalleryHost('thumbnail-selection');
     this.selected.emit(image);
   };
 
