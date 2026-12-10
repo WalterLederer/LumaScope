@@ -21,7 +21,7 @@
             <span class="file-type-icon-fallback" aria-hidden="true">▧</span>
           }
         </div>
-      } @else if (loading) {
+      } @else if (loading && isVisible()) {
         <div class="message">
           <ui-caption [title]="thumbnailError() ?? ''">{{ !isCacheStatusReady() ? 'Checking...' : thumbnailError() ? 'Check failed' : (isCaching() ? 'Caching...' : 'Loading...') }}</ui-caption>
         </div>
@@ -64,7 +64,7 @@
             <span class="file-type-icon-fallback" aria-hidden="true">▧</span>
           }
         </div>
-      } @else if (loading) {
+      } @else if (loading && isVisible()) {
         <div class="message">
           <ui-caption [title]="thumbnailError() ?? ''">{{ !isCacheStatusReady() ? 'Checking...' : thumbnailError() ? 'Check failed' : (isCaching() ? 'Caching...' : 'Loading...') }}</ui-caption>
         </div>
