@@ -954,31 +954,15 @@ export class ImagesComponent {
 
     const widths: Record<number, number> = {};
     for (let column = -2; column <= 12; column++) {
+      if (column === 0) {
+        widths[column] = this.measureDetailThumbnailColumnWidth(table) - this.detailThumbnailWidth() - 4;
+        continue;
+      }
       const width = this.measureDetailColumnWidth(table, column);
       if (width !== null) widths[column] = width;
     }
 
     this.detailColumnWidths.set(widths);
-  }
-
-  private autofitUnconfiguredDetailColumns(): void {
-    const table = (this.elementRef.nativeElement as HTMLElement).querySelector<HTMLTableElement>('table.detail-native-table');
-    if (!table) return;
-    const measured: Record<number, number> = {};
-    for (let column = -2; column <= 12; column++) {
-      const width = this.measureDetailColumnWidth(table, column);
-      if (width !== null) measured[column] = width;
-    }
-    if (Object.keys(measured).length) {
-      this.detailColumnWidths.update(current => {
-        const next = { ...current };
-        for (const [key, width] of Object.entries(measured)) {
-          const index = Number(key);
-          if (next[index] == null) next[index] = width;
-        }
-        return next;
-      });
-    }
   }
 
   protected autofitDetailColumn(event: MouseEvent, columnIndex: number): void {
@@ -989,10 +973,14 @@ export class ImagesComponent {
     const table = (this.elementRef.nativeElement as HTMLElement).querySelector<HTMLTableElement>('table.detail-native-table');
     if (!table || columnIndex < -2 || columnIndex > 12) return;
 
-    // The thumbnail column follows the current thumbnail zoom level. Reset
-    // only its manual width adjustment rather than changing the zoom setting.
-    const width = columnIndex === 0 ? 0 : this.measureDetailColumnWidth(table, columnIndex);
-    if (width === null) return;
+    // Use the same measured target for startup autofit and resizer double-click.
+    const targetWidth = columnIndex === 0
+      ? this.measureDetailThumbnailColumnWidth(table)
+      : this.measureDetailColumnWidth(table, columnIndex);
+    if (targetWidth === null) return;
+    const width = columnIndex === 0
+      ? targetWidth - this.detailThumbnailWidth() - 4
+      : targetWidth;
 
     const columnKey = this.detailColumnKeys[columnIndex + 2];
     if (!columnKey) return;
@@ -1005,23 +993,6 @@ export class ImagesComponent {
     const column = Array.from(table.querySelectorAll<HTMLTableColElement>(':scope > colgroup > col'))
       .find(col => col.dataset['tableColumnKey'] === columnKey);
     const isResizeFrozen = table.classList.contains('table-column-resize-active');
-    // Measure the fixed label text with canvas. DOM geometry is deliberately
-    // excluded: flex/table layout can make the label's box inherit the current
-    // column width, feeding that width back into every subsequent autofit.
-    const headerLabel = columnIndex === 0
-      ? header?.querySelector<HTMLElement>(':scope > span')
-      : null;
-    const headerStyle = headerLabel ? table.ownerDocument.defaultView?.getComputedStyle(headerLabel) : null;
-    const measureContext = columnIndex === 0
-      ? table.ownerDocument.createElement('canvas').getContext('2d')
-      : null;
-    if (measureContext && headerStyle) measureContext.font = headerStyle.font;
-    const headerContentWidth = headerLabel && measureContext
-      ? Math.ceil(measureContext.measureText(headerLabel.textContent?.trim() ?? '').width) + 8
-      : 0;
-    const targetWidth = columnIndex === 0
-      ? Math.max(this.detailThumbnailWidth() + 4, headerContentWidth)
-      : width;
     const previousWidth = header?.getBoundingClientRect().width ?? 0;
 
     this.detailColumnWidths.update(current => ({ ...current, [columnIndex]: width }));
@@ -1044,6 +1015,19 @@ export class ImagesComponent {
       columnIndex, columnKey, measuredWidth: width, targetWidth,
       previousWidth, resizeFrozen: isResizeFrozen
     });
+  }
+
+  private measureDetailThumbnailColumnWidth(table: HTMLTableElement): number {
+    const header = Array.from(table.tHead?.rows[0]?.cells ?? [])
+      .find(cell => cell.dataset['tableColumnKey'] === 'thumbnail') as HTMLTableCellElement | undefined;
+    const label = header?.querySelector<HTMLElement>(':scope > span');
+    const style = label ? table.ownerDocument.defaultView?.getComputedStyle(label) : null;
+    const context = label ? table.ownerDocument.createElement('canvas').getContext('2d') : null;
+    if (context && style) context.font = style.font;
+    const labelWidth = label && context
+      ? Math.ceil(context.measureText(label.textContent?.trim() ?? '').width) + 8
+      : 0;
+    return Math.max(28, this.detailThumbnailWidth() + 4, labelWidth);
   }
 
   private measureDetailColumnWidth(table: HTMLTableElement, column: number): number | null {
