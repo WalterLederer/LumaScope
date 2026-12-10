@@ -43,6 +43,35 @@ export class Configuration {
 
   private currentConfig?: AppConfigV1;
 
+  private readonly persistenceDiagnostics = new Map<string, { count: number; keys: Set<string>; firstCaller: string }>();
+
+  private persistenceDiagnosticsTimer: ReturnType<typeof setInterval> | null = null;
+
+  private recordPersistenceCall = (section: string, options: Record<string, unknown>): void => {
+    const current = this.persistenceDiagnostics.get(section);
+    if (current) {
+      current.count++;
+      Object.keys(options).forEach(key => current.keys.add(key));
+    } else {
+      const firstCaller = new Error().stack?.split('\\n').slice(2, 6).join(' | ') ?? 'unknown';
+      this.persistenceDiagnostics.set(section, { count: 1, keys: new Set(Object.keys(options)), firstCaller });
+    }
+
+    if (!this.persistenceDiagnosticsTimer) {
+      this.persistenceDiagnosticsTimer = setInterval(() => {
+        if (!this.persistenceDiagnostics.size) return;
+        const summary = [...this.persistenceDiagnostics.entries()].map(([name, value]) => ({
+          section: name,
+          count: value.count,
+          keys: [...value.keys],
+          firstCaller: value.firstCaller
+        }));
+        this.persistenceDiagnostics.clear();
+        console.warn('[Performance] Settings persistence call summary', summary);
+      }, 5000);
+    }
+  };
+
   constructor() {
     // Keep the latest emitted configuration so cross-window updates can be
     // merged without replacing unrelated settings in this renderer.
@@ -77,6 +106,7 @@ export class Configuration {
   readonly constants = () => staticConfig;
 
   readonly updateGalleryConfig = (options: Partial<AppConfigV1Gallery>) => {
+    this.recordPersistenceCall('gallery', options);
     updateSubject(this.config$, config => {
       const result = structuredClone(config);
       result.gallery = { ...result.gallery, ...options };
@@ -101,6 +131,7 @@ export class Configuration {
   };
 
   readonly updatePreferencesConfig = (options: Partial<NonNullable<AppConfigV1['preferences']>>) => {
+    this.recordPersistenceCall('preferences', options);
     this.applyPreferencesConfig(options);
     this.processManager.setAppSettingsSection('preferences', options).catch(error => {
       console.error('[Configuration] Failed to save preferences:', error);
@@ -108,6 +139,7 @@ export class Configuration {
   };
 
   readonly updateSystemConfig = (options: Partial<AppConfigV1System>) => {
+    this.recordPersistenceCall('system', options);
     updateSubject(this.config$, config => {
       const result = structuredClone(config);
       result.system = { ...result.system, ...options };
