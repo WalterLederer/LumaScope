@@ -229,13 +229,6 @@
 
   &.details-list {
     display: contents;
-
-    app-thumbnail {
-      width: auto;
-      height: auto;
-      min-height: var(--detail-thumb-height, 27px);
-      border-radius: 0;
-    }
   }
 }
 
