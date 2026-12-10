@@ -1,6 +1,7 @@
 import { app, dialog, type IpcMainInvokeEvent } from 'electron';
 import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
+import { readFileSyncWithDiagnostics } from '../file-system/read-file-diagnostics';
 import { basename, delimiter, dirname, isAbsolute, join, resolve } from 'node:path';
 import { IpcHandler } from '../app/decorators/ipc-handler';
 import { registerAppShutdownTask, stopChildProcess } from '../app/shutdown-tasks';
@@ -195,7 +196,7 @@ export class ValhallaManager {
     const selectedPath = result.filePaths[0];
     let parsed: unknown;
     try {
-      parsed = JSON.parse(readFileSync(selectedPath, 'utf8'));
+      parsed = JSON.parse(readFileSyncWithDiagnostics(selectedPath, filePath => readFileSync(filePath, 'utf8'), 'Valhalla.readSelectedConfig'));
     } catch (error) {
       throw new Error('The selected file is not valid JSON: ' + (error instanceof Error ? error.message : String(error)));
     }
@@ -219,7 +220,7 @@ export class ValhallaManager {
       const selectedPath = resolve(value.trim());
       if (!existsSync(selectedPath)) continue;
       let parsed: unknown;
-      try { parsed = JSON.parse(readFileSync(selectedPath, 'utf8')); }
+      try { parsed = JSON.parse(readFileSyncWithDiagnostics(selectedPath, filePath => readFileSync(filePath, 'utf8'), 'Valhalla.readSelectedConfig')); }
       catch { continue; }
       if (!parsed || typeof parsed !== 'object' || !('mjolnir' in parsed)) continue;
       valid.push(selectedPath);
@@ -385,7 +386,7 @@ export class ValhallaManager {
   private loadRuntimeConfig(): Record<string, unknown> {
     let parsed: unknown;
     try {
-      parsed = JSON.parse(readFileSync(this.configPath, 'utf8'));
+      parsed = JSON.parse(readFileSyncWithDiagnostics(this.configPath, filePath => readFileSync(filePath, 'utf8'), 'Valhalla.loadRuntimeConfig'));
     } catch (error) {
       throw new Error('Could not read Valhalla configuration: ' + (error instanceof Error ? error.message : String(error)));
     }
