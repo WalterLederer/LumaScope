@@ -9333,9 +9333,14 @@ export class MapWindow implements OnInit, OnDestroy {
       if (!key || !cell || cell.hidden) continue;
       const renderedWidth = cell.getBoundingClientRect().width;
       if (!Number.isFinite(renderedWidth) || renderedWidth <= 0) continue;
+      // Some Offline tables have unstyled <col> elements. Updating only the
+      // table CSS variable has no effect on those columns, so freeze the
+      // actual colgroup widths before the drag starts.
+      column.style.width = `${renderedWidth}px`;
       table.style.setProperty(`--table-column-width-${key}`, `${renderedWidth}px`);
       totalWidth += renderedWidth;
     }
+    const resizedColumn = columns.find(column => column.dataset['tableColumnKey'] === columnKey);
     if (totalWidth > 0) {
       table.classList.add('table-column-resize-active');
       table.style.setProperty('--table-resize-total-width', `${totalWidth}px`);
@@ -9343,6 +9348,7 @@ export class MapWindow implements OnInit, OnDestroy {
 
     startTableColumnResize(event, startWidth, effectiveMinimum, maximumWidth,
       width => {
+        if (resizedColumn) resizedColumn.style.width = `${width}px`;
         table.style.setProperty(`--table-column-width-${columnKey}`, `${width}px`);
         if (totalWidth > 0) {
           table.style.setProperty('--table-resize-total-width', `${Math.max(1, totalWidth - startWidth + width)}px`);
