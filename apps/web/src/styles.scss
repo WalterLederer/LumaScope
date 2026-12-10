@@ -802,6 +802,14 @@ html body app-map-window table > thead .offline-row-number::before {
   color: #111 !important;
 }
 
+/* Settings tables with their own bounded scrollports use the same
+   sticky-header positioning contract as the native data-table families. */
+html body :is(.profiling-table, .shortcut-table) > thead > tr > th {
+  position: sticky !important;
+  top: 0 !important;
+  z-index: 20 !important;
+}
+
 /* Shared sticky-header and active-resize contract for native data tables.
    The scrollport owns scrolling; table families must not implement sticky
    positioning or drag-time sizing independently. */
