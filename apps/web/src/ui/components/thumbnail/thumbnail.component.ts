@@ -769,7 +769,7 @@ export class ThumbnailComponent implements OnDestroy {
     });
 
     this.intersectionObserver = new IntersectionObserver(entries => {
-      if (entries.length === 0 || entries[0].intersectionRatio <= 0) {
+      if (!entries.some(entry => entry.target === this.elementRef.nativeElement && entry.isIntersecting)) {
         return;
       }
 
