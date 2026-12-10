@@ -811,7 +811,8 @@ html body :is(app-map-window, app-images) :is(
   .mbtiles-map-table,
   .offline-files-resizable-table,
   .routing-points-native-table,
-  .custom-poi-native-table
+  .custom-poi-native-table,
+  .offline-address-results-table
 ) > thead > tr:first-child > th {
   position: sticky !important;
   top: 0 !important;
