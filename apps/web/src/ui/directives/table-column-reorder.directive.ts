@@ -140,6 +140,29 @@ export class TableColumnReorderDirective implements AfterViewInit, OnChanges, On
         defaultPrevented: event.defaultPrevented, time: performance.now()
       }));
     }
+    if (event.button === 0 && this.table.matches('.offline-files-resizable-table')) {
+      const target = event.target instanceof Element ? event.target : null;
+      const header = target?.closest('thead > tr:first-child > th, thead > tr:first-child > td') as HTMLTableCellElement | null;
+      const handle = header?.querySelector<HTMLElement>('.offline-column-resizer') ?? null;
+      const rect = handle?.getBoundingClientRect() ?? null;
+      const hit = this.table.ownerDocument.elementFromPoint(event.clientX, event.clientY);
+      console.info('[OfflineResizerHitTest] ' + JSON.stringify({
+        target: target?.tagName + '.' + String(target?.className ?? ''),
+        headerKey: header?.dataset['tableColumnKey'] ?? null,
+        headerText: header?.textContent?.trim().slice(0, 60) ?? null,
+        pointer: { x: event.clientX, y: event.clientY },
+        handleRect: rect ? { left: rect.left, right: rect.right, top: rect.top, bottom: rect.bottom, width: rect.width, height: rect.height } : null,
+        handleComputed: handle ? {
+          position: this.table.ownerDocument.defaultView?.getComputedStyle(handle).position,
+          display: this.table.ownerDocument.defaultView?.getComputedStyle(handle).display,
+          zIndex: this.table.ownerDocument.defaultView?.getComputedStyle(handle).zIndex,
+          pointerEvents: this.table.ownerDocument.defaultView?.getComputedStyle(handle).pointerEvents
+        } : null,
+        elementAtPointer: hit?.tagName + '.' + String(hit?.className ?? ''),
+        elementAtPointerIsHandle: !!hit?.closest('.offline-column-resizer'),
+        time: Math.round(this.table.ownerDocument.defaultView?.performance.now() ?? 0)
+      }));
+    }
     if (event.button !== 0 || this.pointerId !== null) return;
     const target = event.target;
     if (!(target instanceof Element) || target.closest(
