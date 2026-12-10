@@ -1,6 +1,69 @@
 /** Shared pointer-driven column resize interaction for all data tables. */
 const autoFitHandlers = new WeakMap<HTMLElement, (event: MouseEvent) => void>();
 
+function measureRenderedNodeContentWidth(
+  node: Node,
+  context: CanvasRenderingContext2D,
+  fallbackFont: string,
+): number {
+  const view = node.ownerDocument?.defaultView;
+  if (node.nodeType === Node.TEXT_NODE) {
+    const text = (node.textContent ?? '').replace(/\\s+/g, ' ');
+    if (!text.trim()) return text.length ? context.measureText(' ').width : 0;
+    const parentStyle = node.parentElement ? view?.getComputedStyle(node.parentElement) : null;
+    context.font = parentStyle?.font ?? fallbackFont;
+    return context.measureText(text).width;
+  }
+  if (!(node instanceof Element)) return 0;
+
+  const style = view?.getComputedStyle(node);
+  if (!style || style.display === 'none' || style.visibility === 'hidden') return 0;
+  context.font = style.font || fallbackFont;
+
+  if (node instanceof HTMLInputElement || node instanceof HTMLSelectElement || node instanceof HTMLTextAreaElement) {
+    let controlText = '';
+    if (node instanceof HTMLSelectElement) {
+      for (const option of Array.from(node.options)) {
+        const candidate = option.textContent?.trim() ?? '';
+        if (context.measureText(candidate).width > context.measureText(controlText).width) controlText = candidate;
+      }
+    } else {
+      controlText = node.value || node.placeholder || '';
+    }
+    const chrome = (Number.parseFloat(style.paddingLeft) || 0)
+      + (Number.parseFloat(style.paddingRight) || 0)
+      + (Number.parseFloat(style.borderLeftWidth) || 0)
+      + (Number.parseFloat(style.borderRightWidth) || 0);
+    return context.measureText(controlText).width + chrome + (node instanceof HTMLSelectElement ? 24 : 0);
+  }
+
+  const children = Array.from(node.childNodes);
+  let inlineWidth = 0;
+  let blockWidth = 0;
+  for (const child of children) {
+    const childWidth = measureRenderedNodeContentWidth(child, context, fallbackFont);
+    if (child.nodeType === Node.ELEMENT_NODE) {
+      const childDisplay = view?.getComputedStyle(child as Element).display ?? 'inline';
+      if (childDisplay === 'block' || childDisplay === 'flex' || childDisplay === 'grid' || childDisplay === 'table') {
+        blockWidth = Math.max(blockWidth, childWidth);
+        continue;
+      }
+    }
+    inlineWidth += childWidth;
+  }
+
+  const horizontalChrome = (Number.parseFloat(style.paddingLeft) || 0)
+    + (Number.parseFloat(style.paddingRight) || 0)
+    + (Number.parseFloat(style.borderLeftWidth) || 0)
+    + (Number.parseFloat(style.borderRightWidth) || 0)
+    + (Number.parseFloat(style.marginLeft) || 0)
+    + (Number.parseFloat(style.marginRight) || 0);
+  const replacedWidth = ['IMG', 'SVG', 'CANVAS'].includes(node.tagName)
+    ? node.getBoundingClientRect().width
+    : 0;
+  return Math.max(inlineWidth, blockWidth, replacedWidth) + horizontalChrome;
+}
+
 export function measureTableColumnsContentWidths(table: HTMLTableElement, columnIndices: readonly number[]): Map<number, number> {
   const context = table.ownerDocument.createElement('canvas').getContext('2d');
   if (!context) return new Map();
@@ -15,38 +78,11 @@ export function measureTableColumnsContentWidths(table: HTMLTableElement, column
       const cell = row.cells.item(columnIndex);
       if (!cell || cell.hidden || cell.getClientRects().length === 0) continue;
       const style = table.ownerDocument.defaultView?.getComputedStyle(cell);
-      context.font = style?.font ?? '12px sans-serif';
-      const content = (cell.textContent ?? '').replace(/\s+/g, ' ').trim();
-      let contentWidth = content ? context.measureText(content).width : 0;
-
-      // Form controls do not contribute their displayed value to textContent.
-      // Measure editable inputs by their current value (or placeholder), and
-      // selects by their widest option so autofit accounts for the real control.
-      const controls = Array.from(cell.querySelectorAll('input, select, textarea')) as Array<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>;
-      for (const control of controls) {
-        const controlStyle = table.ownerDocument.defaultView?.getComputedStyle(control);
-        context.font = controlStyle?.font ?? style?.font ?? '12px sans-serif';
-        let controlText = '';
-        if (control.tagName === 'SELECT') {
-          const select = control as HTMLSelectElement;
-          const options = Array.from(select.options);
-          controlText = options.reduce((widest, option) =>
-            context.measureText(option.textContent?.trim() ?? '').width > context.measureText(widest).width
-              ? (option.textContent?.trim() ?? '')
-              : widest, '');
-        } else if (control.tagName === 'INPUT' || control.tagName === 'TEXTAREA') {
-          const textControl = control as HTMLInputElement | HTMLTextAreaElement;
-          controlText = textControl.value || textControl.placeholder || '';
-        }
-        const horizontalChrome = controlStyle
-          ? (Number.parseFloat(controlStyle.paddingLeft) || 0)
-            + (Number.parseFloat(controlStyle.paddingRight) || 0)
-            + (Number.parseFloat(controlStyle.borderLeftWidth) || 0)
-            + (Number.parseFloat(controlStyle.borderRightWidth) || 0)
-          : 16;
-        const arrowAllowance = control.tagName === 'SELECT' ? 24 : 0;
-        contentWidth = Math.max(contentWidth, context.measureText(controlText).width + horizontalChrome + arrowAllowance);
-      }
+      const fallbackFont = style?.font ?? '12px sans-serif';
+      const contentWidth = Array.from(cell.childNodes).reduce(
+        (sum, child) => sum + measureRenderedNodeContentWidth(child, context, fallbackFont),
+        0,
+      );
 
       if (contentWidth > 0) {
         const cellChrome = style
@@ -64,7 +100,6 @@ export function measureTableColumnsContentWidths(table: HTMLTableElement, column
   for (const [index, width] of widths) widths.set(index, Math.min(1600, Math.ceil(width)));
   return widths;
 }
-
 export function measureTableColumnContentWidth(table: HTMLTableElement, columnIndex: number): number | null {
   return measureTableColumnsContentWidths(table, [columnIndex]).get(columnIndex) ?? null;
 }
