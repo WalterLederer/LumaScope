@@ -234,7 +234,10 @@ export class ImageGridComponent {
       const tbodyContentTop = tbody
         ? tbody.getBoundingClientRect().top - viewportRect.top + viewport.scrollTop
         : viewport.scrollTop + headerHeight;
-      const bodyScrollTop = Math.max(0, viewport.scrollTop + headerHeight - tbodyContentTop);
+      // tbodyContentTop is already the tbody's content-space origin (below
+      // the header). Subtract it directly; adding headerHeight here counts
+      // the sticky header twice when the viewport contains only a spacer.
+      const bodyScrollTop = Math.max(0, viewport.scrollTop - tbodyContentTop);
       const folderCount = this.browseFolders().length;
       const visibleBodyRows = Math.max(1, Math.ceil(
         Math.max(0, viewport.clientHeight - headerHeight) / rowPitch
