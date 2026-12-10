@@ -35,7 +35,7 @@
         }
               </section>
     }
-    <table class="detail-native-table" tabindex="-1" (click)="focusTableHost($event)" [class.without-thumbnails]="viewMode() === 'details-no-thumbnails'" aria-label="Image details"
+    <table class="detail-native-table" tabindex="-1" [class.without-thumbnails]="viewMode() === 'details-no-thumbnails'" aria-label="Image details"
       [appTableColumnReorder]="detailColumnKeys"
       [columnOrder]="detailColumnOrder()"
       (columnOrderChange)="saveDetailColumnOrder($event)"
