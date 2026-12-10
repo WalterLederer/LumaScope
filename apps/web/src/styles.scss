@@ -84,86 +84,24 @@ html body app-map-window .map-window .offline-row-action-menu {
   z-index: 2147483005 !important;
 }
 
-/* Track-list hamburger buttons use exactly the same framed, shadowed
-   control surface as the other table menu triggers. Keep this selector more
-   specific than the map-window button defaults and global button variants. */
-html body app-map-window .map-window button.gpx-track-menu-icon:not(:disabled) {
-  appearance: none !important;
-  -webkit-appearance: none !important;
-  display: inline-flex !important;
-  align-items: center !important;
-  justify-content: center !important;
-  box-sizing: border-box !important;
-  flex: 0 0 22px !important;
-  width: 22px !important;
-  min-width: 22px !important;
-  max-width: 22px !important;
-  height: 22px !important;
-  min-height: 22px !important;
-  max-height: 22px !important;
-  margin: 0 !important;
-  padding: 0 0 1px !important;
-  border: 1px solid var(--color-content-default-low, #666) !important;
-  border-radius: 4px !important;
-  background: var(--color-surface-default-low, #252525) !important;
-  background-image: none !important;
+/* One shared appearance for every menu trigger, independent of table family. */
+html body button.lumascope-menu-trigger:not(:disabled) {
+  appearance: none !important; -webkit-appearance: none !important;
+  display: inline-flex !important; align-items: center !important; justify-content: center !important;
+  box-sizing: border-box !important; flex: 0 0 22px !important;
+  width: 22px !important; min-width: 22px !important; max-width: 22px !important;
+  height: 22px !important; min-height: 22px !important; max-height: 22px !important;
+  margin: 0 !important; padding: 0 0 1px !important;
+  border: 1px solid var(--color-content-default-low, #666) !important; border-radius: 4px !important;
+  background: var(--color-surface-default-low, #252525) !important; background-image: none !important;
   color: var(--color-content-default-high, #111) !important;
   -webkit-text-fill-color: var(--color-content-default-high, #111) !important;
   box-shadow: var(--lumascope-surface-shadow, 0 2px 6px rgb(0 0 0 / 14%)) !important;
-  text-shadow: none !important;
-  font-family: "Segoe UI Symbol", "Arial Unicode MS", sans-serif !important;
-  font-size: 14px !important;
-  font-weight: 400 !important;
-  font-style: normal !important;
-  line-height: 1 !important;
-  text-indent: 0 !important;
-  cursor: pointer !important;
-  opacity: 1 !important;
+  text-shadow: none !important; font-family: "Segoe UI Symbol", "Arial Unicode MS", sans-serif !important;
+  font-size: 14px !important; font-weight: 400 !important; font-style: normal !important;
+  line-height: 1 !important; text-indent: 0 !important; cursor: pointer !important; opacity: 1 !important;
 }
-html body app-map-window .map-window button.gpx-track-menu-icon:not(:disabled):hover,
-html body app-map-window .map-window button.gpx-track-menu-icon:not(:disabled):focus-visible,
-html body app-map-window .map-window button.gpx-track-menu-icon:not(:disabled)[aria-expanded="true"] {
-  background: var(--color-surface-default-medium, #444) !important;
-  border-color: var(--color-content-default-medium, #999) !important;
-  box-shadow: var(--lumascope-surface-shadow, 0 2px 6px rgb(0 0 0 / 14%)) !important;
-}
-
-html body :is(button, span, ui-action-button).file-row-menu-trigger:not(:disabled):not([role="tab"]):not([role="option"]):not(.app-disclosure-heading):not(.detail-column-heading > button):not([type="submit"]) {
-  appearance: none !important;
-  -webkit-appearance: none !important;
-  display: inline-flex !important;
-  align-items: center !important;
-  justify-content: center !important;
-  box-sizing: border-box !important;
-  flex: 0 0 22px !important;
-  width: 22px !important;
-  min-width: 22px !important;
-  max-width: 22px !important;
-  height: 22px !important;
-  min-height: 22px !important;
-  max-height: 22px !important;
-  margin: 0 !important;
-  padding: 0 0 1px !important;
-  border: 1px solid var(--color-content-default-low, #666) !important;
-  border-radius: 4px !important;
-  background: var(--color-surface-default-low, #252525) !important;
-  background-image: none !important;
-  color: var(--color-content-default-high, #111) !important;
-  -webkit-text-fill-color: var(--color-content-default-high, #111) !important;
-  box-shadow: var(--lumascope-surface-shadow, 0 2px 6px rgb(0 0 0 / 14%)) !important;
-  text-shadow: none !important;
-  font-family: "Segoe UI Symbol", "Arial Unicode MS", sans-serif !important;
-  font-size: 14px !important;
-  font-weight: 400 !important;
-  font-style: normal !important;
-  line-height: 1 !important;
-  text-indent: 0 !important;
-  cursor: pointer !important;
-  opacity: 1 !important;
-}
-html body :is(button, span, ui-action-button).file-row-menu-trigger:hover,
-html body :is(button, span, ui-action-button).file-row-menu-trigger:focus-visible,
-html body :is(button, span, ui-action-button).file-row-menu-trigger[aria-expanded="true"] {
+html body button.lumascope-menu-trigger:not(:disabled):is(:hover, :focus-visible, [aria-expanded="true"]) {
   background: var(--color-surface-default-medium, #444) !important;
   border-color: var(--color-content-default-medium, #999) !important;
 }
@@ -796,38 +734,26 @@ html body .image-controls-sidebar .image-exif-xmp-table > thead > tr:first-child
   z-index: 20 !important;
 }
 
-/* Shared table menu surface contract: white in every header, light gray in
-   every data row. The rule is structural and applies to all table families. */
-html body app-map-window .map-window table:not([role="presentation"]) > thead > tr > th :is(
-  button.file-row-menu-trigger:not(:disabled),
-  button.gpx-track-menu-icon:not(:disabled),
-  button.lumascope-table-icon-button:not(:disabled),
-  button[aria-haspopup="menu"]:not(:disabled),
-  button[aria-label*="options" i]:not(:disabled)
-),
-html body table:not([role="presentation"]) > thead > tr > th :is(
-  button.file-row-menu-trigger:not(:disabled),
-  button.gpx-track-menu-icon:not(:disabled),
-  button.lumascope-table-icon-button:not(:disabled),
-  button[aria-haspopup="menu"]:not(:disabled),
-  button[aria-label*="options" i]:not(:disabled)
-) {
-  background: #fff !important;
-  background-color: #fff !important;
-  background-image: none !important;
-  color: #111 !important;
-  -webkit-text-fill-color: #111 !important;
+/* Header menu triggers are white; row menu triggers use the shared light-gray surface. */
+html body table:not([role="presentation"]) > thead > tr > th > button.lumascope-menu-trigger:not(:disabled) {
+  background: #fff !important; background-color: #fff !important; background-image: none !important;
+  color: #111 !important; -webkit-text-fill-color: #111 !important;
+}
+html body table:not([role="presentation"]) > tbody > tr > td > button.lumascope-menu-trigger:not(:disabled) {
+  background: var(--color-surface-default-medium, #e6e6e6) !important;
+  background-color: var(--color-surface-default-medium, #e6e6e6) !important; background-image: none !important;
+  color: #111 !important; -webkit-text-fill-color: #111 !important;
 }
 html body app-map-window .map-window table:not([role="presentation"]) > tbody > tr > td :is(
-  button.file-row-menu-trigger:not(:disabled),
-  button.gpx-track-menu-icon:not(:disabled),
+  button.lumascope-menu-trigger:not(:disabled),
+  button.lumascope-menu-trigger:not(:disabled),
   button.lumascope-table-icon-button:not(:disabled),
   button[aria-haspopup="menu"]:not(:disabled),
   button[aria-label*="options" i]:not(:disabled)
 ),
 html body table:not([role="presentation"]) > tbody > tr > td :is(
-  button.file-row-menu-trigger:not(:disabled),
-  button.gpx-track-menu-icon:not(:disabled),
+  button.lumascope-menu-trigger:not(:disabled),
+  button.lumascope-menu-trigger:not(:disabled),
   button.lumascope-table-icon-button:not(:disabled),
   button[aria-haspopup="menu"]:not(:disabled),
   button[aria-label*="options" i]:not(:disabled)
