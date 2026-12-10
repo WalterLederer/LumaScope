@@ -35,7 +35,7 @@
         }
               </section>
     }
-    <table class="detail-native-table" [class.without-thumbnails]="viewMode() === 'details-no-thumbnails'" aria-label="Image details"
+    <table class="detail-native-table" tabindex="-1" (click)="focusTableHost($event)" [class.without-thumbnails]="viewMode() === 'details-no-thumbnails'" aria-label="Image details"
       [appTableColumnReorder]="detailColumnKeys"
       [columnOrder]="detailColumnOrder()"
       (columnOrderChange)="saveDetailColumnOrder($event)"
@@ -195,7 +195,6 @@
               [attr.data-folder-path]="folder.path"
               [attr.data-global-index]="folderIndex"
               [title]="folder.path"
-              tabindex="0"
               (click)="selectFolderRow(folder.path)"
               (keydown.enter)="openBrowseFolder(folder.path)"
               (keydown.space)="$event.preventDefault(); selectFolderRow(folder.path)"
