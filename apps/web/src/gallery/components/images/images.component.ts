@@ -166,7 +166,11 @@ export class ImagesComponent {
   protected readonly focusTableHost = (event: MouseEvent): void => {
     const target = event.target;
     if (target instanceof Element && target.closest('button, a, input, select, textarea, [role="separator"], [role="menuitem"]')) return;
-    (this.elementRef.nativeElement as HTMLElement).focus({ preventScroll: true });
+    const host = this.elementRef.nativeElement as HTMLElement;
+    // The table host is already the keyboard-navigation target after the first
+    // row click. Calling focus() again on every click needlessly re-enters the
+    // browser's focus/layout path for the entire (potentially huge) detail list.
+    if (host.ownerDocument.activeElement !== host) host.focus({ preventScroll: true });
   };
 
   protected readonly selectFolderRow = (path: string, row?: HTMLElement): void => {
@@ -849,8 +853,9 @@ export class ImagesComponent {
     // selection, not folder navigation or thumbnail selection.
     this.lastUsedPhotoPathSelected.emit(image.path);
     mark('last-used-output');
-    (this.elementRef.nativeElement as HTMLElement).focus({ preventScroll: true });
-    mark('focus');
+    // The native table click handler focuses the gallery host once when needed.
+    // Do not call focus() again for every selected row.
+    mark('focus-skipped');
     this.selected.emit(image);
     mark('selected-output');
 
