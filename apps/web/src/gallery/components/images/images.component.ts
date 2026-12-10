@@ -1115,22 +1115,29 @@ export class ImagesComponent {
     }
 
     const startWidth = cell.getBoundingClientRect().width;
-    const minimumWidth = targetIndex === -2 ? 32 : targetIndex === -1 ? 44 : targetIndex === 0 ? 28 : targetIndex === 8 ? 0 : targetIndex >= 10 ? 80 : 40;
+    const minimumWidth = targetIndex === -2 ? 32 : targetIndex === -1 ? 44
+      : targetIndex === 0 ? initialThumbWidth + 4
+      : targetIndex === 8 ? 0 : targetIndex >= 10 ? 80 : 40;
     if (!Number.isFinite(startWidth) || startWidth <= 0) return;
 
+    let pendingStoredWidth: number | null = null;
     startTableColumnResize(event, startWidth, minimumWidth, Number.POSITIVE_INFINITY,
       width => {
         const storedWidth = targetIndex === 0 ? width - initialThumbWidth - 4 : width;
-        this.detailColumnWidths.update(current => ({ ...current, [targetIndex]: storedWidth }));
+        pendingStoredWidth = storedWidth;
+        // Update the rendered column directly during pointer movement. Updating
+        // the Angular signal on every pixel triggers table-wide change detection
+        // and makes the Name column feel sluggish.
         table.style.setProperty(`--table-column-width-${columnKey}`, `${width}px`);
         if (totalWidth > 0) {
           table.style.setProperty('--table-resize-total-width', `${Math.max(1, totalWidth - startWidth + width)}px`);
         }
       },
-      // Keep the measured column widths and fixed layout after pointerup.
-      // Removing these temporary styles here made the table fall back to its
-      // previous intrinsic widths, undoing the visible resize.
-      () => {},
+      () => {
+        if (pendingStoredWidth !== null) {
+          this.detailColumnWidths.update(current => ({ ...current, [targetIndex]: pendingStoredWidth! }));
+        }
+      },
       doubleClick => this.autofitDetailColumn(doubleClick, targetIndex),
     );
   }
