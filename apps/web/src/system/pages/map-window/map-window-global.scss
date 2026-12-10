@@ -953,10 +953,6 @@ app-map-window {
   border-bottom: 0;
 }
 .gpx-database-native-table {
-  width: auto;
-  min-width: 0;
-  max-width: none;
-  table-layout: auto;
   border-collapse: collapse;
   border-spacing: 0;
   color: inherit;
@@ -1906,8 +1902,6 @@ app-map-window .location-reverse-geocoding .fix-location-position-table tr.fix-l
 .map-window .routing-points-native-table .routing-point-endpoint.end { color: #b42318; background: #fee4e2; }
 /* Custom POIs use native table cells and the shared global border/height contract. */
 .map-window .custom-poi-native-table {
-  min-width: 0;
-  table-layout: auto;
   color: inherit;
 }
 .map-window .custom-poi-native-table th,
@@ -2007,12 +2001,6 @@ app-map-window .location-reverse-geocoding .fix-location-position-table tr.fix-l
   overflow: visible !important;
   overscroll-behavior: contain;
 }
-.map-window .mbtiles-map-list > .offline-files-resizable-table {
-  width: auto !important;
-  min-width: 0 !important;
-  max-width: none !important;
-  table-layout: auto !important;
-}
 
 /* Route points use the same intrinsic-width rule as every other table:
    no horizontal bar while they fit, scrolling when their columns need more room. */
@@ -2026,12 +2014,6 @@ app-map-window .location-reverse-geocoding .fix-location-position-table tr.fix-l
   width: fit-content !important;
   max-width: 100% !important;
   overflow: auto !important;
-}
-.map-window .routing-points-native-table {
-  width: auto !important;
-  min-width: 0 !important;
-  max-width: none !important;
-  table-layout: auto !important;
 }
 .map-window .routing-points-native-table .routing-point-name,
 .map-window .routing-points-native-table .routing-point-location {
