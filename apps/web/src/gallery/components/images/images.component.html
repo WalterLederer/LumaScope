@@ -79,6 +79,7 @@
         <tr class="detail-header detail-header-labels" [class.cache-build-active]="cacheRunActive()">
 <th data-table-column-key="number" class="detail-row-number-heading" scope="col" aria-label="Row number">
             <span>#</span>
+            <button type="button" class="detail-column-lock" [class.is-locked]="isDetailColumnLocked('number')" [attr.aria-label]="'Unlock number column width'" title="Unlock column width" (click)="toggleDetailColumnLock($event)" [hidden]="!isDetailColumnLocked('number')">🔒</button>
             <button type="button" class="column-resizer" role="separator" aria-orientation="vertical" aria-label="Resize row number column" (pointerdown)="startColumnResize($event, -2)"></button>
           </th>
           <th data-table-column-key="actions" class="detail-actions-heading folder-actions-heading" scope="col" aria-label="Folder actions">
@@ -99,58 +100,72 @@
                 <button type="button" class="gallery-menu-item" cdkMenuItem (click)="openDetailPreferences()"><span aria-hidden="true">⚙</span> Preferences</button>
               </div>
             </ng-template>
+            <button type="button" class="detail-column-lock" [class.is-locked]="isDetailColumnLocked('actions')" [attr.aria-label]="'Unlock actions column width'" title="Unlock column width" (click)="toggleDetailColumnLock($event)" [hidden]="!isDetailColumnLocked('actions')">🔒</button>
             <button type="button" class="column-resizer" role="separator" aria-orientation="vertical" aria-label="Resize actions column" (pointerdown)="startColumnResize($event, -1)"></button>
           </th>
           <th data-table-column-key="thumbnail" class="thumb-column-heading" scope="col">
             <span>Thumb</span>
+            <button type="button" class="detail-column-lock" [class.is-locked]="isDetailColumnLocked('thumbnail')" [attr.aria-label]="'Unlock thumbnail column width'" title="Unlock column width" (click)="toggleDetailColumnLock($event)" [hidden]="!isDetailColumnLocked('thumbnail')">🔒</button>
             <button type="button" class="column-resizer" role="separator" aria-orientation="vertical" aria-label="Resize thumbnail column" (pointerdown)="startColumnResize($event, 0)"></button>
           </th>
           <th data-table-column-key="name" class="detail-column-heading" scope="col" [attr.aria-sort]="detailSortAriaSort('name')">
             <button type="button" (click)="sortDetailBy('name')"><span class="sort-label">Name</span><span class="sort-indicator" aria-hidden="true">{{ detailSortIndicator('name') }}</span></button>
+            <button type="button" class="detail-column-lock" [class.is-locked]="isDetailColumnLocked('name')" [attr.aria-label]="'Unlock name column width'" title="Unlock column width" (click)="toggleDetailColumnLock($event)" [hidden]="!isDetailColumnLocked('name')">🔒</button>
             <button type="button" class="column-resizer" role="separator" aria-orientation="vertical" aria-label="Resize name column" (pointerdown)="startColumnResize($event, 1)"></button>
           </th>
           <th data-table-column-key="date" class="detail-column-heading" scope="col" [attr.aria-sort]="detailSortAriaSort('date')">
             <button type="button" (click)="sortDetailBy('date')"><span class="sort-label">Date</span><span class="sort-indicator" aria-hidden="true">{{ detailSortIndicator('date') }}</span></button>
+            <button type="button" class="detail-column-lock" [class.is-locked]="isDetailColumnLocked('date')" [attr.aria-label]="'Unlock date column width'" title="Unlock column width" (click)="toggleDetailColumnLock($event)" [hidden]="!isDetailColumnLocked('date')">🔒</button>
             <button type="button" class="column-resizer" role="separator" aria-orientation="vertical" aria-label="Resize date column" (pointerdown)="startColumnResize($event, 2)"></button>
           </th>
           <th data-table-column-key="gpsDate" class="detail-column-heading" scope="col" [attr.aria-sort]="detailSortAriaSort('gpsDate')">
             <button type="button" (click)="sortDetailBy('gpsDate')"><span class="sort-label">GPS Date</span><span class="sort-indicator" aria-hidden="true">{{ detailSortIndicator('gpsDate') }}</span></button>
+            <button type="button" class="detail-column-lock" [class.is-locked]="isDetailColumnLocked('gpsDate')" [attr.aria-label]="'Unlock gpsDate column width'" title="Unlock column width" (click)="toggleDetailColumnLock($event)" [hidden]="!isDetailColumnLocked('gpsDate')">🔒</button>
             <button type="button" class="column-resizer" role="separator" aria-orientation="vertical" aria-label="Resize GPS date column" (pointerdown)="startColumnResize($event, 3)"></button>
           </th>
           <th data-table-column-key="dimensions" class="detail-column-heading" scope="col">
             <span class="sort-label">Dimensions</span>
+            <button type="button" class="detail-column-lock" [class.is-locked]="isDetailColumnLocked('dimensions')" [attr.aria-label]="'Unlock dimensions column width'" title="Unlock column width" (click)="toggleDetailColumnLock($event)" [hidden]="!isDetailColumnLocked('dimensions')">🔒</button>
             <button type="button" class="column-resizer" role="separator" aria-orientation="vertical" aria-label="Resize dimensions column" (pointerdown)="startColumnResize($event, 4)"></button>
           </th>
           <th data-table-column-key="size" class="detail-column-heading" scope="col" [attr.aria-sort]="detailSortAriaSort('size')">
             <button type="button" (click)="sortDetailBy('size')"><span class="sort-label">File size</span><span class="sort-indicator" aria-hidden="true">{{ detailSortIndicator('size') }}</span></button>
+            <button type="button" class="detail-column-lock" [class.is-locked]="isDetailColumnLocked('size')" [attr.aria-label]="'Unlock size column width'" title="Unlock column width" (click)="toggleDetailColumnLock($event)" [hidden]="!isDetailColumnLocked('size')">🔒</button>
             <button type="button" class="column-resizer" role="separator" aria-orientation="vertical" aria-label="Resize file size column" (pointerdown)="startColumnResize($event, 5)"></button>
           </th>
           <th data-table-column-key="suffix" class="detail-column-heading" scope="col" [attr.title]="distinctSuffixTooltip()" [attr.aria-sort]="detailSortAriaSort('suffix')">
             <button type="button" (click)="sortDetailBy('suffix')"><span class="sort-label">Suffix</span><span class="sort-indicator" aria-hidden="true">{{ detailSortIndicator('suffix') }}</span></button>
+            <button type="button" class="detail-column-lock" [class.is-locked]="isDetailColumnLocked('suffix')" [attr.aria-label]="'Unlock suffix column width'" title="Unlock column width" (click)="toggleDetailColumnLock($event)" [hidden]="!isDetailColumnLocked('suffix')">🔒</button>
             <button type="button" class="column-resizer" role="separator" aria-orientation="vertical" aria-label="Resize suffix column" (pointerdown)="startColumnResize($event, 6)"></button>
           </th>
           <th data-table-column-key="gps" class="count-heading" scope="col" [attr.aria-sort]="detailSortAriaSort('gps')">
             <button type="button" (click)="sortDetailBy('gps')"><span class="sort-label">GPS coordinates</span><span class="sort-indicator" aria-hidden="true">{{ detailSortIndicator('gps') }}</span></button>
+            <button type="button" class="detail-column-lock" [class.is-locked]="isDetailColumnLocked('gps')" [attr.aria-label]="'Unlock gps column width'" title="Unlock column width" (click)="toggleDetailColumnLock($event)" [hidden]="!isDetailColumnLocked('gps')">🔒</button>
             <button type="button" class="column-resizer" role="separator" aria-orientation="vertical" aria-label="Resize GPS column" (pointerdown)="startColumnResize($event, 7)"></button>
           </th>
           <th data-table-column-key="location" class="count-heading" scope="col" [attr.aria-sort]="detailSortAriaSort('location')">
             <button type="button" (click)="sortDetailBy('location')"><span class="sort-label">Location</span><span class="sort-indicator" aria-hidden="true">{{ detailSortIndicator('location') }}</span></button>
+            <button type="button" class="detail-column-lock" [class.is-locked]="isDetailColumnLocked('location')" [attr.aria-label]="'Unlock location column width'" title="Unlock column width" (click)="toggleDetailColumnLock($event)" [hidden]="!isDetailColumnLocked('location')">🔒</button>
             <button type="button" class="column-resizer" role="separator" aria-orientation="vertical" aria-label="Resize location column" (pointerdown)="startColumnResize($event, 8)"></button>
           </th>
           <th data-table-column-key="path" class="detail-column-heading detail-path-heading" scope="col">
             <button type="button" (click)="sortDetailBy('path')"><span class="sort-label">Path</span><span class="sort-indicator" aria-hidden="true">{{ detailSortIndicator('path') }}</span></button>
+            <button type="button" class="detail-column-lock" [class.is-locked]="isDetailColumnLocked('path')" [attr.aria-label]="'Unlock path column width'" title="Unlock column width" (click)="toggleDetailColumnLock($event)" [hidden]="!isDetailColumnLocked('path')">🔒</button>
             <button type="button" class="column-resizer" role="separator" aria-orientation="vertical" aria-label="Resize path column" (pointerdown)="startColumnResize($event, 9)"></button>
           </th>
           <th data-table-column-key="dynamicRange" class="detail-column-heading" scope="col">
             <span class="sort-label">HDR</span>
+            <button type="button" class="detail-column-lock" [class.is-locked]="isDetailColumnLocked('dynamicRange')" [attr.aria-label]="'Unlock dynamicRange column width'" title="Unlock column width" (click)="toggleDetailColumnLock($event)" [hidden]="!isDetailColumnLocked('dynamicRange')">🔒</button>
             <button type="button" class="column-resizer" role="separator" aria-orientation="vertical" aria-label="Resize HDR column" (pointerdown)="startColumnResize($event, 10)"></button>
           </th>
           <th data-table-column-key="thumbnailStatus" class="detail-column-heading" scope="col">
             <span class="sort-label">Thumb</span>
+            <button type="button" class="detail-column-lock" [class.is-locked]="isDetailColumnLocked('thumbnailStatus')" [attr.aria-label]="'Unlock thumbnailStatus column width'" title="Unlock column width" (click)="toggleDetailColumnLock($event)" [hidden]="!isDetailColumnLocked('thumbnailStatus')">🔒</button>
             <button type="button" class="column-resizer" role="separator" aria-orientation="vertical" aria-label="Resize thumbnail status column" (pointerdown)="startColumnResize($event, 11)"></button>
           </th>
           <th data-table-column-key="fullSize" class="detail-column-heading" scope="col">
             <span class="sort-label">Full-Size Conversion</span>
+            <button type="button" class="detail-column-lock" [class.is-locked]="isDetailColumnLocked('fullSize')" [attr.aria-label]="'Unlock fullSize column width'" title="Unlock column width" (click)="toggleDetailColumnLock($event)" [hidden]="!isDetailColumnLocked('fullSize')">🔒</button>
             <button type="button" class="column-resizer" role="separator" aria-orientation="vertical" aria-label="Resize full-size column" (pointerdown)="startColumnResize($event, 12)"></button>
           </th>
         </tr>
