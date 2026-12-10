@@ -1094,6 +1094,7 @@ export class ImagesComponent {
       // Removing these temporary styles here made the table fall back to its
       // previous intrinsic widths, undoing the visible resize.
       () => {},
+      doubleClick => this.autofitDetailColumn(doubleClick, targetIndex),
     );
   }
 
