@@ -1092,6 +1092,9 @@ export class ImagesComponent {
       // Removing these temporary styles here made the table fall back to its
       // previous intrinsic widths, undoing the visible resize.
       () => {},
+      // Register autofit on the actual resizer after pointerdown. This keeps
+      // double-click independent of Angular's nested header click handling.
+      doubleClick => this.autofitDetailColumn(doubleClick, targetIndex),
     );
   }
 
