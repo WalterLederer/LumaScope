@@ -627,7 +627,62 @@ export class ThumbnailComponent implements OnDestroy {
 
   private loaderSubscription: Subscription | null = null;
 
-  private intersectionObserver: IntersectionObserver | null = null;
+  private static readonly visibilityObservers = new Map<Element | null, {
+    observer: IntersectionObserver;
+    targets: Map<Element, ThumbnailComponent>;
+  }>();
+
+  private visibilityRoot: Element | null = null;
+
+  private observeVisibility(): void {
+    const element = this.elementRef.nativeElement as Element;
+    const root = element.closest('.wrapper');
+    let shared = ThumbnailComponent.visibilityObservers.get(root);
+
+    if (!shared) {
+      const targets = new Map<Element, ThumbnailComponent>();
+      const observer = new IntersectionObserver(entries => {
+        for (const entry of entries) {
+          if (!entry.isIntersecting) continue;
+          const target = entry.target;
+          const component = targets.get(target);
+          if (!component) continue;
+          observer.unobserve(target);
+          targets.delete(target);
+          component.isVisible.set(true);
+        }
+
+        if (targets.size === 0) {
+          observer.disconnect();
+          ThumbnailComponent.visibilityObservers.delete(root);
+        }
+      }, {
+        root,
+        rootMargin: '200px 0px'
+      });
+      shared = { observer, targets };
+      ThumbnailComponent.visibilityObservers.set(root, shared);
+    }
+
+    this.visibilityRoot = root;
+    shared.targets.set(element, this);
+    shared.observer.observe(element);
+  }
+
+  private stopObservingVisibility(): void {
+    const element = this.elementRef.nativeElement as Element;
+    const root = this.visibilityRoot;
+    const shared = ThumbnailComponent.visibilityObservers.get(root);
+    if (!shared) return;
+
+    shared.observer.unobserve(element);
+    shared.targets.delete(element);
+    if (shared.targets.size === 0) {
+      shared.observer.disconnect();
+      ThumbnailComponent.visibilityObservers.delete(root);
+    }
+    this.visibilityRoot = null;
+  }
 
   /* Constructor */
   constructor() {
@@ -763,20 +818,11 @@ export class ThumbnailComponent implements OnDestroy {
       })();
     });
 
-    this.intersectionObserver = new IntersectionObserver(entries => {
-      if (!entries.some(entry => entry.target === this.elementRef.nativeElement && entry.isIntersecting)) {
-        return;
-      }
-
-      this.intersectionObserver?.disconnect();
-      this.isVisible.set(true);
-    });
-
-    this.intersectionObserver.observe(this.elementRef.nativeElement);
+    this.observeVisibility();
   }
 
   ngOnDestroy() {
-    this.intersectionObserver?.disconnect();
+    this.stopObservingVisibility();
     this.loaderSubscription?.unsubscribe();
     if (this.fallbackClickTimer !== null) clearTimeout(this.fallbackClickTimer);
     this.fallbackClickTimer = null;
