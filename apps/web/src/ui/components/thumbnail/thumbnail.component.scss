@@ -182,6 +182,11 @@
     align-self: stretch;
     box-sizing: border-box;
     justify-self: center;
+    /* Keep the image at the configured Details thumbnail zoom; the table row
+       remains content-sized and receives no explicit height. */
+    > .thumbnail-image-button {
+      height: var(--detail-thumb-height, 27px);
+    }
     /* The native table cell owns the column divider; do not draw a second,
        independently positioned divider around the thumbnail preview. */
     border-radius: 3px;
