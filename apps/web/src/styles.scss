@@ -748,3 +748,20 @@ html body .table-height-resize-grip:hover span {
   background: repeating-linear-gradient(135deg, transparent 0 2px, var(--theme-button-color, #8ab4f8) 2px 3px);
   opacity: 1;
 }
+
+
+/* Header count badges are white; data-row number badges retain their
+   neutral gray surface so the two roles remain visually distinct. */
+html body table:not([role="presentation"]) > thead > tr > th :is(
+  .lumascope-table-row-number,
+  .table-header-row-count,
+  .gpx-loaded-track-count,
+  .column-count
+),
+html body app-images .detail-native-table > thead .detail-actions::before,
+html body app-images .detail-native-table > thead .column-count,
+html body app-map-window table > thead .offline-row-number::before {
+  background: #fff !important;
+  background-color: #fff !important;
+  color: #111 !important;
+}
