@@ -9,6 +9,7 @@ import {
   OnDestroy,
   output,
   signal,
+  untracked,
   viewChild
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
@@ -439,6 +440,12 @@ export class ThumbnailComponent implements OnDestroy {
     return thumbUrl(image.path, maxPreview.width / pixelRatio, maxPreview.height / pixelRatio, this.refreshToken());
   });
 
+  // Sort operations may replace FileInfo objects while retaining the same path.
+  // The thumbnail request depends on its stable resource identity, not object identity.
+  readonly thumbnailRequestKey = computed(() =>
+    `${this.image().path}| ${this.refreshToken()}|${this.pixelRatio() || 1}`
+  );
+
   readonly isLoading = signal<boolean>(true);
 
   readonly isCaching = signal<boolean>(true);
@@ -623,7 +630,8 @@ export class ThumbnailComponent implements OnDestroy {
       console.warn('[Thumbnail] CONSTRUCTOR PROGRESS', { count: startupCount });
     }
     effect(onCleanup => {
-      const image = this.image();
+      this.thumbnailRequestKey();
+      const image = untracked(() => this.image());
       this.hasError.set(false);
       this.thumbnailError.set(null);
       this.isLoading.set(true);
