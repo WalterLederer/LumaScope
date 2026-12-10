@@ -648,7 +648,7 @@ export class ImagesComponent {
   readonly detailThumbnailHeight = computed(() => Math.round(this.detailThumbnailWidth() * 0.75));
   readonly detailVirtualRowContentHeight = computed(() => Math.max(
     Math.ceil(this.detailFontSize() * 1.25),
-    this.viewMode() === 'details-no-thumbnails' ? 22 : this.detailThumbnailHeight()
+    this.detailThumbnailHeight()
   ));
   // Includes the CSS table border-spacing so virtual spacers match the actual row pitch.
   readonly detailVirtualRowHeight = computed(() =>
