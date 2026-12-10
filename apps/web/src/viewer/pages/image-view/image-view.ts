@@ -3006,12 +3006,24 @@ export class ImageView {
       this.destroyRef.onDestroy(unsubscribe);
     }
 
+    // The first transition to "open" only acknowledges a window that was
+    // opened elsewhere (for example by the Gallery L shortcut). Do not send a
+    // second open request at that point; subsequent selection changes should
+    // still keep the already-open Location window synchronized.
+    let detachedMapWindowWasOpen = false;
     effect(() => {
+      const isOpen = this.detachedMapWindowOpen();
       const coordinates = this.gpsCoordinates();
       const imagePath = this.debugSelectedImagePath === 'unknown' || this.debugSelectedImagePath === 'none' ? null : this.debugSelectedImagePath;
-      if (this.detachedMapWindowOpen()) {
-        void this.desktopApi?.MapWindow.open(coordinates?.latitude ?? null, coordinates?.longitude ?? null, coordinates?.direction ?? undefined, imagePath, this.gallerySelectedLocation() ?? null, (this.galleryState.dataSourceValue() === 'database' && this.galleryState.includeFilesRecursiveValue()), false);
+      if (!isOpen) {
+        detachedMapWindowWasOpen = false;
+        return;
       }
+      if (!detachedMapWindowWasOpen) {
+        detachedMapWindowWasOpen = true;
+        return;
+      }
+      void this.desktopApi?.MapWindow.open(coordinates?.latitude ?? null, coordinates?.longitude ?? null, coordinates?.direction ?? undefined, imagePath, this.gallerySelectedLocation() ?? null, (this.galleryState.dataSourceValue() === 'database' && this.galleryState.includeFilesRecursiveValue()), false);
     });
 
     effect(() => {
