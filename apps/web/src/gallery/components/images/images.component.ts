@@ -993,7 +993,39 @@ export class ImagesComponent {
     const width = columnIndex === 0 ? 0 : this.measureDetailColumnWidth(table, columnIndex);
     if (width === null) return;
 
+    const columnKey = this.detailColumnKeys[columnIndex + 2];
+    if (!columnKey) return;
+
+    // After the first drag, the shared resize handler freezes rendered widths
+    // in inline table variables, <col> styles and header widths. Updating only
+    // the Angular signal would then be masked by those frozen values.
+    const header = Array.from(table.tHead?.rows[0]?.cells ?? [])
+      .find(cell => cell.dataset['tableColumnKey'] === columnKey) as HTMLTableCellElement | undefined;
+    const column = Array.from(table.querySelectorAll<HTMLTableColElement>(':scope > colgroup > col'))
+      .find(col => col.dataset['tableColumnKey'] === columnKey);
+    const isResizeFrozen = table.classList.contains('table-column-resize-active');
+    const targetWidth = columnIndex === 0 ? this.detailThumbnailWidth() + 4 : width;
+    const previousWidth = header?.getBoundingClientRect().width ?? 0;
+
     this.detailColumnWidths.update(current => ({ ...current, [columnIndex]: width }));
+
+    if (isResizeFrozen && header && targetWidth > 0) {
+      table.style.setProperty(`--table-column-width-${columnKey}`, `${targetWidth}px`);
+      header.style.width = `${targetWidth}px`;
+      if (column) column.style.width = `${targetWidth}px`;
+
+      const totalWidth = Number.parseFloat(table.style.getPropertyValue('--table-resize-total-width'))
+        || table.getBoundingClientRect().width;
+      const nextTotalWidth = Math.max(1, totalWidth - previousWidth + targetWidth);
+      table.style.setProperty('--table-resize-total-width', `${nextTotalWidth}px`);
+      table.style.width = `${nextTotalWidth}px`;
+      table.style.minWidth = `${nextTotalWidth}px`;
+    }
+
+    console.info('[BrowseResizeTrace] autofit-applied', {
+      columnIndex, columnKey, measuredWidth: width, targetWidth,
+      previousWidth, resizeFrozen: isResizeFrozen
+    });
   }
 
   private measureDetailColumnWidth(table: HTMLTableElement, column: number): number | null {
