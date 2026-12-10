@@ -9343,15 +9343,24 @@ export class MapWindow implements OnInit, OnDestroy {
     const resizedColumn = columns.find(column => column.dataset['tableColumnKey'] === columnKey);
     if (totalWidth > 0) {
       table.classList.add('table-column-resize-active');
+      table.style.tableLayout = 'fixed';
+      table.style.width = `${totalWidth}px`;
+      table.style.minWidth = `${totalWidth}px`;
       table.style.setProperty('--table-resize-total-width', `${totalWidth}px`);
     }
 
     startTableColumnResize(event, startWidth, effectiveMinimum, maximumWidth,
       width => {
+        const nextTotalWidth = totalWidth > 0 ? Math.max(1, totalWidth - startWidth + width) : 0;
         if (resizedColumn) resizedColumn.style.width = `${width}px`;
+        // Apply the active header width too; Chromium may otherwise retain its
+        // previous intrinsic width while the table is switched to fixed layout.
+        header.style.width = `${width}px`;
         table.style.setProperty(`--table-column-width-${columnKey}`, `${width}px`);
-        if (totalWidth > 0) {
-          table.style.setProperty('--table-resize-total-width', `${Math.max(1, totalWidth - startWidth + width)}px`);
+        if (nextTotalWidth > 0) {
+          table.style.width = `${nextTotalWidth}px`;
+          table.style.minWidth = `${nextTotalWidth}px`;
+          table.style.setProperty('--table-resize-total-width', `${nextTotalWidth}px`);
         }
       },
       () => {},
