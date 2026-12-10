@@ -19,7 +19,7 @@ import { Configuration } from '../../services/configuration/configuration';
 import { take } from 'rxjs';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { formatNumber } from '../../../ui/utils/format-number';
-import { measureTableColumnsContentWidths, startTableColumnResize } from '../../../ui/utils/table-column-resize';
+import { measureTableColumnsContentWidths, startTableHeaderColumnResize, startTableColumnResize } from '../../../ui/utils/table-column-resize';
 import { TableColumnReorderDirective } from '../../../ui/directives/table-column-reorder.directive';
 import { TableHeightResizeDirective } from '../../../ui/directives/table-height-resize.directive';
 import { buildGpxSymbolTransform, GPX_SYMBOLS, GPX_VEHICLE_SYMBOLS, gpxAnimationDuration, normalizeGpxSymbolSettings } from './gpx-animation';
@@ -9296,75 +9296,10 @@ export class MapWindow implements OnInit, OnDestroy {
     maximumWidth = 900,
     tableSelector?: string,
   ): void => {
-    console.info('[MapWindowResizeTrace] pointerdown-handler', { target: (event.target as HTMLElement)?.className, currentTarget: (event.currentTarget as HTMLElement)?.className, x: event.clientX });
-    const handle = event.currentTarget as HTMLElement;
-    const header = handle.closest('th') as HTMLTableCellElement | null;
-    const table = header?.closest('table') as HTMLTableElement | null;
-    if (!header || !table || (tableSelector && !table.matches(tableSelector))) return;
-    const colgroup = table.querySelector(':scope > colgroup');
-    const columns = colgroup
-      ? Array.from(colgroup.children).filter((node): node is HTMLTableColElement => node instanceof HTMLTableColElement)
-      : [];
-    // The colgroup is the canonical width/order definition. Older Offline
-    // headers do not all carry their own key, so resolve those by cell index.
-    const columnKey = header.dataset['tableColumnKey']
-      ?? columns[header.cellIndex]?.dataset['tableColumnKey'];
-    if (!columnKey) return;
-
-    const effectiveMinimum = tableColumnMinimumWidth(table, columnKey, minimumWidth);
-    const startWidth = header.getBoundingClientRect().width;
-    if (!Number.isFinite(startWidth) || startWidth <= 0) return;
-
-    // Freeze the current rendered widths before dragging. With auto table
-    // layout Chromium redistributes intrinsic width between neighboring
-    // columns on every pointer move, making the wrong columns appear to resize.
-    const headerByKey = new Map(
-      Array.from(table.tHead?.rows[0]?.cells ?? [])
-        .map((cell, index) => [
-          cell.dataset['tableColumnKey'] ?? columns[index]?.dataset['tableColumnKey'],
-          cell
-        ] as const)
-        .filter((entry): entry is readonly [string, HTMLTableCellElement] => !!entry[0])
-    );
-    let totalWidth = 0;
-    for (const column of columns) {
-      const key = column.dataset['tableColumnKey'];
-      const cell = key ? headerByKey.get(key) : undefined;
-      if (!key || !cell || cell.hidden) continue;
-      const renderedWidth = cell.getBoundingClientRect().width;
-      if (!Number.isFinite(renderedWidth) || renderedWidth <= 0) continue;
-      // Some Offline tables have unstyled <col> elements. Updating only the
-      // table CSS variable has no effect on those columns, so freeze the
-      // actual colgroup widths before the drag starts.
-      column.style.width = `${renderedWidth}px`;
-      table.style.setProperty(`--table-column-width-${key}`, `${renderedWidth}px`);
-      totalWidth += renderedWidth;
-    }
-    const resizedColumn = columns.find(column => column.dataset['tableColumnKey'] === columnKey);
-    if (totalWidth > 0) {
-      table.classList.add('table-column-resize-active');
-      table.style.tableLayout = 'fixed';
-      table.style.width = `${totalWidth}px`;
-      table.style.minWidth = `${totalWidth}px`;
-      table.style.setProperty('--table-resize-total-width', `${totalWidth}px`);
-    }
-
-    startTableColumnResize(event, startWidth, effectiveMinimum, maximumWidth,
-      width => {
-        const nextTotalWidth = totalWidth > 0 ? Math.max(1, totalWidth - startWidth + width) : 0;
-        if (resizedColumn) resizedColumn.style.width = `${width}px`;
-        // Apply the active header width too; Chromium may otherwise retain its
-        // previous intrinsic width while the table is switched to fixed layout.
-        header.style.width = `${width}px`;
-        table.style.setProperty(`--table-column-width-${columnKey}`, `${width}px`);
-        if (nextTotalWidth > 0) {
-          table.style.width = `${nextTotalWidth}px`;
-          table.style.minWidth = `${nextTotalWidth}px`;
-          table.style.setProperty('--table-resize-total-width', `${nextTotalWidth}px`);
-        }
-      },
-      () => {},
-    );
+    const table = (event.currentTarget as HTMLElement | null)?.closest('table') as HTMLTableElement | null;
+    if (tableSelector && (!table || !table.matches(tableSelector))) return;
+    startTableHeaderColumnResize(event, minimumWidth, maximumWidth,
+      (target, columnKey, fallback) => tableColumnMinimumWidth(target, columnKey ?? '', fallback));
   };
   protected readonly routingPointListMaxHeight = (): string => {
     const saved = Number(this.readSetting('routingPointListHeight', '180'));
