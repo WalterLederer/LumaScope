@@ -1418,6 +1418,9 @@ export class ImageView {
       this.gallerySelectedFilePath.set(null);
       return;
     }
+    // Publish the saved path before awaiting its position so the gallery does
+    // not auto-select its first row while the restore lookup is in flight.
+    this.gallerySelectedFilePath.set(savedPath);
 
     let cancelled = false;
     void (async () => {
