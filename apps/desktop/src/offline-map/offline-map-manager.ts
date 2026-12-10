@@ -272,7 +272,7 @@ export class OfflineMapManager {
   for(const category of readPocketNavigationCategories(databasePath)){
    if(!existsSync(category.iconPath))continue;
    const fileName=basename(category.iconPath);
-   icons[category.categoryId]={fileName,dataUrl:'data:image/bmp;base64,'+readFileSyncWithDiagnostics(category.iconPath, filePath => readFileSyncWithDiagnostics(filePath, path => readFileSync(path), 'OfflineMap.readPocketNavigationIcon'), 'OfflineMap.readPocketNavigationIcon').toString('base64')};
+   icons[category.categoryId]={fileName,dataUrl:'data:image/bmp;base64,'+readFileSyncWithDiagnostics(category.iconPath, filePath => readFileSync(filePath), 'OfflineMap.readGeoNamesPoiIcon').toString('base64')};
   }
   return icons;
  };
@@ -287,7 +287,7 @@ export class OfflineMapManager {
   const safeLimit=Math.max(1,Math.min(240,Math.floor(Number(limit)||120)));
   const items=filePaths.slice(safeOffset,safeOffset+safeLimit).map(filePath=>({
    fileName:basename(filePath),
-   dataUrl:'data:image/bmp;base64,'+readFileSync(filePath).toString('base64')
+   dataUrl:'data:image/bmp;base64,'+readFileSyncWithDiagnostics(filePath, path => readFileSync(path), 'OfflineMap.readPocketNavigationIcon').toString('base64')
   }));
   return {items,total:filePaths.length};
  };
