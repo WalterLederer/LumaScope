@@ -8,6 +8,16 @@
 
 .tree-surface {
   position: relative;
+  outline: none;
+}
+.tree-surface:focus-visible {
+  outline: 2px solid var(--color-content-primary-high, #0a84ff);
+  outline-offset: -2px;
+}
+.tree-surface:focus-within .tree-branch.selected-node > ui-tree-node {
+  background-color: var(--color-surface-default-highest);
+  outline: 2px solid var(--color-content-primary-high, #0a84ff);
+  outline-offset: -2px;
 }
 
 .tree-branch.selected-path {
