@@ -1013,7 +1013,8 @@ export class ImagesComponent {
 
     if (isResizeFrozen && header && targetWidth > 0) {
       table.style.setProperty(`--table-column-width-${columnKey}`, `${targetWidth}px`);
-      header.style.width = `${targetWidth}px`;
+      // Keep the colgroup as the only width source; a competing TH width
+      // can clip the header label after the table has been frozen for resizing.
       if (column) column.style.width = `${targetWidth}px`;
 
       const totalWidth = Number.parseFloat(table.style.getPropertyValue('--table-resize-total-width'))
