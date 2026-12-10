@@ -796,3 +796,37 @@ html body .image-controls-sidebar .image-exif-xmp-table > thead > tr:first-child
   z-index: 20 !important;
 }
 
+/* Shared table menu surface contract: white in every header, light gray in
+   every data row. The rule is structural and applies to all table families. */
+html body app-map-window .map-window table:not([role="presentation"]) > thead > tr > th :is(
+  button.file-row-menu-trigger:not(:disabled),
+  button.gpx-track-menu-icon:not(:disabled),
+  button.lumascope-table-icon-button:not(:disabled)
+),
+html body table:not([role="presentation"]) > thead > tr > th :is(
+  button.file-row-menu-trigger:not(:disabled),
+  button.gpx-track-menu-icon:not(:disabled),
+  button.lumascope-table-icon-button:not(:disabled)
+) {
+  background: #fff !important;
+  background-color: #fff !important;
+  background-image: none !important;
+  color: #111 !important;
+  -webkit-text-fill-color: #111 !important;
+}
+html body app-map-window .map-window table:not([role="presentation"]) > tbody > tr > td :is(
+  button.file-row-menu-trigger:not(:disabled),
+  button.gpx-track-menu-icon:not(:disabled),
+  button.lumascope-table-icon-button:not(:disabled)
+),
+html body table:not([role="presentation"]) > tbody > tr > td :is(
+  button.file-row-menu-trigger:not(:disabled),
+  button.gpx-track-menu-icon:not(:disabled),
+  button.lumascope-table-icon-button:not(:disabled)
+) {
+  background: var(--color-surface-default-medium, #e6e6e6) !important;
+  background-color: var(--color-surface-default-medium, #e6e6e6) !important;
+  background-image: none !important;
+  color: #111 !important;
+  -webkit-text-fill-color: #111 !important;
+}
