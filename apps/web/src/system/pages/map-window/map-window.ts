@@ -962,24 +962,9 @@ export class MapWindow implements OnInit, OnDestroy {
       ? String(this.offlineMapSortValue(map, 'type')) + '|' + map.name
       : this.offlineMapSortValue(map, sort.column));
   });
-  // Partition the already-filtered and sorted list in one pass. These three
-  // groups are rendered as adjacent sections of the same native table.
-  private readonly offlineMapRowGroups = computed(() => {
-    const groups = {
-      obfAndGarmin: [] as import('internal-api').OfflineMapStatus[],
-      mapsforge: [] as import('internal-api').OfflineMapStatus[],
-      standard: [] as import('internal-api').OfflineMapStatus[]
-    };
-    for (const map of this.sortedOffline()) {
-      if (map.type === 'obf' || map.type === 'garmin-img') groups.obfAndGarmin.push(map);
-      else if (map.type === 'mapsforge') groups.mapsforge.push(map);
-      else groups.standard.push(map);
-    }
-    return groups;
-  });
-  protected readonly offlineObfAndGarminRows = computed(() => this.offlineMapRowGroups().obfAndGarmin);
-  protected readonly offlineMapsforgeRows = computed(() => this.offlineMapRowGroups().mapsforge);
-  protected readonly offlineStandardMapRows = computed(() => this.offlineMapRowGroups().standard);
+  protected readonly offlineObfAndGarminRows = computed(() => this.sortedOffline().filter(map => map.type === 'obf' || map.type === 'garmin-img'));
+  protected readonly offlineMapsforgeRows = computed(() => this.sortedOffline().filter(map => map.type === 'mapsforge'));
+  protected readonly offlineStandardMapRows = computed(() => this.sortedOffline().filter(map => map.type !== 'obf' && map.type !== 'mapsforge' && map.type !== 'garmin-img'));
   protected readonly offlineOsmandResourceRows = computed(() => this.filteredResourcePackageEntries().filter(entry => entry.type === 'osmand-resources'));
   protected readonly offlinePoiSourceRows = computed(() => this.filteredResourcePackageEntries().filter(entry => entry.type === 'poi-source'));
   protected readonly offlineValhallaRows = computed(() => this.filteredResourcePackageEntries().filter(entry => entry.type === 'valhalla'));
