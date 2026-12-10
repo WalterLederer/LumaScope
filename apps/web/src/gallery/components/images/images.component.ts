@@ -35,6 +35,7 @@ import {
 } from 'internal-api';
 import { ThumbnailComponent } from '../../../ui/components/thumbnail/thumbnail.component';
 import { TableColumnReorderDirective } from '../../../ui/directives/table-column-reorder.directive';
+import { TableColumnLockDirective } from '../../../ui/directives/table-column-lock.directive';
 import { TableHeightResizeDirective } from '../../../ui/directives/table-height-resize.directive';
 import { TimelineIndicatorsComponent } from '../timeline-indicators/timeline-indicators.component';
 import { imageUrl, thumbUrl } from '../../../viewer/utils/image-url';
@@ -85,6 +86,7 @@ const defaultDetailTablePreferences: DetailTablePreferences = {
   imports: [
     ThumbnailComponent,
     TableColumnReorderDirective,
+    TableColumnLockDirective,
     TableHeightResizeDirective,
     IconComponent,
     TitleComponent,
@@ -778,7 +780,6 @@ export class ImagesComponent {
   };
 
   readonly detailColumnWidths = signal<Record<number, number>>({});
-  readonly detailLockedColumns = signal<Set<string>>(new Set());
   readonly detailColumnKeys = [
     'number', 'actions', 'thumbnail', 'name', 'date', 'gpsDate', 'dimensions', 'size',
     'suffix', 'gps', 'location', 'path', 'dynamicRange', 'thumbnailStatus', 'fullSize'
@@ -1107,61 +1108,6 @@ export class ImagesComponent {
     return Math.min(maximumWidth, Math.ceil(maximum));
   }
 
-  protected isDetailColumnLocked(columnKey: string): boolean {
-    return this.detailLockedColumns().has(columnKey);
-  }
-
-  protected toggleDetailColumnLock(event: MouseEvent): void {
-    event.preventDefault();
-    event.stopPropagation();
-    const button = event.currentTarget as HTMLButtonElement;
-    const header = button.closest('th') as HTMLTableCellElement | null;
-    const table = button.closest('table.detail-native-table') as HTMLTableElement | null;
-    const columnKey = header?.dataset['tableColumnKey'];
-    if (!columnKey || !table) return;
-
-    const column = table.querySelector<HTMLTableColElement>(`:scope > colgroup > col[data-table-column-key="${columnKey}"]`);
-    const index = this.detailColumnKeys.indexOf(columnKey) - 2;
-    if (this.detailLockedColumns().has(columnKey)) {
-      this.detailLockedColumns.update(current => {
-        const next = new Set(current);
-        next.delete(columnKey);
-        return next;
-      });
-      // Remove the width declarations entirely: an explicit "auto" on a
-      // col still participates in the table's fixed total-width calculation.
-      table.style.removeProperty(`--table-column-width-${columnKey}`);
-      if (column) column.style.removeProperty('width');
-      this.detailColumnWidths.update(current => {
-        const next = { ...current };
-        delete next[index];
-        return next;
-      });
-
-      // A previous resize/autofit may have left the table itself at a fixed
-      // pixel width. With the thumbnail column unlocked, that stale total
-      // width is redistributed into the automatic column and makes it look
-      // as though auto sizing did nothing.
-      if (columnKey === 'thumbnail') {
-        table.style.removeProperty('width');
-        table.style.removeProperty('min-width');
-        table.style.removeProperty('--table-resize-total-width');
-        table.classList.remove('table-column-resize-active');
-      }
-      return;
-    }
-
-    const width = header.getBoundingClientRect().width;
-    if (width <= 0) return;
-    table.style.setProperty(`--table-column-width-${columnKey}`, `${width}px`);
-    if (column) column.style.width = `${width}px`;
-    this.detailLockedColumns.update(current => new Set(current).add(columnKey));
-    this.detailColumnWidths.update(current => ({
-      ...current,
-      [index]: index === 0 ? width - this.detailThumbnailWidth() - 4 : width
-    }));
-  }
-
   startColumnResize(event: PointerEvent, _columnIndex: number): void {
     const handle = event.currentTarget as HTMLElement;
     const cell = handle.closest('th') as HTMLTableCellElement | null;
@@ -1191,7 +1137,6 @@ export class ImagesComponent {
       () => {
         if (pendingStoredWidth === null) return;
         this.detailColumnWidths.update(current => ({ ...current, [targetIndex]: pendingStoredWidth! }));
-        this.detailLockedColumns.update(current => new Set(current).add(columnKey));
       },
       doubleClick => this.autofitDetailColumn(doubleClick, targetIndex),
     );
