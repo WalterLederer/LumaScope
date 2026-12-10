@@ -383,9 +383,10 @@ export class GalleryState {
                 this.filesystemFiles = response.data;
                 const files = this.getFilteredFilesystemFiles();
                 console.info('[GalleryFS] DONE folder enumeration', { directory: path, files: response.data.length, displayed: files.length, durationMs: Date.now() - startedAt });
-                // Keep the full enumeration in GalleryState, but expose only
-                // the same bounded 250-file window used by the database source.
-                return { files: files.slice(0, this.galleryWindowSize), totalCount: files.length };
+                // Filesystem mode already has the complete directory enumeration.
+                // Expose it directly; the database-only page window must not
+                // replace the list while the user scrolls or presses PgDn.
+                return { files, totalCount: files.length };
               });
           }
           console.info('[GalleryDB] WAIT open database', { directory: path });
@@ -502,7 +503,7 @@ export class GalleryState {
    */
   readonly loadGalleryWindow = (requestedOffset: number): void => {
     const directory = this.selectedLocation$.value;
-    if (!directory) return;
+    if (!directory || this.dataSource$.value === 'filesystem') return;
     const safeOffset = Number.isFinite(requestedOffset) ? Math.max(0, Math.trunc(requestedOffset)) : 0;
     // Until the deferred database COUNT completes, totalFileCount is only the
     // number of files known so far (often just the first 250). Do not use that
@@ -518,17 +519,6 @@ export class GalleryState {
     }
     if (offset === this.galleryWindowStart() && this.images$.value.length > 0) return;
     const request = this.navigationRequest;
-    if (this.dataSource$.value === 'filesystem') {
-      const files = this.getFilteredFilesystemFiles();
-      if (request !== this.navigationRequest || directory !== this.selectedLocation$.value) return;
-      this.galleryWindowStart.set(offset);
-      this.galleryLoadedCount = Math.max(0, Math.min(this.galleryWindowSize, files.length - offset));
-      this.galleryTotalCount = files.length;
-      this.totalFileCount.set(files.length);
-      this.totalFileCountKnown.set(true);
-      this.images$.next(files.slice(offset, offset + this.galleryWindowSize));
-      return;
-    }
     const sort = this.sortMode$.value;
     this.galleryPageLoading = true;
     void this.cacheManager.getGalleryFilesPage(
