@@ -83,6 +83,7 @@ export class ThumbnailComponent implements OnDestroy {
     const request = (async (): Promise<{ cached?: boolean; failed?: boolean }> => {
       const statusUrl = new URL(imageUrl);
       statusUrl.searchParams.set('status', '1');
+      const controller = new AbortController();
       let timeout: ReturnType<typeof setTimeout> | null = null;
       try {
         const result = await Promise.race([
@@ -93,7 +94,8 @@ export class ThumbnailComponent implements OnDestroy {
             }),
           new Promise<never>((_, reject) => {
             timeout = setTimeout(() => {
-                    reject(new Error('Cache status check timed out after 8 seconds.'));
+              controller.abort();
+              reject(new Error('Cache status check timed out after 8 seconds.'));
             }, 8000);
           })
         ]);
