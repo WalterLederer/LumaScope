@@ -231,23 +231,10 @@ export class ImageGridComponent {
       const viewportRect = viewport.getBoundingClientRect();
       const headerHeight = header?.getBoundingClientRect().height ?? 0;
       const rowPitch = Math.max(1, this.imagesComponent()?.detailVirtualRowHeight() ?? 36);
-      const tbodyContentTop = tbody
-        ? tbody.getBoundingClientRect().top - viewportRect.top + viewport.scrollTop
-        : viewport.scrollTop + headerHeight;
-      // tbodyContentTop is already the tbody's content-space origin (below
-      // the header). Subtract it directly; adding headerHeight here counts
-      // the sticky header twice when the viewport contains only a spacer.
-      const bodyScrollTop = Math.max(0, viewport.scrollTop - tbodyContentTop);
       const folderCount = this.browseFolders().length;
       const visibleBodyRows = Math.max(1, Math.ceil(
         Math.max(0, viewport.clientHeight - headerHeight) / rowPitch
       ));
-      const firstGlobalRow = Math.floor(bodyScrollTop / rowPitch);
-      const lastGlobalRow = firstGlobalRow + visibleBodyRows - 1;
-
-      // Prefer actual row indexes when present, but retain scroll-offset
-      // geometry as the recovery path when the viewport contains only a
-      // virtual spacer and therefore has no rendered row to inspect.
       const rows = Array.from(viewport.querySelectorAll<HTMLElement>(
         '.detail-native-table tbody tr.detail-virtual-row[data-global-index]'
       ));
@@ -259,6 +246,25 @@ export class ImageGridComponent {
         const rect = row.getBoundingClientRect();
         return rect.bottom > visibleTop && rect.top < viewportRect.bottom;
       });
+
+      // The folder rows are real DOM rows and can have a different height from
+      // image rows. If the viewport is inside the virtual top spacer, calculate
+      // the file index from that spacer's own position instead of treating the
+      // folder rows as if they had the image row pitch.
+      const firstRenderedImage = tbody?.querySelector<HTMLElement>(
+        'tr.detail-virtual-spacer + tr.detail-virtual-row[data-image-path]'
+      );
+      const topSpacer = firstRenderedImage?.previousElementSibling instanceof HTMLElement
+        ? firstRenderedImage.previousElementSibling
+        : null;
+      const topSpacerRect = topSpacer?.getBoundingClientRect();
+      const insideTopSpacer = !!topSpacerRect
+        && visibleTop >= topSpacerRect.top
+        && visibleTop < topSpacerRect.bottom;
+      const firstGlobalRow = insideTopSpacer
+        ? folderCount + Math.max(0, Math.floor((visibleTop - topSpacerRect!.top) / rowPitch))
+        : 0;
+      const lastGlobalRow = firstGlobalRow + visibleBodyRows - 1;
       const firstVisibleRowIndex = visibleRows.length
         ? Number(visibleRows[0].dataset['globalIndex'])
         : firstGlobalRow;
