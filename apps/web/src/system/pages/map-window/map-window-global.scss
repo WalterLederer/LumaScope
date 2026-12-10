@@ -409,6 +409,7 @@ app-map-window {
      .map-window .mbtiles-map-table th .table-sort-button:hover,.map-window .gpx-database-header .gpx-db-sort-button:hover{background:transparent!important;color:var(--color-content-default-high,#eee)!important;text-decoration:underline}
     .offline-map-path-cell{min-width:0;max-width:none;white-space:nowrap;overflow-wrap:normal;word-break:normal;font:11px/1.35 Consolas,monospace;color:var(--color-content-default-medium,#bbb)}
     .mbtiles-map-table .offline-map-path-cell{min-width:0;overflow:hidden;text-overflow:clip;white-space:nowrap;overflow-wrap:normal;word-break:normal}
+    .map-window .offline-files-resizable-table td.offline-map-path-cell{white-space:nowrap!important;overflow-wrap:normal!important;word-break:keep-all!important}
     /* Stable column identities keep these intrinsic constraints correct after reordering. */
     .offline-files-resizable-table :is(th,td)[data-table-column-key="file"]{min-width:180px}
     .offline-files-resizable-table :is(th,td)[data-table-column-key="path"]{min-width:0}
