@@ -679,6 +679,16 @@ export class ImagesComponent {
     if (this.galleryState.dataSourceValue() === 'filesystem') return images;
     return images.slice(this.detailVirtualStart(), this.detailVirtualStart() + this.detailVirtualCount());
   });
+  readonly detailImageIndexStart = computed(() =>
+    this.galleryState.dataSourceValue() === 'filesystem'
+      ? 0
+      : this.windowStart() + this.detailVirtualStart()
+  );
+  readonly thumbnailImageIndexStart = computed(() =>
+    this.galleryState.dataSourceValue() === 'filesystem'
+      ? 0
+      : this.windowStart() + this.thumbnailVirtualStart()
+  );
   readonly detailVirtualTopSpacer = computed(() =>
     this.galleryState.dataSourceValue() === 'filesystem'
       ? 0
