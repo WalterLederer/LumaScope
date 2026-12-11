@@ -102,5 +102,6 @@ export class TableColumnLockDirective implements AfterViewInit, OnDestroy {
     button.setAttribute('aria-label', locked ? `Unlock ${key} column width` : `Lock ${key} column width`);
     button.setAttribute('aria-pressed', String(locked));
     button.classList.toggle('is-locked', locked);
+    button.classList.toggle('is-resized', this.resizedColumns.has(key));
   }
 }
