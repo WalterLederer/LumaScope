@@ -165,6 +165,7 @@ export class ImagesComponent {
 
   private cancelPendingDetailKeyboardSelection(): void {
     this.pendingKeyboardSelectionPath = null;
+    this.pendingGridKeyboardDeltas.length = 0;
     this.keyboardNavigationKeyDown = false;
   }
 
@@ -267,6 +268,8 @@ export class ImagesComponent {
   private cacheAbortController: AbortController | null = null;
   private readonly cacheStatusPathRequests = new Map<string, number>();
   private keyboardNavigationRequest = 0;
+  private readonly pendingGridKeyboardDeltas: number[] = [];
+  private gridKeyboardNavigationRunning = false;
 
   readonly cacheStatuses = signal<Map<string, CacheImageStatus>>(new Map());
   readonly cacheStatusLoading = signal(false);
@@ -1306,6 +1309,59 @@ export class ImagesComponent {
     table.ownerDocument.addEventListener('pointercancel', onUp);
   }
 
+  private readonly processGridKeyboardNavigation = async (): Promise<void> => {
+    if (this.gridKeyboardNavigationRunning) return;
+    this.gridKeyboardNavigationRunning = true;
+    try {
+      while (this.pendingGridKeyboardDeltas.length > 0) {
+        const delta = this.pendingGridKeyboardDeltas.shift()!;
+        const folders = this.browseFolders();
+        const activePath = this.selectedBrowseRowPath() ?? this.selectedImagePath();
+        const folderIndex = activePath ? folders.findIndex(folder => folder.path === activePath) : -1;
+        let filePosition = activePath && folderIndex < 0
+          ? this.galleryState.getLoadedGalleryFilePosition(activePath)
+          : null;
+        if (activePath && folderIndex < 0 && filePosition === null) {
+          filePosition = await this.galleryState.getGalleryFilePosition(activePath);
+        }
+        const totalEntries = folders.length + this.galleryState.totalFileCount();
+        if (totalEntries <= 0) continue;
+        const currentIndex = folderIndex >= 0
+          ? folderIndex
+          : filePosition && filePosition > 0 ? folders.length + filePosition - 1 : -1;
+        const nextIndex = Math.max(0, Math.min(
+          totalEntries - 1,
+          currentIndex < 0 ? (delta > 0 ? -1 + delta : 0) : currentIndex + delta
+        ));
+        if (nextIndex === currentIndex) continue;
+        if (nextIndex < folders.length) {
+          this.updateDetailFileSelection(null);
+          this.selectFolderRow(folders[nextIndex].path);
+          continue;
+        }
+        const nextPosition = nextIndex - folders.length + 1;
+        const next = await this.galleryState.getGalleryFileAtPosition(nextPosition);
+        if (!next) continue;
+        const windowOffset = Math.floor((nextPosition - 1) / this.galleryState.galleryWindowSize)
+          * this.galleryState.galleryWindowSize;
+        if (windowOffset !== this.galleryState.galleryWindowStart()) {
+          this.galleryState.loadGalleryWindow(windowOffset);
+        }
+        this.updateDetailFileSelection(null);
+        this.folderRowSelectionActive = false;
+        this.selectedBrowseRowPath.set(next.path);
+        this.keyboardFocusPath.set(next.path);
+        this.queueKeyboardSelection(next.path);
+      }
+    } catch (error) {
+      console.warn('[Gallery] Keyboard navigation failed:', error);
+      this.pendingGridKeyboardDeltas.length = 0;
+    } finally {
+      this.gridKeyboardNavigationRunning = false;
+      if (this.pendingGridKeyboardDeltas.length > 0) void this.processGridKeyboardNavigation();
+    }
+  };
+
   protected onThumbnailListKeydown(event: KeyboardEvent): void {
     // The Gallery view remains mounted while another Image sidebar tab is active.
     // Only let its document-level navigation handler run when Browse is visible;
@@ -1339,36 +1395,8 @@ export class ImagesComponent {
     if (arrowDelta !== 0 && isThumbnailGrid) {
       event.preventDefault();
       event.stopPropagation();
-      const request = ++this.keyboardNavigationRequest;
-      void (async () => {
-        const folders = this.browseFolders();
-        const folderIndex = activePath ? folders.findIndex(folder => folder.path === activePath) : -1;
-        let filePosition = activePath && folderIndex < 0 ? this.galleryState.getLoadedGalleryFilePosition(activePath) : null;
-        if (activePath && folderIndex < 0 && filePosition === null) {
-          filePosition = await this.galleryState.getGalleryFilePosition(activePath);
-        }
-        if (request !== this.keyboardNavigationRequest) return;
-        const totalEntries = folders.length + this.galleryState.totalFileCount();
-        if (totalEntries <= 0) return;
-        const currentIndex = folderIndex >= 0 ? folderIndex : filePosition && filePosition > 0 ? folders.length + filePosition - 1 : -1;
-        const nextIndex = Math.max(0, Math.min(totalEntries - 1, currentIndex < 0 ? (arrowDelta > 0 ? -1 + arrowDelta : 0) : currentIndex + arrowDelta));
-        if (nextIndex === currentIndex) return;
-        if (nextIndex < folders.length) {
-          this.updateDetailFileSelection(null);
-          this.selectFolderRow(folders[nextIndex].path);
-          return;
-        }
-        const nextPosition = nextIndex - folders.length + 1;
-        const next = await this.galleryState.getGalleryFileAtPosition(nextPosition);
-        if (!next || request !== this.keyboardNavigationRequest) return;
-        const windowOffset = Math.floor((nextPosition - 1) / this.galleryState.galleryWindowSize) * this.galleryState.galleryWindowSize;
-        if (windowOffset !== this.galleryState.galleryWindowStart()) this.galleryState.loadGalleryWindow(windowOffset);
-        this.updateDetailFileSelection(null);
-        this.folderRowSelectionActive = false;
-        this.selectedBrowseRowPath.set(next.path);
-        this.keyboardFocusPath.set(next.path);
-        this.queueKeyboardSelection(next.path);
-      })().catch(error => console.warn('[Gallery] Keyboard navigation failed:', error));
+      this.pendingGridKeyboardDeltas.push(arrowDelta);
+      void this.processGridKeyboardNavigation();
       return;
     }
 
