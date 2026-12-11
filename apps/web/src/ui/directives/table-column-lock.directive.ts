@@ -87,7 +87,7 @@ export class TableColumnLockDirective implements AfterViewInit, OnDestroy {
     const button = this.buttons.get(key);
     if (!button) return;
     const locked = this.lockedColumns.has(key);
-    button.textContent = locked ? '🔒' : '🔓';
+    button.textContent = locked ? '🔒' : '';
     button.title = locked ? 'Unlock column width' : 'Lock column width';
     button.setAttribute('aria-label', locked ? `Unlock ${key} column width` : `Lock ${key} column width`);
     button.setAttribute('aria-pressed', String(locked));
