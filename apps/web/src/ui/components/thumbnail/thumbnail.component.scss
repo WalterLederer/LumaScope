@@ -624,24 +624,10 @@
 :host(.view-details-mode).keyboard-focused {
   position: relative;
   z-index: 4;
-}
-:host(.view-details-mode).keyboard-focused > td {
-  position: relative;
-}
-:host(.view-details-mode).keyboard-focused > td::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  z-index: 20;
-  border-top: 3px dashed #087fe5;
-  border-bottom: 3px dashed #087fe5;
-  pointer-events: none;
-}
-:host(.view-details-mode).keyboard-focused > td:first-child::before {
-  border-left: 3px dashed #087fe5;
-}
-:host(.view-details-mode).keyboard-focused > td:last-child::before {
-  border-right: 3px dashed #087fe5;
+  /* One focus frame around the complete table row. Per-cell pseudo-elements
+     made the Actions cell look like a second, empty button. */
+  outline: 3px dashed #087fe5;
+  outline-offset: -3px;
 }
 
 
