@@ -457,6 +457,20 @@
   width: var(--detail-actions-width, 66px) !important;
   min-width: 0 !important;
 }
+
+/* The Actions cell contains exactly one control: the row's menu trigger.
+   Suppress inherited pseudo-controls and any stray direct button so the
+   selected-row styling cannot create a second, stretched button surface. */
+:host(.view-details-mode) > .detail-actions::before,
+:host(.view-details-mode) > .detail-actions::after,
+:host(.view-details-mode) > .detail-actions > .detail-row-menu-trigger::before,
+:host(.view-details-mode) > .detail-actions > .detail-row-menu-trigger::after {
+  content: none !important;
+  display: none !important;
+}
+:host(.view-details-mode) > .detail-actions > button:not(.detail-row-menu-trigger) {
+  display: none !important;
+}
 :host(.view-details-mode) > .detail-actions:not([hidden]) > .detail-row-menu-trigger {
   position: absolute !important;
   top: 50% !important;
@@ -596,79 +610,6 @@
 }
 
 
-/* Keep the inactive actions cell out of layout even though legacy rules
-   explicitly restore table-cell display for detail-row cells. */
-:host(.view-details-mode) > .detail-actions[hidden] {
-  display: none !important;
-}
-/* Number and Actions are independent native table cells. */
-:host(.view-details-mode) > .detail-row-number {
-  display: table-cell !important;
-  width: var(--detail-number-width, 42px) !important;
-  min-width: 0 !important;
-  text-align: center;
-  vertical-align: middle;
-  color: var(--color-content-default-medium);
-  font-size: 10px;
-  font-variant-numeric: tabular-nums;
-}
-:host(.view-details-mode) > .detail-actions {
-  width: var(--detail-actions-width, 66px) !important;
-  min-width: 0 !important;
-}
-:host(.view-details-mode) > .detail-actions:not([hidden]) > .detail-row-menu-trigger {
-  position: absolute !important;
-  top: 50% !important;
-  right: 8px !important;
-  left: auto !important;
-  bottom: auto !important;
-  transform: translateY(-50%) !important;
-  display: flex !important;
-  align-items: center !important;
-  justify-content: center !important;
-  margin: 0 !important;
-}
-
-
-
-
-
-
-
-/* Smaller visual hamburger for file rows only; the table header trigger is
-   styled independently and keeps its existing size. */
-:host(.view-details-mode) > .detail-actions > .detail-row-menu-trigger {
-  width: 24px !important;
-  min-width: 24px !important;
-  height: 24px !important;
-  min-height: 24px !important;
-  padding: 0 !important;
-  font-size: 12px !important;
-  line-height: 1 !important;
-}
-
-
-
-/* Missing metadata and cache entries stand out independently of row striping,
-   selection and progress overlays in the Browse Details table. */
-:host(.view-details-mode) > td.detail-missing-value {
-  background: var(--detail-missing-value-color, #f2b4b4) !important;
-  background-color: var(--detail-missing-value-color, #f2b4b4) !important;
-  background-image: none !important;
-  color: #651515 !important;
-  font-weight: 600;
-}
-
-/* Keep the thumbnail track present but empty in text-only Details mode. */
-:host(.view-details-no-thumbnails) > .thumbnail-preview {
-  width: var(--detail-thumb-width, 36px) !important;
-  min-width: var(--detail-thumb-width, 36px) !important;
-  padding: 0 !important;
-  background: transparent !important;
-  cursor: default !important;
-}
-
-
 /* Apply Browse file-row hover after zebra, progress and selection base styles.
    Keep progress gradients intact and leave selected rows governed by selection. */
 :host(.view-details-mode):not(.selected-image):hover > td {
@@ -749,10 +690,10 @@
   font-weight: 600;
 }
 :host(.view-details-mode.directory-entry) .thumbnail-folder-icon {
-  width: 24px !important;
-  height: 24px !important;
-  flex-basis: 24px;
-  font-size: 24px !important;
+  width: 36px !important;
+  height: 36px !important;
+  flex: 0 0 36px !important;
+  font-size: 36px !important;
   margin: auto;
 }
 :host(.view-details-mode.directory-entry) .detail-folder-name {
