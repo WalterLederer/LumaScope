@@ -450,7 +450,7 @@ export class GalleryState {
         if (!this.nameFilterActive$.value) this.unfilteredFileCount.set(countPage.totalCount);
         console.info('[GalleryDB] DONE deferred count', { directory, total: countPage.totalCount });
       }).catch(error => console.error('Failed to refresh deferred gallery count', directory, error));
-    }, 25000);
+    }, 0);
   };
 
   private readonly loadUnfilteredFileCount = async (directory: string, request: number): Promise<void> => {
