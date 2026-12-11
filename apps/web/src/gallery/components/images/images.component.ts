@@ -142,8 +142,6 @@ export class ImagesComponent {
   private folderRowSelectionActive = false;
   private selectedDetailRowElement: HTMLElement | null = null;
   private selectedDetailRowPath: string | null = null;
-  private detailKeyboardScrollFrame: number | null = null;
-  private pendingDetailKeyboardScroll: { globalIndex: number; localIndex: number; row: HTMLElement | null } | null = null;
   private keyboardNavigationKeyDown = false;
   private pendingKeyboardSelectionPath: string | null = null;
   private selectedFolderRowElement: HTMLElement | null = null;
@@ -191,41 +189,6 @@ export class ImagesComponent {
         inAngularZone: NgZone.isInAngularZone(),
         emitMs: Math.round((performance.now() - startedAt) * 10) / 10
       }));
-    });
-  }
-
-  private scheduleDetailKeyboardScroll(globalIndex: number, localIndex: number, row: HTMLElement | null): void {
-    this.pendingDetailKeyboardScroll = { globalIndex, localIndex, row };
-    if (this.detailKeyboardScrollFrame !== null) return;
-    const host = this.elementRef.nativeElement as HTMLElement;
-    const win = host.ownerDocument.defaultView;
-    if (!win) return;
-    this.detailKeyboardScrollFrame = win.requestAnimationFrame(() => {
-      this.detailKeyboardScrollFrame = null;
-      const pending = this.pendingDetailKeyboardScroll;
-      this.pendingDetailKeyboardScroll = null;
-      if (!pending) return;
-      const viewport = host.closest<HTMLElement>('.wrapper');
-      if (!viewport) return;
-      const rendered = pending.row?.isConnected
-        ? pending.row
-        : host.querySelector<HTMLElement>(`[data-global-index="${pending.globalIndex}"]`);
-      if (rendered) {
-        const viewportRect = viewport.getBoundingClientRect();
-        const tableHeader = viewport.querySelector<HTMLElement>('.detail-native-table thead');
-        const visibleTop = Math.max(viewportRect.top, tableHeader?.getBoundingClientRect().bottom ?? viewportRect.top);
-        const rowRect = rendered.getBoundingClientRect();
-
-        // Keep the selected row at the edge while it is still even partly
-        // visible. Only move the scrollport after the row has fully crossed it.
-        if (rowRect.bottom <= visibleTop) {
-          viewport.scrollTop += rowRect.top - visibleTop;
-        } else if (rowRect.top >= viewportRect.bottom) {
-          viewport.scrollTop += rowRect.bottom - viewportRect.bottom;
-        }
-      } else {
-        this.scrollDetailIndexToTop(viewport, this.windowStart() + pending.localIndex);
-      }
     });
   }
 
@@ -1412,8 +1375,6 @@ export class ImagesComponent {
       this.selectedBrowseRowPath.set(next.path);
       this.keyboardFocusPath.set(next.path);
       this.queueKeyboardSelection(next.path);
-      const globalIndex = this.browseFolders().length + this.detailImageIndexStart() + nextIndex;
-      this.scheduleDetailKeyboardScroll(globalIndex, nextIndex, adjacentRow);
       return;
     }
 
@@ -2396,10 +2357,6 @@ export class ImagesComponent {
     this.destroyRef.onDestroy(() => {
       this.cancelPendingDetailKeyboardSelection();
       this.keyboardNavigationKeyDown = false;
-      const win = (this.elementRef.nativeElement as HTMLElement).ownerDocument.defaultView;
-      if (this.detailKeyboardScrollFrame !== null) win?.cancelAnimationFrame(this.detailKeyboardScrollFrame);
-      this.detailKeyboardScrollFrame = null;
-      this.pendingDetailKeyboardScroll = null;
       this.cacheStatusRequest++;
       this.cleanupObserver();
     });
@@ -2429,20 +2386,6 @@ export class ImagesComponent {
       if (rowRect.top < headerBottom) viewport.scrollTop += rowRect.top - headerBottom;
       else if (rowRect.bottom > viewportBottom) viewport.scrollTop += rowRect.bottom - viewportBottom;
     }));
-  }
-
-  private scrollDetailIndexToTop(viewport: HTMLElement, index: number): void {
-    const table = viewport.querySelector<HTMLElement>('.detail-native-table');
-    if (!table) return;
-
-    const viewportRect = viewport.getBoundingClientRect();
-    const tableTop = table.getBoundingClientRect().top - viewportRect.top + viewport.scrollTop;
-    const headerHeight = table.querySelector<HTMLElement>('thead')?.getBoundingClientRect().height ?? 0;
-
-    // Include the table's actual offset inside the scrollport (for example,
-    // the gallery toolbar above it). Without this offset the restored row can
-    // land one row too low and remain hidden behind the sticky table header.
-    viewport.scrollTop = tableTop + headerHeight + index * this.detailVirtualRowHeight();
   }
 
   scrollToSection(sectionId: string): void {
