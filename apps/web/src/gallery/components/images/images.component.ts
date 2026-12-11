@@ -1367,27 +1367,30 @@ export class ImagesComponent {
     }
 
     if (arrowDelta !== 0 && isDetails) {
-      const images = this.displayedImages();
-      if (images.length === 0) return;
-      const currentIndex = activePath ? (this.displayedImageIndexByPath().get(activePath) ?? -1) : -1;
+      const entries: BrowseEntry[] = [
+        ...this.browseFolders().map(folder => ({ kind: 'folder' as const, path: folder.path, folder })),
+        ...this.displayedImages().map(image => ({ kind: 'file' as const, path: image.path, image }))
+      ];
+      if (entries.length === 0) return;
+      const currentIndex = activePath ? entries.findIndex(entry => entry.path === activePath) : -1;
       event.preventDefault();
       event.stopPropagation();
       const baseIndex = currentIndex < 0 ? (arrowDelta > 0 ? -1 : 0) : currentIndex;
-      const nextIndex = Math.max(0, Math.min(images.length - 1, baseIndex + arrowDelta));
-      const next = images[nextIndex];
-      // Rows in the native details table are adjacent. Reuse that DOM
-      // relationship instead of running two attribute-selector searches for
-      // every arrow key in a potentially very large filesystem table.
-      const adjacent = this.selectedDetailRowElement
-        ? (arrowDelta > 0 ? this.selectedDetailRowElement.nextElementSibling : this.selectedDetailRowElement.previousElementSibling)
-        : null;
-      const adjacentRow = adjacent instanceof HTMLElement && adjacent.dataset['imagePath'] === next.path
-        ? adjacent
-        : null;
-      this.updateDetailFileSelection(next.path, undefined, adjacentRow);
-      this.selectedBrowseRowPath.set(next.path);
-      this.keyboardFocusPath.set(next.path);
-      this.queueKeyboardSelection(next.path);
+      const nextIndex = Math.max(0, Math.min(entries.length - 1, baseIndex + arrowDelta));
+      const next = entries[nextIndex];
+      if (next.kind === 'folder') {
+        this.selectFolderRow(next.path);
+      } else {
+        const adjacent = this.selectedDetailRowElement
+          ? (arrowDelta > 0 ? this.selectedDetailRowElement.nextElementSibling : this.selectedDetailRowElement.previousElementSibling)
+          : null;
+        const adjacentRow = adjacent instanceof HTMLElement && adjacent.dataset['imagePath'] === next.path ? adjacent : null;
+        this.folderRowSelectionActive = false;
+        this.updateDetailFileSelection(next.path, undefined, adjacentRow);
+        this.selectedBrowseRowPath.set(next.path);
+        this.keyboardFocusPath.set(next.path);
+        this.queueKeyboardSelection(next.path);
+      }
       return;
     }
 
