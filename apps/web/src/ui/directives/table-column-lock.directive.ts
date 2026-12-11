@@ -7,13 +7,24 @@ import { AfterViewInit, Directive, ElementRef, OnDestroy } from '@angular/core';
 export class TableColumnLockDirective implements AfterViewInit, OnDestroy {
   private observer: MutationObserver | null = null;
   private readonly lockedColumns = new Set<string>();
-  private readonly resizedColumns = new Set<string>();
   private readonly buttons = new Map<string, HTMLButtonElement>();
   private readonly onColumnResizeCommit = (event: Event): void => {
     const key = (event as CustomEvent<{ columnKey?: string }>).detail?.columnKey;
     if (!key || !this.buttons.has(key)) return;
-    this.resizedColumns.add(key);
+    const table = this.elementRef.nativeElement;
+    const header = table.querySelector<HTMLTableCellElement>(`thead th[data-table-column-key="${CSS.escape(key)}"]`);
+    if (!header) return;
+    const width = header.getBoundingClientRect().width;
+    if (!Number.isFinite(width) || width <= 0) return;
+    // A user resize is itself the lock action: keep the resulting width fixed
+    // and show the closed-lock state immediately.
+    this.lockedColumns.add(key);
+    table.classList.add('table-column-lock-active');
     this.updateButton(key);
+    table.dispatchEvent(new CustomEvent('table-column-lock-change', {
+      bubbles: true,
+      detail: { columnKey: key, locked: true, width }
+    }));
   };
 
   constructor(private readonly elementRef: ElementRef<HTMLTableElement>) {}
@@ -34,7 +45,6 @@ export class TableColumnLockDirective implements AfterViewInit, OnDestroy {
     this.elementRef.nativeElement.removeEventListener('table-column-resize-commit', this.onColumnResizeCommit);
     this.buttons.clear();
     this.lockedColumns.clear();
-    this.resizedColumns.clear();
   }
 
   private ensureButtons(): void {
@@ -97,11 +107,10 @@ export class TableColumnLockDirective implements AfterViewInit, OnDestroy {
     const button = this.buttons.get(key);
     if (!button) return;
     const locked = this.lockedColumns.has(key);
-    button.textContent = locked ? '🔒' : this.resizedColumns.has(key) ? '🔓' : '';
+    button.textContent = locked ? '🔒' : '';
     button.title = locked ? 'Unlock column width' : 'Lock column width';
     button.setAttribute('aria-label', locked ? `Unlock ${key} column width` : `Lock ${key} column width`);
     button.setAttribute('aria-pressed', String(locked));
     button.classList.toggle('is-locked', locked);
-    button.classList.toggle('is-resized', this.resizedColumns.has(key));
   }
 }
