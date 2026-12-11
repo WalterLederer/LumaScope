@@ -9,7 +9,6 @@ import { ProcessManager } from '../../../ipc/process-manager';
 import { ByteSizePipe } from '../../../ui/pipes/byte-size/byte-size.pipe';
 import { formatDecimalNumber, formatNumber } from '../../../ui/utils/format-number';
 import { GalleryLocations } from '../../../gallery/services/gallery-locations/gallery-locations';
-import { GalleryState } from '../../../gallery/services/gallery-state/gallery-state';
 
 @Component({
   selector: 'app-settings-panel',
@@ -24,17 +23,6 @@ import { GalleryState } from '../../../gallery/services/gallery-state/gallery-st
 })
 export class SettingsPanelComponent {
   readonly mode = input<'all' | 'general' | 'cache' | 'help'>('all');
-  private readonly galleryState = inject(GalleryState);
-  protected readonly browseDataSource = toSignal(this.galleryState.dataSource(), { initialValue: 'filesystem' as 'filesystem' | 'database' });
-  protected readonly browseIncludeUnsupportedFiles = toSignal(this.galleryState.includeUnsupportedFiles(), { initialValue: false });
-  protected readonly browseIncludeFilesRecursive = toSignal(this.galleryState.includeFilesRecursive(), { initialValue: false });
-  protected readonly browseIncludeFolders = toSignal(this.galleryState.includeFolders(), { initialValue: false });
-  protected readonly setBrowseDataSource = (value: string): void => {
-    if (value === 'filesystem' || value === 'database') this.galleryState.setDataSource(value);
-  };
-  protected readonly setBrowseIncludeUnsupportedFiles = (value: boolean): void => this.galleryState.setIncludeUnsupportedFiles(value);
-  protected readonly setBrowseIncludeFilesRecursive = (value: boolean): void => this.galleryState.setIncludeFilesRecursive(value);
-  protected readonly setBrowseIncludeFolders = (value: boolean): void => this.galleryState.setIncludeFolders(value);
   readonly formatDateTime = (value: number | Date | string | null | undefined): string => formatOsDateTime(value);
   protected readonly formatScanNumber = (value: number): string => formatNumber(value);
   protected readonly formatScanDecimal = (value: number): string => formatDecimalNumber(value);
