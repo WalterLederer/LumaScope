@@ -202,6 +202,7 @@ export class ImagesComponent {
     this.keyboardFocusPath.set(path);
     this.selectedImagePathChanged.emit(null);
     this.focusGalleryHost();
+    this.scheduleDetailKeyboardScroll(path);
   };
 
   protected readonly openBrowseFolder = (path: string): void => {
@@ -1427,6 +1428,7 @@ export class ImagesComponent {
         this.selectedBrowseRowPath.set(next.path);
         this.keyboardFocusPath.set(next.path);
         this.queueKeyboardSelection(next.path);
+        this.scheduleDetailKeyboardScroll(next.path);
       }
       return;
     }
@@ -2386,29 +2388,29 @@ export class ImagesComponent {
     });
   }
 
-  private alignDetailRowBelowHeader(viewport: HTMLElement, selectedPath: string): void {
-    const win = viewport.ownerDocument.defaultView;
-    if (!win) return;
+  private scheduleDetailKeyboardScroll(selectedPath: string): void {
+    const host = this.elementRef.nativeElement as HTMLElement;
+    const viewport = host.closest<HTMLElement>('.wrapper');
+    const win = viewport?.ownerDocument.defaultView;
+    if (!viewport || !win) return;
 
-    // Wait for the virtual list to settle after its scroll position changes.
-    // Two animation frames allow the scroll event and Angular's resulting
-    // virtual-row update to complete before measuring the selected row.
+    // Coalesce rapid key-repeat events: only the latest selected Browse entry
+    // is aligned after Angular has rendered the corresponding row.
     win.requestAnimationFrame(() => win.requestAnimationFrame(() => {
-      if (!viewport.isConnected || this.selectedImagePath() !== selectedPath) return;
-      const host = this.elementRef.nativeElement as HTMLElement;
+      if (!viewport.isConnected || this.selectedBrowseRowPath() !== selectedPath) return;
       const rendered = Array.from(host.querySelectorAll<HTMLElement>('[data-image-path]'))
         .find(element => element.dataset['imagePath'] === selectedPath);
       if (!rendered) return;
 
-      const viewportBottom = viewport.getBoundingClientRect().bottom;
-      const headerBottom = viewport.querySelector<HTMLElement>('.detail-native-table thead')
-        ?.getBoundingClientRect().bottom ?? viewport.getBoundingClientRect().top;
+      const viewportRect = viewport.getBoundingClientRect();
+      const headerBottom = host.querySelector<HTMLElement>('.detail-native-table thead')
+        ?.getBoundingClientRect().bottom ?? viewportRect.top;
       const rowRect = rendered.getBoundingClientRect();
 
-      // Keep the selected row where it is while it remains visible. Scroll
-      // only when it crosses the sticky header or the viewport's lower edge.
+      // Keep rows fully visible beneath the sticky header, including rows
+      // reached by fast repeated ArrowUp navigation.
       if (rowRect.top < headerBottom) viewport.scrollTop += rowRect.top - headerBottom;
-      else if (rowRect.bottom > viewportBottom) viewport.scrollTop += rowRect.bottom - viewportBottom;
+      else if (rowRect.bottom > viewportRect.bottom) viewport.scrollTop += rowRect.bottom - viewportRect.bottom;
     }));
   }
 
