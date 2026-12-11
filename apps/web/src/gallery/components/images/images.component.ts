@@ -778,7 +778,9 @@ export class ImagesComponent {
     if (this.galleryState.dataSourceValue() === 'filesystem') return 0;
     const columns = Math.max(1, this.thumbnailColumns());
     const rowHeight = Math.max(1, this.thumbnailRowHeight());
-    const firstVisibleRow = Math.max(0, Math.floor(this.detailScrollTop() / rowHeight));
+    const folderRows = Math.ceil(this.browseFolders().length / columns);
+    const folderOffset = folderRows * rowHeight;
+    const firstVisibleRow = Math.max(0, Math.floor(Math.max(0, this.detailScrollTop() - folderOffset) / rowHeight));
     const firstRenderedRow = Math.max(0, firstVisibleRow - this.thumbnailVirtualOverscanRows);
     return firstRenderedRow * columns;
   });
