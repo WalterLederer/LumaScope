@@ -179,6 +179,77 @@ export function startTableHeaderColumnResize(
     table.style.setProperty('--table-resize-total-width', `${totalWidth}px`);
   }
 
+  if (table.classList.contains('detail-native-table')) {
+    // Do not reflow the full Browse table on every pointermove. Move a
+    // compositor-only guide during the drag and commit the final width once.
+    const view = table.ownerDocument.defaultView;
+    if (!view) return;
+    const headerRect = header.getBoundingClientRect();
+    const guide = table.ownerDocument.createElement('div');
+    guide.className = 'table-column-resize-guide';
+    Object.assign(guide.style, {
+      position: 'fixed',
+      left: `${headerRect.right}px`,
+      top: `${headerRect.top}px`,
+      width: '2px',
+      height: `${Math.max(headerRect.height, table.getBoundingClientRect().height)}px`,
+      background: 'var(--color-accent-default, #2688e8)',
+      pointerEvents: 'none',
+      zIndex: '10000',
+      willChange: 'transform'
+    });
+    table.ownerDocument.body.appendChild(guide);
+    const startX = event.clientX;
+    const pointerId = event.pointerId;
+    const dragStartedAt = performance.now();
+    const trace = (name: string, details: Record<string, unknown>): void => {
+      console.info('[TableResizeTrace] ' + name + ' ' + JSON.stringify({
+        ...details,
+        elapsedMs: Number((performance.now() - dragStartedAt).toFixed(1))
+      }));
+    };
+    trace('browse-guide-start', { columnKey, startWidth, totalWidth });
+    let latestDeltaX = 0;
+    let pendingFrame = 0;
+    const onMove = (moveEvent: PointerEvent): void => {
+      if (moveEvent.pointerId !== pointerId) return;
+      latestDeltaX = moveEvent.clientX - startX;
+      if (pendingFrame) return;
+      pendingFrame = view.requestAnimationFrame(() => {
+        pendingFrame = 0;
+        guide.style.transform = `translateX(${latestDeltaX}px)`;
+      });
+    };
+    const cleanup = (): void => {
+      table.ownerDocument.removeEventListener('pointermove', onMove);
+      table.ownerDocument.removeEventListener('pointerup', onUp);
+      table.ownerDocument.removeEventListener('pointercancel', onUp);
+      if (pendingFrame) view.cancelAnimationFrame(pendingFrame);
+      guide.remove();
+      table.classList.remove('table-column-resize-active');
+    };
+    const onUp = (upEvent: PointerEvent): void => {
+      if (upEvent.pointerId !== pointerId) return;
+      latestDeltaX = upEvent.clientX - startX;
+      cleanup();
+      const width = Math.max(effectiveMinimum, Math.min(maximumWidth, Math.round(startWidth + latestDeltaX)));
+      const nextTotalWidth = totalWidth > 0 ? Math.max(1, totalWidth - startWidth + width) : 0;
+      columns[columnIndex].style.width = `${width}px`;
+      if (columnKey) table.style.setProperty(`--table-column-width-${columnKey}`, `${width}px`);
+      if (nextTotalWidth > 0) {
+        table.style.width = `${nextTotalWidth}px`;
+        table.style.minWidth = `${nextTotalWidth}px`;
+        table.style.setProperty('--table-resize-total-width', `${nextTotalWidth}px`);
+      }
+      trace('browse-guide-commit', { columnKey, width, deltaX: latestDeltaX });
+    };
+    table.classList.add('table-column-resize-active');
+    table.ownerDocument.addEventListener('pointermove', onMove);
+    table.ownerDocument.addEventListener('pointerup', onUp);
+    table.ownerDocument.addEventListener('pointercancel', onUp);
+    return;
+  }
+
   startTableColumnResize(event, startWidth, effectiveMinimum, maximumWidth, width => {
     const nextTotalWidth = totalWidth > 0 ? Math.max(1, totalWidth - startWidth + width) : 0;
     const column = columns[columnIndex];
