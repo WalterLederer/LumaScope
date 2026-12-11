@@ -45,7 +45,7 @@ import { GalleryViewMode, groupImagesByYearAndMonth, YearGroup } from './images.
 
 type DetailSortColumn = 'name' | 'date' | 'gpsDate' | 'size' | 'suffix' | 'gps' | 'location' | 'path';
 type BrowseFolderEntry = { path: string; name: string; modifiedAt?: number; status: 'unverified' | 'normal' | 'cacheOnly' | 'empty' | 'noContent'; iconFilter: string };
-type BrowseEntry = { kind: 'folder'; path: string; folder: BrowseFolderEntry } | { kind: 'file'; path: string; image: FileInfo };
+type BrowseEntry = { path: string; image: FileInfo; isDirectory: boolean; folderIconFilter: string };
 
 type DetailTableColorKey = 'date' | 'gpsDate' | 'dimensions' | 'size' | 'selectedRow' | 'oddRow' | 'evenRow' | 'filteredRow';
 interface DetailTablePreferences {
@@ -794,13 +794,30 @@ export class ImagesComponent {
       this.images()?.length ?? 0
     );
   });
+  private readonly folderBrowseEntries = computed<BrowseEntry[]>(() =>
+    this.browseFolders().map(folder => ({
+      path: folder.path,
+      image: {
+        path: folder.path,
+        name: folder.name,
+        parent: this.folderPath() ?? '',
+        ext: '',
+        isDirectory: true,
+        createdAt: folder.modifiedAt ?? 0,
+        modifiedAt: folder.modifiedAt,
+        size: 0
+      },
+      isDirectory: true,
+      folderIconFilter: folder.iconFilter
+    }))
+  );
   readonly detailBrowseEntries = computed<BrowseEntry[]>(() => [
-    ...this.browseFolders().map(folder => ({ kind: 'folder' as const, path: folder.path, folder })),
-    ...this.visibleDetailImages().map(image => ({ kind: 'file' as const, path: image.path, image }))
+    ...this.folderBrowseEntries(),
+    ...this.visibleDetailImages().map(image => ({ path: image.path, image, isDirectory: false, folderIconFilter: '' }))
   ]);
   readonly thumbnailBrowseEntries = computed<BrowseEntry[]>(() => [
-    ...this.browseFolders().map(folder => ({ kind: 'folder' as const, path: folder.path, folder })),
-    ...this.visibleThumbnailImages().map(image => ({ kind: 'file' as const, path: image.path, image }))
+    ...this.folderBrowseEntries(),
+    ...this.visibleThumbnailImages().map(image => ({ path: image.path, image, isDirectory: false, folderIconFilter: '' }))
   ]);
 
   readonly visibleThumbnailImages = computed(() => {
@@ -878,6 +895,10 @@ export class ImagesComponent {
   };
 
   protected readonly selectThumbnail = (image: FileInfo): void => {
+    if (image.isDirectory) {
+      this.selectFolderRow(image.path);
+      return;
+    }
     this.cancelPendingDetailKeyboardSelection();
     // Thumbnail components can report the same click through overlapping
     // pointer/click paths. Ignore a duplicate once this tile is already the
@@ -897,6 +918,10 @@ export class ImagesComponent {
   };
 
   protected readonly openThumbnail = (image: FileInfo): void => {
+    if (image.isDirectory) {
+      this.openBrowseFolder(image.path);
+      return;
+    }
     this.selectThumbnail(image);
     this.openRequested.emit(image);
   };
@@ -906,6 +931,10 @@ export class ImagesComponent {
     row?: ThumbnailComponent,
     source: 'clicked' | 'rowSelected' | 'unknown' = 'unknown'
   ): void => {
+    if (image.isDirectory) {
+      this.selectFolderRow(image.path, row?.hostElement);
+      return;
+    }
     const probeId = ++this.detailSelectionProbeId;
     const startedAt = performance.now();
     const inAngularZone = NgZone.isInAngularZone();
@@ -1371,8 +1400,8 @@ export class ImagesComponent {
 
     if (arrowDelta !== 0 && isDetails) {
       const entries: BrowseEntry[] = [
-        ...this.browseFolders().map(folder => ({ kind: 'folder' as const, path: folder.path, folder })),
-        ...this.displayedImages().map(image => ({ kind: 'file' as const, path: image.path, image }))
+        ...this.folderBrowseEntries(),
+        ...this.displayedImages().map(image => ({ path: image.path, image, isDirectory: false, folderIconFilter: '' }))
       ];
       if (entries.length === 0) return;
       const currentIndex = activePath ? entries.findIndex(entry => entry.path === activePath) : -1;
@@ -1381,7 +1410,7 @@ export class ImagesComponent {
       const baseIndex = currentIndex < 0 ? (arrowDelta > 0 ? -1 : 0) : currentIndex;
       const nextIndex = Math.max(0, Math.min(entries.length - 1, baseIndex + arrowDelta));
       const next = entries[nextIndex];
-      if (next.kind === 'folder') {
+      if (next.isDirectory) {
         this.selectFolderRow(next.path);
       } else {
         const adjacent = this.selectedDetailRowElement
