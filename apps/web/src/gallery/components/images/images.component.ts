@@ -1332,31 +1332,28 @@ export class ImagesComponent {
       event.stopPropagation();
       const request = ++this.keyboardNavigationRequest;
       void (async () => {
-        let currentPosition = activePath
-          ? this.galleryState.getLoadedGalleryFilePosition(activePath)
-          : null;
-        if (activePath && currentPosition === null) {
-          currentPosition = await this.galleryState.getGalleryFilePosition(activePath);
+        const folders = this.browseFolders();
+        const folderIndex = activePath ? folders.findIndex(folder => folder.path === activePath) : -1;
+        let filePosition = activePath && folderIndex < 0 ? this.galleryState.getLoadedGalleryFilePosition(activePath) : null;
+        if (activePath && folderIndex < 0 && filePosition === null) {
+          filePosition = await this.galleryState.getGalleryFilePosition(activePath);
         }
         if (request !== this.keyboardNavigationRequest) return;
-
-        const total = this.galleryState.totalFileCount();
-        if (total <= 0) return;
-        const nextPosition = activePath && currentPosition && currentPosition > 0
-          ? Math.max(1, Math.min(total, currentPosition + arrowDelta))
-          : 1;
-        if (activePath && currentPosition === nextPosition) return;
-
+        const totalEntries = folders.length + this.galleryState.totalFileCount();
+        if (totalEntries <= 0) return;
+        const currentIndex = folderIndex >= 0 ? folderIndex : filePosition && filePosition > 0 ? folders.length + filePosition - 1 : -1;
+        const nextIndex = Math.max(0, Math.min(totalEntries - 1, currentIndex < 0 ? (arrowDelta > 0 ? -1 + arrowDelta : 0) : currentIndex + arrowDelta));
+        if (nextIndex === currentIndex) return;
+        if (nextIndex < folders.length) {
+          this.updateDetailFileSelection(null);
+          this.selectFolderRow(folders[nextIndex].path);
+          return;
+        }
+        const nextPosition = nextIndex - folders.length + 1;
         const next = await this.galleryState.getGalleryFileAtPosition(nextPosition);
         if (!next || request !== this.keyboardNavigationRequest) return;
-
-        const windowOffset = Math.floor((nextPosition - 1) / this.galleryState.galleryWindowSize)
-          * this.galleryState.galleryWindowSize;
-        if (windowOffset !== this.galleryState.galleryWindowStart()) {
-          this.galleryState.loadGalleryWindow(windowOffset);
-        }
-        // Tile/grid selection is rendered from selectedBrowseRowPath; the
-        // detail-row DOM helper cannot select app-thumbnail hosts.
+        const windowOffset = Math.floor((nextPosition - 1) / this.galleryState.galleryWindowSize) * this.galleryState.galleryWindowSize;
+        if (windowOffset !== this.galleryState.galleryWindowStart()) this.galleryState.loadGalleryWindow(windowOffset);
         this.updateDetailFileSelection(null);
         this.folderRowSelectionActive = false;
         this.selectedBrowseRowPath.set(next.path);
