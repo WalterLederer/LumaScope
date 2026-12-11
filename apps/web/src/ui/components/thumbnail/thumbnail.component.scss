@@ -458,19 +458,6 @@
   min-width: 0 !important;
 }
 
-/* The Actions cell contains exactly one control: the row's menu trigger.
-   Suppress inherited pseudo-controls and any stray direct button so the
-   selected-row styling cannot create a second, stretched button surface. */
-:host(.view-details-mode) > .detail-actions::before,
-:host(.view-details-mode) > .detail-actions::after,
-:host(.view-details-mode) > .detail-actions > .detail-row-menu-trigger::before,
-:host(.view-details-mode) > .detail-actions > .detail-row-menu-trigger::after {
-  content: none !important;
-  display: none !important;
-}
-:host(.view-details-mode) > .detail-actions > button:not(.detail-row-menu-trigger) {
-  display: none !important;
-}
 :host(.view-details-mode) > .detail-actions:not([hidden]) > .detail-row-menu-trigger {
   position: absolute !important;
   top: 50% !important;
@@ -690,10 +677,12 @@
   font-weight: 600;
 }
 :host(.view-details-mode.directory-entry) .thumbnail-folder-icon {
-  width: 36px !important;
-  height: 36px !important;
-  flex: 0 0 36px !important;
-  font-size: 36px !important;
+  /* The Details thumbnail column is zoom-scaled by the parent table.
+     Match that live height instead of imposing an independent icon size. */
+  width: var(--detail-thumb-height, 27px) !important;
+  height: var(--detail-thumb-height, 27px) !important;
+  flex: 0 0 var(--detail-thumb-height, 27px) !important;
+  font-size: var(--detail-thumb-height, 27px) !important;
   margin: auto;
 }
 :host(.view-details-mode.directory-entry) .detail-folder-name {
