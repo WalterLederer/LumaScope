@@ -881,8 +881,8 @@ export class ImagesComponent {
     if (this.selectedBrowseRowPath() !== null) this.selectedBrowseRowPath.set(null);
     // Keep the Image tab's explicit-open target in sync with row selection.
     this.selectedImagePathChanged.emit(image.path);
-    // Last-used folder tracking is deliberately limited to explicit detail-row
-    // selection, not folder navigation or thumbnail selection.
+    // Last-used tracking is limited to explicit row/tile selection, not folder
+    // navigation or keyboard navigation.
     this.lastUsedPhotoPathSelected.emit(image.path);
     // The native table retains focus; key events bubble to the gallery host.
     this.selected.emit(image);
