@@ -610,15 +610,22 @@ html body table.table-columns-reorder-enabled .table-column-lock {
   background: transparent !important;
   color: var(--color-content-default-medium) !important;
   font: 11px/1 Arial, sans-serif !important;
-  opacity: 1 !important;
+  opacity: 0 !important;
+  pointer-events: none !important;
   cursor: pointer !important;
 }
-html body table.table-columns-reorder-enabled .table-column-lock:not(.is-locked) {
+html body table.table-columns-reorder-enabled thead th:hover > .table-column-lock,
+html body table.table-columns-reorder-enabled .table-column-lock.is-locked,
+html body table.table-columns-reorder-enabled .table-column-lock:focus-visible {
+  opacity: 1 !important;
+  pointer-events: auto !important;
+}
+html body table.table-columns-reorder-enabled thead th:hover > .table-column-lock:not(.is-locked),
+html body table.table-columns-reorder-enabled .table-column-lock:focus-visible {
   border-color: var(--color-outline-default, currentColor) !important;
   background: var(--color-surface-default-high) !important;
 }
-html body table.table-columns-reorder-enabled .table-column-lock:hover,
-html body table.table-columns-reorder-enabled .table-column-lock:focus-visible {
+html body table.table-columns-reorder-enabled .table-column-lock:hover {
   background: var(--color-surface-default-high) !important;
   color: var(--color-content-primary-high) !important;
 }
