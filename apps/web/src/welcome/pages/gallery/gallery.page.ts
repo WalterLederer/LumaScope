@@ -1,7 +1,7 @@
 import { CdkMenu, CdkMenuItem } from '@angular/cdk/menu';
 import { Dialog } from '@angular/cdk/dialog';
 import { AsyncPipe, DOCUMENT } from '@angular/common';
-import { afterNextRender, ChangeDetectionStrategy, Component, effect, HostListener, inject, input, output, signal, viewChild } from '@angular/core';
+import { afterNextRender, ChangeDetectionStrategy, Component, computed, effect, HostListener, inject, input, output, signal, viewChild } from '@angular/core';
 import { Router } from '@angular/router';
 import {
   ConfirmationDialogComponent,
@@ -105,6 +105,8 @@ export class GalleryPage {
 
 
   protected readonly tree = viewChild(TreeComponent);
+  private readonly imageGrid = viewChild(ImageGridComponent);
+  readonly browseFolderCount = computed(() => this.imageGrid()?.browseFolders().length ?? 0);
 
   
 
