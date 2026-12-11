@@ -505,3 +505,34 @@ ui-side-panel {
 :host ::ng-deep ui-side-panel .divider ui-icon {
   display: none !important;
 }
+
+
+.gallery-refresh-progress {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-width: 0;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--lumascope-border-color, rgb(128 128 128 / 35%));
+  background: var(--lumascope-surface, transparent);
+  font-size: 12px;
+}
+.gallery-refresh-progress-copy {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.gallery-refresh-current {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  opacity: .75;
+}
+.gallery-refresh-cancel {
+  flex: 0 0 auto;
+  min-height: 28px;
+  padding: 3px 10px;
+}
