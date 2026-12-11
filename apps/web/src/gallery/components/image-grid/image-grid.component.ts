@@ -1111,21 +1111,63 @@ export class ImageGridComponent {
                   ? renderedTable.getBoundingClientRect().top - viewportRect.top + viewport.scrollTop
                   : 0;
                 if (selectedGlobalRowIndex > lastVisible) {
-                  const firstTargetIndex = Math.max(0, globalIndex - visibleCount + 1);
-                  this.detailFirstVisibleIndex.set(firstTargetIndex);
-                  // Position the selected table row at the lower edge. Its
-                  // table index includes folder rows, unlike the image index.
-                  viewport.scrollTop = Math.max(0,
-                    tableTop + headerHeight + (selectedGlobalRowIndex + 1) * rowPitch - viewport.clientHeight
-                  );
+                  this.detailFirstVisibleIndex.set(Math.max(0, globalIndex - visibleCount + 1));
                 } else if (selectedGlobalRowIndex < firstVisible) {
                   this.detailFirstVisibleIndex.set(globalIndex);
-                  viewport.scrollTop = Math.max(0,
-                    tableTop + headerHeight + selectedGlobalRowIndex * rowPitch
-                  );
                 }
+
+                // Changing the virtual anchor does not synchronously create
+                // the selected row. Wait for Angular to render the new slice,
+                // then use the real row geometry. A guessed row pitch/scrollTop
+                // can leave the viewport inside a spacer with no visible row.
+                const verifySelectedRow = (attempt: number): void => {
+                  win.requestAnimationFrame(() => {
+                    if (!viewport.isConnected
+                      || this.selectedLocation() !== location
+                      || this.selectedImagePath() !== selectedPath
+                      || this.viewMode() !== mode) return;
+
+                    const renderedRow = Array.from(
+                      viewport.querySelectorAll<HTMLElement>(
+                        '.detail-native-table tbody tr.detail-virtual-row[data-image-path]'
+                      )
+                    ).find(row => row.dataset['imagePath'] === selectedPath);
+
+                    if (renderedRow) {
+                      const currentViewportRect = viewport.getBoundingClientRect();
+                      const currentHeader = viewport.querySelector<HTMLElement>(
+                        '.detail-native-table thead'
+                      );
+                      const currentVisibleTop = Math.max(
+                        currentViewportRect.top,
+                        currentHeader?.getBoundingClientRect().bottom ?? currentViewportRect.top
+                      );
+                      const currentRowRect = renderedRow.getBoundingClientRect();
+
+                      if (currentRowRect.top < currentVisibleTop) {
+                        viewport.scrollTop += currentRowRect.top - currentVisibleTop;
+                      } else if (currentRowRect.bottom > currentViewportRect.bottom) {
+                        viewport.scrollTop += currentRowRect.bottom - currentViewportRect.bottom;
+                      }
+
+                      this.detailScrollTop.set(viewport.scrollTop);
+                      this.detailViewportHeight.set(viewport.clientHeight);
+                      return;
+                    }
+
+                    // Angular may need another render pass after the virtual
+                    // range signal changes. Retry a bounded number of frames;
+                    // never treat a spacer estimate as proof of visibility.
+                    if (attempt < 3) verifySelectedRow(attempt + 1);
+                  });
+                };
+
                 this.detailScrollTop.set(viewport.scrollTop);
                 this.detailViewportHeight.set(viewport.clientHeight);
+                if (selectedGlobalRowIndex > lastVisible
+                  || selectedGlobalRowIndex < firstVisible) {
+                  verifySelectedRow(0);
+                }
                 return;
               }
 
