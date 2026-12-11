@@ -734,9 +734,10 @@
 :host(.directory-entry) .thumbnail-folder-preview ui-icon,
 :host(.directory-entry) .thumbnail-folder-icon {
   display: block;
-  width: min(38%, 54px);
-  height: min(42%, 54px);
-  flex: 0 0 auto;
+  width: 64px !important;
+  height: 64px !important;
+  flex: 0 0 64px;
+  font-size: 64px !important;
 }
 :host(.directory-entry) .thumbnail-folder-preview > span {
   display: block;
