@@ -293,29 +293,24 @@ export class GalleryState {
     this.configuration.updateGalleryConfig({ includeFolders: value });
   };
 
-  /** Update Last used only when a photo is explicitly selected in the gallery list. */
-  readonly rememberSelectedPhotoFolder = async (photoPath: string): Promise<string[]> => {
+  /** Persist the complete file path only after an explicit gallery-row selection. */
+  readonly rememberSelectedPhoto = async (photoPath: string): Promise<string[]> => {
     const separator = Math.max(photoPath.lastIndexOf('/'), photoPath.lastIndexOf('\\'));
-    if (separator <= 0) return [];
-    return this.rememberLastUsedFavoriteFolder(photoPath.slice(0, separator));
-  };
-
-  /** Persist the selected folder and return only favorite roots whose value changed. */
-  private readonly rememberLastUsedFavoriteFolder = async (path: string): Promise<string[]> => {
+    if (!photoPath || separator <= 0) return [];
     const config = await firstValueFrom(this.configuration.config().pipe(take(1)));
     const normalize = (value: string): string =>
       value.replace(/[\\/]+/g, '/').replace(/\/+$/, '').toLocaleLowerCase();
-    const normalizedPath = normalize(path);
+    const normalizedPath = normalize(photoPath);
     const favorites = config.gallery.locations.filter(root =>
       normalizedPath.startsWith(normalize(root) + '/')
     );
     if (favorites.length === 0) return [];
 
-    const updated = { ...(config.gallery.lastUsedFoldersByFavorite ?? {}) };
-    const changedFavorites = favorites.filter(favorite => updated[favorite] !== path);
+    const updated = { ...(config.gallery.lastUsedFilesByFavorite ?? {}) };
+    const changedFavorites = favorites.filter(favorite => updated[favorite] !== photoPath);
     if (changedFavorites.length === 0) return [];
-    for (const favorite of changedFavorites) updated[favorite] = path;
-    this.configuration.updateGalleryConfig({ lastUsedFoldersByFavorite: updated });
+    for (const favorite of changedFavorites) updated[favorite] = photoPath;
+    this.configuration.updateGalleryConfig({ lastUsedFilesByFavorite: updated });
     return changedFavorites;
   };
 
