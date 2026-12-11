@@ -1188,16 +1188,42 @@ export class ImagesComponent {
 
     const startX = event.clientX;
     const pointerId = event.pointerId;
+    const probeStartedAt = performance.now();
     let latestDeltaX = 0;
     let pendingFrame = 0;
+    let moveCount = 0;
+    let frameCount = 0;
+    let maxMoveHandlerMs = 0;
+    let maxMoveGapMs = 0;
+    let previousMoveAt = probeStartedAt;
+    let maxFrameUpdateMs = 0;
+
+    console.info('[TableResizeTrace] browse-guide-start ' + JSON.stringify({
+      columnKey,
+      startWidth: Math.round(startWidth * 10) / 10,
+      minimumWidth,
+      pointerId,
+      headerHeight: Math.round(headerRect.height * 10) / 10,
+      tableHeight: Math.round(tableRect.height * 10) / 10
+    }));
+
     const onMove = (moveEvent: PointerEvent): void => {
       if (moveEvent.pointerId !== pointerId) return;
+      const moveStartedAt = performance.now();
+      maxMoveGapMs = Math.max(maxMoveGapMs, moveStartedAt - previousMoveAt);
+      previousMoveAt = moveStartedAt;
+      moveCount++;
       latestDeltaX = moveEvent.clientX - startX;
-      if (pendingFrame) return;
-      pendingFrame = view.requestAnimationFrame(() => {
-        pendingFrame = 0;
-        guide.style.transform = `translateX(${latestDeltaX}px)`;
-      });
+      if (!pendingFrame) {
+        pendingFrame = view.requestAnimationFrame(() => {
+          const frameStartedAt = performance.now();
+          pendingFrame = 0;
+          guide.style.transform = `translateX(${latestDeltaX}px)`;
+          maxFrameUpdateMs = Math.max(maxFrameUpdateMs, performance.now() - frameStartedAt);
+          frameCount++;
+        });
+      }
+      maxMoveHandlerMs = Math.max(maxMoveHandlerMs, performance.now() - moveStartedAt);
     };
     const cleanup = (): void => {
       table.ownerDocument.removeEventListener('pointermove', onMove);
@@ -1218,6 +1244,18 @@ export class ImagesComponent {
       this.detailColumnWidths.update(current => ({ ...current, [targetIndex]: storedWidth }));
       table.dispatchEvent(new CustomEvent('table-column-resize-commit', {
         detail: { columnKey }
+      }));
+      console.info('[TableResizeTrace] browse-guide-commit ' + JSON.stringify({
+        columnKey,
+        eventType: upEvent.type,
+        width,
+        deltaX: latestDeltaX,
+        durationMs: Math.round((performance.now() - probeStartedAt) * 10) / 10,
+        moveCount,
+        frameCount,
+        maxMoveHandlerMs: Math.round(maxMoveHandlerMs * 10) / 10,
+        maxMoveGapMs: Math.round(maxMoveGapMs * 10) / 10,
+        maxFrameUpdateMs: Math.round(maxFrameUpdateMs * 10) / 10
       }));
     };
 
