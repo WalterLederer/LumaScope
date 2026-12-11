@@ -2052,12 +2052,18 @@ export class ImagesComponent {
         if (request !== this.galleryRenderProbeRequest) return;
         const elapsedMs = performance.now() - startedAt;
         const host = this.elementRef.nativeElement as HTMLElement;
-        const renderedThumbnails = host.querySelectorAll('tr[app-thumbnail], app-thumbnail').length;
+        const table = host.querySelector<HTMLTableElement>('.detail-native-table');
+        const tbody = table?.querySelector<HTMLTableSectionElement>('tbody.details-list') ?? null;
+        const renderedRows = tbody?.querySelectorAll('tr[data-image-path]').length ?? 0;
+        const tbodyRows = tbody?.rows.length ?? 0;
+        const visibleImageCount = this.visibleDetailImages().length;
         if (elapsedMs >= 50 || images.length >= 500) {
           console.info('[Gallery.renderProbe] DOM update', JSON.stringify({
             elapsedMs: Math.round(elapsedMs * 10) / 10,
             imageCount: images.length,
-            renderedThumbnails,
+            renderedRows,
+            tbodyRows,
+            visibleImageCount,
             viewMode,
             dataSource,
             folder
