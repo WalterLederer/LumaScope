@@ -1073,13 +1073,12 @@ export class ImageGridComponent {
                 // Scroll only when it crosses a viewport edge; this preserves
                 // its natural position when moving through visible rows.
                 const rowRect = selectedRow.getBoundingClientRect();
-                // Let selection advance through a partially visible edge row.
-                // Scroll the list only after the selected row has completely
-                // left the viewport; otherwise the row is pushed away before
-                // the selection can reach the edge naturally.
-                if (rowRect.bottom <= visibleTop) {
+                // Keep the complete selected row visible below the sticky
+                // header. A partially clipped next row is not yet a usable
+                // visible target, so correct by only the amount it is clipped.
+                if (rowRect.top < visibleTop) {
                   viewport.scrollTop += rowRect.top - visibleTop;
-                } else if (rowRect.top >= viewportRect.bottom) {
+                } else if (rowRect.bottom > viewportRect.bottom) {
                   viewport.scrollTop += rowRect.bottom - viewportRect.bottom;
                 }
               } else {
