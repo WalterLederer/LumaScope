@@ -451,7 +451,7 @@
       } @else {
         @if (entryIndex === browseFolders().length) {
           @for (filler of thumbnailVirtualFolderFillers(); track filler) {
-            <div class="gallery-window-leading-spacer" aria-hidden="true"></div>
+            <div class="gallery-window-folder-filler" aria-hidden="true"></div>
           }
           @if ((viewMode() === 'thumbnails' || viewMode() === 'tiles') && thumbnailVirtualTopSpacer() > 0) {
             <div class="gallery-window-spacer gallery-window-spacer-top" aria-hidden="true" [style.height.px]="thumbnailVirtualTopSpacer()"></div>
