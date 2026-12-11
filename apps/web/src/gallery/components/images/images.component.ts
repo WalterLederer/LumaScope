@@ -138,6 +138,7 @@ export class ImagesComponent {
     formatOsDateTime(value);
 
   readonly selectedBrowseRowPath = signal<string | null>(null);
+  readonly keyboardFocusPath = signal<string | null>(null);
   private folderRowSelectionActive = false;
   private selectedDetailRowElement: HTMLElement | null = null;
   private selectedDetailRowPath: string | null = null;
@@ -230,6 +231,7 @@ export class ImagesComponent {
     this.selectedFolderRowElement?.classList.add('selected-folder-row');
     this.folderRowSelectionActive = true;
     this.selectedBrowseRowPath.set(path);
+    this.keyboardFocusPath.set(null);
     this.selectedImagePathChanged.emit(null);
     this.focusGalleryHost();
   };
@@ -882,6 +884,7 @@ export class ImagesComponent {
     if (this.selectedBrowseRowPath() === image.path && this.selectedImagePath() === image.path) return;
     this.folderRowSelectionActive = false;
     this.selectedBrowseRowPath.set(image.path);
+    this.keyboardFocusPath.set(null);
     // Forward the selected path immediately; the parent Image tab can be
     // clicked before the signal-driven synchronization effect runs.
     this.selectedImagePathChanged.emit(image.path);
@@ -920,7 +923,8 @@ export class ImagesComponent {
     this.folderRowSelectionActive = false;
     const domUpdateStartedAt = performance.now();
     this.updateDetailFileSelection(image.path, row);
-    if (this.selectedBrowseRowPath() !== null) this.selectedBrowseRowPath.set(null);
+    this.selectedBrowseRowPath.set(image.path);
+    this.keyboardFocusPath.set(null);
     const domUpdateMs = performance.now() - domUpdateStartedAt;
 
     // A clicked row is already visible. Let ImageGrid skip its deferred
@@ -1361,6 +1365,7 @@ export class ImagesComponent {
         this.updateDetailFileSelection(null);
         this.folderRowSelectionActive = false;
         this.selectedBrowseRowPath.set(next.path);
+        this.keyboardFocusPath.set(next.path);
         this.queueKeyboardSelection(next.path);
       })().catch(error => console.warn('[Gallery] Keyboard navigation failed:', error));
       return;
@@ -1385,7 +1390,8 @@ export class ImagesComponent {
         ? adjacent
         : null;
       this.updateDetailFileSelection(next.path, undefined, adjacentRow);
-      if (this.selectedBrowseRowPath() !== null) this.selectedBrowseRowPath.set(null);
+      this.selectedBrowseRowPath.set(next.path);
+      this.keyboardFocusPath.set(next.path);
       this.queueKeyboardSelection(next.path);
       const globalIndex = this.browseFolders().length + this.detailImageIndexStart() + nextIndex;
       this.scheduleDetailKeyboardScroll(globalIndex, nextIndex, adjacentRow);
@@ -2111,11 +2117,12 @@ export class ImagesComponent {
           if (this.selectedBrowseRowPath() !== path) this.selectedBrowseRowPath.set(path);
         } else {
           this.updateDetailFileSelection(path);
-          if (this.selectedBrowseRowPath() !== null) this.selectedBrowseRowPath.set(null);
+          if (this.selectedBrowseRowPath() !== path) this.selectedBrowseRowPath.set(path);
         }
       } else if (!this.folderRowSelectionActive) {
         this.updateDetailFileSelection(null);
         this.selectedBrowseRowPath.set(null);
+        this.keyboardFocusPath.set(null);
       }
     });
 
