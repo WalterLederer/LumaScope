@@ -177,7 +177,15 @@ export class ImageGridComponent {
     if (!grid) return;
     // Measure the one shared entry flow. Folders and files are the same
     // app-thumbnail host, so the grid geometry has no folder-specific branch.
-    const firstDirectItem = grid.querySelector<HTMLElement>(
+    // In a virtualized DB grid, the folder prefix remains before the
+    // top spacer. Measuring from its first folder to the first rendered file
+    // would include the spacer's millions of pixels and mistake that distance
+    // for a thumbnail row height. Anchor measurements after the spacer when
+    // it exists; otherwise the first folder/file belongs to the real flow.
+    const firstRenderedAfterSpacer = grid.querySelector<HTMLElement>(
+      ':scope > .gallery-window-spacer-top ~ app-thumbnail'
+    );
+    const firstDirectItem = firstRenderedAfterSpacer ?? grid.querySelector<HTMLElement>(
       ':scope > app-thumbnail, :scope > .gallery-window-leading-spacer'
     );
     const first = firstDirectItem ?? grid.querySelector<HTMLElement>('app-thumbnail');
