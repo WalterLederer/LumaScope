@@ -809,7 +809,7 @@
 
   @if (!fullScreen) {
     @let imagePosition = imagePosition$ | async;
-    @let statusPosition = activeImageSidebarTab() === 'gallery' && gallerySelectedFilePath() ? gallerySelectedPosition() : (imagePosition?.position ?? 0);
+    @let statusPosition = activeImageSidebarTab() === 'gallery' && gallerySelectedFilePath() ? gallerySelectedPosition() + galleryBrowseFolderCount() : (imagePosition?.position ?? 0);
     @let statusTotal = imagePosition?.total ?? 0;
     @let statusGpsLocation = formatStatusGpsLocation(selectedFileRecord());
     <footer class="image-status-bar" aria-label="Image status">
