@@ -199,7 +199,7 @@ export class GalleryState {
     const directory = this.selectedLocation$.value;
     if (!directory) return 0;
     if (this.dataSource$.value === 'filesystem') {
-      const index = this.filesystemFilePositions.get(sourcePath);
+      const index = this.filesystemFilePositions.get(sourcePath.toLocaleLowerCase());
       return index === undefined ? 0 : index + 1;
     }
     const sort = this.sortMode$.value;
@@ -385,7 +385,7 @@ export class GalleryState {
                 }
                 this.filesystemFiles = response.data;
                 const files = this.getFilteredFilesystemFiles();
-                this.filesystemFilePositions = new Map(files.map((file, index) => [file.path, index]));
+                this.filesystemFilePositions = new Map<string, number>(files.map((file, index) => [file.path.toLocaleLowerCase(), index] as const));
                 console.info('[GalleryFS] DONE folder enumeration', { directory: path, files: response.data.length, displayed: files.length, durationMs: Date.now() - startedAt });
                 // Filesystem mode already has the complete directory enumeration.
                 // Expose it directly; the database-only page window must not
