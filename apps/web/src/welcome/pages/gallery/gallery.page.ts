@@ -914,11 +914,24 @@ export class GalleryPage {
   };
 
   private lastUsedPhotoPath: string | null = null;
+  private pendingLastUsedPhotoPath: string | null = null;
+  private lastUsedPhotoPathTimer: ReturnType<typeof setTimeout> | null = null;
 
   protected readonly onLastUsedPhotoPathSelected = (path: string): void => {
     if (!path || path === this.lastUsedPhotoPath) return;
     this.lastUsedPhotoPath = path;
-    void this.refreshLastUsedFavoriteRows(path);
+    this.pendingLastUsedPhotoPath = path;
+
+    // Rapid successive row/tile notifications represent one user selection
+    // burst. Persist only its final path instead of issuing competing settings
+    // reads and writes for every intermediate selection.
+    if (this.lastUsedPhotoPathTimer !== null) clearTimeout(this.lastUsedPhotoPathTimer);
+    this.lastUsedPhotoPathTimer = setTimeout(() => {
+      this.lastUsedPhotoPathTimer = null;
+      const pendingPath = this.pendingLastUsedPhotoPath;
+      this.pendingLastUsedPhotoPath = null;
+      if (pendingPath) void this.refreshLastUsedFavoriteRows(pendingPath);
+    }, 200);
   };
 
   /** Update only the synthetic shortcut row; never re-enumerate favorite directories. */
