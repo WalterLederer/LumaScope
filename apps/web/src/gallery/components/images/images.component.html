@@ -433,14 +433,6 @@
     @if (thumbnailBrowseEntries().length === 0) {
       <p class="gallery-empty-state">{{ includeFilesRecursive() ? 'No files found in this folder and subfolders.' : 'No files found in this folder.' }}</p>
     } @else {
-    @if ((viewMode() === 'thumbnails' || viewMode() === 'tiles') && thumbnailVirtualTopSpacer() > 0) {
-      <div class="gallery-window-spacer gallery-window-spacer-top" aria-hidden="true" [style.height.px]="thumbnailVirtualTopSpacer()"></div>
-    }
-    @if (viewMode() === 'thumbnails' || viewMode() === 'tiles') {
-      @for (column of thumbnailVirtualLeadingSpacers(); track column) {
-        <div class="gallery-window-leading-spacer" aria-hidden="true"></div>
-      }
-    }
     @for (entry of thumbnailBrowseEntries(); track entry.path; let entryIndex = $index) {
       @if (entry.kind === 'folder') {
         <div class="gallery-folder-tile"
