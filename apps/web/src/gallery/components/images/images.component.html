@@ -195,6 +195,7 @@
       <tbody class="images details-list" [class.without-thumbnails]="viewMode() === 'details-no-thumbnails'">
         @for (folder of browseFolders(); track folder.path; let folderIndex = $index) {
           <tr #folderRow class="detail-virtual-row detail-folder-row"
+              [class.keyboard-focused]="keyboardFocusPath() === folder.path"
               [class.detail-virtual-even]="folderIndex % 2 === 1"
               [class.detail-virtual-odd]="folderIndex % 2 === 0"
               [class.selected-folder-row]="selectedBrowseRowPath() === folder.path"
@@ -389,13 +390,14 @@
   }
 } 
   @if (viewMode() !== 'details' && viewMode() !== 'details-no-thumbnails') {
-  @if (browseIncludeFolders() && browseFolders().length > 0) {
+  @if (useGroupedDateLayout() && browseIncludeFolders() && browseFolders().length > 0) {
     <div class="gallery-folder-grid" [class.info-tiles]="viewMode() === 'tiles'" role="list" aria-label="Subfolders">
       @for (folder of browseFolders(); track folder.path) {
         <div class="gallery-folder-tile"
              role="listitem"
              tabindex="0"
              [class.selected-folder-tile]="selectedBrowseRowPath() === folder.path"
+             [class.keyboard-focused]="keyboardFocusPath() === folder.path"
              [title]="folder.path"
              (click)="selectFolderRow(folder.path)"
              (dblclick)="openBrowseFolder(folder.path)"
