@@ -953,7 +953,7 @@ export class GalleryPage {
   /** Update only the synthetic shortcut row; never re-enumerate favorite directories. */
   private readonly refreshLastUsedFavoriteRows = async (photoPath: string, probeId: number): Promise<void> => {
     const startedAt = performance.now();
-    const changedFavorites = await this.galleryState.rememberSelectedPhoto(photoPath);
+    const changedFavorites = await this.galleryState.rememberOpenedPhoto(photoPath);
     const rememberMs = performance.now() - startedAt;
     if (changedFavorites.length === 0) {
       console.info('[Gallery.lastUsed] completed', JSON.stringify({
