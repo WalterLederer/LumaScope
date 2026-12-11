@@ -1380,6 +1380,19 @@ export class ImagesComponent {
       return;
     }
 
+    if (event.key === 'Enter') {
+      const selectedPath = this.selectedBrowseRowPath();
+      const selectedFolder = selectedPath
+        ? this.browseFolders().find(folder => folder.path === selectedPath)
+        : undefined;
+      if (selectedFolder) {
+        event.preventDefault();
+        event.stopPropagation();
+        this.openBrowseFolder(selectedFolder.path);
+        return;
+      }
+    }
+
     if (event.key === 'Enter' && activePath) {
       const images = this.displayedImages();
       const currentIndex = this.displayedImageIndexByPath().get(activePath);
