@@ -174,22 +174,17 @@ export class ImageGridComponent {
 
   private readonly updateThumbnailGridGeometry = (viewport: HTMLElement): void => {
     const grid = viewport.querySelector<HTMLElement>('.images');
-    const tiles = Array.from(viewport.querySelectorAll<HTMLElement>('.images > app-thumbnail'));
-    const first = tiles[0];
+    if (!grid) return;
+    // Measure the actual shared entry flow: folder tiles and file thumbnails
+    // occupy identical columns. Include only cell-sized virtual spacers;
+    // full-width top/bottom spacers are not columns.
+    const rowItems = Array.from(grid.querySelectorAll<HTMLElement>(
+      ':scope > .gallery-folder-tile, :scope > app-thumbnail, :scope > .gallery-window-leading-spacer'
+    ));
+    const first = rowItems[0];
     if (!first) return;
-    // offsetTop is relative to each tile's offsetParent and becomes unreliable
-    // when the gallery is grouped by date/month. Use viewport coordinates so
-    // tiles in the same visual row are counted together across all groups.
     const firstTop = first.getBoundingClientRect().top;
     const sameRowTolerance = 1;
-    // Measure within the first flex container only. Group headers and gaps
-    // between month containers must not be mistaken for a thumbnail row.
-    const firstContainerItems = Array.from(
-      first.parentElement?.querySelectorAll<HTMLElement>(':scope > app-thumbnail, :scope > .gallery-window-leading-spacer') ?? []
-    );
-    // Count invisible leading cells too: they occupy real flex columns even
-    // though they do not represent selectable files.
-    const rowItems = firstContainerItems.length > 0 ? firstContainerItems : tiles;
     const nextRow = rowItems.find(item => item.getBoundingClientRect().top > firstTop + sameRowTolerance);
     const styles = this.document.defaultView?.getComputedStyle(grid ?? first);
     const rowGap = Number.parseFloat(styles?.rowGap ?? '') || 0;
