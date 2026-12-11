@@ -369,7 +369,7 @@
 
               <div class="images" [class.thumbnails-mode]="viewMode() === 'thumbnails'" [class.info-tiles]="viewMode() === 'tiles'">
                 @for (image of monthGroup.images; track image.path) {
-                  <app-thumbnail [attr.data-image-path]="image.path" [class.selected-image]="selectedBrowseRowPath() === image.path" [class.keyboard-focused]="keyboardFocusPath() === image.path" [image]="image" [viewMode]="viewMode()" [databaseMode]="dataSource() === 'database'" [cacheStatus]="cacheStatuses().get(image.path) ?? null" [rowNumber]="imageRowNumber(image)"
+                  <app-thumbnail [attr.data-image-path]="image.path" [class.selected-image]="selectedBrowseRowPath() === image.path" [class.keyboard-focused]="keyboardFocusPath() === image.path" [image]="image" [viewMode]="viewMode()" [selected]="selectedBrowseRowPath() === image.path" [databaseMode]="dataSource() === 'database'" [cacheStatus]="cacheStatuses().get(image.path) ?? null" [rowNumber]="imageRowNumber(image)"
                                  (hovered)="hovered.emit($event)"
                                  (cacheUpdated)="cacheUpdated.emit($event)"
                                  (clicked)="selectThumbnail($event)"
