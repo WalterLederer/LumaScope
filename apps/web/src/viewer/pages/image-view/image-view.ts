@@ -1508,10 +1508,21 @@ export class ImageView {
 
   protected readonly setActiveImageSidebarTab = (tab: string): void => {
     if (!this.imageSidebarTabs.some(item => item.id === tab)) return;
+    const previousTab = this.activeImageSidebarTab();
     if (tab === 'gallery') this.browseWorkspaceInitialized.set(true);
     this.activeImageSidebarTab.set(tab);
-    // Browse stays mounted after first use; its cache statistics already react to
-    // image and cache revisions, so reopening the tab must not force a full refresh.
+    if (tab === 'gallery' && previousTab !== 'gallery') {
+      // Settings (General > Browse > File source) can change while the Browse
+      // workspace stays mounted but hidden. Refresh only after it becomes visible
+      // again so the table is rebuilt from the currently selected source.
+      this.document.defaultView?.requestAnimationFrame(() => {
+        if (this.activeImageSidebarTab() !== 'gallery') return;
+        const folder = this.gallerySelectedLocation();
+        if (folder) this.galleryState.navigateTo(folder, false, true).subscribe();
+      });
+    }
+    // Browse stays mounted after first use; reopening it now explicitly reloads
+    // the current folder so General > Browse > File source changes are reflected.
     if (tab === 'image' && this.activeImageSubTab() === 'cache') {
       this.refreshCurrentImageCache();
       void this.loadPhotoDatabaseRecord();
