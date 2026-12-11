@@ -363,8 +363,6 @@
   display: flex !important;
 }
 
-:host(.view-details-mode) > .detail-actions .detail-row-menu-trigger {
-
 /* The row must rise above following rows while its fixed menu is open. */
 :host(.view-details-mode.row-action-menu-open) {
   position: relative;
@@ -522,10 +520,6 @@
     var(--lumascope-table-hover-color, #d18b24) var(--lumascope-table-hover-opacity, 4%),
     transparent
   );
-}
-
-  /* Positioning is shared with the header cell in images.component.scss. */
-  right: 8px;
 }
 
 /* The row must rise above following rows while its fixed menu is open. */
