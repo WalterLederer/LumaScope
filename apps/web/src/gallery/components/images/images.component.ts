@@ -1306,11 +1306,9 @@ export class ImagesComponent {
       && target !== host.ownerDocument.body && target !== host.ownerDocument.documentElement) return;
 
     const isDetails = this.viewMode() === 'details' || this.viewMode() === 'details-no-thumbnails';
-    // During repeated detail-row navigation the local DOM selection is the
-    // authoritative cursor. Do not wait for the parent input round-trip.
-    const activePath = isDetails
-      ? (this.selectedDetailRowPath ?? this.selectedImagePath())
-      : this.selectedImagePath();
+    // During keyboard navigation the local row selection is the cursor in
+    // every gallery layout. Do not wait for the parent input round-trip.
+    const activePath = this.selectedDetailRowPath ?? this.selectedImagePath();
     const isThumbnailGrid = this.viewMode() === 'thumbnails' || this.viewMode() === 'tiles';
     const columns = Math.max(1, this.thumbnailColumns());
     const arrowDelta = event.key === 'ArrowLeft' ? -1
