@@ -64,6 +64,9 @@ export class GalleryPage {
   private readonly desktopApi = (this.document.defaultView as unknown as { desktop?: Desktop } | null)?.desktop;
 
   private readonly galleryState = inject(GalleryState);
+  protected readonly directoryRefreshProgress = this.galleryState.directoryRefreshProgress;
+  protected readonly cancelDirectoryRefresh = (): void => this.galleryState.cancelDirectoryRefresh();
+
 
   protected readonly galleryCacheBuild = inject(GalleryCacheBuild);
 
