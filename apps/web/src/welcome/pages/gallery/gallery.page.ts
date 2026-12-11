@@ -107,6 +107,7 @@ export class GalleryPage {
   protected readonly tree = viewChild(TreeComponent);
   private readonly imageGrid = viewChild(ImageGridComponent);
   readonly browseFolderCount = computed(() => this.imageGrid()?.browseFolders().length ?? 0);
+  readonly selectedBrowseFolderPosition = computed(() => this.imageGrid()?.selectedBrowseFolderPosition() ?? 0);
 
   
 
