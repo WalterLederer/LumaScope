@@ -62,10 +62,10 @@ describe('GalleryState', () => {
     expect(service).toBeTruthy();
   });
 
-  it('stores the complete last-used file path for its favorite root', async () => {
+  it('stores the complete last-used file path after opening a file', async () => {
     const filePath = '/pics/holiday/day-one/photo.jpg';
 
-    await service.rememberSelectedPhoto(filePath);
+    await service.rememberOpenedPhoto(filePath);
 
     expect(updateGalleryConfigMock).toHaveBeenCalledWith({
       lastUsedFilesByFavorite: { '/pics': filePath }
