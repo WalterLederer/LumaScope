@@ -212,7 +212,7 @@
               [folderIconFilter]="entry.folderIconFilter"
               [cacheStatus]="entry.isDirectory ? null : cacheStatuses().get(entry.path) ?? null"
               [detailProgress]="entry.isDirectory ? null : detailProgressByPath().get(entry.path) ?? null"
-              [rowNumber]="entry.isDirectory ? null : entry.globalIndex - browseFolders().length + 1"
+              [rowNumber]="entry.globalIndex + 1"
               [cacheStatusLoading]="cacheStatusLoading()"
               [locationDisplayName]="entry.isDirectory ? null : locationDisplayNames().get(entry.path) ?? null"
               [detailPath]="entry.isDirectory ? '' : relativeDetailPath(entry.image)"
