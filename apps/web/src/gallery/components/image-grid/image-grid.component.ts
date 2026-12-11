@@ -208,10 +208,13 @@ export class ImageGridComponent {
     if (this.thumbnailGeometryInitialized && geometryChanged && viewport.scrollTop > 0) {
       // Keep the first image row anchored when the viewport width or thumbnail
       // size changes the number or height of grid rows.
-      const previousRowPosition = viewport.scrollTop / previousRowHeight;
+      const previousFolderRows = Math.ceil(this.browseFolders().length / previousColumns);
+      const nextFolderRows = Math.ceil(this.browseFolders().length / columns);
+      const previousImageScrollTop = Math.max(0, viewport.scrollTop - previousFolderRows * previousRowHeight);
+      const previousRowPosition = previousImageScrollTop / previousRowHeight;
       const previousImageIndex = Math.floor(previousRowPosition) * previousColumns;
       const nextRowPosition = previousImageIndex / columns + (previousRowPosition % 1);
-      const nextScrollTop = Math.max(0, nextRowPosition * nextRowHeight);
+      const nextScrollTop = nextFolderRows * nextRowHeight + Math.max(0, nextRowPosition * nextRowHeight);
       viewport.scrollTop = nextScrollTop;
       this.detailScrollTop.set(nextScrollTop);
     }
@@ -350,7 +353,9 @@ export class ImageGridComponent {
 
     const rowHeight = Math.max(1, this.thumbnailRowHeight());
     const columns = Math.max(1, this.thumbnailColumns());
-    const firstVisibleIndex = Math.max(0, Math.floor(this.detailScrollTop() / rowHeight) * columns);
+    const folderRows = Math.ceil(this.browseFolders().length / columns);
+    const imageScrollTop = Math.max(0, this.detailScrollTop() - folderRows * rowHeight);
+    const firstVisibleIndex = Math.max(0, Math.floor(imageScrollTop / rowHeight) * columns);
     const visibleRows = Math.max(1, Math.ceil(this.detailViewportHeight() / rowHeight));
     const visibleEndIndex = firstVisibleIndex + visibleRows * columns;
     const windowStart = this.galleryState.galleryWindowStart();
