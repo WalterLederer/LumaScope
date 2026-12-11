@@ -163,6 +163,21 @@ export class ImagesComponent {
     }
   }
 
+  private cancelPendingDetailKeyboardSelection(): void {
+    if (this.detailKeyboardSelectionTimer !== null) {
+      clearTimeout(this.detailKeyboardSelectionTimer);
+      this.detailKeyboardSelectionTimer = null;
+    }
+  }
+
+  private scheduleDetailKeyboardSelection(path: string): void {
+    this.cancelPendingDetailKeyboardSelection();
+    this.detailKeyboardSelectionTimer = setTimeout(() => {
+      this.detailKeyboardSelectionTimer = null;
+      this.selectedImagePathChanged.emit(path);
+    }, 250);
+  }
+
   private focusGalleryHost(): void {
     const host = this.elementRef.nativeElement as HTMLElement;
     if (host.ownerDocument.activeElement !== host) host.focus({ preventScroll: true });
@@ -170,6 +185,7 @@ export class ImagesComponent {
 
   protected readonly selectFolderRow = (path: string, row?: HTMLElement): void => {
     if (!path?.trim()) return;
+    this.cancelPendingDetailKeyboardSelection();
     this.selectedDetailRowElement?.classList.remove('selected-image');
     this.selectedDetailRowElement = null;
     this.selectedDetailRowPath = null;
@@ -276,6 +292,7 @@ export class ImagesComponent {
   private cacheAbortController: AbortController | null = null;
   private readonly cacheStatusPathRequests = new Map<string, number>();
   private keyboardNavigationRequest = 0;
+  private detailKeyboardSelectionTimer: ReturnType<typeof setTimeout> | null = null;
   readonly cacheStatuses = signal<Map<string, CacheImageStatus>>(new Map());
   readonly cacheStatusLoading = signal(false);
   readonly cacheRunActive = signal(false);
@@ -808,6 +825,7 @@ export class ImagesComponent {
   };
 
   protected readonly selectThumbnail = (image: FileInfo): void => {
+    this.cancelPendingDetailKeyboardSelection();
     this.folderRowSelectionActive = false;
     this.selectedBrowseRowPath.set(image.path);
     // Forward the selected path immediately; the parent Image tab can be
@@ -823,6 +841,7 @@ export class ImagesComponent {
   };
 
   protected readonly onDetailRowSelected = (image: FileInfo, row?: ThumbnailComponent): void => {
+    this.cancelPendingDetailKeyboardSelection();
     // A row can report the same selection through more than one interaction
     // path. Once this exact row is already selected, do not repeat the parent
     // path update, preview notification, or Last used folder lookup.
@@ -1259,9 +1278,13 @@ export class ImagesComponent {
     if (target instanceof Node && !host.contains(target)
       && target !== host.ownerDocument.body && target !== host.ownerDocument.documentElement) return;
 
-    const activePath = this.selectedImagePath();
-    const isThumbnailGrid = this.viewMode() === 'thumbnails' || this.viewMode() === 'tiles';
     const isDetails = this.viewMode() === 'details' || this.viewMode() === 'details-no-thumbnails';
+    // During repeated detail-row navigation the local DOM selection is the
+    // authoritative cursor. Do not wait for the parent input round-trip.
+    const activePath = isDetails
+      ? (this.selectedDetailRowPath ?? this.selectedImagePath())
+      : this.selectedImagePath();
+    const isThumbnailGrid = this.viewMode() === 'thumbnails' || this.viewMode() === 'tiles';
     const columns = Math.max(1, this.thumbnailColumns());
     const arrowDelta = event.key === 'ArrowLeft' ? -1
       : event.key === 'ArrowRight' ? 1
@@ -1315,7 +1338,9 @@ export class ImagesComponent {
       const next = images[nextIndex];
       this.updateDetailFileSelection(next.path);
       if (this.selectedBrowseRowPath() !== null) this.selectedBrowseRowPath.set(null);
-      this.selectedImagePathChanged.emit(next.path);
+      // Publish only the settled selection. Emitting every key repeats a
+      // parent signal/input update across the whole visible detail table.
+      this.scheduleDetailKeyboardSelection(next.path);
       queueMicrotask(() => {
         const globalIndex = this.browseFolders().length + this.detailImageIndexStart() + nextIndex;
         const rendered = host.querySelector<HTMLElement>(`[data-global-index="${globalIndex}"]`);
@@ -2253,6 +2278,7 @@ export class ImagesComponent {
     });
 
     this.destroyRef.onDestroy(() => {
+      this.cancelPendingDetailKeyboardSelection();
       this.cacheStatusRequest++;
       this.cleanupObserver();
     });
