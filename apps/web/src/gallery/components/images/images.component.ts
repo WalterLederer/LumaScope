@@ -140,7 +140,6 @@ export class ImagesComponent {
   private folderRowSelectionActive = false;
   private selectedDetailRowElement: HTMLElement | null = null;
   private selectedDetailRowPath: string | null = null;
-  private keyboardNavigationKeyDown = false;
   private pendingKeyboardSelectionPath: string | null = null;
   private detailSelectionProbeId = 0;
 
@@ -166,12 +165,13 @@ export class ImagesComponent {
   private cancelPendingDetailKeyboardSelection(): void {
     this.pendingKeyboardSelectionPath = null;
     this.pendingGridKeyboardDeltas.length = 0;
-    this.keyboardNavigationKeyDown = false;
   }
 
   private queueKeyboardSelection(path: string): void {
     this.pendingKeyboardSelectionPath = path;
-    if (!this.keyboardNavigationKeyDown) this.flushKeyboardSelection();
+    // Commit every navigation step immediately; deferring until keyup collapses
+    // all OS-generated key-repeat events into a single final selection.
+    this.flushKeyboardSelection();
   }
 
   private flushKeyboardSelection(): void {
@@ -2098,7 +2098,6 @@ export class ImagesComponent {
     const isArrowKey = event.key === 'ArrowLeft' || event.key === 'ArrowRight'
       || event.key === 'ArrowUp' || event.key === 'ArrowDown';
     if (isArrowKey) {
-      this.keyboardNavigationKeyDown = true;
       const startedAt = performance.now();
       this.onThumbnailListKeydown(event);
       if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
@@ -2117,8 +2116,7 @@ export class ImagesComponent {
     const isArrowKey = event.key === 'ArrowLeft' || event.key === 'ArrowRight'
       || event.key === 'ArrowUp' || event.key === 'ArrowDown';
     if (!isArrowKey) return;
-    this.keyboardNavigationKeyDown = false;
-    this.flushKeyboardSelection();
+    // Selection is committed on each keydown, not deferred to keyup.
   };
 
   constructor() {
@@ -2385,7 +2383,6 @@ export class ImagesComponent {
 
     this.destroyRef.onDestroy(() => {
       this.cancelPendingDetailKeyboardSelection();
-      this.keyboardNavigationKeyDown = false;
       this.cacheStatusRequest++;
       this.cleanupObserver();
     });
