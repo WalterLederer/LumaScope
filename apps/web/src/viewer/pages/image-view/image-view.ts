@@ -160,6 +160,7 @@ export class ImageView {
   private readonly galleryState = inject(GalleryState);
   private readonly galleryPage = viewChild(GalleryPage);
   protected readonly galleryBrowseFolderCount = computed(() => this.galleryPage()?.browseFolderCount() ?? 0);
+  protected readonly gallerySelectedFolderPosition = computed(() => this.galleryPage()?.selectedBrowseFolderPosition() ?? 0);
   private readonly galleryThumbSize = toSignal(this.galleryState.thumbSize(), { initialValue: defaultThumbnailSize });
   protected readonly gallerySelectedLocation = toSignal(this.galleryState.selectedLocation(), { initialValue: null });
   private readonly galleryDiagnosticImages = toSignal(this.galleryState.images(), { initialValue: [] });
