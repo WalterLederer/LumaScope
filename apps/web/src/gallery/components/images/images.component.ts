@@ -859,6 +859,7 @@ export class ImagesComponent {
     // Forward the selected path immediately; the parent Image tab can be
     // clicked before the signal-driven synchronization effect runs.
     this.selectedImagePathChanged.emit(image.path);
+    this.lastUsedPhotoPathSelected.emit(image.path);
     this.focusGalleryHost();
     this.selected.emit(image);
   };
