@@ -701,3 +701,31 @@
   border: 0 !important;
   line-height: 0;
 }
+
+
+.browse-source-indicators {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  min-width: 100%;
+  font-size: 13px;
+  line-height: 1;
+}
+
+.browse-source-indicator {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 15px;
+  height: 17px;
+  border-radius: 3px;
+  color: var(--color-content-default-low, #888);
+  opacity: 0.45;
+}
+
+.browse-source-indicator.active {
+  color: var(--color-content-default, currentColor);
+  background: var(--color-surface-selected, rgb(120 160 210 / 22%));
+  opacity: 1;
+}
