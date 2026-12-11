@@ -4,12 +4,10 @@
 @if (viewMode() === 'details' || viewMode() === 'details-no-thumbnails') {
   <td class="detail-row-number"><span class="lumascope-table-row-number">{{ rowNumber() ?? '' }}</span></td>
   <td class="detail-actions">
-    @if (selected()) {
-      <button type="button" class="lumascope-menu-trigger detail-row-menu-trigger"
-              [cdkMenuTriggerFor]="rowActionsMenu"
-              [attr.aria-label]="'File actions for ' + image().name"
-              title="File actions" (click)="$event.stopPropagation()">☰</button>
-    }
+    <button type="button" class="lumascope-menu-trigger detail-row-menu-trigger"
+            [cdkMenuTriggerFor]="rowActionsMenu"
+            [attr.aria-label]="'File actions for ' + image().name"
+            title="File actions" (click)="$event.stopPropagation()">☰</button>
   </td>
     <td class="thumbnail-preview detail-thumb" [class.detail-missing-value]="viewMode() === 'details' && (hasError() || detailMissing.thumbnail())" [title]="image().name">
       @if (viewMode() === 'details') {
