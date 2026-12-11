@@ -1335,8 +1335,16 @@ export class ImagesComponent {
         ));
         if (nextIndex === currentIndex) continue;
         if (nextIndex < folders.length) {
-          this.updateDetailFileSelection(null);
-          this.selectFolderRow(folders[nextIndex].path);
+          const folderPath = folders[nextIndex].path;
+          this.pendingKeyboardSelectionPath = null;
+          this.selectedDetailRowElement?.classList.remove('selected-image');
+          this.selectedDetailRowElement = null;
+          this.selectedDetailRowPath = null;
+          this.folderRowSelectionActive = true;
+          this.selectedBrowseRowPath.set(folderPath);
+          this.keyboardFocusPath.set(folderPath);
+          this.selectedImagePathChanged.emit(null);
+          this.focusGalleryHost();
           continue;
         }
         const nextPosition = nextIndex - folders.length + 1;
