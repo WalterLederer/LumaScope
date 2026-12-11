@@ -562,6 +562,52 @@ export class GalleryState {
     });
   };
 
+
+  /** Reconcile the visible folder with disk before refreshing the Browse list. */
+  readonly refreshDirectory = async (directory: string): Promise<void> => {
+    if (!directory.trim()) return;
+    if (this.dataSource$.value !== 'database') {
+      await firstValueFrom(this.navigateTo(directory, false, true));
+      return;
+    }
+
+    const recursive = this.includeFilesRecursive$.value;
+    const pending = [directory];
+    const visited = new Set<string>();
+    let scannedDirectories = 0;
+    let incompleteDirectories = 0;
+
+    while (pending.length > 0) {
+      const current = pending.shift()!;
+      const key = current.replace(/[\\/]+/g, '\\\\').replace(/\\+$/, '').toLocaleLowerCase();
+      if (visited.has(key)) continue;
+      visited.add(key);
+
+      try {
+        // Disable per-directory notifications; refresh the gallery once after
+        // the complete reconciliation rather than triggering repeated reads.
+        const result = await this.cacheManager.scanGalleryDirectory(current, false, false);
+        scannedDirectories++;
+        if (!result.complete) incompleteDirectories++;
+        if (recursive) pending.push(...result.directories);
+      } catch (error) {
+        incompleteDirectories++;
+        console.warn('[GalleryDB] Directory reconciliation failed', { directory: current, error });
+      }
+    }
+
+    if (incompleteDirectories > 0) {
+      console.warn('[GalleryDB] Refresh reconciliation was incomplete', {
+        directory, scannedDirectories, incompleteDirectories
+      });
+    }
+
+    // Do not jump back to an old folder if the user navigated elsewhere while
+    // the filesystem scan was running.
+    if (this.selectedLocation$.value !== directory || this.dataSource$.value !== 'database') return;
+    await firstValueFrom(this.navigateTo(directory, false, true));
+  };
+
   private readonly refreshLoadedGalleryPages = async (directory: string): Promise<void> => {
     if (this.dataSource$.value === 'filesystem') {
       this.navigateTo(directory, false, true).subscribe();
