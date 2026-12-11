@@ -175,14 +175,12 @@ export class ImageGridComponent {
   private readonly updateThumbnailGridGeometry = (viewport: HTMLElement): void => {
     const grid = viewport.querySelector<HTMLElement>('.images');
     if (!grid) return;
-    // Measure the actual shared entry flow: folders, files and virtual leading
-    // cells all occupy columns. In a virtual DB window the folder row may be
-    // only partially filled, so count the fullest rendered row, not just the
-    // first row (which could otherwise undercount columns by the folder count).
+    // Measure the one shared entry flow. Folders and files are the same
+    // app-thumbnail host, so the grid geometry has no folder-specific branch.
     const firstDirectItem = grid.querySelector<HTMLElement>(
-      ':scope > .gallery-folder-tile, :scope > app-thumbnail, :scope > .gallery-window-leading-spacer'
+      ':scope > app-thumbnail, :scope > .gallery-window-leading-spacer'
     );
-    const first = firstDirectItem ?? grid.querySelector<HTMLElement>('.gallery-folder-tile, app-thumbnail');
+    const first = firstDirectItem ?? grid.querySelector<HTMLElement>('app-thumbnail');
     if (!first) return;
     const flowContainer = first.parentElement ?? grid;
     const rowItems = Array.from(flowContainer.querySelectorAll<HTMLElement>(
@@ -203,8 +201,7 @@ export class ImageGridComponent {
       }
     }
     const columns = Math.max(1, ...rowCounts);
-    // Use file-thumbnail geometry for row height: a folder row can be followed
-    // by a full-width virtual spacer before the first loaded file row.
+    // All entries use the same thumbnail host dimensions.
     const heightAnchor = rowItems.find(item => item.matches('app-thumbnail')) ?? first;
     const firstTop = heightAnchor.getBoundingClientRect().top;
     const nextRow = rowItems.find(item => item.getBoundingClientRect().top > firstTop + sameRowTolerance);
