@@ -882,18 +882,37 @@ export class ImagesComponent {
   }
   readonly detailActionsColumnPosition = computed<'left' | 'right'>(() => 'left');
 
-  protected readonly relativeDetailPath = (image: FileInfo): string => {
+  // Relative paths are displayed in every Details row. Compute them when the
+  // folder or file list changes, not again for every row on every selection-
+  // driven change-detection pass.
+  private readonly relativeDetailPaths = computed(() => {
     const root = (this.folderPath() ?? '').replace(/[\\/]+$/, '');
-    const parent = (image.parent ?? '').replace(/[\\/]+$/, '');
-    if (!root || !parent) return parent || '';
     const normalizedRoot = root.replace(/\\/g, '/').toLocaleLowerCase();
-    const normalizedParent = parent.replace(/\\/g, '/');
-    if (normalizedParent.toLocaleLowerCase() === normalizedRoot) return '.';
-    if (normalizedParent.toLocaleLowerCase().startsWith(normalizedRoot + '/')) {
-      return normalizedParent.slice(normalizedRoot.length + 1).replace(/\//g, '\\');
+    const paths = new Map<string, string>();
+
+    for (const image of this.images() ?? []) {
+      const parent = (image.parent ?? '').replace(/[\\/]+$/, '');
+      if (!root || !parent) {
+        paths.set(image.path, parent || '');
+        continue;
+      }
+
+      const normalizedParent = parent.replace(/\\/g, '/');
+      const lowerParent = normalizedParent.toLocaleLowerCase();
+      if (lowerParent === normalizedRoot) {
+        paths.set(image.path, '.');
+      } else if (lowerParent.startsWith(normalizedRoot + '/')) {
+        paths.set(image.path, normalizedParent.slice(normalizedRoot.length + 1).replace(/\//g, '\\\\'));
+      } else {
+        paths.set(image.path, parent);
+      }
     }
-    return parent;
-  };
+
+    return paths;
+  });
+
+  protected readonly relativeDetailPath = (image: FileInfo): string =>
+    this.relativeDetailPaths().get(image.path) ?? image.parent ?? '';
 
 
   openDetailPreferences(): void {
