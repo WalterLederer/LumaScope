@@ -44,7 +44,6 @@ import { formatDecimalNumber, formatNumber } from '../../../ui/utils/format-numb
 import { GalleryViewMode, groupImagesByYearAndMonth, YearGroup } from './images.component.types';
 
 type DetailSortColumn = 'name' | 'date' | 'gpsDate' | 'size' | 'suffix' | 'gps' | 'location' | 'path';
-type BrowseFolderEntry = { path: string; name: string; modifiedAt?: number; status: 'unverified' | 'normal' | 'cacheOnly' | 'empty' | 'noContent'; iconFilter: string };
 type BrowseEntry = { path: string; image: FileInfo; isDirectory: boolean; folderIconFilter: string };
 
 type DetailTableColorKey = 'date' | 'gpsDate' | 'dimensions' | 'size' | 'selectedRow' | 'oddRow' | 'evenRow' | 'filteredRow';
