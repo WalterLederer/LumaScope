@@ -15,7 +15,7 @@ import {
   output,
   signal
 } from '@angular/core';
-import { IconComponent, TextComponent, TitleComponent, ButtonTooltipDirective} from '@light-matter/ui';
+import { TextComponent, TitleComponent, ButtonTooltipDirective } from '@light-matter/ui';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { BackgroundReverseGeocodingStatus, CacheDirectoryStats, CacheImageStatus, supportedFileExtensions, formatOsDateTime } from 'internal-api';
 import { FileSystem } from '../../../ipc/file-system';
@@ -89,7 +89,6 @@ const defaultDetailTablePreferences: DetailTablePreferences = {
     TableColumnReorderDirective,
     TableColumnLockDirective,
     TableHeightResizeDirective,
-    IconComponent,
     TitleComponent,
     CdkMenu,
     CdkMenuItem,
@@ -947,7 +946,6 @@ export class ImagesComponent {
         inAngularZone,
         domUpdateMs: Math.round(domUpdateMs * 10) / 10,
         selectedPathEmitMs: Math.round(selectedPathEmitMs * 10) / 10,
-        lastUsedEmitMs: Math.round(lastUsedEmitMs * 10) / 10,
         selectedEmitMs: Math.round(selectedEmitMs * 10) / 10,
         handlerMs: Math.round(handlerMs * 10) / 10,
         throughRenderMs: Math.round((performance.now() - startedAt) * 10) / 10
