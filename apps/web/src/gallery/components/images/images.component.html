@@ -154,7 +154,7 @@
           </th>
         </tr>
         <tr class="detail-header detail-header-statistics" [class.cache-build-active]="cacheRunActive() || !cacheStatsLoaded()">
-          <th data-table-column-key="number" class="detail-row-number-statistics lumascope-table-column-header-cell" scope="col"><span class="column-count">{{ totalFileCountKnown() ? formatNumber(totalFileCount()) : '?' }}</span></th>
+          <th data-table-column-key="number" class="detail-row-number-statistics lumascope-table-column-header-cell" scope="col"><span class="column-count">{{ totalFileCountKnown() ? formatNumber(totalBrowseEntryCount()) : '?' }}</span></th>
           <th data-table-column-key="actions" class="detail-actions-statistics lumascope-table-column-header-cell" scope="col" aria-label="Browse file source">
             <button type="button" class="browse-source-switch" (click)="requestBrowseDataSourceSwitch()"
                     [attr.aria-label]="'Switch Browse source from ' + (dataSource() === 'filesystem' ? 'File system' : 'Photo database')"
@@ -413,7 +413,7 @@
                      [image]="entry.image" [viewMode]="viewMode()" [selected]="selectedBrowseRowPath() === entry.path" [databaseMode]="dataSource() === 'database'"
                      [folderIconFilter]="entry.folderIconFilter"
                      [cacheStatus]="entry.isDirectory ? null : cacheStatuses().get(entry.path) ?? null"
-                     [rowNumber]="entry.isDirectory ? null : thumbnailImageIndexStart() + entryIndex - browseFolders().length + 1"
+                     [rowNumber]="entry.globalIndex + 1"
                      (hovered)="hovered.emit($event)"
                      (cacheUpdated)="cacheUpdated.emit($event)"
                      (clicked)="selectThumbnail($event)"
