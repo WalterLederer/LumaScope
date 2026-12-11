@@ -228,15 +228,6 @@ export class ImageGridComponent {
   protected readonly onGalleryScroll = (event: Event): void => {
     const viewport = event.currentTarget as HTMLElement;
     const header = viewport.querySelector<HTMLElement>('.detail-native-table thead');
-    if (event.isTrusted) {
-      const location = this.selectedLocation();
-      const selectedPath = this.selectedImagePath();
-      if (location && selectedPath) {
-        this.userScrolledSelectionScope = JSON.stringify([
-          location, selectedPath, this.viewMode(), this.selectionVisibilityActive()
-        ]);
-      }
-    }
     this.detailScrollTop.set(viewport.scrollTop);
     this.detailViewportHeight.set(viewport.clientHeight);
     this.detailHeaderHeight.set(header?.getBoundingClientRect().height ?? 0);
@@ -804,7 +795,29 @@ export class ImageGridComponent {
     this.galleryState.changeThumbnailSize(allThumbnailSizes[next]);
   };
 
+  private markUserScrolledSelectionScope(): void {
+    const location = this.selectedLocation();
+    const selectedPath = this.selectedImagePath();
+    if (!location || !selectedPath) return;
+    this.userScrolledSelectionScope = JSON.stringify([
+      location, selectedPath, this.viewMode(), this.selectionVisibilityActive()
+    ]);
+  }
+
+  protected readonly onGalleryPointerDown = (event: PointerEvent): void => {
+    const viewport = event.currentTarget as HTMLElement;
+    const rect = viewport.getBoundingClientRect();
+    const verticalScrollbarWidth = viewport.offsetWidth - viewport.clientWidth;
+    const horizontalScrollbarHeight = viewport.offsetHeight - viewport.clientHeight;
+    const onVerticalScrollbar = verticalScrollbarWidth > 0
+      && event.clientX >= rect.right - verticalScrollbarWidth;
+    const onHorizontalScrollbar = horizontalScrollbarHeight > 0
+      && event.clientY >= rect.bottom - horizontalScrollbarHeight;
+    if (onVerticalScrollbar || onHorizontalScrollbar) this.markUserScrolledSelectionScope();
+  };
+
   protected readonly onGalleryWheel = (event: WheelEvent): void => {
+    if (!event.ctrlKey && event.deltaY !== 0) this.markUserScrolledSelectionScope();
     if (!event.ctrlKey || !this.selectionVisibilityActive()) return;
     if (this.viewMode() !== 'details' && this.viewMode() !== 'details-no-thumbnails') return;
     if (event.deltaY === 0) return;
