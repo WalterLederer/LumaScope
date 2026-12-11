@@ -707,3 +707,26 @@
 :host(.directory-entry.view-tiles) .thumbnail-folder-info-spacer {
   min-height: 1.35em;
 }
+
+
+.thumbnail-source-missing {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 1px 5px;
+  border-radius: 3px;
+  background: #f2b4b4;
+  color: #651515;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1.35;
+  vertical-align: middle;
+}
+
+.thumbnail-source-missing-overlay {
+  position: absolute;
+  z-index: 5;
+  left: 5px;
+  bottom: 5px;
+  margin: 0;
+  pointer-events: none;
+}
