@@ -42,7 +42,7 @@
                     (sortByChanged)="onSortByChange($event)"
                     (sortDirChanged)="onSortDirChange($event)"
                     (openRequested)="openImage($event)"
-                    (selectedImagePathChanged)="onSelectedImagePathChanged($event)"\n                    (lastUsedPhotoPathSelected)="onLastUsedPhotoPathSelected($event)"
+                    (selectedImagePathChanged)="onSelectedImagePathChanged($event)"\n                    (lastUsedPhotoPathOpened)="onLastUsedPhotoPathOpened($event)"
                      (folderRefreshRequested)="refreshSelectedFolder($event)" />
   </ui-side-panel>
 } @else {
@@ -84,7 +84,7 @@
                     (sortByChanged)="onSortByChange($event)"
                     (sortDirChanged)="onSortDirChange($event)"
                     (openRequested)="openImage($event)"
-                    (selectedImagePathChanged)="onSelectedImagePathChanged($event)"\n                    (lastUsedPhotoPathSelected)="onLastUsedPhotoPathSelected($event)"
+                    (selectedImagePathChanged)="onSelectedImagePathChanged($event)"\n                    (lastUsedPhotoPathOpened)="onLastUsedPhotoPathOpened($event)"
                     (folderRefreshRequested)="refreshSelectedFolder($event)" />
   }
 }
