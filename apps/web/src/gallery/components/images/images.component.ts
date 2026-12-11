@@ -438,6 +438,7 @@ export class ImagesComponent {
   readonly windowStart = input(0);
   readonly totalFileCount = input(0);
   readonly totalFileCountKnown = input(false);
+  readonly totalBrowseEntryCount = computed(() => this.totalFileCount() + this.browseFolders().length);
   readonly unfilteredFileCount = input<number | null>(null);
   readonly nameFilterCountLabel = computed(() => {
     const filteredCount = this.totalFileCountKnown() ? formatNumber(this.totalFileCount()) : '?';
