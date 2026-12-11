@@ -1396,65 +1396,8 @@ export class ImageView {
   // Browse row selection is independent from the image currently loaded in the viewer.
   // Selecting rows must not run the viewer's image-loading and metadata effects.
   protected readonly gallerySelectedFilePath = signal<string | null>(null);
-  protected readonly gallerySelectionPersistenceReady = signal(false);
-  private gallerySelectionPersistTimer: ReturnType<typeof setTimeout> | null = null;
-  private readonly gallerySelectionsByLocation = signal<Record<string, string>>({});
-  private gallerySelectionRestoreLocation: string | null = null;
   protected readonly gallerySelectedDimensions = signal<ImageDimensions>({ width: 0, height: 0 });
   protected readonly gallerySelectedPosition = signal(0);
-
-  private readonly galleryLocationSelectionRestoreEffect = effect(onCleanup => {
-    const location = this.gallerySelectedLocation();
-    if (!location || !this.gallerySelectionPersistenceReady()) return;
-
-    const locationKey = this.normalizeGalleryLocationKey(location);
-    // Persisting a newly clicked file also updates the map. Do not treat that
-    // update as a folder switch and restart restoration for the same folder.
-    if (this.gallerySelectionRestoreLocation === locationKey) return;
-    this.gallerySelectionRestoreLocation = locationKey;
-
-    const savedPath = this.gallerySelectionsByLocation()[locationKey] ?? null;
-    if (!savedPath) {
-      this.gallerySelectedFilePath.set(null);
-      return;
-    }
-    // Publish the saved path before awaiting its position so the gallery does
-    // not auto-select its first row while the restore lookup is in flight.
-    this.gallerySelectedFilePath.set(savedPath);
-
-    let cancelled = false;
-    void (async () => {
-      await firstValueFrom(this.galleryState.galleryLoading().pipe(
-        filter(loading => !loading),
-        take(1)
-      ));
-      if (cancelled) return;
-
-      const position = await this.galleryState.getGalleryFilePosition(savedPath);
-      if (cancelled) return;
-      if (position <= 0) {
-        const fallbackPath = this.galleryDiagnosticImages()[0]?.path ?? null;
-        this.gallerySelectedFilePath.set(fallbackPath);
-        if (fallbackPath) this.onGallerySelectedFileChanged(fallbackPath);
-        return;
-      }
-
-      this.gallerySelectedFilePath.set(savedPath);
-      const windowOffset = Math.floor((position - 1) / this.galleryState.galleryWindowSize)
-        * this.galleryState.galleryWindowSize;
-      if (windowOffset !== this.galleryState.galleryWindowStart()) {
-        this.galleryState.loadGalleryWindow(windowOffset);
-      }
-    })().catch(error => {
-      if (cancelled) return;
-      console.warn('[Browse] Could not restore the selected file for folder:', location, error);
-    });
-
-    onCleanup(() => { cancelled = true; });
-  });
-
-  private readonly normalizeGalleryLocationKey = (location: string): string =>
-    location.replace(/\\/g, '/').replace(/[\\/]+$/, '').toLocaleLowerCase();
 
   // The highlighted Browse row changes immediately, but status metadata is
   // only useful for the settled selection. Debounce this work so keyboard
@@ -1521,39 +1464,12 @@ export class ImageView {
   });
 
   protected readonly onGallerySelectedFileChanged = (path: string | null): void => {
-    const currentImages = this.galleryDiagnosticImages();
-    // The grid emits null while its folder is being populated. Keep the last
-    // persisted path until the restored/current folder has actual rows.
-    if (path === null && currentImages.length === 0) return;
-
-    // This is only the highlighted Browse row. Do not route it through
-    // ViewNavigator.selectImage: that updates the active viewer and runs all
-    // image-selection effects on every click and every Up/Down key.
-    // The grid can report the same row through more than one synchronization
-    // path. Do not repeat map updates or schedule another settings write.
+    // Current row selection is transient UI state only. It is never persisted
+    // or restored when a favorite/folder is opened.
     if (this.gallerySelectedFilePath() === path) return;
     this.gallerySelectedFilePath.set(path);
-
-    if (!this.gallerySelectionPersistenceReady()) return;
-    const location = this.gallerySelectedLocation();
-    if (!location) return;
-
-    const key = this.normalizeGalleryLocationKey(location);
-
-    // Keyboard navigation can change the marked row many times per second.
-    // Keep the restore-state signal quiet while keys are repeating: it is only
-    // needed after the final selection has settled or when the folder changes.
-    if (this.gallerySelectionPersistTimer !== null) clearTimeout(this.gallerySelectionPersistTimer);
-    this.gallerySelectionPersistTimer = setTimeout(() => {
-      this.gallerySelectionPersistTimer = null;
-      const selections = { ...this.gallerySelectionsByLocation() };
-      if (path) selections[key] = path;
-      else delete selections[key];
-      this.gallerySelectionsByLocation.set(selections);
-      this.configuration.updateGalleryConfig({ selectedFilesByLocation: selections });
-      const titlePath = path ?? this.selectedImageSignal()?.path ?? this.gallerySelectedLocation() ?? '';
-      this.processManager.setWindowTitle(this.makeWindowTitle(titlePath)).catch(() => undefined);
-    }, 180);
+    const titlePath = path ?? this.selectedImageSignal()?.path ?? this.gallerySelectedLocation() ?? '';
+    this.processManager.setWindowTitle(this.makeWindowTitle(titlePath)).catch(() => undefined);
   };
 
   protected readonly onGalleryImageOpened = (): void => {
@@ -2915,16 +2831,6 @@ export class ImageView {
   };
 
   constructor() {
-    this.destroyRef.onDestroy(() => {
-      if (this.gallerySelectionPersistTimer !== null) clearTimeout(this.gallerySelectionPersistTimer);
-      this.gallerySelectionPersistTimer = null;
-    });
-    this.configuration.config().pipe(take(1)).subscribe(config => {
-      const selections = { ...(config.gallery.selectedFilesByLocation ?? {}) };
-      this.gallerySelectionsByLocation.set(selections);
-      this.gallerySelectionPersistenceReady.set(true);
-    });
-
     this.selectedImage$
       .pipe(distinctUntilChanged((previous, current) => previous?.path === current?.path), takeUntilDestroyed(this.destroyRef))
       .subscribe(image => {
