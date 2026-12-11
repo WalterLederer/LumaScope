@@ -388,7 +388,7 @@
   }
 } 
   @if (viewMode() !== 'details' && viewMode() !== 'details-no-thumbnails') {
-  @if (useGroupedDateLayout()) {
+  @if (useGroupedDateLayout() && !browseIncludeFolders()) {
   <div class="gallery-layout">
     <div class="groups-container">
       @for (yearGroup of groupedImages(); track yearGroup.year) {
@@ -430,7 +430,7 @@
   </div>
 } @else {
   <div class="images" [class.info-tiles]="viewMode() === 'tiles'">
-    @if (imageList === null || imageList.length === 0) {
+    @if (thumbnailBrowseEntries().length === 0) {
       <p class="gallery-empty-state">{{ includeFilesRecursive() ? 'No files found in this folder and subfolders.' : 'No files found in this folder.' }}</p>
     } @else {
     @if ((viewMode() === 'thumbnails' || viewMode() === 'tiles') && thumbnailVirtualTopSpacer() > 0) {
