@@ -1296,10 +1296,12 @@ export class ImagesComponent {
       && target !== host.ownerDocument.body && target !== host.ownerDocument.documentElement) return;
 
     const isDetails = this.viewMode() === 'details' || this.viewMode() === 'details-no-thumbnails';
-    // During keyboard navigation the local row selection is the cursor in
-    // every gallery layout. Do not wait for the parent input round-trip.
-    const activePath = this.selectedDetailRowPath ?? this.selectedImagePath();
     const isThumbnailGrid = this.viewMode() === 'thumbnails' || this.viewMode() === 'tiles';
+    // The grid owns its cursor through selectedBrowseRowPath. A stale detail
+    // row must never override the current tile selection after a view switch.
+    const activePath = isThumbnailGrid
+      ? (this.selectedBrowseRowPath() ?? this.selectedImagePath())
+      : (this.selectedDetailRowPath ?? this.selectedImagePath());
     const columns = Math.max(1, this.thumbnailColumns());
     const arrowDelta = event.key === 'ArrowLeft' ? -1
       : event.key === 'ArrowRight' ? 1
@@ -1335,8 +1337,11 @@ export class ImagesComponent {
         if (windowOffset !== this.galleryState.galleryWindowStart()) {
           this.galleryState.loadGalleryWindow(windowOffset);
         }
-        this.updateDetailFileSelection(next.path);
-        if (this.selectedBrowseRowPath() !== null) this.selectedBrowseRowPath.set(null);
+        // Tile/grid selection is rendered from selectedBrowseRowPath; the
+        // detail-row DOM helper cannot select app-thumbnail hosts.
+        this.updateDetailFileSelection(null);
+        this.folderRowSelectionActive = false;
+        this.selectedBrowseRowPath.set(next.path);
         this.queueKeyboardSelection(next.path);
       })().catch(error => console.warn('[Gallery] Keyboard navigation failed:', error));
       return;
