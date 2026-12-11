@@ -382,8 +382,8 @@ export class GalleryPage {
   };
 
   /**
-   * Rebuilds and expands the path from its favourite root to the last selected
-   * directory. The selected path itself is stored by GalleryState; the tree's
+   * Rebuilds and expands the path from its favorite root to the last-used file's
+   * containing directory. The selected path itself is stored by GalleryState; the tree's
    * expanded nodes are transient and must be reconstructed after startup.
    */
   private readonly restoreTreePathForLocation = async (
