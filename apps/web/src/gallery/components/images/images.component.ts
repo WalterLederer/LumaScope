@@ -841,7 +841,7 @@ export class ImagesComponent {
     // A zero-height full-width spacer is still needed when the virtual window
     // starts on the first row after the folder prefix; it moves that window to
     // the correct flex row without creating a folder-specific cell.
-    return globalStartRow >= folderEndRow;
+    return globalStartRow > folderEndRow;
   });
   readonly thumbnailVirtualTopSpacer = computed(() => {
     if (this.galleryState.dataSourceValue() === 'filesystem') return 0;
