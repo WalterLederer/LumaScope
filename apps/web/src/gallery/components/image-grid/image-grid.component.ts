@@ -801,6 +801,17 @@ export class ImageGridComponent {
     if (viewport) viewport.scrollTop = 0;
   };
 
+  protected readonly onVisibleGalleryRowSelected = (path: string): void => {
+    if (!path || !this.selectionVisibilityActive()) return;
+    const location = this.selectedLocation();
+    if (!location) return;
+    // The row click originated inside the visible gallery viewport. It needs
+    // no second, deferred DOM scan/geometry pass to restore its position.
+    this.lastSelectionRestoreKey = JSON.stringify([
+      location, path, this.viewMode(), this.selectionVisibilityActive()
+    ]);
+  };
+
   private lastSelectionRestoreKey: string | null = null;
   private pendingSelectionWindowKey: string | null = null;
   private userScrolledSelectionScope: string | null = null;
