@@ -135,8 +135,6 @@ export class ImagesComponent {
   private readonly processManager = inject(ProcessManager);
   private readonly cacheManager = inject(CacheManager);
   private readonly exif = inject(ExifService);
-  protected readonly formatScanDateTime = (value: number | Date | string | null | undefined): string =>
-    formatOsDateTime(value);
 
   readonly selectedBrowseRowPath = signal<string | null>(null);
   readonly keyboardFocusPath = signal<string | null>(null);
@@ -145,7 +143,6 @@ export class ImagesComponent {
   private selectedDetailRowPath: string | null = null;
   private keyboardNavigationKeyDown = false;
   private pendingKeyboardSelectionPath: string | null = null;
-  private selectedFolderRowElement: HTMLElement | null = null;
   private detailSelectionProbeId = 0;
 
   private updateDetailFileSelection(path: string | null, row?: ThumbnailComponent, rowElement?: HTMLElement | null): void {
@@ -155,8 +152,6 @@ export class ImagesComponent {
     this.selectedDetailRowElement = null;
     this.selectedDetailRowPath = path;
 
-    this.selectedFolderRowElement?.classList.remove('selected-folder-row');
-    this.selectedFolderRowElement = null;
 
     if (!path) return;
     // Click handlers pass the row directly. Only external selection changes
@@ -198,15 +193,12 @@ export class ImagesComponent {
     if (host.ownerDocument.activeElement !== host) host.focus({ preventScroll: true });
   }
 
-  protected readonly selectFolderRow = (path: string, row?: HTMLElement): void => {
+  protected readonly selectFolderRow = (path: string): void => {
     if (!path?.trim()) return;
     this.cancelPendingDetailKeyboardSelection();
     this.selectedDetailRowElement?.classList.remove('selected-image');
     this.selectedDetailRowElement = null;
     this.selectedDetailRowPath = null;
-    this.selectedFolderRowElement?.classList.remove('selected-folder-row');
-    this.selectedFolderRowElement = row ?? null;
-    this.selectedFolderRowElement?.classList.add('selected-folder-row');
     this.folderRowSelectionActive = true;
     this.selectedBrowseRowPath.set(path);
     this.keyboardFocusPath.set(path);
@@ -217,44 +209,6 @@ export class ImagesComponent {
   protected readonly openBrowseFolder = (path: string): void => {
     this.selectFolderRow(path);
     this.browseFolderOpen.emit(path);
-  };
-
-  protected readonly copyBrowseFolderPath = async (path: string): Promise<void> => {
-    if (!path?.trim()) return;
-    try {
-      await navigator.clipboard.writeText(path);
-    } catch (error) {
-      window.alert(error instanceof Error ? error.message : String(error));
-    }
-  };
-
-  protected readonly openBrowseFolderPath = async (path: string): Promise<void> => {
-    if (!path?.trim()) return;
-    const error = await this.processManager.openPath(path);
-    if (error) window.alert(error);
-  };
-
-  readonly openFolderWindowsContextMenu = async (event: MouseEvent, path: string): Promise<void> => {
-    if (!path?.trim()) return;
-    event.preventDefault();
-    event.stopPropagation();
-    this.selectFolderRow(path);
-    try {
-      await this.processManager.showWindowsContextMenu(path, event.screenX, event.screenY);
-    } catch (error) {
-      console.warn('[WindowsShellContextMenu] Could not open folder-row context menu:', error);
-    }
-  };
-
-  protected readonly openFolderWindowsContextMenuFromAction = async (event: MouseEvent, path: string): Promise<void> => {
-    if (!path?.trim()) return;
-    event.preventDefault();
-    event.stopPropagation();
-    try {
-      await this.processManager.showWindowsContextMenu(path, event.screenX, event.screenY);
-    } catch (error) {
-      console.warn('[WindowsShellContextMenu] Could not open folder-row context menu:', error);
-    }
   };
 
   readonly databaseScanState = this.exif.databaseScanState;
@@ -945,7 +899,7 @@ export class ImagesComponent {
     source: 'clicked' | 'rowSelected' | 'unknown' = 'unknown'
   ): void => {
     if (image.isDirectory) {
-      this.selectFolderRow(image.path, row?.hostElement);
+      this.selectFolderRow(image.path);
       return;
     }
     const probeId = ++this.detailSelectionProbeId;
