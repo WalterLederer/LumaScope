@@ -56,7 +56,7 @@ const supportedThumbnailExtensions = new Set([
     '[attr.title]': "(viewMode() === 'thumbnails' || viewMode() === 'tiles') ? tooltipText() : null",
     '(mouseenter)': 'hovered.emit(image())',
     '(mouseleave)': 'hovered.emit(null)',
-    '(click)': 'onHostClick($event)',
+    '(click)': 'onHostClick()',
     '(dblclick)': 'doubleClicked.emit(image())',
     '(contextmenu)': 'openWindowsContextMenu($event)'
   }
