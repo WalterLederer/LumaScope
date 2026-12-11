@@ -1410,6 +1410,16 @@ export class ImagesComponent {
         this.openBrowseFolder(selectedFolder.path);
         return;
       }
+      const selectedFile = selectedPath
+        ? this.displayedImages().find(image => image.path === selectedPath)
+          ?? (this.images() ?? []).find(image => image.path === selectedPath)
+        : undefined;
+      if (selectedFile) {
+        event.preventDefault();
+        event.stopPropagation();
+        this.openThumbnail(selectedFile);
+        return;
+      }
     }
 
     if (event.key === 'Enter' && activePath) {
