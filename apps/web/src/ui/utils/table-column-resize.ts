@@ -201,7 +201,14 @@ export function startTableColumnResize(
   persist: () => void,
   autoFit?: (event: MouseEvent) => void,
 ): void {
-  console.info('[TableResizeTrace] pointerdown-handler', { handle: (event.currentTarget as HTMLElement)?.className, button: event.button, pointerId: event.pointerId, x: event.clientX, startWidth });
+  const resizeStartedAt = performance.now();
+  const trace = (eventName: string, details: Record<string, unknown>): void => {
+    console.info('[TableResizeTrace] ' + eventName + ' ' + JSON.stringify({
+      ...details,
+      elapsedMs: Number((performance.now() - resizeStartedAt).toFixed(1))
+    }));
+  };
+  trace('pointerdown-handler', { handle: (event.currentTarget as HTMLElement)?.className, button: event.button, pointerId: event.pointerId, x: event.clientX, startWidth });
   if (event.button !== 0 || !Number.isFinite(startWidth)) return;
   // Do not cancel pointerdown: browsers suppress the native dblclick event
   // when its initiating pointerdown is canceled. The handle itself uses
@@ -215,7 +222,7 @@ export function startTableColumnResize(
     const previous = autoFitHandlers.get(handle);
     if (previous) handle.removeEventListener('dblclick', previous);
     const onDoubleClick = (doubleClick: MouseEvent): void => {
-      console.info('[TableResizeTrace] shared-dblclick', { handle: handle.className, target: (doubleClick.target as HTMLElement)?.className });
+      trace('shared-dblclick', { handle: handle.className, target: (doubleClick.target as HTMLElement)?.className });
       doubleClick.preventDefault();
       doubleClick.stopPropagation();
       if (autoFit) {
@@ -234,7 +241,7 @@ export function startTableColumnResize(
   const pointerId = event.pointerId;
   const onMove = (moveEvent: PointerEvent): void => {
     if (moveEvent.pointerId !== pointerId) return;
-    console.info('[TableResizeTrace] pointermove', { handle: handle.className, x: moveEvent.clientX });
+    trace('pointermove', { handle: handle.className, x: moveEvent.clientX, deltaX: moveEvent.clientX - startX });
     const width = Math.max(minimumWidth, Math.min(maximumWidth, Math.round(startWidth + moveEvent.clientX - startX)));
     applyWidth(width);
   };
@@ -245,7 +252,7 @@ export function startTableColumnResize(
   };
   const onUp = (upEvent: PointerEvent): void => {
     if (upEvent.pointerId !== pointerId) return;
-    console.info('[TableResizeTrace] pointerup', { handle: handle.className, x: upEvent.clientX });
+    trace('pointerup', { handle: handle.className, x: upEvent.clientX, deltaX: upEvent.clientX - startX });
     cleanup();
     persist();
   };
