@@ -175,46 +175,42 @@ export class ImageGridComponent {
   private readonly updateThumbnailGridGeometry = (viewport: HTMLElement): void => {
     const grid = viewport.querySelector<HTMLElement>('.images');
     if (!grid) return;
-    // Measure the one shared entry flow. Folders and files are the same
-    // app-thumbnail host, so the grid geometry has no folder-specific branch.
-    // In a virtualized DB grid, the folder prefix remains before the
-    // top spacer. Measuring from its first folder to the first rendered file
-    // would include the spacer's millions of pixels and mistake that distance
-    // for a thumbnail row height. Anchor measurements after the spacer when
-    // it exists; otherwise the first folder/file belongs to the real flow.
-    const firstRenderedAfterSpacer = grid.querySelector<HTMLElement>(
-      ':scope > .gallery-window-spacer-top ~ app-thumbnail'
-    );
-    const firstDirectItem = firstRenderedAfterSpacer ?? grid.querySelector<HTMLElement>(
-      ':scope > app-thumbnail, :scope > .gallery-window-leading-spacer'
-    );
-    const first = firstDirectItem ?? grid.querySelector<HTMLElement>('app-thumbnail');
-    if (!first) return;
-    const flowContainer = first.parentElement ?? grid;
-    const rowItems = Array.from(flowContainer.querySelectorAll<HTMLElement>(
-      ':scope > app-thumbnail'
-    ));
-    if (rowItems.length === 0) return;
+
+    // A virtual top spacer separates the real folder prefix from the currently
+    // rendered file window. Never include the prefix when measuring that window.
+    const topSpacer = grid.querySelector<HTMLElement>(':scope > .gallery-window-spacer-top');
+    const children = Array.from(grid.children);
+    const firstMeasuredChild = topSpacer ? children.indexOf(topSpacer) + 1 : 0;
+    const rowItems = children
+      .slice(firstMeasuredChild)
+      .filter(child => child.tagName === 'APP-THUMBNAIL') as HTMLElement[];
+
+    // During fast scrolling Angular can temporarily render no thumbnails.
+    // In that case retain the last valid geometry and, importantly, do not
+    // adjust scrollTop from incomplete DOM measurements.
     const heightAnchor = rowItems[0];
+    if (!heightAnchor) return;
+
     const styles = this.document.defaultView?.getComputedStyle(grid);
     const columnGap = Number.parseFloat(styles?.columnGap ?? '') || 0;
     const rowGap = Number.parseFloat(styles?.rowGap ?? '') || 0;
     const tileWidth = heightAnchor.getBoundingClientRect().width;
     const gridWidth = grid.getBoundingClientRect().width;
-    // Derive the number of columns from available width, not the number of
-    // currently rendered entries. A partial first/last row must not change
-    // ArrowUp/ArrowDown's column delta.
+    // Derive columns from available width, not the number of rendered entries.
+    // A partial first/last row must not change ArrowUp/ArrowDown's column delta.
     const columns = Math.max(1, Math.floor((gridWidth + columnGap + 0.5) / Math.max(1, tileWidth + columnGap)));
     const sameRowTolerance = 1;
     const firstTop = heightAnchor.getBoundingClientRect().top;
     const nextRow = rowItems.find(item => item.getBoundingClientRect().top > firstTop + sameRowTolerance);
-    const measuredHeight = heightAnchor.getBoundingClientRect().height;
-    const rowHeight = nextRow
-      ? nextRow.getBoundingClientRect().top - firstTop
-      : measuredHeight + rowGap;
-    const nextRowHeight = Math.max(1, rowHeight);
+
     const previousColumns = Math.max(1, this.thumbnailColumns());
     const previousRowHeight = Math.max(1, this.thumbnailRowHeight());
+    // One rendered row is enough to measure its width/column layout, but not
+    // its vertical pitch. Keep the last known row height until another row is
+    // present; never infer it from a tile's own height plus a guessed gap.
+    const nextRowHeight = nextRow
+      ? Math.max(1, nextRow.getBoundingClientRect().top - firstTop)
+      : previousRowHeight;
     const geometryChanged = previousColumns !== columns || Math.abs(previousRowHeight - nextRowHeight) > 0.5;
 
     if (this.thumbnailGeometryInitialized && geometryChanged && viewport.scrollTop > 0) {
@@ -232,7 +228,6 @@ export class ImageGridComponent {
     if (Math.abs(this.thumbnailRowHeight() - nextRowHeight) > 0.5) this.thumbnailRowHeight.set(nextRowHeight);
     this.thumbnailGeometryInitialized = true;
   };
-
   protected readonly onGalleryScroll = (event: Event): void => {
     const viewport = event.currentTarget as HTMLElement;
     const header = viewport.querySelector<HTMLElement>('.detail-native-table thead');
