@@ -292,7 +292,7 @@ export class ImagesComponent {
   private readonly galleryCacheBuild = inject(GalleryCacheBuild);
   private galleryRenderProbeRequest = 0;
 
-  private readonly galleryState = inject(GalleryState);
+  protected readonly galleryState = inject(GalleryState);
   readonly dataSource = toSignal(this.galleryState.dataSource(), { initialValue: 'filesystem' as 'filesystem' | 'database' });
   readonly browseIncludeUnsupportedFiles = toSignal(this.galleryState.includeUnsupportedFiles(), { initialValue: false });
   readonly browseIncludeFilesRecursive = toSignal(this.galleryState.includeFilesRecursive(), { initialValue: false });
