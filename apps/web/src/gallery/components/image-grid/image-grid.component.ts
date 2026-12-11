@@ -1057,7 +1057,8 @@ export class ImageGridComponent {
 
               const renderedTable = viewport.querySelector<HTMLElement>('.detail-native-table');
               const rows = Array.from(renderedTable?.querySelectorAll<HTMLElement>('tbody tr.detail-virtual-row') ?? []);
-              const selectedRow = rows.find(row => row.dataset['imagePath'] === selectedPath);
+              const imageRows = rows.filter(row => !!row.dataset['imagePath']);
+              const selectedRow = imageRows.find(row => row.dataset['imagePath'] === selectedPath);
               const viewportRect = viewport.getBoundingClientRect();
               const renderedHeader = renderedTable?.querySelector<HTMLElement>('thead');
               const visibleTop = Math.max(viewportRect.top, renderedHeader?.getBoundingClientRect().bottom ?? viewportRect.top);
@@ -1094,11 +1095,11 @@ export class ImageGridComponent {
                 // Detail row data-global-index includes folder rows; gallery
                 // positions and the virtual image spacer intentionally do not.
                 const selectedGlobalRowIndex = folderCount + globalIndex;
-                const firstRow = rows[0];
-                const secondRow = rows[1];
-                const rowPitch = Math.max(1, firstRow && secondRow
-                  ? secondRow.getBoundingClientRect().top - firstRow.getBoundingClientRect().top
-                  : firstRow?.getBoundingClientRect().height ?? 36);
+                const firstImageRow = imageRows[0];
+                const secondImageRow = imageRows[1];
+                const rowPitch = Math.max(1, firstImageRow && secondImageRow
+                  ? secondImageRow.getBoundingClientRect().top - firstImageRow.getBoundingClientRect().top
+                  : firstImageRow?.getBoundingClientRect().height ?? 36);
                 const visibleCount = Math.max(1, Math.floor(
                   Math.max(0, viewport.clientHeight - headerHeight) / rowPitch
                 ));
