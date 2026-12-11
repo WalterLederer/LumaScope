@@ -663,13 +663,17 @@
   font-weight: 600;
 }
 :host(.view-details-mode.directory-entry) .thumbnail-folder-icon {
-  /* The Details thumbnail column is zoom-scaled by the parent table.
-     Match that live height instead of imposing an independent icon size. */
-  width: var(--detail-thumb-height, 27px) !important;
+  /* Fill the same live thumbnail area as a file preview. ui-icon sizes its
+     inner SVG independently, so size that SVG to the host as well. */
+  width: 100% !important;
   height: var(--detail-thumb-height, 27px) !important;
   flex: 0 0 var(--detail-thumb-height, 27px) !important;
-  font-size: var(--detail-thumb-height, 27px) !important;
-  margin: auto;
+  margin: 0;
+  ::ng-deep svg {
+    display: block;
+    width: 100% !important;
+    height: 100% !important;
+  }
 }
 :host(.view-details-mode.directory-entry) .detail-folder-name {
   font-weight: 600;
