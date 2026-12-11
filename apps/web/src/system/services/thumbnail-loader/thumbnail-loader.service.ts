@@ -1,8 +1,9 @@
-import { Injectable } from '@angular/core';
+import { inject, Injectable, NgZone } from '@angular/core';
 import { Observable } from 'rxjs';
 
 @Injectable({ providedIn: 'root' })
 export class ThumbnailLoaderService {
+  private readonly ngZone = inject(NgZone);
   private readonly maxConcurrent = 4;
   private activeCount = 0;
   private readonly pendingTasks: Array<() => void> = [];
@@ -13,7 +14,7 @@ export class ThumbnailLoaderService {
       let image: HTMLImageElement | null = null;
       let cleanupListeners: (() => void) | null = null;
 
-      const startLoading = () => {
+      const startLoading = () => this.ngZone.runOutsideAngular(() => {
         if (status !== 'pending') {
           return;
         }
@@ -60,7 +61,7 @@ export class ThumbnailLoaderService {
         image.addEventListener('error', onError);
 
         image.src = url;
-      };
+      });
 
       if (this.activeCount < this.maxConcurrent) {
         startLoading();
