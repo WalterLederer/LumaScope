@@ -7,7 +7,14 @@ import { AfterViewInit, Directive, ElementRef, OnDestroy } from '@angular/core';
 export class TableColumnLockDirective implements AfterViewInit, OnDestroy {
   private observer: MutationObserver | null = null;
   private readonly lockedColumns = new Set<string>();
+  private readonly resizedColumns = new Set<string>();
   private readonly buttons = new Map<string, HTMLButtonElement>();
+  private readonly onColumnResizeCommit = (event: Event): void => {
+    const key = (event as CustomEvent<{ columnKey?: string }>).detail?.columnKey;
+    if (!key || !this.buttons.has(key)) return;
+    this.resizedColumns.add(key);
+    this.updateButton(key);
+  };
 
   constructor(private readonly elementRef: ElementRef<HTMLTableElement>) {}
 
@@ -16,6 +23,7 @@ export class TableColumnLockDirective implements AfterViewInit, OnDestroy {
     const view = table.ownerDocument.defaultView;
     if (!view) return;
     this.ensureButtons();
+    table.addEventListener('table-column-resize-commit', this.onColumnResizeCommit);
     this.observer = new view.MutationObserver(() => this.ensureButtons());
     this.observer.observe(table, { childList: true, subtree: true });
   }
@@ -23,8 +31,10 @@ export class TableColumnLockDirective implements AfterViewInit, OnDestroy {
   ngOnDestroy(): void {
     this.observer?.disconnect();
     this.observer = null;
+    this.elementRef.nativeElement.removeEventListener('table-column-resize-commit', this.onColumnResizeCommit);
     this.buttons.clear();
     this.lockedColumns.clear();
+    this.resizedColumns.clear();
   }
 
   private ensureButtons(): void {
@@ -87,7 +97,7 @@ export class TableColumnLockDirective implements AfterViewInit, OnDestroy {
     const button = this.buttons.get(key);
     if (!button) return;
     const locked = this.lockedColumns.has(key);
-    button.textContent = locked ? '🔒' : '';
+    button.textContent = locked ? '🔒' : this.resizedColumns.has(key) ? '🔓' : '';
     button.title = locked ? 'Unlock column width' : 'Lock column width';
     button.setAttribute('aria-label', locked ? `Unlock ${key} column width` : `Lock ${key} column width`);
     button.setAttribute('aria-pressed', String(locked));
