@@ -238,7 +238,7 @@
             <tr class="detail-empty-state"><td [attr.colspan]="15">{{ includeFilesRecursive() ? 'No files found in this folder and subfolders.' : 'No files found in this folder.' }}</td></tr>
           }
         } @else if (detailVirtualTopSpacer() > 0) {
-          <tr class="detail-virtual-spacer" aria-hidden="true" [style.height.px]="detailVirtualTopSpacer()"><td [attr.colspan]="15"></td></tr>
+          <tr class="detail-virtual-spacer" aria-hidden="true" [style.height.px]="detailVirtualTopSpacer()"><td [attr.colspan]="15" [style.height.px]="detailVirtualTopSpacer()"></td></tr>
         }
         @for (image of visibleDetailImages(); track image.path; let rowIndex = $index) {
           <tr #detailRow app-thumbnail class="detail-virtual-row" [attr.data-image-path]="image.path" [attr.data-global-index]="browseFolders().length + detailImageIndexStart() + rowIndex" [class.detail-virtual-even]="(detailImageIndexStart() + rowIndex) % 2 === 1" [class.detail-virtual-odd]="(detailImageIndexStart() + rowIndex) % 2 === 0" [image]="image" [viewMode]="viewMode()" 
@@ -259,7 +259,7 @@
               (doubleClicked)="openThumbnail($event)"></tr>
         }
         @if (detailVirtualBottomSpacer() > 0) {
-          <tr class="detail-virtual-spacer" aria-hidden="true" [style.height.px]="detailVirtualBottomSpacer()"><td [attr.colspan]="15"></td></tr>
+          <tr class="detail-virtual-spacer" aria-hidden="true" [style.height.px]="detailVirtualBottomSpacer()"><td [attr.colspan]="15" [style.height.px]="detailVirtualBottomSpacer()"></td></tr>
         }
       </tbody>
       }
