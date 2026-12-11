@@ -228,7 +228,9 @@ export class ImageGridComponent {
       const location = this.selectedLocation();
       const selectedPath = this.selectedImagePath();
       if (location && selectedPath) {
-        this.userScrolledSelectionScope = JSON.stringify([location, selectedPath, this.viewMode()]);
+        this.userScrolledSelectionScope = JSON.stringify([
+          location, selectedPath, this.viewMode(), this.selectionVisibilityActive()
+        ]);
       }
     }
     this.detailScrollTop.set(viewport.scrollTop);
