@@ -80,7 +80,7 @@
     }
 
     <div class="wrapper" [class.details-mode]="viewMode() === 'details' || viewMode() === 'details-no-thumbnails'" #scrollBox (scroll)="onGalleryScroll($event)" (wheel)="onGalleryWheel($event)">
-      <app-images [images]="images()" [browseFolders]="includeFolders() ? browseFolders() : []" (browseFolderOpen)="openBrowseFolder($event)" [selectedImagePath]="selectedImagePath()" [selectionVisibilityActive]="selectionVisibilityActive()"
+      <app-images [images]="images()" [browseFolders]="includeFolders() ? browseFolders() : []" (browseFolderOpen)="openBrowseFolder($event)" [selectedImagePath]="selectedImagePath()" [selectionVisibilityActive]="selectionVisibilityActive()" [previewSelectionEnabled]="previewEnabled()"
                   [cacheStats]="cacheStats()"
                   [cacheStatsLoaded]="cacheStatsLoaded()"
                   [folderPath]="selectedLocation()"
