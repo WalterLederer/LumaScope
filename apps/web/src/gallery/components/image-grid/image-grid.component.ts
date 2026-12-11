@@ -114,10 +114,16 @@ export class ImageGridComponent {
     'env', 'nfo', 'srt', 'ass', 'vtt', 'url', 'm3u', 'pls', 'gitignore'
   ]);
 
+  // Build the lookup only when the gallery list changes. Selection changes
+  // are frequent in Details mode and must not scan hundreds of thousands of
+  // filesystem entries on every click or Up/Down key.
+  private readonly imageByPath = computed(() =>
+    new Map((this.images() ?? []).map(file => [file.path, file] as const))
+  );
+
   readonly selectedPreviewFile = computed(() => {
     const path = this.selectedImagePath();
-    if (!path) return null;
-    return (this.images() ?? []).find(file => file.path === path) ?? null;
+    return path ? this.imageByPath().get(path) ?? null : null;
   });
 
   private readonly selectedPreviewExtension = computed(() => {
