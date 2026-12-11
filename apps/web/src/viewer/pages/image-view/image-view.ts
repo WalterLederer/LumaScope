@@ -158,6 +158,8 @@ export class ImageView {
   protected readonly galleryCacheBuild = inject(GalleryCacheBuild);
 
   private readonly galleryState = inject(GalleryState);
+  private readonly galleryPage = viewChild(GalleryPage);
+  protected readonly galleryBrowseFolderCount = computed(() => this.galleryPage()?.browseFolderCount() ?? 0);
   private readonly galleryThumbSize = toSignal(this.galleryState.thumbSize(), { initialValue: defaultThumbnailSize });
   protected readonly gallerySelectedLocation = toSignal(this.galleryState.selectedLocation(), { initialValue: null });
   private readonly galleryDiagnosticImages = toSignal(this.galleryState.images(), { initialValue: [] });
@@ -3646,10 +3648,13 @@ export class ImageView {
   };
 
   protected readonly changeImagePosition = (value: number): void => {
-    // The status slider always changes the one shared selection. Browse derives
-    // its highlighted row from this same selected path; it never owns a second
-    // selection that can drift from the image currently being displayed.
-    this.viewNavigator.selectPosition(value);
+    // In the Browse tab the shared list can start with folder rows. The status
+    // position is a unified row number, while ViewNavigator expects a file-only
+    // position, so translate at this boundary and keep database positions intact.
+    const filePosition = this.activeImageSidebarTab() === 'gallery'
+      ? Math.max(1, value - this.galleryBrowseFolderCount())
+      : value;
+    this.viewNavigator.selectPosition(filePosition);
   };
 
   private readonly changeViewerZoom = (direction: -1 | 1): void => {
