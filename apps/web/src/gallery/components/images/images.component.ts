@@ -44,6 +44,8 @@ import { formatDecimalNumber, formatNumber } from '../../../ui/utils/format-numb
 import { GalleryViewMode, groupImagesByYearAndMonth, YearGroup } from './images.component.types';
 
 type DetailSortColumn = 'name' | 'date' | 'gpsDate' | 'size' | 'suffix' | 'gps' | 'location' | 'path';
+type BrowseFolderEntry = { path: string; name: string; modifiedAt?: number; status: 'unverified' | 'normal' | 'cacheOnly' | 'empty' | 'noContent'; iconFilter: string };
+type BrowseEntry = { kind: 'folder'; path: string; folder: BrowseFolderEntry } | { kind: 'file'; path: string; image: FileInfo };
 
 type DetailTableColorKey = 'date' | 'gpsDate' | 'dimensions' | 'size' | 'selectedRow' | 'oddRow' | 'evenRow' | 'filteredRow';
 interface DetailTablePreferences {
@@ -794,6 +796,15 @@ export class ImagesComponent {
       this.images()?.length ?? 0
     );
   });
+  readonly detailBrowseEntries = computed<BrowseEntry[]>(() => [
+    ...this.browseFolders().map(folder => ({ kind: 'folder' as const, path: folder.path, folder })),
+    ...this.visibleDetailImages().map(image => ({ kind: 'file' as const, path: image.path, image }))
+  ]);
+  readonly thumbnailBrowseEntries = computed<BrowseEntry[]>(() => [
+    ...this.browseFolders().map(folder => ({ kind: 'folder' as const, path: folder.path, folder })),
+    ...this.visibleThumbnailImages().map(image => ({ kind: 'file' as const, path: image.path, image }))
+  ]);
+
   readonly visibleThumbnailImages = computed(() => {
     const images = this.images() ?? [];
     // Filesystem mode intentionally renders every tile; no DOM virtualization.
