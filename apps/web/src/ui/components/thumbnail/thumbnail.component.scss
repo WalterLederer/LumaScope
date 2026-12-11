@@ -749,8 +749,10 @@
   font-weight: 600;
 }
 :host(.view-details-mode.directory-entry) .thumbnail-folder-icon {
-  width: 24px;
-  height: 24px;
+  width: 24px !important;
+  height: 24px !important;
+  flex-basis: 24px;
+  font-size: 24px !important;
   margin: auto;
 }
 :host(.view-details-mode.directory-entry) .detail-folder-name {
