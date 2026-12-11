@@ -160,26 +160,30 @@ export function startTableHeaderColumnResize(
   });
   const totalWidth = widths.reduce((sum, width) => sum + width, 0);
 
-  headers.forEach((cell, index) => {
-    const width = widths[index];
-    if (width <= 0) return;
-    const column = columns[index];
-    // The colgroup is the single source of column geometry for every resizable table.
-    // Never set a second, competing width on the header cell.
-    column.style.width = `${width}px`;
-    const key = keyAt(index);
-    if (key) table.style.setProperty(`--table-column-width-${key}`, `${width}px`);
-  });
+  const isBrowseDetailTable = table.classList.contains('detail-native-table');
 
-  if (totalWidth > 0) {
-    table.classList.add('table-column-resize-active');
-    table.style.tableLayout = 'fixed';
-    table.style.width = `${totalWidth}px`;
-    table.style.minWidth = `${totalWidth}px`;
-    table.style.setProperty('--table-resize-total-width', `${totalWidth}px`);
+  // Browse must not write every column width or resize the table on pointerdown.
+  // Those writes force a full layout before the drag even begins.
+  if (!isBrowseDetailTable) {
+    headers.forEach((cell, index) => {
+      const width = widths[index];
+      if (width <= 0) return;
+      const column = columns[index];
+      column.style.width = `${width}px`;
+      const key = keyAt(index);
+      if (key) table.style.setProperty(`--table-column-width-${key}`, `${width}px`);
+    });
+
+    if (totalWidth > 0) {
+      table.classList.add('table-column-resize-active');
+      table.style.tableLayout = 'fixed';
+      table.style.width = `${totalWidth}px`;
+      table.style.minWidth = `${totalWidth}px`;
+      table.style.setProperty('--table-resize-total-width', `${totalWidth}px`);
+    }
   }
 
-  if (table.classList.contains('detail-native-table')) {
+  if (isBrowseDetailTable) {
     // Do not reflow the full Browse table on every pointermove. Move a
     // compositor-only guide during the drag and commit the final width once.
     const view = table.ownerDocument.defaultView;
@@ -226,7 +230,6 @@ export function startTableHeaderColumnResize(
       table.ownerDocument.removeEventListener('pointercancel', onUp);
       if (pendingFrame) view.cancelAnimationFrame(pendingFrame);
       guide.remove();
-      table.classList.remove('table-column-resize-active');
     };
     const onUp = (upEvent: PointerEvent): void => {
       if (upEvent.pointerId !== pointerId) return;
@@ -234,6 +237,14 @@ export function startTableHeaderColumnResize(
       cleanup();
       const width = Math.max(effectiveMinimum, Math.min(maximumWidth, Math.round(startWidth + latestDeltaX)));
       const nextTotalWidth = totalWidth > 0 ? Math.max(1, totalWidth - startWidth + width) : 0;
+      // Commit the captured geometry and active width together after pointerup.
+      headers.forEach((cell, index) => {
+        const renderedWidth = widths[index];
+        if (renderedWidth <= 0) return;
+        columns[index].style.width = `${renderedWidth}px`;
+        const key = keyAt(index);
+        if (key) table.style.setProperty(`--table-column-width-${key}`, `${renderedWidth}px`);
+      });
       columns[columnIndex].style.width = `${width}px`;
       if (columnKey) table.style.setProperty(`--table-column-width-${columnKey}`, `${width}px`);
       if (nextTotalWidth > 0) {
@@ -243,7 +254,6 @@ export function startTableHeaderColumnResize(
       }
       trace('browse-guide-commit', { columnKey, width, deltaX: latestDeltaX });
     };
-    table.classList.add('table-column-resize-active');
     table.ownerDocument.addEventListener('pointermove', onMove);
     table.ownerDocument.addEventListener('pointerup', onUp);
     table.ownerDocument.addEventListener('pointercancel', onUp);
