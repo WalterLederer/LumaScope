@@ -592,6 +592,13 @@
   font-size: inherit !important;
 }
 
+/* Without thumbnail images, intrinsic table sizing has no stable preview
+   content to measure. Use the header/colgroup sizing once instead of
+   recalculating column widths as metadata cells update. */
+.detail-native-table.without-thumbnails {
+  table-layout: fixed;
+}
+
 .detail-native-table.without-thumbnails > tbody.images.details-list > tr.detail-virtual-row > td.detail-thumb {
   background: transparent !important;
 }
