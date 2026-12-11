@@ -197,72 +197,34 @@
           <tr class="detail-empty-state"><td [attr.colspan]="15">{{ includeFilesRecursive() ? 'No files found in this folder and subfolders.' : 'No files found in this folder.' }}</td></tr>
         }
         @for (entry of detailBrowseEntries(); track entry.path; let entryIndex = $index) {
-          @if (entry.kind === 'folder') {
-            <tr #folderRow class="detail-virtual-row detail-folder-row"
-                [class.keyboard-focused]="keyboardFocusPath() === entry.path"
-                [class.detail-virtual-even]="entryIndex % 2 === 1"
-                [class.detail-virtual-odd]="entryIndex % 2 === 0"
-                [class.selected-folder-row]="selectedBrowseRowPath() === entry.path"
-                [attr.data-folder-path]="entry.path"
-                [attr.data-global-index]="entryIndex"
-                [title]="entry.path"
-                (click)="selectFolderRow(entry.path, folderRow)"
-                (keydown.enter)="openBrowseFolder(entry.path)"
-                (keydown.space)="$event.preventDefault(); selectFolderRow(entry.path)"
-                (contextmenu)="openFolderWindowsContextMenu($event, entry.path)"
-                (dblclick)="openBrowseFolder(entry.path)">
-              <ng-template #folderRowActionsMenu>
-                <div class="gpx-row-action-menu detail-row-action-menu" cdkMenu>
-                  <button type="button" role="menuitem" class="gallery-menu-item" cdkMenuItem (click)="copyBrowseFolderPath(entry.path)"><span aria-hidden="true">⧉</span> Copy path</button>
-                  <button type="button" role="menuitem" class="gallery-menu-item" cdkMenuItem (click)="openBrowseFolderPath(entry.path)"><span aria-hidden="true">📂</span> Open path</button>
-                  <div class="gpx-row-action-menu-separator" role="separator"></div>
-                  <button type="button" role="menuitem" class="gallery-menu-item" cdkMenuItem (click)="openFolderWindowsContextMenuFromAction($event, entry.path)"><span aria-hidden="true">▤</span> Windows context menu</button>
-                </div>
-              </ng-template>
-              <td class="detail-row-number"></td>
-              <td class="detail-actions">
-                @if (selectedBrowseRowPath() === entry.path) {
-                  <button type="button" class="lumascope-menu-trigger detail-row-menu-trigger folder-row-menu-trigger"
-                          [cdkMenuTriggerFor]="folderRowActionsMenu"
-                          [attr.aria-label]="'Folder actions for ' + entry.folder.name"
-                          title="Folder actions" (click)="$event.stopPropagation()">☰</button>
-                }
-              </td>
-              <td class="detail-thumb browse-folder-thumb"><ui-icon icon="folderFilled" [style.filter]="entry.folder.iconFilter" /></td>
-              <td class="detail-name">{{ entry.folder.name }}</td>
-              <td class="detail-date">{{ formatScanDateTime(entry.folder.modifiedAt) }}</td>
-              <td class="detail-gps-date"></td><td class="detail-dimensions"></td><td class="detail-size"></td>
-              <td class="detail-suffix"></td><td class="detail-gps"></td><td class="detail-location"></td>
-              <td class="detail-path"></td><td class="detail-dynamic-range"></td><td class="detail-thumb-status"></td><td class="detail-full-size"></td>
-            </tr>
-          } @else {
-            @if (entryIndex === browseFolders().length && detailVirtualTopSpacer() > 0) {
-              <tr class="detail-virtual-spacer" aria-hidden="true" [style.height.px]="detailVirtualTopSpacer()"><td [attr.colspan]="15" [style.height.px]="detailVirtualTopSpacer()"></td></tr>
-            }
-            <tr #detailRow app-thumbnail class="detail-virtual-row"
-                [class.selected-image]="selectedBrowseRowPath() === entry.path"
-                [class.keyboard-focused]="keyboardFocusPath() === entry.path"
-                [attr.data-image-path]="entry.path"
-                [attr.data-global-index]="browseFolders().length + detailImageIndexStart() + entryIndex - browseFolders().length"
-                [class.detail-virtual-even]="(detailImageIndexStart() + entryIndex - browseFolders().length) % 2 === 1"
-                [class.detail-virtual-odd]="(detailImageIndexStart() + entryIndex - browseFolders().length) % 2 === 0"
-                [image]="entry.image" [viewMode]="viewMode()"
-                [cacheStatus]="cacheStatuses().get(entry.path) ?? null"
-                [detailProgress]="detailProgressByPath().get(entry.path) ?? null"
-                [rowNumber]="detailImageIndexStart() + entryIndex - browseFolders().length + 1"
-                [cacheStatusLoading]="cacheStatusLoading()"
-                [locationDisplayName]="locationDisplayNames().get(entry.path) ?? null"
-                [detailPath]="relativeDetailPath(entry.image)"
-                [refreshToken]="thumbnailRefreshToken()"
-                (clicked)="onDetailRowSelected($event, detailRow, 'clicked')"
-                (cacheUpdated)="refreshCacheStatus($event); cacheUpdated.emit($event)"
-                (cacheFolderRequested)="cacheDisplayedFiles()"
-                (reCacheFileRequested)="reCacheFile($event)"
-                (reCacheFolderRequested)="reCacheDisplayedFiles()"
-                (hovered)="hovered.emit($event)"
-                (rowSelected)="onDetailRowSelected($event, detailRow, 'rowSelected')"
-                (doubleClicked)="openThumbnail($event)"></tr>
+          @if (!entry.isDirectory && entryIndex === browseFolders().length && detailVirtualTopSpacer() > 0) {
+            <tr class="detail-virtual-spacer" aria-hidden="true" [style.height.px]="detailVirtualTopSpacer()"><td [attr.colspan]="15" [style.height.px]="detailVirtualTopSpacer()"></td></tr>
           }
+          <tr #detailRow app-thumbnail class="detail-virtual-row"
+              [class.selected-image]="selectedBrowseRowPath() === entry.path"
+              [class.keyboard-focused]="keyboardFocusPath() === entry.path"
+              [class.detail-virtual-even]="entryIndex % 2 === 1"
+              [class.detail-virtual-odd]="entryIndex % 2 === 0"
+              [attr.data-image-path]="entry.path"
+              [attr.data-folder-path]="entry.isDirectory ? entry.path : null"
+              [attr.data-global-index]="entryIndex"
+              [image]="entry.image" [viewMode]="viewMode()"
+              [folderIconFilter]="entry.folderIconFilter"
+              [cacheStatus]="entry.isDirectory ? null : cacheStatuses().get(entry.path) ?? null"
+              [detailProgress]="entry.isDirectory ? null : detailProgressByPath().get(entry.path) ?? null"
+              [rowNumber]="entry.isDirectory ? null : detailImageIndexStart() + entryIndex - browseFolders().length + 1"
+              [cacheStatusLoading]="cacheStatusLoading()"
+              [locationDisplayName]="entry.isDirectory ? null : locationDisplayNames().get(entry.path) ?? null"
+              [detailPath]="entry.isDirectory ? '' : relativeDetailPath(entry.image)"
+              [refreshToken]="thumbnailRefreshToken()"
+              (clicked)="onDetailRowSelected($event, detailRow, 'clicked')"
+              (cacheUpdated)="refreshCacheStatus($event); cacheUpdated.emit($event)"
+              (cacheFolderRequested)="cacheDisplayedFiles()"
+              (reCacheFileRequested)="reCacheFile($event)"
+              (reCacheFolderRequested)="reCacheDisplayedFiles()"
+              (hovered)="hovered.emit($event)"
+              (rowSelected)="onDetailRowSelected($event, detailRow, 'rowSelected')"
+              (doubleClicked)="openThumbnail($event)"></tr>
         }
         @if (detailVirtualBottomSpacer() > 0) {
           <tr class="detail-virtual-spacer" aria-hidden="true" [style.height.px]="detailVirtualBottomSpacer()"><td [attr.colspan]="15" [style.height.px]="detailVirtualBottomSpacer()"></td></tr>
@@ -434,43 +396,29 @@
       <p class="gallery-empty-state">{{ includeFilesRecursive() ? 'No files found in this folder and subfolders.' : 'No files found in this folder.' }}</p>
     } @else {
     @for (entry of thumbnailBrowseEntries(); track entry.path; let entryIndex = $index) {
-      @if (entry.kind === 'folder') {
-        <div class="gallery-folder-tile"
-             role="listitem"
-             tabindex="0"
-             [class.selected-folder-tile]="selectedBrowseRowPath() === entry.path"
-             [class.keyboard-focused]="keyboardFocusPath() === entry.path"
-             [title]="entry.path"
-             (click)="selectFolderRow(entry.path)"
-             (dblclick)="openBrowseFolder(entry.path)"
-             (keydown.enter)="openBrowseFolder(entry.path)"
-             (keydown.space)="$event.preventDefault(); selectFolderRow(entry.path)">
-          <ui-icon icon="folderFilled" [style.filter]="entry.folder.iconFilter" />
-          <span>{{ entry.folder.name }}</span>
-        </div>
-      } @else {
-        @if (entryIndex === browseFolders().length) {
-          @if ((viewMode() === 'thumbnails' || viewMode() === 'tiles') && thumbnailVirtualTopSpacer() > 0) {
-            <div class="gallery-window-spacer gallery-window-spacer-top" aria-hidden="true" [style.height.px]="thumbnailVirtualTopSpacer()"></div>
-          }
-          @if (viewMode() === 'thumbnails' || viewMode() === 'tiles') {
-            @for (column of thumbnailVirtualLeadingSpacers(); track column) {
-              <div class="gallery-window-leading-spacer" aria-hidden="true"></div>
-            }
+      @if (!entry.isDirectory && entryIndex === browseFolders().length) {
+        @if ((viewMode() === 'thumbnails' || viewMode() === 'tiles') && thumbnailVirtualTopSpacer() > 0) {
+          <div class="gallery-window-spacer gallery-window-spacer-top" aria-hidden="true" [style.height.px]="thumbnailVirtualTopSpacer()"></div>
+        }
+        @if (viewMode() === 'thumbnails' || viewMode() === 'tiles') {
+          @for (column of thumbnailVirtualLeadingSpacers(); track column) {
+            <div class="gallery-window-leading-spacer" aria-hidden="true"></div>
           }
         }
-        <app-thumbnail [attr.data-image-path]="entry.path"
-                       [class.selected-image]="selectedBrowseRowPath() === entry.path"
-                       [class.keyboard-focused]="keyboardFocusPath() === entry.path"
-                       [image]="entry.image" [viewMode]="viewMode()"
-                       [cacheStatus]="cacheStatuses().get(entry.path) ?? null"
-                       [rowNumber]="thumbnailImageIndexStart() + entryIndex - browseFolders().length + 1"
-                       (hovered)="hovered.emit($event)"
-                       (cacheUpdated)="cacheUpdated.emit($event)"
-                       (clicked)="selectThumbnail(entry.image)"
-                       (rowSelected)="selectThumbnail(entry.image)"
-                       (doubleClicked)="openThumbnail(entry.image)" />
       }
+      <app-thumbnail [attr.data-image-path]="entry.path"
+                     [attr.data-folder-path]="entry.isDirectory ? entry.path : null"
+                     [class.selected-image]="selectedBrowseRowPath() === entry.path"
+                     [class.keyboard-focused]="keyboardFocusPath() === entry.path"
+                     [image]="entry.image" [viewMode]="viewMode()"
+                     [folderIconFilter]="entry.folderIconFilter"
+                     [cacheStatus]="entry.isDirectory ? null : cacheStatuses().get(entry.path) ?? null"
+                     [rowNumber]="entry.isDirectory ? null : thumbnailImageIndexStart() + entryIndex - browseFolders().length + 1"
+                     (hovered)="hovered.emit($event)"
+                     (cacheUpdated)="cacheUpdated.emit($event)"
+                     (clicked)="selectThumbnail($event)"
+                     (rowSelected)="selectThumbnail($event)"
+                     (doubleClicked)="openThumbnail($event)" />
     }
     @if ((viewMode() === 'thumbnails' || viewMode() === 'tiles') && thumbnailVirtualBottomSpacer() > 0) {
       <div class="gallery-window-spacer gallery-window-spacer-bottom" aria-hidden="true" [style.height.px]="thumbnailVirtualBottomSpacer()"></div>
