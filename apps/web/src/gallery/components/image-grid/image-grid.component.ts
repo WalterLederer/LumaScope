@@ -1084,12 +1084,16 @@ export class ImageGridComponent {
                   const rect = row.getBoundingClientRect();
                   return rect.bottom > visibleTop && rect.top < viewportRect.bottom;
                 });
+                const folderCount = this.browseFolders().length;
                 const firstVisible = visibleRows.length
                   ? Number(visibleRows[0].dataset['globalIndex'])
-                  : this.detailFirstVisibleIndex();
+                  : folderCount + this.detailFirstVisibleIndex();
                 const lastVisible = visibleRows.length
                   ? Number(visibleRows[visibleRows.length - 1].dataset['globalIndex'])
                   : firstVisible;
+                // Detail row data-global-index includes folder rows; gallery
+                // positions and the virtual image spacer intentionally do not.
+                const selectedGlobalRowIndex = folderCount + globalIndex;
                 const firstRow = rows[0];
                 const secondRow = rows[1];
                 const rowPitch = Math.max(1, firstRow && secondRow
@@ -1101,19 +1105,19 @@ export class ImageGridComponent {
                 const tableTop = renderedTable
                   ? renderedTable.getBoundingClientRect().top - viewportRect.top + viewport.scrollTop
                   : 0;
-                if (globalIndex > lastVisible) {
+                if (selectedGlobalRowIndex > lastVisible) {
                   const firstTargetIndex = Math.max(0, globalIndex - visibleCount + 1);
                   this.detailFirstVisibleIndex.set(firstTargetIndex);
-                  // The virtual top spacer represents all rows before the
-                  // rendered slice. Move the real scrollport to the same
-                  // absolute row position; changing only the slice anchor
-                  // leaves the selected row below the current viewport.
+                  // Position the selected table row at the lower edge. Its
+                  // table index includes folder rows, unlike the image index.
                   viewport.scrollTop = Math.max(0,
-                    tableTop + headerHeight + (globalIndex + 1) * rowPitch - viewport.clientHeight
+                    tableTop + headerHeight + (selectedGlobalRowIndex + 1) * rowPitch - viewport.clientHeight
                   );
-                } else if (globalIndex < firstVisible) {
+                } else if (selectedGlobalRowIndex < firstVisible) {
                   this.detailFirstVisibleIndex.set(globalIndex);
-                  viewport.scrollTop = Math.max(0, tableTop + headerHeight + globalIndex * rowPitch);
+                  viewport.scrollTop = Math.max(0,
+                    tableTop + headerHeight + selectedGlobalRowIndex * rowPitch
+                  );
                 }
                 this.detailScrollTop.set(viewport.scrollTop);
                 this.detailViewportHeight.set(viewport.clientHeight);
