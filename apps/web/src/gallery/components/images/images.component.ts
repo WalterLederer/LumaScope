@@ -933,12 +933,6 @@ export class ImagesComponent {
     this.selectedImagePathChanged.emit(image.path);
     const selectedPathEmitMs = performance.now() - selectedPathStartedAt;
 
-    // Last-used tracking is limited to explicit row/tile selection, not folder
-    // navigation or keyboard navigation.
-    const lastUsedStartedAt = performance.now();
-    this.lastUsedPhotoPathSelected.emit(image.path);
-    const lastUsedEmitMs = performance.now() - lastUsedStartedAt;
-
     // The native table retains focus; key events bubble to the gallery host.
     const selectedEmitStartedAt = performance.now();
     if (this.previewSelectionEnabled()) this.selected.emit(image);
