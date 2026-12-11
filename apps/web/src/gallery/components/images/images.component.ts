@@ -282,6 +282,8 @@ export class ImagesComponent {
       .map(([field, count]) => `${field} (${formatNumber(count)})`).join(' · ')
   );
   private readonly galleryCacheBuild = inject(GalleryCacheBuild);
+  private galleryRenderProbeRequest = 0;
+
   private readonly galleryState = inject(GalleryState);
   private readonly configuration = inject(Configuration);
   readonly appConfig = toSignal(this.configuration.config(), { initialValue: null });
@@ -2044,6 +2046,34 @@ export class ImagesComponent {
       document.removeEventListener('keydown', this.onDocumentKeydown);
       document.removeEventListener('keyup', this.onDocumentKeyup);
     });
+
+    // Correlate renderer long tasks with the gallery's Angular DOM update.
+    // This measures one render per relevant input change, not per thumbnail.
+    effect(() => {
+      const images = this.images() ?? [];
+      const viewMode = this.viewMode();
+      const folder = this.folderPath() ?? '';
+      const dataSource = this.galleryState.dataSourceValue();
+      const request = ++this.galleryRenderProbeRequest;
+      const startedAt = performance.now();
+
+      afterNextRender(() => {
+        if (request !== this.galleryRenderProbeRequest) return;
+        const elapsedMs = performance.now() - startedAt;
+        const host = this.elementRef.nativeElement as HTMLElement;
+        const renderedThumbnails = host.querySelectorAll('app-thumbnail').length;
+        if (elapsedMs >= 50 || images.length >= 500) {
+          console.info('[Gallery.renderProbe] DOM update', {
+            elapsedMs: Math.round(elapsedMs * 10) / 10,
+            imageCount: images.length,
+            renderedThumbnails,
+            viewMode,
+            dataSource,
+            folder
+          });
+        }
+      }, { injector: this.injector });
+    }, { injector: this.injector });
 
     // One local path controls both file and folder row selection in Browse.
     // Folder selection remains visible although its external image target is null.
