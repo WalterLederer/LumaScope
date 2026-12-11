@@ -926,9 +926,12 @@ export class GalleryPage {
   private lastUsedPhotoPath: string | null = null;
   private pendingLastUsedPhotoPath: string | null = null;
   private lastUsedPhotoPathTimer: ReturnType<typeof setTimeout> | null = null;
+  private lastUsedPhotoProbeId = 0;
 
   protected readonly onLastUsedPhotoPathSelected = (path: string): void => {
     if (!path || path === this.lastUsedPhotoPath) return;
+    const probeId = ++this.lastUsedPhotoProbeId;
+    const queuedAt = performance.now();
     this.lastUsedPhotoPath = path;
     this.pendingLastUsedPhotoPath = path;
 
@@ -940,34 +943,54 @@ export class GalleryPage {
       this.lastUsedPhotoPathTimer = null;
       const pendingPath = this.pendingLastUsedPhotoPath;
       this.pendingLastUsedPhotoPath = null;
-      if (pendingPath) void this.refreshLastUsedFavoriteRows(pendingPath);
+      console.info('[Gallery.lastUsed] debounce fired', JSON.stringify({
+        probeId,
+        delayMs: Math.round((performance.now() - queuedAt) * 10) / 10
+      }));
+      if (pendingPath) void this.refreshLastUsedFavoriteRows(pendingPath, probeId);
     }, 200);
   };
 
   /** Update only the synthetic shortcut row; never re-enumerate favorite directories. */
-  private readonly refreshLastUsedFavoriteRows = async (photoPath: string): Promise<void> => {
+  private readonly refreshLastUsedFavoriteRows = async (photoPath: string, probeId: number): Promise<void> => {
+    const startedAt = performance.now();
     const changedFavorites = await this.galleryState.rememberSelectedPhoto(photoPath);
-    if (changedFavorites.length === 0) return;
+    const rememberMs = performance.now() - startedAt;
+    if (changedFavorites.length === 0) {
+      console.info('[Gallery.lastUsed] completed', JSON.stringify({
+        probeId, rememberMs: Math.round(rememberMs * 10) / 10,
+        changedFavorites: 0, treeUpdateMs: 0,
+        totalMs: Math.round((performance.now() - startedAt) * 10) / 10
+      }));
+      return;
+    }
     const separator = Math.max(photoPath.lastIndexOf('/'), photoPath.lastIndexOf('\\'));
     if (separator <= 0) return;
     const folder = photoPath.slice(0, separator);
     const normalize = (value: string): string =>
       value.replace(/[\\/]+/g, '/').replace(/\/+$/, '').toLocaleLowerCase();
 
+    const treeStartedAt = performance.now();
     for (const favorite of changedFavorites) {
       const relativePath = folder.slice(favorite.length).replace(/^[/\\]+/, '').replace(/[/\\]+/g, '\\\\');
-      const normalizedFile = normalize(photoPath);
       this.tree()?.upsertNodeChild(favorite, {
         ...treeNode(folder, true),
-        id: `\u0000last-used:${normalize(favorite)}`,
+        id: '\u0000last-used:' + normalize(favorite),
         navigationPath: photoPath,
         isSelected: false,
         label: relativePath,
-        title: `Last used file: ${photoPath}`,
+        title: 'Last used file: ' + photoPath,
         hasChildren: false,
         lastUsedShortcut: true
       });
     }
+    console.info('[Gallery.lastUsed] completed', JSON.stringify({
+      probeId,
+      rememberMs: Math.round(rememberMs * 10) / 10,
+      changedFavorites: changedFavorites.length,
+      treeUpdateMs: Math.round((performance.now() - treeStartedAt) * 10) / 10,
+      totalMs: Math.round((performance.now() - startedAt) * 10) / 10
+    }));
   };
 
   protected readonly openImage = (file: FileInfo): void => {
