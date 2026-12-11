@@ -10,6 +10,7 @@ import {
   inject,
   input,
   Injector,
+  HostListener,
   NgZone,
   output,
   signal
