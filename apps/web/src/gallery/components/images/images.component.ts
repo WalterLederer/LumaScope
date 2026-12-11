@@ -1216,6 +1216,9 @@ export class ImagesComponent {
       const targetColumn = columns.find(column => column.dataset['tableColumnKey'] === columnKey);
       if (targetColumn) targetColumn.style.width = `${width}px`;
       this.detailColumnWidths.update(current => ({ ...current, [targetIndex]: storedWidth }));
+      table.dispatchEvent(new CustomEvent('table-column-resize-commit', {
+        detail: { columnKey }
+      }));
     };
 
     table.ownerDocument.addEventListener('pointermove', onMove);
