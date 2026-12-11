@@ -1320,15 +1320,16 @@ export class ImagesComponent {
         const globalIndex = this.browseFolders().length + this.detailImageIndexStart() + nextIndex;
         const rendered = host.querySelector<HTMLElement>(`[data-global-index="${globalIndex}"]`);
         const viewport = host.closest<HTMLElement>('.wrapper');
-        if (!viewport || !rendered) {
-          if (viewport) this.scrollDetailIndexToTop(viewport, this.windowStart() + nextIndex);
+        if (!viewport) return;
+        if (rendered) {
+          // Let the browser keep the selected row visible. Avoid measuring the
+          // row, sticky header and viewport on every repeated arrow-key event.
+          rendered.scrollIntoView({ block: 'nearest', inline: 'nearest' });
           return;
         }
-        const itemRect = rendered.getBoundingClientRect();
-        const viewportRect = viewport.getBoundingClientRect();
-        const visibleTop = viewport.querySelector<HTMLElement>('.detail-native-table thead')?.getBoundingClientRect().bottom ?? viewportRect.top;
-        if (itemRect.top < visibleTop) viewport.scrollTop -= visibleTop - itemRect.top;
-        else if (itemRect.bottom > viewportRect.bottom) viewport.scrollTop += itemRect.bottom - viewportRect.bottom;
+        // Database mode may not have the selected row in the rendered window.
+        // Preserve the existing virtual-window fallback for that case.
+        this.scrollDetailIndexToTop(viewport, this.windowStart() + nextIndex);
       });
       return;
     }
