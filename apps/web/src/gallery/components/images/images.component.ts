@@ -1159,19 +1159,66 @@ export class ImagesComponent {
       : targetIndex === 8 ? 0 : targetIndex >= 10 ? 80 : 40;
     if (!Number.isFinite(startWidth) || startWidth <= 0) return;
 
-    let pendingStoredWidth: number | null = null;
-    startTableColumnResize(event, startWidth, minimumWidth, Number.POSITIVE_INFINITY,
-      width => {
-        pendingStoredWidth = targetIndex === 0 ? width - initialThumbWidth - 4 : width;
-        table.style.setProperty(`--table-column-width-${columnKey}`, `${width}px`);
-        const targetColumn = columns.find(column => column.dataset['tableColumnKey'] === columnKey);
-        if (targetColumn) targetColumn.style.width = `${width}px`;
-      },
-      () => {
-        if (pendingStoredWidth === null) return;
-        this.detailColumnWidths.update(current => ({ ...current, [targetIndex]: pendingStoredWidth! }));
-      },
-    );
+    // Browse uses a visual guide while dragging. Writing the <col> width or
+    // CSS variable on every pointermove forces the complete native table to
+    // recalculate its intrinsic layout and makes pointer events arrive late.
+    const view = table.ownerDocument.defaultView;
+    if (!view || event.button !== 0) return;
+    event.preventDefault();
+    event.stopPropagation();
+
+    const headerRect = cell.getBoundingClientRect();
+    const tableRect = table.getBoundingClientRect();
+    const guide = table.ownerDocument.createElement('div');
+    guide.className = 'table-column-resize-guide';
+    Object.assign(guide.style, {
+      position: 'fixed',
+      left: `${headerRect.right}px`,
+      top: `${headerRect.top}px`,
+      width: '2px',
+      height: `${Math.max(headerRect.height, tableRect.height)}px`,
+      background: 'var(--color-accent-default, #2688e8)',
+      pointerEvents: 'none',
+      zIndex: '10000',
+      willChange: 'transform'
+    });
+    table.ownerDocument.body.appendChild(guide);
+
+    const startX = event.clientX;
+    const pointerId = event.pointerId;
+    let latestDeltaX = 0;
+    let pendingFrame = 0;
+    const onMove = (moveEvent: PointerEvent): void => {
+      if (moveEvent.pointerId !== pointerId) return;
+      latestDeltaX = moveEvent.clientX - startX;
+      if (pendingFrame) return;
+      pendingFrame = view.requestAnimationFrame(() => {
+        pendingFrame = 0;
+        guide.style.transform = `translateX(${latestDeltaX}px)`;
+      });
+    };
+    const cleanup = (): void => {
+      table.ownerDocument.removeEventListener('pointermove', onMove);
+      table.ownerDocument.removeEventListener('pointerup', onUp);
+      table.ownerDocument.removeEventListener('pointercancel', onUp);
+      if (pendingFrame) view.cancelAnimationFrame(pendingFrame);
+      guide.remove();
+    };
+    const onUp = (upEvent: PointerEvent): void => {
+      if (upEvent.pointerId !== pointerId) return;
+      latestDeltaX = upEvent.clientX - startX;
+      cleanup();
+      const width = Math.max(minimumWidth, Math.round(startWidth + latestDeltaX));
+      const storedWidth = targetIndex === 0 ? width - initialThumbWidth - 4 : width;
+      table.style.setProperty(`--table-column-width-${columnKey}`, `${width}px`);
+      const targetColumn = columns.find(column => column.dataset['tableColumnKey'] === columnKey);
+      if (targetColumn) targetColumn.style.width = `${width}px`;
+      this.detailColumnWidths.update(current => ({ ...current, [targetIndex]: storedWidth }));
+    };
+
+    table.ownerDocument.addEventListener('pointermove', onMove);
+    table.ownerDocument.addEventListener('pointerup', onUp);
+    table.ownerDocument.addEventListener('pointercancel', onUp);
   }
 
   protected onThumbnailListKeydown(event: KeyboardEvent): void {
