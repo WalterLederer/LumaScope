@@ -472,6 +472,7 @@ export class ImagesComponent {
   readonly selectionVisibilityActive = input(false);
   readonly previewSelectionEnabled = input(false);
   readonly selectedImagePathChanged = output<string | null>();
+  readonly visibleRowSelected = output<string>();
   readonly lastUsedPhotoPathSelected = output<string>();
   readonly cacheStats = input<CacheDirectoryStats>({ total: 0, thumbnails: 0, fullSizeConversions: 0, fullSizeConversionTotal: 0, gps: 0, hdr: 0, location: 0, thumbnailPaths: [], fullSizePaths: [] });
   readonly cacheStatsLoaded = input(false);
@@ -902,6 +903,10 @@ export class ImagesComponent {
     this.updateDetailFileSelection(image.path, row);
     if (this.selectedBrowseRowPath() !== null) this.selectedBrowseRowPath.set(null);
     const domUpdateMs = performance.now() - domUpdateStartedAt;
+
+    // A clicked row is already visible. Let ImageGrid skip its deferred
+    // viewport-restoration measurements for this selection.
+    if (source === 'clicked') this.visibleRowSelected.emit(image.path);
 
     // Keep the Image tab's explicit-open target in sync with row selection.
     const selectedPathStartedAt = performance.now();
