@@ -379,13 +379,14 @@ export class ImageGridComponent {
     const enteringThumbnailGrid = (mode === 'thumbnails' || mode === 'tiles')
       && (previousMode === 'details' || previousMode === 'details-no-thumbnails');
 
+    const viewport = this.scrollBox()?.nativeElement;
+    const selectedPath = this.selectedImagePath();
+
     if (enteringThumbnailGrid) {
-      // Detail rows and thumbnail grid rows have different heights and
-      // different virtualization geometry. Carrying the detail scrollTop
-      // into the grid can position its virtual slice beyond the end of the
-      // currently loaded 250-file window, leaving only a few tiles rendered
-      // until the next real scroll event repairs the window.
-      const viewport = this.scrollBox()?.nativeElement;
+      // The detail and grid layouts have different row geometry. Start with a
+      // clean grid geometry, then position the selected file using the grid's
+      // measured columns/row height. Resetting to zero without restoring the
+      // selected file can leave a selected row outside the rendered DB slice.
       if (viewport) viewport.scrollTop = 0;
       this.detailScrollTop.set(0);
       this.detailViewportHeight.set(viewport?.clientHeight ?? this.detailViewportHeight());
@@ -393,6 +394,30 @@ export class ImageGridComponent {
     }
 
     this.viewMode.set(mode);
+
+    if (enteringThumbnailGrid && viewport && selectedPath) {
+      const win = viewport.ownerDocument.defaultView;
+      if (win) {
+        win.requestAnimationFrame(() => win.requestAnimationFrame(() => {
+          if (!viewport.isConnected || this.viewMode() !== mode
+            || this.selectedImagePath() !== selectedPath) return;
+
+          this.updateThumbnailGridGeometry(viewport);
+          const files = this.images() ?? [];
+          const localIndex = files.findIndex(file => file.path === selectedPath);
+          if (localIndex < 0) return; // The selection-window effect resolves files outside this DB page.
+
+          const globalIndex = this.galleryWindowStart() + localIndex;
+          const columns = Math.max(1, this.thumbnailColumns());
+          const rowHeight = Math.max(1, this.thumbnailRowHeight());
+          const selectedRowTop = Math.floor(globalIndex / columns) * rowHeight;
+          const centeredTop = selectedRowTop - Math.max(0, (viewport.clientHeight - rowHeight) / 2);
+          viewport.scrollTop = Math.max(0, centeredTop);
+          this.detailScrollTop.set(viewport.scrollTop);
+          this.detailViewportHeight.set(viewport.clientHeight);
+        }));
+      }
+    }
     try { this.document.defaultView?.localStorage.setItem('galleryViewMode', mode); }
     catch { /* Keep the selected view for the current session. */ }
   };
@@ -1068,9 +1093,13 @@ export class ImageGridComponent {
                 // Scroll only when it crosses a viewport edge; this preserves
                 // its natural position when moving through visible rows.
                 const rowRect = selectedRow.getBoundingClientRect();
-                if (rowRect.top < visibleTop) {
+                // Let selection advance through a partially visible edge row.
+                // Scroll the list only after the selected row has completely
+                // left the viewport; otherwise the row is pushed away before
+                // the selection can reach the edge naturally.
+                if (rowRect.bottom <= visibleTop) {
                   viewport.scrollTop += rowRect.top - visibleTop;
-                } else if (rowRect.bottom > viewportRect.bottom) {
+                } else if (rowRect.top >= viewportRect.bottom) {
                   viewport.scrollTop += rowRect.bottom - viewportRect.bottom;
                 }
               } else {
