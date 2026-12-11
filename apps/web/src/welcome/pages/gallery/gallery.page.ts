@@ -883,7 +883,7 @@ export class GalleryPage {
   };
 
   protected readonly refreshSelectedFolder = (path: string): void => {
-    this.galleryState.navigateTo(path).subscribe();
+    void this.galleryState.refreshDirectory(path);
   };
 
   protected readonly selectLocation = (node: TreeNode<string>): void => {
