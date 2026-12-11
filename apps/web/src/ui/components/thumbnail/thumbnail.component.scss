@@ -756,3 +756,8 @@
   font-weight: 600;
   color: var(--color-content-primary-high);
 }
+
+
+:host(.directory-entry.view-tiles) .thumbnail-folder-info-spacer {
+  min-height: 1.35em;
+}
