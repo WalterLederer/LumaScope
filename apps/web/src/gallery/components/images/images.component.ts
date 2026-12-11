@@ -930,8 +930,6 @@ export class ImagesComponent {
       }));
       return;
     }
-
-    this.folderRowSelectionActive = false;
     const domUpdateStartedAt = performance.now();
     this.updateDetailFileSelection(image.path, row);
     this.selectedBrowseRowPath.set(image.path);
@@ -1337,7 +1335,6 @@ export class ImagesComponent {
           this.selectedDetailRowElement?.classList.remove('selected-image');
           this.selectedDetailRowElement = null;
           this.selectedDetailRowPath = null;
-          this.folderRowSelectionActive = true;
           this.selectedBrowseRowPath.set(folderPath);
           this.keyboardFocusPath.set(folderPath);
           this.selectedImagePathChanged.emit(null);
@@ -1353,7 +1350,6 @@ export class ImagesComponent {
           this.galleryState.loadGalleryWindow(windowOffset);
         }
         this.updateDetailFileSelection(null);
-        this.folderRowSelectionActive = false;
         this.selectedBrowseRowPath.set(next.path);
         this.keyboardFocusPath.set(next.path);
         this.queueKeyboardSelection(next.path);
@@ -1427,7 +1423,6 @@ export class ImagesComponent {
           ? (arrowDelta > 0 ? this.selectedDetailRowElement.nextElementSibling : this.selectedDetailRowElement.previousElementSibling)
           : null;
         const adjacentRow = adjacent instanceof HTMLElement && adjacent.dataset['imagePath'] === next.path ? adjacent : null;
-        this.folderRowSelectionActive = false;
         this.updateDetailFileSelection(next.path, undefined, adjacentRow);
         this.selectedBrowseRowPath.set(next.path);
         this.keyboardFocusPath.set(next.path);
@@ -2180,7 +2175,6 @@ export class ImagesComponent {
       const path = this.selectedImagePath();
       const isThumbnailGrid = this.viewMode() === 'thumbnails' || this.viewMode() === 'tiles';
       if (path) {
-        this.folderRowSelectionActive = false;
         if (isThumbnailGrid) {
           this.updateDetailFileSelection(null);
           if (this.selectedBrowseRowPath() !== path) this.selectedBrowseRowPath.set(path);
