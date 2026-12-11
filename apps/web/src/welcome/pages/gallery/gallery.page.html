@@ -5,6 +5,20 @@
 @let thumbSize = thumbSize$ | async | default:defaultThumbnailSize;
 @let autoSortFavorites = autoSortFavorites$ | async;
 
+@if (directoryRefreshProgress(); as refresh) {
+  <div class="gallery-refresh-progress" role="status" aria-live="polite">
+    <div class="gallery-refresh-progress-copy">
+      <strong>Refreshing database</strong>
+      <span>{{ refresh.scanned }} folders checked · {{ refresh.pending }} pending</span>
+      <span class="gallery-refresh-current" [title]="refresh.directory">{{ refresh.directory }}</span>
+      @if (refresh.incomplete > 0) {
+        <span>{{ refresh.incomplete }} folders could not be fully checked</span>
+      }
+    </div>
+    <button type="button" class="gallery-refresh-cancel" (click)="cancelDirectoryRefresh()">Cancel</button>
+  </div>
+}
+
 @if (showFolderTree() && showImageGrid()) {
   <ui-side-panel>
     <aside class="gallery-folder-tree">
