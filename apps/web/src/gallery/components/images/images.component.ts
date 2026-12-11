@@ -888,10 +888,10 @@ export class ImagesComponent {
     // A row can report the same selection through more than one interaction
     // path. Record duplicate notifications so overlapping event routes are visible.
     if (this.selectedDetailRowPath === image.path && this.selectedDetailRowElement?.isConnected) {
-      console.info('[Gallery.detailSelection] duplicate', {
+      console.info('[Gallery.detailSelection] duplicate ' + JSON.stringify({
         probeId, source, path: image.path,
         elapsedMs: Math.round((performance.now() - startedAt) * 10) / 10
-      });
+      }));
       return;
     }
 
@@ -919,7 +919,7 @@ export class ImagesComponent {
     const handlerMs = performance.now() - startedAt;
 
     afterNextRender(() => {
-      console.info('[Gallery.detailSelection] completed', {
+      console.info('[Gallery.detailSelection] completed ' + JSON.stringify({
         probeId,
         source,
         path: image.path,
@@ -929,7 +929,7 @@ export class ImagesComponent {
         selectedEmitMs: Math.round(selectedEmitMs * 10) / 10,
         handlerMs: Math.round(handlerMs * 10) / 10,
         throughRenderMs: Math.round((performance.now() - startedAt) * 10) / 10
-      });
+      }));
     }, { injector: this.injector });
   };
 
