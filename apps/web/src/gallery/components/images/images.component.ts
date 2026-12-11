@@ -419,7 +419,7 @@ export class ImagesComponent {
   readonly previewSelectionEnabled = input(false);
   readonly selectedImagePathChanged = output<string | null>();
   readonly visibleRowSelected = output<string>();
-  readonly lastUsedPhotoPathSelected = output<string>();
+  readonly lastUsedPhotoPathOpened = output<string>();
   readonly cacheStats = input<CacheDirectoryStats>({ total: 0, thumbnails: 0, fullSizeConversions: 0, fullSizeConversionTotal: 0, gps: 0, hdr: 0, location: 0, thumbnailPaths: [], fullSizePaths: [] });
   readonly cacheStatsLoaded = input(false);
   readonly folderPath = input<string | null>(null);
@@ -877,7 +877,6 @@ export class ImagesComponent {
     // Forward the selected path immediately; the parent Image tab can be
     // clicked before the signal-driven synchronization effect runs.
     this.selectedImagePathChanged.emit(image.path);
-    this.lastUsedPhotoPathSelected.emit(image.path);
     this.focusGalleryHost();
     // The parent selection event exists only to update the optional Preview panel.
     // Avoid marking the 1,000+ row gallery subtree dirty when Preview is disabled.
@@ -890,6 +889,7 @@ export class ImagesComponent {
       return;
     }
     this.selectThumbnail(image);
+    this.lastUsedPhotoPathOpened.emit(image.path);
     this.openRequested.emit(image);
   };
 
@@ -1423,7 +1423,7 @@ export class ImagesComponent {
       if (current) {
         event.preventDefault();
         event.stopPropagation();
-        this.openRequested.emit(current);
+        this.openThumbnail(current);
       }
     }
   }
