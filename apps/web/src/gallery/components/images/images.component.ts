@@ -208,7 +208,7 @@ export class ImagesComponent {
     this.selectedFolderRowElement?.classList.add('selected-folder-row');
     this.folderRowSelectionActive = true;
     this.selectedBrowseRowPath.set(path);
-    this.keyboardFocusPath.set(null);
+    this.keyboardFocusPath.set(path);
     this.selectedImagePathChanged.emit(null);
     this.focusGalleryHost();
   };
@@ -868,7 +868,7 @@ export class ImagesComponent {
     if (this.selectedBrowseRowPath() === image.path && this.selectedImagePath() === image.path) return;
     this.folderRowSelectionActive = false;
     this.selectedBrowseRowPath.set(image.path);
-    this.keyboardFocusPath.set(null);
+    this.keyboardFocusPath.set(image.path);
     // Forward the selected path immediately; the parent Image tab can be
     // clicked before the signal-driven synchronization effect runs.
     this.selectedImagePathChanged.emit(image.path);
@@ -908,7 +908,7 @@ export class ImagesComponent {
     const domUpdateStartedAt = performance.now();
     this.updateDetailFileSelection(image.path, row);
     this.selectedBrowseRowPath.set(image.path);
-    this.keyboardFocusPath.set(null);
+    this.keyboardFocusPath.set(image.path);
     const domUpdateMs = performance.now() - domUpdateStartedAt;
 
     // A clicked row is already visible. Let ImageGrid skip its deferred
