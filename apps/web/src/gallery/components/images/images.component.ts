@@ -210,8 +210,22 @@ export class ImagesComponent {
       const rendered = pending.row?.isConnected
         ? pending.row
         : host.querySelector<HTMLElement>(`[data-global-index="${pending.globalIndex}"]`);
-      if (rendered) rendered.scrollIntoView({ block: 'nearest', inline: 'nearest' });
-      else this.scrollDetailIndexToTop(viewport, this.windowStart() + pending.localIndex);
+      if (rendered) {
+        const viewportRect = viewport.getBoundingClientRect();
+        const tableHeader = viewport.querySelector<HTMLElement>('.detail-native-table thead');
+        const visibleTop = Math.max(viewportRect.top, tableHeader?.getBoundingClientRect().bottom ?? viewportRect.top);
+        const rowRect = rendered.getBoundingClientRect();
+
+        // Keep the selected row at the edge while it is still even partly
+        // visible. Only move the scrollport after the row has fully crossed it.
+        if (rowRect.bottom <= visibleTop) {
+          viewport.scrollTop += rowRect.top - visibleTop;
+        } else if (rowRect.top >= viewportRect.bottom) {
+          viewport.scrollTop += rowRect.bottom - viewportRect.bottom;
+        }
+      } else {
+        this.scrollDetailIndexToTop(viewport, this.windowStart() + pending.localIndex);
+      }
     });
   }
 
