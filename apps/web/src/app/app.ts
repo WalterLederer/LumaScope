@@ -68,9 +68,59 @@ export class App {
     })
     : null;
 
+  // Long Animation Frame entries expose the scripts and rendering phases that
+  // actually made a frame miss its deadline; Long Task attribution alone is
+  // usually just "unknown" in Chromium.
+  private readonly rendererLongAnimationFrameObserver = typeof PerformanceObserver !== 'undefined'
+    ? new PerformanceObserver(entries => {
+      for (const entry of entries.getEntries()) {
+        if (entry.duration < 100) continue;
+        const frame = entry as PerformanceEntry & {
+          blockingDuration?: number;
+          renderStart?: number;
+          styleAndLayoutStart?: number;
+          scripts?: Array<{
+            duration?: number;
+            forcedStyleAndLayoutDuration?: number;
+            invoker?: string;
+            invokerType?: string;
+            sourceURL?: string;
+            sourceFunctionName?: string;
+            sourceCharPosition?: number;
+          }>;
+        };
+        const scripts = (frame.scripts ?? []).map(script => ({
+          durationMs: Number((script.duration ?? 0).toFixed(1)),
+          forcedStyleAndLayoutMs: Number((script.forcedStyleAndLayoutDuration ?? 0).toFixed(1)),
+          invoker: script.invoker,
+          invokerType: script.invokerType,
+          sourceURL: script.sourceURL,
+          sourceFunctionName: script.sourceFunctionName,
+          sourceCharPosition: script.sourceCharPosition
+        })).sort((a, b) => b.durationMs - a.durationMs).slice(0, 10);
+        console.warn('[Performance] Renderer long animation frame ' + JSON.stringify({
+          durationMs: Number(entry.duration.toFixed(1)),
+          startTimeMs: Number(entry.startTime.toFixed(1)),
+          blockingDurationMs: Number((frame.blockingDuration ?? 0).toFixed(1)),
+          renderDelayMs: frame.renderStart ? Number((frame.renderStart - entry.startTime).toFixed(1)) : null,
+          styleAndLayoutDelayMs: frame.styleAndLayoutStart ? Number((frame.styleAndLayoutStart - entry.startTime).toFixed(1)) : null,
+          scriptDurationMs: Number(scripts.reduce((sum, script) => sum + script.durationMs, 0).toFixed(1)),
+          scripts,
+          page: window.location.href,
+          visibility: document.visibilityState
+        }));
+      }
+    })
+    : null;
+
   constructor() {
     try {
       this.rendererLongTaskObserver?.observe({ entryTypes: ['longtask'] });
+      if (PerformanceObserver.supportedEntryTypes?.includes('long-animation-frame')) {
+        this.rendererLongAnimationFrameObserver?.observe({ entryTypes: ['long-animation-frame'] });
+      } else {
+        console.warn('[Performance] Long-animation-frame entries are not supported by this Chromium build.');
+      }
     } catch (error) {
       console.warn('[Performance] Long-task observation is unavailable:', error);
     }
