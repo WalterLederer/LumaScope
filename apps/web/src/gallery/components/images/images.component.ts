@@ -1375,7 +1375,10 @@ export class ImagesComponent {
     if (arrowDelta !== 0 && isDetails) {
       const entries: BrowseEntry[] = [
         ...this.folderBrowseEntries(),
-        ...this.displayedImages().map(image => ({ path: image.path, image, isDirectory: false, folderIconFilter: '' }))
+        ...this.displayedImages().map((image, index) => ({
+          path: image.path, image, isDirectory: false, folderIconFilter: '',
+          globalIndex: this.browseFolders().length + this.detailImageIndexStart() + index
+        }))
       ];
       if (entries.length === 0) return;
       const currentIndex = activePath ? entries.findIndex(entry => entry.path === activePath) : -1;
