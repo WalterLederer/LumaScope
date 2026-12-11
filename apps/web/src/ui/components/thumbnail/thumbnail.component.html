@@ -113,7 +113,11 @@
     <div class="thumbnail-info">
       <div class="thumbnail-name" [title]="image().name">{{ image().name }}</div>
       <div>{{ formatOsDateTime(image().modifiedAt) }}</div>
-      @if (!image().isDirectory) { <div>{{ imageFileInfo() }}</div> }
+      @if (image().isDirectory) {
+        <div class="thumbnail-folder-info-spacer" aria-hidden="true">—</div>
+      } @else {
+        <div>{{ imageFileInfo() }}</div>
+      }
     </div>
   }
 }
