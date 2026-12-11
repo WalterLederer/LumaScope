@@ -114,9 +114,9 @@ export class Configuration {
   readonly updateGalleryConfig = (options: Partial<AppConfigV1Gallery>) => {
     this.recordPersistenceCall('gallery', options);
     updateSubject(this.config$, config => {
-      const result = structuredClone(config);
-      result.gallery = { ...result.gallery, ...options };
-      return result;
+      // Gallery updates replace only this section. Cloning the entire app config
+      // on every selected-row change needlessly copies unrelated settings.
+      return { ...config, gallery: { ...config.gallery, ...options } };
     })
       .subscribe();
 
