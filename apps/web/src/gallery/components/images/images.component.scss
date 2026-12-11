@@ -788,7 +788,7 @@
 .images app-thumbnail.keyboard-focused {
   z-index: 12 !important;
   outline: 4px dashed #087fe5 !important;
-  outline-offset: -7px !important;
+  outline-offset: -2px !important;
   box-shadow:
     inset 0 0 0 2px #fff,
     inset 0 0 0 5px #087fe5 !important;
@@ -796,7 +796,7 @@
 .images app-thumbnail.keyboard-focused::before {
   content: '';
   position: absolute;
-  inset: 8px;
+  inset: 1px;
   z-index: 13;
   box-sizing: border-box;
   border: 3px dashed #087fe5;
