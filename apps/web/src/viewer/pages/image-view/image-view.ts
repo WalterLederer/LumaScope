@@ -1399,6 +1399,17 @@ export class ImageView {
   protected readonly gallerySelectedDimensions = signal<ImageDimensions>({ width: 0, height: 0 });
   protected readonly gallerySelectedPosition = signal(0);
 
+  private lastGallerySelectionLocation: string | null = null;
+
+  // A folder switch clears only the transient row highlight. Last used is
+  // restored exclusively when its synthetic tree row is clicked.
+  private readonly clearGallerySelectionOnLocationChange = effect(() => {
+    const location = this.gallerySelectedLocation();
+    if (!location || location === this.lastGallerySelectionLocation) return;
+    this.lastGallerySelectionLocation = location;
+    this.gallerySelectedFilePath.set(null);
+  });
+
   // The highlighted Browse row changes immediately, but status metadata is
   // only useful for the settled selection. Debounce this work so keyboard
   // repeat does not perform a loaded-row lookup and several signal updates
