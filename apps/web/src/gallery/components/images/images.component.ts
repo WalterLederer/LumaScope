@@ -2084,14 +2084,23 @@ export class ImagesComponent {
       }, { injector: this.injector });
     }, { injector: this.injector });
 
-    // One local path controls both file and folder row selection in Browse.
-    // Folder selection remains visible although its external image target is null.
+    // Synchronize the external selection with the active Browse presentation.
+    // Grid selection is rendered by selectedBrowseRowPath on app-thumbnail hosts;
+    // the detail-table DOM selection helper only applies to native table rows.
+    // Do not clear the grid cursor when selectedImagePath is echoed back by the
+    // parent after a click or keyboard selection.
     effect(() => {
       const path = this.selectedImagePath();
+      const isThumbnailGrid = this.viewMode() === 'thumbnails' || this.viewMode() === 'tiles';
       if (path) {
         this.folderRowSelectionActive = false;
-        this.updateDetailFileSelection(path);
-        if (this.selectedBrowseRowPath() !== null) this.selectedBrowseRowPath.set(null);
+        if (isThumbnailGrid) {
+          this.updateDetailFileSelection(null);
+          if (this.selectedBrowseRowPath() !== path) this.selectedBrowseRowPath.set(path);
+        } else {
+          this.updateDetailFileSelection(path);
+          if (this.selectedBrowseRowPath() !== null) this.selectedBrowseRowPath.set(null);
+        }
       } else if (!this.folderRowSelectionActive) {
         this.updateDetailFileSelection(null);
         this.selectedBrowseRowPath.set(null);
