@@ -410,25 +410,7 @@ export class GalleryState {
           this.images$.next(page.files);
           this.loadedNavigationKey = navigationKey;
           if (this.dataSource$.value === 'database' && page.totalCount < 0 && page.files.length === this.galleryWindowSize) {
-            // Defer the expensive COUNT until the initial Gallery window is visible.
-            this.deferredGalleryCountTimer = setTimeout(() => {
-              this.deferredGalleryCountTimer = null;
-              if (request !== this.navigationRequest || this.selectedLocation$.value !== path) return;
-              console.info('[GalleryDB] START deferred count', {
-                rendererPage: typeof window !== 'undefined' ? window.location.href : 'unknown',
-                rendererTimeOrigin: typeof performance !== 'undefined' ? performance.timeOrigin : null,
-                folder: path
-              });
-              void this.cacheManager.getGalleryFilesPage(path, this.includeFilesRecursive$.value, this.includeUnsupportedFiles$.value, this.sortMode$.value.sortBy, this.sortMode$.value.sortDir, 0, 1, this.nameFilterActive$.value ? this.nameFilter$.value : '', 'GalleryState.deferredCount').then(countPage => {
-                if (request !== this.navigationRequest || this.selectedLocation$.value !== path) return;
-                if (countPage.totalCount >= 0) {
-                  this.galleryTotalCount = countPage.totalCount;
-                  this.totalFileCount.set(countPage.totalCount);
-                  this.totalFileCountKnown.set(true);
-                  if (!this.nameFilterActive$.value) this.unfilteredFileCount.set(countPage.totalCount);
-                }
-              }).catch(error => console.error('Failed to refresh deferred gallery count', path, error));
-            }, 25000);
+            this.scheduleDeferredGalleryCount(path, request);
           }
         }),
         map(() => true),
@@ -440,6 +422,35 @@ export class GalleryState {
       );
     this.navigationInFlight = { key: navigationKey, request, observable: sharedNavigation };
     return sharedNavigation;
+  };
+
+  private readonly scheduleDeferredGalleryCount = (directory: string, request: number): void => {
+    if (this.deferredGalleryCountTimer !== null) clearTimeout(this.deferredGalleryCountTimer);
+    this.deferredGalleryCountTimer = setTimeout(() => {
+      this.deferredGalleryCountTimer = null;
+      if (request !== this.navigationRequest || this.selectedLocation$.value !== directory) return;
+      console.info('[GalleryDB] START deferred count', {
+        rendererPage: typeof window !== 'undefined' ? window.location.href : 'unknown',
+        rendererTimeOrigin: typeof performance !== 'undefined' ? performance.timeOrigin : null,
+        folder: directory
+      });
+      void this.cacheManager.getGalleryFilesPage(
+        directory, this.includeFilesRecursive$.value, this.includeUnsupportedFiles$.value,
+        this.sortMode$.value.sortBy, this.sortMode$.value.sortDir, 0, 1,
+        this.nameFilterActive$.value ? this.nameFilter$.value : '', 'GalleryState.deferredCount'
+      ).then(countPage => {
+        if (request !== this.navigationRequest || this.selectedLocation$.value !== directory) return;
+        if (countPage.totalCount < 0) {
+          console.warn('[GalleryDB] Deferred count returned no total', { directory, request });
+          return;
+        }
+        this.galleryTotalCount = countPage.totalCount;
+        this.totalFileCount.set(countPage.totalCount);
+        this.totalFileCountKnown.set(true);
+        if (!this.nameFilterActive$.value) this.unfilteredFileCount.set(countPage.totalCount);
+        console.info('[GalleryDB] DONE deferred count', { directory, total: countPage.totalCount });
+      }).catch(error => console.error('Failed to refresh deferred gallery count', directory, error));
+    }, 25000);
   };
 
   private readonly loadUnfilteredFileCount = async (directory: string, request: number): Promise<void> => {
@@ -578,6 +589,9 @@ export class GalleryState {
         void this.loadUnfilteredFileCount(directory, request);
       }
       this.images$.next(page.files);
+      if (page.totalCount < 0 && page.files.length === this.galleryWindowSize) {
+        this.scheduleDeferredGalleryCount(directory, request);
+      }
     } catch (error) {
       console.error('Failed to refresh the current gallery window', directory, error);
     } finally {
