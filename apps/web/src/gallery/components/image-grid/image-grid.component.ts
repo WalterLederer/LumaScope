@@ -184,29 +184,22 @@ export class ImageGridComponent {
     if (!first) return;
     const flowContainer = first.parentElement ?? grid;
     const rowItems = Array.from(flowContainer.querySelectorAll<HTMLElement>(
-      ':scope > app-thumbnail, :scope > .gallery-window-leading-spacer'
+      ':scope > app-thumbnail'
     ));
     if (rowItems.length === 0) return;
+    const heightAnchor = rowItems[0];
+    const styles = this.document.defaultView?.getComputedStyle(grid);
+    const columnGap = Number.parseFloat(styles?.columnGap ?? '') || 0;
+    const rowGap = Number.parseFloat(styles?.rowGap ?? '') || 0;
+    const tileWidth = heightAnchor.getBoundingClientRect().width;
+    const gridWidth = grid.getBoundingClientRect().width;
+    // Derive the number of columns from available width, not the number of
+    // currently rendered entries. A partial first/last row must not change
+    // ArrowUp/ArrowDown's column delta.
+    const columns = Math.max(1, Math.floor((gridWidth + columnGap + 0.5) / Math.max(1, tileWidth + columnGap)));
     const sameRowTolerance = 1;
-    const rowTops: number[] = [];
-    const rowCounts: number[] = [];
-    for (const item of rowItems) {
-      const top = item.getBoundingClientRect().top;
-      const rowIndex = rowTops.findIndex(value => Math.abs(value - top) <= sameRowTolerance);
-      if (rowIndex < 0) {
-        rowTops.push(top);
-        rowCounts.push(1);
-      } else {
-        rowCounts[rowIndex]++;
-      }
-    }
-    const columns = Math.max(1, ...rowCounts);
-    // All entries use the same thumbnail host dimensions.
-    const heightAnchor = rowItems.find(item => item.matches('app-thumbnail')) ?? first;
     const firstTop = heightAnchor.getBoundingClientRect().top;
     const nextRow = rowItems.find(item => item.getBoundingClientRect().top > firstTop + sameRowTolerance);
-    const styles = this.document.defaultView?.getComputedStyle(grid);
-    const rowGap = Number.parseFloat(styles?.rowGap ?? '') || 0;
     const measuredHeight = heightAnchor.getBoundingClientRect().height;
     const rowHeight = nextRow
       ? nextRow.getBoundingClientRect().top - firstTop
