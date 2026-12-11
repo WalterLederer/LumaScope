@@ -175,26 +175,45 @@ export class ImageGridComponent {
   private readonly updateThumbnailGridGeometry = (viewport: HTMLElement): void => {
     const grid = viewport.querySelector<HTMLElement>('.images');
     if (!grid) return;
-    // Measure the actual shared entry flow: folder tiles and file thumbnails
-    // occupy identical columns. Include only cell-sized virtual spacers;
-    // full-width top/bottom spacers are not columns.
-    const rowItems = Array.from(grid.querySelectorAll<HTMLElement>(
+    // Measure the actual shared entry flow: folders, files and virtual leading
+    // cells all occupy columns. In a virtual DB window the folder row may be
+    // only partially filled, so count the fullest rendered row, not just the
+    // first row (which could otherwise undercount columns by the folder count).
+    const firstDirectItem = grid.querySelector<HTMLElement>(
+      ':scope > .gallery-folder-tile, :scope > app-thumbnail, :scope > .gallery-window-leading-spacer'
+    );
+    const first = firstDirectItem ?? grid.querySelector<HTMLElement>('.gallery-folder-tile, app-thumbnail');
+    if (!first) return;
+    const flowContainer = first.parentElement ?? grid;
+    const rowItems = Array.from(flowContainer.querySelectorAll<HTMLElement>(
       ':scope > .gallery-folder-tile, :scope > app-thumbnail, :scope > .gallery-window-leading-spacer'
     ));
-    const first = rowItems[0];
-    if (!first) return;
-    const firstTop = first.getBoundingClientRect().top;
+    if (rowItems.length === 0) return;
     const sameRowTolerance = 1;
+    const rowTops: number[] = [];
+    const rowCounts: number[] = [];
+    for (const item of rowItems) {
+      const top = item.getBoundingClientRect().top;
+      const rowIndex = rowTops.findIndex(value => Math.abs(value - top) <= sameRowTolerance);
+      if (rowIndex < 0) {
+        rowTops.push(top);
+        rowCounts.push(1);
+      } else {
+        rowCounts[rowIndex]++;
+      }
+    }
+    const columns = Math.max(1, ...rowCounts);
+    // Use file-thumbnail geometry for row height: a folder row can be followed
+    // by a full-width virtual spacer before the first loaded file row.
+    const heightAnchor = rowItems.find(item => item.matches('app-thumbnail')) ?? first;
+    const firstTop = heightAnchor.getBoundingClientRect().top;
     const nextRow = rowItems.find(item => item.getBoundingClientRect().top > firstTop + sameRowTolerance);
-    const styles = this.document.defaultView?.getComputedStyle(grid ?? first);
+    const styles = this.document.defaultView?.getComputedStyle(grid);
     const rowGap = Number.parseFloat(styles?.rowGap ?? '') || 0;
-    const measuredHeight = first.getBoundingClientRect().height;
+    const measuredHeight = heightAnchor.getBoundingClientRect().height;
     const rowHeight = nextRow
       ? nextRow.getBoundingClientRect().top - firstTop
       : measuredHeight + rowGap;
-    const columns = Math.max(1, rowItems.filter(item =>
-      Math.abs(item.getBoundingClientRect().top - firstTop) <= sameRowTolerance
-    ).length);
     const nextRowHeight = Math.max(1, rowHeight);
     const previousColumns = Math.max(1, this.thumbnailColumns());
     const previousRowHeight = Math.max(1, this.thumbnailRowHeight());
