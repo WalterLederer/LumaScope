@@ -231,10 +231,11 @@ export class ThumbnailComponent implements OnDestroy {
 
   private readonly verifyDatabaseSourceFile = async (): Promise<boolean> => {
     if (!this.databaseMode() || this.image().isDirectory) return true;
+    const path = this.image().path;
     this.sourceFileStatus.set('checking');
     try {
-      const exists = await this.fileSystem.fileExists(this.image().path);
-      if (this.image().path === this.image().path) this.sourceFileStatus.set(exists ? 'present' : 'missing');
+      const exists = await this.fileSystem.fileExists(path);
+      if (this.image().path === path) this.sourceFileStatus.set(exists ? 'present' : 'missing');
       return exists;
     } catch {
       this.sourceFileStatus.set(null);
