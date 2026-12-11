@@ -809,16 +809,6 @@
 /* Folder tiles share the thumbnail/tile grid and appear before files only
    when Include folders is enabled. The full-width wrapper starts a clean
    grid row, keeping the virtualized file window aligned below it. */
-.gallery-folder-grid {
-  display: flex;
-  flex: 0 0 100%;
-  flex-wrap: wrap;
-  align-content: flex-start;
-  gap: var(--dim-large);
-  width: 100%;
-  min-width: 0;
-}
-
 .gallery-folder-tile {
   display: flex;
   flex: 0 0 var(--thumb-width, 192px);
