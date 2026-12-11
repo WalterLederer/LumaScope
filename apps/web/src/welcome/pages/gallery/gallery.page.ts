@@ -348,29 +348,32 @@ export class GalleryPage {
     const isFavoriteRoot = config.gallery.locations.some(path => normalize(path) === normalizedRoot);
     if (!isFavoriteRoot) return children;
 
-    const lastUsedPath = config.gallery.lastUsedFoldersByFavorite?.[favoriteRoot];
-    if (!lastUsedPath) return children;
+    const lastUsedFilePath = config.gallery.lastUsedFilesByFavorite?.[favoriteRoot];
+    if (!lastUsedFilePath) return children;
 
-    const normalizedLastUsed = normalize(lastUsedPath);
+    const normalizedLastUsed = normalize(lastUsedFilePath);
     if (!normalizedLastUsed.startsWith(normalizedRoot + '/')) return children;
+    const separator = Math.max(lastUsedFilePath.lastIndexOf('/'), lastUsedFilePath.lastIndexOf('\\'));
+    if (separator <= 0) return children;
+    const lastUsedFolder = lastUsedFilePath.slice(0, separator);
 
-    // Do not offer a shortcut to a folder that no longer exists or is inaccessible.
-    const directory = await this.galleryState.directoryExists(lastUsedPath);
+    // Do not offer a shortcut if the containing folder no longer exists or is inaccessible.
+    const directory = await this.galleryState.directoryExists(lastUsedFolder);
     if (!directory.success || !directory.data) return children;
 
-    const relativePath = lastUsedPath
+    const relativePath = lastUsedFolder
       .slice(favoriteRoot.length)
       .replace(/^[/\\]+/, '')
-      .replace(/[/\\]+/g, '\\');
+      .replace(/[/\\]+/g, '\\\\');
 
     return [
       {
-        ...treeNode(lastUsedPath, true),
+        ...treeNode(lastUsedFolder, true),
         id: `\u0000last-used:${normalizedLastUsed}`,
-        navigationPath: lastUsedPath,
+        navigationPath: lastUsedFilePath,
         isSelected: false,
         label: relativePath,
-        title: `Last used folder: ${lastUsedPath}`,
+        title: `Last used file: ${lastUsedFilePath}`,
         hasChildren: false,
         lastUsedShortcut: true
       },
@@ -417,12 +420,16 @@ export class GalleryPage {
     const existingShortcut = favoriteNode?.children
       ? findLastUsedShortcut(favoriteNode.children)
       : undefined;
-    const lastUsedPath = (matchingFavorite
-      ? config.gallery.lastUsedFoldersByFavorite?.[matchingFavorite]
+    const lastUsedFilePath = (matchingFavorite
+      ? config.gallery.lastUsedFilesByFavorite?.[matchingFavorite]
       : undefined) ?? existingShortcut?.navigationPath;
-    const validLastUsedPath = lastUsedPath && matchingFavorite
-      && normalizePath(lastUsedPath).startsWith(normalizePath(matchingFavorite) + '/')
-      ? lastUsedPath
+    const lastUsedSeparator = lastUsedFilePath
+      ? Math.max(lastUsedFilePath.lastIndexOf('/'), lastUsedFilePath.lastIndexOf('\\'))
+      : -1;
+    const lastUsedFolder = lastUsedSeparator > 0 ? lastUsedFilePath!.slice(0, lastUsedSeparator) : undefined;
+    const validLastUsedPath = lastUsedFolder && matchingFavorite
+      && normalizePath(lastUsedFolder).startsWith(normalizePath(matchingFavorite) + '/')
+      ? lastUsedFolder
       : undefined;
     this.hasLastUsedPath.set(validLastUsedPath !== undefined || existingShortcut !== undefined);
     const showLastUsed = this.showLastUsedPath() && validLastUsedPath !== undefined;
@@ -869,35 +876,35 @@ export class GalleryPage {
     this.galleryState.navigateTo(path).subscribe();
   };
 
-  protected readonly selectLocation = (node: TreeNode<string>) =>
+  protected readonly selectLocation = (node: TreeNode<string>): void => {
+    if (node.lastUsedShortcut === true && node.navigationPath) {
+      const filePath = node.navigationPath;
+      const separator = Math.max(filePath.lastIndexOf('/'), filePath.lastIndexOf('\\'));
+      if (separator <= 0) return;
+      const folderPath = filePath.slice(0, separator);
+      this.galleryState.navigateTo(folderPath).subscribe({
+        complete: () => this.selectedImagePathChanged.emit(filePath)
+      });
+      return;
+    }
     this.galleryState.navigateTo(node.navigationPath ?? node.id).subscribe();
+  };
 
   protected readonly onSelectedImagePathChanged = (path: string | null): void => {
     this.selectedImagePathChanged.emit(path);
   };
 
-  private lastUsedPhotoFolderKey: string | null = null;
+  private lastUsedPhotoPath: string | null = null;
 
   protected readonly onLastUsedPhotoPathSelected = (path: string): void => {
-    const separator = Math.max(path.lastIndexOf('/'), path.lastIndexOf('\\'));
-    if (separator <= 0) return;
-
-    // Last-used tracks a folder, not an individual selected file. Detail-list
-    // navigation can select many files in the same folder; avoid rereading the
-    // complete configuration for every row selection.
-    const folderKey = path.slice(0, separator)
-      .replace(/[\\/]+/g, '/')
-      .replace(/\/+$/, '')
-      .toLocaleLowerCase();
-    if (folderKey === this.lastUsedPhotoFolderKey) return;
-
-    this.lastUsedPhotoFolderKey = folderKey;
+    if (!path || path === this.lastUsedPhotoPath) return;
+    this.lastUsedPhotoPath = path;
     void this.refreshLastUsedFavoriteRows(path);
   };
 
   /** Update only the synthetic shortcut row; never re-enumerate favorite directories. */
   private readonly refreshLastUsedFavoriteRows = async (photoPath: string): Promise<void> => {
-    const changedFavorites = await this.galleryState.rememberSelectedPhotoFolder(photoPath);
+    const changedFavorites = await this.galleryState.rememberSelectedPhoto(photoPath);
     if (changedFavorites.length === 0) return;
     const separator = Math.max(photoPath.lastIndexOf('/'), photoPath.lastIndexOf('\\'));
     if (separator <= 0) return;
@@ -907,14 +914,14 @@ export class GalleryPage {
 
     for (const favorite of changedFavorites) {
       const relativePath = folder.slice(favorite.length).replace(/^[/\\]+/, '').replace(/[/\\]+/g, '\\\\');
-      const normalizedFolder = normalize(folder);
+      const normalizedFile = normalize(photoPath);
       this.tree()?.upsertNodeChild(favorite, {
         ...treeNode(folder, true),
-        id: `\u0000last-used:${normalizedFolder}`,
-        navigationPath: folder,
+        id: `\u0000last-used:${normalizedFile}`,
+        navigationPath: photoPath,
         isSelected: false,
         label: relativePath,
-        title: `Last used folder: ${folder}`,
+        title: `Last used file: ${photoPath}`,
         hasChildren: false,
         lastUsedShortcut: true
       });
