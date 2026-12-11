@@ -137,7 +137,6 @@ export class ImagesComponent {
 
   readonly selectedBrowseRowPath = signal<string | null>(null);
   readonly keyboardFocusPath = signal<string | null>(null);
-  private folderRowSelectionActive = false;
   private selectedDetailRowElement: HTMLElement | null = null;
   private selectedDetailRowPath: string | null = null;
   private pendingKeyboardSelectionPath: string | null = null;
@@ -199,7 +198,6 @@ export class ImagesComponent {
     this.selectedDetailRowElement?.classList.remove('selected-image');
     this.selectedDetailRowElement = null;
     this.selectedDetailRowPath = null;
-    this.folderRowSelectionActive = true;
     this.selectedBrowseRowPath.set(path);
     this.keyboardFocusPath.set(path);
     this.selectedImagePathChanged.emit(null);
@@ -875,7 +873,7 @@ export class ImagesComponent {
 
   protected readonly imageRowNumber = (image: FileInfo): number => {
     const index = this.sortedDetailImages().findIndex(item => item.path === image.path);
-    return index >= 0 ? index + 1 : this.windowStart() + 1;
+    return index >= 0 ? this.browseFolders().length + this.detailImageIndexStart() + index + 1 : this.browseFolders().length + this.windowStart() + 1;
   };
 
   protected readonly selectThumbnail = (image: FileInfo): void => {
@@ -888,7 +886,6 @@ export class ImagesComponent {
     // pointer/click paths. Ignore a duplicate once this tile is already the
     // active selection, including its external Image-tab target.
     if (this.selectedBrowseRowPath() === image.path && this.selectedImagePath() === image.path) return;
-    this.folderRowSelectionActive = false;
     this.selectedBrowseRowPath.set(image.path);
     this.keyboardFocusPath.set(image.path);
     // Forward the selected path immediately; the parent Image tab can be
@@ -1392,7 +1389,7 @@ export class ImagesComponent {
     // row must never override the current tile selection after a view switch.
     const activePath = isThumbnailGrid
       ? (this.selectedBrowseRowPath() ?? this.selectedImagePath())
-      : (this.selectedDetailRowPath ?? this.selectedImagePath());
+      : (this.selectedBrowseRowPath() ?? this.selectedDetailRowPath ?? this.selectedImagePath());
     const columns = Math.max(1, this.thumbnailColumns());
     const arrowDelta = event.key === 'ArrowLeft' ? -1
       : event.key === 'ArrowRight' ? 1
@@ -2164,6 +2161,16 @@ export class ImagesComponent {
       }, { injector: this.injector });
     }, { injector: this.injector });
 
+    let previousBrowseFolder: string | null = null;
+    effect(() => {
+      const folder = this.folderPath() ?? null;
+      if (folder === previousBrowseFolder) return;
+      previousBrowseFolder = folder;
+      this.selectedBrowseRowPath.set(null);
+      this.keyboardFocusPath.set(null);
+      this.updateDetailFileSelection(null);
+    });
+
     // Synchronize the external selection with the active Browse presentation.
     // Grid selection is rendered by selectedBrowseRowPath on app-thumbnail hosts;
     // the detail-table DOM selection helper only applies to native table rows.
@@ -2181,10 +2188,6 @@ export class ImagesComponent {
           this.updateDetailFileSelection(path);
           if (this.selectedBrowseRowPath() !== path) this.selectedBrowseRowPath.set(path);
         }
-      } else if (!this.folderRowSelectionActive) {
-        this.updateDetailFileSelection(null);
-        this.selectedBrowseRowPath.set(null);
-        this.keyboardFocusPath.set(null);
       }
     });
 
@@ -2371,10 +2374,11 @@ export class ImagesComponent {
     effect(() => {
       const images = this.displayedImages();
       const selectedPath = this.selectedImagePath();
-      if (this.folderRowSelectionActive || images.length === 0
+      const browseCursor = this.selectedBrowseRowPath();
+      const cursorIsFolder = !!browseCursor && this.browseFolders().some(folder => folder.path === browseCursor);
+      if (cursorIsFolder || images.length === 0
         || selectedPath && images.some(image => image.path === selectedPath)) return;
-      // A folder row intentionally clears the external image selection. Do not
-      // replace that explicit folder selection with the first file in the list.
+      // Preserve a folder cursor while the external image selection is empty.
       // A saved path outside this page remains authoritative while its page is loading.
       if (!selectedPath) this.selectedImagePathChanged.emit(images[0].path);
     });
