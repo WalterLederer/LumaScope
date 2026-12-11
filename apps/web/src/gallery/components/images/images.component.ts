@@ -142,9 +142,11 @@ export class ImagesComponent {
   private folderRowSelectionActive = false;
   private selectedDetailRowElement: HTMLElement | null = null;
   private selectedDetailRowPath: string | null = null;
+  private detailKeyboardScrollFrame: number | null = null;
+  private pendingDetailKeyboardScroll: { globalIndex: number; row: HTMLElement | null } | null = null;
   private selectedFolderRowElement: HTMLElement | null = null;
 
-  private updateDetailFileSelection(path: string | null, row?: ThumbnailComponent): void {
+  private updateDetailFileSelection(path: string | null, row?: ThumbnailComponent, rowElement?: HTMLElement | null): void {
     if (path === this.selectedDetailRowPath && this.selectedDetailRowElement?.isConnected) return;
 
     this.selectedDetailRowElement?.classList.remove('selected-image');
@@ -157,7 +159,7 @@ export class ImagesComponent {
     if (!path) return;
     // Click handlers pass the row directly. Only external selection changes
     // need the fallback lookup; normal row selection stays O(1).
-    const selectedRow = row?.hostElement ?? (this.elementRef.nativeElement as HTMLElement)
+    const selectedRow = rowElement ?? row?.hostElement ?? (this.elementRef.nativeElement as HTMLElement)
       .querySelector<HTMLElement>(`tr[data-image-path="${CSS.escape(path)}"]`);
     if (selectedRow) {
       selectedRow.classList.add('selected-image');
@@ -178,6 +180,27 @@ export class ImagesComponent {
       this.detailKeyboardSelectionTimer = null;
       this.ngZone.run(() => this.selectedImagePathChanged.emit(path));
     }, 250);
+  }
+
+  private scheduleDetailKeyboardScroll(globalIndex: number, row: HTMLElement | null): void {
+    this.pendingDetailKeyboardScroll = { globalIndex, row };
+    if (this.detailKeyboardScrollFrame !== null) return;
+    const host = this.elementRef.nativeElement as HTMLElement;
+    const win = host.ownerDocument.defaultView;
+    if (!win) return;
+    this.detailKeyboardScrollFrame = win.requestAnimationFrame(() => {
+      this.detailKeyboardScrollFrame = null;
+      const pending = this.pendingDetailKeyboardScroll;
+      this.pendingDetailKeyboardScroll = null;
+      if (!pending) return;
+      const viewport = host.closest<HTMLElement>('.wrapper');
+      if (!viewport) return;
+      const rendered = pending.row?.isConnected
+        ? pending.row
+        : host.querySelector<HTMLElement>(`[data-global-index="${pending.globalIndex}"]`);
+      if (rendered) rendered.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+      else this.scrollDetailIndexToTop(viewport, this.windowStart() + pending.globalIndex - this.browseFolders().length);
+    });
   }
 
   private focusGalleryHost(): void {
@@ -1339,26 +1362,20 @@ export class ImagesComponent {
       const baseIndex = currentIndex < 0 ? (arrowDelta > 0 ? -1 : 0) : currentIndex;
       const nextIndex = Math.max(0, Math.min(images.length - 1, baseIndex + arrowDelta));
       const next = images[nextIndex];
-      this.updateDetailFileSelection(next.path);
+      // Rows in the native details table are adjacent. Reuse that DOM
+      // relationship instead of running two attribute-selector searches for
+      // every arrow key in a potentially very large filesystem table.
+      const adjacent = this.selectedDetailRowElement
+        ? (arrowDelta > 0 ? this.selectedDetailRowElement.nextElementSibling : this.selectedDetailRowElement.previousElementSibling)
+        : null;
+      const adjacentRow = adjacent instanceof HTMLElement && adjacent.dataset['imagePath'] === next.path
+        ? adjacent
+        : null;
+      this.updateDetailFileSelection(next.path, undefined, adjacentRow);
       if (this.selectedBrowseRowPath() !== null) this.selectedBrowseRowPath.set(null);
-      // Publish only the settled selection. Emitting every key repeats a
-      // parent signal/input update across the whole visible detail table.
       this.scheduleDetailKeyboardSelection(next.path);
-      queueMicrotask(() => {
-        const globalIndex = this.browseFolders().length + this.detailImageIndexStart() + nextIndex;
-        const rendered = host.querySelector<HTMLElement>(`[data-global-index="${globalIndex}"]`);
-        const viewport = host.closest<HTMLElement>('.wrapper');
-        if (!viewport) return;
-        if (rendered) {
-          // Let the browser keep the selected row visible. Avoid measuring the
-          // row, sticky header and viewport on every repeated arrow-key event.
-          rendered.scrollIntoView({ block: 'nearest', inline: 'nearest' });
-          return;
-        }
-        // Database mode may not have the selected row in the rendered window.
-        // Preserve the existing virtual-window fallback for that case.
-        this.scrollDetailIndexToTop(viewport, this.windowStart() + nextIndex);
-      });
+      const globalIndex = this.browseFolders().length + this.detailImageIndexStart() + nextIndex;
+      this.scheduleDetailKeyboardScroll(globalIndex, adjacentRow);
       return;
     }
 
@@ -2294,6 +2311,10 @@ export class ImagesComponent {
 
     this.destroyRef.onDestroy(() => {
       this.cancelPendingDetailKeyboardSelection();
+      const win = (this.elementRef.nativeElement as HTMLElement).ownerDocument.defaultView;
+      if (this.detailKeyboardScrollFrame !== null) win?.cancelAnimationFrame(this.detailKeyboardScrollFrame);
+      this.detailKeyboardScrollFrame = null;
+      this.pendingDetailKeyboardScroll = null;
       this.cacheStatusRequest++;
       this.cleanupObserver();
     });
