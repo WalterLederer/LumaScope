@@ -823,6 +823,11 @@ export class ImagesComponent {
   };
 
   protected readonly onDetailRowSelected = (image: FileInfo, row?: ThumbnailComponent): void => {
+    // A row can report the same selection through more than one interaction
+    // path. Once this exact row is already selected, do not repeat the parent
+    // path update, preview notification, or Last used folder lookup.
+    if (this.selectedDetailRowPath === image.path && this.selectedDetailRowElement?.isConnected) return;
+
     this.folderRowSelectionActive = false;
     this.updateDetailFileSelection(image.path, row);
     if (this.selectedBrowseRowPath() !== null) this.selectedBrowseRowPath.set(null);
