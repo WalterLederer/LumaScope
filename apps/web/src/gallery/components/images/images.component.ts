@@ -2063,14 +2063,14 @@ export class ImagesComponent {
         const host = this.elementRef.nativeElement as HTMLElement;
         const renderedThumbnails = host.querySelectorAll('app-thumbnail').length;
         if (elapsedMs >= 50 || images.length >= 500) {
-          console.info('[Gallery.renderProbe] DOM update', {
+          console.info('[Gallery.renderProbe] DOM update', JSON.stringify({
             elapsedMs: Math.round(elapsedMs * 10) / 10,
             imageCount: images.length,
             renderedThumbnails,
             viewMode,
             dataSource,
             folder
-          });
+          }));
         }
       }, { injector: this.injector });
     }, { injector: this.injector });
