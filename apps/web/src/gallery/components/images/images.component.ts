@@ -2061,7 +2061,7 @@ export class ImagesComponent {
         if (request !== this.galleryRenderProbeRequest) return;
         const elapsedMs = performance.now() - startedAt;
         const host = this.elementRef.nativeElement as HTMLElement;
-        const renderedThumbnails = host.querySelectorAll('app-thumbnail').length;
+        const renderedThumbnails = host.querySelectorAll('tr[app-thumbnail], app-thumbnail').length;
         if (elapsedMs >= 50 || images.length >= 500) {
           console.info('[Gallery.renderProbe] DOM update', JSON.stringify({
             elapsedMs: Math.round(elapsedMs * 10) / 10,
