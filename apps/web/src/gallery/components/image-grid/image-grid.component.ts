@@ -621,6 +621,12 @@ export class ImageGridComponent {
   });
 
   private readonly imagesComponent = viewChild(ImagesComponent);
+  readonly selectedBrowseFolderPosition = computed(() => {
+    const path = this.imagesComponent()?.selectedBrowseRowPath() ?? null;
+    if (!path) return 0;
+    const index = this.browseFolders().findIndex(folder => folder.path === path);
+    return index >= 0 ? index + 1 : 0;
+  });
   private readonly previewSurface = viewChild<ElementRef<HTMLElement>>('previewSurface');
 
   private readonly verifySelectedDatabaseFile = effect(onCleanup => {
