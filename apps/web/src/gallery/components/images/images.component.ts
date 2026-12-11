@@ -830,6 +830,19 @@ export class ImagesComponent {
     const start = this.thumbnailVirtualStart();
     return images.slice(start, start + count);
   });
+  readonly thumbnailVirtualNeedsTopSpacer = computed(() => {
+    if (this.galleryState.dataSourceValue() === 'filesystem') return false;
+    const fileStart = this.thumbnailVirtualGlobalStart();
+    if (fileStart <= 0) return false;
+    const columns = Math.max(1, this.thumbnailColumns());
+    const folderCount = this.browseFolders().length;
+    const globalStartRow = Math.floor((folderCount + fileStart) / columns);
+    const folderEndRow = Math.ceil(folderCount / columns);
+    // A zero-height full-width spacer is still needed when the virtual window
+    // starts on the first row after the folder prefix; it moves that window to
+    // the correct flex row without creating a folder-specific cell.
+    return globalStartRow >= folderEndRow;
+  });
   readonly thumbnailVirtualTopSpacer = computed(() => {
     if (this.galleryState.dataSourceValue() === 'filesystem') return 0;
     const columns = Math.max(1, this.thumbnailColumns());
@@ -845,12 +858,13 @@ export class ImagesComponent {
   readonly thumbnailVirtualLeadingSpacers = computed(() => {
     if (this.galleryState.dataSourceValue() === 'filesystem') return [];
     const columns = Math.max(1, this.thumbnailColumns());
-    // Folder tiles are already present in the shared grid. Only the files
-    // preceding this virtual window are omitted, so their own global index
-    // determines the leading cells; adding folderCount here creates a blank
-    // gap immediately after the folder entries.
-    const precedingFiles = this.thumbnailVirtualGlobalStart();
-    return Array.from({ length: precedingFiles % columns }, (_, index) => index);
+    const fileStart = this.thumbnailVirtualGlobalStart();
+    const folderCount = this.browseFolders().length;
+    const combinedStart = folderCount + fileStart;
+    const leadingCells = this.thumbnailVirtualNeedsTopSpacer()
+      ? combinedStart % columns
+      : fileStart % columns;
+    return Array.from({ length: leadingCells }, (_, index) => index);
   });
   readonly thumbnailVirtualBottomSpacer = computed(() => {
     if (this.galleryState.dataSourceValue() === 'filesystem') return 0;
