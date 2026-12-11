@@ -822,20 +822,18 @@ export class ImagesComponent {
     const renderedStartRow = Math.floor(globalStart / columns);
     return Math.max(0, renderedStartRow - folderEndRow) * this.thumbnailRowHeight();
   });
-  readonly thumbnailVirtualFolderFillers = computed(() => {
-    if (this.galleryState.dataSourceValue() === 'filesystem' || this.thumbnailVirtualGlobalStart() === 0) return [];
-    const columns = Math.max(1, this.thumbnailColumns());
-    const remainder = this.browseFolders().length % columns;
-    return Array.from({ length: remainder === 0 ? 0 : columns - remainder }, (_, index) => index);
-  });
   // A bounded window can begin between grid rows (for example file 251
   // when the column count is six). Invisible leading cells preserve each
   // file's absolute row/column position in the flex grid.
   readonly thumbnailVirtualLeadingSpacers = computed(() => {
     if (this.galleryState.dataSourceValue() === 'filesystem') return [];
     const columns = Math.max(1, this.thumbnailColumns());
-    const globalStart = this.browseFolders().length + this.thumbnailVirtualGlobalStart();
-    return Array.from({ length: globalStart % columns }, (_, index) => index);
+    // Folder tiles are already present in the shared grid. Only the files
+    // preceding this virtual window are omitted, so their own global index
+    // determines the leading cells; adding folderCount here creates a blank
+    // gap immediately after the folder entries.
+    const precedingFiles = this.thumbnailVirtualGlobalStart();
+    return Array.from({ length: precedingFiles % columns }, (_, index) => index);
   });
   readonly thumbnailVirtualBottomSpacer = computed(() => {
     if (this.galleryState.dataSourceValue() === 'filesystem') return 0;
