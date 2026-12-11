@@ -231,7 +231,9 @@ export class GalleryPage {
         const restoreId = ++this.selectedTreeRestoreId;
         void this.restoreTreePathForLocation(restoredRoot, selectedLocation, restoreId);
       });
-      this.checkChildDirectoriesInBackground(children);
+      // Keep favorite roots untouched until the user expands one. Probing every
+      // favorite here causes background filesystem work even when the user is
+      // only navigating files in the currently open directory.
       return restoredRoot;
     }),
     shareReplay({ bufferSize: 1, refCount: true })
