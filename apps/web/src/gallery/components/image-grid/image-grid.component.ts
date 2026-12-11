@@ -184,7 +184,7 @@ export class ImageGridComponent {
     if (!first) return;
     const flowContainer = first.parentElement ?? grid;
     const rowItems = Array.from(flowContainer.querySelectorAll<HTMLElement>(
-      ':scope > .gallery-folder-tile, :scope > app-thumbnail, :scope > .gallery-window-leading-spacer'
+      ':scope > app-thumbnail, :scope > .gallery-window-leading-spacer'
     ));
     if (rowItems.length === 0) return;
     const sameRowTolerance = 1;
