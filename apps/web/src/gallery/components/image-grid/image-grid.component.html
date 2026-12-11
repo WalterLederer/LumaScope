@@ -111,7 +111,7 @@
                   [detailFontSize]="detailFontSize()"
                   (detailFontSizeChanged)="setDetailFontSize($event)"
                   (cacheUpdated)="onCacheUpdated($event)"
-                  (selected)="selected.emit($event)"
+                  (selected)="onGalleryFileSelected($event)"
                   (openRequested)="openRequested.emit($event)"
                   (selectedImagePathChanged)="selectedImagePathChanged.emit($event)"
                   (lastUsedPhotoPathSelected)="lastUsedPhotoPathSelected.emit($event)"
