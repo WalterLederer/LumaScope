@@ -470,6 +470,7 @@ export class ImagesComponent {
   readonly detailFontSizeChanged = output<number>();
   readonly selectedImagePath = input<string | null>(null);
   readonly selectionVisibilityActive = input(false);
+  readonly previewSelectionEnabled = input(false);
   readonly selectedImagePathChanged = output<string | null>();
   readonly lastUsedPhotoPathSelected = output<string>();
   readonly cacheStats = input<CacheDirectoryStats>({ total: 0, thumbnails: 0, fullSizeConversions: 0, fullSizeConversionTotal: 0, gps: 0, hdr: 0, location: 0, thumbnailPaths: [], fullSizePaths: [] });
@@ -867,7 +868,9 @@ export class ImagesComponent {
     this.selectedImagePathChanged.emit(image.path);
     this.lastUsedPhotoPathSelected.emit(image.path);
     this.focusGalleryHost();
-    this.selected.emit(image);
+    // The parent selection event exists only to update the optional Preview panel.
+    // Avoid marking the 1,000+ row gallery subtree dirty when Preview is disabled.
+    if (this.previewSelectionEnabled()) this.selected.emit(image);
   };
 
   protected readonly openThumbnail = (image: FileInfo): void => {
@@ -913,7 +916,7 @@ export class ImagesComponent {
 
     // The native table retains focus; key events bubble to the gallery host.
     const selectedEmitStartedAt = performance.now();
-    this.selected.emit(image);
+    if (this.previewSelectionEnabled()) this.selected.emit(image);
     const selectedEmitMs = performance.now() - selectedEmitStartedAt;
     const handlerMs = performance.now() - startedAt;
 
