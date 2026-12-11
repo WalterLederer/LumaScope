@@ -144,6 +144,8 @@ export class ImagesComponent {
   private selectedDetailRowPath: string | null = null;
   private detailKeyboardScrollFrame: number | null = null;
   private pendingDetailKeyboardScroll: { globalIndex: number; localIndex: number; row: HTMLElement | null } | null = null;
+  private keyboardNavigationKeyDown = false;
+  private pendingKeyboardSelectionPath: string | null = null;
   private selectedFolderRowElement: HTMLElement | null = null;
 
   private updateDetailFileSelection(path: string | null, row?: ThumbnailComponent, rowElement?: HTMLElement | null): void {
@@ -168,18 +170,19 @@ export class ImagesComponent {
   }
 
   private cancelPendingDetailKeyboardSelection(): void {
-    if (this.detailKeyboardSelectionTimer !== null) {
-      clearTimeout(this.detailKeyboardSelectionTimer);
-      this.detailKeyboardSelectionTimer = null;
-    }
+    this.pendingKeyboardSelectionPath = null;
+    this.keyboardNavigationKeyDown = false;
   }
 
-  private scheduleDetailKeyboardSelection(path: string): void {
-    this.cancelPendingDetailKeyboardSelection();
-    this.detailKeyboardSelectionTimer = setTimeout(() => {
-      this.detailKeyboardSelectionTimer = null;
-      this.ngZone.run(() => this.selectedImagePathChanged.emit(path));
-    }, 250);
+  private queueKeyboardSelection(path: string): void {
+    this.pendingKeyboardSelectionPath = path;
+    if (!this.keyboardNavigationKeyDown) this.flushKeyboardSelection();
+  }
+
+  private flushKeyboardSelection(): void {
+    const path = this.pendingKeyboardSelectionPath;
+    this.pendingKeyboardSelectionPath = null;
+    if (path) this.ngZone.run(() => this.selectedImagePathChanged.emit(path));
   }
 
   private scheduleDetailKeyboardScroll(globalIndex: number, localIndex: number, row: HTMLElement | null): void {
@@ -317,7 +320,7 @@ export class ImagesComponent {
   private cacheAbortController: AbortController | null = null;
   private readonly cacheStatusPathRequests = new Map<string, number>();
   private keyboardNavigationRequest = 0;
-  private detailKeyboardSelectionTimer: ReturnType<typeof setTimeout> | null = null;
+
   readonly cacheStatuses = signal<Map<string, CacheImageStatus>>(new Map());
   readonly cacheStatusLoading = signal(false);
   readonly cacheRunActive = signal(false);
@@ -1346,7 +1349,7 @@ export class ImagesComponent {
         }
         this.updateDetailFileSelection(next.path);
         if (this.selectedBrowseRowPath() !== null) this.selectedBrowseRowPath.set(null);
-        this.selectedImagePathChanged.emit(next.path);
+        this.queueKeyboardSelection(next.path);
       })().catch(error => console.warn('[Gallery] Keyboard navigation failed:', error));
       return;
     }
@@ -1371,7 +1374,7 @@ export class ImagesComponent {
         : null;
       this.updateDetailFileSelection(next.path, undefined, adjacentRow);
       if (this.selectedBrowseRowPath() !== null) this.selectedBrowseRowPath.set(null);
-      this.scheduleDetailKeyboardSelection(next.path);
+      this.queueKeyboardSelection(next.path);
       const globalIndex = this.browseFolders().length + this.detailImageIndexStart() + nextIndex;
       this.scheduleDetailKeyboardScroll(globalIndex, nextIndex, adjacentRow);
       return;
@@ -2010,17 +2013,30 @@ export class ImagesComponent {
 
 
   private readonly onDocumentKeydown = (event: KeyboardEvent): void => {
-    const isDetails = this.viewMode() === 'details' || this.viewMode() === 'details-no-thumbnails';
     const isArrowKey = event.key === 'ArrowLeft' || event.key === 'ArrowRight'
       || event.key === 'ArrowUp' || event.key === 'ArrowDown';
-    if (isDetails && isArrowKey) this.onThumbnailListKeydown(event);
-    else this.ngZone.run(() => this.onThumbnailListKeydown(event));
+    if (isArrowKey) this.keyboardNavigationKeyDown = true;
+    this.onThumbnailListKeydown(event);
+  };
+
+  private readonly onDocumentKeyup = (event: KeyboardEvent): void => {
+    const isArrowKey = event.key === 'ArrowLeft' || event.key === 'ArrowRight'
+      || event.key === 'ArrowUp' || event.key === 'ArrowDown';
+    if (!isArrowKey) return;
+    this.keyboardNavigationKeyDown = false;
+    this.flushKeyboardSelection();
   };
 
   constructor() {
     const document = (this.elementRef.nativeElement as HTMLElement).ownerDocument;
-    this.ngZone.runOutsideAngular(() => document.addEventListener('keydown', this.onDocumentKeydown));
-    this.destroyRef.onDestroy(() => document.removeEventListener('keydown', this.onDocumentKeydown));
+    this.ngZone.runOutsideAngular(() => {
+      document.addEventListener('keydown', this.onDocumentKeydown);
+      document.addEventListener('keyup', this.onDocumentKeyup);
+    });
+    this.destroyRef.onDestroy(() => {
+      document.removeEventListener('keydown', this.onDocumentKeydown);
+      document.removeEventListener('keyup', this.onDocumentKeyup);
+    });
 
     // One local path controls both file and folder row selection in Browse.
     // Folder selection remains visible although its external image target is null.
@@ -2309,6 +2325,7 @@ export class ImagesComponent {
 
     this.destroyRef.onDestroy(() => {
       this.cancelPendingDetailKeyboardSelection();
+      this.keyboardNavigationKeyDown = false;
       const win = (this.elementRef.nativeElement as HTMLElement).ownerDocument.defaultView;
       if (this.detailKeyboardScrollFrame !== null) win?.cancelAnimationFrame(this.detailKeyboardScrollFrame);
       this.detailKeyboardScrollFrame = null;
