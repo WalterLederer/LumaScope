@@ -705,16 +705,19 @@
 }
 :host(.view-details-mode).keyboard-focused > td {
   position: relative;
-  background-image:
-    repeating-linear-gradient(90deg, #087fe5 0 6px, transparent 6px 11px),
-    repeating-linear-gradient(90deg, #087fe5 0 6px, transparent 6px 11px);
-  background-size: 100% 3px, 100% 3px;
-  background-position: top left, bottom left;
-  background-repeat: repeat-x;
 }
-:host(.view-details-mode).keyboard-focused > td:first-child {
-  box-shadow: inset 3px 0 0 #087fe5;
+:host(.view-details-mode).keyboard-focused > td::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+  border-top: 3px dashed #087fe5;
+  border-bottom: 3px dashed #087fe5;
+  pointer-events: none;
 }
-:host(.view-details-mode).keyboard-focused > td:last-child {
-  box-shadow: inset -3px 0 0 #087fe5;
+:host(.view-details-mode).keyboard-focused > td:first-child::before {
+  border-left: 3px dashed #087fe5;
+}
+:host(.view-details-mode).keyboard-focused > td:last-child::before {
+  border-right: 3px dashed #087fe5;
 }
