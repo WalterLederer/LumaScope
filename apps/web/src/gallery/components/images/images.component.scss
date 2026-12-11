@@ -863,6 +863,19 @@
   outline-offset: -5px;
 }
 
+.gallery-folder-tile.keyboard-focused {
+  position: relative;
+  z-index: 14;
+  outline: 3px dashed #087fe5 !important;
+  outline-offset: -2px !important;
+  box-shadow: inset 0 0 0 2px #fff, inset 0 0 0 5px #087fe5 !important;
+}
+
+.detail-folder-row.keyboard-focused {
+  outline: 3px dashed #087fe5 !important;
+  outline-offset: -3px !important;
+}
+
 .gallery-folder-grid.info-tiles .gallery-folder-tile {
   height: auto;
   min-height: var(--thumb-height, 128px);
