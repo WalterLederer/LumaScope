@@ -786,16 +786,22 @@ export class ImagesComponent {
     ) * this.detailVirtualRowHeight();
   });
   private readonly thumbnailVirtualOverscanRows = 2;
-  readonly thumbnailVirtualStart = computed(() => {
+  readonly thumbnailVirtualGlobalStart = computed(() => {
     if (this.galleryState.dataSourceValue() === 'filesystem') return 0;
     const columns = Math.max(1, this.thumbnailColumns());
     const rowHeight = Math.max(1, this.thumbnailRowHeight());
     const firstVisibleRow = Math.max(0, Math.floor(this.detailScrollTop() / rowHeight));
     const firstRenderedRow = Math.max(0, firstVisibleRow - this.thumbnailVirtualOverscanRows);
-    const globalStart = firstRenderedRow * columns;
+    return firstRenderedRow * columns;
+  });
+  readonly thumbnailVirtualStart = computed(() => {
+    if (this.galleryState.dataSourceValue() === 'filesystem') return 0;
+    // Keep the requested global slice independent from the currently loaded
+    // DB page. If the viewport has moved beyond that page, render no stale
+    // tail item while the matching page is being fetched.
     return Math.min(
-      Math.max(0, globalStart - this.windowStart()),
-      Math.max(0, (this.images()?.length ?? 0) - 1)
+      Math.max(0, this.thumbnailVirtualGlobalStart() - this.windowStart()),
+      this.images()?.length ?? 0
     );
   });
   readonly visibleThumbnailImages = computed(() => {
@@ -811,7 +817,7 @@ export class ImagesComponent {
   readonly thumbnailVirtualTopSpacer = computed(() => {
     if (this.galleryState.dataSourceValue() === 'filesystem') return 0;
     const columns = Math.max(1, this.thumbnailColumns());
-    const globalStart = this.windowStart() + this.thumbnailVirtualStart();
+    const globalStart = this.thumbnailVirtualGlobalStart();
     return Math.floor(globalStart / columns) * this.thumbnailRowHeight();
   });
   // A bounded window can begin between grid rows (for example file 251
@@ -820,14 +826,14 @@ export class ImagesComponent {
   readonly thumbnailVirtualLeadingSpacers = computed(() => {
     if (this.galleryState.dataSourceValue() === 'filesystem') return [];
     const columns = Math.max(1, this.thumbnailColumns());
-    const globalStart = this.windowStart() + this.thumbnailVirtualStart();
+    const globalStart = this.thumbnailVirtualGlobalStart();
     return Array.from({ length: globalStart % columns }, (_, index) => index);
   });
   readonly thumbnailVirtualBottomSpacer = computed(() => {
     if (this.galleryState.dataSourceValue() === 'filesystem') return 0;
     const columns = Math.max(1, this.thumbnailColumns());
     const totalRows = Math.ceil(this.totalFileCount() / columns);
-    const renderedEndRow = Math.ceil((this.windowStart() + this.thumbnailVirtualStart() + this.visibleThumbnailImages().length) / columns);
+    const renderedEndRow = Math.ceil((this.thumbnailVirtualGlobalStart() + this.visibleThumbnailImages().length) / columns);
     return Math.max(0, totalRows - renderedEndRow) * this.thumbnailRowHeight();
   });
   readonly isDateSorted = computed(() => this.sortBy() === 'date');
