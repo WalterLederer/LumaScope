@@ -369,7 +369,7 @@ export class GalleryPage {
     return [
       {
         ...treeNode(lastUsedFolder, true),
-        id: `\u0000last-used:${normalizedLastUsed}`,
+        id: `\u0000last-used:${normalizedRoot}`,
         navigationPath: lastUsedFilePath,
         isSelected: false,
         label: relativePath,
@@ -882,12 +882,31 @@ export class GalleryPage {
       const separator = Math.max(filePath.lastIndexOf('/'), filePath.lastIndexOf('\\'));
       if (separator <= 0) return;
       const folderPath = filePath.slice(0, separator);
-      this.galleryState.navigateTo(folderPath).subscribe({
-        complete: () => this.selectedImagePathChanged.emit(filePath)
+      this.galleryState.navigateTo(folderPath).pipe(take(1)).subscribe(loaded => {
+        if (!loaded) return;
+        void this.restoreLastUsedFile(filePath);
       });
       return;
     }
     this.galleryState.navigateTo(node.navigationPath ?? node.id).subscribe();
+  };
+
+  private readonly restoreLastUsedFile = async (filePath: string): Promise<void> => {
+    try {
+      const position = await this.galleryState.getGalleryFilePosition(filePath);
+      if (position <= 0) {
+        console.warn('[Gallery] Last-used file is no longer present in the selected folder:', filePath);
+        return;
+      }
+      const windowOffset = Math.floor((position - 1) / this.galleryState.galleryWindowSize)
+        * this.galleryState.galleryWindowSize;
+      if (windowOffset !== this.galleryState.galleryWindowStart()) {
+        this.galleryState.loadGalleryWindow(windowOffset);
+      }
+      this.selectedImagePathChanged.emit(filePath);
+    } catch (error) {
+      console.warn('[Gallery] Could not restore the last-used file:', filePath, error);
+    }
   };
 
   protected readonly onSelectedImagePathChanged = (path: string | null): void => {
@@ -917,7 +936,7 @@ export class GalleryPage {
       const normalizedFile = normalize(photoPath);
       this.tree()?.upsertNodeChild(favorite, {
         ...treeNode(folder, true),
-        id: `\u0000last-used:${normalizedFile}`,
+        id: `\u0000last-used:${normalize(favorite)}`,
         navigationPath: photoPath,
         isSelected: false,
         label: relativePath,
