@@ -1529,16 +1529,17 @@ export class ImageView {
     if (!location) return;
 
     const key = this.normalizeGalleryLocationKey(location);
-    const selections = { ...this.gallerySelectionsByLocation() };
-    if (path) selections[key] = path;
-    else delete selections[key];
-    this.gallerySelectionsByLocation.set(selections);
 
     // Keyboard navigation can change the marked row many times per second.
-    // Persist only the final selection after input settles.
+    // Keep the restore-state signal quiet while keys are repeating: it is only
+    // needed after the final selection has settled or when the folder changes.
     if (this.gallerySelectionPersistTimer !== null) clearTimeout(this.gallerySelectionPersistTimer);
     this.gallerySelectionPersistTimer = setTimeout(() => {
       this.gallerySelectionPersistTimer = null;
+      const selections = { ...this.gallerySelectionsByLocation() };
+      if (path) selections[key] = path;
+      else delete selections[key];
+      this.gallerySelectionsByLocation.set(selections);
       this.configuration.updateGalleryConfig({ selectedFilesByLocation: selections });
       const titlePath = path ?? this.selectedImageSignal()?.path ?? this.gallerySelectedLocation() ?? '';
       this.processManager.setWindowTitle(this.makeWindowTitle(titlePath)).catch(() => undefined);
