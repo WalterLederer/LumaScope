@@ -2205,64 +2205,9 @@ export class ImagesComponent {
       });
     });
 
-    effect(() => {
-      // Keep the persisted selection visible in thumbnail and tile layouts.
-      // Detail mode is handled by ImageGridComponent because this effect also
-      // tracks page changes, which must not pull the detail viewport backwards.
-      const selectedPath = this.selectedImagePath();
-      const visibilityActive = this.selectionVisibilityActive();
-      const images = this.images() ?? [];
-      const mode = this.viewMode();
-      if (mode === 'details' || mode === 'details-no-thumbnails') return;
-      const windowStart = this.windowStart();
-      const columns = this.thumbnailColumns();
-      const rowHeight = this.thumbnailRowHeight();
-      if (!visibilityActive || !selectedPath || !images.some(image => image.path === selectedPath)) return;
-      afterNextRender(() => {
-        if (this.selectedImagePath() !== selectedPath || this.viewMode() !== mode) return;
-        const host = this.elementRef.nativeElement as HTMLElement;
-        const viewport = host.closest<HTMLElement>('.wrapper');
-        if (!viewport || viewport.clientHeight <= 0) return;
-        const rendered = (): HTMLElement | undefined =>
-          Array.from(host.querySelectorAll<HTMLElement>('[data-image-path]'))
-            .find(element => element.dataset['imagePath'] === selectedPath);
-        // Keep the selected tile visible, but do not move it when it is
-        // already inside the viewport. Scrolling is only a correction when
-        // the target row would otherwise be clipped.
-        const localIndex = images.findIndex(image => image.path === selectedPath);
-        if (localIndex < 0) return;
-        const globalIndex = windowStart + localIndex;
-        const targetTop = Math.floor(globalIndex / Math.max(1, columns)) * Math.max(1, rowHeight);
-        const targetBottom = targetTop + Math.max(1, rowHeight);
-        const visibleTop = viewport.scrollTop;
-        const visibleBottom = visibleTop + viewport.clientHeight;
-        if (targetTop < visibleTop) {
-          viewport.scrollTop = targetTop;
-        } else if (targetBottom > visibleBottom) {
-          viewport.scrollTop = targetBottom - viewport.clientHeight;
-        }
-
-        // Use actual tile bounds for padding and row gaps. A visible tile is
-        // never aligned to the top of the scrollport.
-        const win = viewport.ownerDocument.defaultView;
-        if (!win) return;
-        const alignRenderedTile = (): void => {
-          if (!viewport.isConnected || viewport.clientHeight <= 0 ||
-              this.selectedImagePath() !== selectedPath || this.viewMode() !== mode) return;
-          const tile = rendered();
-          if (!tile) return;
-          const viewportRect = viewport.getBoundingClientRect();
-          const tileRect = tile.getBoundingClientRect();
-          if (tileRect.top < viewportRect.top) {
-            viewport.scrollTop -= viewportRect.top - tileRect.top;
-          } else if (tileRect.bottom > viewportRect.bottom) {
-            viewport.scrollTop += tileRect.bottom - viewportRect.bottom;
-          }
-        };
-        win.requestAnimationFrame(alignRenderedTile);
-      }, { injector: this.injector });
-    });
-
+    // ImageGridComponent exclusively owns viewport positioning for all gallery
+    // modes. A second selection effect here used stale row geometry and could
+    // fight the grid's DOM-based correction, producing repeated scroll jumps.
     effect(onCleanup => {
       const folder = this.folderPath();
       const isDetails = this.viewMode() === 'details' || this.viewMode() === 'details-no-thumbnails';
