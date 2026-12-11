@@ -874,7 +874,7 @@
   outline-offset: -3px !important;
 }
 
-.gallery-folder-grid.info-tiles .gallery-folder-tile {
+.images.info-tiles > .gallery-folder-tile {
   height: auto;
   min-height: var(--thumb-height, 128px);
 }
