@@ -208,7 +208,7 @@
               [attr.data-image-path]="entry.path"
               [attr.data-folder-path]="entry.isDirectory ? entry.path : null"
               [attr.data-global-index]="entry.globalIndex"
-              [image]="entry.image" [viewMode]="viewMode()" [selected]="selectedBrowseRowPath() === entry.path" [databaseMode]="dataSource() === 'database'" [databaseMode]="dataSource() === 'database'"
+              [image]="entry.image" [viewMode]="viewMode()" [selected]="selectedBrowseRowPath() === entry.path" [databaseMode]="dataSource() === 'database'"
               [folderIconFilter]="entry.folderIconFilter"
               [cacheStatus]="entry.isDirectory ? null : cacheStatuses().get(entry.path) ?? null"
               [detailProgress]="entry.isDirectory ? null : detailProgressByPath().get(entry.path) ?? null"
