@@ -854,6 +854,10 @@ export class ImagesComponent {
 
   protected readonly selectThumbnail = (image: FileInfo): void => {
     this.cancelPendingDetailKeyboardSelection();
+    // Thumbnail components can report the same click through overlapping
+    // pointer/click paths. Ignore a duplicate once this tile is already the
+    // active selection, including its external Image-tab target.
+    if (this.selectedBrowseRowPath() === image.path && this.selectedImagePath() === image.path) return;
     this.folderRowSelectionActive = false;
     this.selectedBrowseRowPath.set(image.path);
     // Forward the selected path immediately; the parent Image tab can be
