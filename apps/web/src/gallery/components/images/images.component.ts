@@ -293,6 +293,7 @@ export class ImagesComponent {
   private galleryRenderProbeRequest = 0;
 
   private readonly galleryState = inject(GalleryState);
+  readonly dataSource = toSignal(this.galleryState.dataSource(), { initialValue: 'filesystem' as 'filesystem' | 'database' });
   private readonly configuration = inject(Configuration);
   readonly appConfig = toSignal(this.configuration.config(), { initialValue: null });
   readonly detailPreferenceDraft = signal<DetailTablePreferences>({ ...defaultDetailTablePreferences });
