@@ -2015,8 +2015,12 @@ export class ImagesComponent {
   private readonly onDocumentKeydown = (event: KeyboardEvent): void => {
     const isArrowKey = event.key === 'ArrowLeft' || event.key === 'ArrowRight'
       || event.key === 'ArrowUp' || event.key === 'ArrowDown';
-    if (isArrowKey) this.keyboardNavigationKeyDown = true;
-    this.onThumbnailListKeydown(event);
+    if (isArrowKey) {
+      this.keyboardNavigationKeyDown = true;
+      this.onThumbnailListKeydown(event);
+      return;
+    }
+    this.ngZone.run(() => this.onThumbnailListKeydown(event));
   };
 
   private readonly onDocumentKeyup = (event: KeyboardEvent): void => {
