@@ -294,6 +294,9 @@ export class ImagesComponent {
 
   private readonly galleryState = inject(GalleryState);
   readonly dataSource = toSignal(this.galleryState.dataSource(), { initialValue: 'filesystem' as 'filesystem' | 'database' });
+  readonly browseIncludeUnsupportedFiles = toSignal(this.galleryState.includeUnsupportedFiles(), { initialValue: false });
+  readonly browseIncludeFilesRecursive = toSignal(this.galleryState.includeFilesRecursive(), { initialValue: false });
+  readonly browseIncludeFolders = toSignal(this.galleryState.includeFolders(), { initialValue: false });
   private readonly configuration = inject(Configuration);
   readonly appConfig = toSignal(this.configuration.config(), { initialValue: null });
   readonly detailPreferenceDraft = signal<DetailTablePreferences>({ ...defaultDetailTablePreferences });
@@ -1032,9 +1035,18 @@ export class ImagesComponent {
     this.relativeDetailPaths().get(image.path) ?? image.parent ?? '';
 
 
+  requestBrowseDataSourceSwitch(): void {
+    const current = this.dataSource();
+    const next = current === 'filesystem' ? 'database' : 'filesystem';
+    const currentLabel = current === 'filesystem' ? 'FILE' : 'DB';
+    const nextLabel = next === 'filesystem' ? 'FILE' : 'DB';
+    if (!window.confirm(`Switch Browse from ${currentLabel} to ${nextLabel}? The current folder will be refreshed.`)) return;
+    this.galleryState.setDataSource(next);
+  }
+
   openDetailPreferences(): void {
     this.detailPreferenceDraft.set({ ...this.detailPreferenceValues() });
-    this.detailPreferenceSections.set({ favorites: true, fontSize: true, indicators: true, backgrounds: true, ...(this.appConfig()?.system.galleryDetailPreferenceSections ?? {}) });
+    this.detailPreferenceSections.set({ browse: true, favorites: true, fontSize: true, indicators: true, backgrounds: true, ...(this.appConfig()?.system.galleryDetailPreferenceSections ?? {}) });
     const favorites = this.appConfig()?.system.galleryDetailPreferencesFavorites ?? [this.defaultDetailPreferenceFavorite];
     this.detailPreferenceFavorites.set(favorites as Array<{ name: string; settings: DetailTablePreferences }>);
     this.detailPreferenceFavoriteName.set('');
