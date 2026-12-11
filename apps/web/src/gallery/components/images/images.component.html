@@ -208,7 +208,7 @@
               [attr.data-image-path]="entry.path"
               [attr.data-folder-path]="entry.isDirectory ? entry.path : null"
               [attr.data-global-index]="entry.globalIndex"
-              [image]="entry.image" [viewMode]="viewMode()" [selected]="selectedBrowseRowPath() === entry.path"
+              [image]="entry.image" [viewMode]="viewMode()" [selected]="selectedBrowseRowPath() === entry.path" [databaseMode]="dataSource() === 'database'"
               [folderIconFilter]="entry.folderIconFilter"
               [cacheStatus]="entry.isDirectory ? null : cacheStatuses().get(entry.path) ?? null"
               [detailProgress]="entry.isDirectory ? null : detailProgressByPath().get(entry.path) ?? null"
@@ -369,7 +369,7 @@
 
               <div class="images" [class.thumbnails-mode]="viewMode() === 'thumbnails'" [class.info-tiles]="viewMode() === 'tiles'">
                 @for (image of monthGroup.images; track image.path) {
-                  <app-thumbnail [attr.data-image-path]="image.path" [class.selected-image]="selectedBrowseRowPath() === image.path" [class.keyboard-focused]="keyboardFocusPath() === image.path" [image]="image" [viewMode]="viewMode()" [cacheStatus]="cacheStatuses().get(image.path) ?? null" [rowNumber]="imageRowNumber(image)"
+                  <app-thumbnail [attr.data-image-path]="image.path" [class.selected-image]="selectedBrowseRowPath() === image.path" [class.keyboard-focused]="keyboardFocusPath() === image.path" [image]="image" [viewMode]="viewMode()" [databaseMode]="dataSource() === 'database'" [cacheStatus]="cacheStatuses().get(image.path) ?? null" [rowNumber]="imageRowNumber(image)"
                                  (hovered)="hovered.emit($event)"
                                  (cacheUpdated)="cacheUpdated.emit($event)"
                                  (clicked)="selectThumbnail($event)"
