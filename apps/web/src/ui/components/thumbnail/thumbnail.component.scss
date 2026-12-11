@@ -661,13 +661,20 @@
   color: var(--color-content-default-high);
   text-align: center;
 }
-:host(.directory-entry) .thumbnail-folder-preview ui-icon,
-:host(.directory-entry) .thumbnail-folder-icon {
+:host(.directory-entry) .thumbnail-folder-preview .thumbnail-folder-icon {
+  /* Use the same preview area as a file thumbnail. The folder name remains
+     in the normal information line; the icon takes all remaining space. */
   display: block;
-  width: 64px !important;
-  height: 64px !important;
-  flex: 0 0 64px;
-  font-size: 64px !important;
+  width: 100% !important;
+  height: auto !important;
+  min-height: 0;
+  flex: 1 1 0;
+  font-size: inherit !important;
+  ::ng-deep svg {
+    display: block;
+    width: 100% !important;
+    height: 100% !important;
+  }
 }
 :host(.directory-entry) .thumbnail-folder-preview > span {
   display: block;
