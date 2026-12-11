@@ -75,6 +75,9 @@ export class GalleryState {
   private readonly includeUnsupportedFiles$ = new BehaviorSubject(false);
   private readonly dataSource$ = new BehaviorSubject<'filesystem' | 'database'>('filesystem');
   private filesystemFiles: FileInfo[] = [];
+  // Filesystem mode exposes the complete directory list. Keep its positions indexed
+  // so selecting a row never scans hundreds of thousands of paths on the UI thread.
+  private filesystemFilePositions = new Map<string, number>();
   private readonly includeFilesRecursive$ = new BehaviorSubject(false);
   private readonly includeFolders$ = new BehaviorSubject(false);
   private readonly nameFilter$ = new BehaviorSubject('');
@@ -196,8 +199,8 @@ export class GalleryState {
     const directory = this.selectedLocation$.value;
     if (!directory) return 0;
     if (this.dataSource$.value === 'filesystem') {
-      const index = this.getFilteredFilesystemFiles().findIndex(file => file.path.toLocaleLowerCase() === sourcePath.toLocaleLowerCase());
-      return index < 0 ? 0 : index + 1;
+      const index = this.filesystemFilePositions.get(sourcePath);
+      return index === undefined ? 0 : index + 1;
     }
     const sort = this.sortMode$.value;
     return this.cacheManager.getGalleryFilePosition(
@@ -216,7 +219,7 @@ export class GalleryState {
 
   readonly getLoadedGalleryFilePosition = (sourcePath: string): number | null => {
     const index = this.dataSource$.value === 'filesystem'
-      ? this.getFilteredFilesystemFiles().findIndex(image => image.path.toLocaleLowerCase() === sourcePath.toLocaleLowerCase())
+      ? this.filesystemFilePositions.get(sourcePath) ?? -1
       : this.images$.value.findIndex(image => image.path.toLocaleLowerCase() === sourcePath.toLocaleLowerCase());
     if (index < 0) return null;
     if (this.dataSource$.value === 'filesystem') {
@@ -382,6 +385,7 @@ export class GalleryState {
                 }
                 this.filesystemFiles = response.data;
                 const files = this.getFilteredFilesystemFiles();
+                this.filesystemFilePositions = new Map(files.map((file, index) => [file.path, index]));
                 console.info('[GalleryFS] DONE folder enumeration', { directory: path, files: response.data.length, displayed: files.length, durationMs: Date.now() - startedAt });
                 // Filesystem mode already has the complete directory enumeration.
                 // Expose it directly; the database-only page window must not
@@ -622,6 +626,10 @@ export class GalleryState {
       }
     }
     this.filesystemFiles = this.filesystemFiles.filter(image => image.path !== path);
+    if (this.dataSource$.value === 'filesystem') {
+      const files = this.getFilteredFilesystemFiles();
+      this.filesystemFilePositions = new Map(files.map((file, index) => [file.path, index]));
+    }
     this.images$.next(this.images$.value.filter(image => image.path !== path));
     if (this.galleryTotalCount >= 0) this.galleryTotalCount = Math.max(0, this.galleryTotalCount - 1);
     this.totalFileCount.set(this.galleryTotalCount >= 0 ? this.galleryTotalCount : Math.max(0, this.totalFileCount() - 1));
