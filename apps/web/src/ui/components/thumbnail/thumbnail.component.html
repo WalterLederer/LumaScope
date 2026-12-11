@@ -45,7 +45,9 @@
   </td>
   <td class="detail-name" [class.detail-missing-value]="!image().isDirectory && detailMissing.name()" [title]="image().name">
     @if (image().isDirectory) { <span class="detail-folder-name">{{ image().name }}</span> } @else { {{ image().name }} }
-    @if (selected() && databaseMode() && sourceFileStatus() === 'missing') { <span class="thumbnail-source-missing">Missing file</span> }
+    @if (selected() && databaseMode() && sourceFileStatus(); as status) {
+      <span class="thumbnail-source-missing" [class.thumbnail-source-present]="status === 'present'">{{ status === 'missing' ? 'Missing file' : status === 'present' ? 'Available' : 'Checking…' }}</span>
+    }
   </td>
   <td class="detail-date" [class.detail-missing-value]="!image().isDirectory && detailMissing.date()" [style.--detail-progress]="(detailProgress()?.date ?? 0) + '%'">{{ formatDetailDateTime(image().modifiedAt) }}</td>
   <td class="detail-gps-date" [class.detail-missing-value]="!image().isDirectory && detailMissing.gpsDate()" [style.--detail-progress]="(detailProgress()?.gpsDate ?? 0) + '%'">{{ image().isDirectory ? '' : gpsDateLabel() }}</td>
@@ -96,8 +98,10 @@
         </div>
       }
     }
-    @if (selected() && databaseMode() && sourceFileStatus() === 'missing' && viewMode() !== 'tiles') {
-      <span class="thumbnail-source-missing thumbnail-source-missing-overlay">Missing file</span>
+    @if (selected() && databaseMode() && sourceFileStatus(); as status) {
+      @if (viewMode() !== 'tiles') {
+        <span class="thumbnail-source-missing thumbnail-source-missing-overlay" [class.thumbnail-source-present]="status === 'present'">{{ status === 'missing' ? 'Missing file' : status === 'present' ? 'Available' : 'Checking…' }}</span>
+      }
     }
     @if (selected()) {
       @if (image().isDirectory) {
