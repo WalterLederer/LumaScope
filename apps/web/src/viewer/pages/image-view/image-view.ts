@@ -1456,58 +1456,68 @@ export class ImageView {
   private readonly normalizeGalleryLocationKey = (location: string): string =>
     location.replace(/\\/g, '/').replace(/[\\/]+$/, '').toLocaleLowerCase();
 
-  // The persisted gallery selection is the single row-selection source. Resolve
-  // its metadata and list position for the status bar without opening the image.
+  // The highlighted Browse row changes immediately, but status metadata is
+  // only useful for the settled selection. Debounce this work so keyboard
+  // repeat does not perform a loaded-row lookup and several signal updates
+  // for every Up/Down event.
   private readonly gallerySelectionStatusEffect = effect(onCleanup => {
     const path = this.gallerySelectedFilePath();
     this.gallerySelectedLocation();
     this.galleryState.totalFileCount();
-    if (!path) {
-      this.gallerySelectedDimensions.set({ width: 0, height: 0 });
-      this.gallerySelectedPosition.set(0);
-      return;
-    }
 
     let cancelled = false;
-    // Keep the last resolved dimensions and position while the new selection
-    // is being resolved; the database-record request supplies dimensions.
-    // The selected row normally belongs to the loaded gallery window, so its
-    // absolute position can be resolved without another database query.
-    const loadedPosition = this.galleryState.getLoadedGalleryFilePosition(path);
-    const loadedFile = loadedPosition !== null
-      ? this.galleryState.getLoadedGalleryFileAtPosition(loadedPosition)
-      : null;
-    if (loadedFile) {
-      // The Photo Database page already carries these fields. Reuse its
-      // in-memory row instead of asking the main process for the same record.
-      this.selectedFileRecord.set({
-        modified_at: loadedFile.modifiedAt ?? loadedFile.createdAt,
-        gps_timestamp: loadedFile.gpsTimestamp ?? null,
-        file_size: loadedFile.size,
-        width: loadedFile.width ?? null,
-        height: loadedFile.height ?? null,
-        latitude: loadedFile.latitude ?? null,
-        longitude: loadedFile.longitude ?? null
+    const timer = setTimeout(() => {
+      if (cancelled) return;
+      if (!path) {
+        this.gallerySelectedDimensions.set({ width: 0, height: 0 });
+        this.gallerySelectedPosition.set(0);
+        return;
+      }
+
+      // Keep the last resolved dimensions and position while the new selection
+      // is being resolved; the database-record request supplies dimensions.
+      // The selected row normally belongs to the loaded gallery window, so its
+      // absolute position can be resolved without another database query.
+      const loadedPosition = this.galleryState.getLoadedGalleryFilePosition(path);
+      const loadedFile = loadedPosition !== null
+        ? this.galleryState.getLoadedGalleryFileAtPosition(loadedPosition)
+        : null;
+      if (loadedFile) {
+        // The Photo Database page already carries these fields. Reuse its
+        // in-memory row instead of asking the main process for the same record.
+        this.selectedFileRecord.set({
+          modified_at: loadedFile.modifiedAt ?? loadedFile.createdAt,
+          gps_timestamp: loadedFile.gpsTimestamp ?? null,
+          file_size: loadedFile.size,
+          width: loadedFile.width ?? null,
+          height: loadedFile.height ?? null,
+          latitude: loadedFile.latitude ?? null,
+          longitude: loadedFile.longitude ?? null
+        });
+        const parseDimension = (value: unknown): number => {
+          const number = Number(value);
+          return Number.isFinite(number) && number > 0 ? Math.trunc(number) : 0;
+        };
+        this.gallerySelectedDimensions.set({
+          width: parseDimension(loadedFile.width),
+          height: parseDimension(loadedFile.height)
+        });
+      }
+      const positionPromise = loadedPosition !== null
+        ? Promise.resolve(loadedPosition)
+        : this.galleryState.getGalleryFilePosition(path);
+      void positionPromise.then(position => {
+        if (cancelled || this.gallerySelectedFilePath() !== path) return;
+        this.gallerySelectedPosition.set(position);
+      }).catch(error => {
+        if (!cancelled) console.warn('[Browse] Could not resolve selected row position:', path, error);
       });
-      const parseDimension = (value: unknown): number => {
-        const number = Number(value);
-        return Number.isFinite(number) && number > 0 ? Math.trunc(number) : 0;
-      };
-      this.gallerySelectedDimensions.set({
-        width: parseDimension(loadedFile.width),
-        height: parseDimension(loadedFile.height)
-      });
-    }
-    const positionPromise = loadedPosition !== null
-      ? Promise.resolve(loadedPosition)
-      : this.galleryState.getGalleryFilePosition(path);
-    void positionPromise.then(position => {
-      if (cancelled || this.gallerySelectedFilePath() !== path) return;
-      this.gallerySelectedPosition.set(position);
-    }).catch(error => {
-      if (!cancelled) console.warn('[Browse] Could not resolve selected row position:', path, error);
+    }, 250);
+
+    onCleanup(() => {
+      cancelled = true;
+      clearTimeout(timer);
     });
-    onCleanup(() => { cancelled = true; });
   });
 
   protected readonly onGallerySelectedFileChanged = (path: string | null): void => {
