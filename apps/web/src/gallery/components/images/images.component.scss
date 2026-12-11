@@ -597,6 +597,19 @@
    recalculating column widths as metadata cells update. */
 .detail-native-table.without-thumbnails {
   table-layout: fixed;
+  /* The hidden preview has no intrinsic content in this mode. Keep its track
+     fixed as well, otherwise each newly virtualized row can resize the table. */
+  --table-column-width-thumbnail: var(--detail-thumb-width, 36px);
+}
+
+/* Text-only rows use a fixed single-line height matching detailVirtualRowHeight:
+   text line + 5px top and bottom padding + the configured row gap. */
+.detail-native-table.without-thumbnails > tbody.images.details-list > tr.detail-virtual-row > td {
+  padding-top: 5px !important;
+  padding-bottom: calc(5px + var(--detail-row-gap, 0px)) !important;
+  white-space: nowrap !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
 }
 
 .detail-native-table.without-thumbnails > tbody.images.details-list > tr.detail-virtual-row > td.detail-thumb {
