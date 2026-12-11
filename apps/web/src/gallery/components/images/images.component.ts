@@ -44,7 +44,7 @@ import { formatDecimalNumber, formatNumber } from '../../../ui/utils/format-numb
 import { GalleryViewMode, groupImagesByYearAndMonth, YearGroup } from './images.component.types';
 
 type DetailSortColumn = 'name' | 'date' | 'gpsDate' | 'size' | 'suffix' | 'gps' | 'location' | 'path';
-type BrowseEntry = { path: string; image: FileInfo; isDirectory: boolean; folderIconFilter: string };
+type BrowseEntry = { path: string; image: FileInfo; isDirectory: boolean; folderIconFilter: string; globalIndex: number };
 
 type DetailTableColorKey = 'date' | 'gpsDate' | 'dimensions' | 'size' | 'selectedRow' | 'oddRow' | 'evenRow' | 'filteredRow';
 interface DetailTablePreferences {
@@ -747,7 +747,7 @@ export class ImagesComponent {
     );
   });
   private readonly folderBrowseEntries = computed<BrowseEntry[]>(() =>
-    this.browseFolders().map(folder => ({
+    this.browseFolders().map((folder, globalIndex) => ({
       path: folder.path,
       image: {
         path: folder.path,
@@ -760,17 +760,32 @@ export class ImagesComponent {
         size: 0
       },
       isDirectory: true,
-      folderIconFilter: folder.iconFilter
+      folderIconFilter: folder.iconFilter,
+      globalIndex
     }))
   );
-  readonly detailBrowseEntries = computed<BrowseEntry[]>(() => [
-    ...this.folderBrowseEntries(),
-    ...this.visibleDetailImages().map(image => ({ path: image.path, image, isDirectory: false, folderIconFilter: '' }))
-  ]);
-  readonly thumbnailBrowseEntries = computed<BrowseEntry[]>(() => [
-    ...this.folderBrowseEntries(),
-    ...this.visibleThumbnailImages().map(image => ({ path: image.path, image, isDirectory: false, folderIconFilter: '' }))
-  ]);
+  readonly detailBrowseEntries = computed<BrowseEntry[]>(() => {
+    const folders = this.folderBrowseEntries();
+    const firstFileIndex = folders.length + this.detailImageIndexStart();
+    return [
+      ...folders,
+      ...this.visibleDetailImages().map((image, index) => ({
+        path: image.path, image, isDirectory: false, folderIconFilter: '',
+        globalIndex: firstFileIndex + index
+      }))
+    ];
+  });
+  readonly thumbnailBrowseEntries = computed<BrowseEntry[]>(() => {
+    const folders = this.folderBrowseEntries();
+    const firstFileIndex = folders.length + this.thumbnailImageIndexStart();
+    return [
+      ...folders,
+      ...this.visibleThumbnailImages().map((image, index) => ({
+        path: image.path, image, isDirectory: false, folderIconFilter: '',
+        globalIndex: firstFileIndex + index
+      }))
+    ];
+  });
 
   readonly visibleThumbnailImages = computed(() => {
     const images = this.images() ?? [];
