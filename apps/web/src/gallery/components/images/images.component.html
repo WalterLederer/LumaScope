@@ -250,13 +250,13 @@
               [locationDisplayName]="locationDisplayNames().get(image.path) ?? null"
               [detailPath]="relativeDetailPath(image)"
               [refreshToken]="thumbnailRefreshToken()"
-              (clicked)="onDetailRowSelected($event, detailRow)"
+              (clicked)="onDetailRowSelected($event, detailRow, 'clicked')"
               (cacheUpdated)="refreshCacheStatus($event); cacheUpdated.emit($event)"
               (cacheFolderRequested)="cacheDisplayedFiles()"
               (reCacheFileRequested)="reCacheFile($event)"
               (reCacheFolderRequested)="reCacheDisplayedFiles()"
               (hovered)="hovered.emit($event)"
-              (rowSelected)="onDetailRowSelected($event, detailRow)"
+              (rowSelected)="onDetailRowSelected($event, detailRow, 'rowSelected')"
               (doubleClicked)="openThumbnail($event)"></tr>
         }
         @if (detailVirtualBottomSpacer() > 0) {
