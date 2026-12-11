@@ -741,3 +741,19 @@
 .detail-preferences-browse-row > label { display:inline-flex; align-items:center; gap:5px; white-space:nowrap; }
 .detail-preferences-browse-row input[type="checkbox"] { margin:0; }
 .detail-header-statistics .browse-source-switch { min-height:22px; }
+
+/* Selection remains visible independently of focus. Keyboard focus is a
+   separate dashed outer frame and never replaces the selected fill. */
+.images app-thumbnail.selected-image {
+  outline: none !important;
+  box-shadow: inset 0 0 0 2px var(--detail-selected-row-color, #d18b24) !important;
+}
+.images app-thumbnail.selected-image::after {
+  border: 3px solid color-mix(in srgb, var(--detail-selected-row-color, #d18b24) 92%, #fff) !important;
+  background: color-mix(in srgb, var(--detail-selected-row-color, #d18b24) 24%, transparent) !important;
+}
+.images app-thumbnail.keyboard-focused {
+  outline: 2px dashed #287fc4 !important;
+  outline-offset: 3px !important;
+  z-index: 8;
+}
