@@ -180,6 +180,8 @@ export class GalleryPage {
   protected readonly hasLastUsedPath = signal(false);
 
   private selectedTreeRestoreId = 0;
+  /** Prevent overlapping path restorations from probing the same directory repeatedly. */
+  private readonly folderProbeInFlight = new Set<string>();
   private readonly pendingFolderProbeUpdates = new Map<string, 'normal' | 'cacheOnly' | 'empty' | 'noContent'>();
   private folderProbeUpdateFrame = 0;
 
@@ -818,7 +820,9 @@ export class GalleryPage {
    * Each probe stops at the first relevant entry and never delays folder loading.
    */
   private readonly checkChildDirectoriesInBackground = (children: TreeNode<string>[]): void => {
-    const pending = children.filter(child => child.lastUsedShortcut !== true && child.hasChildrenChecked !== true);
+    const pending = children.filter(child => child.lastUsedShortcut !== true
+      && child.hasChildrenChecked !== true
+      && !this.folderProbeInFlight.has(child.id));
     if (pending.length === 0) return;
 
     // Probe one directory at a time. These checks use asynchronous directory
@@ -827,6 +831,7 @@ export class GalleryPage {
     const batchSize = 8;
     const concurrency = 1;
     const checkBatch = async (batch: TreeNode<string>[]): Promise<void> => {
+      for (const child of batch) this.folderProbeInFlight.add(child.id);
       try {
         const result = await this.galleryState.hasDirEntries(batch.map(child => child.id));
         if (!result.success) {
@@ -840,7 +845,10 @@ export class GalleryPage {
           path: batch[index].id,
           status
         }));
-        console.info('[Gallery.folderProbe] Batch resolved', resolved);
+        console.info('[Gallery.folderProbe] Batch resolved', JSON.stringify({
+          paths: resolved.map(item => item.path),
+          statuses: resolved.map(item => item.status)
+        }));
         const updates: Array<{ id: string; status: 'normal' | 'cacheOnly' | 'empty' | 'noContent' }> = [];
         result.data.forEach((hasChildren, index) => {
           if (hasChildren === null) return;
@@ -857,6 +865,8 @@ export class GalleryPage {
           error: error instanceof Error ? error.message : String(error)
         });
         // Keep unresolved folders expandable; a later visit can retry them.
+      } finally {
+        for (const child of batch) this.folderProbeInFlight.delete(child.id);
       }
     };
 
