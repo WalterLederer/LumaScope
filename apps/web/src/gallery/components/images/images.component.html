@@ -397,7 +397,7 @@
     } @else {
     @for (entry of thumbnailBrowseEntries(); track entry.path; let entryIndex = $index) {
       @if (!entry.isDirectory && entryIndex === browseFolders().length) {
-        @if ((viewMode() === 'thumbnails' || viewMode() === 'tiles') && thumbnailVirtualTopSpacer() > 0) {
+        @if ((viewMode() === 'thumbnails' || viewMode() === 'tiles') && thumbnailVirtualNeedsTopSpacer()) {
           <div class="gallery-window-spacer gallery-window-spacer-top" aria-hidden="true" [style.height.px]="thumbnailVirtualTopSpacer()"></div>
         }
         @if (viewMode() === 'thumbnails' || viewMode() === 'tiles') {
