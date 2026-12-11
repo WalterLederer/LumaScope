@@ -874,7 +874,22 @@ export class GalleryPage {
     this.selectedImagePathChanged.emit(path);
   };
 
+  private lastUsedPhotoFolderKey: string | null = null;
+
   protected readonly onLastUsedPhotoPathSelected = (path: string): void => {
+    const separator = Math.max(path.lastIndexOf('/'), path.lastIndexOf('\\'));
+    if (separator <= 0) return;
+
+    // Last-used tracks a folder, not an individual selected file. Detail-list
+    // navigation can select many files in the same folder; avoid rereading the
+    // complete configuration for every row selection.
+    const folderKey = path.slice(0, separator)
+      .replace(/[\\/]+/g, '/')
+      .replace(/\/+$/, '')
+      .toLocaleLowerCase();
+    if (folderKey === this.lastUsedPhotoFolderKey) return;
+
+    this.lastUsedPhotoFolderKey = folderKey;
     void this.refreshLastUsedFavoriteRows(path);
   };
 
