@@ -336,25 +336,40 @@ export class ImageGridComponent {
     }
 
     this.updateThumbnailGridGeometry(viewport);
+    this.ensureThumbnailDatabaseWindow();
+  };
+
+  private readonly ensureThumbnailDatabaseWindow = (): void => {
+    if (this.dataSource() !== 'database') return;
+    const mode = this.viewMode();
+    if (mode !== 'thumbnails' && mode !== 'tiles') return;
+    const images = this.images() ?? [];
+    if (images.length === 0) return;
+
     const rowHeight = Math.max(1, this.thumbnailRowHeight());
     const columns = Math.max(1, this.thumbnailColumns());
-    const firstVisibleIndex = Math.max(0, Math.floor(viewport.scrollTop / rowHeight) * columns);
-    const visibleRows = Math.max(1, Math.ceil(viewport.clientHeight / rowHeight));
+    const firstVisibleIndex = Math.max(0, Math.floor(this.detailScrollTop() / rowHeight) * columns);
+    const visibleRows = Math.max(1, Math.ceil(this.detailViewportHeight() / rowHeight));
     const visibleEndIndex = firstVisibleIndex + visibleRows * columns;
+    const windowStart = this.galleryState.galleryWindowStart();
     const windowEnd = windowStart + images.length;
     const prefetchItems = Math.min(Math.floor(images.length / 4), columns * 4);
-    const nearWindowStart = firstVisibleIndex < windowStart + prefetchItems;
-    const nearWindowEnd = visibleEndIndex > windowEnd - prefetchItems;
+    const hasMoreAfterWindow = !this.galleryState.totalFileCountKnown()
+      || windowEnd < this.galleryState.totalFileCount();
+    const nearWindowStart = windowStart > 0
+      && firstVisibleIndex < windowStart + prefetchItems;
+    const nearWindowEnd = hasMoreAfterWindow
+      && visibleEndIndex > windowEnd - prefetchItems;
 
-    if (nearWindowStart || nearWindowEnd) {
-      // Keep the viewport's absolute scrollTop unchanged. Move the bounded
-      // 250-file window around the visible global range, not around a local
-      // index within the currently loaded page.
-      const spareItems = Math.max(0, this.galleryState.galleryWindowSize - visibleRows * columns);
-      const desiredStart = Math.max(0, firstVisibleIndex - Math.floor(spareItems / 2));
-      const alignedStart = Math.floor(desiredStart / columns) * columns;
-      if (alignedStart !== windowStart) this.galleryState.loadGalleryWindow(alignedStart);
-    }
+    if (!nearWindowStart && !nearWindowEnd) return;
+
+    // Keep the viewport's absolute scrollTop unchanged. Move the bounded
+    // database window around the visible global range, not around a local
+    // index within the currently loaded page.
+    const spareItems = Math.max(0, this.galleryState.galleryWindowSize - visibleRows * columns);
+    const desiredStart = Math.max(0, firstVisibleIndex - Math.floor(spareItems / 2));
+    const alignedStart = Math.floor(desiredStart / columns) * columns;
+    if (alignedStart !== windowStart) this.galleryState.loadGalleryWindow(alignedStart);
   };
 
   protected readonly setViewMode = (mode: GalleryViewMode): void => {
@@ -587,6 +602,23 @@ export class ImageGridComponent {
 
   /* State */
   private readonly scrollBox = viewChild<ElementRef<HTMLDivElement>>('scrollBox');
+
+  // A scroll event can arrive before a replacement DB page has rendered, and
+  // a page update itself does not necessarily produce another scroll event.
+  // Re-evaluate the required thumbnail window whenever the viewport geometry
+  // or loaded page changes so the grid cannot remain stranded at a page edge.
+  private readonly syncThumbnailDatabaseWindow = effect(() => {
+    if (this.dataSource() !== 'database') return;
+    const mode = this.viewMode();
+    if (mode !== 'thumbnails' && mode !== 'tiles') return;
+    this.detailScrollTop();
+    this.detailViewportHeight();
+    this.thumbnailColumns();
+    this.thumbnailRowHeight();
+    this.images();
+    this.galleryState.galleryWindowStart();
+    if (this.thumbnailGeometryInitialized) this.ensureThumbnailDatabaseWindow();
+  });
 
   private readonly imagesComponent = viewChild(ImagesComponent);
   private readonly previewSurface = viewChild<ElementRef<HTMLElement>>('previewSurface');
