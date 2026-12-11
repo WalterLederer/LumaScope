@@ -389,7 +389,7 @@
   }
 } 
   @if (viewMode() !== 'details' && viewMode() !== 'details-no-thumbnails') {
-  @if (includeFolders() && browseFolders().length > 0) {
+  @if (browseIncludeFolders() && browseFolders().length > 0) {
     <div class="gallery-folder-grid" [class.info-tiles]="viewMode() === 'tiles'" role="list" aria-label="Subfolders">
       @for (folder of browseFolders(); track folder.path) {
         <div class="gallery-folder-tile"
@@ -449,7 +449,7 @@
   </div>
 } @else {
   <div class="images" [class.info-tiles]="viewMode() === 'tiles'">
-  @if (includeFolders() && browseFolders().length > 0) {
+  @if (browseIncludeFolders() && browseFolders().length > 0) {
     <div class="gallery-folder-grid" [class.info-tiles]="viewMode() === 'tiles'" role="list" aria-label="Subfolders">
       @for (folder of browseFolders(); track folder.path) {
         <div class="gallery-folder-tile"
