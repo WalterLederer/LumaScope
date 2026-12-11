@@ -111,10 +111,9 @@ function measureColumnContentWidth(handle: HTMLElement): number | null {
 
 
 /**
- * Shared table-header resize implementation. Widths are frozen from the
- * rendered header geometry before dragging, then the active column and table
- * width are updated together so intrinsic table layout cannot redistribute
- * the drag delta into neighboring columns.
+ * Shared table-header resize implementation. Browse captures rendered
+ * geometry without writing table widths during the drag, then commits the
+ * captured widths and active column together on pointer release.
  */
 export function startTableHeaderColumnResize(
   event: PointerEvent,
