@@ -928,16 +928,15 @@ export class GalleryPage {
   private lastUsedPhotoPathTimer: ReturnType<typeof setTimeout> | null = null;
   private lastUsedPhotoProbeId = 0;
 
-  protected readonly onLastUsedPhotoPathSelected = (path: string): void => {
+  protected readonly onLastUsedPhotoPathOpened = (path: string): void => {
     if (!path || path === this.lastUsedPhotoPath) return;
     const probeId = ++this.lastUsedPhotoProbeId;
     const queuedAt = performance.now();
     this.lastUsedPhotoPath = path;
     this.pendingLastUsedPhotoPath = path;
 
-    // Rapid successive row/tile notifications represent one user selection
-    // burst. Persist only its final path instead of issuing competing settings
-    // reads and writes for every intermediate selection.
+    // Rapid successive open notifications represent one burst. Persist only
+    // the final opened path instead of issuing competing settings writes.
     if (this.lastUsedPhotoPathTimer !== null) clearTimeout(this.lastUsedPhotoPathTimer);
     this.lastUsedPhotoPathTimer = setTimeout(() => {
       this.lastUsedPhotoPathTimer = null;
