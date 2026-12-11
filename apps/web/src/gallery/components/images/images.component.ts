@@ -147,6 +147,7 @@ export class ImagesComponent {
   private keyboardNavigationKeyDown = false;
   private pendingKeyboardSelectionPath: string | null = null;
   private selectedFolderRowElement: HTMLElement | null = null;
+  private detailSelectionProbeId = 0;
 
   private updateDetailFileSelection(path: string | null, row?: ThumbnailComponent, rowElement?: HTMLElement | null): void {
     if (path === this.selectedDetailRowPath && this.selectedDetailRowElement?.isConnected) return;
@@ -875,23 +876,61 @@ export class ImagesComponent {
     this.openRequested.emit(image);
   };
 
-  protected readonly onDetailRowSelected = (image: FileInfo, row?: ThumbnailComponent): void => {
+  protected readonly onDetailRowSelected = (
+    image: FileInfo,
+    row?: ThumbnailComponent,
+    source: 'clicked' | 'rowSelected' | 'unknown' = 'unknown'
+  ): void => {
+    const probeId = ++this.detailSelectionProbeId;
+    const startedAt = performance.now();
     this.cancelPendingDetailKeyboardSelection();
+
     // A row can report the same selection through more than one interaction
-    // path. Once this exact row is already selected, do not repeat the parent
-    // path update, preview notification, or Last used folder lookup.
-    if (this.selectedDetailRowPath === image.path && this.selectedDetailRowElement?.isConnected) return;
+    // path. Record duplicate notifications so overlapping event routes are visible.
+    if (this.selectedDetailRowPath === image.path && this.selectedDetailRowElement?.isConnected) {
+      console.info('[Gallery.detailSelection] duplicate', {
+        probeId, source, path: image.path,
+        elapsedMs: Math.round((performance.now() - startedAt) * 10) / 10
+      });
+      return;
+    }
 
     this.folderRowSelectionActive = false;
+    const domUpdateStartedAt = performance.now();
     this.updateDetailFileSelection(image.path, row);
     if (this.selectedBrowseRowPath() !== null) this.selectedBrowseRowPath.set(null);
+    const domUpdateMs = performance.now() - domUpdateStartedAt;
+
     // Keep the Image tab's explicit-open target in sync with row selection.
+    const selectedPathStartedAt = performance.now();
     this.selectedImagePathChanged.emit(image.path);
+    const selectedPathEmitMs = performance.now() - selectedPathStartedAt;
+
     // Last-used tracking is limited to explicit row/tile selection, not folder
     // navigation or keyboard navigation.
+    const lastUsedStartedAt = performance.now();
     this.lastUsedPhotoPathSelected.emit(image.path);
+    const lastUsedEmitMs = performance.now() - lastUsedStartedAt;
+
     // The native table retains focus; key events bubble to the gallery host.
+    const selectedEmitStartedAt = performance.now();
     this.selected.emit(image);
+    const selectedEmitMs = performance.now() - selectedEmitStartedAt;
+    const handlerMs = performance.now() - startedAt;
+
+    afterNextRender(() => {
+      console.info('[Gallery.detailSelection] completed', {
+        probeId,
+        source,
+        path: image.path,
+        domUpdateMs: Math.round(domUpdateMs * 10) / 10,
+        selectedPathEmitMs: Math.round(selectedPathEmitMs * 10) / 10,
+        lastUsedEmitMs: Math.round(lastUsedEmitMs * 10) / 10,
+        selectedEmitMs: Math.round(selectedEmitMs * 10) / 10,
+        handlerMs: Math.round(handlerMs * 10) / 10,
+        throughRenderMs: Math.round((performance.now() - startedAt) * 10) / 10
+      });
+    }, { injector: this.injector });
   };
 
   readonly detailColumnWidths = signal<Record<number, number>>({});
