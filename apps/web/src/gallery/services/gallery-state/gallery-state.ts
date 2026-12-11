@@ -82,6 +82,14 @@ export class GalleryState {
   private readonly includeFolders$ = new BehaviorSubject(false);
   private readonly nameFilter$ = new BehaviorSubject('');
   private readonly nameFilterActive$ = new BehaviorSubject(false);
+  readonly directoryRefreshProgress = signal<{
+    directory: string;
+    scanned: number;
+    pending: number;
+    incomplete: number;
+  } | null>(null);
+  private directoryRefreshController: AbortController | null = null;
+
 
   private readonly sortMode$ = new BehaviorSubject<SortMode>(defaultSortMode());
 
@@ -563,49 +571,70 @@ export class GalleryState {
   };
 
 
+  readonly cancelDirectoryRefresh = (): void => {
+    this.directoryRefreshController?.abort();
+  };
+
   /** Reconcile the visible folder with disk before refreshing the Browse list. */
   readonly refreshDirectory = async (directory: string): Promise<void> => {
     if (!directory.trim()) return;
+    if (this.directoryRefreshController) return;
     if (this.dataSource$.value !== 'database') {
       await firstValueFrom(this.navigateTo(directory, false, true));
       return;
     }
 
+    const controller = new AbortController();
+    this.directoryRefreshController = controller;
     const recursive = this.includeFilesRecursive$.value;
     const pending = [directory];
     const visited = new Set<string>();
     let scannedDirectories = 0;
     let incompleteDirectories = 0;
+    this.directoryRefreshProgress.set({ directory, scanned: 0, pending: 1, incomplete: 0 });
 
-    while (pending.length > 0) {
-      const current = pending.shift()!;
-      const key = current.replace(/[\\/]+/g, '\\\\').replace(/\\+$/, '').toLocaleLowerCase();
-      if (visited.has(key)) continue;
-      visited.add(key);
+    try {
+      while (pending.length > 0 && !controller.signal.aborted) {
+        const current = pending.shift()!;
+        const key = current.replace(/[\\/]+/g, '\\\\').replace(/\\+$/, '').toLocaleLowerCase();
+        if (visited.has(key)) continue;
+        visited.add(key);
+        this.directoryRefreshProgress.set({
+          directory: current, scanned: scannedDirectories, pending: pending.length + 1,
+          incomplete: incompleteDirectories
+        });
 
-      try {
-        // Disable per-directory notifications; refresh the gallery once after
-        // the complete reconciliation rather than triggering repeated reads.
-        const result = await this.cacheManager.scanGalleryDirectory(current, false, false);
-        scannedDirectories++;
-        if (!result.complete) incompleteDirectories++;
-        if (recursive) pending.push(...result.directories);
-      } catch (error) {
-        incompleteDirectories++;
-        console.warn('[GalleryDB] Directory reconciliation failed', { directory: current, error });
+        try {
+          // Suppress per-folder notifications; refresh once after reconciliation.
+          const result = await this.cacheManager.scanGalleryDirectory(current, false, false);
+          scannedDirectories++;
+          if (!result.complete) incompleteDirectories++;
+          if (recursive) pending.push(...result.directories);
+        } catch (error) {
+          scannedDirectories++;
+          incompleteDirectories++;
+          console.warn('[GalleryDB] Directory reconciliation failed', { directory: current, error });
+        }
+        this.directoryRefreshProgress.set({
+          directory: current, scanned: scannedDirectories, pending: pending.length,
+          incomplete: incompleteDirectories
+        });
+      }
+
+      if (controller.signal.aborted) return;
+      if (incompleteDirectories > 0) {
+        console.warn('[GalleryDB] Refresh reconciliation was incomplete', {
+          directory, scannedDirectories, incompleteDirectories
+        });
+      }
+      if (this.selectedLocation$.value !== directory || this.dataSource$.value !== 'database') return;
+      await firstValueFrom(this.navigateTo(directory, false, true));
+    } finally {
+      if (this.directoryRefreshController === controller) {
+        this.directoryRefreshController = null;
+        this.directoryRefreshProgress.set(null);
       }
     }
-
-    if (incompleteDirectories > 0) {
-      console.warn('[GalleryDB] Refresh reconciliation was incomplete', {
-        directory, scannedDirectories, incompleteDirectories
-      });
-    }
-
-    // Do not jump back to an old folder if the user navigated elsewhere while
-    // the filesystem scan was running.
-    if (this.selectedLocation$.value !== directory || this.dataSource$.value !== 'database') return;
-    await firstValueFrom(this.navigateTo(directory, false, true));
   };
 
   private readonly refreshLoadedGalleryPages = async (directory: string): Promise<void> => {
