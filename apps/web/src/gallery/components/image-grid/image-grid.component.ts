@@ -114,16 +114,27 @@ export class ImageGridComponent {
     'env', 'nfo', 'srt', 'ass', 'vtt', 'url', 'm3u', 'pls', 'gitignore'
   ]);
 
-  // Build the lookup only when the gallery list changes. Selection changes
-  // are frequent in Details mode and must not scan hundreds of thousands of
-  // filesystem entries on every click or Up/Down key.
+  // The selected row already owns the complete FileInfo object. Keep that
+  // reference so normal row selection never has to resolve its path again.
+  private readonly selectedRowFile = signal<FileInfo | null>(null);
+
+  // Path lookup is only a fallback for selections initiated outside the
+  // gallery rows (for example, navigation from the image viewer).
   private readonly imageByPath = computed(() =>
     new Map((this.images() ?? []).map(file => [file.path, file] as const))
   );
 
+  protected readonly onGalleryFileSelected = (file: FileInfo): void => {
+    this.selectedRowFile.set(file);
+    this.selected.emit(file);
+  };
+
   readonly selectedPreviewFile = computed(() => {
     const path = this.selectedImagePath();
-    return path ? this.imageByPath().get(path) ?? null : null;
+    if (!path) return null;
+    const selectedRowFile = this.selectedRowFile();
+    if (selectedRowFile?.path === path) return selectedRowFile;
+    return this.imageByPath().get(path) ?? null;
   });
 
   private readonly selectedPreviewExtension = computed(() => {
