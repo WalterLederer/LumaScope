@@ -780,11 +780,9 @@ export class ImagesComponent {
     if (this.galleryState.dataSourceValue() === 'filesystem') return 0;
     const columns = Math.max(1, this.thumbnailColumns());
     const rowHeight = Math.max(1, this.thumbnailRowHeight());
-    const folderRows = Math.ceil(this.browseFolders().length / columns);
-    const folderOffset = folderRows * rowHeight;
-    const firstVisibleRow = Math.max(0, Math.floor(Math.max(0, this.detailScrollTop() - folderOffset) / rowHeight));
+    const firstVisibleRow = Math.max(0, Math.floor(this.detailScrollTop() / rowHeight));
     const firstRenderedRow = Math.max(0, firstVisibleRow - this.thumbnailVirtualOverscanRows);
-    return firstRenderedRow * columns;
+    return Math.max(0, firstRenderedRow * columns - this.browseFolders().length);
   });
   readonly thumbnailVirtualStart = computed(() => {
     if (this.galleryState.dataSourceValue() === 'filesystem') return 0;
@@ -818,8 +816,17 @@ export class ImagesComponent {
   readonly thumbnailVirtualTopSpacer = computed(() => {
     if (this.galleryState.dataSourceValue() === 'filesystem') return 0;
     const columns = Math.max(1, this.thumbnailColumns());
-    const globalStart = this.thumbnailVirtualGlobalStart();
-    return Math.floor(globalStart / columns) * this.thumbnailRowHeight();
+    const folderCount = this.browseFolders().length;
+    const globalStart = folderCount + this.thumbnailVirtualGlobalStart();
+    const folderEndRow = Math.ceil(folderCount / columns);
+    const renderedStartRow = Math.floor(globalStart / columns);
+    return Math.max(0, renderedStartRow - folderEndRow) * this.thumbnailRowHeight();
+  });
+  readonly thumbnailVirtualFolderFillers = computed(() => {
+    if (this.galleryState.dataSourceValue() === 'filesystem' || this.thumbnailVirtualGlobalStart() === 0) return [];
+    const columns = Math.max(1, this.thumbnailColumns());
+    const remainder = this.browseFolders().length % columns;
+    return Array.from({ length: remainder === 0 ? 0 : columns - remainder }, (_, index) => index);
   });
   // A bounded window can begin between grid rows (for example file 251
   // when the column count is six). Invisible leading cells preserve each
@@ -827,14 +834,15 @@ export class ImagesComponent {
   readonly thumbnailVirtualLeadingSpacers = computed(() => {
     if (this.galleryState.dataSourceValue() === 'filesystem') return [];
     const columns = Math.max(1, this.thumbnailColumns());
-    const globalStart = this.thumbnailVirtualGlobalStart();
+    const globalStart = this.browseFolders().length + this.thumbnailVirtualGlobalStart();
     return Array.from({ length: globalStart % columns }, (_, index) => index);
   });
   readonly thumbnailVirtualBottomSpacer = computed(() => {
     if (this.galleryState.dataSourceValue() === 'filesystem') return 0;
     const columns = Math.max(1, this.thumbnailColumns());
-    const totalRows = Math.ceil(this.totalFileCount() / columns);
-    const renderedEndRow = Math.ceil((this.thumbnailVirtualGlobalStart() + this.visibleThumbnailImages().length) / columns);
+    const folderCount = this.browseFolders().length;
+    const totalRows = Math.ceil((folderCount + this.totalFileCount()) / columns);
+    const renderedEndRow = Math.ceil((folderCount + this.thumbnailVirtualGlobalStart() + this.visibleThumbnailImages().length) / columns);
     return Math.max(0, totalRows - renderedEndRow) * this.thumbnailRowHeight();
   });
   readonly isDateSorted = computed(() => this.sortBy() === 'date');
