@@ -183,6 +183,8 @@ export class ThumbnailComponent implements OnDestroy {
   readonly refreshToken = input(0);
 
   readonly selected = input(false);
+  readonly databaseMode = input(false);
+  readonly sourceFileStatus = signal<'checking' | 'present' | 'missing' | null>(null);
 
   readonly clicked = output<FileInfo>();
 
@@ -227,7 +229,24 @@ export class ThumbnailComponent implements OnDestroy {
     if (error) window.alert(error);
   };
 
+  private readonly verifyDatabaseSourceFile = async (): Promise<boolean> => {
+    if (!this.databaseMode() || this.image().isDirectory) return true;
+    this.sourceFileStatus.set('checking');
+    try {
+      const exists = await this.fileSystem.fileExists(this.image().path);
+      if (this.image().path === this.image().path) this.sourceFileStatus.set(exists ? 'present' : 'missing');
+      return exists;
+    } catch {
+      this.sourceFileStatus.set(null);
+      return true;
+    }
+  };
+
   readonly openImageFile = async (): Promise<void> => {
+    if (!await this.verifyDatabaseSourceFile()) {
+      window.alert('File is missing from disk:\\n' + this.image().path);
+      return;
+    }
     const error = await this.processManager.openPath(this.image().path);
     if (error) window.alert(error);
   };
@@ -250,6 +269,10 @@ export class ThumbnailComponent implements OnDestroy {
     event.preventDefault();
     event.stopPropagation();
     const path = this.image().path;
+    if (!await this.verifyDatabaseSourceFile()) {
+      window.alert('File is missing from disk:\\n' + path);
+      return;
+    }
     console.info('[WindowsShellContextMenu] Renderer right-click received at ' + new Date().toISOString() + '; source=thumbnail; path=' + path);
     this.rowSelected.emit(this.image());
     ThumbnailComponent.lastWindowsContextMenuTarget = { path: path.toLocaleLowerCase(), target: this };
@@ -364,6 +387,7 @@ export class ThumbnailComponent implements OnDestroy {
 
   readonly tooltipText = computed(() => [
     `File: ${this.image().name}`,
+    this.selected() && this.databaseMode() && this.sourceFileStatus() === 'missing' ? 'Status: MISSING FROM DISK' : '',
     `Number: ${this.rowNumber() === null ? '—' : formatNumber(this.rowNumber()!)}`,
     `Dimensions: ${this.imageDimensions()}`,
     `Size: ${this.formattedFileSize()}`,
@@ -513,6 +537,23 @@ export class ThumbnailComponent implements OnDestroy {
       });
       ThumbnailComponent.windowsContextMenuActionInitialized = true;
     }
+    effect(onCleanup => {
+      const selected = this.selected();
+      const databaseMode = this.databaseMode();
+      const file = this.image();
+      if (!selected || !databaseMode || file.isDirectory) {
+        this.sourceFileStatus.set(null);
+        return;
+      }
+      this.sourceFileStatus.set('checking');
+      let active = true;
+      void this.fileSystem.fileExists(file.path).then(exists => {
+        if (active && this.image().path === file.path) this.sourceFileStatus.set(exists ? 'present' : 'missing');
+      }).catch(() => {
+        if (active && this.image().path === file.path) this.sourceFileStatus.set(null);
+      });
+      onCleanup(() => { active = false; });
+    });
     effect(onCleanup => {
       const key = this.image().path.toLocaleLowerCase();
       const targets = ThumbnailComponent.instancesByPath.get(key) ?? new Set<ThumbnailComponent>();
