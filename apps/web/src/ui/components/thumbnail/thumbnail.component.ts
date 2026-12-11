@@ -14,7 +14,7 @@ import {
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { CdkMenu, CdkMenuItem, CdkMenuTrigger } from '@angular/cdk/menu';
-import { CaptionComponent, ButtonTooltipDirective} from '@light-matter/ui';
+import { CaptionComponent, ButtonTooltipDirective, IconComponent } from '@light-matter/ui';
 import { CacheImageStatus, FileInfo, thumbnailDimensions, formatGpsCoordinates, formatOsDateTime as formatSystemDateTime } from 'internal-api';
 import { FileSystem } from '../../../ipc/file-system';
 import { ProcessManager } from '../../../ipc/process-manager';
@@ -39,6 +39,7 @@ const supportedThumbnailExtensions = new Set([
   imports: [
     CaptionComponent,
     ButtonTooltipDirective,
+    IconComponent,
     CdkMenu,
     CdkMenuItem,
     CdkMenuTrigger
@@ -49,6 +50,7 @@ const supportedThumbnailExtensions = new Set([
   host: {
     '[style.--fit]': 'fit()',
     '[class.view-tiles]': "viewMode() === 'tiles'",
+    '[class.directory-entry]': 'image().isDirectory',
     '[class.view-details]': "viewMode() === 'details'",
     '[class.view-details-mode]': "viewMode() === 'details' || viewMode() === 'details-no-thumbnails'",
     '[class.view-details-no-thumbnails]': "viewMode() === 'details-no-thumbnails'",
@@ -140,6 +142,7 @@ export class ThumbnailComponent implements OnDestroy {
   private readonly rowActionsMenuTrigger = viewChild(CdkMenuTrigger);
 
   readonly image = input.required<FileInfo>();
+  readonly folderIconFilter = input('');
   readonly rowNumber = input<number | null>(null);
   readonly detailProgress = input<{ date: number | null; gpsDate: number | null; dimensions: number | null; size: number | null } | null>(null);
 
@@ -331,7 +334,7 @@ export class ThumbnailComponent implements OnDestroy {
 
   private readonly loadFileTypeIcon = effect(() => {
     const file = this.image();
-    if (this.isSupportedThumbnail()) {
+    if (file.isDirectory || this.isSupportedThumbnail()) {
       this.fileTypeIcon.set(null);
       return;
     }
