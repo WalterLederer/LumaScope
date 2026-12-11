@@ -740,10 +740,15 @@ export class ImagesComponent {
     return Math.round(24 + ((width - 96) / (512 - 96)) * 296);
   });
   readonly detailThumbnailHeight = computed(() => Math.round(this.detailThumbnailWidth() * 0.75));
-  readonly detailVirtualRowContentHeight = computed(() => Math.max(
-    Math.ceil(this.detailFontSize() * 1.25),
-    this.detailThumbnailHeight()
-  ));
+  readonly detailVirtualRowContentHeight = computed(() => {
+    const textHeight = Math.ceil(this.detailFontSize() * 1.25);
+    // Text-only Details rows have no thumbnail cell to reserve image height.
+    // Their CSS fixes all cells to a single text line, so the virtual row pitch
+    // must use that same line height rather than the hidden thumbnail size.
+    return this.viewMode() === 'details-no-thumbnails'
+      ? textHeight
+      : Math.max(textHeight, this.detailThumbnailHeight());
+  });
   // A rendered row contains its content plus the shared 5px top/bottom cell padding.
   // Virtual spacer cells have zero padding, so their explicit height represents
   // exactly the number of omitted rows multiplied by this pitch.
