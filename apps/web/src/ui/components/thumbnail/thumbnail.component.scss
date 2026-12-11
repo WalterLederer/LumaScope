@@ -700,7 +700,21 @@
   background-color: color-mix(in srgb, var(--detail-selected-row-color, #d18b24) 24%, var(--detail-row-base-color, #fff)) !important;
 }
 :host(.view-details-mode).keyboard-focused {
-  outline: 2px dashed #287fc4 !important;
-  outline-offset: -2px;
+  position: relative;
   z-index: 4;
+}
+:host(.view-details-mode).keyboard-focused > td {
+  position: relative;
+  background-image:
+    repeating-linear-gradient(90deg, #087fe5 0 6px, transparent 6px 11px),
+    repeating-linear-gradient(90deg, #087fe5 0 6px, transparent 6px 11px);
+  background-size: 100% 3px, 100% 3px;
+  background-position: top left, bottom left;
+  background-repeat: repeat-x;
+}
+:host(.view-details-mode).keyboard-focused > td:first-child {
+  box-shadow: inset 3px 0 0 #087fe5;
+}
+:host(.view-details-mode).keyboard-focused > td:last-child {
+  box-shadow: inset -3px 0 0 #087fe5;
 }
