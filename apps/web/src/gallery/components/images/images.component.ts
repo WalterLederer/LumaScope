@@ -143,7 +143,7 @@ export class ImagesComponent {
   private selectedDetailRowElement: HTMLElement | null = null;
   private selectedDetailRowPath: string | null = null;
   private detailKeyboardScrollFrame: number | null = null;
-  private pendingDetailKeyboardScroll: { globalIndex: number; row: HTMLElement | null } | null = null;
+  private pendingDetailKeyboardScroll: { globalIndex: number; localIndex: number; row: HTMLElement | null } | null = null;
   private selectedFolderRowElement: HTMLElement | null = null;
 
   private updateDetailFileSelection(path: string | null, row?: ThumbnailComponent, rowElement?: HTMLElement | null): void {
@@ -182,8 +182,8 @@ export class ImagesComponent {
     }, 250);
   }
 
-  private scheduleDetailKeyboardScroll(globalIndex: number, row: HTMLElement | null): void {
-    this.pendingDetailKeyboardScroll = { globalIndex, row };
+  private scheduleDetailKeyboardScroll(globalIndex: number, localIndex: number, row: HTMLElement | null): void {
+    this.pendingDetailKeyboardScroll = { globalIndex, localIndex, row };
     if (this.detailKeyboardScrollFrame !== null) return;
     const host = this.elementRef.nativeElement as HTMLElement;
     const win = host.ownerDocument.defaultView;
@@ -199,7 +199,7 @@ export class ImagesComponent {
         ? pending.row
         : host.querySelector<HTMLElement>(`[data-global-index="${pending.globalIndex}"]`);
       if (rendered) rendered.scrollIntoView({ block: 'nearest', inline: 'nearest' });
-      else this.scrollDetailIndexToTop(viewport, this.windowStart() + pending.globalIndex - this.browseFolders().length);
+      else this.scrollDetailIndexToTop(viewport, this.windowStart() + pending.localIndex);
     });
   }
 
@@ -1346,9 +1346,7 @@ export class ImagesComponent {
         }
         this.updateDetailFileSelection(next.path);
         if (this.selectedBrowseRowPath() !== null) this.selectedBrowseRowPath.set(null);
-        // Keep keyboard selection local while the key is repeating. Publish
-        // only the settled path, just as in Details mode.
-        this.scheduleDetailKeyboardSelection(next.path);
+        this.selectedImagePathChanged.emit(next.path);
       })().catch(error => console.warn('[Gallery] Keyboard navigation failed:', error));
       return;
     }
@@ -1375,7 +1373,7 @@ export class ImagesComponent {
       if (this.selectedBrowseRowPath() !== null) this.selectedBrowseRowPath.set(null);
       this.scheduleDetailKeyboardSelection(next.path);
       const globalIndex = this.browseFolders().length + this.detailImageIndexStart() + nextIndex;
-      this.scheduleDetailKeyboardScroll(globalIndex, adjacentRow);
+      this.scheduleDetailKeyboardScroll(globalIndex, nextIndex, adjacentRow);
       return;
     }
 
