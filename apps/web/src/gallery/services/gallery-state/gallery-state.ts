@@ -293,8 +293,8 @@ export class GalleryState {
     this.configuration.updateGalleryConfig({ includeFolders: value });
   };
 
-  /** Persist the complete file path only after an explicit gallery-row selection. */
-  readonly rememberSelectedPhoto = async (photoPath: string): Promise<string[]> => {
+  /** Persist the complete file path after the user opens a file. */
+  readonly rememberOpenedPhoto = async (photoPath: string): Promise<string[]> => {
     const separator = Math.max(photoPath.lastIndexOf('/'), photoPath.lastIndexOf('\\'));
     if (!photoPath || separator <= 0) return [];
     const config = await firstValueFrom(this.configuration.config().pipe(take(1)));
