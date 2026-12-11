@@ -1141,166 +1141,6 @@ export class ImagesComponent {
     void this.refreshGallery();
   }
 
-  protected autofitDetailColumns(): void {
-    const table = (this.elementRef.nativeElement as HTMLElement).querySelector<HTMLTableElement>('table.detail-native-table');
-    if (!table) return;
-
-    const widths: Record<number, number> = {};
-    const renderedWidths: Record<number, number> = {};
-    for (let column = -2; column <= 12; column++) {
-      if (column === 0) {
-        // The browser's auto table layout sizes this column from its header and
-        // rendered thumbnail content. Do not feed a measured width back into it.
-        continue;
-      }
-      const width = this.measureDetailColumnWidth(table, column);
-      if (width !== null) {
-        widths[column] = width;
-        renderedWidths[column] = width;
-      }
-    }
-
-    this.detailColumnWidths.set(widths);
-
-    // A previous drag freezes widths in inline col styles and table variables.
-    // Apply the same measured result there as well, so reopening Details really
-    // restores the same geometry as double-clicking each column resizer.
-    if (table.classList.contains('table-column-resize-active')) {
-      const columns = Array.from(table.querySelectorAll<HTMLTableColElement>(':scope > colgroup > col[data-table-column-key]'));
-      let totalWidth = 0;
-      for (const column of columns) {
-        const key = column.dataset['tableColumnKey'];
-        const index = key ? this.detailColumnKeys.indexOf(key) - 2 : -99;
-        const header = key
-          ? Array.from(table.tHead?.rows[0]?.cells ?? []).find(cell => cell.dataset['tableColumnKey'] === key)
-          : undefined;
-        const width = renderedWidths[index];
-        if (!key || !header || header.hidden || width == null || width <= 0) continue;
-        table.style.setProperty(`--table-column-width-${key}`, `${width}px`);
-        column.style.width = `${width}px`;
-        totalWidth += width;
-      }
-      if (totalWidth > 0) {
-        table.style.setProperty('--table-resize-total-width', `${totalWidth}px`);
-        table.style.width = `${totalWidth}px`;
-        table.style.minWidth = `${totalWidth}px`;
-      }
-    }
-  }
-
-  protected autofitDetailColumn(event: MouseEvent, columnIndex: number): void {
-    console.info('[BrowseResizeTrace] dblclick-handler', { columnIndex, target: (event.target as HTMLElement)?.className });
-    event.preventDefault();
-    event.stopPropagation();
-
-    const table = (this.elementRef.nativeElement as HTMLElement).querySelector<HTMLTableElement>('table.detail-native-table');
-    if (!table || columnIndex < -2 || columnIndex > 12) return;
-
-    // Use the same measured target for startup autofit and resizer double-click.
-    const targetWidth = columnIndex === 0
-      ? this.measureDetailThumbnailColumnWidth(table)
-      : this.measureDetailColumnWidth(table, columnIndex);
-    if (targetWidth === null) return;
-    const width = columnIndex === 0
-      ? targetWidth - this.detailThumbnailWidth() - 4
-      : targetWidth;
-
-    const columnKey = this.detailColumnKeys[columnIndex + 2];
-    if (!columnKey) return;
-
-    // After the first drag, the shared resize handler freezes rendered widths
-    // in inline table variables, <col> styles and header widths. Updating only
-    // the Angular signal would then be masked by those frozen values.
-    const header = Array.from(table.tHead?.rows[0]?.cells ?? [])
-      .find(cell => cell.dataset['tableColumnKey'] === columnKey) as HTMLTableCellElement | undefined;
-    const column = Array.from(table.querySelectorAll<HTMLTableColElement>(':scope > colgroup > col'))
-      .find(col => col.dataset['tableColumnKey'] === columnKey);
-    const isResizeFrozen = table.classList.contains('table-column-resize-active');
-    const previousWidth = header?.getBoundingClientRect().width ?? 0;
-
-    this.detailColumnWidths.update(current => ({ ...current, [columnIndex]: width }));
-
-    if (isResizeFrozen && header && targetWidth > 0) {
-      table.style.setProperty(`--table-column-width-${columnKey}`, `${targetWidth}px`);
-      // Keep the colgroup as the only width source; a competing TH width
-      // can clip the header label after the table has been frozen for resizing.
-      if (column) column.style.width = `${targetWidth}px`;
-
-      const totalWidth = Number.parseFloat(table.style.getPropertyValue('--table-resize-total-width'))
-        || table.getBoundingClientRect().width;
-      const nextTotalWidth = Math.max(1, totalWidth - previousWidth + targetWidth);
-      table.style.setProperty('--table-resize-total-width', `${nextTotalWidth}px`);
-      table.style.width = `${nextTotalWidth}px`;
-      table.style.minWidth = `${nextTotalWidth}px`;
-    }
-
-    console.info('[BrowseResizeTrace] autofit-applied', {
-      columnIndex, columnKey, measuredWidth: width, targetWidth,
-      previousWidth, resizeFrozen: isResizeFrozen
-    });
-  }
-
-  private measureDetailThumbnailColumnWidth(table: HTMLTableElement): number {
-    const header = Array.from(table.tHead?.rows[0]?.cells ?? [])
-      .find(cell => cell.dataset['tableColumnKey'] === 'thumbnail') as HTMLTableCellElement | undefined;
-    const label = header?.querySelector<HTMLElement>(':scope > span');
-    const style = label ? table.ownerDocument.defaultView?.getComputedStyle(label) : null;
-    const context = label ? table.ownerDocument.createElement('canvas').getContext('2d') : null;
-    if (context && style) context.font = style.font;
-    const labelWidth = label && context
-      ? Math.ceil(context.measureText(label.textContent?.trim() ?? '').width) + 8
-      : 0;
-    const imageWidth = Math.max(0, ...Array.from(
-      table.querySelectorAll<HTMLImageElement>('tbody.images .detail-thumbnail-image')
-    ).map(image => image.getBoundingClientRect().width));
-    return Math.max(28, imageWidth + 4, labelWidth);
-  }
-
-  private measureDetailColumnWidth(table: HTMLTableElement, column: number): number | null {
-    // The thumbnail column is sized from the selected thumbnail zoom level.
-    // Treating its image cells as text during autofit adds an unrelated delta
-    // and makes the column wider every time unconfigured columns are measured.
-    if (column === 0) return 0;
-
-    const context = table.ownerDocument.createElement('canvas').getContext('2d');
-    if (!context) return null;
-
-    const columnKey = this.detailColumnKeys[column + 2];
-    if (!columnKey) return null;
-    const headerRows = Array.from(table.querySelectorAll<HTMLTableRowElement>('thead > tr'));
-    const bodyRows = Array.from(
-      table.querySelectorAll<HTMLElement>('tbody.images > :not(.detail-virtual-spacer)')
-    ).slice(0, 300);
-
-    let maximum = column === -2 ? 40 : column === -1 ? 44 : 40;
-    const rows: HTMLElement[] = [...headerRows, ...bodyRows];
-    for (const row of rows) {
-      const cell = Array.from(row.children).find(child =>
-        (child as HTMLElement).dataset?.['tableColumnKey'] === columnKey
-      ) as HTMLElement | undefined;
-      if (!cell) continue;
-
-      const style = table.ownerDocument.defaultView?.getComputedStyle(cell);
-      context.font = style?.font ?? '12px sans-serif';
-      const text = (cell.textContent ?? '').replace(/\s+/g, ' ').trim();
-      if (text) {
-        const cellChrome = style
-          ? (Number.parseFloat(style.paddingLeft) || 0)
-            + (Number.parseFloat(style.paddingRight) || 0)
-            + (Number.parseFloat(style.borderLeftWidth) || 0)
-            + (Number.parseFloat(style.borderRightWidth) || 0)
-          : 0;
-        maximum = Math.max(maximum, context.measureText(text).width + cellChrome + 8);
-      }
-    }
-
-    const maximumWidth = column === -2 ? 80
-      : column === -1 ? 120
-      : column === 6 ? 100
-      : 1600;
-    return Math.min(maximumWidth, Math.ceil(maximum));
-  }
-
   startColumnResize(event: PointerEvent, _columnIndex: number): void {
     const handle = event.currentTarget as HTMLElement;
     const cell = handle.closest('th') as HTMLTableCellElement | null;
@@ -1331,7 +1171,6 @@ export class ImagesComponent {
         if (pendingStoredWidth === null) return;
         this.detailColumnWidths.update(current => ({ ...current, [targetIndex]: pendingStoredWidth! }));
       },
-      doubleClick => this.autofitDetailColumn(doubleClick, targetIndex),
     );
   }
 
@@ -2374,30 +2213,7 @@ export class ImagesComponent {
       if (!selectedPath) this.selectedImagePathChanged.emit(images[0].path);
     });
 
-    effect(onCleanup => {
-      const isDetails = this.viewMode() === 'details' || this.viewMode() === 'details-no-thumbnails';
-      this.detailFontSize();
-      if (!isDetails) return;
-      // Measure only after Angular has rendered the current header and virtual
-      // rows. This uses the same column measurement as a resizer double-click.
-      // Do not depend on the virtual row slice: it changes on every scroll.
-      // Measuring every column for each slice replacement stalls rendering
-      // during fast paging and can leave the table blank.
-      this.sortedDetailImages();
-      this.browseFolders();
-      this.detailSummary();
-      this.cacheStats();
-      const win = (this.elementRef.nativeElement as HTMLElement).ownerDocument.defaultView;
-      if (!win) return;
-      let secondFrame = 0;
-      const firstFrame = win.requestAnimationFrame(() => {
-        secondFrame = win.requestAnimationFrame(() => this.autofitDetailColumns());
-      });
-      onCleanup(() => {
-        win.cancelAnimationFrame(firstFrame);
-        if (secondFrame) win.cancelAnimationFrame(secondFrame);
-      });
-    });
+
 
     this.destroyRef.onDestroy(() => {
       this.cancelPendingDetailKeyboardSelection();
