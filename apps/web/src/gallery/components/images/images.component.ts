@@ -182,7 +182,15 @@ export class ImagesComponent {
   private flushKeyboardSelection(): void {
     const path = this.pendingKeyboardSelectionPath;
     this.pendingKeyboardSelectionPath = null;
-    if (path) this.ngZone.run(() => this.selectedImagePathChanged.emit(path));
+    if (!path) return;
+    const startedAt = performance.now();
+    this.ngZone.run(() => {
+      this.selectedImagePathChanged.emit(path);
+      console.info('[Gallery.keyboardSelection] committed', JSON.stringify({
+        inAngularZone: NgZone.isInAngularZone(),
+        emitMs: Math.round((performance.now() - startedAt) * 10) / 10
+      }));
+    });
   }
 
   private scheduleDetailKeyboardScroll(globalIndex: number, localIndex: number, row: HTMLElement | null): void {
