@@ -1,6 +1,5 @@
 import { ButtonTooltipDirective } from '@light-matter/ui';
 import { ChangeDetectionStrategy, Component, computed, DestroyRef, effect, inject, input, signal } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
 import { BackgroundReverseGeocodingStatus, CacheClearResult, CacheInfo, CacheSummary, ExternalProcessCall, GlobalShortcutStatus, MissingPhotoRecordsScanIssue, MissingPhotoRecordsScanResult, supportedFileFormats, formatOsDateTime } from 'internal-api';
 import { CacheManager } from '../../../ipc/cache-manager';
 import { ExifService } from '../../../ipc/exif';
