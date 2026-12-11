@@ -62,6 +62,16 @@ describe('GalleryState', () => {
     expect(service).toBeTruthy();
   });
 
+  it('stores the complete last-used file path for its favorite root', async () => {
+    const filePath = '/pics/holiday/day-one/photo.jpg';
+
+    await service.rememberSelectedPhoto(filePath);
+
+    expect(updateGalleryConfigMock).toHaveBeenCalledWith({
+      lastUsedFilesByFavorite: { '/pics': filePath }
+    });
+  });
+
   it('should return initial thumbSize as small', async () => {
     const size = await firstValueFrom(service.thumbSize());
     expect(size).toBe('small');
