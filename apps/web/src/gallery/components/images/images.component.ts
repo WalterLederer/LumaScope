@@ -886,6 +886,7 @@ export class ImagesComponent {
   ): void => {
     const probeId = ++this.detailSelectionProbeId;
     const startedAt = performance.now();
+    const inAngularZone = NgZone.isInAngularZone();
     this.cancelPendingDetailKeyboardSelection();
 
     // A row can report the same selection through more than one interaction
@@ -930,6 +931,7 @@ export class ImagesComponent {
         probeId,
         source,
         path: image.path,
+        inAngularZone,
         domUpdateMs: Math.round(domUpdateMs * 10) / 10,
         selectedPathEmitMs: Math.round(selectedPathEmitMs * 10) / 10,
         lastUsedEmitMs: Math.round(lastUsedEmitMs * 10) / 10,
@@ -1995,7 +1997,15 @@ export class ImagesComponent {
       || event.key === 'ArrowUp' || event.key === 'ArrowDown';
     if (isArrowKey) {
       this.keyboardNavigationKeyDown = true;
+      const startedAt = performance.now();
       this.onThumbnailListKeydown(event);
+      if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
+        console.info('[Gallery.keyboardSelection] keydown ' + JSON.stringify({
+          key: event.key,
+          inAngularZone: NgZone.isInAngularZone(),
+          handlerMs: Math.round((performance.now() - startedAt) * 10) / 10
+        }));
+      }
       return;
     }
     this.ngZone.run(() => this.onThumbnailListKeydown(event));
