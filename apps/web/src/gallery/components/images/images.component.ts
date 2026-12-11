@@ -10,7 +10,7 @@ import {
   inject,
   input,
   Injector,
-  HostListener,
+  NgZone,
   output,
   signal
 } from '@angular/core';
@@ -127,6 +127,7 @@ const defaultDetailTablePreferences: DetailTablePreferences = {
 export class ImagesComponent {
   readonly formatNumber = formatNumber;
   private readonly elementRef = inject(ElementRef);
+  private readonly ngZone = inject(NgZone);
   private readonly injector = inject(Injector);
   private readonly destroyRef = inject(DestroyRef);
   private readonly fileSystem = inject(FileSystem);
@@ -174,7 +175,7 @@ export class ImagesComponent {
     this.cancelPendingDetailKeyboardSelection();
     this.detailKeyboardSelectionTimer = setTimeout(() => {
       this.detailKeyboardSelectionTimer = null;
-      this.selectedImagePathChanged.emit(path);
+      this.ngZone.run(() => this.selectedImagePathChanged.emit(path));
     }, 250);
   }
 
@@ -1261,7 +1262,6 @@ export class ImagesComponent {
     );
   }
 
-  @HostListener('document:keydown', ['$event'])
   protected onThumbnailListKeydown(event: KeyboardEvent): void {
     // The Gallery view remains mounted while another Image sidebar tab is active.
     // Only let its document-level navigation handler run when Browse is visible;
@@ -1991,7 +1991,19 @@ export class ImagesComponent {
 
 
 
+  private readonly onDocumentKeydown = (event: KeyboardEvent): void => {
+    const isDetails = this.viewMode() === 'details' || this.viewMode() === 'details-no-thumbnails';
+    const isArrowKey = event.key === 'ArrowLeft' || event.key === 'ArrowRight'
+      || event.key === 'ArrowUp' || event.key === 'ArrowDown';
+    if (isDetails && isArrowKey) this.onThumbnailListKeydown(event);
+    else this.ngZone.run(() => this.onThumbnailListKeydown(event));
+  };
+
   constructor() {
+    const document = (this.elementRef.nativeElement as HTMLElement).ownerDocument;
+    this.ngZone.runOutsideAngular(() => document.addEventListener('keydown', this.onDocumentKeydown));
+    this.destroyRef.onDestroy(() => document.removeEventListener('keydown', this.onDocumentKeydown));
+
     // One local path controls both file and folder row selection in Browse.
     // Folder selection remains visible although its external image target is null.
     effect(() => {
