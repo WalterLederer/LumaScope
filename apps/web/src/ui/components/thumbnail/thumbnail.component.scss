@@ -686,3 +686,21 @@
     transparent
   );
 }
+
+/* Final action-menu visibility rule: selection is owned by the row host class. */
+:host(.view-details-mode):not(.selected-image) > .detail-actions > .detail-row-menu-trigger {
+  display: none !important;
+}
+:host(.view-details-mode).selected-image > .detail-actions > .detail-row-menu-trigger {
+  display: flex !important;
+}
+/* Details selection is a persistent row fill; keyboard focus is an independent
+   dashed outer frame. */
+:host(.view-details-mode).selected-image > td {
+  background-color: color-mix(in srgb, var(--detail-selected-row-color, #d18b24) 24%, var(--detail-row-base-color, #fff)) !important;
+}
+:host(.view-details-mode).keyboard-focused {
+  outline: 2px dashed #287fc4 !important;
+  outline-offset: -2px;
+  z-index: 4;
+}
