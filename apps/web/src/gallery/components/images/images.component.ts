@@ -1322,8 +1322,10 @@ export class ImagesComponent {
           this.galleryState.loadGalleryWindow(windowOffset);
         }
         this.updateDetailFileSelection(next.path);
-      if (this.selectedBrowseRowPath() !== null) this.selectedBrowseRowPath.set(null);
-      this.selectedImagePathChanged.emit(next.path);
+        if (this.selectedBrowseRowPath() !== null) this.selectedBrowseRowPath.set(null);
+        // Keep keyboard selection local while the key is repeating. Publish
+        // only the settled path, just as in Details mode.
+        this.scheduleDetailKeyboardSelection(next.path);
       })().catch(error => console.warn('[Gallery] Keyboard navigation failed:', error));
       return;
     }
