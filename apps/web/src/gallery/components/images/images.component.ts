@@ -902,7 +902,7 @@ export class ImagesComponent {
       if (lowerParent === normalizedRoot) {
         paths.set(image.path, '.');
       } else if (lowerParent.startsWith(normalizedRoot + '/')) {
-        paths.set(image.path, normalizedParent.slice(normalizedRoot.length + 1).replace(/\//g, '\\\\'));
+        paths.set(image.path, normalizedParent.slice(normalizedRoot.length + 1).replace(/\//g, '\\'));
       } else {
         paths.set(image.path, parent);
       }
