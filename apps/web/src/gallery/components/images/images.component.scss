@@ -556,32 +556,6 @@
 .detail-native-table > tbody.images.details-list > tr > td.detail-size {
   --detail-progress-color: var(--detail-size-progress-color, #8e63ce);
 }
-/* Browse folder rows use the same date alignment and folder glyph size as
-   the Favorites folder list. */
-.detail-native-table > tbody.images.details-list > tr.detail-folder-row > td.detail-date {
-  text-align: center !important;
-}
-.detail-native-table .browse-folder-thumb ui-icon {
-  --icon-size: 32px !important;
-  width: 32px !important;
-  height: 32px !important;
-  min-width: 32px !important;
-  min-height: 32px !important;
-}
-
-/* Folder glyphs are centred by the cell itself; this does not alter the
-   shared border contract used by all header and data cells. */
-.detail-native-table .browse-folder-thumb {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 0;
-  text-align: center;
-}
-.detail-native-table .browse-folder-thumb ui-icon {
-  display: block;
-  flex: 0 0 auto;
-}
 /* Text wrappers inside detail cells must inherit the configured table font;
    nested strong/small/span rules must not create per-column exceptions. */
 .detail-native-table > tbody.images.details-list > tr > td:is(
