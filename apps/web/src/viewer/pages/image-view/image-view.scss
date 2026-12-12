@@ -257,12 +257,6 @@
       dynamic-range-limit: no-limit;
     }
 
-    // The CSS image is the deliberate SDR reference path. Do not let Chromium
-    // present the source image's HDR metadata through this fallback renderer.
-    .loupe-image:not(.hdr-loupe-canvas) {
-      dynamic-range-limit: standard;
-    }
-
 
 
     .loupe-crosshair {
