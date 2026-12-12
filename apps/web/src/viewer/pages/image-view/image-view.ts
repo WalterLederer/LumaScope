@@ -4209,7 +4209,7 @@ export class ImageView {
     }
   };
 
-  private readonly renderHdrLoupe = async (sample: NonNullable<Awaited<ReturnType<NonNullable<Desktop>['Loupe']['sample']>>>): Promise<void> => {
+  private readonly renderHdrLoupe = async (sample: NonNullable<ReturnType<typeof this.loupeSample>>): Promise<void> => {
     if (!sample) return;
     // Renderer selection is explicit: CSS remains the reference path unless
     // the user chooses WebGPU. Both renderers can now be compared at 0% brightness.
@@ -4217,7 +4217,7 @@ export class ImageView {
       this.hdrLoupeActive.set(false);
       return;
     }
-    // During startup the native sample can arrive before Angular has attached
+    // During startup the worker region can arrive before Angular has attached
     // the loupe canvas. Wait for the next paint before looking it up; otherwise
     // the first render is skipped and the canvas stays as a flat gray surface
     // until the user toggles the loupe off and on again.
