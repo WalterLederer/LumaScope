@@ -548,10 +548,6 @@ export class HdrImageBrightnessRenderer {
         output.uv = vec2<f32>((p.x + 1.0) * 0.5, (1.0 - p.y) * 0.5);
         return output;
       }
-      fn linearToExtendedSrgb(value: f32) -> f32 {
-        if (value <= 0.0031308) { return value * 12.92; }
-        return 1.055 * pow(value, 1.0 / 2.4) - 0.055;
-      }
       @fragment fn fs(input: VertexOutput) -> @location(0) vec4<f32> {
         let dims = vec2<f32>(textureDimensions(imageTexture));
         let coords = vec2<i32>(clamp(input.uv * dims, vec2<f32>(0.0), dims - vec2<f32>(1.0)));
@@ -575,23 +571,23 @@ export class HdrImageBrightnessRenderer {
           && max(sdrEncoded.r, max(sdrEncoded.g, sdrEncoded.b)) <= params.sdrUnderexposureThreshold) {
           return vec4<f32>(0.0, 0.82, 0.9, 1.0);
         }
-        let linearColor = sourceColor * params.brightness;
-        var encodedColor = vec3<f32>(
-          linearToExtendedSrgb(linearColor.r),
-          linearToExtendedSrgb(linearColor.g),
-          linearToExtendedSrgb(linearColor.b)
-        );
-        encodedColor = (encodedColor - vec3<f32>(0.5)) * params.contrast + vec3<f32>(0.5);
-        let luminance = dot(encodedColor, vec3<f32>(0.2126, 0.7152, 0.0722));
-        encodedColor = vec3<f32>(luminance) + (encodedColor - vec3<f32>(luminance)) * params.saturation;
-        encodedColor = (encodedColor - vec3<f32>(params.blackPoint)) / max(params.whitePoint - params.blackPoint, 0.01);
-        encodedColor *= vec3<f32>(params.red, params.green, params.blue);
-        if (params.invertRed > 0.5 || params.invertAll > 0.5) { encodedColor.r = 1.0 - encodedColor.r; }
-        if (params.invertGreen > 0.5 || params.invertAll > 0.5) { encodedColor.g = 1.0 - encodedColor.g; }
-        if (params.invertBlue > 0.5 || params.invertAll > 0.5) { encodedColor.b = 1.0 - encodedColor.b; }
+        // HdrSource supplies linear scRGB values (80 cd/m² per unit).
+        // Keep the entire adjustment pipeline in linear light: the configured
+        // extended-range WebGPU canvas performs the display color conversion.
+        // Manually applying an sRGB transfer curve here would encode the values
+        // twice and make the adjustment canvas disagree with the native HDR image.
+        var adjusted = sourceColor * params.brightness;
+        adjusted = (adjusted - vec3<f32>(0.18)) * params.contrast + vec3<f32>(0.18);
+        let luminance = dot(adjusted, vec3<f32>(0.2126, 0.7152, 0.0722));
+        adjusted = vec3<f32>(luminance) + (adjusted - vec3<f32>(luminance)) * params.saturation;
+        adjusted = (adjusted - vec3<f32>(params.blackPoint)) / max(params.whitePoint - params.blackPoint, 0.01);
+        adjusted *= vec3<f32>(params.red, params.green, params.blue);
+        if (params.invertRed > 0.5 || params.invertAll > 0.5) { adjusted.r = 1.0 - adjusted.r; }
+        if (params.invertGreen > 0.5 || params.invertAll > 0.5) { adjusted.g = 1.0 - adjusted.g; }
+        if (params.invertBlue > 0.5 || params.invertAll > 0.5) { adjusted.b = 1.0 - adjusted.b; }
         let gammaExponent = 1.0 / max(params.gamma, 0.01);
-        encodedColor = sign(encodedColor) * pow(abs(encodedColor), vec3<f32>(gammaExponent));
-        return vec4<f32>(encodedColor, 1.0);
+        adjusted = sign(adjusted) * pow(abs(adjusted), vec3<f32>(gammaExponent));
+        return vec4<f32>(adjusted, 1.0);
       }
     ` });
     this.device = device;
