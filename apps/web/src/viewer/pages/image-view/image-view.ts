@@ -3914,6 +3914,9 @@ export class ImageView {
     // current request completes.
     if (this.loupeRegionRequestInFlight) {
       this.pendingLoupePosition = position;
+      // Invalidate the in-flight response immediately; only the newest
+      // pointer position is allowed to update the visible loupe.
+      this.loupeSampleRequest++;
       return;
     }
 
