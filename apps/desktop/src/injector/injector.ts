@@ -11,6 +11,7 @@ import { MapsforgeManager } from '../mapsforge/mapsforge-manager';
 import { GarminImgManager } from '../garmin-img/garmin-img-manager';
 import { ValhallaManager } from '../valhalla/valhalla-manager';
 import { ThumbManager } from '../thumb-manager/thumb-manager';
+import { HdrSourceManager } from '../thumb-manager/hdr-source-manager';
 
 /**
  * Basic dependency injector. Don't have time to investigate DI solutions for Node/Electron.
@@ -25,6 +26,7 @@ export class Injector {
     ProcessManager: new ProcessManager(),
     CacheManager: new CacheManager(),
     ThumbManager: new ThumbManager(),
+    HdrSourceManager: new HdrSourceManager(),
     Histogram: new Histogram(),
     OfflineMapManager: new OfflineMapManager(),
     OsmAndManager: new OsmAndManager(),
