@@ -4231,7 +4231,7 @@ export class ImageView {
     }
     try {
       // Apply the shared HDR brightness correction while preserving the relative loupe adjustment.
-      const brightness = this.loupeBrightness() * HDR_WEBGPU_BRIGHTNESS_CORRECTION;
+      const brightness = this.loupeBrightness();
       // Map loupe magnification to source-image pixels per CSS pixel.
       const zoom = this.loupePixelSize() * this.hdrLoupeSourceScale / this.loupeSizeScale();
       await this.hdrLoupeRenderer.render(canvas, {
