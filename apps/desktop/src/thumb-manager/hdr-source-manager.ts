@@ -39,7 +39,7 @@ export class HdrSourceManager {
     const derivative = await getFullSizeDerivative(source, injector.inject('CacheManager'), injector.inject('ThumbManager'), 'preview');
     const resolvedSource = derivative ?? source;
     const sourceStat = await stat(resolvedSource);
-    const response = await this.request({ type: 'open', source: resolvedSource, key: `${resolvedSource}:${sourceStat.size}:${sourceStat.mtimeMs}` });
+    const response = await this.request({ type: 'open', source: resolvedSource, key: `${resolvedSource}:${sourceStat.size}:${sourceStat.mtimeMs}:${sourceStat.ctimeMs}` });
     if (!response.success || !response.width || !response.height) {
       throw new Error(response.error ?? 'The HDR source could not be opened.');
     }
