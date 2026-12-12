@@ -158,7 +158,9 @@ const readRegion = (x: number, y: number, requestedWidth: number, requestedHeigh
   return { id: '', success: true, width, height, x: left, y: top, data };
 };
 
-parentPort?.on('message', async (request: Request) => {
+let requestQueue: Promise<void> = Promise.resolve();
+
+const handleRequest = async (request: Request): Promise<void> => {
   try {
     if (request.type === 'open') {
       const dimensions = await openSource(request.source);
@@ -171,7 +173,7 @@ parentPort?.on('message', async (request: Request) => {
     }
     if (request.type === 'region') {
       const response = readRegion(request.x, request.y, request.width, request.height);
-      parentPort?.postMessage({ ...response, id: request.id } satisfies Response, response.data ? [ response.data.buffer ] : []);
+      parentPort?.postMessage({ ...response, id: request.id }, response.data ? [ response.data.buffer ] : []);
       return;
     }
     sourcePixels = null;
@@ -186,4 +188,8 @@ parentPort?.on('message', async (request: Request) => {
       error: error instanceof Error ? error.message : String(error)
     } satisfies Response);
   }
+};
+
+parentPort?.on('message', (request: Request) => {
+  requestQueue = requestQueue.then(() => handleRequest(request));
 });
