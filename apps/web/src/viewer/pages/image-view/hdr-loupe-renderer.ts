@@ -196,7 +196,13 @@ export class HdrLoupeRenderer {
           return 1.055 * pow(value, 1.0 / 2.4) - 0.055;
         }
 
-        @fragment fn fs(input: VertexOutput) -> @location(0) vec4<f32> {
+        fn linearToExtendedSrgb(value: f32) -> f32 {
+        if (value <= 0.0031308) {
+          return value * 12.92;
+        }
+        return 1.055 * pow(value, 1.0 / 2.4) - 0.055;
+      }
+      @fragment fn fs(input: VertexOutput) -> @location(0) vec4<f32> {
           let dims = vec2<i32>(textureDimensions(imageTexture));
           // A swatch is rendered from a single FP16 pixel. Use that pixel for
           // every output fragment; applying the magnifier's viewport-to-source
@@ -587,7 +593,15 @@ export class HdrImageBrightnessRenderer {
         if (params.invertBlue > 0.5 || params.invertAll > 0.5) { adjusted.b = 1.0 - adjusted.b; }
         let gammaExponent = 1.0 / max(params.gamma, 0.01);
         adjusted = sign(adjusted) * pow(abs(adjusted), vec3<f32>(gammaExponent));
-        return vec4<f32>(adjusted, 1.0);
+        // HdrSource provides linear scRGB, while this extended-sRGB canvas
+        // expects extended sRGB-encoded shader output. Encode exactly once,
+        // after all corrections, so neutral values match the native HDR image.
+        let encodedColor = vec3<f32>(
+          linearToExtendedSrgb(adjusted.r),
+          linearToExtendedSrgb(adjusted.g),
+          linearToExtendedSrgb(adjusted.b)
+        );
+        return vec4<f32>(encodedColor, 1.0);
       }
     ` });
     this.device = device;
