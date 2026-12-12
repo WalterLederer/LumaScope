@@ -4229,9 +4229,8 @@ export class ImageView {
     try {
       // Apply the shared HDR brightness correction while preserving the relative loupe adjustment.
       const brightness = this.loupeBrightness() * HDR_WEBGPU_BRIGHTNESS_CORRECTION;
-      // Convert CSS/DIP loupe size to physical capture pixels using the official
-      // Windows display scale factor (1.5 at 150% scaling in the current setup).
-      const zoom = this.loupePixelSize() * (this.loupeCaptureGeometry()?.scaleFactor ?? 1) / this.loupeSizeScale();
+      // Map loupe magnification to source-image pixels per CSS pixel.
+      const zoom = this.loupePixelSize() * this.hdrLoupeSourceScale / this.loupeSizeScale();
       await this.hdrLoupeRenderer.render(canvas, {
         width: sample.regionWidth,
         height: sample.regionHeight,
