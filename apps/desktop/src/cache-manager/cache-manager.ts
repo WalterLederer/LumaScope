@@ -25,7 +25,7 @@ const THUMBNAIL_FAILURE_VERSION = 2;
 const DNG_THUMBNAIL_CACHE_VERSION = 3;
 const OHSP_THUMBNAIL_CACHE_VERSION = 13;
 const THUMBNAIL_CACHE_TAG = 'sidecar-thumbnail-v2';
-const FULLSIZE_CACHE_VERSION = 36;
+const FULLSIZE_CACHE_VERSION = 37;
 const getThumbnailCacheVersion = (sourceName: string): number => {
   const extension = extname(sourceName).toLowerCase();
   return extension === '.dng' ? DNG_THUMBNAIL_CACHE_VERSION : extension === '.ohsp' ? OHSP_THUMBNAIL_CACHE_VERSION : THUMBNAIL_CACHE_VERSION;
