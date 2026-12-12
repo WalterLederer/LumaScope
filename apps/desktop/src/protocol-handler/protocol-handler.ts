@@ -7,7 +7,7 @@ import * as url from 'node:url';
 import { gunzipSync } from 'node:zlib';
 import { Injector } from '../injector/injector';
 import type { ThumbManager } from '../thumb-manager/thumb-manager';
-import { getFullSizeDerivative } from './full-size-derivative';
+import { getFullSizeDerivative, getFullSizeDerivativeTag } from './full-size-derivative';
 
 const MIME_TYPES: Record<string, string> = {
   '.jpg': 'image/jpeg',
@@ -333,7 +333,7 @@ const histogram = async (params: URLSearchParams, signal?: AbortSignal): Promise
       const cacheManager = injector.inject('CacheManager');
       const thumbManager = injector.inject('ThumbManager');
       const isTiff = [ '.tif', '.tiff' ].includes(extension);
-      const tag = extension === '.ohsp' ? 'ohsp-full-spectrum-v15' : ['.dng', '.rw2', '.raw'].includes(extension) ? (extension === '.dng' ? 'dng-full-raw-v2' : 'camera-raw-full-v1') : `${extension.slice(1)}-full-${isTiff ? 'hdr-v6' : extension === '.exr' ? 'uhdr-v2' : 'uhdr'}`;
+      const tag = getFullSizeDerivativeTag(fileName);
       const result = await getFullSizeDerivative(fileName, tag, cacheManager, thumbManager, 'histogram');
 
       if (signal?.aborted) {
@@ -665,7 +665,7 @@ const raw = async (params: URLSearchParams, signal?: AbortSignal, request?: Glob
       const cacheManager = injector.inject('CacheManager');
       const thumbManager = injector.inject('ThumbManager');
       const extension = extname(fileName).toLowerCase();
-      const cacheTag = extension === '.ohsp' ? 'ohsp-full-spectrum-v15' : ['.dng', '.rw2', '.raw'].includes(extension) ? (extension === '.dng' ? 'dng-full-raw-v2' : 'camera-raw-full-v1') : `${extension.slice(1)}${[ '.tif', '.tiff' ].includes(extension) ? '-full-hdr-v6' : extension === '.exr' ? '-full-uhdr-v2' : '-full-uhdr'}`;
+      const cacheTag = getFullSizeDerivativeTag(fileName);
       const cacheEntry = cacheManager.exists(fileName, cacheTag);
       let wasCacheHit = false;
       if (cacheEntry && typeof cacheEntry['target_path'] === 'string' && existsSync(cacheEntry['target_path'])) {
