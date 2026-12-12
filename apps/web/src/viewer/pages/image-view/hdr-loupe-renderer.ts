@@ -471,10 +471,13 @@ export class HdrImageBrightnessRenderer {
           return vec4<f32>(0.0, 0.82, 0.9, 1.0);
         }
         // HdrSource supplies linear scRGB values (80 cd/m² per unit).
-        // Keep the entire adjustment pipeline in linear light: the configured
-        // extended-range WebGPU canvas performs the display color conversion.
-        // Manually applying an sRGB transfer curve here would encode the values
-        // twice and make the adjustment canvas disagree with the native HDR image.
+        // Keep all image corrections in linear light, then encode exactly once
+        // for the extended-sRGB WebGPU canvas. rgba16float is only the storage
+        // format; it does not make an srgb-configured canvas accept linear data.
+        fn linearToExtendedSrgb(value: f32) -> f32 {
+          if (value <= 0.0031308) { return value * 12.92; }
+          return 1.055 * pow(value, 1.0 / 2.4) - 0.055;
+        }
         var adjusted = sourceColor * params.brightness;
         adjusted = (adjusted - vec3<f32>(0.18)) * params.contrast + vec3<f32>(0.18);
         let luminance = dot(adjusted, vec3<f32>(0.2126, 0.7152, 0.0722));
@@ -486,9 +489,12 @@ export class HdrImageBrightnessRenderer {
         if (params.invertBlue > 0.5 || params.invertAll > 0.5) { adjusted.b = 1.0 - adjusted.b; }
         let gammaExponent = 1.0 / max(params.gamma, 0.01);
         adjusted = sign(adjusted) * pow(abs(adjusted), vec3<f32>(gammaExponent));
-        // rgba16float stores linear-light values. Keep scRGB linear here;
-        // the browser performs the canvas color-space conversion for display.
-        return vec4<f32>(adjusted, 1.0);
+        let encoded = vec3<f32>(
+          linearToExtendedSrgb(adjusted.r),
+          linearToExtendedSrgb(adjusted.g),
+          linearToExtendedSrgb(adjusted.b)
+        );
+        return vec4<f32>(encoded, 1.0);
       }
     ` });
     this.device = device;
