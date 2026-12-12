@@ -126,7 +126,8 @@
       "from": "desktop",
       "to": "desktop",
       "filter": [
-        "thumb-worker.js"
+        "thumb-worker.js",
+        "hdr-source-worker.js"
       ]
     }
   ],
