@@ -135,14 +135,12 @@
       <div class="loupe-image-viewport" [class.circular]="loupeShape() === 'circular'" [class.ruler]="loupeShape() === 'ruler'" [class.vertical-ruler]="loupeShape() === 'vertical-ruler'">
         <canvas class="loupe-image hdr-loupe-canvas" [style.display]="loupeRendererMode() === 'webgpu' ? 'block' : 'none'" aria-hidden="true"></canvas>
         <img class="loupe-image"
-             [style.display]="loupeRendererMode() === 'webgpu' ? 'none' : 'block'"
              [src]="selected.url"
              [width]="dimensions.width"
              [height]="dimensions.height"
              [style.left.px]="(loupeShape() === 'ruler' ? 280 : loupeShape() === 'vertical-ruler' ? 50 : 140) - loupeSourcePoint().x * loupePixelSize() / loupeSizeScale()"
              [style.top.px]="(loupeShape() === 'ruler' ? 50 : loupeShape() === 'vertical-ruler' ? 280 : 140) - loupeSourcePoint().y * loupePixelSize() / loupeSizeScale()"
              [style.transform]="'scale(' + (loupePixelSize() / loupeSizeScale()) + ')'"
-             [style.display]="loupeRendererMode() === 'webgpu' ? 'none' : null"
              [style.filter]="loupeRendererMode() === 'css' && loupeBrightness() !== 1 ? 'brightness(' + loupeBrightness() + ')' : null"
              alt=""
              aria-hidden="true"
