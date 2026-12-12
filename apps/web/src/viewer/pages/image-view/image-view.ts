@@ -3184,7 +3184,7 @@ export class ImageView {
       this.capturePreviewSwatchRenderer.dispose();
       this.hdrImageAdjustmentRenderer.dispose();
       this.hdrImageAdjustmentRequest++;
-      this.desktop?.Loupe.release().catch(() => undefined);
+      this.desktop?.HdrSource.release().catch(() => undefined);
     });
 
     this.trackKeyboard();
