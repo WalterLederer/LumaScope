@@ -31,6 +31,7 @@ const getThumbnailCacheVersion = (sourceName: string): number => {
   return extension === '.dng' ? DNG_THUMBNAIL_CACHE_VERSION : extension === '.ohsp' ? OHSP_THUMBNAIL_CACHE_VERSION : THUMBNAIL_CACHE_VERSION;
 };
 const FULL_SIZE_EXTENSIONS = new Set([ '.jxr', '.avif', '.heif', '.heic', '.exr', '.hdr', '.tif', '.tiff', '.dng', '.rw2', '.raw', '.jxl', '.png', '.ohsp' ]);
+const FULL_SIZE_PARALLEL_EXTENSIONS = new Set([ '.jxr', '.avif', '.heif', '.heic', '.exr', '.hdr', '.tif', '.tiff', '.dng', '.rw2', '.raw', '.ohsp' ]);
 const CHROMIUM_NATIVE_IMAGE_EXTENSIONS = new Set([ '.jpg', '.jpeg', '.jpe', '.png', '.gif', '.webp', '.bmp', '.svg', '.avif' ]);
 const DIRECT_IMAGE_MAX_DIMENSION = 1024;
 let sqlLogSequence = 0;
@@ -3352,7 +3353,7 @@ export class CacheManager {
   };
 
   readonly registerParallel = async (sourceName: string, targetPath: string): Promise<string | null> => {
-    if (!FULL_SIZE_EXTENSIONS.has(extname(sourceName).toLowerCase()) || resolve(targetPath) !== resolve(this.getParallelPath(sourceName))) return null;
+    if (!FULL_SIZE_PARALLEL_EXTENSIONS.has(extname(sourceName).toLowerCase()) || resolve(targetPath) !== resolve(this.getParallelPath(sourceName))) return null;
     try {
       const db = this.databaseForPath(sourceName);
       const [sourceStats, targetStats] = await Promise.all([stat(sourceName), stat(targetPath)]);
@@ -3400,7 +3401,7 @@ export class CacheManager {
     const row = this.ensurePhoto(sourceName, Number(sourceStats.size), Number(sourceStats.mtimeMs), db);
     // Cache retrieval and thumbnail generation must never wait for network geocoding.
     const parallelPath = this.getParallelPath(sourceName);
-    const parallelExists = full && existsSync(parallelPath);
+    const parallelExists = full && FULL_SIZE_PARALLEL_EXTENSIONS.has(extname(sourceName).toLowerCase()) && existsSync(parallelPath);
     if (parallelExists) {
       if (extname(sourceName).toLowerCase() === '.dng') {
         console.info('[ThumbnailCache] DNG full-size cache hit', {
