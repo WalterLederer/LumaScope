@@ -4093,10 +4093,10 @@ export class ImageView {
           imageBounds.width <= 0 || imageBounds.height <= 0) {
         throw new Error('SDR image pixels are not available for overexposure highlighting.');
       }
-      const sx = Math.max(0, (visibleBounds.left - imageBounds.left) / imageBounds.width * image.naturalWidth);
-      const sy = Math.max(0, (visibleBounds.top - imageBounds.top) / imageBounds.height * image.naturalHeight);
-      const sw = Math.min(image.naturalWidth - sx, visibleBounds.width / imageBounds.width * image.naturalWidth);
-      const sh = Math.min(image.naturalHeight - sy, visibleBounds.height / imageBounds.height * image.naturalHeight);
+      const sx = region.x / sourceDimensions.width * image.naturalWidth;
+      const sy = region.y / sourceDimensions.height * image.naturalHeight;
+      const sw = Math.min(image.naturalWidth - sx, region.width / sourceDimensions.width * image.naturalWidth);
+      const sh = Math.min(image.naturalHeight - sy, region.height / sourceDimensions.height * image.naturalHeight);
       sdrContext.drawImage(image, sx, sy, sw, sh, 0, 0, region.width, region.height);
       this.hdrImageAdjustmentSdrPixels = new Uint8Array(sdrContext.getImageData(0, 0, region.width, region.height).data);
       this.hdrImageAdjustmentSourceKey = 'capture-' + request + ':' + this.debugSelectedImagePath;
