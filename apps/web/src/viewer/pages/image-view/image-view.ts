@@ -1534,16 +1534,9 @@ export class ImageView {
     const previousTab = this.activeImageSidebarTab();
     if (tab === 'gallery') this.browseWorkspaceInitialized.set(true);
     this.activeImageSidebarTab.set(tab);
-    if (tab === 'gallery' && previousTab !== 'gallery') {
-      // Settings (General > Browse > File source) can change while the Browse
-      // workspace stays mounted but hidden. Refresh only after it becomes visible
-      // again so the table is rebuilt from the currently selected source.
-      this.document.defaultView?.requestAnimationFrame(() => {
-        if (this.activeImageSidebarTab() !== 'gallery') return;
-        const folder = this.gallerySelectedLocation();
-        if (folder) this.galleryState.navigateTo(folder, false, true).subscribe();
-      });
-    }
+    // Browse remains mounted while Image is active. GalleryState already reloads
+    // the folder when its data-source settings change, so returning here must not
+    // force a second full navigation that clears the current row selection.
     // Browse stays mounted after first use; reopening it now explicitly reloads
     // the current folder so General > Browse > File source changes are reflected.
     if (tab === 'image' && this.activeImageSubTab() === 'cache') {
@@ -4281,7 +4274,7 @@ export class ImageView {
         centerX: 0,
         centerY: 0,
         data: sample.data.slice(offset, offset + 4)
-      }, HDR_WEBGPU_BRIGHTNESS_CORRECTION, 1);
+      }, 1, 1);
       // A newer sample may have arrived while WebGPU initialized/rendered.
       // Never leave an obsolete frame as the apparent current pixel color.
       if (request !== this.hdrSwatchRenderRequest || this.loupeSample() !== sample) return;
