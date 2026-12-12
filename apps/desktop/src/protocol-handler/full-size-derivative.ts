@@ -5,15 +5,12 @@ import type { ThumbManager } from '../thumb-manager/thumb-manager';
 
 export const getFullSizeDerivative = async (
   fileName: string,
-  cacheTag: string,
   cacheManager: CacheManager,
   thumbManager: ThumbManager,
   requestKind: 'preview' | 'histogram' | 'raw'
 ): Promise<string | null> => {
   const extension = extname(fileName).toLowerCase();
-  if (extension === '.dng') {
-    console.info(`[ThumbnailCache] DNG fullsize request kind=${requestKind} tag=${cacheTag} file=${basename(fileName)}`);
-  }
+  if (extension === '.dng') console.info(`[ThumbnailCache] DNG fullsize request kind=${requestKind} file=${basename(fileName)}`);
   const derivativeExtensions = new Set([ '.jxr', '.avif', '.heif', '.heic', '.exr', '.hdr', '.tif', '.tiff', '.dng', '.rw2', '.raw', '.jxl', '.png' ]);
   const convertibleExtensions = new Set([ '.jxr', '.avif', '.heif', '.heic', '.exr', '.hdr', '.tif', '.tiff', '.dng', '.rw2', '.raw', '.jxl', '.png', '.ohsp' ]);
   if (derivativeExtensions.has(extension)) {
@@ -22,12 +19,12 @@ export const getFullSizeDerivative = async (
     if (existsSync(convertedPath) && ![ '.jxl', '.png' ].includes(extension)) {
       // A sibling JPG is a valid existing derivative even when it is SDR.
       // Do not require an Ultra HDR gain map to reuse the user's conversion.
-      const adopted = await cacheManager.registerParallel(fileName, cacheTag, convertedPath);
+      const adopted = await cacheManager.registerParallel(fileName, convertedPath);
       if (adopted) return adopted;
     } else {
       // HDR-capable PNG/JXL sources must pass through the full-size decoder so
       // their PQ/HLG data is preserved in the generated Ultra HDR derivative.
-      cacheManager.forgetParallel(fileName, cacheTag);
+      cacheManager.forgetParallel(fileName);
     }
   }
 
@@ -36,9 +33,8 @@ export const getFullSizeDerivative = async (
   }
 
   let conversionError: string | null = null;
-  const result = await cacheManager.get(
+  const result = await cacheManager.getFullSize(
     fileName,
-    cacheTag,
     async target => {
       const generated = await thumbManager.generateWithMetadata(fileName, target, 0, 0);
       if (!generated.success) {
@@ -46,8 +42,7 @@ export const getFullSizeDerivative = async (
         return false;
       }
       return true;
-    },
-    '.jpg'
+    }
   );
 
   if (result === null) {
@@ -57,13 +52,3 @@ export const getFullSizeDerivative = async (
   return result;
 };
 
-
-export const getFullSizeDerivativeTag = (fileName: string): string => {
-  const extension = extname(fileName).toLowerCase();
-  if (extension === '.ohsp') return 'ohsp-full-spectrum-v15';
-  if (extension === '.dng') return 'dng-full-raw-v2';
-  if (extension === '.rw2' || extension === '.raw') return 'camera-raw-full-v1';
-  if (extension === '.tif' || extension === '.tiff') return `${extension.slice(1)}-full-hdr-v6`;
-  if (extension === '.exr') return 'exr-full-uhdr-v2';
-  return `${extension.slice(1)}-full-uhdr`;
-};
