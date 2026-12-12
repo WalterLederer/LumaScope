@@ -669,6 +669,7 @@ const selectCaptureRectangle = async (): Promise<{
             + ';window.installLoupeFrame(' + JSON.stringify(frame.buffer.toString('base64'))
             + ',' + frame.width + ',' + frame.height + ');';
           await window.webContents.executeJavaScript(installScript, true);
+          frame.buffer = Buffer.alloc(0);
           if (settled || window.isDestroyed()) return;
           if (position === 0) { window.show(); window.focus(); }
           else window.showInactive();
