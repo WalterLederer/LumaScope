@@ -1585,7 +1585,8 @@ if (parentPort) {
           scrgb.jpegsave(target, { Q: 80 });
         } else {
           using scrgb = linearHdr.copy({ interpretation: vips.Interpretation.scrgb });
-          scrgb.jpegsave(target, { Q: 90 });
+          processingStage = 'encoding full-size Radiance HDR derivative as Ultra HDR JPEG';
+          encodeScRgbAsUhdr(scrgb, target, 90);
         }
       } else if ([ '.tif', '.tiff' ].includes(sourceExtension)) {
         using sourceImage = vips.Image.newFromFile(source, { access: 'random' });
