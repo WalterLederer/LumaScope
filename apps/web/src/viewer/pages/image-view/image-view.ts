@@ -1783,7 +1783,7 @@ export class ImageView {
     }
   };
   protected readonly setLoupeShape = (shape: 'circular' | 'rectangular' | 'ruler' | 'vertical-ruler'): void => {
-    this.loupeShape.set(shape); this.storeLoupeShape(shape); this.hdrLoupeActive.set(false); this.hdrLoupeRenderer.dispose();
+    this.loupeShape.set(shape); this.storeLoupeShape(shape); this.hdrLoupeActive.set(false);
     if (!this.loupeEnabled()) void this.toggleLoupe(true);
   };
 
@@ -4191,7 +4191,9 @@ export class ImageView {
     this.loupeSample.set(null);
     this.loupeCaptureError.set(null);
     this.hdrLoupeActive.set(false);
-    this.hdrLoupeRenderer.dispose();
+    // Keep the WebGPU device and pipeline alive across source recaptures.
+    // The next render replaces the source texture contents; disposing here
+    // caused every image refresh to destroy the active device and blank canvas.
     this.loupeCapturePending.set(true);
     await new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
     if (!this.loupeEnabled() || request !== this.loupeCaptureRequest) {
