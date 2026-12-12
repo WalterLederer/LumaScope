@@ -135,6 +135,7 @@
       <div class="loupe-image-viewport" [class.circular]="loupeShape() === 'circular'" [class.ruler]="loupeShape() === 'ruler'" [class.vertical-ruler]="loupeShape() === 'vertical-ruler'">
         <canvas class="loupe-image hdr-loupe-canvas" [style.display]="loupeRendererMode() === 'webgpu' ? 'block' : 'none'" aria-hidden="true"></canvas>
         <img class="loupe-image"
+             [style.display]="loupeRendererMode() === 'css' ? 'block' : 'none'"
              [src]="selected.url"
              [width]="dimensions.width"
              [height]="dimensions.height"
