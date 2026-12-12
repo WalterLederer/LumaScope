@@ -326,24 +326,20 @@ const histogram = async (params: URLSearchParams, signal?: AbortSignal): Promise
 
   try {
     const extension = extname(fileName).toLowerCase();
-    let source = fileName;
+    const injector = Injector.getInstance();
+    const thumbManager = injector.inject('ThumbManager');
+    const fullSizeConversionExtensions = new Set([
+      '.jxr', '.avif', '.heif', '.heic', '.exr', '.hdr', '.tif', '.tiff', '.dng', '.rw2', '.raw', '.jxl', '.png', '.ohsp'
+    ]);
+    const isJpeg = [ '.jpg', '.jpeg', '.jpe' ].includes(extension);
+    const result = fullSizeConversionExtensions.has(extension) || isJpeg
+      ? await injector.inject('HdrSourceManager').calculateHistogram(fileName).catch(async error => {
+        if (isJpeg) return thumbManager.histogram(fileName);
+        throw error;
+      })
+      : await thumbManager.histogram(fileName);
 
-    if ([ '.jxr', '.avif', '.heif', '.heic', '.exr', '.hdr', '.tif', '.tiff', '.dng', '.rw2', '.raw', '.jxl', '.png', '.ohsp' ].includes(extension)) {
-      const injector = Injector.getInstance();
-      const cacheManager = injector.inject('CacheManager');
-      const thumbManager = injector.inject('ThumbManager');
-      const result = await getFullSizeDerivative(fileName, cacheManager, thumbManager, 'histogram');
-
-      if (signal?.aborted) {
-        return notFound();
-      }
-      if (result === null && ![ '.jxl', '.png' ].includes(extension)) {
-        throw new Error(`Could not decode ${extension} image for histogram.`);
-      }
-      if (result !== null) source = result;
-    }
-
-    const result = await Injector.getInstance().inject('ThumbManager').histogram(source);
+    if (signal?.aborted) return notFound();
     if (result === null) {
       throw new Error('Histogram worker returned no image data.');
     }
