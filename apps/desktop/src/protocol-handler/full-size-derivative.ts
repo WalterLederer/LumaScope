@@ -3,6 +3,11 @@ import { basename, dirname, extname, join } from 'node:path';
 import type { CacheManager } from '../cache-manager/cache-manager';
 import type { ThumbManager } from '../thumb-manager/thumb-manager';
 
+export const fullSizeDerivativeExtensions = new Set([
+  '.jxr', '.avif', '.heif', '.heic', '.exr', '.hdr', '.tif', '.tiff',
+  '.dng', '.rw2', '.raw', '.jxl', '.png', '.ohsp'
+]);
+
 export const getFullSizeDerivative = async (
   fileName: string,
   cacheManager: CacheManager,
@@ -12,7 +17,7 @@ export const getFullSizeDerivative = async (
   const extension = extname(fileName).toLowerCase();
   if (extension === '.dng') console.info(`[ThumbnailCache] DNG fullsize request kind=${requestKind} file=${basename(fileName)}`);
   const derivativeExtensions = new Set([ '.jxr', '.avif', '.heif', '.heic', '.exr', '.hdr', '.tif', '.tiff', '.dng', '.rw2', '.raw', '.jxl', '.png' ]);
-  const convertibleExtensions = new Set([ '.jxr', '.avif', '.heif', '.heic', '.exr', '.hdr', '.tif', '.tiff', '.dng', '.rw2', '.raw', '.jxl', '.png', '.ohsp' ]);
+  const convertibleExtensions = fullSizeDerivativeExtensions;
   if (derivativeExtensions.has(extension)) {
     // Converted files use a shared sibling folder named "jpg", matching the source basename.
     const convertedPath = join(dirname(dirname(fileName)), 'jpg', `${basename(fileName, extname(fileName))}.jpg`);
