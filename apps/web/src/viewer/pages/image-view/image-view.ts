@@ -4312,10 +4312,15 @@ export class ImageView {
   private readonly renderHdrColorSwatch = async (sample: NonNullable<ReturnType<typeof this.loupeSample>>): Promise<void> => {
     const request = ++this.hdrSwatchRenderRequest;
     try {
-      // Wait for Angular to attach the canvas and size its fixed 16px wrapper.
-      await new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
+      // Wait until Angular has attached and laid out the HDR swatch canvas.
+      // The sidebar can be transitioning between tabs when a sample arrives;
+      // rendering into a zero-sized/hidden canvas leaves the HDR patch blank.
+      await new Promise<void>(resolve => requestAnimationFrame(() =>
+        requestAnimationFrame(() => resolve())
+      ));
       if (request !== this.hdrSwatchRenderRequest || this.loupeSample() !== sample) return;
-      const canvas = this.document.querySelector<HTMLCanvasElement>('.loupe-hdr-swatch-canvas');
+      const canvas = Array.from(this.document.querySelectorAll<HTMLCanvasElement>('.loupe-hdr-swatch-canvas'))
+        .find(candidate => candidate.getClientRects().length > 0 && candidate.parentElement?.clientWidth && candidate.parentElement?.clientHeight);
       if (!canvas) return;
       // Match the loupe's 0.4 HDR brightness correction; otherwise this
       // small patch is substantially brighter than the corrected magnifier.
