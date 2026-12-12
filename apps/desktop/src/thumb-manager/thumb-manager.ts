@@ -167,18 +167,25 @@ export class ThumbManager {
   };
 
   readonly getImageDimensions = (source: string, includeHdr = false): Promise<{ width: number; height: number } | null> =>
-    this.enqueue(() => this.runWorkerOperation(source, () => this.metadataQueued(source, includeHdr)));
+    this.enqueue(() => this.runWorkerOperation(source, async () => {
+      const metadata = await this.metadataInfoQueued(source);
+      return metadata && (includeHdr || !metadata.isHdr)
+        ? { width: metadata.width, height: metadata.height }
+        : null;
+    }));
 
-  private readonly metadataQueued = async (source: string, includeHdr = false): Promise<{ width: number; height: number } | null> => {
+  readonly getImageMetadata = (source: string): Promise<{ width: number; height: number; isHdr: boolean } | null> =>
+    this.enqueue(() => this.runWorkerOperation(source, () => this.metadataInfoQueued(source)));
+
+  private readonly metadataInfoQueued = async (source: string): Promise<{ width: number; height: number; isHdr: boolean } | null> => {
     if (!this.worker) this.initWorker();
     if (!this.worker) return null;
 
     return new Promise(resolve => {
       const id = randomUUID();
       this.pendingRequests.set(id, response => {
-        resolve(response.success && (includeHdr || !response.isHdr)
-          && Number.isFinite(response.width) && Number.isFinite(response.height)
-          ? { width: response.width!, height: response.height! }
+        resolve(response.success && Number.isFinite(response.width) && Number.isFinite(response.height)
+          ? { width: response.width!, height: response.height!, isHdr: response.isHdr === true }
           : null);
       });
 
@@ -186,7 +193,7 @@ export class ThumbManager {
       try {
         this.worker?.postMessage(request);
       } catch (error) {
-        console.error('[ThumbManager] Failed to read image dimensions:', error);
+        console.error('[ThumbManager] Failed to read image metadata:', error);
         this.pendingRequests.delete(id);
         resolve(null);
       }
