@@ -1817,6 +1817,7 @@ export class ImageView {
   // Allow only one HDR region IPC request at a time. While it is in flight,
   // retain only the newest cursor position instead of queuing stale regions.
   private loupeRegionRequestInFlight = false;
+  private loupeRegionGeneration = 0;
   private pendingLoupePosition: { screenX: number; screenY: number; clientX?: number; clientY?: number } | null = null;
 
   private hdrSourceDimensions: { width: number; height: number } | null = null;
@@ -3777,6 +3778,8 @@ export class ImageView {
     this.loupeCaptureError.set(null);
     this.loupeSampleRequest++;
     this.pendingLoupePosition = null;
+    this.loupeRegionGeneration++;
+    this.loupeRegionRequestInFlight = false;
     if (!enabled) {
       // Invalidate any pending swatch render while Angular removes its canvas.
       // The renderer will release the old canvas context when the next canvas is attached.
@@ -3949,6 +3952,7 @@ export class ImageView {
     const radius = Math.max(3, Math.min(384, Math.ceil(viewportHalfExtent / Math.max(effectiveZoom, 0.01)) + 16));
     const renderZoom = Math.max(effectiveZoom, viewportHalfExtent / Math.max(1, radius - 16));
     this.loupeRegionRequestInFlight = true;
+    const regionGeneration = this.loupeRegionGeneration;
     desktop.HdrSource.region(Math.floor(sourceX - radius), Math.floor(sourceY - radius), radius * 2 + 1, radius * 2 + 1)
       .then(async region => {
         if (request !== this.loupeSampleRequest || !this.loupeEnabled() || !region) return;
@@ -3979,6 +3983,7 @@ export class ImageView {
         }
       })
       .finally(() => {
+        if (regionGeneration !== this.loupeRegionGeneration) return;
         this.loupeRegionRequestInFlight = false;
         const pending = this.pendingLoupePosition;
         this.pendingLoupePosition = null;
