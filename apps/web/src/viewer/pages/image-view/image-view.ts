@@ -49,10 +49,12 @@ const halfToFloat = (half: number): number => {
   return sign * Math.pow(2, exponent - 15) * (1 + fraction / 1024);
 };
 
-const hdrPixelHex = (value: number): string => {
-  const linear = Math.max(0, Math.min(1, value));
-  const encoded = linear <= 0.0031308 ? linear * 12.92 : 1.055 * Math.pow(linear, 1 / 2.4) - 0.055;
-  return Math.round(encoded * 255).toString(16).padStart(2, '0');
+const hdrPixelRawHex = (value: number): string => `0x${value.toString(16).padStart(4, '0').toUpperCase()}`;
+
+const hdrPixelColorHex = (value: number): string => {
+  const mapped = value <= 0 ? 0 : value / (1 + value);
+  const encoded = mapped <= 0.0031308 ? mapped * 12.92 : 1.055 * Math.pow(mapped, 1 / 2.4) - 0.055;
+  return Math.max(0, Math.min(255, Math.round(encoded * 255))).toString(16).padStart(2, '0');
 };
 
 
@@ -3947,10 +3949,10 @@ export class ImageView {
         const red = halfToFloat(region.data[pixelOffset]);
         const green = halfToFloat(region.data[pixelOffset + 1]);
         const blue = halfToFloat(region.data[pixelOffset + 2]);
-        const rHex = hdrPixelHex(red);
-        const gHex = hdrPixelHex(green);
-        const bHex = hdrPixelHex(blue);
-        const color = `#${rHex}${gHex}${bHex}`;
+        const rHex = hdrPixelRawHex(region.data[pixelOffset]);
+        const gHex = hdrPixelRawHex(region.data[pixelOffset + 1]);
+        const bHex = hdrPixelRawHex(region.data[pixelOffset + 2]);
+        const color = `#${hdrPixelColorHex(red)}${hdrPixelColorHex(green)}${hdrPixelColorHex(blue)}`;
         const sample = {
           width: dimensions.width, height: dimensions.height, x: region.x, y: region.y, radius,
           regionWidth: region.width, regionHeight: region.height, centerX, centerY, data: region.data,
