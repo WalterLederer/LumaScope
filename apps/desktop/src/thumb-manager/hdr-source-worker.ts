@@ -3,7 +3,7 @@ import Vips from 'wasm-vips';
 import type { ImageHistogram } from 'internal-api';
 
 type OpenRequest = { id: string; type: 'open'; source: string; key: string };
-type RegionRequest = { id: string; type: 'region'; x: number; y: number; width: number; height: number };
+type RegionRequest = { id: string; type: 'region'; source: string; key: string; x: number; y: number; width: number; height: number };
 type HistogramRequest = { id: string; type: 'histogram'; source: string; key: string };
 type ReleaseRequest = { id: string; type: 'release' };
 type Request = OpenRequest | RegionRequest | HistogramRequest | ReleaseRequest;
@@ -179,6 +179,7 @@ const handleRequest = async (request: Request): Promise<void> => {
       return;
     }
     if (request.type === 'region') {
+      await openSource(request.source, request.key);
       const response = readRegion(request.x, request.y, request.width, request.height);
       parentPort?.postMessage({ ...response, id: request.id }, response.data ? [ response.data.buffer as ArrayBuffer ] : []);
       return;
