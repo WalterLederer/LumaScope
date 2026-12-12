@@ -4,7 +4,7 @@ import type { ImageHistogram } from 'internal-api';
 
 type OpenRequest = { id: string; type: 'open'; source: string; key: string };
 type RegionRequest = { id: string; type: 'region'; x: number; y: number; width: number; height: number };
-type HistogramRequest = { id: string; type: 'histogram' };
+type HistogramRequest = { id: string; type: 'histogram'; source: string; key: string };
 type ReleaseRequest = { id: string; type: 'release' };
 type Request = OpenRequest | RegionRequest | HistogramRequest | ReleaseRequest;
 
@@ -166,6 +166,7 @@ const handleRequest = async (request: Request): Promise<void> => {
       return;
     }
     if (request.type === 'histogram') {
+      await openSource(request.source, request.key);
       parentPort?.postMessage({ id: request.id, success: true, histogram: calculateHistogram() } satisfies Response);
       return;
     }
