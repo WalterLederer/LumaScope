@@ -447,6 +447,10 @@ export class HdrImageBrightnessRenderer {
         output.uv = vec2<f32>((p.x + 1.0) * 0.5, (1.0 - p.y) * 0.5);
         return output;
       }
+      fn linearToExtendedSrgb(value: f32) -> f32 {
+        if (value <= 0.0031308) { return value * 12.92; }
+        return 1.055 * pow(value, 1.0 / 2.4) - 0.055;
+      }
       @fragment fn fs(input: VertexOutput) -> @location(0) vec4<f32> {
         let dims = vec2<f32>(textureDimensions(imageTexture));
         let coords = vec2<i32>(clamp(input.uv * dims, vec2<f32>(0.0), dims - vec2<f32>(1.0)));
@@ -474,10 +478,6 @@ export class HdrImageBrightnessRenderer {
         // Keep all image corrections in linear light, then encode exactly once
         // for the extended-sRGB WebGPU canvas. rgba16float is only the storage
         // format; it does not make an srgb-configured canvas accept linear data.
-        fn linearToExtendedSrgb(value: f32) -> f32 {
-          if (value <= 0.0031308) { return value * 12.92; }
-          return 1.055 * pow(value, 1.0 / 2.4) - 0.055;
-        }
         var adjusted = sourceColor * params.brightness;
         adjusted = (adjusted - vec3<f32>(0.18)) * params.contrast + vec3<f32>(0.18);
         let luminance = dot(adjusted, vec3<f32>(0.2126, 0.7152, 0.0722));
