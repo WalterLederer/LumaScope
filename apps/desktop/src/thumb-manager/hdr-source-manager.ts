@@ -1,0 +1,121 @@
+import { randomUUID } from 'node:crypto';
+import { join } from 'node:path';
+import { Worker } from 'node:worker_threads';
+import { IpcHandler } from '../app/decorators/ipc-handler';
+import { registerAppShutdownTask } from '../app/shutdown-tasks';
+
+type HdrSourceResponse = {
+  id: string;
+  success: boolean;
+  error?: string;
+  width?: number;
+  height?: number;
+  x?: number;
+  y?: number;
+  data?: Uint16Array;
+};
+
+type PendingRequest = (response: HdrSourceResponse) => void;
+
+export class HdrSourceManager {
+  private readonly workerPath = join(__dirname, 'hdr-source-worker.js');
+  private worker: Worker | null = null;
+  private readonly pending = new Map<string, PendingRequest>();
+  private sourcePath: string | null = null;
+  private terminated = false;
+
+  constructor() {
+    this.startWorker();
+    registerAppShutdownTask('HDR source worker', () => this.terminate());
+  }
+
+  @IpcHandler({ name: 'HdrSource.open' })
+  readonly open = async (_: unknown, source: string): Promise<{ width: number; height: number }> => {
+    const response = await this.request({ type: 'open', source });
+    if (!response.success || !response.width || !response.height) {
+      throw new Error(response.error ?? 'The HDR source could not be opened.');
+    }
+    this.sourcePath = source;
+    return { width: response.width, height: response.height };
+  };
+
+  @IpcHandler({ name: 'HdrSource.region' })
+  readonly region = async (_: unknown, x: number, y: number, width: number, height: number): Promise<{
+    width: number; height: number; x: number; y: number; data: Uint16Array;
+  } | null> => {
+    const response = await this.request({ type: 'region', x, y, width, height });
+    if (!response.success || !response.data || response.width === undefined || response.height === undefined) {
+      if (!response.success) throw new Error(response.error ?? 'The HDR source region could not be read.');
+      return null;
+    }
+    return { width: response.width, height: response.height, x: response.x ?? 0, y: response.y ?? 0, data: response.data };
+  };
+
+  @IpcHandler({ name: 'HdrSource.release' })
+  readonly release = async (): Promise<void> => {
+    if (!this.worker) return;
+    await this.request({ type: 'release' });
+    this.sourcePath = null;
+  };
+
+  private readonly request = (payload: Record<string, unknown>): Promise<HdrSourceResponse> => {
+    if (!this.worker) this.startWorker();
+    if (!this.worker) return Promise.reject(new Error('HDR source worker is unavailable.'));
+    const id = randomUUID();
+    return new Promise((resolve, reject) => {
+      this.pending.set(id, response => {
+        if (response.success) resolve(response);
+        else reject(new Error(response.error ?? 'HDR source worker request failed.'));
+      });
+      try {
+        this.worker!.postMessage({ ...payload, id });
+      } catch (error) {
+        this.pending.delete(id);
+        reject(error);
+      }
+    });
+  };
+
+  private readonly startWorker = (): void => {
+    if (this.terminated || this.worker) return;
+    const worker = new Worker(this.workerPath, {
+      execArgv: this.workerPath.endsWith('.ts') ? [ '--require', 'ts-node/register' ] : undefined
+    });
+    this.worker = worker;
+    worker.on('message', (response: HdrSourceResponse) => {
+      const callback = this.pending.get(response.id);
+      if (!callback) return;
+      this.pending.delete(response.id);
+      callback(response);
+    });
+    worker.on('error', error => {
+      console.error('[HdrSourceManager] Worker error:', error);
+      this.flushPending(error);
+      this.worker = null;
+      this.sourcePath = null;
+      this.startWorker();
+    });
+    worker.on('exit', code => {
+      if (this.worker !== worker) return;
+      this.worker = null;
+      this.sourcePath = null;
+      if (code !== 0) {
+        this.flushPending(new Error(`HDR source worker exited with code ${code}.`));
+        this.startWorker();
+      }
+    });
+  };
+
+  private readonly flushPending = (error: Error): void => {
+    for (const [ , callback ] of this.pending) callback({ id: '', success: false, error: error.message });
+    this.pending.clear();
+  };
+
+  private readonly terminate = async (): Promise<void> => {
+    this.terminated = true;
+    this.flushPending(new Error('HDR source worker was terminated.'));
+    const worker = this.worker;
+    this.worker = null;
+    if (worker) await worker.terminate();
+  };
+}
