@@ -70,8 +70,7 @@ export class HdrLoupeRenderer {
     const pass = encoder.beginRenderPass({
       colorAttachments: [{
         view: this.canvasContext!.getCurrentTexture().createView(),
-        clearValue: { r: 0, g: 0, b: 0, a: 1 },
-        loadOp: 'clear',
+        loadOp: 'load',
         storeOp: 'store'
       }]
     });
@@ -180,16 +179,6 @@ export class HdrLoupeRenderer {
           return output;
         }
 
-        // WebGPU extended-sRGB canvases expect extended sRGB-encoded output.
-        // This transfer function intentionally also handles values above 1.0,
-        // preserving highlights from the linear scRGB capture.
-        fn linearToExtendedSrgb(value: f32) -> f32 {
-          if (value <= 0.0031308) {
-            return value * 12.92;
-          }
-          return 1.055 * pow(value, 1.0 / 2.4) - 0.055;
-        }
-
       @fragment fn fs(input: VertexOutput) -> @location(0) vec4<f32> {
           let dims = vec2<i32>(textureDimensions(imageTexture));
           // A swatch is rendered from a single FP16 pixel. Use that pixel for
@@ -198,12 +187,7 @@ export class HdrLoupeRenderer {
           // visible and paints the rest of the swatch black.
           if (dims.x == 1 && dims.y == 1) {
             let linearColor = textureLoad(imageTexture, vec2<i32>(0, 0), 0).rgb * params.brightness;
-            let encodedColor = vec3<f32>(
-              linearToExtendedSrgb(linearColor.r),
-              linearToExtendedSrgb(linearColor.g),
-              linearToExtendedSrgb(linearColor.b)
-            );
-            return vec4<f32>(encodedColor, 1.0);
+            return vec4<f32>(linearColor, 1.0);
           }
           // Select the source span needed for the actual viewport dimensions
           // at the requested magnification, independent of how
@@ -220,16 +204,10 @@ export class HdrLoupeRenderer {
             return vec4<f32>(0.0, 0.0, 0.0, 1.0);
           }
           let coords = vec2<i32>(floor(sourcePosition));
-          // Apply brightness in linear light, then encode to extended sRGB for
-          // the browser canvas. The canvas's extended tone mapping preserves
-          // encoded values above 1.0 for HDR output when supported.
+          // Source values are linear scRGB. Keep them linear: the configured
+          // extended-sRGB canvas performs the output color conversion.
           let linearColor = textureLoad(imageTexture, coords, 0).rgb * params.brightness;
-          let encodedColor = vec3<f32>(
-            linearToExtendedSrgb(linearColor.r),
-            linearToExtendedSrgb(linearColor.g),
-            linearToExtendedSrgb(linearColor.b)
-          );
-          return vec4<f32>(encodedColor, 1.0);
+          return vec4<f32>(linearColor, 1.0);
         }
       `
     });
@@ -447,10 +425,6 @@ export class HdrImageBrightnessRenderer {
         output.uv = vec2<f32>((p.x + 1.0) * 0.5, (1.0 - p.y) * 0.5);
         return output;
       }
-      fn linearToExtendedSrgb(value: f32) -> f32 {
-        if (value <= 0.0031308) { return value * 12.92; }
-        return 1.055 * pow(value, 1.0 / 2.4) - 0.055;
-      }
       @fragment fn fs(input: VertexOutput) -> @location(0) vec4<f32> {
         let dims = vec2<f32>(textureDimensions(imageTexture));
         let coords = vec2<i32>(clamp(input.uv * dims, vec2<f32>(0.0), dims - vec2<f32>(1.0)));
@@ -489,12 +463,9 @@ export class HdrImageBrightnessRenderer {
         if (params.invertBlue > 0.5 || params.invertAll > 0.5) { adjusted.b = 1.0 - adjusted.b; }
         let gammaExponent = 1.0 / max(params.gamma, 0.01);
         adjusted = sign(adjusted) * pow(abs(adjusted), vec3<f32>(gammaExponent));
-        let encoded = vec3<f32>(
-          linearToExtendedSrgb(adjusted.r),
-          linearToExtendedSrgb(adjusted.g),
-          linearToExtendedSrgb(adjusted.b)
-        );
-        return vec4<f32>(encoded, 1.0);
+        // Keep corrected scRGB values linear. The configured extended-sRGB
+        // canvas performs the output conversion, as in the reference loupe.
+        return vec4<f32>(adjusted, 1.0);
       }
     ` });
     this.device = device;
