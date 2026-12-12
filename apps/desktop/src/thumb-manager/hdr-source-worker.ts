@@ -2,7 +2,7 @@ import { parentPort } from 'node:worker_threads';
 import Vips from 'wasm-vips';
 import type { ImageHistogram } from 'internal-api';
 
-type OpenRequest = { id: string; type: 'open'; source: string };
+type OpenRequest = { id: string; type: 'open'; source: string; key: string };
 type RegionRequest = { id: string; type: 'region'; x: number; y: number; width: number; height: number };
 type HistogramRequest = { id: string; type: 'histogram' };
 type ReleaseRequest = { id: string; type: 'release' };
@@ -60,8 +60,8 @@ const floatToHalf = (value: number): number => {
   return sign | (exponent << 10) | (mantissa >>> 13);
 };
 
-const openSource = async (source: string): Promise<{ width: number; height: number }> => {
-  if (sourceKey === source && sourcePixels) return { width: sourceWidth, height: sourceHeight };
+const openSource = async (source: string, key: string): Promise<{ width: number; height: number }> => {
+  if (sourceKey === key && sourcePixels) return { width: sourceWidth, height: sourceHeight };
   sourcePixels = null;
   sourceKey = null;
   sourceWidth = 0;
@@ -76,6 +76,7 @@ const openSource = async (source: string): Promise<{ width: number; height: numb
   const height = linear.height;
   const rgb = linear.extractBand(0, { n: 3 });
   try {
+    using rgb = linear.extractBand(0, { n: 3 });
     const pixels = rgb.writeToMemory();
     if (!(pixels instanceof Float32Array) && !(pixels instanceof Float64Array)) {
       throw new Error(`The HDR decoder returned ${pixels.constructor.name}, not linear floating-point pixels.`);
@@ -83,13 +84,10 @@ const openSource = async (source: string): Promise<{ width: number; height: numb
     const half = new Uint16Array(width * height * 3);
     for (let index = 0; index < half.length; index++) half[index] = floatToHalf(Number(pixels[index]));
     sourcePixels = half;
-    sourceKey = source;
+    sourceKey = key;
     sourceWidth = width;
     sourceHeight = height;
     return { width, height };
-  } finally {
-    rgb.delete();
-  }
 };
 
 const halfToFloat = (half: number): number => {
@@ -163,7 +161,7 @@ let requestQueue: Promise<void> = Promise.resolve();
 const handleRequest = async (request: Request): Promise<void> => {
   try {
     if (request.type === 'open') {
-      const dimensions = await openSource(request.source);
+      const dimensions = await openSource(request.source, request.key);
       parentPort?.postMessage({ id: request.id, success: true, ...dimensions } satisfies Response);
       return;
     }
@@ -173,7 +171,7 @@ const handleRequest = async (request: Request): Promise<void> => {
     }
     if (request.type === 'region') {
       const response = readRegion(request.x, request.y, request.width, request.height);
-      parentPort?.postMessage({ ...response, id: request.id }, response.data ? [ response.data.buffer ] : []);
+      parentPort?.postMessage({ ...response, id: request.id }, response.data ? [ response.data.buffer as ArrayBuffer ] : []);
       return;
     }
     sourcePixels = null;
