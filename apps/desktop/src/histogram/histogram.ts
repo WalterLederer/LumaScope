@@ -4,6 +4,7 @@ import { extname } from 'node:path';
 import { existsSync, statSync } from 'node:fs';
 import { IpcHandler } from '../app/decorators/ipc-handler';
 import { Injector } from '../injector/injector';
+import { getFullSizeDerivative } from '../protocol-handler/full-size-derivative';
 
 const requiresConversion = new Set([ '.jxr', '.avif', '.heif', '.heic', '.exr', '.hdr', '.tif', '.tiff' ]);
 const cameraRawFullSizeTags: Record<string, string> = {
@@ -39,15 +40,10 @@ export class Histogram {
           throw new Error('The cached full-size image is outdated. Open the image again before calculating its histogram.');
         }
         source = targetPath;
-      } else if (requiresConversion.has(extension)) {
+      } else if (requiresConversion.has(extension) || extension === '.jxl' || extension === '.png') {
         const isTiff = extension === '.tif' || extension === '.tiff';
-        const tag = `${extension.slice(1)}-full-${isTiff ? 'hdr-v6' : 'uhdr'}`;
-        const result = await cacheManager.get(
-          fileName,
-          tag,
-          async target => await thumbManager.generate(fileName, target, 0, 0),
-          '.jpg'
-        );
+        const tag = `${extension.slice(1)}-full-${isTiff ? 'hdr-v6' : extension === '.exr' ? 'uhdr-v2' : 'uhdr'}`;
+        const result = await getFullSizeDerivative(fileName, tag, cacheManager, thumbManager, 'histogram');
 
         if (result === null) {
           throw new Error(`Could not decode ${extension} image for histogram.`);
