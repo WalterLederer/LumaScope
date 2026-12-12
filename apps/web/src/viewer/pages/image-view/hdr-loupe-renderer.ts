@@ -86,8 +86,29 @@ export class HdrLoupeRenderer {
       console.error('[HDR loupe] WebGPU validation error during draw:', validationError.message);
       throw new Error(`WebGPU loupe draw failed: ${validationError.message}`);
     }
+    const canvasBounds = canvas.getBoundingClientRect();
+    const parentBounds = canvas.parentElement?.getBoundingClientRect();
+    const canvasStyle = getComputedStyle(canvas);
+    const parentStyle = canvas.parentElement ? getComputedStyle(canvas.parentElement) : null;
     console.info('[HDR loupe] WebGPU draw completed', JSON.stringify({
-      canvas: { width: canvas.width, height: canvas.height },
+      canvas: {
+        width: canvas.width,
+        height: canvas.height,
+        bounds: { x: canvasBounds.x, y: canvasBounds.y, width: canvasBounds.width, height: canvasBounds.height },
+        display: canvasStyle.display,
+        visibility: canvasStyle.visibility,
+        opacity: canvasStyle.opacity,
+        position: canvasStyle.position,
+        zIndex: canvasStyle.zIndex
+      },
+      parent: parentBounds ? {
+        bounds: { x: parentBounds.x, y: parentBounds.y, width: parentBounds.width, height: parentBounds.height },
+        display: parentStyle?.display,
+        visibility: parentStyle?.visibility,
+        opacity: parentStyle?.opacity,
+        overflow: parentStyle?.overflow
+      } : null,
+      connected: canvas.isConnected,
       viewport: { width: outputWidth, height: outputHeight },
       source: { width: region.width, height: region.height },
       center: { x: region.centerX, y: region.centerY },
@@ -147,15 +168,17 @@ export class HdrLoupeRenderer {
       toneMapping: { mode: 'extended' as const }
     };
     context.configure(requestedCanvasConfiguration);
-    console.info('[HDR loupe WebGPU canvas configuration]', {
+    console.info('[HDR loupe WebGPU canvas configuration]', JSON.stringify({
       requested: {
         format: requestedCanvasConfiguration.format,
         colorSpace: requestedCanvasConfiguration.colorSpace,
         toneMapping: requestedCanvasConfiguration.toneMapping,
         alphaMode: requestedCanvasConfiguration.alphaMode
       },
-      actual: context.getConfiguration()
-    });
+      actual: context.getConfiguration(),
+      preferredFormat: navigator.gpu.getPreferredCanvasFormat(),
+      adapterFeatures: Array.from(adapter.features)
+    }));
 
     const module = device.createShaderModule({
       code: `
