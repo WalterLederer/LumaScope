@@ -4005,7 +4005,7 @@ export class ImageView {
   protected readonly onLoupeMouseMove = (event: MouseEvent, forceSample = false) => {
     const position = { clientX: event.clientX, clientY: event.clientY, screenX: event.screenX, screenY: event.screenY };
     this.lastMousePosition.set(position);
-    if (!this.loupeEnabled() || this.hdrSourcePending()) return;
+    if (!this.loupeEnabled()) return;
     const view = this.document.defaultView;
     const viewWidth = view?.innerWidth ?? 1280;
     const viewHeight = view?.innerHeight ?? 720;
@@ -4017,6 +4017,10 @@ export class ImageView {
     const top = event.clientY > viewHeight - loupeHeight - 24 ? event.clientY - loupeHeight - 20 : event.clientY + 20;
     this.loupePosition.set({ x: Math.max(8, Math.min(viewWidth - loupeWidth - 8, left)), y: Math.max(8, Math.min(viewHeight - loupeHeight - 8, top)) });
 
+    // Position must follow the pointer even while the HDR source is opening.
+    // Only pixel sampling waits for the source; otherwise the loupe can remain
+    // visually frozen until a zoom/renderer setting triggers another update.
+    if (this.hdrSourcePending()) return;
     this.updateLoupeSourcePoint(event.clientX, event.clientY);
     this.sampleLoupeAtPosition(position, forceSample);
   };
