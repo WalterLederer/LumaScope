@@ -13,7 +13,7 @@ import {
   TreeLoadRequest,
   TreeNode,
   VerticalStackComponent, ButtonTooltipDirective} from '@light-matter/ui';
-import { defaultThumbnailSize, Desktop, FileInfo, SortDirection, SortType, supportedFileExtensions } from 'internal-api';
+import { defaultThumbnailSize, Desktop, FileInfo, SortDirection, SortType, supportedFileExtensions, pathEqualsIgnoreCase, isPathEqualOrDescendant } from 'internal-api';
 import { distinctUntilChanged, firstValueFrom, map, shareReplay, switchMap, take } from 'rxjs';
 import { ImageGridComponent } from '../../../gallery/components/image-grid/image-grid.component';
 import { GalleryLocations } from '../../../gallery/services/gallery-locations/gallery-locations';
@@ -347,66 +347,50 @@ export class GalleryPage {
     children: TreeNode<string>[]
   ): Promise<TreeNode<string>[]> => {
     const config = await firstValueFrom(this.configuration.config().pipe(take(1)));
-    const normalize = (value: string): string =>
-      value.replace(/[\\/]+/g, '/').replace(/\/+$/, '').toLocaleLowerCase();
-    const normalizedRoot = normalize(favoriteRoot);
 
     // This helper can be reached for any expanded tree node. Only configured
     // favorite roots may receive a Last used row, never nested directories.
-    const isFavoriteRoot = config.gallery.locations.some(path => normalize(path) === normalizedRoot);
+    const isFavoriteRoot = config.gallery.locations.some(path => pathEqualsIgnoreCase(path, favoriteRoot));
     if (!isFavoriteRoot) return children;
 
     const lastUsedFilePath = config.gallery.lastUsedFilesByFavorite?.[favoriteRoot];
-    if (!lastUsedFilePath) return children;
+    if (!lastUsedFilePath || !isPathEqualOrDescendant(lastUsedFilePath, favoriteRoot)
+      || pathEqualsIgnoreCase(lastUsedFilePath, favoriteRoot)) return children;
 
-    const normalizedLastUsed = normalize(lastUsedFilePath);
-    if (!normalizedLastUsed.startsWith(normalizedRoot + '/')) return children;
-    const separator = Math.max(lastUsedFilePath.lastIndexOf('/'), lastUsedFilePath.lastIndexOf('\\'));
-    if (separator <= 0) return children;
-    const storedLastUsedFolder = lastUsedFilePath.slice(0, separator);
-
-    // Database paths can be normalized to lowercase. Resolve directory names
-    // against the filesystem to retain their original casing for display.
-    const relativeSegments = normalizedLastUsed
-      .slice(normalizedRoot.length)
-      .split('/')
-      .filter(Boolean)
-      .slice(0, -1);
+    const normalizedRoot = favoriteRoot.replace(/\\/g, '/').replace(/\/+$/, '');
+    const normalizedLastUsed = lastUsedFilePath.replace(/\\/g, '/');
+    const relativeFilePath = normalizedLastUsed.slice(normalizedRoot.length).replace(/^\/+/, '');
+    const relativeSegments = relativeFilePath.split('/').filter(Boolean);
+    if (relativeSegments.length < 2) return children;
+    relativeSegments.pop();
     const displaySegments: string[] = [];
     let lastUsedFolder = favoriteRoot;
+
+    // Resolve each segment against the actual directory entries. Comparisons
+    // ignore case, while the returned entry names retain their original casing.
     for (const segment of relativeSegments) {
       const response = await this.galleryState.getDirContents(lastUsedFolder);
       const match = response.success
-        ? response.data.find(entry =>
-            entry.name.toLocaleLowerCase() === segment
-            || entry.path.split(/[\\/]/).filter(Boolean).at(-1)?.toLocaleLowerCase() === segment
-          )
+        ? response.data.find(entry => entry.name.localeCompare(segment, undefined, { sensitivity: 'accent' }) === 0)
         : undefined;
-      if (match) {
-        const name = match.name || match.path.split(/[\\/]/).filter(Boolean).at(-1) || segment;
-        displaySegments.push(name);
-        lastUsedFolder = match.path;
-      } else {
-        displaySegments.push(segment);
-        lastUsedFolder = lastUsedFolder.replace(/[\\/]+$/, '')
-          + (lastUsedFolder.includes('\\') ? '\\' : '/') + segment;
-      }
+      if (!match) return children;
+      displaySegments.push(match.name);
+      lastUsedFolder = match.path;
     }
 
     // Do not offer a shortcut if the containing folder no longer exists or is inaccessible.
-    const directory = await this.galleryState.directoryExists(lastUsedFolder || storedLastUsedFolder);
+    const directory = await this.galleryState.directoryExists(lastUsedFolder);
     if (!directory.success || !directory.data) return children;
 
     const relativePath = displaySegments.join('\\');
-
     return [
       {
-        ...treeNode(lastUsedFolder || storedLastUsedFolder, true),
-        id: `\u0000last-used:${normalizedRoot}`,
+        ...treeNode(lastUsedFolder, true),
+        id: '\u0000last-used:' + normalizedRoot.toLocaleLowerCase(),
         navigationPath: lastUsedFilePath,
         isSelected: false,
         label: relativePath,
-        title: `Last used file: ${lastUsedFilePath}`,
+        title: 'Last used file: ' + lastUsedFilePath,
         hasChildren: false,
         lastUsedShortcut: true
       },
