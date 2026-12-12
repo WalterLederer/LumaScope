@@ -371,7 +371,7 @@ export class GalleryPage {
     for (const segment of relativeSegments) {
       const response = await this.galleryState.getDirContents(lastUsedFolder);
       const match = response.success
-        ? response.data.find(entry => entry.name.localeCompare(segment, undefined, { sensitivity: 'accent' }) === 0)
+        ? response.data.find(entry => pathEqualsIgnoreCase(entry.name, segment))
         : undefined;
       if (!match) return children;
       displaySegments.push(match.name);
