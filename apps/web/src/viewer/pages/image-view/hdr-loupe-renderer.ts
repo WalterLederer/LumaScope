@@ -222,7 +222,7 @@ export class HdrLoupeRenderer {
           let coords = vec2<i32>(floor(sourcePosition));
           // Source values are linear scRGB. Keep them linear: the configured
           // extended-sRGB canvas performs the output color conversion.
-          let linearColor = textureLoad(imageTexture, coords, 0).rgb * params.brightness;
+          let linearColor = textureLoad(imageTexture, coords, 0).rgb * (params.brightness / 0.4);
           return vec4<f32>(linearToExtendedSrgb3(linearColor), 1.0);
         }
       `
@@ -484,7 +484,7 @@ export class HdrImageBrightnessRenderer {
         // Keep all image corrections in linear light, then encode exactly once
         // for the extended-sRGB WebGPU canvas. rgba16float is only the storage
         // format; it does not make an srgb-configured canvas accept linear data.
-        var adjusted = sourceColor * params.brightness;
+        var adjusted = sourceColor * (params.brightness / 0.4);
         adjusted = (adjusted - vec3<f32>(0.18)) * params.contrast + vec3<f32>(0.18);
         let luminance = dot(adjusted, vec3<f32>(0.2126, 0.7152, 0.0722));
         adjusted = vec3<f32>(luminance) + (adjusted - vec3<f32>(luminance)) * params.saturation;
