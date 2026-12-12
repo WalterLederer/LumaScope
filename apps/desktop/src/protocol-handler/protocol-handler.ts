@@ -7,7 +7,7 @@ import * as url from 'node:url';
 import { gunzipSync } from 'node:zlib';
 import { Injector } from '../injector/injector';
 import type { ThumbManager } from '../thumb-manager/thumb-manager';
-import { getFullSizeDerivative, getFullSizeDerivativeTag } from './full-size-derivative';
+import { getFullSizeDerivative } from './full-size-derivative';
 
 const MIME_TYPES: Record<string, string> = {
   '.jpg': 'image/jpeg',
@@ -332,9 +332,7 @@ const histogram = async (params: URLSearchParams, signal?: AbortSignal): Promise
       const injector = Injector.getInstance();
       const cacheManager = injector.inject('CacheManager');
       const thumbManager = injector.inject('ThumbManager');
-      const isTiff = [ '.tif', '.tiff' ].includes(extension);
-      const tag = getFullSizeDerivativeTag(fileName);
-      const result = await getFullSizeDerivative(fileName, tag, cacheManager, thumbManager, 'histogram');
+      const result = await getFullSizeDerivative(fileName, cacheManager, thumbManager, 'histogram');
 
       if (signal?.aborted) {
         return notFound();
@@ -485,10 +483,9 @@ const thumb = async (params: URLSearchParams, signal?: AbortSignal): Promise<Glo
     // OHSP has one canonical Ultra HDR derivative. Gallery previews stream the
     // same full-size JPEG instead of creating a second, reduced thumbnail file.
     if (isOhsp) {
-      const cacheTag = 'ohsp-full-spectrum-v15';
       if (params.get('status') === '1') {
         let cached = false;
-        const cacheEntry = cacheManager.exists(fileName, cacheTag);
+        const cacheEntry = cacheManager.existsFullSize(fileName);
         if (cacheEntry && typeof cacheEntry['target_path'] === 'string') {
           try {
             const sourceStats = statSync(fileName);
@@ -509,7 +506,7 @@ const thumb = async (params: URLSearchParams, signal?: AbortSignal): Promise<Glo
         });
       }
       await cacheManager.clearThumbnailCache(fileName);
-      const fullSizePath = await getFullSizeDerivative(fileName, cacheTag, cacheManager, thumbManager, 'preview');
+      const fullSizePath = await getFullSizeDerivative(fileName, cacheManager, thumbManager, 'preview');
       return fullSizePath ? streamFile(fullSizePath) : notFound();
     }
 
@@ -665,8 +662,7 @@ const raw = async (params: URLSearchParams, signal?: AbortSignal, request?: Glob
       const cacheManager = injector.inject('CacheManager');
       const thumbManager = injector.inject('ThumbManager');
       const extension = extname(fileName).toLowerCase();
-      const cacheTag = getFullSizeDerivativeTag(fileName);
-      const cacheEntry = cacheManager.exists(fileName, cacheTag);
+      const cacheEntry = cacheManager.existsFullSize(fileName);
       let wasCacheHit = false;
       if (cacheEntry && typeof cacheEntry['target_path'] === 'string' && existsSync(cacheEntry['target_path'])) {
         try {
@@ -678,9 +674,9 @@ const raw = async (params: URLSearchParams, signal?: AbortSignal, request?: Glob
         }
       }
 
-      const result = await getFullSizeDerivative(fileName, cacheTag, cacheManager, thumbManager, 'raw');
+      const result = await getFullSizeDerivative(fileName, cacheManager, thumbManager, 'raw');
       if (result !== null) {
-        const adoptedConversion = cacheManager.exists(fileName, cacheTag)?.['storage_type_id'] === 3;
+        const adoptedConversion = cacheManager.existsFullSize(fileName)?.['storage_type_id'] === 3;
         fullSizeCacheStatus.set(resolve(fileName), wasCacheHit || adoptedConversion);
       }
 
