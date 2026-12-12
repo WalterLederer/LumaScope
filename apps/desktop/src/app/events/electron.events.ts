@@ -565,13 +565,24 @@ const selectCaptureRectangle = async (): Promise<{
     throw new Error('Could not safely map Electron display ' + display.id + ' (' + width + 'x' + height + ') to an HDR capture monitor.');
   });
 
+  // One immutable HDR snapshot per monitor, captured before the selection windows appear.
+  const monitorFrames: CapturedHdrFrame[] = [];
+  for (const monitor of displayMonitors) {
+    const captureIndex = monitors.findIndex(item => String(item.handle) === String(monitor.handle)) + 1;
+    if (captureIndex < 1) throw new Error('Could not resolve the HDR capture index for a selection monitor.');
+    monitorFrames.push(await captureHdrFrame({ kind: 'monitor', index: captureIndex }));
+  }
+
   const windows: Electron.BrowserWindow[] = [];
   let settled = false;
   return await new Promise<{
     deviceName: string; monitorHandle: string; screenWidth: number; screenHeight: number; scaleFactor: number;
     x: number; y: number; width: number; height: number;
   }>((resolve, reject) => {
-    const cleanup = (): void => { for (const window of windows) if (!window.isDestroyed()) window.destroy(); };
+    const cleanup = (): void => {
+      for (const window of windows) if (!window.isDestroyed()) window.destroy();
+      monitorFrames.length = 0;
+    };
     const finish = (value?: {
       deviceName: string; monitorHandle: string; screenWidth: number; screenHeight: number; scaleFactor: number;
       x: number; y: number; width: number; height: number;
@@ -643,7 +654,14 @@ const selectCaptureRectangle = async (): Promise<{
         if (!settled && windows.every(item => item.isDestroyed())) finish();
       });
       void window.loadURL('data:text/html;charset=utf-8,' + encodeURIComponent(html))
-        .then(() => {
+        .then(async () => {
+          if (settled || window.isDestroyed()) return;
+          const frame = monitorFrames[position];
+          const installScript = 'window.__desktopX=' + JSON.stringify(display.bounds.x)
+            + ';window.__desktopY=' + JSON.stringify(display.bounds.y)
+            + ';window.installLoupeFrame(' + JSON.stringify(frame.buffer.toString('base64'))
+            + ',' + frame.width + ',' + frame.height + ');';
+          await window.webContents.executeJavaScript(installScript, true);
           if (settled || window.isDestroyed()) return;
           if (position === 0) { window.show(); window.focus(); }
           else window.showInactive();
