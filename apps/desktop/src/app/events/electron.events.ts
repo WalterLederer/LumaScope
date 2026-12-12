@@ -1040,6 +1040,7 @@ export default class ElectronEvents {
           injector.inject('FileSystem'),
           injector.inject('ProcessManager'),
           injector.inject('CacheManager'),
+          injector.inject('HdrSourceManager'),
           injector.inject('Histogram'),
           injector.inject('OfflineMapManager'),
           injector.inject('OsmAndManager'),
