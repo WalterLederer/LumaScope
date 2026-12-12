@@ -222,6 +222,12 @@ const api: Desktop = {
     calculate: (path: string) => ipcRenderer.invoke('Histogram.calculate', path)
   },
 
+  HdrSource: {
+    open: (path: string) => ipcRenderer.invoke('HdrSource.open', path),
+    region: (x: number, y: number, width: number, height: number) => ipcRenderer.invoke('HdrSource.region', x, y, width, height),
+    release: () => ipcRenderer.invoke('HdrSource.release')
+  },
+
   Loupe: {
     capture: () => ipcRenderer.invoke('Loupe.capture'),
     sample: (x: number, y: number, radius?: number) => ipcRenderer.invoke('Loupe.sample', x, y, radius),
