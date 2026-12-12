@@ -2,6 +2,8 @@ import { randomUUID } from 'node:crypto';
 import { join } from 'node:path';
 import { Worker } from 'node:worker_threads';
 import { IpcHandler } from '../app/decorators/ipc-handler';
+import { Injector } from '../injector/injector';
+import { getFullSizeDerivative } from '../protocol-handler/full-size-derivative';
 import { registerAppShutdownTask } from '../app/shutdown-tasks';
 
 type HdrSourceResponse = {
@@ -21,7 +23,6 @@ export class HdrSourceManager {
   private readonly workerPath = join(__dirname, 'hdr-source-worker.js');
   private worker: Worker | null = null;
   private readonly pending = new Map<string, PendingRequest>();
-  private sourcePath: string | null = null;
   private terminated = false;
 
   constructor() {
@@ -31,11 +32,12 @@ export class HdrSourceManager {
 
   @IpcHandler({ name: 'HdrSource.open' })
   readonly open = async (_: unknown, source: string): Promise<{ width: number; height: number }> => {
-    const response = await this.request({ type: 'open', source });
+    const injector = Injector.getInstance();
+    const derivative = await getFullSizeDerivative(source, injector.inject('CacheManager'), injector.inject('ThumbManager'), 'raw');
+    const response = await this.request({ type: 'open', source: derivative ?? source });
     if (!response.success || !response.width || !response.height) {
       throw new Error(response.error ?? 'The HDR source could not be opened.');
     }
-    this.sourcePath = source;
     return { width: response.width, height: response.height };
   };
 
@@ -55,7 +57,6 @@ export class HdrSourceManager {
   readonly release = async (): Promise<void> => {
     if (!this.worker) return;
     await this.request({ type: 'release' });
-    this.sourcePath = null;
   };
 
   private readonly request = (payload: Record<string, unknown>): Promise<HdrSourceResponse> => {
@@ -92,7 +93,6 @@ export class HdrSourceManager {
       console.error('[HdrSourceManager] Worker error:', error);
       this.flushPending(error);
       this.worker = null;
-      this.sourcePath = null;
       this.startWorker();
     });
     worker.on('exit', code => {
