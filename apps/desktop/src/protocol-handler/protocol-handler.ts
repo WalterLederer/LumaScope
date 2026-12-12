@@ -6,6 +6,7 @@ import { Readable } from 'node:stream';
 import * as url from 'node:url';
 import { gunzipSync } from 'node:zlib';
 import { Injector } from '../injector/injector';
+import type { ThumbManager } from '../thumb-manager/thumb-manager';
 import { getFullSizeDerivative } from './full-size-derivative';
 
 const MIME_TYPES: Record<string, string> = {
