@@ -97,16 +97,37 @@ export class HdrLoupeRenderer {
 
   private async initialize(canvas: HTMLCanvasElement): Promise<void> {
     if (this.device && this.configuredCanvas === canvas) return;
-    // The HDR pixel swatch lives inside a conditional Angular block. When the
-    // sample disappears (mouse leaves / loupe toggles), Angular removes that
-    // canvas and creates a new one on the next sample. A WebGPU context belongs
-    // to its original canvas, so release it before initializing the replacement.
-    if (this.device || this.configuredCanvas || this.canvasContext) this.dispose();
+    // Angular may replace the conditional swatch canvas between samples.
+    // A canvas context is tied to its canvas, but the GPU device, pipeline and
+    // uploaded resources are not. Rebind the existing device to the new canvas
+    // instead of destroying/recreating the device on every sample.
+    if (this.device) {
+      try {
+        this.canvasContext?.unconfigure();
+      } catch {
+        // The previous canvas may already have been detached.
+      }
+      const context = canvas.getContext('webgpu') as GPUCanvasContext | null;
+      if (!context) throw new Error('Unable to create a WebGPU canvas context.');
+      context.configure({
+        device: this.device,
+        format: 'rgba16float',
+        colorSpace: 'srgb',
+        alphaMode: 'opaque',
+        toneMapping: { mode: 'extended' }
+      });
+      this.canvasContext = context;
+      this.configuredCanvas = canvas;
+      return;
+    }
     if (!navigator.gpu) throw new Error('WebGPU is unavailable. CSS mode must be selected explicitly.');
     const adapter = await navigator.gpu.requestAdapter();
     if (!adapter) throw new Error('No WebGPU adapter is available.');
     const device = await adapter.requestDevice();
     void device.lost.then(info => {
+      // dispose() deliberately destroys the device. Ignore that expected
+      // notification; only report a loss while this device is still active.
+      if (this.device !== device) return;
       console.error('[HDR loupe] WebGPU device lost:', JSON.stringify({ reason: info.reason, message: info.message }));
     });
     const context = canvas.getContext('webgpu') as GPUCanvasContext | null;
