@@ -74,8 +74,7 @@ const openSource = async (source: string, key: string): Promise<{ width: number;
 
   const width = linear.width;
   const height = linear.height;
-  const rgb = linear.extractBand(0, { n: 3 });
-  try {
+  {
     using rgb = linear.extractBand(0, { n: 3 });
     const pixels = rgb.writeToMemory();
     if (!(pixels instanceof Float32Array) && !(pixels instanceof Float64Array)) {
@@ -84,10 +83,11 @@ const openSource = async (source: string, key: string): Promise<{ width: number;
     const half = new Uint16Array(width * height * 3);
     for (let index = 0; index < half.length; index++) half[index] = floatToHalf(Number(pixels[index]));
     sourcePixels = half;
-    sourceKey = key;
-    sourceWidth = width;
-    sourceHeight = height;
-    return { width, height };
+  }
+  sourceKey = key;
+  sourceWidth = width;
+  sourceHeight = height;
+  return { width, height };
 };
 
 const halfToFloat = (half: number): number => {
