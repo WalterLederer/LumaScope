@@ -330,10 +330,7 @@ const histogram = async (params: URLSearchParams, signal?: AbortSignal): Promise
     const thumbManager = injector.inject('ThumbManager');
     const isJpeg = [ '.jpg', '.jpeg', '.jpe' ].includes(extension);
     const result = fullSizeDerivativeExtensions.has(extension) || isJpeg
-      ? await injector.inject('HdrSourceManager').calculateHistogram(fileName).catch(async error => {
-        if (isJpeg) return thumbManager.histogram(fileName);
-        throw error;
-      })
+      ? await injector.inject('HdrSourceManager').calculateHistogram(fileName)
       : await thumbManager.histogram(fileName);
 
     if (signal?.aborted) return notFound();
