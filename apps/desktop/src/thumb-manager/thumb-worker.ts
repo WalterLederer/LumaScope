@@ -1057,7 +1057,7 @@ function hasHdrHeadroom(values: ArrayLike<number>): boolean {
 }
 
 function hasUltraHdrGainMap(vips: typeof Vips, source: string): boolean {
-  if (![ '.jpg', '.jpeg' ].includes(extname(source).toLowerCase())) return false;
+  if (![ '.jpg', '.jpeg', '.jpe' ].includes(extname(source).toLowerCase())) return false;
   try {
     // Read the Ultra HDR metadata only. Decoding the full HDR image merely to
     // determine whether a gain map exists is wasteful for ordinary JPEG files
