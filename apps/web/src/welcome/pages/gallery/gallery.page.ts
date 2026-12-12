@@ -363,20 +363,45 @@ export class GalleryPage {
     if (!normalizedLastUsed.startsWith(normalizedRoot + '/')) return children;
     const separator = Math.max(lastUsedFilePath.lastIndexOf('/'), lastUsedFilePath.lastIndexOf('\\'));
     if (separator <= 0) return children;
-    const lastUsedFolder = lastUsedFilePath.slice(0, separator);
+    const storedLastUsedFolder = lastUsedFilePath.slice(0, separator);
+
+    // Database paths can be normalized to lowercase. Resolve directory names
+    // against the filesystem to retain their original casing for display.
+    const relativeSegments = normalizedLastUsed
+      .slice(normalizedRoot.length)
+      .split('/')
+      .filter(Boolean)
+      .slice(0, -1);
+    const displaySegments: string[] = [];
+    let lastUsedFolder = favoriteRoot;
+    for (const segment of relativeSegments) {
+      const response = await this.galleryState.getDirContents(lastUsedFolder);
+      const match = response.success
+        ? response.data.find(entry =>
+            entry.name.toLocaleLowerCase() === segment
+            || entry.path.split(/[\\/]/).filter(Boolean).at(-1)?.toLocaleLowerCase() === segment
+          )
+        : undefined;
+      if (match) {
+        const name = match.name || match.path.split(/[\\/]/).filter(Boolean).at(-1) || segment;
+        displaySegments.push(name);
+        lastUsedFolder = match.path;
+      } else {
+        displaySegments.push(segment);
+        lastUsedFolder = lastUsedFolder.replace(/[\\/]+$/, '')
+          + (lastUsedFolder.includes('\\') ? '\\' : '/') + segment;
+      }
+    }
 
     // Do not offer a shortcut if the containing folder no longer exists or is inaccessible.
-    const directory = await this.galleryState.directoryExists(lastUsedFolder);
+    const directory = await this.galleryState.directoryExists(lastUsedFolder || storedLastUsedFolder);
     if (!directory.success || !directory.data) return children;
 
-    const relativePath = lastUsedFolder
-      .slice(favoriteRoot.length)
-      .replace(/^[/\\]+/, '')
-      .replace(/[/\\]+/g, '\\\\');
+    const relativePath = displaySegments.join('\\');
 
     return [
       {
-        ...treeNode(lastUsedFolder, true),
+        ...treeNode(lastUsedFolder || storedLastUsedFolder, true),
         id: `\u0000last-used:${normalizedRoot}`,
         navigationPath: lastUsedFilePath,
         isSelected: false,
