@@ -2208,7 +2208,11 @@ if (parentPort) {
             throw new Error(`Unsupported HDR ${sourceExtension} channel count: ${sourceImage.bands}.`);
           }
 
-          using encodedRgb = sourceImage.extractBand(0, { n: 3 });
+          // PNG PQ files may store 8-bit code values; expand them to the
+          // 16-bit LUT domain. JXL and 16-bit PNG already use that domain.
+          using encodedRgb = sourceImage.extractBand(0, { n: 3 })
+            .cast(vips.BandFormat.ushort)
+            .linear([ sourceImage.format === 'uchar' ? 257 : 1 ], [ 0 ]);
           using lut = vips.Image.newFromMemory(
             getHdrTransferLut(hdrTransfer),
             65536,
