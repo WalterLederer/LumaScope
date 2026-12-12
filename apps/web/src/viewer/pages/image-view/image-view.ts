@@ -3778,7 +3778,9 @@ export class ImageView {
 
   protected readonly toggleLoupe = async (enabled: boolean) => {
     this.loupeEnabled.set(enabled);
-    this.refreshHdrImageAdjustments();
+    // The correction source must be recaptured because its display region
+    // changes between full-image corrections and the half-width comparison.
+    this.refreshHdrImageAdjustments(true);
     this.loupeSample.set(null);
     this.loupeCaptureError.set(null);
     this.loupeSampleRequest++;
@@ -4033,7 +4035,7 @@ export class ImageView {
     this.loupeSample.set(null);
   };
 
-  private readonly refreshHdrImageAdjustments = (): void => {
+  private readonly refreshHdrImageAdjustments = (recapture = false): void => {
     if (!this.hdrImageAdjustmentActive()) {
       this.hdrImageAdjustmentRequest++;
       this.hdrImageAdjustmentRecaptureQueued = false;
@@ -4047,7 +4049,7 @@ export class ImageView {
       }
       return;
     }
-    void this.renderHdrImageAdjustments();
+    void this.renderHdrImageAdjustments(recapture);
   };
 
   private readonly renderHdrImageAdjustments = async (recapture = false): Promise<void> => {
