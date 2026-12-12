@@ -608,7 +608,7 @@ export class ImageView {
 
   protected readonly loupeShape = signal<'circular' | 'rectangular' | 'ruler' | 'vertical-ruler'>(this.readStoredLoupeShape());
 
-  protected readonly loupeCapturePending = signal(false);
+  protected readonly hdrSourcePending = signal(false);
 
   protected readonly loupeCaptureError = signal<string | null>(null);
 
@@ -3089,7 +3089,7 @@ export class ImageView {
       const enabled = this.loupeEnabled();
       const decoding = this.isDecoding();
       const geometry = this.loupeCaptureGeometry();
-      const pending = this.loupeCapturePending();
+      const pending = this.hdrSourcePending();
       const dimensions = this.imageDimensions();
       const rendererMode = this.loupeRendererMode();
       if (enabled && dimensions.width > 0 && dimensions.height > 0 && rendererMode === 'webgpu' && !decoding && !geometry && !pending) {
@@ -3212,7 +3212,7 @@ export class ImageView {
           this.loupeSampleRequest++;
           this.loupeSample.set(null);
           this.loupeCaptureGeometry.set(null);
-          this.loupeCapturePending.set(false);
+          this.hdrSourcePending.set(false);
           this.hdrLoupeActive.set(false);
           this.hdrLoupeRenderer.dispose();
           this.hdrSwatchRenderRequest++;
@@ -3788,7 +3788,7 @@ export class ImageView {
       this.hdrLoupeActive.set(false);
       this.hdrLoupeRenderer.dispose();
       this.loupeCaptureRequest++;
-      this.loupeCapturePending.set(false);
+      this.hdrSourcePending.set(false);
       this.loupeCaptureGeometry.set(null);
       if (!this.hdrImageAdjustmentActive()) {
         await this.desktop?.HdrSource.release().catch(() => undefined);
@@ -3974,7 +3974,7 @@ export class ImageView {
   protected readonly onLoupeMouseMove = (event: MouseEvent, forceSample = false) => {
     const position = { clientX: event.clientX, clientY: event.clientY, screenX: event.screenX, screenY: event.screenY };
     this.lastMousePosition.set(position);
-    if (!this.loupeEnabled() || this.loupeCapturePending()) return;
+    if (!this.loupeEnabled() || this.hdrSourcePending()) return;
     const view = this.document.defaultView;
     const viewWidth = view?.innerWidth ?? 1280;
     const viewHeight = view?.innerHeight ?? 720;
@@ -4194,10 +4194,10 @@ export class ImageView {
     // Keep the WebGPU device and pipeline alive across source recaptures.
     // The next render replaces the source texture contents; disposing here
     // caused every image refresh to destroy the active device and blank canvas.
-    this.loupeCapturePending.set(true);
+    this.hdrSourcePending.set(true);
     await new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
     if (!this.loupeEnabled() || request !== this.loupeCaptureRequest) {
-      this.loupeCapturePending.set(false);
+      this.hdrSourcePending.set(false);
       return;
     }
     try {
@@ -4211,7 +4211,7 @@ export class ImageView {
       this.hdrSourceDimensions = null;
       this.fallbackLoupeToCss(error, 'HDR image source could not be opened; switching to CSS (SDR) mode.');
     } finally {
-      if (request === this.loupeCaptureRequest) this.loupeCapturePending.set(false);
+      if (request === this.loupeCaptureRequest) this.hdrSourcePending.set(false);
     }
   };
 
