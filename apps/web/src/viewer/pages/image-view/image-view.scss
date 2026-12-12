@@ -250,7 +250,9 @@
     }
 
 
-    .hdr-loupe-canvas {
+    // The canvas also carries .loupe-image. Use a more specific selector
+    // so the later shared .loupe-image rule cannot lower it behind the <img>.
+    .loupe-image.hdr-loupe-canvas {
       z-index: 2;
       top: 0;
       left: 0;
