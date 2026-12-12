@@ -4207,7 +4207,7 @@ export class ImageView {
     }
   };
 
-  private readonly renderHdrLoupe = async (sample: NonNullable<ReturnType<typeof this.loupeSample>>): Promise<void> => {
+  private readonly renderHdrLoupe = async (sample: NonNullable<Awaited<ReturnType<NonNullable<Desktop>['Loupe']['sample']>>>): Promise<void> => {
     if (!sample) return;
     // Renderer selection is explicit: CSS remains the reference path unless
     // the user chooses WebGPU. Both renderers can now be compared at 0% brightness.
