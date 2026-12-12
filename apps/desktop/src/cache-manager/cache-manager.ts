@@ -3361,7 +3361,10 @@ export class CacheManager {
       const previous = this.getPhoto(sourceName, db);
       const sourceChanged = previous !== null && (previous.file_size !== sourceStats.size || previous.modified_at !== sourceStats.mtimeMs);
       if (previous?.fullsize_cache_id === CACHE_STORAGE_TYPE.PARALLEL &&
-          (previous.fullsize_cache_version !== FULLSIZE_CACHE_VERSION || sourceChanged)) return null;
+          (previous.fullsize_cache_version !== FULLSIZE_CACHE_VERSION || sourceChanged)) {
+        await rm(targetPath, { force: true }).catch(() => undefined);
+        return null;
+      }
       const row = this.ensurePhoto(sourceName, Number(sourceStats.size), Number(sourceStats.mtimeMs), db);
       if (previous?.fullsize_cache_id === CACHE_STORAGE_TYPE.SIDECAR) {
         await rm(this.getSidecarPath(sourceName, true), { force: true });
