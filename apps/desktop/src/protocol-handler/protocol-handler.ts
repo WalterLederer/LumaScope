@@ -329,16 +329,18 @@ const getFullSizeDerivative = async (
     console.info(`[ThumbnailCache] DNG fullsize request kind=${requestKind} tag=${cacheTag} file=${basename(fileName)}`);
   }
   const derivativeExtensions = new Set([ '.jxr', '.avif', '.heif', '.heic', '.exr', '.hdr', '.tif', '.tiff', '.dng', '.rw2', '.raw', '.jxl', '.png' ]);
-  const convertibleExtensions = new Set([ '.jxr', '.avif', '.heif', '.heic', '.exr', '.hdr', '.tif', '.tiff', '.dng', '.rw2', '.raw', '.ohsp' ]);
+  const convertibleExtensions = new Set([ '.jxr', '.avif', '.heif', '.heic', '.exr', '.hdr', '.tif', '.tiff', '.dng', '.rw2', '.raw', '.jxl', '.png', '.ohsp' ]);
   if (derivativeExtensions.has(extension)) {
     // Converted files use a shared sibling folder named "jpg", matching the source basename.
     const convertedPath = join(dirname(dirname(fileName)), 'jpg', `${basename(fileName, extname(fileName))}.jpg`);
-    if (existsSync(convertedPath)) {
+    if (existsSync(convertedPath) && ![ '.jxl', '.png' ].includes(extension)) {
       // A sibling JPG is a valid existing derivative even when it is SDR.
       // Do not require an Ultra HDR gain map to reuse the user's conversion.
       const adopted = await cacheManager.registerParallel(fileName, cacheTag, convertedPath);
       if (adopted) return adopted;
     } else {
+      // HDR-capable PNG/JXL sources must pass through the full-size decoder so
+      // their PQ/HLG data is preserved in the generated Ultra HDR derivative.
       cacheManager.forgetParallel(fileName, cacheTag);
     }
   }
