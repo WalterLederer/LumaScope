@@ -1,10 +1,12 @@
 import { parentPort } from 'node:worker_threads';
 import Vips from 'wasm-vips';
+import type { ImageHistogram } from 'internal-api';
 
 type OpenRequest = { id: string; type: 'open'; source: string };
 type RegionRequest = { id: string; type: 'region'; x: number; y: number; width: number; height: number };
+type HistogramRequest = { id: string; type: 'histogram' };
 type ReleaseRequest = { id: string; type: 'release' };
-type Request = OpenRequest | RegionRequest | ReleaseRequest;
+type Request = OpenRequest | RegionRequest | HistogramRequest | ReleaseRequest;
 
 type Response = {
   id: string;
@@ -15,6 +17,7 @@ type Response = {
   x?: number;
   y?: number;
   data?: Uint16Array;
+  histogram?: ImageHistogram;
 };
 
 let vipsPromise: Promise<typeof Vips> | null = null;
@@ -22,6 +25,8 @@ let sourceKey: string | null = null;
 let sourceWidth = 0;
 let sourceHeight = 0;
 let sourcePixels: Uint16Array | null = null;
+const floatBuffer = new ArrayBuffer(4);
+const floatView = new DataView(floatBuffer);
 
 const getVips = (): Promise<typeof Vips> => {
   if (!vipsPromise) {
@@ -35,8 +40,8 @@ const getVips = (): Promise<typeof Vips> => {
 };
 
 const floatToHalf = (value: number): number => {
-  const float = new Float32Array([ value ]);
-  const bits = new Uint32Array(float.buffer)[0];
+  floatView.setFloat32(0, value, true);
+  const bits = floatView.getUint32(0, true);
   const sign = (bits >>> 16) & 0x8000;
   let exponent = ((bits >>> 23) & 0xff) - 127 + 15;
   let mantissa = bits & 0x7fffff;
@@ -87,6 +92,49 @@ const openSource = async (source: string): Promise<{ width: number; height: numb
   }
 };
 
+const halfToFloat = (half: number): number => {
+  const sign = (half & 0x8000) ? -1 : 1;
+  const exponent = (half >>> 10) & 0x1f;
+  const fraction = half & 0x3ff;
+  if (exponent === 0) return sign * Math.pow(2, -14) * (fraction / 1024);
+  if (exponent === 31) return fraction ? Number.NaN : sign * Number.POSITIVE_INFINITY;
+  return sign * Math.pow(2, exponent - 15) * (1 + fraction / 1024);
+};
+
+const calculateHistogram = (): ImageHistogram => {
+  if (!sourcePixels) throw new Error('No HDR source is open.');
+  const minimumLogNits = 0.1;
+  const linear = { white: new Array<number>(128).fill(0), red: new Array<number>(128).fill(0), green: new Array<number>(128).fill(0), blue: new Array<number>(128).fill(0) };
+  const logarithmic = { white: new Array<number>(128).fill(0), red: new Array<number>(128).fill(0), green: new Array<number>(128).fill(0), blue: new Array<number>(128).fill(0) };
+  const step = Math.max(1, Math.ceil(Math.max(sourceWidth, sourceHeight) / 512));
+  const samples: Array<{ white: number; red: number; green: number; blue: number }> = [];
+  let actualMaximumNits = 0;
+  for (let y = 0; y < sourceHeight; y += step) {
+    for (let x = 0; x < sourceWidth; x += step) {
+      const offset = (y * sourceWidth + x) * 3;
+      const red = Math.max(0, halfToFloat(sourcePixels[offset]) * 80);
+      const green = Math.max(0, halfToFloat(sourcePixels[offset + 1]) * 80);
+      const blue = Math.max(0, halfToFloat(sourcePixels[offset + 2]) * 80);
+      const white = Math.max(0, 0.2126 * red + 0.7152 * green + 0.0722 * blue);
+      actualMaximumNits = Math.max(actualMaximumNits, white, red, green, blue);
+      samples.push({ white, red, green, blue });
+    }
+  }
+  const maximumNits = Math.max(minimumLogNits * 1.01, actualMaximumNits * 1.02);
+  const linearBin = (nits: number) => Math.min(127, Math.max(0, Math.floor(nits / maximumNits * 128)));
+  const logarithmicBin = (nits: number) => Math.min(127, Math.max(0, Math.floor(
+    Math.log(Math.max(minimumLogNits, nits) / minimumLogNits) /
+    Math.log(maximumNits / minimumLogNits) * 128
+  )));
+  for (const sample of samples) {
+    for (const channel of [ 'white', 'red', 'green', 'blue' ] as const) {
+      linear[channel][linearBin(sample[channel])]++;
+      logarithmic[channel][logarithmicBin(sample[channel])]++;
+    }
+  }
+  return { linear, logarithmic, maximumNits, minimumLogNits, hasGainmap: true };
+};
+
 const readRegion = (x: number, y: number, requestedWidth: number, requestedHeight: number): Response => {
   if (!sourcePixels) throw new Error('No HDR source is open.');
   const left = Math.max(0, Math.min(sourceWidth, Math.floor(x)));
@@ -115,6 +163,10 @@ parentPort?.on('message', async (request: Request) => {
     if (request.type === 'open') {
       const dimensions = await openSource(request.source);
       parentPort?.postMessage({ id: request.id, success: true, ...dimensions } satisfies Response);
+      return;
+    }
+    if (request.type === 'histogram') {
+      parentPort?.postMessage({ id: request.id, success: true, histogram: calculateHistogram() } satisfies Response);
       return;
     }
     if (request.type === 'region') {
