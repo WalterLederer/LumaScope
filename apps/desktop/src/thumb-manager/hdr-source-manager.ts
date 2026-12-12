@@ -54,11 +54,19 @@ export class HdrSourceManager {
     const sourceStat = await stat(resolvedSource);
     const key = `${resolvedSource}:${sourceStat.size}:${sourceStat.mtimeMs}`;
     if (this.activeSource?.path === resolvedSource) this.activeSource = { path: resolvedSource, key };
-    const response = await this.request({ type: 'histogram', source: resolvedSource, key });
-    if (!response.success || !response.histogram) {
-      throw new Error(response.error ?? 'The HDR source histogram could not be calculated.');
+    try {
+      const response = await this.request({ type: 'histogram', source: resolvedSource, key });
+      if (!response.success || !response.histogram) {
+        throw new Error(response.error ?? 'The HDR source histogram could not be calculated.');
+      }
+      return response.histogram;
+    } catch (error) {
+      // A resolver may intentionally reuse an existing SDR sibling JPEG. Only
+      // that non-HDR case falls back to the ordinary SDR histogram decoder.
+      const sdrHistogram = await injector.inject('ThumbManager').histogram(resolvedSource);
+      if (sdrHistogram) return sdrHistogram;
+      throw error;
     }
-    return response.histogram;
   };
 
   @IpcHandler({ name: 'HdrSource.region' })
