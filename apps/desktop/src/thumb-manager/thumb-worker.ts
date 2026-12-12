@@ -906,75 +906,17 @@ function hlgOotf(vips: typeof Vips, sceneLinear: Vips.Image): Vips.Image {
 
 async function histogramForImage(vips: typeof Vips, source: string): Promise<ImageHistogram> {
   const sourceExtension = extname(source).toLowerCase();
-  using fullImage = cameraRawExtensions.has(sourceExtension)
-    ? await decodeCameraRawToVips(vips, source, true, 512, 'histogram')
-    : sourceExtension === '.bmp'
-      ? (await decodeIndexedBmpToVips(vips, source) ?? vips.Image.newFromFile(source, { access: 'random' }))
-      : vips.Image.newFromFile(source, { access: 'random' });
+  using fullImage = sourceExtension === '.bmp'
+    ? (await decodeIndexedBmpToVips(vips, source) ?? vips.Image.newFromFile(source, { access: 'random' }))
+    : vips.Image.newFromFile(source, { access: 'random' });
   const scale = Math.min(1, 512 / fullImage.width, 512 / fullImage.height);
   using smallImage = scale < 1 ? fullImage.resize(scale, { kernel: vips.Kernel.linear }) : fullImage.copy();
   using rgb = smallImage.bands >= 3 ? smallImage.extractBand(0, { n: 3 }) : vips.Image.bandjoin([
     smallImage.extractBand(0), smallImage.extractBand(0), smallImage.extractBand(0)
   ]);
-  const sdrPixels = rgb.writeToMemory();
-  const sdrMax = sdrPixels instanceof Uint8Array ? 255 : sdrPixels instanceof Uint16Array ? 65535 : 1;
-  const pixelCount = Math.floor(sdrPixels.length / 3);
-  let hdrPixels: typeof sdrPixels | null = null;
-
-  if (fullImage.format === 'float' && cameraRawExtensions.has(sourceExtension)) {
-    // Camera RAW development already returns scene-linear scRGB float pixels.
-    hdrPixels = rgb.writeToMemory();
-  }
-
-  if (!hdrPixels) {
-    try {
-      using hdrImage = fullImage.uhdr2scRGB();
-      using hdrSmall = scale < 1 ? hdrImage.resize(scale, { kernel: vips.Kernel.linear }) : hdrImage.copy();
-      using hdrRgb = hdrSmall.bands >= 3 ? hdrSmall.extractBand(0, { n: 3 }) : hdrSmall;
-      hdrPixels = hdrRgb.writeToMemory();
-    } catch {
-      // Ordinary SDR images do not contain an Ultra HDR gain map.
-    }
-  }
-
-  if (!hdrPixels && fullImage.format === 'uchar' && fullImage.bands >= 3 &&
-    extname(source).toLowerCase() === '.png') {
-    const profile = getPngColorProfile(source);
-
-    if ((profile?.primaries === 9 && profile.transfer === 16) || hasComfyUiPqVae(source)) {
-      // Convert 8-bit Rec. 2020 PQ codes to the 16-bit LUT domain.
-      using encodedRgb = fullImage.extractBand(0, { n: 3 }).cast(vips.BandFormat.ushort).linear([ 257 ], [ 0 ]);
-      using lut = vips.Image.newFromMemory(getHdrTransferLut(16), 65536, 1, 1, vips.BandFormat.float);
-      using linearRec2020 = encodedRgb.maplut(lut);
-      using matrix = vips.Image.newMatrix(3, 3, [
-        1.660491, -0.587641, -0.072850,
-        -0.124550, 1.132900, -0.008349,
-        -0.018151, -0.100579, 1.118730
-      ]);
-      using linearScRgb = linearRec2020.recomb(matrix);
-      using smallHdr = scale < 1 ? linearScRgb.resize(scale, { kernel: vips.Kernel.linear }) : linearScRgb.copy();
-      hdrPixels = smallHdr.writeToMemory();
-    }
-  }
-
-  if (!hdrPixels && fullImage.format === 'ushort' && fullImage.bands >= 3 &&
-    [ '.jxl', '.png' ].includes(extname(source).toLowerCase())) {
-    using encodedRgb = fullImage.extractBand(0, { n: 3 });
-    using lut = vips.Image.newFromMemory(getHdrTransferLut(18), 65536, 1, 1, vips.BandFormat.float);
-    using sceneLinear = encodedRgb.maplut(lut);
-    using linearRec2020 = hlgOotf(vips, sceneLinear);
-    using matrix = vips.Image.newMatrix(3, 3, [
-      1.660491, -0.587641, -0.072850,
-      -0.124550, 1.132900, -0.008349,
-      -0.018151, -0.100579, 1.118730
-    ]);
-    using linearScRgb = linearRec2020.recomb(matrix);
-    using smallHdr = scale < 1 ? linearScRgb.resize(scale, { kernel: vips.Kernel.linear }) : linearScRgb.copy();
-    hdrPixels = smallHdr.writeToMemory();
-  }
-
-  const isFloatHdr = hdrPixels !== null &&
-    (hdrPixels instanceof Float32Array || hdrPixels instanceof Float64Array);
+  const pixels = rgb.writeToMemory();
+  const channelMaximum = pixels instanceof Uint8Array ? 255 : pixels instanceof Uint16Array ? 65535 : 1;
+  const pixelCount = Math.floor(pixels.length / 3);
   const minimumLogNits = 0.1;
   const linear = {
     white: new Array<number>(128).fill(0),
@@ -988,39 +930,22 @@ async function histogramForImage(vips: typeof Vips, source: string): Promise<Ima
     green: new Array<number>(128).fill(0),
     blue: new Array<number>(128).fill(0)
   };
-  const luminance = (r: number, g: number, b: number) =>
-    Math.max(0, 0.2126 * r + 0.7152 * g + 0.0722 * b);
   const srgbToLinear = (value: number) => {
     const encoded = Math.max(0, Math.min(1, value));
     return encoded <= 0.04045 ? encoded / 12.92 : Math.pow((encoded + 0.055) / 1.055, 2.4);
   };
   let actualMaximumNits = 0;
   const samples: Array<{ white: number; red: number; green: number; blue: number }> = [];
-
   for (let index = 0; index < pixelCount; index++) {
     const offset = index * 3;
-    let redNits: number;
-    let greenNits: number;
-    let blueNits: number;
-
-    if (isFloatHdr && hdrPixels && offset + 2 < hdrPixels.length) {
-      // Ultra HDR, PQ and HLG decoders above provide linear scRGB values (1.0 = 80 cd/m²).
-      redNits = Math.max(0, Number(hdrPixels[offset]) * 80);
-      greenNits = Math.max(0, Number(hdrPixels[offset + 1]) * 80);
-      blueNits = Math.max(0, Number(hdrPixels[offset + 2]) * 80);
-    } else {
-      // Interpret ordinary SDR code values as sRGB with reference white at 100 cd/m².
-      redNits = srgbToLinear(Number(sdrPixels[offset]) / sdrMax) * 100;
-      greenNits = srgbToLinear(Number(sdrPixels[offset + 1]) / sdrMax) * 100;
-      blueNits = srgbToLinear(Number(sdrPixels[offset + 2]) / sdrMax) * 100;
-    }
-
-    const whiteNits = luminance(redNits, greenNits, blueNits);
-    actualMaximumNits = Math.max(actualMaximumNits, whiteNits, redNits, greenNits, blueNits);
-    samples.push({ white: whiteNits, red: redNits, green: greenNits, blue: blueNits });
+    const red = srgbToLinear(Number(pixels[offset]) / channelMaximum) * 100;
+    const green = srgbToLinear(Number(pixels[offset + 1]) / channelMaximum) * 100;
+    const blue = srgbToLinear(Number(pixels[offset + 2]) / channelMaximum) * 100;
+    const white = Math.max(0, 0.2126 * red + 0.7152 * green + 0.0722 * blue);
+    actualMaximumNits = Math.max(actualMaximumNits, white, red, green, blue);
+    samples.push({ white, red, green, blue });
   }
 
-  // Derive the range from this image, not a fixed 10,000 cd/m² ceiling.
   const maximumNits = Math.max(minimumLogNits * 1.01, actualMaximumNits * 1.02);
   const linearBin = (nits: number) =>
     Math.min(127, Math.max(0, Math.floor(nits / maximumNits * 128)));
@@ -1037,15 +962,7 @@ async function histogramForImage(vips: typeof Vips, source: string): Promise<Ima
     }
   }
 
-  return {
-    linear,
-    logarithmic,
-    maximumNits,
-    minimumLogNits,
-    hasGainmap: extname(source).toLowerCase() === '.jpg' || extname(source).toLowerCase() === '.jpeg'
-      ? hdrPixels !== null
-      : false
-  };
+  return { linear, logarithmic, maximumNits, minimumLogNits, hasGainmap: false };
 }
 
 function hasHdrHeadroom(values: ArrayLike<number>): boolean {
