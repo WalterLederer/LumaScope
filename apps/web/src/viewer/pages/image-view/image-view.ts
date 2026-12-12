@@ -4221,17 +4221,20 @@ export class ImageView {
       this.hdrLoupeActive.set(false);
       return;
     }
-    // During startup the worker region can arrive before Angular has attached
-    // the loupe canvas. Wait for the next paint before looking it up; otherwise
-    // the first render is skipped and the canvas stays as a flat gray surface
-    // until the user toggles the loupe off and on again.
-    await new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
-    if (!this.loupeEnabled() || this.loupeSample() !== sample || this.loupeRendererMode() !== 'webgpu') return;
+    // Angular may need more than one render turn to attach/update the
+    // conditional loupe canvas after the first FP16 sample arrives. Do not
+    // silently abandon the first HDR frame: retry across a few paint turns.
+    let canvas: HTMLCanvasElement | null = null;
+    for (let attempt = 0; attempt < 3 && !canvas; attempt++) {
+      await new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
+      if (!this.loupeEnabled() || this.loupeSample() !== sample || this.loupeRendererMode() !== 'webgpu') return;
+      canvas = this.document.querySelector<HTMLCanvasElement>('.hdr-loupe-canvas');
+    }
 
     // WebGPU remains available at all zoom levels, including 1× and 0.98×.
-    const canvas = this.document.querySelector<HTMLCanvasElement>('.hdr-loupe-canvas');
     if (!canvas) {
       this.hdrLoupeActive.set(false);
+      console.warn('[HDR loupe] Canvas was not attached after three animation frames.');
       return;
     }
     try {
