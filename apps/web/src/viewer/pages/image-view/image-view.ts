@@ -4339,27 +4339,6 @@ export class ImageView {
     }
   };
 
-  protected readonly toggleLoupeRenderer = () => {
-    const next = this.loupeRendererMode() === 'css' ? 'webgpu' : 'css';
-    this.loupeRendererMode.set(next);
-    if (next === 'css') {
-      this.hdrLoupeActive.set(false);
-      this.hdrLoupeRenderer.dispose();
-      return;
-    }
-
-    // Request a fresh FP16 sample instead of reusing a possibly stale sample.
-    const mouse = this.lastMousePosition();
-    if (this.loupeEnabled() && mouse) {
-      this.sampleLoupeAtPosition({
-        screenX: mouse.screenX,
-        screenY: mouse.screenY
-      }, true);
-    } else {
-      this.hdrLoupeActive.set(false);
-    }
-  };
-
   /** Reset the loupe magnification to exactly 1× (displayed as loupePixelSize × 2). */
   protected readonly resetLoupeZoom = () => {
     this.loupeSlider.setValue(0.5);
