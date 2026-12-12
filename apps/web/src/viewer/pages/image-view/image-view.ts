@@ -3788,8 +3788,10 @@ export class ImageView {
       this.loupeCaptureRequest++;
       this.loupeCapturePending.set(false);
       this.loupeCaptureGeometry.set(null);
-      await this.desktop?.HdrSource.release().catch(() => undefined);
-      this.hdrSourceDimensions = null;
+      if (!this.hdrImageAdjustmentActive()) {
+        await this.desktop?.HdrSource.release().catch(() => undefined);
+        this.hdrSourceDimensions = null;
+      }
       return;
     }
 
