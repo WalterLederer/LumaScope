@@ -3790,8 +3790,10 @@ export class ImageView {
       this.hdrSourcePending.set(false);
       this.loupeCaptureGeometry.set(null);
       if (!this.hdrImageAdjustmentActive()) {
-        await this.desktop?.HdrSource.release().catch(() => undefined);
         this.hdrSourceDimensions = null;
+        // Releasing the worker is cleanup, not part of the UI toggle. Do not
+        // make off/on wait for a queued worker request to finish.
+        void this.desktop?.HdrSource.release().catch(() => undefined);
       }
       return;
     }
@@ -3975,7 +3977,9 @@ export class ImageView {
         this.loupeSample.set(sample);
         this.loupeCaptureError.set(null);
         void this.renderHdrColorSwatch(sample);
-        await this.renderHdrLoupe(sample);
+        // Rendering is fire-and-forget: GPU initialization/display must never
+        // hold the HDR source request slot or block subsequent pointer samples.
+        void this.renderHdrLoupe(sample);
       })
       .catch(error => {
         if (request === this.loupeSampleRequest && this.loupeEnabled()) {
