@@ -41,7 +41,10 @@ export class HdrSourceManager {
     const derivative = await getFullSizeDerivative(source, injector.inject('CacheManager'), thumbManager, 'preview');
     const resolvedSource = derivative ?? source;
     const metadata = await thumbManager.getImageMetadata(resolvedSource);
-    if (metadata && !metadata.isHdr) throw new Error('The selected image does not contain an HDR source.');
+    if (metadata && !metadata.isHdr) {
+      await this.request({ type: 'release' });
+      throw new Error('The selected image does not contain an HDR source.');
+    }
     const sourceStat = await stat(resolvedSource);
     const key = `${resolvedSource}:${sourceStat.size}:${sourceStat.mtimeMs}:${sourceStat.ctimeMs}`;
     const response = await this.request({ type: 'open', source: resolvedSource, key });
