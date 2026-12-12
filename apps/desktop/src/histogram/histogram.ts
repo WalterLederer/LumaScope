@@ -16,7 +16,7 @@ export class Histogram {
       const injector = Injector.getInstance();
       const thumbManager = injector.inject('ThumbManager');
       const extension = extname(fileName).toLowerCase();
-      const result = fullSizeConversionExtensions.has(extension) || ['.jpg', '.jpeg'].includes(extension)
+      const result = fullSizeConversionExtensions.has(extension) || ['.jpg', '.jpeg', '.jpe'].includes(extension)
         ? await injector.inject('HdrSourceManager').calculateHistogram(fileName).catch(async error => {
           if (['.jpg', '.jpeg'].includes(extension)) return thumbManager.histogram(fileName);
           throw error;
