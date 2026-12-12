@@ -50,7 +50,7 @@ const floatToHalf = (value: number): number => {
     mantissa = (mantissa | 0x800000) >>> (1 - exponent);
     return sign | ((mantissa + 0x1000) >>> 13);
   }
-  if (exponent >= 31) return sign | 0x7c00;
+  if (exponent >= 31) return sign | (mantissa === 0 ? 0x7c00 : 0x7e00);
   mantissa += 0x1000;
   if (mantissa & 0x800000) {
     mantissa = 0;
