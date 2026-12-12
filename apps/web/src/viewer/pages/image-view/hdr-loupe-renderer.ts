@@ -11,7 +11,6 @@ export interface HdrLoupeRegion {
 }
 
 export class HdrLoupeRenderer {
-  private static brightnessReadbackTestDone = false;
   private device: GPUDevice | null = null;
   private pipeline: GPURenderPipeline | null = null;
   private sourceTexture: GPUTexture | null = null;
@@ -20,20 +19,12 @@ export class HdrLoupeRenderer {
   private configuredCanvas: HTMLCanvasElement | null = null;
   private sourceWidth = 0;
   private sourceHeight = 0;
-  private renderQueue: Promise<void> = Promise.resolve();
   private latestRenderRequest = 0;
+  private initialization: Promise<void> | null = null;
 
   render(canvas: HTMLCanvasElement, region: HdrLoupeRegion, brightness: number, zoom: number): Promise<void> {
     const request = ++this.latestRenderRequest;
-    // Mouse sampling can outpace GPU completion. Keep the queue ordered for
-    // shared texture safety, but discard obsolete queued frames instead of
-    // rendering every intermediate cursor position and visibly lagging behind.
-    const task = this.renderQueue.then(() => {
-      if (request !== this.latestRenderRequest) return;
-      return this.renderInternal(canvas, region, brightness, zoom, request);
-    });
-    this.renderQueue = task.catch(() => undefined);
-    return task;
+    return this.renderInternal(canvas, region, brightness, zoom, request);
   }
 
   private async renderInternal(canvas: HTMLCanvasElement, region: HdrLoupeRegion, brightness: number, zoom: number, request: number): Promise<void> {
@@ -42,7 +33,7 @@ export class HdrLoupeRenderer {
     const outputHeight = Math.max(1, Math.round(viewport?.clientHeight ?? canvas.clientHeight ?? 280));
     if (canvas.width !== outputWidth) canvas.width = outputWidth;
     if (canvas.height !== outputHeight) canvas.height = outputHeight;
-    await this.initialize(canvas);
+    await this.ensureInitialized(canvas);
     if (request !== this.latestRenderRequest) return;
     const device = this.device!;
     // Do not wait for GPU completion for every pointer sample. WebGPU queue
@@ -89,6 +80,16 @@ export class HdrLoupeRenderer {
     pass.draw(3);
     pass.end();
     device.queue.submit([encoder.finish()]);
+  }
+
+  private ensureInitialized(canvas: HTMLCanvasElement): Promise<void> {
+    if (this.device && this.configuredCanvas === canvas) return Promise.resolve();
+    if (this.initialization) return this.initialization;
+    const task = this.initialize(canvas).finally(() => {
+      if (this.initialization === task) this.initialization = null;
+    });
+    this.initialization = task;
+    return task;
   }
 
   private async initialize(canvas: HTMLCanvasElement): Promise<void> {
@@ -248,108 +249,10 @@ export class HdrLoupeRenderer {
     this.canvasContext = context;
     this.configuredCanvas = canvas;
 
-    // Run once per renderer class lifetime. This reads back the actual FP16
-    // fragment-shader output for a fixed sample at brightness 1.0 and 0.4.
-    // It verifies shader math/output encoding, not Windows' final display output.
-    if (!HdrLoupeRenderer.brightnessReadbackTestDone) {
-      HdrLoupeRenderer.brightnessReadbackTestDone = true;
-      await this.runBrightnessReadbackTest();
-    }
+
   }
 
-  private async runBrightnessReadbackTest(): Promise<void> {
-    const device = this.device;
-    const pipeline = this.pipeline;
-    if (!device || !pipeline || !this.uniformBuffer) return;
 
-    const inputLinear = [0.65771484375, 0.55712890625, 0.5078125];
-    const packedInput = new Uint16Array([0x3943, 0x3875, 0x3810, 0x3c00]);
-    const source = device.createTexture({
-      size: { width: 1, height: 1 },
-      format: 'rgba16float',
-      usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST
-    });
-    const output = device.createTexture({
-      size: { width: 1, height: 1 },
-      format: 'rgba16float',
-      usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.COPY_SRC
-    });
-    const readback = device.createBuffer({
-      size: 256,
-      usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ
-    });
-
-    try {
-      device.queue.writeTexture(
-        { texture: source },
-        packedInput,
-        { bytesPerRow: 8, rowsPerImage: 1 },
-        { width: 1, height: 1, depthOrArrayLayers: 1 }
-      );
-      const bindGroup = device.createBindGroup({
-        layout: pipeline.getBindGroupLayout(0),
-        entries: [
-          { binding: 0, resource: source.createView() },
-          { binding: 1, resource: { buffer: this.uniformBuffer } }
-        ]
-      });
-
-      const results: Array<Record<string, unknown>> = [];
-      for (const brightness of [1.0, 0.4]) {
-        device.queue.writeBuffer(this.uniformBuffer, 0, new Float32Array([brightness, 1, 1, 1, 0, 0, 0, 0]));
-        const encoder = device.createCommandEncoder();
-        const pass = encoder.beginRenderPass({
-          colorAttachments: [{
-            view: output.createView(),
-            clearValue: { r: 0, g: 0, b: 0, a: 1 },
-            loadOp: 'clear',
-            storeOp: 'store'
-          }]
-        });
-        pass.setPipeline(pipeline);
-        pass.setBindGroup(0, bindGroup);
-        pass.draw(3);
-        pass.end();
-        encoder.copyTextureToBuffer(
-          { texture: output },
-          { buffer: readback, bytesPerRow: 256, rowsPerImage: 1 },
-          { width: 1, height: 1, depthOrArrayLayers: 1 }
-        );
-        device.queue.submit([encoder.finish()]);
-        await readback.mapAsync(GPUMapMode.READ);
-        const words = new Uint16Array(readback.getMappedRange().slice(0, 8));
-        const actual = Array.from(words.slice(0, 3), HdrLoupeRenderer.halfToFloat);
-        readback.unmap();
-
-        const expected = inputLinear.map(value => HdrLoupeRenderer.linearToExtendedSrgbCpu(value * brightness));
-        results.push({
-          brightness,
-          actualFp16Hex: Array.from(words.slice(0, 3), value => '0x' + value.toString(16).padStart(4, '0')).join(' '),
-          actualEncodedSrgb: actual,
-          expectedEncodedSrgb: expected,
-          maxAbsoluteError: Math.max(...actual.map((value, index) => Math.abs(value - expected[index])))
-        });
-      }
-      console.info('[HDR loupe GPU brightness readback test]', {
-        sourceLinearScRgb: inputLinear,
-        results,
-        interpretation: 'Compares actual FP16 fragment output against CPU extended-sRGB encoding; does not measure final Windows/compositor/display output.'
-      });
-    } catch (error) {
-      console.warn('[HDR loupe GPU brightness readback test] failed', error);
-    } finally {
-      if (readback.mapState === 'mapped') readback.unmap();
-      source.destroy();
-      output.destroy();
-      readback.destroy();
-    }
-  }
-
-  private static linearToExtendedSrgbCpu(value: number): number {
-    return value <= 0.0031308
-      ? value * 12.92
-      : 1.055 * Math.pow(value, 1 / 2.4) - 0.055;
-  }
 
   private static halfToFloat(value: number): number {
     const sign = (value & 0x8000) ? -1 : 1;
@@ -361,6 +264,9 @@ export class HdrLoupeRenderer {
   }
 
   dispose(): void {
+    // Invalidate queued/in-progress frames so a later off/on cycle starts cleanly.
+    this.latestRenderRequest++;
+    this.initialization = null;
     // Unconfigure before destroying the device, especially when Angular has
     // detached the old conditional canvas and a replacement will be rendered.
     try {
@@ -528,12 +434,6 @@ export class HdrImageBrightnessRenderer {
       toneMapping: { mode: 'extended' }
     });
     const module = device.createShaderModule({ code: `
-      fn linearToExtendedSrgb(value: f32) -> f32 {
-        if (value <= 0.0031308) {
-          return value * 12.92;
-        }
-        return 1.055 * pow(value, 1.0 / 2.4) - 0.055;
-      }
       struct Params { brightness: f32, contrast: f32, red: f32, green: f32, blue: f32, saturation: f32, blackPoint: f32, whitePoint: f32, highlightEnabled: f32, highlightR: f32, highlightG: f32, highlightB: f32, highlightThreshold: f32, invertRed: f32, invertGreen: f32, invertBlue: f32, invertAll: f32, sdrOverexposureEnabled: f32, sdrOverexposureThreshold: f32, sdrUnderexposureEnabled: f32, sdrUnderexposureThreshold: f32, gamma: f32 };
       @group(0) @binding(0) var imageTexture: texture_2d<f32>;
       @group(0) @binding(1) var<uniform> params: Params;
@@ -586,15 +486,9 @@ export class HdrImageBrightnessRenderer {
         if (params.invertBlue > 0.5 || params.invertAll > 0.5) { adjusted.b = 1.0 - adjusted.b; }
         let gammaExponent = 1.0 / max(params.gamma, 0.01);
         adjusted = sign(adjusted) * pow(abs(adjusted), vec3<f32>(gammaExponent));
-        // HdrSource provides linear scRGB, while this extended-sRGB canvas
-        // expects extended sRGB-encoded shader output. Encode exactly once,
-        // after all corrections, so neutral values match the native HDR image.
-        let encodedColor = vec3<f32>(
-          linearToExtendedSrgb(adjusted.r),
-          linearToExtendedSrgb(adjusted.g),
-          linearToExtendedSrgb(adjusted.b)
-        );
-        return vec4<f32>(encodedColor, 1.0);
+        // rgba16float stores linear-light values. Keep scRGB linear here;
+        // the browser performs the canvas color-space conversion for display.
+        return vec4<f32>(adjusted, 1.0);
       }
     ` });
     this.device = device;
