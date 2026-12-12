@@ -430,6 +430,14 @@ export interface CacheImageStatus {
   };
 }
 
+export interface DesktopHdrSource {
+  readonly open: (path: string) => Promise<{ width: number; height: number }>;
+  readonly region: (x: number, y: number, width: number, height: number) => Promise<{
+    width: number; height: number; x: number; y: number; data: Uint16Array;
+  } | null>;
+  readonly release: () => Promise<void>;
+}
+
 export interface DesktopLoupe {
   readonly capture: () => Promise<{ width: number; height: number; x: number; y: number; contentX: number; contentY: number; windowWidth: number; windowHeight: number; scaleFactor: number }>;
   readonly region: (x: number, y: number, width: number, height: number) => Promise<{
@@ -915,6 +923,7 @@ export interface Desktop {
   readonly Exif: DesktopExif;
   readonly CacheManager: DesktopCacheManager;
   readonly Histogram: DesktopHistogram;
+  readonly HdrSource: DesktopHdrSource;
   readonly Loupe: DesktopLoupe;
   readonly Capture: DesktopCapture;
   readonly MapWindow: DesktopMapWindow;
