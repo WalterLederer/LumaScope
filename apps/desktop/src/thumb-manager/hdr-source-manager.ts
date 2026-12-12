@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { join } from 'node:path';
+import { stat } from 'node:fs/promises';
 import { Worker } from 'node:worker_threads';
 import { IpcHandler } from '../app/decorators/ipc-handler';
 import { Injector } from '../injector/injector';
@@ -35,7 +36,9 @@ export class HdrSourceManager {
   readonly open = async (_: unknown, source: string): Promise<{ width: number; height: number }> => {
     const injector = Injector.getInstance();
     const derivative = await getFullSizeDerivative(source, injector.inject('CacheManager'), injector.inject('ThumbManager'), 'raw');
-    const response = await this.request({ type: 'open', source: derivative ?? source });
+    const resolvedSource = derivative ?? source;
+    const sourceStat = await stat(resolvedSource);
+    const response = await this.request({ type: 'open', source: resolvedSource, key: `${resolvedSource}:${sourceStat.size}:${sourceStat.mtimeMs}` });
     if (!response.success || !response.width || !response.height) {
       throw new Error(response.error ?? 'The HDR source could not be opened.');
     }
@@ -46,7 +49,8 @@ export class HdrSourceManager {
     const injector = Injector.getInstance();
     const derivative = await getFullSizeDerivative(source, injector.inject('CacheManager'), injector.inject('ThumbManager'), 'histogram');
     const resolvedSource = derivative ?? source;
-    const opened = await this.request({ type: 'open', source: resolvedSource });
+    const sourceStat = await stat(resolvedSource);
+    const opened = await this.request({ type: 'open', source: resolvedSource, key: `${resolvedSource}:${sourceStat.size}:${sourceStat.mtimeMs}` });
     if (!opened.success) throw new Error(opened.error ?? 'The HDR source could not be opened for histogram calculation.');
     const response = await this.request({ type: 'histogram' });
     if (!response.success || !response.histogram) {
