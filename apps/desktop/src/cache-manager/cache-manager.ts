@@ -3347,7 +3347,7 @@ export class CacheManager {
   readonly forgetParallel = (sourceName: string): void => {
     const db = this.databaseForPath(sourceName);
     const row = this.getPhoto(sourceName, db);
-    if (row?.fullsize_cache_id === CACHE_STORAGE_TYPE.PARALLEL && row.fullsize_cache_version === FULLSIZE_CACHE_VERSION) {
+    if (row?.fullsize_cache_id === CACHE_STORAGE_TYPE.PARALLEL) {
       db.prepare('UPDATE photos SET fullsize_cache_id = NULL, fullsize_cache_version = NULL WHERE id = :id').run({ id: row.id });
     }
   };
@@ -3359,6 +3359,9 @@ export class CacheManager {
       const [sourceStats, targetStats] = await Promise.all([stat(sourceName), stat(targetPath)]);
       if (!targetStats.isFile()) return null;
       const previous = this.getPhoto(sourceName, db);
+      const sourceChanged = previous !== null && (previous.file_size !== sourceStats.size || previous.modified_at !== sourceStats.mtimeMs);
+      if (previous?.fullsize_cache_id === CACHE_STORAGE_TYPE.PARALLEL &&
+          (previous.fullsize_cache_version !== FULLSIZE_CACHE_VERSION || sourceChanged)) return null;
       const row = this.ensurePhoto(sourceName, Number(sourceStats.size), Number(sourceStats.mtimeMs), db);
       if (previous?.fullsize_cache_id === CACHE_STORAGE_TYPE.SIDECAR) {
         await rm(this.getSidecarPath(sourceName, true), { force: true });
@@ -3408,8 +3411,8 @@ export class CacheManager {
           storage: 'parallel', targetPath: parallelPath
         });
       }
-      await this.registerParallel(sourceName, parallelPath);
-      return parallelPath;
+      const registered = await this.registerParallel(sourceName, parallelPath);
+      if (registered) return registered;
     }
     const targetPath = this.getSidecarPath(sourceName, full);
     const cacheId = full ? previous?.fullsize_cache_id : previous?.thumbnail_cache_id;
