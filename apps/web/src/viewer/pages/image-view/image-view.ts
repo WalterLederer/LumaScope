@@ -3908,8 +3908,11 @@ export class ImageView {
   };
 
   private readonly fallbackLoupeToCss = (error: unknown, context: string): void => {
+    // Never silently replace the HDR reference loupe with the SDR image.
+    // Keep WebGPU selected and rebuild its device on the next sample; expose
+    // the actual failure instead of presenting a misleading SDR result.
     console.error(context, error);
-    this.loupeRendererMode.set('css');
+    this.loupeRendererMode.set('webgpu');
     this.hdrLoupeActive.set(false);
     this.hdrLoupeRenderer.dispose();
     this.loupeCaptureError.set(error instanceof Error ? error.message : String(error));
