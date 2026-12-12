@@ -4006,6 +4006,10 @@ export class ImageView {
       this.hdrImageAdjustmentReady.set(false);
       this.hdrImageAdjustmentRegion = null;
       this.hdrImageAdjustmentRenderer.dispose();
+      if (!this.loupeEnabled()) {
+        this.hdrSourceDimensions = null;
+        void this.desktop?.HdrSource.release().catch(() => undefined);
+      }
       return;
     }
     void this.renderHdrImageAdjustments();
