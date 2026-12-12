@@ -100,10 +100,6 @@
     pointer-events: none;
     user-select: none;
 
-    &.capture-pending {
-      visibility: hidden;
-    }
-
     .loupe-handle {
       display: block;
       position: absolute;
