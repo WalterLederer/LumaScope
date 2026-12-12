@@ -45,9 +45,9 @@ export class HdrLoupeRenderer {
     await this.initialize(canvas);
     if (request !== this.latestRenderRequest) return;
     const device = this.device!;
-    // Surface WebGPU validation failures instead of silently accepting a
-    // cleared/blank canvas. queue.submit() itself does not report GPU errors.
-    device.pushErrorScope('validation');
+    // Do not wait for GPU completion for every pointer sample. WebGPU queue
+    // ordering guarantees texture uploads precede their draw; waiting here
+    // serialized mouse movement behind display/GPU completion.
     if (!this.sourceTexture || this.sourceWidth !== region.width || this.sourceHeight !== region.height) {
       this.sourceTexture?.destroy();
       this.sourceTexture = device.createTexture({
@@ -89,13 +89,6 @@ export class HdrLoupeRenderer {
     pass.draw(3);
     pass.end();
     device.queue.submit([encoder.finish()]);
-    await device.queue.onSubmittedWorkDone();
-    const validationError = await device.popErrorScope();
-    if (validationError) {
-      console.error('[HDR loupe] WebGPU validation error during draw:', validationError.message);
-      throw new Error(`WebGPU loupe draw failed: ${validationError.message}`);
-    }
-
   }
 
   private async initialize(canvas: HTMLCanvasElement): Promise<void> {
