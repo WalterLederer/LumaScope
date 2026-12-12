@@ -7,7 +7,7 @@ import * as url from 'node:url';
 import { gunzipSync } from 'node:zlib';
 import { Injector } from '../injector/injector';
 import type { ThumbManager } from '../thumb-manager/thumb-manager';
-import { getFullSizeDerivative } from './full-size-derivative';
+import { fullSizeDerivativeExtensions, getFullSizeDerivative } from './full-size-derivative';
 
 const MIME_TYPES: Record<string, string> = {
   '.jpg': 'image/jpeg',
@@ -328,11 +328,8 @@ const histogram = async (params: URLSearchParams, signal?: AbortSignal): Promise
     const extension = extname(fileName).toLowerCase();
     const injector = Injector.getInstance();
     const thumbManager = injector.inject('ThumbManager');
-    const fullSizeConversionExtensions = new Set([
-      '.jxr', '.avif', '.heif', '.heic', '.exr', '.hdr', '.tif', '.tiff', '.dng', '.rw2', '.raw', '.jxl', '.png', '.ohsp'
-    ]);
     const isJpeg = [ '.jpg', '.jpeg', '.jpe' ].includes(extension);
-    const result = fullSizeConversionExtensions.has(extension) || isJpeg
+    const result = fullSizeDerivativeExtensions.has(extension) || isJpeg
       ? await injector.inject('HdrSourceManager').calculateHistogram(fileName).catch(async error => {
         if (isJpeg) return thumbManager.histogram(fileName);
         throw error;
