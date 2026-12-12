@@ -56,3 +56,14 @@ export const getFullSizeDerivative = async (
 
   return result;
 };
+
+
+export const getFullSizeDerivativeTag = (fileName: string): string => {
+  const extension = extname(fileName).toLowerCase();
+  if (extension === '.ohsp') return 'ohsp-full-spectrum-v15';
+  if (extension === '.dng') return 'dng-full-raw-v2';
+  if (extension === '.rw2' || extension === '.raw') return 'camera-raw-full-v1';
+  if (extension === '.tif' || extension === '.tiff') return `${extension.slice(1)}-full-hdr-v6`;
+  if (extension === '.exr') return 'exr-full-uhdr-v2';
+  return `${extension.slice(1)}-full-uhdr`;
+};
