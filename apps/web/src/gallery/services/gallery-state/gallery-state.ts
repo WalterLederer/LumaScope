@@ -1,6 +1,6 @@
 import { inject, Injectable, signal } from '@angular/core';
 import { TreeNode, updateSubject } from '@light-matter/ui';
-import { ApiResponse, FileInfo, getThumbnailSize, thumbnailDimensions, ThumbnailSize } from 'internal-api';
+import { ApiResponse, FileInfo, getThumbnailSize, thumbnailDimensions, ThumbnailSize, isPathEqualOrDescendant, pathEqualsIgnoreCase } from 'internal-api';
 import { BehaviorSubject, defer, filter, firstValueFrom, map, Observable, distinctUntilChanged, finalize, of, shareReplay, startWith, switchMap, take, tap } from 'rxjs';
 import { FileSystem } from '../../../ipc/file-system';
 import { CacheManager } from '../../../ipc/cache-manager';
@@ -306,16 +306,16 @@ export class GalleryState {
     const separator = Math.max(photoPath.lastIndexOf('/'), photoPath.lastIndexOf('\\'));
     if (!photoPath || separator <= 0) return [];
     const config = await firstValueFrom(this.configuration.config().pipe(take(1)));
-    const normalize = (value: string): string =>
-      value.replace(/[\\/]+/g, '/').replace(/\/+$/, '').toLocaleLowerCase();
-    const normalizedPath = normalize(photoPath);
     const favorites = config.gallery.locations.filter(root =>
-      normalizedPath.startsWith(normalize(root) + '/')
+      isPathEqualOrDescendant(photoPath, root) && !pathEqualsIgnoreCase(photoPath, root)
     );
+
     if (favorites.length === 0) return [];
 
     const updated = { ...(config.gallery.lastUsedFilesByFavorite ?? {}) };
-    const changedFavorites = favorites.filter(favorite => updated[favorite] !== photoPath);
+    const changedFavorites = favorites.filter(favorite =>
+      !updated[favorite] || !pathEqualsIgnoreCase(updated[favorite], photoPath)
+    );
     if (changedFavorites.length === 0) return [];
     for (const favorite of changedFavorites) updated[favorite] = photoPath;
     this.configuration.updateGalleryConfig({ lastUsedFilesByFavorite: updated });
