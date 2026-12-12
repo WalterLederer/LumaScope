@@ -3203,6 +3203,7 @@ export class ImageView {
           // after the replacement image has actually finished rendering.
           this.loupeCaptureRequest++;
           this.loupeSampleRequest++;
+          this.pendingLoupePosition = null;
           this.loupeSample.set(null);
           this.loupeCaptureGeometry.set(null);
           this.hdrSourcePending.set(false);
@@ -3901,7 +3902,7 @@ export class ImageView {
     this.loupeCaptureError.set(error instanceof Error ? error.message : String(error));
   };
 
-  private readonly sampleLoupeAtPosition = (position: { screenX: number; screenY: number; clientX?: number; clientY?: number }, force = false) => {
+  private readonly sampleLoupeAtPosition = (position: { screenX: number; screenY: number; clientX?: number; clientY?: number }, _force = false) => {
     const desktop = this.desktop;
     const mouse = this.lastMousePosition();
     const clientX = position.clientX ?? mouse?.clientX;
