@@ -562,6 +562,8 @@ export class ImageView {
       this.hdrImageAdjustmentRegion = null;
       this.hdrImageAdjustmentReady.set(false);
       this.hdrImageAdjustmentRenderer.dispose();
+      this.hdrSourceDimensions = null;
+      void this.desktop?.HdrSource.release().catch(() => undefined);
     }
     this.loadDuration.set(null);
     this.imageDecodeDuration.set(null);
@@ -3786,7 +3788,8 @@ export class ImageView {
       this.loupeCaptureRequest++;
       this.loupeCapturePending.set(false);
       this.loupeCaptureGeometry.set(null);
-      await this.desktop?.Loupe.release().catch(() => undefined);
+      await this.desktop?.HdrSource.release().catch(() => undefined);
+      this.hdrSourceDimensions = null;
       return;
     }
 
@@ -4202,7 +4205,7 @@ export class ImageView {
     }
   };
 
-  private readonly renderHdrLoupe = async (sample: NonNullable<Awaited<ReturnType<NonNullable<Desktop>['Loupe']['sample']>>>): Promise<void> => {
+  private readonly renderHdrLoupe = async (sample: NonNullable<ReturnType<typeof this.loupeSample>>): Promise<void> => {
     if (!sample) return;
     // Renderer selection is explicit: CSS remains the reference path unless
     // the user chooses WebGPU. Both renderers can now be compared at 0% brightness.
