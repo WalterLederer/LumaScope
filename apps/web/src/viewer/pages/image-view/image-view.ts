@@ -1813,7 +1813,10 @@ export class ImageView {
 
   private loupeSampleRequest = 0;
 
-  private lastLoupeSampleAt = 0;
+  // Allow only one HDR region IPC request at a time. While it is in flight,
+  // retain only the newest cursor position instead of queuing stale regions.
+  private loupeRegionRequestInFlight = false;
+  private pendingLoupePosition: { screenX: number; screenY: number; clientX?: number; clientY?: number } | null = null;
 
   private hdrSourceDimensions: { width: number; height: number } | null = null;
 
@@ -3771,6 +3774,7 @@ export class ImageView {
     this.loupeSample.set(null);
     this.loupeCaptureError.set(null);
     this.loupeSampleRequest++;
+    this.pendingLoupePosition = null;
     if (!enabled) {
       // Invalidate any pending swatch render while Angular removes its canvas.
       // The renderer will release the old canvas context when the next canvas is attached.
@@ -3904,6 +3908,15 @@ export class ImageView {
     const clientY = position.clientY ?? mouse?.clientY;
     const dimensions = this.hdrSourceDimensions;
     if (!desktop || !this.loupeEnabled() || !dimensions || clientX === undefined || clientY === undefined) return;
+
+    // IPC/worker requests are serialized. Do not enqueue a region for every
+    // mouse event; keep only the latest position and sample it when the
+    // current request completes.
+    if (this.loupeRegionRequestInFlight) {
+      this.pendingLoupePosition = position;
+      return;
+    }
+
     const image = Array.from(this.document.querySelectorAll<HTMLImageElement>('.comparison-image:not(.hidden-variant)'))
       .find(candidate => {
         const bounds = candidate.getBoundingClientRect();
@@ -3922,14 +3935,15 @@ export class ImageView {
     const sourceX = Math.max(0, Math.min(dimensions.width - 1, (clientX - bounds.left) * scaleX));
     const sourceY = Math.max(0, Math.min(dimensions.height - 1, (clientY - bounds.top) * scaleY));
     this.hdrLoupeSourceScale = Math.min(scaleX, scaleY);
-    const now = performance.now();
-    if (!force && now - this.lastLoupeSampleAt < 24) return;
-    this.lastLoupeSampleAt = now;
     const request = ++this.loupeSampleRequest;
     const shape = this.loupeShape();
     const viewportHalfExtent = shape === 'ruler' || shape === 'vertical-ruler' ? 280 : 140;
     const effectiveZoom = this.loupePixelSize() * this.hdrLoupeSourceScale / this.loupeSizeScale();
-    const radius = Math.max(3, Math.min(2048, Math.ceil(viewportHalfExtent / Math.max(effectiveZoom, 0.01)) + 16));
+    // Bound the transferred FP16 crop. At extreme zoom-out the previous
+    // 2048px radius produced up to ~134 MB per mouse sample.
+    const radius = Math.max(3, Math.min(384, Math.ceil(viewportHalfExtent / Math.max(effectiveZoom, 0.01)) + 16));
+    const renderZoom = Math.max(effectiveZoom, viewportHalfExtent / Math.max(1, radius - 16));
+    this.loupeRegionRequestInFlight = true;
     desktop.HdrSource.region(Math.floor(sourceX - radius), Math.floor(sourceY - radius), radius * 2 + 1, radius * 2 + 1)
       .then(async region => {
         if (request !== this.loupeSampleRequest || !this.loupeEnabled() || !region) return;
@@ -3947,7 +3961,7 @@ export class ImageView {
           width: dimensions.width, height: dimensions.height, x: region.x, y: region.y, radius,
           regionWidth: region.width, regionHeight: region.height, centerX, centerY, data: region.data,
           center: { r: red, g: green, b: blue, rHex, gHex, bHex, color },
-          pixels: []
+          pixels: [], zoom: renderZoom
         };
         this.loupeSample.set(sample);
         this.loupeCaptureError.set(null);
@@ -3957,6 +3971,14 @@ export class ImageView {
       .catch(error => {
         if (request === this.loupeSampleRequest && this.loupeEnabled()) {
           this.fallbackLoupeToCss(error, 'HDR image pixel source failed; switching to CSS (SDR) mode.');
+        }
+      })
+      .finally(() => {
+        this.loupeRegionRequestInFlight = false;
+        const pending = this.pendingLoupePosition;
+        this.pendingLoupePosition = null;
+        if (pending && this.loupeEnabled() && !this.hdrSourcePending()) {
+          this.sampleLoupeAtPosition(pending, true);
         }
       });
   };
@@ -4233,7 +4255,7 @@ export class ImageView {
       // Apply the shared HDR brightness correction while preserving the relative loupe adjustment.
       const brightness = this.loupeBrightness();
       // Map loupe magnification to source-image pixels per CSS pixel.
-      const zoom = this.loupePixelSize() * this.hdrLoupeSourceScale / this.loupeSizeScale();
+      const zoom = sample.zoom ?? (this.loupePixelSize() * this.hdrLoupeSourceScale / this.loupeSizeScale());
       await this.hdrLoupeRenderer.render(canvas, {
         width: sample.regionWidth,
         height: sample.regionHeight,
