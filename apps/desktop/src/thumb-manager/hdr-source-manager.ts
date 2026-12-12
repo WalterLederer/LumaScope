@@ -35,7 +35,7 @@ export class HdrSourceManager {
   @IpcHandler({ name: 'HdrSource.open' })
   readonly open = async (_: unknown, source: string): Promise<{ width: number; height: number }> => {
     const injector = Injector.getInstance();
-    const derivative = await getFullSizeDerivative(source, injector.inject('CacheManager'), injector.inject('ThumbManager'), 'raw');
+    const derivative = await getFullSizeDerivative(source, injector.inject('CacheManager'), injector.inject('ThumbManager'), 'preview');
     const resolvedSource = derivative ?? source;
     const sourceStat = await stat(resolvedSource);
     const response = await this.request({ type: 'open', source: resolvedSource, key: `${resolvedSource}:${sourceStat.size}:${sourceStat.mtimeMs}` });
