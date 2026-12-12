@@ -30,7 +30,7 @@ const getThumbnailCacheVersion = (sourceName: string): number => {
   const extension = extname(sourceName).toLowerCase();
   return extension === '.dng' ? DNG_THUMBNAIL_CACHE_VERSION : extension === '.ohsp' ? OHSP_THUMBNAIL_CACHE_VERSION : THUMBNAIL_CACHE_VERSION;
 };
-const FULL_SIZE_EXTENSIONS = new Set([ '.jxr', '.avif', '.heif', '.heic', '.exr', '.hdr', '.tif', '.tiff', '.dng', '.rw2', '.raw', '.ohsp' ]);
+const FULL_SIZE_EXTENSIONS = new Set([ '.jxr', '.avif', '.heif', '.heic', '.exr', '.hdr', '.tif', '.tiff', '.dng', '.rw2', '.raw', '.jxl', '.png', '.ohsp' ]);
 const CHROMIUM_NATIVE_IMAGE_EXTENSIONS = new Set([ '.jpg', '.jpeg', '.jpe', '.png', '.gif', '.webp', '.bmp', '.svg', '.avif' ]);
 const DIRECT_IMAGE_MAX_DIMENSION = 1024;
 let sqlLogSequence = 0;
@@ -3405,7 +3405,7 @@ export class CacheManager {
     if (parallelExists) {
       if (extname(sourceName).toLowerCase() === '.dng') {
         console.info('[ThumbnailCache] DNG full-size cache hit', {
-          sourceTag, storage: 'parallel', targetPath: parallelPath
+          storage: 'parallel', targetPath: parallelPath
         });
       }
       await this.registerParallel(sourceName, parallelPath);
