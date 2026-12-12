@@ -2182,27 +2182,67 @@ if (parentPort) {
         processingStage = 'checking Ultra HDR metadata';
         isHdr = hasUltraHdrGainMap(vips, source);
         const sourceExtension = extname(source).toLowerCase();
+        let hdrTransfer: 16 | 18 | null = null;
         if (sourceExtension === '.png') {
           const profile = getPngColorProfile(source);
-          isHdr = isHdr || (profile?.primaries === 9 && (profile.transfer === 16 || profile.transfer === 18))
-            || hasComfyUiPqVae(source);
+          if (profile?.primaries === 9 && (profile.transfer === 16 || profile.transfer === 18)) {
+            hdrTransfer = profile.transfer;
+          } else if (hasComfyUiPqVae(source)) {
+            hdrTransfer = 16;
+          }
         } else if (sourceExtension === '.jxl') {
           const profile = getHeifColorProfile(await readFile(source));
-          isHdr = profile?.primaries === 9 && (profile.transfer === 16 || profile.transfer === 18);
-        }
-        processingStage = 'generating thumbnail with libvips';
-
-        using thumb = vips.Image.thumbnail(
-          source,
-          width,
-          {
-            height,
-            size: 2,
-            crop: preserveAspectRatio ? 0 : 1
+          if (profile?.primaries === 9 && (profile.transfer === 16 || profile.transfer === 18)) {
+            hdrTransfer = profile.transfer;
           }
-        );
+        }
+        isHdr = isHdr || hdrTransfer !== null;
 
-        thumb.writeToFile(target, { Q: 80 });
+        // Full-size HDR PNG/JXL derivatives are normalized to Ultra HDR JPEG.
+        // This gives the shared HDR source worker one consistent input format
+        // and keeps the original PQ/HLG decoding out of downstream consumers.
+        if (width === 0 && height === 0 && hdrTransfer !== null) {
+          processingStage = 'decoding full-size HDR PNG/JXL';
+          using sourceImage = vips.Image.newFromFile(source, { access: 'random' });
+          if (sourceImage.bands < 3) {
+            throw new Error(`Unsupported HDR ${sourceExtension} channel count: ${sourceImage.bands}.`);
+          }
+
+          using encodedRgb = sourceImage.extractBand(0, { n: 3 });
+          using lut = vips.Image.newFromMemory(
+            getHdrTransferLut(hdrTransfer),
+            65536,
+            1,
+            1,
+            vips.BandFormat.float
+          );
+          using linearRec2020 = encodedRgb.maplut(lut);
+          using displayRec2020 = hdrTransfer === 18
+            ? hlgOotf(vips, linearRec2020)
+            : linearRec2020.copy();
+          using matrix = vips.Image.newMatrix(3, 3, [
+            1.660491, -0.587641, -0.072850,
+            -0.124550, 1.132900, -0.008349,
+            -0.018151, -0.100579, 1.118730
+          ]);
+          using linearScRgb = displayRec2020.recomb(matrix)
+            .copy({ interpretation: vips.Interpretation.scrgb });
+          processingStage = 'encoding full-size HDR PNG/JXL derivative as Ultra HDR JPEG';
+          encodeScRgbAsUhdr(linearScRgb, target, 92);
+        } else {
+          processingStage = 'generating thumbnail with libvips';
+          using thumb = vips.Image.thumbnail(
+            source,
+            width,
+            {
+              height,
+              size: 2,
+              crop: preserveAspectRatio ? 0 : 1
+            }
+          );
+
+          thumb.writeToFile(target, { Q: 80 });
+        }
 
         if (cancelledRequests.has(id)) {
           cancelRequest(id);
