@@ -1531,14 +1531,11 @@ export class ImageView {
 
   protected readonly setActiveImageSidebarTab = (tab: string): void => {
     if (!this.imageSidebarTabs.some(item => item.id === tab)) return;
-    const previousTab = this.activeImageSidebarTab();
     if (tab === 'gallery') this.browseWorkspaceInitialized.set(true);
     this.activeImageSidebarTab.set(tab);
     // Browse remains mounted while Image is active. GalleryState already reloads
     // the folder when its data-source settings change, so returning here must not
     // force a second full navigation that clears the current row selection.
-    // Browse stays mounted after first use; reopening it now explicitly reloads
-    // the current folder so General > Browse > File source changes are reflected.
     if (tab === 'image' && this.activeImageSubTab() === 'cache') {
       this.refreshCurrentImageCache();
       void this.loadPhotoDatabaseRecord();
