@@ -36,6 +36,9 @@ export class HdrLoupeRenderer {
     if (canvas.height !== outputHeight) canvas.height = outputHeight;
     await this.initialize(canvas);
     const device = this.device!;
+    // Surface WebGPU validation failures instead of silently accepting a
+    // cleared/blank canvas. queue.submit() itself does not report GPU errors.
+    device.pushErrorScope('validation');
     if (!this.sourceTexture || this.sourceWidth !== region.width || this.sourceHeight !== region.height) {
       this.sourceTexture?.destroy();
       this.sourceTexture = device.createTexture({
@@ -77,6 +80,19 @@ export class HdrLoupeRenderer {
     pass.draw(3);
     pass.end();
     device.queue.submit([encoder.finish()]);
+    await device.queue.onSubmittedWorkDone();
+    const validationError = await device.popErrorScope();
+    if (validationError) {
+      console.error('[HDR loupe] WebGPU validation error during draw:', validationError.message);
+      throw new Error(`WebGPU loupe draw failed: ${validationError.message}`);
+    }
+    console.info('[HDR loupe] WebGPU draw completed', JSON.stringify({
+      canvas: { width: canvas.width, height: canvas.height },
+      viewport: { width: outputWidth, height: outputHeight },
+      source: { width: region.width, height: region.height },
+      center: { x: region.centerX, y: region.centerY },
+      brightness, zoom
+    }));
   }
 
   private async initialize(canvas: HTMLCanvasElement): Promise<void> {
@@ -90,6 +106,9 @@ export class HdrLoupeRenderer {
     const adapter = await navigator.gpu.requestAdapter();
     if (!adapter) throw new Error('No WebGPU adapter is available.');
     const device = await adapter.requestDevice();
+    void device.lost.then(info => {
+      console.error('[HDR loupe] WebGPU device lost:', JSON.stringify({ reason: info.reason, message: info.message }));
+    });
     const context = canvas.getContext('webgpu') as GPUCanvasContext | null;
     if (!context) {
       device.destroy();
