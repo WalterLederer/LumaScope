@@ -3298,7 +3298,6 @@ export class CacheManager {
   };
 
   readonly exists = (sourceName: string, sourceTag: string): Record<string, SQLOutputValue> | null => {
-    if (sourceTag.includes('-full-')) return this.existsFullSize(sourceName);
     if (sourceTag !== THUMBNAIL_CACHE_TAG) return null;
     const row = this.getPhoto(sourceName);
     if (!row || row.thumbnail_cache_id === null || row.thumbnail_cache_version !== getThumbnailCacheVersion(sourceName)) return null;
