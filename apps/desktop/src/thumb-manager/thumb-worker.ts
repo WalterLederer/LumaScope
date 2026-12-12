@@ -904,7 +904,7 @@ function hlgOotf(vips: typeof Vips, sceneLinear: Vips.Image): Vips.Image {
   return sceneLinear.multiply(displayScale);
 }
 
-async function histogramForImage(vips: typeof Vips, source: string): Promise<ImageHistogram> {
+async function histogramForSdrImage(vips: typeof Vips, source: string): Promise<ImageHistogram> {
   const sourceExtension = extname(source).toLowerCase();
   using fullImage = sourceExtension === '.bmp'
     ? (await decodeIndexedBmpToVips(vips, source) ?? vips.Image.newFromFile(source, { access: 'random' }))
@@ -1010,7 +1010,7 @@ if (parentPort) {
 
     if (request.type === 'histogram') {
       try {
-        const histogram = await histogramForImage(await getVips(), request.source);
+        const histogram = await histogramForSdrImage(await getVips(), request.source);
         parentPort?.postMessage({ id: request.id, success: true, histogram } satisfies ThumbWorkerResponse);
       } catch (err: unknown) {
         const errorMessage = getWorkerErrorMessage(err);
