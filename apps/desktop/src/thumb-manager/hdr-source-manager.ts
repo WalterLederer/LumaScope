@@ -50,9 +50,7 @@ export class HdrSourceManager {
     const derivative = await getFullSizeDerivative(source, injector.inject('CacheManager'), injector.inject('ThumbManager'), 'histogram');
     const resolvedSource = derivative ?? source;
     const sourceStat = await stat(resolvedSource);
-    const opened = await this.request({ type: 'open', source: resolvedSource, key: `${resolvedSource}:${sourceStat.size}:${sourceStat.mtimeMs}` });
-    if (!opened.success) throw new Error(opened.error ?? 'The HDR source could not be opened for histogram calculation.');
-    const response = await this.request({ type: 'histogram' });
+    const response = await this.request({ type: 'histogram', source: resolvedSource, key: `${resolvedSource}:${sourceStat.size}:${sourceStat.mtimeMs}` });
     if (!response.success || !response.histogram) {
       throw new Error(response.error ?? 'The HDR source histogram could not be calculated.');
     }
