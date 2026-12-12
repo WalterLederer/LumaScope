@@ -1662,7 +1662,11 @@ export class ImageView {
     try { this.document.defaultView?.localStorage.setItem('imageSidebarVisible', String(next)); } catch { /* Keep session state. */ }
   };
   protected readonly setDebugImageSwitching = (enabled: boolean): void => { try { this.document.defaultView?.localStorage.setItem('debugImageSwitching', String(enabled)); } catch { /* storage may be unavailable */ } this.debugImageSwitching.set(enabled); };
+  // Enabling the loupe also enables a side-by-side HDR correction preview:
+  // the native image remains visible on the left, while the correction layer
+  // is rendered over the right half using the same HdrSource as the loupe.
   protected readonly hdrImageAdjustmentActive = computed(() =>
+    this.loupeEnabled() ||
     this.mainImageBrightness() !== 1 || this.imageContrast() !== 1 || this.imageGamma() !== 1 ||
     this.redChannelLevel() !== 1 || this.greenChannelLevel() !== 1 || this.blueChannelLevel() !== 1 ||
     this.invertRedChannel() || this.invertGreenChannel() || this.invertBlueChannel() || this.invertAllRgbChannels() ||
@@ -3774,6 +3778,7 @@ export class ImageView {
 
   protected readonly toggleLoupe = async (enabled: boolean) => {
     this.loupeEnabled.set(enabled);
+    this.refreshHdrImageAdjustments();
     this.loupeSample.set(null);
     this.loupeCaptureError.set(null);
     this.loupeSampleRequest++;
@@ -4094,7 +4099,12 @@ export class ImageView {
         bottom: Math.min(hostBounds.bottom, imageBounds.bottom)
       };
       if (bounds.right <= bounds.left || bounds.bottom <= bounds.top) return;
-      const visibleBounds = { left: bounds.left, top: bounds.top, width: bounds.right - bounds.left, height: bounds.bottom - bounds.top };
+      let visibleBounds = { left: bounds.left, top: bounds.top, width: bounds.right - bounds.left, height: bounds.bottom - bounds.top };
+      if (this.loupeEnabled()) {
+        // Keep the native/original image visible on the left half. The HDR
+        // correction preview occupies the right half at native display scale.
+        visibleBounds = { ...visibleBounds, left: visibleBounds.left + visibleBounds.width / 2, width: visibleBounds.width / 2 };
+      }
       const sourceDimensions = await desktop.HdrSource.open(this.debugSelectedImagePath);
       this.hdrSourceDimensions = sourceDimensions;
       if (request !== this.hdrImageAdjustmentRequest || !this.hdrImageAdjustmentActive()) return;
@@ -4152,12 +4162,19 @@ export class ImageView {
     const hostBounds = host?.getBoundingClientRect();
     const imageBounds = image?.getBoundingClientRect();
     if (!hostBounds || !imageBounds) return;
-    const left = Math.max(hostBounds.left, imageBounds.left);
+    let left = Math.max(hostBounds.left, imageBounds.left);
     const top = Math.max(hostBounds.top, imageBounds.top);
     const right = Math.min(hostBounds.right, imageBounds.right);
     const bottom = Math.min(hostBounds.bottom, imageBounds.bottom);
     if (right <= left || bottom <= top) return;
-    this.hdrImageAdjustmentBounds.set({ left, top, width: right - left, height: bottom - top });
+    let width = right - left;
+    if (this.loupeEnabled()) {
+      // Match the half-image source region captured above; never stretch a
+      // full-width correction frame into the comparison half.
+      left += width / 2;
+      width /= 2;
+    }
+    this.hdrImageAdjustmentBounds.set({ left, top, width, height: bottom - top });
     const request = this.hdrImageAdjustmentRequest;
     await this.hdrImageAdjustmentRenderer.render(
       canvas,
