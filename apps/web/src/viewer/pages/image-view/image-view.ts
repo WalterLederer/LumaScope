@@ -3210,6 +3210,7 @@ export class ImageView {
           this.loupeCaptureRequest++;
           this.loupeSampleRequest++;
           this.pendingLoupePosition = null;
+          this.hdrSourceDimensions = null;
           this.loupeSample.set(null);
           this.loupeCaptureGeometry.set(null);
           this.hdrSourcePending.set(false);
@@ -3880,8 +3881,9 @@ export class ImageView {
         candidate.naturalWidth > 0 && candidate.naturalHeight > 0;
     });
     if (!image) {
-      this.pixelColor.set(null);
-      this.loupeSourcePoint.set({ x: 0, y: 0 });
+      // DOM/layout transitions can briefly leave no image element under the
+      // stationary pointer. Preserve the last valid coordinates and pixel
+      // values instead of flashing the readouts back to 0/0.
       return;
     }
 
@@ -4031,11 +4033,9 @@ export class ImageView {
   };
 
   protected readonly onLoupeMouseLeave = () => {
-    this.loupeSampleRequest++;
-    // The sample block (including its WebGPU canvas) is removed from the DOM.
-    // Invalidate queued animation-frame renders so they cannot target that stale canvas.
-    this.hdrSwatchRenderRequest++;
-    this.loupeSample.set(null);
+    // Keep the last valid pixel readout. The renderer host can emit mouseleave
+    // during transient DOM/layout changes even while the physical pointer is
+    // stationary; clearing the sample here causes visible 0/value flicker.
   };
 
   private readonly refreshHdrImageAdjustments = (recapture = false): void => {
@@ -4238,9 +4238,8 @@ export class ImageView {
 
   private readonly captureLoupeAfterRender = async () => {
     const desktop = this.desktop;
-    if (!this.loupeEnabled() || !desktop) return;
+    if (!this.loupeEnabled() || !desktop || this.hdrSourcePending() || this.hdrSourceDimensions) return;
     const request = ++this.loupeCaptureRequest;
-    this.loupeSample.set(null);
     this.loupeCaptureError.set(null);
     this.hdrLoupeActive.set(false);
     // Keep the WebGPU device and pipeline alive across source recaptures.
