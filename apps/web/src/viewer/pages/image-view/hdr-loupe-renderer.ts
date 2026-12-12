@@ -179,6 +179,22 @@ export class HdrLoupeRenderer {
           return output;
         }
 
+      fn linearToExtendedSrgb(value: f32) -> f32 {
+        let magnitude = abs(value);
+        let encoded = select(
+          1.055 * pow(magnitude, 1.0 / 2.4) - 0.055,
+          12.92 * magnitude,
+          magnitude <= 0.0031308
+        );
+        return sign(value) * encoded;
+      }
+      fn linearToExtendedSrgb3(value: vec3<f32>) -> vec3<f32> {
+        return vec3<f32>(
+          linearToExtendedSrgb(value.r),
+          linearToExtendedSrgb(value.g),
+          linearToExtendedSrgb(value.b)
+        );
+      }
       @fragment fn fs(input: VertexOutput) -> @location(0) vec4<f32> {
           let dims = vec2<i32>(textureDimensions(imageTexture));
           // A swatch is rendered from a single FP16 pixel. Use that pixel for
@@ -187,7 +203,7 @@ export class HdrLoupeRenderer {
           // visible and paints the rest of the swatch black.
           if (dims.x == 1 && dims.y == 1) {
             let linearColor = textureLoad(imageTexture, vec2<i32>(0, 0), 0).rgb * params.brightness;
-            return vec4<f32>(linearColor, 1.0);
+            return vec4<f32>(linearToExtendedSrgb3(linearColor), 1.0);
           }
           // Select the source span needed for the actual viewport dimensions
           // at the requested magnification, independent of how
@@ -207,7 +223,7 @@ export class HdrLoupeRenderer {
           // Source values are linear scRGB. Keep them linear: the configured
           // extended-sRGB canvas performs the output color conversion.
           let linearColor = textureLoad(imageTexture, coords, 0).rgb * params.brightness;
-          return vec4<f32>(linearColor, 1.0);
+          return vec4<f32>(linearToExtendedSrgb3(linearColor), 1.0);
         }
       `
     });
@@ -425,6 +441,22 @@ export class HdrImageBrightnessRenderer {
         output.uv = vec2<f32>((p.x + 1.0) * 0.5, (1.0 - p.y) * 0.5);
         return output;
       }
+      fn linearToExtendedSrgb(value: f32) -> f32 {
+        let magnitude = abs(value);
+        let encoded = select(
+          1.055 * pow(magnitude, 1.0 / 2.4) - 0.055,
+          12.92 * magnitude,
+          magnitude <= 0.0031308
+        );
+        return sign(value) * encoded;
+      }
+      fn linearToExtendedSrgb3(value: vec3<f32>) -> vec3<f32> {
+        return vec3<f32>(
+          linearToExtendedSrgb(value.r),
+          linearToExtendedSrgb(value.g),
+          linearToExtendedSrgb(value.b)
+        );
+      }
       @fragment fn fs(input: VertexOutput) -> @location(0) vec4<f32> {
         let dims = vec2<f32>(textureDimensions(imageTexture));
         let coords = vec2<i32>(clamp(input.uv * dims, vec2<f32>(0.0), dims - vec2<f32>(1.0)));
@@ -463,9 +495,9 @@ export class HdrImageBrightnessRenderer {
         if (params.invertBlue > 0.5 || params.invertAll > 0.5) { adjusted.b = 1.0 - adjusted.b; }
         let gammaExponent = 1.0 / max(params.gamma, 0.01);
         adjusted = sign(adjusted) * pow(abs(adjusted), vec3<f32>(gammaExponent));
-        // Keep corrected scRGB values linear. The configured extended-sRGB
-        // canvas performs the output conversion, as in the reference loupe.
-        return vec4<f32>(adjusted, 1.0);
+        // Explicit extended-sRGB encoding is required for this HDR canvas;
+        // passing linear scRGB here produces a substantially darker result.
+        return vec4<f32>(linearToExtendedSrgb3(adjusted), 1.0);
       }
     ` });
     this.device = device;
