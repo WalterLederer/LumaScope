@@ -28,7 +28,12 @@ export class Histogram {
         source = derivative;
       }
 
-      const result = await thumbManager.histogram(source);
+      const result = fullSizeConversionExtensions.has(extension) || ['.jpg', '.jpeg'].includes(extension)
+        ? await injector.inject('HdrSourceManager').calculateHistogram(fileName).catch(async error => {
+          if (['.jpg', '.jpeg'].includes(extension)) return thumbManager.histogram(source);
+          throw error;
+        })
+        : await thumbManager.histogram(source);
       if (result === null) {
         throw new Error('Histogram worker returned no image data.');
       }
