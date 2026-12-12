@@ -617,6 +617,7 @@ export class ImageView {
     regionWidth: number; regionHeight: number; centerX: number; centerY: number; data: Uint16Array;
     center: { r: number; g: number; b: number; rHex: string; gHex: string; bHex: string; color: string };
     pixels: Array<{ x: number; y: number; color: string }>;
+    zoom: number;
   } | null>(null);
 
   /** Decode the current center pixel directly from the captured FP16 buffer.
