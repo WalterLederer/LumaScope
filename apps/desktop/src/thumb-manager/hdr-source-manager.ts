@@ -25,6 +25,7 @@ export class HdrSourceManager {
   private readonly workerPath = join(__dirname, 'hdr-source-worker.js');
   private worker: Worker | null = null;
   private readonly pending = new Map<string, PendingRequest>();
+  private activeSource: { path: string; key: string } | null = null;
   private terminated = false;
 
   constructor() {
@@ -42,6 +43,7 @@ export class HdrSourceManager {
     if (!response.success || !response.width || !response.height) {
       throw new Error(response.error ?? 'The HDR source could not be opened.');
     }
+    this.activeSource = { path: resolvedSource, key: `${resolvedSource}:${sourceStat.size}:${sourceStat.mtimeMs}` };
     return { width: response.width, height: response.height };
   };
 
@@ -61,7 +63,9 @@ export class HdrSourceManager {
   readonly region = async (_: unknown, x: number, y: number, width: number, height: number): Promise<{
     width: number; height: number; x: number; y: number; data: Uint16Array;
   } | null> => {
-    const response = await this.request({ type: 'region', x, y, width, height });
+    const source = this.activeSource;
+    if (!source) throw new Error('No HDR image source is active.');
+    const response = await this.request({ type: 'region', source: source.path, key: source.key, x, y, width, height });
     if (!response.success || !response.data || response.width === undefined || response.height === undefined) {
       if (!response.success) throw new Error(response.error ?? 'The HDR source region could not be read.');
       return null;
@@ -73,6 +77,7 @@ export class HdrSourceManager {
   readonly release = async (): Promise<void> => {
     if (!this.worker) return;
     await this.request({ type: 'release' });
+    this.activeSource = null;
   };
 
   private readonly request = (payload: Record<string, unknown>): Promise<HdrSourceResponse> => {
@@ -109,11 +114,13 @@ export class HdrSourceManager {
       console.error('[HdrSourceManager] Worker error:', error);
       this.flushPending(error);
       this.worker = null;
+      this.activeSource = null;
       this.startWorker();
     });
     worker.on('exit', code => {
       if (this.worker !== worker) return;
       this.worker = null;
+      this.activeSource = null;
       if (code !== 0) {
         this.flushPending(new Error(`HDR source worker exited with code ${code}.`));
         this.startWorker();
@@ -131,6 +138,7 @@ export class HdrSourceManager {
     this.flushPending(new Error('HDR source worker was terminated.'));
     const worker = this.worker;
     this.worker = null;
+    this.activeSource = null;
     if (worker) await worker.terminate();
   };
 }
