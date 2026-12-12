@@ -105,17 +105,18 @@ const calculateHistogram = (): ImageHistogram => {
   const linear = { white: new Array<number>(128).fill(0), red: new Array<number>(128).fill(0), green: new Array<number>(128).fill(0), blue: new Array<number>(128).fill(0) };
   const logarithmic = { white: new Array<number>(128).fill(0), red: new Array<number>(128).fill(0), green: new Array<number>(128).fill(0), blue: new Array<number>(128).fill(0) };
   const step = Math.max(1, Math.ceil(Math.max(sourceWidth, sourceHeight) / 512));
-  const samples: Array<{ white: number; red: number; green: number; blue: number }> = [];
+  const readNits = (offset: number) => {
+    const value = halfToFloat(sourcePixels![offset]);
+    return Number.isFinite(value) ? Math.max(0, value * 80) : 0;
+  };
   let actualMaximumNits = 0;
   for (let y = 0; y < sourceHeight; y += step) {
     for (let x = 0; x < sourceWidth; x += step) {
       const offset = (y * sourceWidth + x) * 3;
-      const red = Math.max(0, halfToFloat(sourcePixels[offset]) * 80);
-      const green = Math.max(0, halfToFloat(sourcePixels[offset + 1]) * 80);
-      const blue = Math.max(0, halfToFloat(sourcePixels[offset + 2]) * 80);
-      const white = Math.max(0, 0.2126 * red + 0.7152 * green + 0.0722 * blue);
-      actualMaximumNits = Math.max(actualMaximumNits, white, red, green, blue);
-      samples.push({ white, red, green, blue });
+      const red = readNits(offset);
+      const green = readNits(offset + 1);
+      const blue = readNits(offset + 2);
+      actualMaximumNits = Math.max(actualMaximumNits, 0.2126 * red + 0.7152 * green + 0.0722 * blue, red, green, blue);
     }
   }
   const maximumNits = Math.max(minimumLogNits * 1.01, actualMaximumNits * 1.02);
@@ -124,10 +125,17 @@ const calculateHistogram = (): ImageHistogram => {
     Math.log(Math.max(minimumLogNits, nits) / minimumLogNits) /
     Math.log(maximumNits / minimumLogNits) * 128
   )));
-  for (const sample of samples) {
-    for (const channel of [ 'white', 'red', 'green', 'blue' ] as const) {
-      linear[channel][linearBin(sample[channel])]++;
-      logarithmic[channel][logarithmicBin(sample[channel])]++;
+  for (let y = 0; y < sourceHeight; y += step) {
+    for (let x = 0; x < sourceWidth; x += step) {
+      const offset = (y * sourceWidth + x) * 3;
+      const red = readNits(offset);
+      const green = readNits(offset + 1);
+      const blue = readNits(offset + 2);
+      const sample = { white: Math.max(0, 0.2126 * red + 0.7152 * green + 0.0722 * blue), red, green, blue };
+      for (const channel of [ 'white', 'red', 'green', 'blue' ] as const) {
+        linear[channel][linearBin(sample[channel])]++;
+        logarithmic[channel][logarithmicBin(sample[channel])]++;
+      }
     }
   }
   return { linear, logarithmic, maximumNits, minimumLogNits, hasGainmap: true };
