@@ -2233,6 +2233,28 @@ if (parentPort) {
             .copy({ interpretation: vips.Interpretation.scrgb });
           processingStage = 'encoding full-size HDR PNG/JXL derivative as Ultra HDR JPEG';
           encodeScRgbAsUhdr(linearScRgb, target, 92);
+
+          // Verify that the normalized derivative really contains an Ultra HDR
+          // gain map before it is accepted by the shared HDR-source pipeline.
+          processingStage = 'verifying full-size HDR PNG/JXL Ultra HDR derivative';
+          using encodedHdrJpeg = vips.Image.newFromFile(target);
+          const gainmap = encodedHdrJpeg.gainmap;
+          if (!gainmap || gainmap.width < 1 || gainmap.height < 1) {
+            throw new Error(`HDR ${sourceExtension} conversion did not produce an Ultra HDR gain map.`);
+          }
+          using decodedHdr = encodedHdrJpeg.uhdr2scRGB();
+          const decodedHdrPixels = decodedHdr.writeToMemory();
+          let decodedPeak = 0;
+          for (let index = 0; index < decodedHdrPixels.length; index++) {
+            const value = Number(decodedHdrPixels[index]);
+            if (Number.isFinite(value)) decodedPeak = Math.max(decodedPeak, value);
+          }
+          if (decodedPeak <= 0) {
+            throw new Error(`HDR ${sourceExtension} Ultra HDR derivative decoded without valid pixel data.`);
+          }
+          console.info(
+            `[ThumbWorker] Verified full-size HDR ${sourceExtension} Ultra HDR derivative: ${target}; gainmap=${gainmap.width}x${gainmap.height}; decoded scRGB peak=${decodedPeak.toFixed(3)}`
+          );
         } else {
           processingStage = 'generating thumbnail with libvips';
           using thumb = vips.Image.thumbnail(
