@@ -4127,7 +4127,7 @@ export class ImageView {
       canvas,
       region,
       sdrPixels,
-      this.mainImageBrightness() * HDR_WEBGPU_BRIGHTNESS_CORRECTION,
+      this.mainImageBrightness(),
       this.hdrImageAdjustmentSourceKey,
       {
         contrast: this.imageContrast(),
