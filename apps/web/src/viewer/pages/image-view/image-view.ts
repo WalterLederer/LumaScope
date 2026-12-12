@@ -3829,19 +3829,13 @@ export class ImageView {
   /** Read only the source SDR pixel under the pointer; use a 1×1 canvas to avoid stale full-image copies. */
   private readonly updateLoupeSdrPixelColor = (image: HTMLImageElement, x: number, y: number): void => {
     try {
-      if (!image.complete || image.naturalWidth <= 0 || image.naturalHeight <= 0) {
-        this.pixelColor.set(null);
-        return;
-      }
+      if (!image.complete || image.naturalWidth <= 0 || image.naturalHeight <= 0) return;
       if (!this.loupeSdrPixelCanvas || !this.loupeSdrPixelContext) {
         const canvas = this.document.createElement('canvas');
         canvas.width = 1;
         canvas.height = 1;
         const context = canvas.getContext('2d', { willReadFrequently: true });
-        if (!context) {
-          this.pixelColor.set(null);
-          return;
-        }
+        if (!context) return;
         this.loupeSdrPixelCanvas = canvas;
         this.loupeSdrPixelContext = context;
       }
@@ -3858,8 +3852,8 @@ export class ImageView {
       const pixel = this.loupeSdrPixelContext.getImageData(0, 0, 1, 1).data;
       this.pixelColor.set({ r: pixel[0], g: pixel[1], b: pixel[2] });
     } catch {
-      // Never leave stale RGB values visible if the current image cannot be sampled.
-      this.pixelColor.set(null);
+      // Keep the last valid SDR value during transient decode/readback failures.
+      // The next successful pointer sample replaces it.
       this.loupeSdrPixelCanvas = null;
       this.loupeSdrPixelContext = null;
     }
