@@ -86,6 +86,7 @@
       "to": "desktop",
       "filter": [
         "thumb-worker.js",
+        "hdr-source-worker.js",
         "photo-db-worker.js"
       ]
     }
