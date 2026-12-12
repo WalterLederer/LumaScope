@@ -251,6 +251,7 @@
 
 
     .hdr-loupe-canvas {
+      z-index: 2;
       top: 0;
       left: 0;
       width: 100%;
@@ -290,6 +291,7 @@
     }
 
     .loupe-image {
+      z-index: 1;
       position: absolute;
       max-width: none;
       max-height: none;
