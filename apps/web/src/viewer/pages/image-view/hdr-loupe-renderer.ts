@@ -189,12 +189,6 @@ export class HdrLoupeRenderer {
           return 1.055 * pow(value, 1.0 / 2.4) - 0.055;
         }
 
-        fn linearToExtendedSrgb(value: f32) -> f32 {
-        if (value <= 0.0031308) {
-          return value * 12.92;
-        }
-        return 1.055 * pow(value, 1.0 / 2.4) - 0.055;
-      }
       @fragment fn fs(input: VertexOutput) -> @location(0) vec4<f32> {
           let dims = vec2<i32>(textureDimensions(imageTexture));
           // A swatch is rendered from a single FP16 pixel. Use that pixel for
@@ -534,6 +528,12 @@ export class HdrImageBrightnessRenderer {
       toneMapping: { mode: 'extended' }
     });
     const module = device.createShaderModule({ code: `
+      fn linearToExtendedSrgb(value: f32) -> f32 {
+        if (value <= 0.0031308) {
+          return value * 12.92;
+        }
+        return 1.055 * pow(value, 1.0 / 2.4) - 0.055;
+      }
       struct Params { brightness: f32, contrast: f32, red: f32, green: f32, blue: f32, saturation: f32, blackPoint: f32, whitePoint: f32, highlightEnabled: f32, highlightR: f32, highlightG: f32, highlightB: f32, highlightThreshold: f32, invertRed: f32, invertGreen: f32, invertBlue: f32, invertAll: f32, sdrOverexposureEnabled: f32, sdrOverexposureThreshold: f32, sdrUnderexposureEnabled: f32, sdrUnderexposureThreshold: f32, gamma: f32 };
       @group(0) @binding(0) var imageTexture: texture_2d<f32>;
       @group(0) @binding(1) var<uniform> params: Params;
