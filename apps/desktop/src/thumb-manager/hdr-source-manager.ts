@@ -15,6 +15,7 @@ type HdrSourceResponse = {
   x?: number;
   y?: number;
   data?: Uint16Array;
+  histogram?: import('internal-api').ImageHistogram;
 };
 
 type PendingRequest = (response: HdrSourceResponse) => void;
@@ -39,6 +40,19 @@ export class HdrSourceManager {
       throw new Error(response.error ?? 'The HDR source could not be opened.');
     }
     return { width: response.width, height: response.height };
+  };
+
+  readonly calculateHistogram = async (source: string): Promise<import('internal-api').ImageHistogram> => {
+    const injector = Injector.getInstance();
+    const derivative = await getFullSizeDerivative(source, injector.inject('CacheManager'), injector.inject('ThumbManager'), 'histogram');
+    const resolvedSource = derivative ?? source;
+    const opened = await this.request({ type: 'open', source: resolvedSource });
+    if (!opened.success) throw new Error(opened.error ?? 'The HDR source could not be opened for histogram calculation.');
+    const response = await this.request({ type: 'histogram' });
+    if (!response.success || !response.histogram) {
+      throw new Error(response.error ?? 'The HDR source histogram could not be calculated.');
+    }
+    return response.histogram;
   };
 
   @IpcHandler({ name: 'HdrSource.region' })
@@ -98,7 +112,6 @@ export class HdrSourceManager {
     worker.on('exit', code => {
       if (this.worker !== worker) return;
       this.worker = null;
-      this.sourcePath = null;
       if (code !== 0) {
         this.flushPending(new Error(`HDR source worker exited with code ${code}.`));
         this.startWorker();
