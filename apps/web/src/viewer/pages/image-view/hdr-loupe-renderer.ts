@@ -21,20 +21,29 @@ export class HdrLoupeRenderer {
   private sourceWidth = 0;
   private sourceHeight = 0;
   private renderQueue: Promise<void> = Promise.resolve();
+  private latestRenderRequest = 0;
 
   render(canvas: HTMLCanvasElement, region: HdrLoupeRegion, brightness: number, zoom: number): Promise<void> {
-    const task = this.renderQueue.then(() => this.renderInternal(canvas, region, brightness, zoom));
+    const request = ++this.latestRenderRequest;
+    // Mouse sampling can outpace GPU completion. Keep the queue ordered for
+    // shared texture safety, but discard obsolete queued frames instead of
+    // rendering every intermediate cursor position and visibly lagging behind.
+    const task = this.renderQueue.then(() => {
+      if (request !== this.latestRenderRequest) return;
+      return this.renderInternal(canvas, region, brightness, zoom, request);
+    });
     this.renderQueue = task.catch(() => undefined);
     return task;
   }
 
-  private async renderInternal(canvas: HTMLCanvasElement, region: HdrLoupeRegion, brightness: number, zoom: number): Promise<void> {
+  private async renderInternal(canvas: HTMLCanvasElement, region: HdrLoupeRegion, brightness: number, zoom: number, request: number): Promise<void> {
     const viewport = canvas.parentElement;
     const outputWidth = Math.max(1, Math.round(viewport?.clientWidth ?? canvas.clientWidth ?? 280));
     const outputHeight = Math.max(1, Math.round(viewport?.clientHeight ?? canvas.clientHeight ?? 280));
     if (canvas.width !== outputWidth) canvas.width = outputWidth;
     if (canvas.height !== outputHeight) canvas.height = outputHeight;
     await this.initialize(canvas);
+    if (request !== this.latestRenderRequest) return;
     const device = this.device!;
     // Surface WebGPU validation failures instead of silently accepting a
     // cleared/blank canvas. queue.submit() itself does not report GPU errors.
