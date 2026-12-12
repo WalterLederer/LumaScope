@@ -82,7 +82,10 @@ export class HdrSourceManager {
   } | null> => {
     const source = this.activeSource;
     if (!source) throw new Error('No HDR image source is active.');
-    const response = await this.request({ type: 'region', source: source.path, key: source.key, x, y, width, height });
+    // A worker request must never leave the pointer sampler blocked forever.
+    // If decoding/another queued task stalls the worker, restart it and let the
+    // renderer fall back rather than freezing the loupe permanently.
+    const response = await this.request({ type: 'region', source: source.path, key: source.key, x, y, width, height }, 8000);
     if (!response.success || !response.data || response.width === undefined || response.height === undefined) {
       if (!response.success) throw new Error(response.error ?? 'The HDR source region could not be read.');
       return null;
@@ -97,18 +100,36 @@ export class HdrSourceManager {
     this.activeSource = null;
   };
 
-  private readonly request = (payload: Record<string, unknown>): Promise<HdrSourceResponse> => {
+  private readonly request = (payload: Record<string, unknown>, timeoutMs = 30000): Promise<HdrSourceResponse> => {
     if (!this.worker) this.startWorker();
     if (!this.worker) return Promise.reject(new Error('HDR source worker is unavailable.'));
+    const worker = this.worker;
     const id = randomUUID();
     return new Promise((resolve, reject) => {
+      const timeout = setTimeout(() => {
+        if (!this.pending.has(id)) return;
+        this.pending.delete(id);
+        const error = new Error(`HDR source worker request timed out (${payload.type}).`);
+        reject(error);
+        // A timed-out worker may still be busy in synchronous native/WASM work.
+        // Terminate it so queued region requests cannot remain stuck behind it.
+        if (this.worker === worker) {
+          this.worker = null;
+          this.activeSource = null;
+          this.flushPending(error);
+          void worker.terminate();
+          this.startWorker();
+        }
+      }, timeoutMs);
       this.pending.set(id, response => {
+        clearTimeout(timeout);
         if (response.success) resolve(response);
         else reject(new Error(response.error ?? 'HDR source worker request failed.'));
       });
       try {
-        this.worker!.postMessage({ ...payload, id });
+        worker.postMessage({ ...payload, id });
       } catch (error) {
+        clearTimeout(timeout);
         this.pending.delete(id);
         reject(error);
       }
