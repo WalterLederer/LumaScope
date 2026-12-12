@@ -1714,7 +1714,8 @@ if (parentPort) {
             scrgb.jpegsave(target, { Q: 80 });
           } else {
             using scrgb = image.copy({ interpretation: vips.Interpretation.scrgb });
-            scrgb.jpegsave(target, { Q: 90 });
+            processingStage = 'encoding full-size HDR HEIF derivative as Ultra HDR JPEG';
+            encodeScRgbAsUhdr(scrgb, target, 90);
           }
         } else {
           const rgba = await decodeHeifToRgba(heifData);
@@ -1797,7 +1798,8 @@ if (parentPort) {
             scrgb.jpegsave(target, { Q: 80 });
           } else {
             using scrgb = image.copy({ interpretation: vips.Interpretation.scrgb });
-            scrgb.jpegsave(target, { Q: 90 });
+            processingStage = 'encoding full-size HDR AVIF derivative as Ultra HDR JPEG';
+            encodeScRgbAsUhdr(scrgb, target, 90);
           }
         } else {
           if (width > 0 && height > 0) {
