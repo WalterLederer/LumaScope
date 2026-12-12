@@ -40,6 +40,22 @@ import { getCachedFileTypeIcon } from '../../../ui/utils/file-type-icon-cache';
 
 const HDR_WEBGPU_BRIGHTNESS_CORRECTION = 0.4;
 
+const halfToFloat = (half: number): number => {
+  const sign = (half & 0x8000) ? -1 : 1;
+  const exponent = (half >>> 10) & 0x1f;
+  const fraction = half & 0x3ff;
+  if (exponent === 0) return sign * Math.pow(2, -14) * fraction / 1024;
+  if (exponent === 31) return fraction ? Number.NaN : sign * Number.POSITIVE_INFINITY;
+  return sign * Math.pow(2, exponent - 15) * (1 + fraction / 1024);
+};
+
+const hdrPixelHex = (value: number): string => {
+  const linear = Math.max(0, Math.min(1, value));
+  const encoded = linear <= 0.0031308 ? linear * 12.92 : 1.055 * Math.pow(linear, 1 / 2.4) - 0.055;
+  return Math.round(encoded * 255).toString(16).padStart(2, '0');
+};
+
+
 const imagePreviewExtensions = new Set([
   'avif', 'bmp', 'gif', 'heic', 'heif', 'jpe', 'jpeg', 'jpg',
   'jxl', 'jxr', 'exr', 'ohsp', 'png', 'raw', 'dng', 'rw2',
@@ -641,7 +657,7 @@ export class ImageView {
 
     const outputWidth = Math.max(1, canvas.parentElement?.clientWidth ?? canvas.clientWidth ?? 280);
     const outputHeight = Math.max(1, canvas.parentElement?.clientHeight ?? canvas.clientHeight ?? 180);
-    const zoom = this.loupePixelSize() * (this.loupeCaptureGeometry()?.scaleFactor ?? 1) / this.loupeSizeScale();
+    const zoom = this.loupePixelSize() * this.hdrLoupeSourceScale / this.loupeSizeScale();
     const halfWidth = Math.ceil(outputWidth / Math.max(zoom, 0.01) / 2) + 2;
     const halfHeight = Math.ceil(outputHeight / Math.max(zoom, 0.01) / 2) + 2;
     const left = Math.max(0, centerX - halfWidth);
@@ -1804,6 +1820,10 @@ export class ImageView {
   private loupeSampleRequest = 0;
 
   private lastLoupeSampleAt = 0;
+
+  private hdrSourceDimensions: { width: number; height: number } | null = null;
+
+  private hdrLoupeSourceScale = 1;
 
 
   /** Cells already logged for the current capture, to compare mapping across the whole window. */
@@ -3251,10 +3271,6 @@ export class ImageView {
         if (this.hdrImageAdjustmentActive()) void this.renderHdrImageAdjustments(true);
       });
 
-    this.desktop?.Loupe.onWindowGeometryChanged(() => {
-      if (this.loupeEnabled()) void this.captureLoupeAfterRender();
-    });
-
     const view = this.document.defaultView;
     if (view) {
       fromEvent(view, 'resize').pipe(takeUntilDestroyed()).subscribe(() => {
@@ -3884,48 +3900,66 @@ export class ImageView {
     this.loupeCaptureError.set(error instanceof Error ? error.message : String(error));
   };
 
-  private readonly sampleLoupeAtPosition = (position: { screenX: number; screenY: number }, force = false) => {
-    const geometry = this.loupeCaptureGeometry();
-    const view = this.document.defaultView;
-    if (!geometry || !view || !this.desktop || !this.loupeEnabled()) return;
-    // Convert Electron screen coordinates (DIP) to physical capture pixels
-    // using the official Windows display scale factor, not a ratio affected by
-    // rounded monitor/capture dimensions.
-    const relativeScreenX = position.screenX - geometry.x;
-    const relativeScreenY = position.screenY - geometry.y;
-    const x = relativeScreenX * geometry.scaleFactor;
-    const y = relativeScreenY * geometry.scaleFactor;
-    const windowsScaleX = x;
-    const windowsScaleY = y;
+  private readonly sampleLoupeAtPosition = (position: { screenX: number; screenY: number; clientX?: number; clientY?: number }, force = false) => {
+    const desktop = this.desktop;
+    const mouse = this.lastMousePosition();
+    const clientX = position.clientX ?? mouse?.clientX;
+    const clientY = position.clientY ?? mouse?.clientY;
+    const dimensions = this.hdrSourceDimensions;
+    if (!desktop || !this.loupeEnabled() || !dimensions || clientX === undefined || clientY === undefined) return;
+    const image = Array.from(this.document.querySelectorAll<HTMLImageElement>('.comparison-image:not(.hidden-variant)'))
+      .find(candidate => {
+        const bounds = candidate.getBoundingClientRect();
+        return candidate.naturalWidth > 0 && candidate.naturalHeight > 0 &&
+          clientX >= bounds.left && clientX < bounds.right && clientY >= bounds.top && clientY < bounds.bottom;
+      });
+    if (!image) {
+      this.loupeSample.set(null);
+      this.hdrLoupeActive.set(false);
+      return;
+    }
+    const bounds = image.getBoundingClientRect();
+    if (bounds.width <= 0 || bounds.height <= 0) return;
+    const scaleX = dimensions.width / bounds.width;
+    const scaleY = dimensions.height / bounds.height;
+    const sourceX = Math.max(0, Math.min(dimensions.width - 1, (clientX - bounds.left) * scaleX));
+    const sourceY = Math.max(0, Math.min(dimensions.height - 1, (clientY - bounds.top) * scaleY));
+    this.hdrLoupeSourceScale = Math.min(scaleX, scaleY);
     const now = performance.now();
     if (!force && now - this.lastLoupeSampleAt < 24) return;
     this.lastLoupeSampleAt = now;
     const request = ++this.loupeSampleRequest;
-    // Size the source crop for the longest viewport dimension. Ruler viewports
-    // are 560 px long, so a 140 px radius only covers their center at low zoom.
-    // Include the physical display scale and outer loupe size, but keep pixel
-    // magnification independent from the loupe's visual size.
     const shape = this.loupeShape();
     const viewportHalfExtent = shape === 'ruler' || shape === 'vertical-ruler' ? 280 : 140;
-    const effectiveZoom = this.loupePixelSize() * geometry.scaleFactor / this.loupeSizeScale();
-    const requestedRadius = Math.ceil(viewportHalfExtent / Math.max(effectiveZoom, 0.01)) + 16;
-    const radius = Math.max(3, Math.min(2048, requestedRadius));
-    this.desktop.Loupe.sample(x, y, radius)
-      .then(async sample => {
-        if (request === this.loupeSampleRequest && this.loupeEnabled()) {
-          this.loupeSample.set(sample);
-          this.loupeCaptureError.set(null);
-          if (sample) {
-            void this.renderHdrColorSwatch(sample);
-            await this.renderHdrLoupe(sample);
-          } else {
-            this.hdrLoupeActive.set(false);
-          }
-        }
+    const effectiveZoom = this.loupePixelSize() * this.hdrLoupeSourceScale / this.loupeSizeScale();
+    const radius = Math.max(3, Math.min(2048, Math.ceil(viewportHalfExtent / Math.max(effectiveZoom, 0.01)) + 16));
+    desktop.HdrSource.region(Math.floor(sourceX - radius), Math.floor(sourceY - radius), radius * 2 + 1, radius * 2 + 1)
+      .then(async region => {
+        if (request !== this.loupeSampleRequest || !this.loupeEnabled() || !region) return;
+        const centerX = sourceX - region.x;
+        const centerY = sourceY - region.y;
+        const pixelOffset = (Math.floor(centerY) * region.width + Math.floor(centerX)) * 4;
+        const red = halfToFloat(region.data[pixelOffset]);
+        const green = halfToFloat(region.data[pixelOffset + 1]);
+        const blue = halfToFloat(region.data[pixelOffset + 2]);
+        const rHex = hdrPixelHex(red);
+        const gHex = hdrPixelHex(green);
+        const bHex = hdrPixelHex(blue);
+        const color = `#${rHex}${gHex}${bHex}`;
+        const sample = {
+          width: dimensions.width, height: dimensions.height, x: region.x, y: region.y, radius,
+          regionWidth: region.width, regionHeight: region.height, centerX, centerY, data: region.data,
+          center: { r: red, g: green, b: blue, rHex, gHex, bHex, color },
+          pixels: []
+        };
+        this.loupeSample.set(sample);
+        this.loupeCaptureError.set(null);
+        void this.renderHdrColorSwatch(sample);
+        await this.renderHdrLoupe(sample);
       })
       .catch(error => {
         if (request === this.loupeSampleRequest && this.loupeEnabled()) {
-          this.fallbackLoupeToCss(error, 'HDR loupe pixel capture failed; switching to CSS (SDR) mode.');
+          this.fallbackLoupeToCss(error, 'HDR image pixel source failed; switching to CSS (SDR) mode.');
         }
       });
   };
@@ -4006,7 +4040,6 @@ export class ImageView {
     const desktop = this.desktop;
     if (!desktop || !this.hdrImageAdjustmentActive()) return;
     const request = ++this.hdrImageAdjustmentRequest;
-    const wasLoupeEnabled = this.loupeEnabled();
     this.hdrImageAdjustmentPending.set(true);
     this.hdrImageAdjustmentReady.set(false);
     try {
@@ -4025,29 +4058,29 @@ export class ImageView {
       };
       if (bounds.right <= bounds.left || bounds.bottom <= bounds.top) return;
       const visibleBounds = { left: bounds.left, top: bounds.top, width: bounds.right - bounds.left, height: bounds.bottom - bounds.top };
-      const geometry = wasLoupeEnabled && this.loupeCaptureGeometry()
-        ? this.loupeCaptureGeometry()!
-        : await desktop.Loupe.capture();
+      const sourceDimensions = await desktop.HdrSource.open(this.debugSelectedImagePath);
+      this.hdrSourceDimensions = sourceDimensions;
       if (request !== this.hdrImageAdjustmentRequest || !this.hdrImageAdjustmentActive()) return;
-      const scale = geometry.scaleFactor;
-      const captureLeft = (geometry.contentX + visibleBounds.left - geometry.x) * scale;
-      const captureTop = (geometry.contentY + visibleBounds.top - geometry.y) * scale;
-      const region = await desktop.Loupe.region(captureLeft, captureTop, visibleBounds.width * scale, visibleBounds.height * scale);
+      const sourceLeft = (visibleBounds.left - imageBounds.left) / imageBounds.width * sourceDimensions.width;
+      const sourceTop = (visibleBounds.top - imageBounds.top) / imageBounds.height * sourceDimensions.height;
+      const sourceWidth = visibleBounds.width / imageBounds.width * sourceDimensions.width;
+      const sourceHeight = visibleBounds.height / imageBounds.height * sourceDimensions.height;
+      const region = await desktop.HdrSource.region(sourceLeft, sourceTop, sourceWidth, sourceHeight);
       if (!region || request !== this.hdrImageAdjustmentRequest || !this.hdrImageAdjustmentActive()) return;
       this.hdrImageAdjustmentBounds.set(visibleBounds);
       this.hdrImageAdjustmentRegion = {
-        width: region.regionWidth,
-        height: region.regionHeight,
-        centerX: region.regionWidth / 2,
-        centerY: region.regionHeight / 2,
+        width: region.width,
+        height: region.height,
+        centerX: region.width / 2,
+        centerY: region.height / 2,
         data: region.data
       };
 
       // Sample the displayed image into an 8-bit SDR buffer aligned to the
       // exact visible area covered by the FP16 capture.
       const sdrCanvas = this.document.createElement('canvas');
-      sdrCanvas.width = region.regionWidth;
-      sdrCanvas.height = region.regionHeight;
+      sdrCanvas.width = region.width;
+      sdrCanvas.height = region.height;
       const sdrContext = sdrCanvas.getContext('2d', { willReadFrequently: true });
       if (!sdrContext || !image.complete || image.naturalWidth <= 0 || image.naturalHeight <= 0 ||
           imageBounds.width <= 0 || imageBounds.height <= 0) {
@@ -4057,8 +4090,8 @@ export class ImageView {
       const sy = Math.max(0, (visibleBounds.top - imageBounds.top) / imageBounds.height * image.naturalHeight);
       const sw = Math.min(image.naturalWidth - sx, visibleBounds.width / imageBounds.width * image.naturalWidth);
       const sh = Math.min(image.naturalHeight - sy, visibleBounds.height / imageBounds.height * image.naturalHeight);
-      sdrContext.drawImage(image, sx, sy, sw, sh, 0, 0, region.regionWidth, region.regionHeight);
-      this.hdrImageAdjustmentSdrPixels = new Uint8Array(sdrContext.getImageData(0, 0, region.regionWidth, region.regionHeight).data);
+      sdrContext.drawImage(image, sx, sy, sw, sh, 0, 0, region.width, region.height);
+      this.hdrImageAdjustmentSdrPixels = new Uint8Array(sdrContext.getImageData(0, 0, region.width, region.height).data);
       this.hdrImageAdjustmentSourceKey = 'capture-' + request + ':' + this.debugSelectedImagePath;
       await this.drawHdrImageAdjustments();
     } catch (error) {
@@ -4066,7 +4099,6 @@ export class ImageView {
       this.hdrImageAdjustmentReady.set(false);
       this.loupeCaptureError.set(error instanceof Error ? error.message : String(error));
     } finally {
-      if (!wasLoupeEnabled) await desktop.Loupe.release().catch(() => undefined);
       if (request === this.hdrImageAdjustmentRequest && !this.hdrImageAdjustmentReady()) {
         this.hdrImageAdjustmentPending.set(false);
       }
@@ -4150,24 +4182,21 @@ export class ImageView {
     this.hdrLoupeActive.set(false);
     this.hdrLoupeRenderer.dispose();
     this.loupeCapturePending.set(true);
-    // Allow Angular to update the DOM and let the browser/GPU present the final
-    // corrected frame before capturing the window. Two animation frames alone
-    // are not a guarantee that a newly submitted GPU frame has been presented.
-    await new Promise<void>(resolve => requestAnimationFrame(() =>
-      requestAnimationFrame(() => requestAnimationFrame(() => resolve()))
-    ));
+    await new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
     if (!this.loupeEnabled() || request !== this.loupeCaptureRequest) {
       this.loupeCapturePending.set(false);
       return;
     }
     try {
-      const geometry = await desktop.Loupe.capture();
-      this.loupeCaptureGeometry.set(geometry);
+      const sourcePath = this.debugSelectedImagePath;
+      if (!sourcePath || sourcePath === 'unknown' || sourcePath === 'none') throw new Error('No image source is selected.');
+      this.hdrSourceDimensions = await desktop.HdrSource.open(sourcePath);
+      this.loupeCaptureGeometry.set(null);
       const lastMouse = this.lastMousePosition();
       if (lastMouse) this.sampleLoupeAtPosition(lastMouse, true);
     } catch (error) {
-      this.loupeCaptureGeometry.set(null);
-      this.fallbackLoupeToCss(error, 'HDR loupe capture failed; switching to CSS (SDR) mode.');
+      this.hdrSourceDimensions = null;
+      this.fallbackLoupeToCss(error, 'HDR image source could not be opened; switching to CSS (SDR) mode.');
     } finally {
       if (request === this.loupeCaptureRequest) this.loupeCapturePending.set(false);
     }
