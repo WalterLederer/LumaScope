@@ -366,12 +366,7 @@
             <label class="channel-control"><span>Magnifier size<span>{{(loupeSizeScale()*100).toFixed(0)}}%</span></span><ui-slider [min]="0.5" [max]="1.2" [step]="0.1" [value]="loupeSizeScale()" (valueChange)="setLoupeSize($event)" /></label>
             <label class="channel-control"><span>Magnifier brightness<span>{{(loupeBrightness()*100).toFixed(0)}}%</span></span><ui-slider [min]="0" [max]="4" [step]=".01" [value]="loupeBrightness()" (valueChange)="setLoupeBrightness($event)" /></label>
             <div class="channel-control"><span>Magnifier Shape</span><div class="shape-row"><button [class.active]="loupeShape()==='circular'" title="Circle" (click)="setLoupeShape('circular')">◯</button><button [class.active]="loupeShape()==='rectangular'" title="Rectangle" (click)="setLoupeShape('rectangular')">▭</button><button [class.active]="loupeShape()==='ruler'" title="Horizontal ruler" (click)="setLoupeShape('ruler')">↔</button><button [class.active]="loupeShape()==='vertical-ruler'" title="Vertical ruler" (click)="setLoupeShape('vertical-ruler')">↕</button></div></div>
-              <details class="app-disclosure" [open]="sidebarSectionExpanded('loupeRenderer')" (toggle)="onSidebarDetailsToggle('loupeRenderer', $event)">
-                <summary class="section-heading">Magnifier renderer</summary>
-                @if(sidebarSectionExpanded('loupeRenderer')) {
-                  <button (click)="toggleLoupeRenderer()">{{loupeRendererMode()==='webgpu'?'WebGPU (HDR)':'CSS (SDR)'}}</button>
-                }
-              </details>
+              <div class="loupe-renderer-status" aria-label="Magnifier renderer">WebGPU (HDR)</div>
             }
           </details>
         }
