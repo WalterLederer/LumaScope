@@ -229,6 +229,21 @@ html body table:not([role="presentation"]) > tbody > tr:hover:not(.detail-virtua
   background-color: color-mix(in srgb, var(--lumascope-table-hover-color) var(--lumascope-table-hover-opacity), var(--detail-row-base-color, var(--detail-odd-row-color, #ffffff))) !important;
   filter: none !important;
 }
+
+/* Hover is only a brief pointer acknowledgement, never a persistent selection.
+   Fade its tint away after 200 ms even while the pointer remains over the row.
+   Selected rows keep their independent, persistent selection treatment. */
+@keyframes lumascope-table-hover-fade {
+  from {
+    background-color: color-mix(in srgb, var(--lumascope-table-hover-color) var(--lumascope-table-hover-opacity), var(--detail-row-base-color, var(--detail-odd-row-color, #ffffff)));
+  }
+  to {
+    background-color: var(--detail-row-base-color, var(--detail-odd-row-color, #ffffff));
+  }
+}
+html body table:not([role="presentation"]) > tbody > tr:hover:not(.detail-virtual-spacer):not(.selected):not([aria-selected="true"]):not(.selected-image):not(.selected-folder-row) > td {
+  animation: lumascope-table-hover-fade 200ms ease-out forwards !important;
+}
 /* Selection remains visible when focus leaves the table; focus adds a stronger edge. */
 html body table:not([role="presentation"]) > tbody > tr:is(.selected, [aria-selected="true"], .selected-image, .selected-folder-row):not(.detail-virtual-spacer) {
   outline: 1px solid color-mix(in srgb, var(--detail-selected-row-color, #d18b24) 48%, transparent) !important;
