@@ -666,11 +666,11 @@ const selectCaptureRectangle = async (): Promise<{
         .then(async () => {
           if (settled || window.isDestroyed()) return;
           const frame = monitorFrames[position];
-          const installScript = 'window.__desktopX=' + JSON.stringify(display.bounds.x)
+          const installScript = '(async()=>{window.__desktopX=' + JSON.stringify(display.bounds.x)
             + ';window.__desktopY=' + JSON.stringify(display.bounds.y)
-            + ';window.installLoupeFrame(' + JSON.stringify(frame.buffer.toString('base64'))
-            + ',' + frame.width + ',' + frame.height + ');';
-          await window.webContents.executeJavaScript(installScript.replace('window.installLoupeFrame(', 'await window.installLoupeFrame('), true);
+            + ';await window.installLoupeFrame(' + JSON.stringify(frame.buffer.toString('base64'))
+            + ',' + frame.width + ',' + frame.height + ');})()';
+          await window.webContents.executeJavaScript(installScript, true);
           frame.buffer = Buffer.alloc(0);
           if (settled || window.isDestroyed()) return;
           if (position === 0) { window.show(); window.focus(); }
