@@ -170,7 +170,16 @@ static int RunOneShotCapture(
     if (left < 0 || top < 0 || width < 1 || height < 1
         || static_cast<uint64_t>(left) + width > sourceDesc.Width
         || static_cast<uint64_t>(top) + height > sourceDesc.Height)
-        throw std::runtime_error("Requested DXGI capture rectangle is outside the monitor.");
+    {
+        throw std::runtime_error(
+            "Requested DXGI capture rectangle is outside the monitor: "
+            "left=" + std::to_string(left)
+            + ", top=" + std::to_string(top)
+            + ", width=" + std::to_string(width)
+            + ", height=" + std::to_string(height)
+            + ", texture=" + std::to_string(sourceDesc.Width)
+            + "x" + std::to_string(sourceDesc.Height) + ".");
+    }
 
     D3D11_TEXTURE2D_DESC stagingDesc{};
     stagingDesc.Width = static_cast<UINT>(width);
