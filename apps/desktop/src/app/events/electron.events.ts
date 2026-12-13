@@ -675,7 +675,7 @@ const selectCaptureRectangle = async (ownerWindow?: Electron.BrowserWindow | nul
             return;
           }
           const scale = display.scaleFactor || 1;
-          const monitor = displayMonitors[position];
+          const monitor = displayMonitors[0];
           finish({
             deviceName: monitor.deviceName || ('Display ' + (position + 1)),
             monitorHandle: String(monitor.handle),
