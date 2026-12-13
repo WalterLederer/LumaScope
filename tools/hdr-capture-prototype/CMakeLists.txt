@@ -18,3 +18,7 @@ target_link_libraries(hdr-capture PRIVATE d3d11 dxgi user32 windowsapp OpenEXR::
 add_executable(dxgi-capture dxgi-main.cpp)
 target_compile_definitions(dxgi-capture PRIVATE UNICODE _UNICODE NOMINMAX WIN32_LEAN_AND_MEAN)
 target_link_libraries(dxgi-capture PRIVATE d3d11 dxgi user32 OpenEXR::OpenEXR)
+
+add_executable(lumascope-dxgi-loupe dxgi-main.cpp)
+target_compile_definitions(lumascope-dxgi-loupe PRIVATE UNICODE _UNICODE NOMINMAX WIN32_LEAN_AND_MEAN)
+target_link_libraries(lumascope-dxgi-loupe PRIVATE d3d11 dxgi user32)
