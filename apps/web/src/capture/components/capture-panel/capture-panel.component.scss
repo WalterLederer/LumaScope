@@ -340,6 +340,25 @@
   cursor: pointer;
 }
 
+/* Source rows are menu entries, not raised application buttons. Keep their
+   text on the menu surface instead of inheriting the global 3D button theme. */
+.capture-panel .capture-source-row .capture-source-select {
+  appearance: none;
+  color: CanvasText;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  text-shadow: none;
+}
+
+.capture-panel .capture-source-row .capture-source-select:hover,
+.capture-panel .capture-source-row .capture-source-select:focus-visible {
+  color: CanvasText;
+  background: transparent;
+  box-shadow: none;
+}
+
 .capture-source-select > span {
   min-width: 0;
   padding: 6px 8px;
