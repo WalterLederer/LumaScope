@@ -586,7 +586,7 @@ const selectCaptureRectangle = async (ownerWindow?: Electron.BrowserWindow | nul
     : 'light';
   if (!display || !monitors.length) throw new Error('No active display is available for rectangle capture.');
 
-  const displayMonitors = [display].map((display, position) => {
+  const displayMonitors = [display].map(display => {
     const width = Math.round(display.bounds.width * display.scaleFactor);
     const height = Math.round(display.bounds.height * display.scaleFactor);
     const indexed = monitors[position];
