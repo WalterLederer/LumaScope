@@ -121,6 +121,7 @@
       <section class="loupe-sdr-info" aria-label="SDR pixel information">
         <div class="loupe-info-subheading"><span class="loupe-rgb-swatch" [style.background-color]="pixelColor() ? 'rgb(' + pixelColor()?.r + ' ' + pixelColor()?.g + ' ' + pixelColor()?.b + ')' : 'transparent'" aria-hidden="true"></span><span>SDR RGB · 8 bit</span></div>
         @if (pixelColor(); as rgb) {
+          <div class="loupe-hdr-hex"><span>0x{{ rgb.r.toString(16).padStart(2, '0').toUpperCase() }}</span><span>0x{{ rgb.g.toString(16).padStart(2, '0').toUpperCase() }}</span><span>0x{{ rgb.b.toString(16).padStart(2, '0').toUpperCase() }}</span></div>
           <div class="loupe-channel-meters" aria-label="SDR RGB channel values and levels">
             <div class="loupe-channel-meter"><span class="loupe-rgb-track"><span class="loupe-rgb-fill red" [style.width.%]="rgb.r / 255 * 100"></span></span></div>
             <div class="loupe-channel-meter"><span class="loupe-rgb-track"><span class="loupe-rgb-fill green" [style.width.%]="rgb.g / 255 * 100"></span></span></div>
@@ -131,34 +132,34 @@
       <section class="loupe-hdr-info" aria-label="HDR pixel information">
         <div class="loupe-info-subheading"><span class="loupe-rgb-swatch loupe-hdr-swatch-container" aria-hidden="true"><canvas class="loupe-hdr-swatch-canvas"></canvas></span><span>HDR RGB · FP16/scRGB</span></div>
         @if (loupeHdrRgb(); as hdr) {
+          <div class="loupe-hdr-hex"><span>0x{{ hdr.rHex }}</span><span>0x{{ hdr.gHex }}</span><span>0x{{ hdr.bHex }}</span></div>
           <div class="loupe-channel-meters hdr-rgb-channels">
             <div class="loupe-channel-meter"><span class="loupe-rgb-track hdr-rgb-track"><span class="loupe-rgb-fill red" [style.width.%]="hdrRgbBarWidth(hdr.r)"></span></span></div>
             <div class="loupe-channel-meter"><span class="loupe-rgb-track hdr-rgb-track"><span class="loupe-rgb-fill green" [style.width.%]="hdrRgbBarWidth(hdr.g)"></span></span></div>
             <div class="loupe-channel-meter"><span class="loupe-rgb-track hdr-rgb-track"><span class="loupe-rgb-fill blue" [style.width.%]="hdrRgbBarWidth(hdr.b)"></span></span></div>
           </div>
           <div class="loupe-hdr-linear"><span class="loupe-scrgb-values">{{ hdr.r | number:'1.0-4' }}</span><span class="loupe-scrgb-values">{{ hdr.g | number:'1.0-4' }}</span><span class="loupe-scrgb-values">{{ hdr.b | number:'1.0-4' }}</span><span class="loupe-scrgb-label">scRGB</span></div>
-          <div class="loupe-hdr-hex"><span>0x{{ hdr.rHex }}</span><span>0x{{ hdr.gHex }}</span><span>0x{{ hdr.bHex }}</span></div>
         } @else { <div class="loupe-capture-error">HDR pixel unavailable</div> }
       </section>
       @if (loupeShowsCapturePreview()) {
         <section class="loupe-hdr-info loupe-capture-pixel-info" aria-label="Screen capture FP16 pixel information">
           <div class="loupe-info-subheading"><span class="loupe-rgb-swatch loupe-capture-rgb-swatch-container" aria-hidden="true"><canvas class="loupe-capture-rgb-swatch-canvas"></canvas></span><span>Screen capture · FP16/scRGB</span></div>
           @if (loupeCaptureRgb(); as captureRgb) {
+          <div class="loupe-hdr-hex"><span>0x{{ captureRgb.rHex }}</span><span>0x{{ captureRgb.gHex }}</span><span>0x{{ captureRgb.bHex }}</span></div>
             <div class="loupe-channel-meters hdr-rgb-channels">
               <div class="loupe-channel-meter"><span class="loupe-rgb-track hdr-rgb-track"><span class="loupe-rgb-fill red" [style.width.%]="hdrRgbBarWidth(captureRgb.r)"></span></span></div>
               <div class="loupe-channel-meter"><span class="loupe-rgb-track hdr-rgb-track"><span class="loupe-rgb-fill green" [style.width.%]="hdrRgbBarWidth(captureRgb.g)"></span></span></div>
               <div class="loupe-channel-meter"><span class="loupe-rgb-track hdr-rgb-track"><span class="loupe-rgb-fill blue" [style.width.%]="hdrRgbBarWidth(captureRgb.b)"></span></span></div>
             </div>
             <div class="loupe-hdr-linear"><span class="loupe-scrgb-values">{{ captureRgb.r * 0.5 | number:'1.0-4' }}</span><span class="loupe-scrgb-values">{{ captureRgb.g * 0.5 | number:'1.0-4' }}</span><span class="loupe-scrgb-values">{{ captureRgb.b * 0.5 | number:'1.0-4' }}</span><span class="loupe-scrgb-label">scRGB</span></div>
-            <div class="loupe-hdr-hex"><span>0x{{ captureRgb.rHex }}</span><span>0x{{ captureRgb.gHex }}</span><span>0x{{ captureRgb.bHex }}</span></div>
-          } @else { <div class="loupe-capture-error">Capture pixel unavailable</div> }
+            } @else { <div class="loupe-capture-error">Capture pixel unavailable</div> }
         </section>
       }
       </section>
     </details>
   </ng-template>
 
-  @if (loupeEnabled() && selected !== null) {
+  @if (loupeEnabled() && selected !== null && isSelectedFilePreviewSupported()) {
 <aside class="hdr-loupe-overlay" [class.circular]="loupeShape() === 'circular'" [class.rectangular]="loupeShape() === 'rectangular'" [class.ruler]="loupeShape() === 'ruler'" [style.left.px]="loupePosition().x" [style.top.px]="loupePosition().y" [style.transform]="'scale(' + loupeSizeScale() + ')'" aria-label="HDR cursor loupe" aria-live="off">
       @if (loupeShape() !== 'ruler' && loupeShape() !== 'vertical-ruler') {
         <div class="loupe-handle" aria-hidden="true"></div>
@@ -402,7 +403,7 @@
       @if (activeImageSidebarTab() === 'image' && activeImageSubTab() === 'zoom') {
       <section class="magnifier-section">
         
-        <label class="magnifier-enable-toggle"><input type="checkbox" [checked]="loupeEnabled()" (change)="toggleLoupe($any($event.target).checked)"/> Enable magnifier</label>
+        <label class="magnifier-enable-toggle"><input type="checkbox" [checked]="loupeEnabled()" [disabled]="!isSelectedFilePreviewSupported()" (change)="toggleLoupe($any($event.target).checked)"/> Enable magnifier</label>
          <details class="app-disclosure" [open]="sidebarSectionExpanded('loupe')" (toggle)="onSidebarDetailsToggle('loupe', $event)">
            <summary class="section-heading">Magnifier (M)</summary>
         @if(sidebarSectionExpanded('loupe')) {
