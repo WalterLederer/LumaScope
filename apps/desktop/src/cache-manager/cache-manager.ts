@@ -22,7 +22,7 @@ const THUMBNAIL_CACHE_VERSION = 2;
 const OFFLINE_REVERSE_GEOCODING_PROVIDER_ID = 2;
 // Bump when the bundled thumbnail decoder support changes so failed files are retried.
 const THUMBNAIL_FAILURE_VERSION = 2;
-const DNG_THUMBNAIL_CACHE_VERSION = 3;
+const DNG_THUMBNAIL_CACHE_VERSION = 4;
 const OHSP_THUMBNAIL_CACHE_VERSION = 13;
 const THUMBNAIL_CACHE_TAG = 'sidecar-thumbnail-v2';
 const FULLSIZE_CACHE_VERSION = 38;
