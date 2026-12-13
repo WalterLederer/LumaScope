@@ -355,6 +355,80 @@ async function decodeCameraRawToVips(
       const cameraMatrix = Array.from({ length: 3 }, (_, row) =>
         Array.from({ length: 4 }, (_, column) => decoder.getCmatrix(row, column))
       );
+      const cameraWb = [ 0, 1, 2 ].map((channel) => decoder.getCamMul(channel));
+      const transformedStats = sourcePixels && channelCount !== null && channelCount >= 3
+        ? (() => {
+          const histogramOffset = 8192;
+          const histograms = Array.from({ length: 3 }, () => new Uint32Array(16384));
+          const minimum = [ Infinity, Infinity, Infinity ];
+          const maximum = [ -Infinity, -Infinity, -Infinity ];
+          const centerMinimum = [ Infinity, Infinity, Infinity ];
+          const centerMaximum = [ -Infinity, -Infinity, -Infinity ];
+          const centerCount = centerWidth * centerHeight;
+          const aboveWhite = [ 0, 0, 0 ];
+          const belowZero = [ 0, 0, 0 ];
+          let clippedGreenPixel: number[] | null = null;
+          for (let pixel = 0; pixel < rawWidth * rawHeight; pixel++) {
+            const offset = pixel * channelCount;
+            const x = pixel % rawWidth;
+            const y = Math.floor(pixel / rawWidth);
+            const inCenter = x >= centerLeft && x < centerLeft + centerWidth &&
+              y >= centerTop && y < centerTop + centerHeight;
+            const camera = [
+              sourcePixels[offset] * cameraWb[0],
+              sourcePixels[offset + 1] * cameraWb[1],
+              sourcePixels[offset + 2] * cameraWb[2]
+            ];
+            const rgb = [ 0, 1, 2 ].map((row) =>
+              cameraToSrgb[row][0] * camera[0] +
+              cameraToSrgb[row][1] * camera[1] +
+              cameraToSrgb[row][2] * camera[2]
+            );
+            if (sourcePixels[offset + 1] === 4095 && clippedGreenPixel === null) {
+              clippedGreenPixel = [ x, y, ...camera, ...rgb ];
+            }
+            for (let channel = 0; channel < 3; channel++) {
+              const value = rgb[channel];
+              minimum[channel] = Math.min(minimum[channel], value);
+              maximum[channel] = Math.max(maximum[channel], value);
+              if (value > 4095) aboveWhite[channel]++;
+              if (value < 0) belowZero[channel]++;
+              const bin = Math.max(0, Math.min(16383, Math.round(value) + histogramOffset));
+              histograms[channel][bin]++;
+              if (inCenter) {
+                centerMinimum[channel] = Math.min(centerMinimum[channel], value);
+                centerMaximum[channel] = Math.max(centerMaximum[channel], value);
+              }
+            }
+          }
+          const percentile = (histogram: Uint32Array, fraction: number, count: number): number => {
+            const target = Math.ceil(count * fraction);
+            let accumulated = 0;
+            for (let bin = 0; bin < histogram.length; bin++) {
+              accumulated += histogram[bin];
+              if (accumulated >= target) return bin - histogramOffset;
+            }
+            return histogram.length - 1 - histogramOffset;
+          };
+          return {
+            operation: 'camera white balance then LibRaw camera-to-linear-sRGB matrix; values remain in 12-bit code-value scale',
+            global: [ 0, 1, 2 ].map((channel) => ({
+              min: minimum[channel],
+              max: maximum[channel],
+              p50: percentile(histograms[channel], 0.5, rawWidth * rawHeight),
+              p99: percentile(histograms[channel], 0.99, rawWidth * rawHeight),
+              p999: percentile(histograms[channel], 0.999, rawWidth * rawHeight),
+              above4095: aboveWhite[channel],
+              belowZero: belowZero[channel]
+            })),
+            center: [ 0, 1, 2 ].map((channel) => ({
+              min: centerMinimum[channel],
+              max: centerMaximum[channel]
+            })),
+            firstGreenClippedPixel: clippedGreenPixel
+          };
+        })()
+        : null;
       console.info('[RawSource] DNG unpacked source diagnostics\\n' + JSON.stringify({
         source,
         sourceLayout,
@@ -368,6 +442,7 @@ async function decodeCameraRawToVips(
         blackLevels: [ 0, 1, 2, 3 ].map((channel) => decoder.getBlackLevel(channel)),
         linearMax: [ 0, 1, 2, 3 ].map((channel) => decoder.getLinearMax(channel)),
         cameraWhiteBalance: [ 0, 1, 2, 3 ].map((channel) => decoder.getCamMul(channel)),
+        transformedStats,
         daylightMultipliers: [ 0, 1, 2, 3 ].map((channel) => decoder.getPreMul(channel)),
         cameraToXyz,
         cameraToSrgb,
