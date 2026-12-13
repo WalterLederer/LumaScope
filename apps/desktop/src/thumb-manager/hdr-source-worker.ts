@@ -2,7 +2,7 @@ import { parentPort } from 'node:worker_threads';
 import Vips from 'wasm-vips';
 import type { ImageHistogram } from 'internal-api';
 
-type OpenRequest = { id: string; type: 'open'; source: string; key: string; displayHeadroom: number };
+type OpenRequest = { id: string; type: 'open'; source: string; key: string; displayHeadroom: number; dynamicRange: 'hdr' | 'sdr' };
 type RegionRequest = { id: string; type: 'region'; source: string; key: string; displayHeadroom: number; x: number; y: number; width: number; height: number };
 type HistogramRequest = { id: string; type: 'histogram'; source: string; key: string; displayHeadroom: number };
 type ReleaseRequest = { id: string; type: 'release' };
@@ -94,7 +94,7 @@ const readUhdrGainmapMetadata = (image: Vips.Image): Record<string, unknown> => 
 };
 
 
-const openSource = async (source: string, key: string, displayHeadroom: number): Promise<{ width: number; height: number; diagnostics: Record<string, unknown> }> => {
+const openSource = async (source: string, key: string, displayHeadroom: number, dynamicRange: 'hdr' | 'sdr'): Promise<{ width: number; height: number; diagnostics: Record<string, unknown> }> => {
   if (sourceKey === key && sourcePixels) return { width: sourceWidth, height: sourceHeight, diagnostics: sourceDiagnostics ?? {} };
 
   const vips = await getVips();
@@ -125,7 +125,9 @@ const openSource = async (source: string, key: string, displayHeadroom: number):
   // Use libvips' native Ultra HDR reconstruction. The previous custom
   // per-pixel gainmap loop was both much slower and produced a weaker HDR
   // result than the decoder that originally powered the loupe.
-  using linear = encoded.UHDR2scRGB();
+  using linear = dynamicRange === 'hdr'
+    ? encoded.UHDR2scRGB()
+    : encoded.colourspace('scrgb');
   if (linear.bands < 3) throw new Error('The HDR source does not contain three RGB channels.');
 
   // Record the decoder output and corresponding encoded gainmap pixels at the
@@ -154,7 +156,8 @@ const openSource = async (source: string, key: string, displayHeadroom: number):
   const decodedDiagnostics = {
     ...diagnostics,
     displayHeadroom,
-    decoder: 'libvips-uhdr2scRGB',
+    decoder: dynamicRange === 'hdr' ? 'libvips-UHDR2scRGB' : 'libvips-colourspace-scrgb',
+    dynamicRange,
     sdrBaseSamples,
     decodedSamples
   };
@@ -258,7 +261,7 @@ let requestQueue: Promise<void> = Promise.resolve();
 const handleRequest = async (request: Request): Promise<void> => {
   try {
     if (request.type === 'open') {
-      const dimensions = await openSource(request.source, request.key, request.displayHeadroom);
+      const dimensions = await openSource(request.source, request.key, request.displayHeadroom, request.dynamicRange);
       parentPort?.postMessage({ id: request.id, success: true, ...dimensions } satisfies Response);
       return;
     }
