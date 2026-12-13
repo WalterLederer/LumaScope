@@ -240,7 +240,7 @@ const decodeWeightedUhdr = (
     pixels[offset + 1] = xyzToSrgb[3] * outX + xyzToSrgb[4] * outY + xyzToSrgb[5] * outZ;
     pixels[offset + 2] = xyzToSrgb[6] * outX + xyzToSrgb[7] * outY + xyzToSrgb[8] * outZ;
   }
-  const output = vips.Image.newFromMemory(pixels, encoded.width, encoded.height, 3, 'float');
+  const output = vips.Image.newFromMemory(pixels, encoded.width, encoded.height, 3, vips.BandFormat.float);
   return { image: output, gainmapWeight };
 };
 
