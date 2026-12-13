@@ -780,6 +780,7 @@ const showRectangleCaptureSuccessFeedback = (): void => {
     webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true }
   });
   feedback.setAlwaysOnTop(true, 'screen-saver');
+  feedback.setIgnoreMouseEvents(true);
   feedback.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
   feedback.on('closed', () => {
     if (rectangleFeedbackWindow === feedback) rectangleFeedbackWindow = null;
