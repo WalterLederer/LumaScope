@@ -173,13 +173,16 @@ export class CapturePanelComponent {
         displayMode: this.windowDisplayMode({ ...window, monitorIndex: resolvedMonitorIndex }),
         status: window.isMinimized
           ? '[Minimized]'
-          : window.width < 100
-            || window.height < 100
-            || this.unavailableTargets().includes(value)
-              ? '[Not capturable]'
-              : systemHost ? '[System host]' : '',
+          : window.isFullyVisible === false
+            ? '[Partially covered]'
+            : window.width < 100
+              || window.height < 100
+              || this.unavailableTargets().includes(value)
+                ? '[Not capturable]'
+                : systemHost ? '[System host]' : '',
         minimized: !!window.isMinimized,
-        unavailable: window.width < 100 || window.height < 100 || !!window.isMinimized || this.unavailableTargets().includes(value),
+        unavailable: window.width < 100 || window.height < 100 || !!window.isMinimized
+          || window.isFullyVisible === false || this.unavailableTargets().includes(value),
         systemHost
       };
     });
