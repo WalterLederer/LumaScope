@@ -6,6 +6,7 @@ import { IpcHandler } from '../app/decorators/ipc-handler';
 import { Injector } from '../injector/injector';
 import { getFullSizeDerivative } from '../protocol-handler/full-size-derivative';
 import { registerAppShutdownTask } from '../app/shutdown-tasks';
+import { queryWindowsHdrDisplayHeadroom } from '../app/windows-hdr-display';
 
 type HdrSourceResponse = {
   id: string;
@@ -37,6 +38,8 @@ export class HdrSourceManager {
   @IpcHandler({ name: 'HdrSource.open' })
   readonly open = async (_: unknown, source: string): Promise<{ width: number; height: number }> => {
     console.info(`[HDR source] open requested ${JSON.stringify({ file: basename(source), extension: extname(source).toLowerCase() })}`);
+    const displayHeadroom = queryWindowsHdrDisplayHeadroom();
+    console.info(`[HDR source] Windows display headroom ${JSON.stringify(displayHeadroom)}`);
     this.activeSource = null;
     const injector = Injector.getInstance();
     const thumbManager = injector.inject('ThumbManager');
