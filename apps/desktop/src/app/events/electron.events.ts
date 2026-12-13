@@ -575,14 +575,18 @@ const selectCaptureRectangle = async (ownerWindow?: Electron.BrowserWindow | nul
   displayBounds: Electron.Rectangle; x: number; y: number; width: number; height: number;
 }> => {
   const displays = screen.getAllDisplays();
+  const cursor = screen.getCursorScreenPoint();
+  const activeDisplay = screen.getDisplayNearestPoint(cursor);
+  const position = displays.findIndex(display => display.id === activeDisplay.id);
+  const display = displays[position];
   const monitors = enumerateMonitors();
   const themeWindow = ownerWindow && !ownerWindow.isDestroyed() ? ownerWindow : App.mainWindow;
   const appTheme: 'dark' | 'light' = themeWindow && !themeWindow.isDestroyed() && !themeWindow.webContents.isDestroyed()
     ? await themeWindow.webContents.executeJavaScript("document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light'").catch(() => 'light' as const)
     : 'light';
-  if (!displays.length || !monitors.length) throw new Error('No displays are available for rectangle capture.');
+  if (!display || !monitors.length) throw new Error('No active display is available for rectangle capture.');
 
-  const displayMonitors = displays.map((display, position) => {
+  const displayMonitors = [display].map((display, position) => {
     const width = Math.round(display.bounds.width * display.scaleFactor);
     const height = Math.round(display.bounds.height * display.scaleFactor);
     const indexed = monitors[position];
@@ -622,8 +626,7 @@ const selectCaptureRectangle = async (ownerWindow?: Electron.BrowserWindow | nul
       else reject(new Error('Rectangle selection was cancelled.'));
     };
 
-    for (let position = 0; position < displays.length; position++) {
-      const display = displays[position];
+    {
       const html = [
         '<!doctype html><html data-theme="' + appTheme + '"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">',
         '<style>*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;cursor:wait;background:transparent;font:600 18px "Segoe UI",sans-serif;color:#fff}',
@@ -698,7 +701,7 @@ const selectCaptureRectangle = async (ownerWindow?: Electron.BrowserWindow | nul
           await window.webContents.executeJavaScript('window.prepareLoupe()', true);
           if (settled || window.isDestroyed()) return;
           readyCount++;
-          if (readyCount !== displays.length || preparingAndShowing) return;
+          if (readyCount !== 1 || preparingAndShowing) return;
           preparingAndShowing = true;
           try {
             // Show an explicit preparation state while the monitor frames are captured.
@@ -737,11 +740,7 @@ const selectCaptureRectangle = async (ownerWindow?: Electron.BrowserWindow | nul
               frame.buffer = Buffer.alloc(0);
             }
             if (settled) return;
-            windows.forEach((selectionWindow, index) => {
-              if (selectionWindow.isDestroyed()) return;
-              if (index === 0) selectionWindow.focus();
-              else selectionWindow.showInactive();
-            });
+            windows[0]?.focus();
             // Keep the desktop dimmed until the captured FP16 frame is installed and
             // the magnifier has been rendered at the current pointer position.
             App.restoreCaptureDimOverlay();
