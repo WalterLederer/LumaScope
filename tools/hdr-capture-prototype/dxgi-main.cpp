@@ -11,6 +11,7 @@
 
 #include <algorithm>
 #include <chrono>
+#include <cwchar>
 #include <cstdint>
 #include <filesystem>
 #include <fstream>
