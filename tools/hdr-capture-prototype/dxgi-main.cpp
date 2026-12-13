@@ -3,11 +3,13 @@
 #include <dxgi1_6.h>
 #include <wrl/client.h>
 
+#ifndef LUMASCOPE_DXGI_LOUPE_SERVER_ONLY
 #include <OpenEXR/ImfRgbaFile.h>
 #include <OpenEXR/ImfHeader.h>
 #include <OpenEXR/ImfStringAttribute.h>
 #include <OpenEXR/ImfChromaticitiesAttribute.h>
 #include <Imath/ImathBox.h>
+#endif
 
 #include <algorithm>
 #include <array>
@@ -63,6 +65,7 @@ static void SaveBmp(const std::filesystem::path& path, const uint8_t* pixels,
                   static_cast<std::streamsize>(width * 4));
 }
 
+#ifndef LUMASCOPE_DXGI_LOUPE_SERVER_ONLY
 static void SaveExr(const std::filesystem::path& path, const uint8_t* pixels,
                     int width, int height, UINT rowPitch)
 {
@@ -98,6 +101,7 @@ static void SaveExr(const std::filesystem::path& path, const uint8_t* pixels,
 
     std::cout << "FP16 RGB min/max: " << minValue << " / " << maxValue << "\n";
 }
+#endif
 
 
 
@@ -273,6 +277,7 @@ static int RunLoupeServer(
     }
 }
 
+#ifndef LUMASCOPE_DXGI_LOUPE_SERVER_ONLY
 static int RunLoupeLoop(
     ID3D11Device* device,
     ID3D11DeviceContext* context,
@@ -516,6 +521,8 @@ static int RunLoupeLoop(
     std::cout << "No full-frame GPU copy or CPU readback was performed.\n";
     return 0;
 }
+#endif
+
 int wmain(int argc, wchar_t** argv)
 {
     try
@@ -695,6 +702,7 @@ int wmain(int argc, wchar_t** argv)
                                   desktopTexture.Get(), selectedDesc.DesktopCoordinates);
         }
 
+#ifndef LUMASCOPE_DXGI_LOUPE_SERVER_ONLY
         if (loupeMode)
         {
             if (sourceDesc.Format != DXGI_FORMAT_R16G16B16A16_FLOAT)
@@ -757,6 +765,7 @@ int wmain(int argc, wchar_t** argv)
                   << " region: " << savedPath.string() << "\n";
         std::cout << "Duplication session remained alive through region readback.\n";
         return 0;
+#endif
     }
     catch (const std::exception& error)
     {
