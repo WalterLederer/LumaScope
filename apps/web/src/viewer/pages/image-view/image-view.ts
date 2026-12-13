@@ -478,6 +478,9 @@ export class ImageView {
   protected readonly isSelectedFilePreviewSupported = computed(() =>
     imagePreviewExtensions.has(this.selectedFileExtension())
   );
+  private readonly disableLoupeForUnsupportedFileEffect = effect(() => {
+    if (!this.isSelectedFilePreviewSupported() && this.loupeEnabled()) this.toggleLoupe(false);
+  });
   protected readonly selectedFileTypeIcon = signal<string | null>(null);
   private readonly selectedFileTypeIconEffect = effect(onCleanup => {
     const image = this.selectedImageSignal();
