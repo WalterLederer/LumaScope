@@ -128,7 +128,8 @@ The DXGI executable also has a `--loupe` diagnostic mode. It keeps one Desktop D
 
 - Copies the cursor-centered **268×268 FP16 region directly from each acquired desktop texture** into a small D3D11 GPU texture before releasing the duplication frame.
 - Uses DXGI frame notifications, including pointer updates, to drive crop updates; it does not start a new capture for each mouse event.
-- Performs exactly one CPU readback at the end, for the small crop only. It never copies the full desktop texture or reads the full desktop frame back to CPU memory.
+- Uses a three-slot D3D11 staging ring to read back only the small FP16 crop asynchronously while the loop runs. Completed crops are copied into CPU buffers; if all three slots are still busy, that readback is skipped and counted.
+- Never copies the full desktop texture or reads the full desktop frame back to CPU memory.
 
 Run on the HDR monitor with the cursor over that monitor:
 
@@ -137,4 +138,4 @@ cmake --build build --config Release
 .\build\Release\dxgi-capture.exe --loupe .\dxgi-loupe
 ```
 
-The report separates frame acquisitions/timeouts, frames reporting mouse updates, and small-crop GPU-copy command submission. These CPU-side submission timings are not GPU completion timings; the final crop readback is the synchronization point. This diagnostic validates the GPU data path and cursor-driven crop reuse, but it does not yet share the D3D11 texture with Electron/WebGPU or implement the production overlay.
+The report separates frame acquisitions/timeouts, frames reporting mouse updates, GPU crop submission, and asynchronous small-crop readback. It reports completed/skipped readbacks, bytes copied, and cumulative/maximum Map+memcpy time. GPU command submission timings are not GPU completion timings. This diagnostic validates the GPU data path and cursor-driven crop reuse, but it does not yet share the D3D11 texture with Electron/WebGPU or implement the production overlay.
