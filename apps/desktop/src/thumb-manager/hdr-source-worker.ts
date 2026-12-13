@@ -100,10 +100,31 @@ const openSource = async (source: string, key: string, displayHeadroom: number):
   const vips = await getVips();
   using encoded = vips.Image.newFromFile(source, { access: 'random' });
   const diagnostics = readUhdrGainmapMetadata(encoded);
+  // Keep a few SDR-base samples beside the reconstructed scRGB values. This
+  // distinguishes a decoder/gainmap problem from differences in the browser's
+  // HDR-to-SDR canvas readback without copying the entire source image.
+  const diagnosticPoints = [
+    [Math.floor(encoded.width / 2), Math.floor(encoded.height / 2)],
+    [Math.floor(encoded.width / 4), Math.floor(encoded.height / 2)],
+    [Math.floor(encoded.width * 3 / 4), Math.floor(encoded.height / 2)]
+  ];
+  const srgbToLinear = (value: number): number =>
+    value <= 0.04045 ? value / 12.92 : Math.pow((value + 0.055) / 1.055, 2.4);
+  const sdrBaseSamples = diagnosticPoints.map(([x, y]) => {
+    using pixel = encoded.extractArea(x, y, 1, 1);
+    const values = pixel.writeToMemory();
+    const scale = values instanceof Uint8Array || values instanceof Uint8ClampedArray ? 255 : 1;
+    const encodedRgb = [0, 1, 2].map(channel => Number(values[channel] ?? 0) / scale);
+    return {
+      x, y,
+      encodedRgb: encodedRgb.map(value => Number(value.toFixed(4))),
+      linearRgb: encodedRgb.map(value => Number(srgbToLinear(value).toFixed(4)))
+    };
+  });
   // Use libvips' native Ultra HDR reconstruction. The previous custom
   // per-pixel gainmap loop was both much slower and produced a weaker HDR
   // result than the decoder that originally powered the loupe.
-  const decodedDiagnostics = { ...diagnostics, displayHeadroom, decoder: 'libvips-uhdr2scRGB' };
+  const decodedDiagnostics = { ...diagnostics, displayHeadroom, decoder: 'libvips-uhdr2scRGB', sdrBaseSamples };
   using linear = encoded.uhdr2scRGB();
   if (linear.bands < 3) throw new Error('The HDR source does not contain three RGB channels.');
 
