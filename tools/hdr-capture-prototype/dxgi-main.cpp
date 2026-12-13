@@ -163,7 +163,6 @@ static int RunOneShotCapture(
     ID3D11DeviceContext* context,
     IDXGIOutputDuplication* duplication,
     ID3D11Texture2D* desktopTexture,
-    const RECT& monitorBounds,
     int left, int top, int width, int height)
 {
     D3D11_TEXTURE2D_DESC sourceDesc{};
@@ -662,7 +661,7 @@ int wmain(int argc, wchar_t** argv)
             const int width = std::stoi(argv[5]);
             const int height = std::stoi(argv[6]);
             return RunOneShotCapture(device.Get(), context.Get(), duplication.Get(),
-                desktopTexture.Get(), selectedDesc.DesktopCoordinates, left, top, width, height);
+                desktopTexture.Get(), left, top, width, height);
         }
 
         if (serverMode || captureMode)
