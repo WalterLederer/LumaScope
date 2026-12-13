@@ -1,4 +1,4 @@
-import { captureApiSupport, ScreenCapture } from '@screen-capture/node';
+import { captureDxgiRegion } from './dxgi-capture-host';
 
 interface CapturedFrame {
   buffer: Buffer;
@@ -43,193 +43,22 @@ const readPixel = (frame: CapturedFrame, x: number, y: number) => {
   };
 };
 
-const describeCaptureError = (error: unknown, phase: string): Error => {
-  const value = error as { message?: unknown; code?: unknown; hresult?: unknown } | null;
-  const message = value && typeof value.message === 'string' ? value.message : String(error);
-  const explicitCode = value && (typeof value.hresult === 'string' || typeof value.hresult === 'number')
-    ? String(value.hresult)
-    : value && (typeof value.code === 'string' || typeof value.code === 'number')
-      ? String(value.code)
-      : message.match(/(?:HRESULT[=: ]*|DXGI_ERROR_[A-Z_]*\s*\(?)(0x[0-9a-f]{8})/i)?.[1] ?? '';
-  const dxgiDescriptions: Record<string, string> = {
-    '0x887a0005': 'DXGI_ERROR_DEVICE_REMOVED (GPU/device reset or driver restart)',
-    '0x887a0006': 'DXGI_ERROR_DEVICE_HUNG (GPU stopped responding)',
-    '0x887a0004': 'DXGI_ERROR_UNSUPPORTED (unsupported operation or format)',
-    '0x887a0001': 'DXGI_ERROR_INVALID_CALL (invalid graphics API call)'
-  };
-  const code = explicitCode ? `; code/HRESULT=${explicitCode}${dxgiDescriptions[explicitCode.toLowerCase()] ? ` — ${dxgiDescriptions[explicitCode.toLowerCase()]}` : ''}` : '';
-  return new Error(`Capture phase: ${phase}. ${message}${code}`);
-};
-
-type LoupeCaptureFormat = 'rgba16F' | 'rgba8';
-
-interface CaptureProbeResult {
-  label: string;
-  requestedColorFormat: LoupeCaptureFormat;
-  cursorCapture: boolean;
-  started: boolean;
-  startDurationMs?: number;
-  firstFrameDurationMs?: number;
-  frameReceived: boolean;
-  actualColorFormat?: string;
-  width?: number;
-  height?: number;
-  rowPitch?: number;
-  bufferByteLength?: number;
-  layoutValid?: boolean;
-  error?: string;
-  stopError?: string;
-}
-
-const runCaptureProbe = async (
-  monitorIndex: number,
-  requestedColorFormat: LoupeCaptureFormat,
-  cursorCapture: boolean,
-  timeoutMs: number,
-  label: string
-): Promise<{ report: CaptureProbeResult; frame?: CapturedFrame }> => {
-  const apiSupport = captureApiSupport();
-  const capture = new ScreenCapture({
-    monitorIndex,
-    colorFormat: requestedColorFormat as unknown as ConstructorParameters<typeof ScreenCapture>[0]['colorFormat'],
-    cursorCapture,
-    // Keep the border disabled where supported, but omit the option on older Windows builds.
-    ...(apiSupport.borderSettings ? { drawBorder: false } : {}),
-    // Likewise, omit the minimum-update option unless the API explicitly supports it.
-    ...(apiSupport.minimumUpdateInterval ? { minimumUpdateIntervalMs: 0 } : {})
-  });
-  const report: CaptureProbeResult = {
-    label,
-    requestedColorFormat,
-    cursorCapture,
-    started: false,
-    frameReceived: false
-  };
-  let captured: CapturedFrame | undefined;
-  try {
-    const startAt = Date.now();
-    await capture.start();
-    report.started = true;
-    report.startDurationMs = Date.now() - startAt;
-
-    const frameAt = Date.now();
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    const frame = await Promise.race([
-      capture.nextFrame(),
-      new Promise<never>((_, reject) => {
-        timer = setTimeout(() => reject(new Error(`No first frame within ${timeoutMs} ms`)), timeoutMs);
-      })
-    ]).finally(() => {
-      if (timer !== undefined) clearTimeout(timer);
-    });
-    report.firstFrameDurationMs = Date.now() - frameAt;
-    if (!frame) throw new Error('Capture ended without delivering a frame');
-
-    report.frameReceived = true;
-    report.actualColorFormat = String(frame.colorFormat);
-    report.width = frame.width;
-    report.height = frame.height;
-    report.rowPitch = frame.rowPitch;
-    report.bufferByteLength = frame.buffer.byteLength;
-
-    const bytesPerPixel = requestedColorFormat === 'rgba16F' ? 8 : 4;
-    const layoutValid = frame.rowPitch === frame.width * bytesPerPixel
-      && frame.buffer.byteLength === frame.width * frame.height * bytesPerPixel;
-    report.layoutValid = layoutValid;
-
-    if (requestedColorFormat === 'rgba16F') {
-      if (String(frame.colorFormat) !== 'rgba16F') {
-        throw new Error(`Expected rgba16F, received ${String(frame.colorFormat)}`);
-      }
-      if (!layoutValid) throw new Error('Unexpected FP16 frame layout');
-      captured = { buffer: Buffer.from(frame.buffer), width: frame.width, height: frame.height };
-    }
-  } catch (error) {
-    report.error = error instanceof Error ? error.message : String(error);
-  } finally {
-    try {
-      await capture.stop();
-    } catch (error) {
-      report.stopError = error instanceof Error ? error.message : String(error);
-    }
-  }
-  return { report, frame: captured };
-};
-
-export const captureLoupeFrame = async (monitorIndex: number): Promise<{ width: number; height: number }> => {
-  if (process.platform !== 'win32') {
-    throw new Error('The HDR loupe capture currently requires Windows.');
-  }
-
+export const captureLoupeFrame = async (
+  deviceName: string,
+  width: number,
+  height: number
+): Promise<{ width: number; height: number }> => {
+  if (process.platform !== 'win32') throw new Error('The screen loupe capture currently requires Windows.');
   const request = ++captureRequest;
-  const startedAt = Date.now();
-  const apiSupport = captureApiSupport();
-  const reports: CaptureProbeResult[] = [];
-  console.info('[HDR Loupe] WGC diagnostic fallback started:', JSON.stringify({
-    platform: process.platform,
-    arch: process.arch,
-    node: process.versions.node,
-    apiSupport,
-    monitorIndex,
-    note: 'Monitor mapping is unchanged. Unsupported optional settings are omitted. rgba8 is diagnostic SDR only and is never accepted as an HDR loupe frame.'
-  }, null, 2));
-
-  // First try the actual HDR path without optional settings that this Windows
-  // version does not advertise. If that fails, vary cursor capture, then run
-  // an rgba8 control probe to distinguish general WGC failure from FP16 failure.
-  const probes: Array<{ format: LoupeCaptureFormat; cursor: boolean; timeout: number; label: string }> = [
-    { format: 'rgba16F', cursor: false, timeout: 10000, label: 'FP16 baseline (no unsupported optional settings)' },
-    ...(apiSupport.cursorSettings
-      ? [{ format: 'rgba16F' as const, cursor: true, timeout: 5000, label: 'FP16 with cursor capture enabled' }]
-      : []),
-    { format: 'rgba8', cursor: false, timeout: 5000, label: 'SDR rgba8 control (diagnostic only)' }
-  ];
-
-  let fp16Frame: CapturedFrame | undefined;
-  for (const probe of probes) {
-    const result = await runCaptureProbe(
-      monitorIndex,
-      probe.format,
-      probe.cursor,
-      probe.timeout,
-      probe.label
-    );
-    reports.push(result.report);
-    console.info('[HDR Loupe] WGC probe result:', JSON.stringify(result.report, null, 2));
-
-    if (probe.format === 'rgba16F' && result.frame) {
-      fp16Frame = result.frame;
-      break;
-    }
+  const captured = await captureDxgiRegion(deviceName, 0, 0, width, height);
+  if (request === captureRequest) {
+    capturedFrame = {
+      buffer: Buffer.from(captured.pixels.buffer, captured.pixels.byteOffset, captured.pixels.byteLength),
+      width: captured.width,
+      height: captured.height
+    };
   }
-
-  const sdrControl = reports.find(report =>
-    report.requestedColorFormat === 'rgba8' && report.frameReceived
-  );
-  const summary = {
-    elapsedMs: Date.now() - startedAt,
-    monitorIndex,
-    fp16Succeeded: Boolean(fp16Frame),
-    sdrControlReceivedFrame: Boolean(sdrControl),
-    conclusion: fp16Frame
-      ? 'HDR FP16 capture is working.'
-      : sdrControl
-        ? 'WGC delivers frames in rgba8, but the FP16 HDR path failed.'
-        : 'Neither FP16 nor the rgba8 control delivered a frame; this is not isolated to FP16.',
-    probes: reports
-  };
-  console.info('[HDR Loupe] WGC diagnostic summary:', JSON.stringify(summary, null, 2));
-
-  if (!fp16Frame) {
-    throw new Error(
-      sdrControl
-        ? 'HDR loupe unavailable: WGC delivered an SDR rgba8 control frame, but no valid rgba16F frame. See the WGC diagnostic summary.'
-        : 'HDR loupe unavailable: neither rgba16F nor the rgba8 WGC control delivered a frame. See the WGC diagnostic summary.'
-    );
-  }
-
-  if (request === captureRequest) capturedFrame = fp16Frame;
-  return { width: fp16Frame.width, height: fp16Frame.height };
+  return { width: captured.width, height: captured.height };
 };
 
 export const releaseLoupeFrame = (): void => {
