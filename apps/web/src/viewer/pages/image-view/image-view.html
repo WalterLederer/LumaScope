@@ -115,8 +115,9 @@
   }
 
   <ng-template #loupeRgbOverlay>
-    <section class="loupe-info-box location-info-box" aria-label="Magnifier RGB pixel information">
-      <div class="loupe-info-heading location-heading"><span class="loupe-coordinates">X: {{ loupeSourcePoint().x }} · Y: {{ loupeSourcePoint().y }}</span></div>
+    <details class="app-disclosure loupe-rgb-disclosure" open>
+      <summary class="section-heading">RGB pixel values · X: {{ loupeSourcePoint().x }} · Y: {{ loupeSourcePoint().y }}</summary>
+      <section class="loupe-info-box location-info-box" aria-label="Magnifier RGB pixel information">
       <section class="loupe-sdr-info" aria-label="SDR pixel information">
         <div class="loupe-info-subheading"><span class="loupe-rgb-swatch" [style.background-color]="pixelColor() ? 'rgb(' + pixelColor()?.r + ' ' + pixelColor()?.g + ' ' + pixelColor()?.b + ')' : 'transparent'" aria-hidden="true"></span><span>SDR RGB · 8 bit</span></div>
         @if (pixelColor(); as rgb) {
@@ -151,7 +152,8 @@
           } @else { <div class="loupe-capture-error">Capture pixel unavailable</div> }
         </section>
       }
-    </section>
+      </section>
+    </details>
   </ng-template>
 
   @if (loupeEnabled() && selected !== null) {
