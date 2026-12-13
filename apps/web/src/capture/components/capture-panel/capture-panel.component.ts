@@ -925,8 +925,10 @@ export class CapturePanelComponent {
     try {
       this.status.set('Preparing SDR clipboard image…');
       const pngData = await this.createSdrClipboardPng(frame);
+      const rectangleSelectionFeedback =
+        (targetOverride ?? this.selectedCaptureTarget())?.kind === 'rectangle';
       const result = await this.captureService.copyPreviewToClipboard(
-        pngData, playFeedback, targetOverride?.kind === 'rectangle'
+        pngData, playFeedback, rectangleSelectionFeedback
       );
       this.lastOutputPath.set('Windows Clipboard');
       this.status.set(`Copied ${result.width} × ${result.height} SDR preview to Windows Clipboard`);
