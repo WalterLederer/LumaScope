@@ -1231,7 +1231,6 @@ ipcMain.handle('Loupe.capture', async () => {
   const windowBounds = App.mainWindow.getBounds();
   const contentBounds = App.mainWindow.getContentBounds();
   const display = screen.getDisplayMatching(windowBounds);
-  const displays = screen.getAllDisplays();
   const monitors = enumerateDxgiMonitors();
   const expectedWidth = Math.round(display.bounds.width * display.scaleFactor);
   const expectedHeight = Math.round(display.bounds.height * display.scaleFactor);
