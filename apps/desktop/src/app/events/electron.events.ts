@@ -1153,121 +1153,41 @@ ipcMain.handle('openFileFromArgs', async (_: IpcMainInvokeEvent, fileName: strin
 });
 
 ipcMain.handle('Loupe.capture', async () => {
-  let phase = 'prepare display capture';
-  try {
-    if (process.platform !== 'win32' || !App.mainWindow || App.mainWindow.isDestroyed()) {
-      throw new Error('HDR loupe capture is unavailable: a live Windows application window is required.');
-    }
-
-    // Capture the whole monitor containing the application, not the application
-    // window. This avoids window-frame/Chromium-area rounding differences.
-    const windowBounds = App.mainWindow.getBounds();
-    const contentBounds = App.mainWindow.getContentBounds();
-    const display = screen.getDisplayMatching(windowBounds);
-    const displays = screen.getAllDisplays();
-    const displayPosition = displays.findIndex(candidate => candidate.id === display.id);
-    const monitors = enumerateMonitors();
-    const expectedWidth = Math.round(display.bounds.width * display.scaleFactor);
-    const expectedHeight = Math.round(display.bounds.height * display.scaleFactor);
-    const monitorDiagnostics = monitors.map((monitor, position) => ({
-      captureIndex: position + 1,
-      reportedIndex: monitor.index,
-      name: monitor.name,
-      deviceName: monitor.deviceName,
-      width: monitor.width,
-      height: monitor.height,
-      handle: monitor.handle
-    }));
-    const displayDiagnostics = displays.map((candidate, position) => ({
-      position,
-      id: candidate.id,
-      bounds: candidate.bounds,
-      scaleFactor: candidate.scaleFactor,
-      physicalWidth: Math.round(candidate.bounds.width * candidate.scaleFactor),
-      physicalHeight: Math.round(candidate.bounds.height * candidate.scaleFactor)
-    }));
-
-    // Electron and WGC normally enumerate displays in the same order. If the
-    // dimensions show they do not, use the closest physical-size match instead.
-    // ScreenCapture expects the one-based EnumDisplayMonitors position, not
-    // MonitorInfo.index (which can be the Windows DISPLAYn suffix).
-    let monitorIndex = displayPosition >= 0 ? displayPosition + 1 : 1;
-    const indexedMonitor = monitors[monitorIndex - 1];
-    if (
-      !indexedMonitor
-      || Math.abs(indexedMonitor.width - expectedWidth) > 2
-      || Math.abs(indexedMonitor.height - expectedHeight) > 2
-    ) {
-      const closest = monitors
-        .map((monitor, position) => ({
-          index: position + 1,
-          score: Math.abs(monitor.width - expectedWidth) + Math.abs(monitor.height - expectedHeight)
-        }))
-        .sort((a, b) => a.score - b.score)[0];
-      if (closest) {
-        monitorIndex = closest.index;
-      }
-    }
-
-    const captureGpuInfo = await app.getGPUInfo('complete').catch(error => ({ error: error instanceof Error ? error.message : String(error) }));
-    const monitorHdrModes = queryWindowsMonitorHdrModes();
-    const selectedMonitorDevice = String(monitorDiagnostics[monitorIndex - 1]?.deviceName ?? '').toLowerCase().replace(/[^a-z0-9]/g, '');
-    console.info('[HDR Loupe] Capture diagnostics:', JSON.stringify({
-      timestamp: formatOsDateTime(new Date()),
-      timestampUtc: new Date().toISOString(),
-      os: { version: os.version(), release: os.release(), arch: process.arch },
-      electron: process.versions.electron,
-      node: process.versions.node,
-      electronGpuInfo: captureGpuInfo,
-      electronGpuFeatureStatus: app.getGPUFeatureStatus(),
-      monitorHdrModes,
-      selectedMonitorHdrMode: monitorHdrModes[selectedMonitorDevice] === undefined ? 'Unknown' : monitorHdrModes[selectedMonitorDevice] ? 'HDR' : 'SDR',
-      captureApiSupport: captureApiSupport(),
-      electronDisplays: displayDiagnostics,
-      wgcMonitors: monitorDiagnostics,
-      selectedDisplay: {
-        id: display.id,
-        position: displayPosition,
-        bounds: display.bounds,
-        scaleFactor: display.scaleFactor,
-        expectedPhysicalSize: { width: expectedWidth, height: expectedHeight }
-      },
-      selectedWgcCaptureIndex: monitorIndex,
-      selectedWgcMonitor: monitorDiagnostics[monitorIndex - 1] ?? null
-    }, null, 2));
-
-    phase = 'capture FP16 monitor frame';
-    const frame = await captureLoupeFrame(monitorIndex);
-    return {
-      width: frame.width,
-      height: frame.height,
-      x: display.bounds.x,
-      y: display.bounds.y,
-      contentX: contentBounds.x,
-      contentY: contentBounds.y,
-      windowWidth: display.bounds.width,
-      windowHeight: display.bounds.height,
-      scaleFactor: display.scaleFactor
-    };
-  } catch (error) {
-    const message = error instanceof Error ? error.message : String(error);
-    const gpuInfo = await app.getGPUInfo('complete').catch(() => null);
-    const devices = (gpuInfo as {
-      gpuDevice?: Array<
-        { description?: string; driverVersion?: string; driverDate?: string; vendorId?: number; deviceId?: number; }
-      >;
-    } | null)?.gpuDevice ?? [];
-    const gpu = devices.length
-      ? devices.map(device =>
-        `${device.description ?? 'Unknown GPU'} (vendor ${device.vendorId ?? '?'}, device ${
-          device.deviceId ?? '?'
-        }, driver ${device.driverVersion ?? 'unknown'}${device.driverDate ? `, ${device.driverDate}` : ''})`
-      ).join(' | ')
-      : 'GPU/driver information unavailable from Electron';
-    throw new Error(
-      `${message}\nDiagnostics: phase=${phase}; OS=${os.version()} [${os.release()}]; arch=${process.arch}; Electron=${process.versions.electron}; Node=${process.versions.node}; API=@screen-capture/node; requested format=rgba16F (FP16 / R16G16B16A16_FLOAT); GPU=${gpu}`
-    );
+  if (process.platform !== 'win32' || !App.mainWindow || App.mainWindow.isDestroyed()) {
+    throw new Error('DXGI loupe capture is unavailable: a live Windows application window is required.');
   }
+  const windowBounds = App.mainWindow.getBounds();
+  const contentBounds = App.mainWindow.getContentBounds();
+  const display = screen.getDisplayMatching(windowBounds);
+  const displays = screen.getAllDisplays();
+  const displayPosition = displays.findIndex(candidate => candidate.id === display.id);
+  const monitors = enumerateMonitors();
+  const expectedWidth = Math.round(display.bounds.width * display.scaleFactor);
+  const expectedHeight = Math.round(display.bounds.height * display.scaleFactor);
+  let monitorIndex = displayPosition >= 0 ? displayPosition + 1 : 1;
+  const indexedMonitor = monitors[monitorIndex - 1];
+  if (!indexedMonitor || Math.abs(indexedMonitor.width - expectedWidth) > 2
+    || Math.abs(indexedMonitor.height - expectedHeight) > 2) {
+    const closest = monitors.map((monitor, position) => ({
+      index: position + 1,
+      score: Math.abs(monitor.width - expectedWidth) + Math.abs(monitor.height - expectedHeight)
+    })).sort((a, b) => a.score - b.score)[0];
+    if (closest) monitorIndex = closest.index;
+  }
+  const monitor = monitors[monitorIndex - 1];
+  if (!monitor?.deviceName) throw new Error('Could not map the application display to a DXGI output.');
+  const frame = await captureLoupeFrame(monitor.deviceName, monitor.width, monitor.height);
+  return {
+    width: frame.width,
+    height: frame.height,
+    x: display.bounds.x,
+    y: display.bounds.y,
+    contentX: contentBounds.x,
+    contentY: contentBounds.y,
+    windowWidth: display.bounds.width,
+    windowHeight: display.bounds.height,
+    scaleFactor: display.scaleFactor
+  };
 });
 
 ipcMain.handle('Loupe.sample', (_event, x: number, y: number, radius?: number) => sampleLoupeRegion(x, y, radius));
