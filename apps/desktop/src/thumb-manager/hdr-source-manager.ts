@@ -28,9 +28,9 @@ export class HdrSourceManager {
   private readonly workerPath = join(__dirname, 'hdr-source-worker.js');
   private worker: Worker | null = null;
   private readonly pending = new Map<string, PendingRequest>();
-  private activeSource: { path: string; key: string; displayHeadroom: number; width: number; height: number } | null = null;
+  private activeSource: { path: string; key: string; displayHeadroom: number; width: number; height: number; dynamicRange: 'hdr' | 'sdr' } | null = null;
   private sourceOperations: Promise<void> = Promise.resolve();
-  private readonly openingSources = new Map<string, Promise<{ width: number; height: number }>>();
+  private readonly openingSources = new Map<string, Promise<{ width: number; height: number; dynamicRange: 'hdr' | 'sdr' }>>();
   private terminated = false;
 
   constructor() {
@@ -59,7 +59,7 @@ export class HdrSourceManager {
   };
 
   @IpcHandler({ name: 'HdrSource.open' })
-  readonly open = async (_: unknown, source: string): Promise<{ width: number; height: number }> => {
+  readonly open = async (_: unknown, source: string): Promise<{ width: number; height: number; dynamicRange: 'hdr' | 'sdr' }> => {
     const display = this.getDisplayHeadroom();
     const displayHeadroom = display.displayHeadroom;
     const requestKey = `${source}:headroom:${displayHeadroom}`;
@@ -75,15 +75,13 @@ export class HdrSourceManager {
       const resolvedSource = derivative ?? source;
       const metadata = await thumbManager.getImageMetadata(resolvedSource);
       console.info(`[HDR source] source resolved ${JSON.stringify({ file: basename(resolvedSource), extension: extname(resolvedSource).toLowerCase(), isHdr: metadata?.isHdr ?? null })}`);
-      if (metadata && !metadata.isHdr) {
-        throw new Error('The selected image does not contain an HDR source.');
-      }
+      const dynamicRange: 'hdr' | 'sdr' = metadata?.isHdr === false ? 'sdr' : 'hdr';
       const sourceStat = await stat(resolvedSource);
-      const key = `${resolvedSource}:${sourceStat.size}:${sourceStat.mtimeMs}:${sourceStat.ctimeMs}:headroom:${displayHeadroom}`;
+      const key = `${resolvedSource}:${sourceStat.size}:${sourceStat.mtimeMs}:${sourceStat.ctimeMs}:range:${dynamicRange}:headroom:${displayHeadroom}`;
       if (this.activeSource?.key === key) {
-        return { width: this.activeSource.width, height: this.activeSource.height };
+        return { width: this.activeSource.width, height: this.activeSource.height, dynamicRange: this.activeSource.dynamicRange };
       }
-      const response = await this.request({ type: 'open', source: resolvedSource, key, displayHeadroom });
+      const response = await this.request({ type: 'open', source: resolvedSource, key, displayHeadroom, dynamicRange });
       if (!response.success || !response.width || !response.height) {
         throw new Error(response.error ?? 'The HDR source could not be opened.');
       }
@@ -99,8 +97,8 @@ export class HdrSourceManager {
         return [{ deviceName: display.deviceName, displayHeadroom: display.relativeHeadroom, gainmapWeight: weight }];
       });
       console.info(`[HDR source] ready ${JSON.stringify({ file: basename(resolvedSource), width: response.width, height: response.height, ...gainmapDiagnostics, gainmapWeightsByDisplay })}`);
-      this.activeSource = { path: resolvedSource, key, displayHeadroom, width: response.width, height: response.height };
-      return { width: response.width, height: response.height };
+      this.activeSource = { path: resolvedSource, key, displayHeadroom, width: response.width, height: response.height, dynamicRange };
+      return { width: response.width, height: response.height, dynamicRange };
     });
 
     this.openingSources.set(requestKey, opening);
