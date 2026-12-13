@@ -126,10 +126,9 @@ This test intentionally does not reuse a session across separate process invocat
 
 The DXGI executable also has a `--loupe` diagnostic mode. It keeps one Desktop Duplication session alive for three seconds and:
 
-- Copies each newly acquired desktop frame into an owned D3D11 GPU texture before releasing the duplication frame.
-- Polls the cursor independently of desktop frame delivery.
-- Updates a **268×268 FP16 crop texture on the GPU** as the cursor moves. If `AcquireNextFrame` times out because the desktop is unchanged, it reuses the latest owned desktop texture and still updates the crop position.
-- Performs exactly one CPU readback at the end, for the small crop only. It never reads the full desktop frame back to CPU memory.
+- Copies the cursor-centered **268×268 FP16 region directly from each acquired desktop texture** into a small D3D11 GPU texture before releasing the duplication frame.
+- Uses DXGI frame notifications, including pointer updates, to drive crop updates; it does not start a new capture for each mouse event.
+- Performs exactly one CPU readback at the end, for the small crop only. It never copies the full desktop texture or reads the full desktop frame back to CPU memory.
 
 Run on the HDR monitor with the cursor over that monitor:
 
@@ -138,4 +137,4 @@ cmake --build build --config Release
 .\build\Release\dxgi-capture.exe --loupe .\dxgi-loupe
 ```
 
-The report separates frame acquisitions/timeouts, full-frame GPU-copy command submission, and small-crop GPU-copy command submission. These CPU-side submission timings are not GPU completion timings; the final crop readback is the synchronization point. This diagnostic validates the GPU data path and cursor-driven crop reuse, but it does not yet share the D3D11 texture with Electron/WebGPU or implement the production overlay.
+The report separates frame acquisitions/timeouts, frames reporting mouse updates, and small-crop GPU-copy command submission. These CPU-side submission timings are not GPU completion timings; the final crop readback is the synchronization point. This diagnostic validates the GPU data path and cursor-driven crop reuse, but it does not yet share the D3D11 texture with Electron/WebGPU or implement the production overlay.
