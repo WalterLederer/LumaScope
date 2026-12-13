@@ -584,8 +584,8 @@ if (-not (Test-Path -LiteralPath $previewHostPackagePath -PathType Leaf)) {
 Write-Host "Windows preview host package copy verified" -ForegroundColor Green
 
 # Verify the staged DXGI loupe helper is included unchanged in the Windows package.
-$dxgiLoupeStagePath = Join-Path $projectDir "tools\\hdr-capture-prototype\\stage\\lumascope_dxgi_loupe.exe"
-$dxgiLoupePackagePath = Join-Path $projectDir "dist\\executables\\win-unpacked\\resources\\hdr-capture\\lumascope_dxgi_loupe.exe"
+$dxgiLoupeStagePath = Join-Path $projectDir "tools\hdr-capture-prototype\stage\lumascope_dxgi_loupe.exe"
+$dxgiLoupePackagePath = Join-Path $projectDir "dist\executables\win-unpacked\resources\hdr-capture\lumascope_dxgi_loupe.exe"
 if (-not (Test-Path -LiteralPath $dxgiLoupeStagePath -PathType Leaf)) {
     throw "DXGI loupe helper was not built: $dxgiLoupeStagePath"
 }
