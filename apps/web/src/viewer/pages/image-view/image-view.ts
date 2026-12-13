@@ -662,7 +662,7 @@ export class ImageView {
 
     const outputWidth = Math.max(1, canvas.parentElement?.clientWidth ?? canvas.clientWidth ?? 280);
     const outputHeight = Math.max(1, canvas.parentElement?.clientHeight ?? canvas.clientHeight ?? 180);
-    const zoom = this.loupePixelSize() * 2 / this.loupeSizeScale();
+    const zoom = this.loupePixelSize() * this.hdrLoupeSourceScale / this.loupeSizeScale();
     const halfWidth = Math.ceil(outputWidth / Math.max(zoom, 0.01) / 2) + 2;
     const halfHeight = Math.ceil(outputHeight / Math.max(zoom, 0.01) / 2) + 2;
     const left = Math.max(0, centerX - halfWidth);
@@ -3954,7 +3954,7 @@ export class ImageView {
     const request = ++this.loupeSampleRequest;
     const shape = this.loupeShape();
     const viewportHalfExtent = shape === 'ruler' || shape === 'vertical-ruler' ? 280 : 140;
-    const effectiveZoom = this.loupePixelSize() * 2 / this.loupeSizeScale();
+    const effectiveZoom = this.loupePixelSize() * this.hdrLoupeSourceScale / this.loupeSizeScale();
     // Bound the transferred FP16 crop. At extreme zoom-out the previous
     // 2048px radius produced up to ~134 MB per mouse sample.
     const radius = Math.max(3, Math.min(384, Math.ceil(viewportHalfExtent / Math.max(effectiveZoom, 0.01)) + 16));
@@ -4288,7 +4288,7 @@ export class ImageView {
       // Apply the shared HDR brightness correction while preserving the relative loupe adjustment.
       const brightness = this.loupeBrightness();
       // Map loupe magnification to source-image pixels per CSS pixel.
-      const zoom = sample.zoom ?? (this.loupePixelSize() * 2 / this.loupeSizeScale());
+      const zoom = sample.zoom ?? (this.loupePixelSize() * this.hdrLoupeSourceScale / this.loupeSizeScale());
       await this.hdrLoupeRenderer.render(canvas, {
         width: sample.regionWidth,
         height: sample.regionHeight,
