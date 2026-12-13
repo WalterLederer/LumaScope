@@ -111,6 +111,8 @@ interface CapturedHdrFrame {
 }
 
 let cachedHdrFrame: CapturedHdrFrame | null = null;
+let pendingRectangleFeedbackBounds: Electron.Rectangle | null = null;
+let rectangleFeedbackWindow: Electron.BrowserWindow | null = null;
 
 const captureTargetKey = (target: CaptureTarget, ownerWindow?: Electron.BrowserWindow | null): string =>
   target.kind === 'monitor'
@@ -549,7 +551,7 @@ const captureTopWindowFrame = async (includeAppWindows = false, ownerWindow?: El
 
 const selectCaptureRectangle = async (ownerWindow?: Electron.BrowserWindow | null): Promise<{
   deviceName: string; monitorHandle: string; screenWidth: number; screenHeight: number; scaleFactor: number;
-  x: number; y: number; width: number; height: number;
+  displayBounds: Electron.Rectangle; x: number; y: number; width: number; height: number;
 }> => {
   const displays = screen.getAllDisplays();
   const monitors = enumerateMonitors();
@@ -584,7 +586,7 @@ const selectCaptureRectangle = async (ownerWindow?: Electron.BrowserWindow | nul
   let settled = false;
   return await new Promise<{
     deviceName: string; monitorHandle: string; screenWidth: number; screenHeight: number; scaleFactor: number;
-    x: number; y: number; width: number; height: number;
+    displayBounds: Electron.Rectangle; x: number; y: number; width: number; height: number;
   }>((resolve, reject) => {
     const cleanup = (): void => {
       for (const window of windows) if (!window.isDestroyed()) window.destroy();
@@ -593,7 +595,7 @@ const selectCaptureRectangle = async (ownerWindow?: Electron.BrowserWindow | nul
     };
     const finish = (value?: {
       deviceName: string; monitorHandle: string; screenWidth: number; screenHeight: number; scaleFactor: number;
-      x: number; y: number; width: number; height: number;
+      displayBounds: Electron.Rectangle; x: number; y: number; width: number; height: number;
     }, error?: Error): void => {
       if (settled) return;
       settled = true;
@@ -659,6 +661,7 @@ const selectCaptureRectangle = async (ownerWindow?: Electron.BrowserWindow | nul
             screenWidth: Math.round(display.bounds.width * scale),
             screenHeight: Math.round(display.bounds.height * scale),
             scaleFactor: scale,
+            displayBounds: { ...display.bounds },
             x: Math.round(selected.x * scale), y: Math.round(selected.y * scale),
             width: Math.round(selected.width * scale), height: Math.round(selected.height * scale)
           });
@@ -721,8 +724,64 @@ const captureRectangleFrame = async (ownerWindow?: Electron.BrowserWindow | null
     source.buffer.copy(buffer, row * rowBytes, sourceStart, sourceStart + rowBytes);
   }
   const frame: CapturedHdrFrame = { targetKey: 'rectangle', width, height, buffer };
+  pendingRectangleFeedbackBounds = {
+    x: Math.round(selection.displayBounds.x + selection.x / selection.scaleFactor),
+    y: Math.round(selection.displayBounds.y + selection.y / selection.scaleFactor),
+    width: Math.round(selection.width / selection.scaleFactor),
+    height: Math.round(selection.height / selection.scaleFactor)
+  };
   cachedHdrFrame = frame;
   return frame;
+};
+
+const showRectangleCaptureSuccessFeedback = (): void => {
+  const bounds = pendingRectangleFeedbackBounds;
+  pendingRectangleFeedbackBounds = null;
+  if (!bounds || bounds.width < 8 || bounds.height < 8) return;
+
+  const feedback = new BrowserWindow({
+    ...bounds,
+    frame: false,
+    transparent: true,
+    backgroundColor: '#00000000',
+    hasShadow: false,
+    resizable: false,
+    movable: false,
+    minimizable: false,
+    maximizable: false,
+    fullscreenable: false,
+    focusable: false,
+    skipTaskbar: true,
+    alwaysOnTop: true,
+    show: false,
+    webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true }
+  });
+  feedback.setAlwaysOnTop(true, 'screen-saver');
+  feedback.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
+  feedback.on('closed', () => {
+    if (rectangleFeedbackWindow === feedback) rectangleFeedbackWindow = null;
+  });
+  if (rectangleFeedbackWindow && !rectangleFeedbackWindow.isDestroyed()) rectangleFeedbackWindow.destroy();
+  rectangleFeedbackWindow = feedback;
+
+  const html = '<!doctype html><html><head><meta charset="utf-8"><style>'
+    + 'html,body{margin:0;width:100%;height:100%;overflow:hidden;background:transparent}'
+    + '#frame{position:absolute;inset:1px;border:3px solid #39b9ff;box-shadow:0 0 0 1px rgba(255,255,255,.9),0 0 14px rgba(57,185,255,.85);'
+    + 'animation:blink .22s ease-in-out 3}'
+    + '@keyframes blink{0%,100%{opacity:1}50%{opacity:.08}}'
+    + '</style></head><body><div id="frame"></div></body></html>';
+  feedback.once('ready-to-show', () => feedback.showInactive());
+  void feedback.loadURL('data:text/html;charset=utf-8,' + encodeURIComponent(html))
+    .then(() => {
+      if (!feedback.isDestroyed()) feedback.showInactive();
+      setTimeout(() => {
+        if (!feedback.isDestroyed()) feedback.destroy();
+      }, 800);
+    })
+    .catch(error => {
+      console.warn('[Capture] Could not show rectangle success feedback:', error);
+      if (!feedback.isDestroyed()) feedback.destroy();
+    });
 };
 
 const captureTargetFrame = async (target: CaptureTarget, ownerWindow?: Electron.BrowserWindow | null): Promise<CapturedHdrFrame> => {
@@ -1578,7 +1637,7 @@ ipcMain.handle('Capture.chooseFolder', async (event, initialPath?: string): Prom
 
 ipcMain.handle(
   'Capture.copyPreviewToClipboard',
-  async (_event, pngData: Uint8Array, playFeedback = false): Promise<CaptureResult> => {
+  async (_event, pngData: Uint8Array, playFeedback = false, rectangleSelectionFeedback = false): Promise<CaptureResult> => {
     if (process.platform !== 'win32') {
       throw new Error('Capture preview clipboard export is currently supported on Windows only.');
     }
@@ -1595,6 +1654,7 @@ ipcMain.handle(
     }
     const size = image.getSize();
     if (playFeedback) shell.beep();
+    if (rectangleSelectionFeedback) showRectangleCaptureSuccessFeedback();
     return { path: 'Windows Clipboard', width: size.width, height: size.height };
   }
 );
