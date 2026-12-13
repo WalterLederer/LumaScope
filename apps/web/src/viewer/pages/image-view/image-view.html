@@ -115,8 +115,8 @@
   }
 
   <ng-template #loupeRgbOverlay>
-    <details class="app-disclosure loupe-rgb-disclosure" open>
-      <summary class="section-heading">RGB pixel values · X: {{ loupeSourcePoint().x }} · Y: {{ loupeSourcePoint().y }}</summary>
+    <details class="app-disclosure loupe-rgb-disclosure" [open]="loupeRgbExpanded()">
+      <summary class="section-heading">RGB pixel values (I) · X: {{ loupeSourcePoint().x }} · Y: {{ loupeSourcePoint().y }}</summary>
       <section class="loupe-info-box location-info-box" aria-label="Magnifier RGB pixel information">
       <section class="loupe-sdr-info" aria-label="SDR pixel information">
         <div class="loupe-info-subheading"><span class="loupe-rgb-swatch" [style.background-color]="pixelColor() ? 'rgb(' + pixelColor()?.r + ' ' + pixelColor()?.g + ' ' + pixelColor()?.b + ')' : 'transparent'" aria-hidden="true"></span><span>SDR RGB · 8 bit</span></div>
