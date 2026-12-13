@@ -736,7 +736,6 @@ const selectCaptureRectangle = async (ownerWindow?: Electron.BrowserWindow | nul
               await selectionWindow.webContents.executeJavaScript(installScript, true);
               const initialPoint = { x: cursor.x - selectionDisplay.bounds.x, y: cursor.y - selectionDisplay.bounds.y };
               await selectionWindow.webContents.executeJavaScript('window.enableSelection(' + JSON.stringify(initialPoint) + ')', true);
-              frame.buffer = Buffer.alloc(0);
             }
             if (settled) return;
             windows[0]?.focus();
@@ -763,7 +762,9 @@ const captureRectangleFrame = async (ownerWindow?: Electron.BrowserWindow | null
 
   const captureMonitorIndex = monitors.indexOf(monitor) + 1;
   // Resolve the selected display to the matching native HDR capture monitor.
-  const source = await captureHdrFrame({ kind: 'monitor', index: captureMonitorIndex });
+  const source = cachedHdrFrame?.targetKey === `monitor:${captureMonitorIndex}`
+    ? cachedHdrFrame
+    : await captureHdrFrame({ kind: 'monitor', index: captureMonitorIndex });
   const scaleX = source.width / selection.screenWidth;
   const scaleY = source.height / selection.screenHeight;
   // The selection border is 2 CSS pixels wide. Convert that inset with the
