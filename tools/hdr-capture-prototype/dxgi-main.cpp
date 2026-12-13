@@ -286,6 +286,13 @@ static int RunLoupeServer(
 
     auto emitCrop = [&](ID3D11Texture2D* desktopTexture, const POINT& cursor) -> bool
     {
+        // This duplication session belongs to one output. During a drag the
+        // pointer can briefly leave that monitor; never build a D3D11_BOX from
+        // coordinates belonging to another output.
+        if (cursor.x < monitorBounds.left || cursor.x >= monitorBounds.right
+            || cursor.y < monitorBounds.top || cursor.y >= monitorBounds.bottom)
+            return true;
+
         const LONG cursorX = cursor.x - monitorBounds.left;
         const LONG cursorY = cursor.y - monitorBounds.top;
         const LONG requestedLeft = cursorX - static_cast<LONG>(cropWidth / 2);
@@ -296,6 +303,8 @@ static int RunLoupeServer(
         const LONG sourceBottom = std::min<LONG>(static_cast<LONG>(sourceDesc.Height), requestedTop + static_cast<LONG>(cropHeight));
         const UINT destinationLeft = static_cast<UINT>(sourceLeft - requestedLeft);
         const UINT destinationTop = static_cast<UINT>(sourceTop - requestedTop);
+        if (sourceRight <= sourceLeft || sourceBottom <= sourceTop)
+            return true;
         const UINT validWidth = static_cast<UINT>(sourceRight - sourceLeft);
         const UINT validHeight = static_cast<UINT>(sourceBottom - sourceTop);
         const D3D11_BOX sourceBox{
