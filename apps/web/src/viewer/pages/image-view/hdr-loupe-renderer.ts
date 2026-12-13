@@ -133,7 +133,7 @@ export class HdrLoupeRenderer {
     }
 
     // Browser WebGPU's extended-range canvas uses extended *sRGB-encoded*
-    // values, not linear scRGB. The WGC capture is linear scRGB, so the shader
+    // values, not linear scRGB. The DXGI FP16 capture is linear scRGB, so the shader
     // must encode its output with the extended sRGB transfer function.
     const requestedCanvasConfiguration = {
       device,
@@ -461,7 +461,7 @@ export class HdrImageBrightnessRenderer {
         let dims = vec2<f32>(textureDimensions(imageTexture));
         let coords = vec2<i32>(clamp(input.uv * dims, vec2<f32>(0.0), dims - vec2<f32>(1.0)));
         let sourceColor = textureLoad(imageTexture, coords, 0).rgb;
-        // WGC supplies linear scRGB; any channel above reference white (1.0)
+        // DXGI supplies linear scRGB; any channel above reference white (1.0)
         // marks the pixel as HDR. Apply the diagnostic color before corrections.
         if (params.highlightEnabled > 0.5
           && (sourceColor.r >= params.highlightThreshold || sourceColor.g >= params.highlightThreshold || sourceColor.b >= params.highlightThreshold)) {
