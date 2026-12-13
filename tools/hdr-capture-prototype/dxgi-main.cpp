@@ -157,6 +157,23 @@ int wmain(int argc, wchar_t** argv)
 
         ComPtr<IDXGIOutput5> output5;
         CheckHr(selectedOutput.As(&output5), "Query IDXGIOutput5");
+
+        ComPtr<IDXGIOutput6> output6;
+        if (SUCCEEDED(selectedOutput.As(&output6)))
+        {
+            DXGI_OUTPUT_DESC1 desc1{};
+            CheckHr(output6->GetDesc1(&desc1), "IDXGIOutput6::GetDesc1");
+            std::wcout << L"Output color: " << desc1.BitsPerColor
+                       << L" bits, DXGI color space enum "
+                       << static_cast<unsigned>(desc1.ColorSpace) << L"\n";
+            std::cout << "Output luminance (min/max/full-frame): "
+                      << desc1.MinLuminance << " / " << desc1.MaxLuminance
+                      << " / " << desc1.MaxFullFrameLuminance << " nits\n";
+        }
+        else
+        {
+            std::cout << "IDXGIOutput6 unavailable; output HDR metadata not reported.\n";
+        }
         ComPtr<ID3D11Device> device;
         ComPtr<ID3D11DeviceContext> context;
         D3D_FEATURE_LEVEL featureLevel{};
@@ -172,8 +189,9 @@ int wmain(int argc, wchar_t** argv)
         else
             CheckHr(createResult, "D3D11CreateDevice");
 
-        // Match ShareX-HDR: one ordered format list, FP16 first and BGRA8 fallback.
-        const DXGI_FORMAT formats[] = {
+        // First request FP16 alone. This removes BGRA8 fallback from the negotiation.
+        const DXGI_FORMAT fp16Format[] = { DXGI_FORMAT_R16G16B16A16_FLOAT };
+        const DXGI_FORMAT fallbackFormats[] = {
             DXGI_FORMAT_R16G16B16A16_FLOAT,
             DXGI_FORMAT_B8G8R8A8_UNORM
         };
@@ -181,11 +199,21 @@ int wmain(int argc, wchar_t** argv)
         const auto initStart = Clock::now();
         ComPtr<IDXGIOutputDuplication> duplication;
         HRESULT duplicateResult = output5->DuplicateOutput1(
-            device.Get(), 0, ARRAYSIZE(formats), formats, &duplication);
+            device.Get(), 0, ARRAYSIZE(fp16Format), fp16Format, &duplication);
         bool usedLegacyDuplicateOutput = false;
+        bool usedFormatFallback = false;
         if (FAILED(duplicateResult))
         {
-            std::cout << "DuplicateOutput1 result: 0x" << std::hex
+            std::cout << "FP16-only DuplicateOutput1 result: 0x" << std::hex
+                      << static_cast<unsigned long>(duplicateResult) << std::dec << "\n";
+            duplicateResult = output5->DuplicateOutput1(
+                device.Get(), 0, ARRAYSIZE(fallbackFormats), fallbackFormats, &duplication);
+            if (SUCCEEDED(duplicateResult))
+                usedFormatFallback = true;
+        }
+        if (FAILED(duplicateResult))
+        {
+            std::cout << "FP16+BGRA8 DuplicateOutput1 result: 0x" << std::hex
                       << static_cast<unsigned long>(duplicateResult) << std::dec << "\n";
             // Control test: the original API always returns BGRA8.
             ComPtr<IDXGIOutput1> output1;
@@ -197,8 +225,9 @@ int wmain(int argc, wchar_t** argv)
         }
         const double initMs = std::chrono::duration<double, std::milli>(Clock::now() - initStart).count();
         std::cout << "Acquisition API: "
-                  << (usedLegacyDuplicateOutput ? "DuplicateOutput (BGRA8 control)" : "DuplicateOutput1")
-                  << "\n";
+                  << (usedLegacyDuplicateOutput ? "DuplicateOutput (BGRA8 control)"
+                      : usedFormatFallback ? "DuplicateOutput1 (FP16+BGRA8 fallback)"
+                      : "DuplicateOutput1 (FP16 only)") << "\n";
 
         DXGI_OUTDUPL_DESC duplicationDesc{};
         duplication->GetDesc(&duplicationDesc);
