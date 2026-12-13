@@ -777,6 +777,7 @@ const selectCaptureRectangle = async (ownerWindow?: Electron.BrowserWindow | nul
 
 const captureRectangleFrame = async (ownerWindow?: Electron.BrowserWindow | null): Promise<CapturedHdrFrame> => {
   const selection = await selectCaptureRectangle(ownerWindow);
+  const releaseAt = performance.now();
   // Start the visual confirmation as soon as the user releases the mouse.
   // The full-resolution capture and preview encoding continue afterwards.
   pendingRectangleFeedbackBounds = {
@@ -785,7 +786,6 @@ const captureRectangleFrame = async (ownerWindow?: Electron.BrowserWindow | null
     width: Math.round(selection.width / selection.scaleFactor),
     height: Math.round(selection.height / selection.scaleFactor)
   };
-  showRectangleCaptureSuccessFeedback();
   const monitors = enumerateMonitors();
   const selectedDevice = selection.deviceName.toLowerCase().replace(/[^a-z0-9]/g, '');
   const monitor = monitors.find(item =>
@@ -794,6 +794,7 @@ const captureRectangleFrame = async (ownerWindow?: Electron.BrowserWindow | null
   if (!monitor) throw new Error('The selected display "' + selection.deviceName + '" could not be matched to an HDR capture monitor.');
 
   const captureMonitorIndex = monitors.indexOf(monitor) + 1;
+  const captureStartedAt = performance.now();
   // Resolve the selected display to the matching native HDR capture monitor.
   const source = cachedHdrFrame?.targetKey === `monitor:${captureMonitorIndex}`
     ? cachedHdrFrame
@@ -816,8 +817,15 @@ const captureRectangleFrame = async (ownerWindow?: Electron.BrowserWindow | null
     const sourceStart = ((top + row) * source.width + left) * 8;
     source.buffer.copy(buffer, row * rowBytes, sourceStart, sourceStart + rowBytes);
   }
+  const cropFinishedAt = performance.now();
   const frame: CapturedHdrFrame = { targetKey: 'rectangle', width, height, buffer };
   cachedHdrFrame = frame;
+  console.info('[Capture Rectangle] release-to-frame-ready', JSON.stringify({
+    monitorResolveMs: Number((captureStartedAt - releaseAt).toFixed(1)),
+    captureAndCropMs: Number((cropFinishedAt - captureStartedAt).toFixed(1)),
+    totalMs: Number((cropFinishedAt - releaseAt).toFixed(1)),
+    width, height, bytes: buffer.length
+  }));
   return frame;
 };
 
@@ -1759,13 +1767,20 @@ ipcMain.handle(
       throw new Error('The WebGPU preview did not provide valid PNG image data.');
     }
 
+    const clipboardStartedAt = performance.now();
     const imageBlob = new Blob([new Uint8Array(pngData)], { type: 'image/png' });
     await clipboard.write([new ClipboardItem({ 'image/png': imageBlob })]);
+    const clipboardWrittenAt = performance.now();
     const image = nativeImage.createFromBuffer(Buffer.from(pngData));
     if (image.isEmpty()) {
       throw new Error('Electron could not decode the rendered WebGPU preview PNG.');
     }
     const size = image.getSize();
+    if (rectangleSelectionFeedback) console.info('[Capture Rectangle] clipboard ready', JSON.stringify({
+      pngBytes: pngData.byteLength,
+      clipboardWriteMs: Number((clipboardWrittenAt - clipboardStartedAt).toFixed(1)),
+      decodeMs: Number((performance.now() - clipboardWrittenAt).toFixed(1))
+    }));
     if (playFeedback) shell.beep();
     if (rectangleSelectionFeedback) showRectangleCaptureSuccessFeedback();
     return { path: 'Windows Clipboard', width: size.width, height: size.height };
@@ -1787,13 +1802,20 @@ ipcMain.handle(
     // console.info('[HDR Capture] preview requested');
     // Always capture a fresh frame for Preview. The resulting frame remains cached
     // so Save can reuse exactly the image the user just inspected.
+    const previewStartedAt = performance.now();
     const ownerWindow = BrowserWindow.fromWebContents(event.sender);
     const frame = await captureTargetFrame(target, ownerWindow);
+    const captureFinishedAt = performance.now();
     const pixels = new Uint16Array(
       frame.buffer.buffer.slice(frame.buffer.byteOffset, frame.buffer.byteOffset + frame.buffer.byteLength)
     );
     // SDR preview and clipboard output are tone-mapped directly from this FP16 frame in the renderer.
     // Keep the empty field for compatibility with the existing CapturePreview IPC contract.
+    if (target.kind === 'rectangle') console.info('[Capture Rectangle] preview IPC ready', JSON.stringify({
+      captureMs: Number((captureFinishedAt - previewStartedAt).toFixed(1)),
+      pixelTransferPreparationMs: Number((performance.now() - captureFinishedAt).toFixed(1)),
+      width: frame.width, height: frame.height, fp16Bytes: pixels.byteLength
+    }));
     return { width: frame.width, height: frame.height, pixels, sdrImage: new Uint8Array(), sourceDetails: frame.sourceDetails };
   }
 );
