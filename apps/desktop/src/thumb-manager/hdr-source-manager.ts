@@ -28,7 +28,7 @@ export class HdrSourceManager {
   private readonly workerPath = join(__dirname, 'hdr-source-worker.js');
   private worker: Worker | null = null;
   private readonly pending = new Map<string, PendingRequest>();
-  private activeSource: { path: string; key: string; displayHeadroom: number } | null = null;
+  private activeSource: { path: string; key: string; displayHeadroom: number; width: number; height: number } | null = null;
   private sourceOperations: Promise<void> = Promise.resolve();
   private readonly openingSources = new Map<string, Promise<{ width: number; height: number }>>();
   private terminated = false;
@@ -80,6 +80,9 @@ export class HdrSourceManager {
       }
       const sourceStat = await stat(resolvedSource);
       const key = `${resolvedSource}:${sourceStat.size}:${sourceStat.mtimeMs}:${sourceStat.ctimeMs}:headroom:${displayHeadroom}`;
+      if (this.activeSource?.key === key) {
+        return { width: this.activeSource.width, height: this.activeSource.height };
+      }
       const response = await this.request({ type: 'open', source: resolvedSource, key, displayHeadroom });
       if (!response.success || !response.width || !response.height) {
         throw new Error(response.error ?? 'The HDR source could not be opened.');
@@ -95,8 +98,8 @@ export class HdrSourceManager {
           : 1;
         return [{ deviceName: display.deviceName, displayHeadroom: display.relativeHeadroom, gainmapWeight: weight }];
       });
-      console.info(`[HDR source] decoded ${JSON.stringify({ file: basename(resolvedSource), width: response.width, height: response.height, ...gainmapDiagnostics, gainmapWeightsByDisplay })}`);
-      this.activeSource = { path: resolvedSource, key, displayHeadroom };
+      console.info(`[HDR source] ready ${JSON.stringify({ file: basename(resolvedSource), width: response.width, height: response.height, ...gainmapDiagnostics, gainmapWeightsByDisplay })}`);
+      this.activeSource = { path: resolvedSource, key, displayHeadroom, width: response.width, height: response.height };
       return { width: response.width, height: response.height };
     });
 
@@ -123,7 +126,7 @@ export class HdrSourceManager {
       if (sdrHistogram) return sdrHistogram;
       throw new Error('The SDR image histogram could not be calculated.');
     }
-    if (this.activeSource?.path === resolvedSource) this.activeSource = { path: resolvedSource, key, displayHeadroom };
+    if (this.activeSource?.path === resolvedSource) this.activeSource = { ...this.activeSource, key, displayHeadroom };
     const response = await this.request({ type: 'histogram', source: resolvedSource, key, displayHeadroom });
     if (!response.success || !response.histogram) {
       throw new Error(response.error ?? 'The HDR source histogram could not be calculated.');
