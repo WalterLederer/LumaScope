@@ -2,6 +2,7 @@ import koffi from 'koffi';
 
 type HdrDisplayInfo = {
   deviceName: string;
+  desktopCoordinates: { left: number; top: number; right: number; bottom: number };
   colorSpace: number;
   hdrEnabled: boolean;
   minLuminance: number;
@@ -120,6 +121,7 @@ const queryDxgiOutputs = (): Array<Omit<HdrDisplayInfo, 'sdrWhiteLevelNits' | 'r
             if (getDesc1(descriptionBuffer) !== 0) continue;
             const description = koffi.decode(descriptionBuffer, DxgiOutputDesc1) as {
               deviceName: string;
+              desktopCoordinates: { left: number; top: number; right: number; bottom: number };
               attachedToDesktop: number;
               colorSpace: number;
               minLuminance: number;
@@ -129,6 +131,12 @@ const queryDxgiOutputs = (): Array<Omit<HdrDisplayInfo, 'sdrWhiteLevelNits' | 'r
             if (!description.attachedToDesktop || !description.deviceName) continue;
             results.push({
               deviceName: String(description.deviceName),
+              desktopCoordinates: {
+                left: Number(description.desktopCoordinates.left),
+                top: Number(description.desktopCoordinates.top),
+                right: Number(description.desktopCoordinates.right),
+                bottom: Number(description.desktopCoordinates.bottom)
+              },
               colorSpace: Number(description.colorSpace),
               hdrEnabled: Number(description.colorSpace) === 12,
               minLuminance: Number(description.minLuminance),
