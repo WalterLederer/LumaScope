@@ -1662,9 +1662,7 @@ export class ImageView {
     try { this.document.defaultView?.localStorage.setItem('imageSidebarVisible', String(next)); } catch { /* Keep session state. */ }
   };
   protected readonly setDebugImageSwitching = (enabled: boolean): void => { try { this.document.defaultView?.localStorage.setItem('debugImageSwitching', String(enabled)); } catch { /* storage may be unavailable */ } this.debugImageSwitching.set(enabled); };
-  // Enabling the loupe also enables a side-by-side HDR correction preview:
-  // the native image remains visible on the left, while the correction layer
-  // is rendered over the right half using the same HdrSource as the loupe.
+  // Render HDR corrections over the full displayed image using the same HdrSource as the loupe.
   protected readonly hdrImageAdjustmentActive = computed(() =>
     this.loupeEnabled() ||
     this.mainImageBrightness() !== 1 || this.imageContrast() !== 1 || this.imageGamma() !== 1 ||
@@ -4103,11 +4101,6 @@ export class ImageView {
       };
       if (bounds.right <= bounds.left || bounds.bottom <= bounds.top) return;
       let visibleBounds = { left: bounds.left, top: bounds.top, width: bounds.right - bounds.left, height: bounds.bottom - bounds.top };
-      if (this.loupeEnabled()) {
-        // Keep the native/original image visible on the left half. The HDR
-        // correction preview occupies the right half at native display scale.
-        visibleBounds = { ...visibleBounds, left: visibleBounds.left + visibleBounds.width / 2, width: visibleBounds.width / 2 };
-      }
       const sourceDimensions = await desktop.HdrSource.open(this.debugSelectedImagePath);
       this.hdrSourceDimensions = sourceDimensions;
       if (request !== this.hdrImageAdjustmentRequest || !this.hdrImageAdjustmentActive()) return;
