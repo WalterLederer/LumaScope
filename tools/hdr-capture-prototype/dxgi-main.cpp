@@ -100,6 +100,130 @@ static void SaveExr(const std::filesystem::path& path, const uint8_t* pixels,
 }
 
 
+
+#pragma pack(push, 1)
+struct LoupePipeHeader
+{
+    char magic[4];
+    uint32_t sequence;
+    uint16_t width;
+    uint16_t height;
+    uint32_t byteLength;
+};
+#pragma pack(pop)
+
+static bool WritePipeBytes(const void* data, uint32_t length)
+{
+    HANDLE output = GetStdHandle(STD_OUTPUT_HANDLE);
+    const auto* bytes = static_cast<const uint8_t*>(data);
+    while (length > 0)
+    {
+        DWORD written = 0;
+        const DWORD chunk = std::min<DWORD>(length, 1024 * 1024);
+        if (!WriteFile(output, bytes, chunk, &written, nullptr) || written == 0)
+            return false;
+        bytes += written;
+        length -= written;
+    }
+    return true;
+}
+
+static int RunLoupeServer(
+    ID3D11Device* device,
+    ID3D11DeviceContext* context,
+    IDXGIOutputDuplication* duplication,
+    ID3D11Texture2D* firstFrame,
+    const RECT& monitorBounds)
+{
+    constexpr UINT cropWidth = 268;
+    constexpr UINT cropHeight = 268;
+    constexpr UINT bytesPerPixel = 8;
+    constexpr UINT rowBytes = cropWidth * bytesPerPixel;
+    constexpr UINT payloadBytes = rowBytes * cropHeight;
+
+    D3D11_TEXTURE2D_DESC sourceDesc{};
+    firstFrame->GetDesc(&sourceDesc);
+    if (sourceDesc.Format != DXGI_FORMAT_R16G16B16A16_FLOAT
+        || sourceDesc.Width < cropWidth || sourceDesc.Height < cropHeight)
+        throw std::runtime_error("DXGI loupe server requires an FP16 monitor at least 268x268.");
+
+    D3D11_TEXTURE2D_DESC stagingDesc{};
+    stagingDesc.Width = cropWidth;
+    stagingDesc.Height = cropHeight;
+    stagingDesc.MipLevels = 1;
+    stagingDesc.ArraySize = 1;
+    stagingDesc.Format = DXGI_FORMAT_R16G16B16A16_FLOAT;
+    stagingDesc.SampleDesc.Count = 1;
+    stagingDesc.Usage = D3D11_USAGE_STAGING;
+    stagingDesc.CPUAccessFlags = D3D11_CPU_ACCESS_READ;
+
+    ComPtr<ID3D11Texture2D> staging;
+    CheckHr(device->CreateTexture2D(&stagingDesc, nullptr, &staging),
+            "Create DXGI loupe staging texture");
+
+    std::vector<uint8_t> payload(payloadBytes);
+    uint32_t sequence = 0;
+
+    auto emitCrop = [&](ID3D11Texture2D* desktopTexture) -> bool
+    {
+        POINT cursor{};
+        if (!GetCursorPos(&cursor))
+            CheckHr(HRESULT_FROM_WIN32(GetLastError()), "GetCursorPos in DXGI loupe server");
+
+        const LONG maxLeft = static_cast<LONG>(sourceDesc.Width - cropWidth);
+        const LONG maxTop = static_cast<LONG>(sourceDesc.Height - cropHeight);
+        const LONG left = std::clamp<LONG>(
+            cursor.x - monitorBounds.left - static_cast<LONG>(cropWidth / 2), 0, maxLeft);
+        const LONG top = std::clamp<LONG>(
+            cursor.y - monitorBounds.top - static_cast<LONG>(cropHeight / 2), 0, maxTop);
+        const D3D11_BOX sourceBox{
+            static_cast<UINT>(left), static_cast<UINT>(top), 0,
+            static_cast<UINT>(left) + cropWidth,
+            static_cast<UINT>(top) + cropHeight, 1
+        };
+
+        context->CopySubresourceRegion(staging.Get(), 0, 0, 0, 0,
+                                       desktopTexture, 0, &sourceBox);
+        D3D11_MAPPED_SUBRESOURCE mapped{};
+        CheckHr(context->Map(staging.Get(), 0, D3D11_MAP_READ, 0, &mapped),
+                "Map DXGI loupe crop");
+        for (UINT row = 0; row < cropHeight; ++row)
+            std::memcpy(payload.data() + row * rowBytes,
+                        static_cast<const uint8_t*>(mapped.pData) + row * mapped.RowPitch,
+                        rowBytes);
+        context->Unmap(staging.Get(), 0);
+
+        LoupePipeHeader header{{ 'L', 'S', 'F', 'R' }, ++sequence,
+                               static_cast<uint16_t>(cropWidth),
+                               static_cast<uint16_t>(cropHeight), payloadBytes};
+        return WritePipeBytes(&header, sizeof(header))
+            && WritePipeBytes(payload.data(), payloadBytes);
+    };
+
+    LoupePipeHeader ready{{ 'L', 'S', 'R', 'D' }, 0,
+                          static_cast<uint16_t>(cropWidth),
+                          static_cast<uint16_t>(cropHeight), 0};
+    if (!WritePipeBytes(&ready, sizeof(ready)))
+        throw std::runtime_error("Could not write DXGI loupe READY message.");
+    if (!emitCrop(firstFrame))
+        throw std::runtime_error("DXGI loupe output pipe closed.");
+
+    while (true)
+    {
+        ComPtr<IDXGIResource> frameResource;
+        DXGI_OUTDUPL_FRAME_INFO frameInfo{};
+        const HRESULT acquireHr = duplication->AcquireNextFrame(8, &frameInfo, &frameResource);
+        if (acquireHr == DXGI_ERROR_WAIT_TIMEOUT) continue;
+        CheckHr(acquireHr, "AcquireNextFrame in DXGI loupe server");
+
+        ComPtr<ID3D11Texture2D> desktopTexture;
+        CheckHr(frameResource.As(&desktopTexture), "Query DXGI loupe desktop texture");
+        const bool emitted = emitCrop(desktopTexture.Get());
+        CheckHr(duplication->ReleaseFrame(), "ReleaseFrame in DXGI loupe server");
+        if (!emitted) return 0;
+    }
+}
+
 static int RunLoupeLoop(
     ID3D11Device* device,
     ID3D11DeviceContext* context,
@@ -357,7 +481,14 @@ int wmain(int argc, wchar_t** argv)
                       dpiError == ERROR_ACCESS_DENIED ? "already configured" : "no")
                   << "\n";
 
+        const bool serverMode = argc > 1 && wcscmp(argv[1], L"--server") == 0;
         const bool loupeMode = argc > 1 && wcscmp(argv[1], L"--loupe") == 0;
+        if (serverMode)
+        {
+            // stdout is a binary pipe in server mode; keep diagnostics on stderr.
+            std::cout.rdbuf(std::cerr.rdbuf());
+            std::wcout.rdbuf(std::wcerr.rdbuf());
+        }
         const std::filesystem::path outputPath = loupeMode
             ? (argc > 2 ? std::filesystem::path(argv[2]) : std::filesystem::current_path() / L"dxgi-loupe")
             : (argc > 1 ? std::filesystem::path(argv[1]) : std::filesystem::current_path() / L"dxgi-region");
@@ -502,6 +633,17 @@ int wmain(int argc, wchar_t** argv)
                   << (sourceDesc.Format == DXGI_FORMAT_R16G16B16A16_FLOAT ? " (FP16/scRGB)"
                       : sourceDesc.Format == DXGI_FORMAT_B8G8R8A8_UNORM ? " (BGRA8)" : " (other)")
                   << "\n";
+
+        if (serverMode)
+        {
+            if (sourceDesc.Format != DXGI_FORMAT_R16G16B16A16_FLOAT)
+            {
+                duplication->ReleaseFrame();
+                throw std::runtime_error("DXGI loupe server requires FP16/scRGB output.");
+            }
+            return RunLoupeServer(device.Get(), context.Get(), duplication.Get(),
+                                  desktopTexture.Get(), selectedDesc.DesktopCoordinates);
+        }
 
         if (loupeMode)
         {
