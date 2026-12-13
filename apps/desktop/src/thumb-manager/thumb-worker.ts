@@ -462,6 +462,65 @@ async function decodeCameraRawToVips(
     const expectedBytes = width * height * decoded.colors * 2;
     const libRawHeapCapacity = getLibRawWasmHeapCapacity(LibRaw);
 
+    // Compare LibRaw's developed 16-bit RGB output with the direct linear-DNG
+    // transform diagnostics above. This reveals where its processing pipeline
+    // scales or clips the camera-linear values.
+    if (source.toLowerCase().endsWith('.dng') && decoded.colors === 3 &&
+      decoded.bits === 16 && decoded.data.byteLength >= expectedBytes) {
+      const pixels = new Uint16Array(
+        decoded.data.buffer,
+        decoded.data.byteOffset,
+        expectedBytes / Uint16Array.BYTES_PER_ELEMENT
+      );
+      const pixelCount = width * height;
+      const centerWidth = Math.floor(width * 0.2);
+      const centerHeight = Math.floor(height * 0.2);
+      const centerLeft = Math.floor((width - centerWidth) / 2);
+      const centerTop = Math.floor((height - centerHeight) / 2);
+      const histograms = Array.from({ length: 3 }, () => new Uint32Array(65536));
+      const minimum = [ 65535, 65535, 65535 ];
+      const maximum = [ 0, 0, 0 ];
+      const centerMaximum = [ 0, 0, 0 ];
+      const centerAtMaximum = [ 0, 0, 0 ];
+      for (let pixel = 0; pixel < pixelCount; pixel++) {
+        const offset = pixel * 3;
+        const inCenter = pixel % width >= centerLeft && pixel % width < centerLeft + centerWidth &&
+          Math.floor(pixel / width) >= centerTop && Math.floor(pixel / width) < centerTop + centerHeight;
+        for (let channel = 0; channel < 3; channel++) {
+          const value = pixels[offset + channel];
+          histograms[channel][value]++;
+          minimum[channel] = Math.min(minimum[channel], value);
+          maximum[channel] = Math.max(maximum[channel], value);
+          if (inCenter) {
+            centerMaximum[channel] = Math.max(centerMaximum[channel], value);
+            if (value === 65535) centerAtMaximum[channel]++;
+          }
+        }
+      }
+      const percentile = (histogram: Uint32Array, fraction: number): number => {
+        const target = Math.ceil(pixelCount * fraction);
+        let accumulated = 0;
+        for (let value = 0; value < histogram.length; value++) {
+          accumulated += histogram[value];
+          if (accumulated >= target) return value;
+        }
+        return 65535;
+      };
+      console.info('[RawSource] DNG developed RGB16 diagnostics', {
+        dimensions: { width, height },
+        channels: [ 0, 1, 2 ].map((channel) => ({
+          min: minimum[channel],
+          max: maximum[channel],
+          p50: percentile(histograms[channel], 0.5),
+          p99: percentile(histograms[channel], 0.99),
+          p999: percentile(histograms[channel], 0.999),
+          at65535: histograms[channel][65535],
+          centerMax: centerMaximum[channel],
+          centerAt65535: centerAtMaximum[channel]
+        }))
+      });
+    }
+
     // dcrawMakeMemImage() returns an owned JavaScript copy of LibRaw's output.
     // The decoder's input, unpacked sensor data and post-processing buffers are
     // no longer needed, so release its WASM allocations before libvips starts.
