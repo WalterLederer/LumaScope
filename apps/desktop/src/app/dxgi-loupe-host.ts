@@ -89,8 +89,8 @@ export class DxgiLoupeHost {
       }
       if (this.pending.length < HEADER_BYTES + byteLength) return;
       const payload = this.pending.subarray(HEADER_BYTES, HEADER_BYTES + byteLength);
-      const pixels = new Uint16Array(CROP_BYTES / 2);
-      for (let offset = 0; offset < CROP_BYTES; offset += 2) pixels[offset / 2] = payload.readUInt16LE(offset);
+      const pixelBytes = payload.buffer.slice(payload.byteOffset, payload.byteOffset + byteLength);
+      const pixels = new Uint16Array(pixelBytes);
       this.pending = this.pending.subarray(HEADER_BYTES + byteLength);
       this.onFrame?.({ sequence, width: 268, height: 268, pixels });
     }
