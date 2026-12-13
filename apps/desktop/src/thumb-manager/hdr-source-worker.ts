@@ -125,7 +125,7 @@ const openSource = async (source: string, key: string, displayHeadroom: number):
   // Use libvips' native Ultra HDR reconstruction. The previous custom
   // per-pixel gainmap loop was both much slower and produced a weaker HDR
   // result than the decoder that originally powered the loupe.
-  using linear = encoded.uhdr2scRGB();
+  using linear = encoded.UHDR2scRGB();
   if (linear.bands < 3) throw new Error('The HDR source does not contain three RGB channels.');
 
   // Record the decoder output and corresponding encoded gainmap pixels at the
