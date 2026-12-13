@@ -783,13 +783,15 @@ const captureRectangleFrame = async (ownerWindow?: Electron.BrowserWindow | null
     width: Math.round(selection.width / selection.scaleFactor),
     height: Math.round(selection.height / selection.scaleFactor)
   };
+  // selectCaptureRectangle already converts the CSS selection to physical pixels.
+  // Apply the scale only to the small visual-border inset, never to the coordinates again.
   const scale = selection.scaleFactor;
-  const left = Math.max(0, Math.round(selection.x * scale));
-  const top = Math.max(0, Math.round(selection.y * scale));
   const horizontalInset = Math.max(1, Math.ceil(2 * scale));
   const bottomInset = Math.max(1, Math.ceil(2 * scale));
-  const width = Math.round(selection.width * scale) - horizontalInset * 2;
-  const height = Math.round(selection.height * scale) - bottomInset;
+  const left = Math.max(0, selection.x + horizontalInset);
+  const top = Math.max(0, selection.y);
+  const width = selection.width - horizontalInset * 2;
+  const height = selection.height - bottomInset;
   if (width < 8 || height < 8) throw new Error('The selected rectangle is outside the display.');
   const captured = await captureDxgiRegion(selection.deviceName, left + horizontalInset, top, width, height);
   const frame: CapturedHdrFrame = {
