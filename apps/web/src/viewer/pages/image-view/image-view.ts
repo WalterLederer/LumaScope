@@ -3110,6 +3110,9 @@ export class ImageView {
         }
         this.hdrLoupeActive.set(false);
         this.hdrSourcePending.set(false);
+        // Drain any previous HDR open that was still queued when navigation
+        // switched to this SDR image.
+        void this.desktop?.HdrSource.release().catch(() => undefined);
         return;
       }
 
@@ -4311,7 +4314,9 @@ export class ImageView {
       return;
     }
     try {
-      this.hdrSourceDimensions = await desktop.HdrSource.open(sourcePath);
+      const sourceDimensions = await desktop.HdrSource.open(sourcePath);
+      if (request !== this.loupeCaptureRequest || sourcePath !== this.debugSelectedImagePath) return;
+      this.hdrSourceDimensions = sourceDimensions;
       this.loupeCaptureGeometry.set(null);
       const lastMouse = this.lastMousePosition();
       if (lastMouse) this.sampleLoupeAtPosition(lastMouse, true);
