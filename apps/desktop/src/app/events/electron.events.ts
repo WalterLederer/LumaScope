@@ -1,4 +1,3 @@
-import { captureApiSupport, enumerateMonitors } from '@screen-capture/node';
 import { app, BrowserWindow, clipboard, ClipboardItem, dialog, ipcMain, IpcMainInvokeEvent, nativeImage, screen, shell } from 'electron';
 import { encodeExr, init as initExr } from 'exrs';
 import { CaptureFormat, CapturePreview, CaptureResult, CaptureSources, CaptureTarget, FileListing, supportedFileExtensions, formatOsDateTime } from 'internal-api';
@@ -149,6 +148,7 @@ interface Win32NativeApi {
     IsWindowVisible: (handle: number) => number;
     IsIconic: (handle: number) => number;
     EnumWindows: (callback: (handle: number, lParam: number) => number, lParam: number) => number;
+    EnumDisplayMonitors: (dc: number, clipRect: null, callback: (monitor: number, dc: number, rect: Win32Rect, lParam: number) => number, lParam: number) => number;
     GetWindowTextW: (handle: number, text: Buffer, maxCount: number) => number;
     GetClassNameW: (handle: number, text: Buffer, maxCount: number) => number;
     GetWindowThreadProcessId: (handle: number, processId: number[]) => number;
@@ -251,6 +251,7 @@ const getWin32NativeApi = (): Win32NativeApi => {
   });
 
   const EnumWindowsProc = koffi.proto('int32_t __stdcall LightMatterNativeEnumWindowsProc(uintptr_t hWnd, intptr_t lParam)');
+  const EnumMonitorProc = koffi.proto('int32_t __stdcall LightMatterNativeEnumMonitorProc(uintptr_t hMonitor, uintptr_t hdc, LightMatterNativeRect *rect, intptr_t lParam)');
   const api: Win32NativeApi = {
     Rect,
     MonitorInfoEx,
@@ -259,11 +260,13 @@ const getWin32NativeApi = (): Win32NativeApi => {
     AdvancedColorInfo,
     AdvancedColorInfo2,
     EnumWindowsProc,
+    EnumMonitorProc,
     user32: {
       IsWindow: user32.func('int32_t __stdcall IsWindow(uintptr_t hWnd)'),
       IsWindowVisible: user32.func('int32_t __stdcall IsWindowVisible(uintptr_t hWnd)'),
       IsIconic: user32.func('int32_t __stdcall IsIconic(uintptr_t hWnd)'),
       EnumWindows: user32.func('int32_t __stdcall EnumWindows(LightMatterNativeEnumWindowsProc *callback, intptr_t lParam)'),
+      EnumDisplayMonitors: user32.func('int32_t __stdcall EnumDisplayMonitors(uintptr_t hdc, const LightMatterNativeRect *clipRect, LightMatterNativeEnumMonitorProc *callback, intptr_t lParam)'),
       GetWindowTextW: user32.func('int32_t __stdcall GetWindowTextW(uintptr_t hWnd, _Out_ char16_t *text, int32_t maxCount)'),
       GetClassNameW: user32.func('int32_t __stdcall GetClassNameW(uintptr_t hWnd, _Out_ char16_t *className, int32_t maxCount)'),
       GetWindowThreadProcessId: user32.func('uint32_t __stdcall GetWindowThreadProcessId(uintptr_t hWnd, _Out_ uint32_t *processId)'),
@@ -288,6 +291,60 @@ const getWin32NativeApi = (): Win32NativeApi => {
   return api;
 };
 
+interface DxgiMonitorInfo {
+  index: number;
+  name: string;
+  deviceName: string;
+  width: number;
+  height: number;
+  refreshRate: number;
+  handle: number;
+}
+
+const enumerateDxgiMonitors = (): DxgiMonitorInfo[] => {
+  const { user32, MonitorInfoEx } = getWin32NativeApi();
+  const monitors: DxgiMonitorInfo[] = [];
+  let callbackError: Error | null = null;
+  const enumerate = (handle: number): number => {
+    try {
+      const info: Win32MonitorInfoEx = {
+        cbSize: koffi.sizeof(MonitorInfoEx),
+        rcMonitor: { Left: 0, Top: 0, Right: 0, Bottom: 0 },
+        rcWork: { Left: 0, Top: 0, Right: 0, Bottom: 0 },
+        dwFlags: 0,
+        szDevice: ''
+      };
+      if (!user32.GetMonitorInfoW(handle, info)) throw new Error('GetMonitorInfoW failed during monitor enumeration.');
+      const width = info.rcMonitor.Right - info.rcMonitor.Left;
+      const height = info.rcMonitor.Bottom - info.rcMonitor.Top;
+      if (width <= 0 || height <= 0) return 1;
+      const display = screen.getAllDisplays().find(item =>
+        Math.abs(Math.round(item.bounds.x * item.scaleFactor) - info.rcMonitor.Left) <= 2
+        && Math.abs(Math.round(item.bounds.y * item.scaleFactor) - info.rcMonitor.Top) <= 2
+        && Math.abs(Math.round(item.bounds.width * item.scaleFactor) - width) <= 2
+        && Math.abs(Math.round(item.bounds.height * item.scaleFactor) - height) <= 2
+      );
+      monitors.push({
+        index: monitors.length + 1,
+        name: info.szDevice || `Monitor ${monitors.length + 1}`,
+        deviceName: info.szDevice,
+        width,
+        height,
+        refreshRate: display?.displayFrequency ?? 0,
+        handle: Number(handle)
+      });
+      return 1;
+    } catch (error) {
+      callbackError = error instanceof Error ? error : new Error(String(error));
+      return 0;
+    }
+  };
+  const completed = user32.EnumDisplayMonitors(0, null, enumerate, 0);
+  if (callbackError) throw callbackError;
+  if (!completed) throw new Error('Windows EnumDisplayMonitors failed.');
+  return monitors;
+};
+
 interface CaptureWindowState {
   exists: boolean;
   minimized: boolean;
@@ -307,7 +364,7 @@ const queryCaptureWindowState = (handle: number): CaptureWindowState => {
 const captureHdrFrame = async (target: CaptureTarget): Promise<CapturedHdrFrame> => {
   if (process.platform !== 'win32') throw new Error('DXGI Desktop Duplication is currently supported on Windows only.');
   if (target?.kind !== 'monitor') throw new Error('DXGI monitor acquisition requires a monitor target.');
-  const monitors = enumerateMonitors();
+  const monitors = enumerateDxgiMonitors();
   const monitor = monitors[target.index - 1];
   if (!monitor?.deviceName) throw new Error('The selected monitor could not be mapped to a DXGI output.');
   const captured = await captureDxgiRegion(monitor.deviceName, 0, 0, monitor.width, monitor.height);
@@ -418,7 +475,7 @@ const getWindowMonitorGeometry = (handle: number): {
 
 const cropWindowFromMonitorFrame = async (handle: number, targetKey: string): Promise<CapturedHdrFrame> => {
   const geometry = getWindowMonitorGeometry(handle);
-  const monitors = enumerateMonitors();
+  const monitors = enumerateDxgiMonitors();
   const monitorPosition = monitors.findIndex(item => Number(item.handle) === geometry.monitorHandle);
   if (monitorPosition < 0) throw new Error('The window monitor could not be matched to a DXGI output.');
   const monitor = monitors[monitorPosition];
@@ -485,7 +542,7 @@ const selectCaptureRectangle = async (ownerWindow?: Electron.BrowserWindow | nul
   const activeDisplay = screen.getDisplayNearestPoint(cursor);
   const position = displays.findIndex(display => display.id === activeDisplay.id);
   const display = displays[position];
-  const monitors = enumerateMonitors();
+  const monitors = enumerateDxgiMonitors();
   const themeWindow = ownerWindow && !ownerWindow.isDestroyed() ? ownerWindow : App.mainWindow;
   const appTheme: 'dark' | 'light' = themeWindow && !themeWindow.isDestroyed() && !themeWindow.webContents.isDestroyed()
     ? await themeWindow.webContents.executeJavaScript("document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light'").catch(() => 'light' as const)
@@ -1161,7 +1218,7 @@ ipcMain.handle('Loupe.capture', async () => {
   const display = screen.getDisplayMatching(windowBounds);
   const displays = screen.getAllDisplays();
   const displayPosition = displays.findIndex(candidate => candidate.id === display.id);
-  const monitors = enumerateMonitors();
+  const monitors = enumerateDxgiMonitors();
   const expectedWidth = Math.round(display.bounds.width * display.scaleFactor);
   const expectedHeight = Math.round(display.bounds.height * display.scaleFactor);
   let monitorIndex = displayPosition >= 0 ? displayPosition + 1 : 1;
@@ -1502,7 +1559,7 @@ ipcMain.handle('Capture.listSources', async (): Promise<CaptureSources> => {
   const hdrModes = queryWindowsMonitorHdrModes();
 
   /*
-  const enumeratedMonitors = enumerateMonitors();
+  const enumeratedMonitors = enumerateDxgiMonitors();
   console.info('[Capture HDR modes] Raw Windows mapping:', JSON.stringify({
     hdrModes,
     monitors: enumeratedMonitors.map(m => ({
@@ -1514,7 +1571,7 @@ ipcMain.handle('Capture.listSources', async (): Promise<CaptureSources> => {
   }, null, 2));
   */
 
-  const monitors = enumerateMonitors().map((monitor, position) => {
+  const monitors = enumerateDxgiMonitors().map((monitor, position) => {
     const deviceKey = (monitor.deviceName ?? '').toLowerCase().replace(/[^a-z0-9]/g, '');
     return {
       // This is the one-based EnumDisplayMonitors position expected by ScreenCapture.
