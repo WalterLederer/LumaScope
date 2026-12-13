@@ -29,6 +29,8 @@ export class HdrSourceManager {
   private worker: Worker | null = null;
   private readonly pending = new Map<string, PendingRequest>();
   private activeSource: { path: string; key: string; displayHeadroom: number } | null = null;
+  private sourceOperations: Promise<void> = Promise.resolve();
+  private readonly openingSources = new Map<string, Promise<{ width: number; height: number }>>();
   private terminated = false;
 
   constructor() {
@@ -58,44 +60,54 @@ export class HdrSourceManager {
 
   @IpcHandler({ name: 'HdrSource.open' })
   readonly open = async (_: unknown, source: string): Promise<{ width: number; height: number }> => {
-    console.info(`[HDR source] open requested ${JSON.stringify({ file: basename(source), extension: extname(source).toLowerCase() })}`);
     const display = this.getDisplayHeadroom();
     const displayHeadroom = display.displayHeadroom;
-    console.info(`[HDR source] Windows display headroom ${JSON.stringify(display.diagnostics)}`);
-    this.activeSource = null;
-    const injector = Injector.getInstance();
-    const thumbManager = injector.inject('ThumbManager');
-    const derivative = await getFullSizeDerivative(source, injector.inject('CacheManager'), thumbManager, 'preview');
-    const resolvedSource = derivative ?? source;
-    const metadata = await thumbManager.getImageMetadata(resolvedSource);
-    console.info(`[HDR source] source resolved ${JSON.stringify({ file: basename(resolvedSource), extension: extname(resolvedSource).toLowerCase(), isHdr: metadata?.isHdr ?? null })}`);
-    if (metadata && !metadata.isHdr) {
-      await this.request({ type: 'release' });
-      throw new Error('The selected image does not contain an HDR source.');
-    }
-    const sourceStat = await stat(resolvedSource);
-    const key = `${resolvedSource}:${sourceStat.size}:${sourceStat.mtimeMs}:${sourceStat.ctimeMs}:headroom:${displayHeadroom}`;
-    const response = await this.request({ type: 'open', source: resolvedSource, key, displayHeadroom });
-    if (!response.success || !response.width || !response.height) {
-      throw new Error(response.error ?? 'The HDR source could not be opened.');
-    }
-    const gainmapDiagnostics = response.diagnostics ?? {};
-    const capacityMinStops = typeof gainmapDiagnostics.hdrCapacityMin === 'number' ? gainmapDiagnostics.hdrCapacityMin : null;
-    const capacityMaxStops = typeof gainmapDiagnostics.hdrCapacityMax === 'number' ? gainmapDiagnostics.hdrCapacityMax : null;
-    const gainmapWeightsByDisplay = display.diagnostics.displays.flatMap(display => {
-      if (!display.hdrEnabled || display.relativeHeadroom === null || capacityMinStops === null || capacityMaxStops === null) return [];
-      const denominator = capacityMaxStops - capacityMinStops;
-      const weight = denominator > 0
-        ? Math.max(0, Math.min(1, (Math.log2(display.relativeHeadroom) - capacityMinStops) / denominator))
-        : 1;
-      return [{ deviceName: display.deviceName, displayHeadroom: display.relativeHeadroom, gainmapWeight: weight }];
+    const requestKey = `${source}:headroom:${displayHeadroom}`;
+    const existing = this.openingSources.get(requestKey);
+    if (existing) return existing;
+
+    const opening = this.serializeSourceOperation(async () => {
+      console.info(`[HDR source] open requested ${JSON.stringify({ file: basename(source), extension: extname(source).toLowerCase() })}`);
+      console.info(`[HDR source] Windows display headroom ${JSON.stringify(display.diagnostics)}`);
+      const injector = Injector.getInstance();
+      const thumbManager = injector.inject('ThumbManager');
+      const derivative = await getFullSizeDerivative(source, injector.inject('CacheManager'), thumbManager, 'preview');
+      const resolvedSource = derivative ?? source;
+      const metadata = await thumbManager.getImageMetadata(resolvedSource);
+      console.info(`[HDR source] source resolved ${JSON.stringify({ file: basename(resolvedSource), extension: extname(resolvedSource).toLowerCase(), isHdr: metadata?.isHdr ?? null })}`);
+      if (metadata && !metadata.isHdr) {
+        throw new Error('The selected image does not contain an HDR source.');
+      }
+      const sourceStat = await stat(resolvedSource);
+      const key = `${resolvedSource}:${sourceStat.size}:${sourceStat.mtimeMs}:${sourceStat.ctimeMs}:headroom:${displayHeadroom}`;
+      const response = await this.request({ type: 'open', source: resolvedSource, key, displayHeadroom });
+      if (!response.success || !response.width || !response.height) {
+        throw new Error(response.error ?? 'The HDR source could not be opened.');
+      }
+      const gainmapDiagnostics = response.diagnostics ?? {};
+      const capacityMinStops = typeof gainmapDiagnostics.hdrCapacityMin === 'number' ? gainmapDiagnostics.hdrCapacityMin : null;
+      const capacityMaxStops = typeof gainmapDiagnostics.hdrCapacityMax === 'number' ? gainmapDiagnostics.hdrCapacityMax : null;
+      const gainmapWeightsByDisplay = display.diagnostics.displays.flatMap(display => {
+        if (!display.hdrEnabled || display.relativeHeadroom === null || capacityMinStops === null || capacityMaxStops === null) return [];
+        const denominator = capacityMaxStops - capacityMinStops;
+        const weight = denominator > 0
+          ? Math.max(0, Math.min(1, (Math.log2(display.relativeHeadroom) - capacityMinStops) / denominator))
+          : 1;
+        return [{ deviceName: display.deviceName, displayHeadroom: display.relativeHeadroom, gainmapWeight: weight }];
+      });
+      console.info(`[HDR source] decoded ${JSON.stringify({ file: basename(resolvedSource), width: response.width, height: response.height, ...gainmapDiagnostics, gainmapWeightsByDisplay })}`);
+      this.activeSource = { path: resolvedSource, key, displayHeadroom };
+      return { width: response.width, height: response.height };
     });
-    console.info(`[HDR source] decoded ${JSON.stringify({ file: basename(resolvedSource), width: response.width, height: response.height, ...gainmapDiagnostics, gainmapWeightsByDisplay })}`);
-    this.activeSource = { path: resolvedSource, key, displayHeadroom };
-    return { width: response.width, height: response.height };
+
+    this.openingSources.set(requestKey, opening);
+    void opening.finally(() => {
+      if (this.openingSources.get(requestKey) === opening) this.openingSources.delete(requestKey);
+    }).catch(() => undefined);
+    return opening;
   };
 
-  readonly calculateHistogram = async (source: string): Promise<import('internal-api').ImageHistogram> => {
+  readonly calculateHistogram = (source: string): Promise<import('internal-api').ImageHistogram> => this.serializeSourceOperation(async () => {
     const injector = Injector.getInstance();
     const derivative = await getFullSizeDerivative(source, injector.inject('CacheManager'), injector.inject('ThumbManager'), 'histogram');
     const resolvedSource = derivative ?? source;
@@ -117,12 +129,11 @@ export class HdrSourceManager {
       throw new Error(response.error ?? 'The HDR source histogram could not be calculated.');
     }
     return response.histogram;
-  };
-
+  });
   @IpcHandler({ name: 'HdrSource.region' })
   readonly region = async (_: unknown, x: number, y: number, width: number, height: number): Promise<{
     width: number; height: number; x: number; y: number; data: Uint16Array;
-  } | null> => {
+  } | null> => this.serializeSourceOperation(async () => {
     const source = this.activeSource;
     if (!source) throw new Error('No HDR image source is active.');
     // A worker request must never leave the pointer sampler blocked forever.
@@ -134,13 +145,18 @@ export class HdrSourceManager {
       return null;
     }
     return { width: response.width, height: response.height, x: response.x ?? 0, y: response.y ?? 0, data: response.data };
-  };
+  });
 
   @IpcHandler({ name: 'HdrSource.release' })
-  readonly release = async (): Promise<void> => {
-    if (!this.worker) return;
-    await this.request({ type: 'release' });
+  readonly release = (): Promise<void> => this.serializeSourceOperation(async () => {
+    if (this.worker) await this.request({ type: 'release' });
     this.activeSource = null;
+  });
+
+  private readonly serializeSourceOperation = <T>(operation: () => Promise<T>): Promise<T> => {
+    const result = this.sourceOperations.then(operation);
+    this.sourceOperations = result.then(() => undefined, () => undefined);
+    return result;
   };
 
   private readonly request = (payload: Record<string, unknown>, timeoutMs = 30000): Promise<HdrSourceResponse> => {
