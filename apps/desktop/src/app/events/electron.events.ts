@@ -736,10 +736,13 @@ const selectCaptureRectangle = async (ownerWindow?: Electron.BrowserWindow | nul
               frameQueue = frameQueue.then(async () => {
                 if (settled || selectionWindow.isDestroyed()) return;
                 const frameBase64 = Buffer.from(frame.pixels.buffer, frame.pixels.byteOffset, frame.pixels.byteLength).toString('base64');
-                const installScript = 'await window.installLoupeFrame(' + JSON.stringify(frameBase64) + ',268,268)';
-                await selectionWindow.webContents.executeJavaScript(installScript, true);
+                const installScript = '(async()=>{try{await window.installLoupeFrame(' + JSON.stringify(frameBase64) + ',268,268);return null;}catch(error){return {message:String(error),stack:error&&error.stack?String(error.stack):""};}})()';
+                const installError = await selectionWindow.webContents.executeJavaScript(installScript, true) as { message?: string; stack?: string } | null;
+                if (installError?.message) throw new Error('DXGI loupe frame installation failed: ' + installError.message + (installError.stack ? '\\n' + installError.stack : ''));
                 if (!firstFrameInstalled) {
-                  await selectionWindow.webContents.executeJavaScript('window.enableSelection(' + JSON.stringify(initialPoint) + ')', true);
+                  const enableScript = '(async()=>{try{await window.enableSelection(' + JSON.stringify(initialPoint) + ');return null;}catch(error){return {message:String(error),stack:error&&error.stack?String(error.stack):""};}})()';
+                  const enableError = await selectionWindow.webContents.executeJavaScript(enableScript, true) as { message?: string; stack?: string } | null;
+                  if (enableError?.message) throw new Error('DXGI loupe selection activation failed: ' + enableError.message + (enableError.stack ? '\\n' + enableError.stack : ''));
                   firstFrameInstalled = true;
                   firstFrameResolve?.();
                   firstFrameResolve = null;
