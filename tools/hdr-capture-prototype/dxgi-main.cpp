@@ -163,13 +163,11 @@ static int RunLoupeServer(
 
     std::vector<uint8_t> payload(payloadBytes);
     uint32_t sequence = 0;
+    POINT previousCursor{};
+    bool hasPreviousCursor = false;
 
-    auto emitCrop = [&](ID3D11Texture2D* desktopTexture) -> bool
+    auto emitCrop = [&](ID3D11Texture2D* desktopTexture, const POINT& cursor) -> bool
     {
-        POINT cursor{};
-        if (!GetCursorPos(&cursor))
-            CheckHr(HRESULT_FROM_WIN32(GetLastError()), "GetCursorPos in DXGI loupe server");
-
         const LONG maxLeft = static_cast<LONG>(sourceDesc.Width - cropWidth);
         const LONG maxTop = static_cast<LONG>(sourceDesc.Height - cropHeight);
         const LONG left = std::clamp<LONG>(
@@ -208,24 +206,53 @@ static int RunLoupeServer(
         CheckHr(duplication->ReleaseFrame(), "Release initial DXGI loupe frame");
         return 0;
     }
-    const bool firstCropWritten = emitCrop(firstFrame);
-    // The first frame was acquired by the caller before entering this server.
-    // Release it before the next AcquireNextFrame call; DXGI permits only one
-    // outstanding acquired frame per duplication session.
+
+    POINT cursor{};
+    if (!GetCursorPos(&cursor))
+    {
+        const DWORD error = GetLastError();
+        CheckHr(duplication->ReleaseFrame(), "Release initial DXGI loupe frame");
+        CheckHr(HRESULT_FROM_WIN32(error), "GetCursorPos for initial DXGI loupe crop");
+    }
+    const bool firstCropWritten = emitCrop(firstFrame, cursor);
     CheckHr(duplication->ReleaseFrame(), "Release initial DXGI loupe frame");
     if (!firstCropWritten) return 0;
+    previousCursor = cursor;
+    hasPreviousCursor = true;
 
     while (true)
     {
         ComPtr<IDXGIResource> frameResource;
         DXGI_OUTDUPL_FRAME_INFO frameInfo{};
-        const HRESULT acquireHr = duplication->AcquireNextFrame(8, &frameInfo, &frameResource);
+        const HRESULT acquireHr = duplication->AcquireNextFrame(1000, &frameInfo, &frameResource);
         if (acquireHr == DXGI_ERROR_WAIT_TIMEOUT) continue;
         CheckHr(acquireHr, "AcquireNextFrame in DXGI loupe server");
 
-        ComPtr<ID3D11Texture2D> desktopTexture;
-        CheckHr(frameResource.As(&desktopTexture), "Query DXGI loupe desktop texture");
-        const bool emitted = emitCrop(desktopTexture.Get());
+        POINT currentCursor{};
+        if (!GetCursorPos(&currentCursor))
+        {
+            const DWORD error = GetLastError();
+            CheckHr(duplication->ReleaseFrame(), "Release DXGI loupe frame after cursor query failure");
+            CheckHr(HRESULT_FROM_WIN32(error), "GetCursorPos in DXGI loupe server");
+        }
+
+        const bool cursorChanged = !hasPreviousCursor
+            || currentCursor.x != previousCursor.x || currentCursor.y != previousCursor.y;
+        const bool desktopChanged = frameInfo.LastPresentTime.QuadPart != 0;
+
+        bool emitted = true;
+        if (cursorChanged || desktopChanged)
+        {
+            ComPtr<ID3D11Texture2D> desktopTexture;
+            CheckHr(frameResource.As(&desktopTexture), "Query DXGI loupe desktop texture");
+            emitted = emitCrop(desktopTexture.Get(), currentCursor);
+            if (emitted)
+            {
+                previousCursor = currentCursor;
+                hasPreviousCursor = true;
+            }
+        }
+
         CheckHr(duplication->ReleaseFrame(), "ReleaseFrame in DXGI loupe server");
         if (!emitted) return 0;
     }
