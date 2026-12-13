@@ -720,7 +720,7 @@ const selectCaptureRectangle = async (ownerWindow?: Electron.BrowserWindow | nul
               const selectionWindow = windows[index];
               if (settled || selectionWindow.isDestroyed()) return;
               const frame = monitorFrames[index];
-              const selectionDisplay = displays[index];
+              const selectionDisplay = display;
               const base64StartedAt = performance.now();
               const frameBase64 = frame.buffer.toString('base64');
               console.info('[HDR Capture] FP16 Base64 encoding:', JSON.stringify({
@@ -734,7 +734,6 @@ const selectCaptureRectangle = async (ownerWindow?: Electron.BrowserWindow | nul
                 + ';await window.installLoupeFrame(' + JSON.stringify(frameBase64)
                 + ',' + frame.width + ',' + frame.height + ');})()';
               await selectionWindow.webContents.executeJavaScript(installScript, true);
-              const cursor = screen.getCursorScreenPoint();
               const initialPoint = { x: cursor.x - selectionDisplay.bounds.x, y: cursor.y - selectionDisplay.bounds.y };
               await selectionWindow.webContents.executeJavaScript('window.enableSelection(' + JSON.stringify(initialPoint) + ')', true);
               frame.buffer = Buffer.alloc(0);
