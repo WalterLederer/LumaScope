@@ -1612,6 +1612,12 @@ ipcMain.handle(
   'Capture.preview',
   async (event, target: CaptureTarget): Promise<{ width: number; height: number; pixels: Uint16Array; sdrImage: Uint8Array; sourceDetails?: string; }> => {
     // console.info('[HDR Capture] preview requested');
+    // Restore the desktop before taking any HDR monitor snapshots so the dim
+    // feedback overlay is never included in the captured pixels.
+    if (target?.kind === 'rectangle') {
+      App.restoreCaptureDimOverlay();
+      await new Promise(resolve => setTimeout(resolve, 180));
+    }
     // Always capture a fresh frame for Preview. The resulting frame remains cached
     // so Save can reuse exactly the image the user just inspected.
     const ownerWindow = BrowserWindow.fromWebContents(event.sender);
