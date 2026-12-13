@@ -18,6 +18,7 @@ The Help reference lists **15 shortcuts**. Global shortcuts are registered throu
 | `F8` | Copy the current image to the clipboard. | No |
 | `S` | Open the Screen Capture window. | No |
 | `M` | Toggle the magnifier (loupe). | No |
+| `I` | Expand or collapse the magnifier RGB pixel readouts. | No |
 | `H` | Toggle the histogram. | No |
 | `Delete` | Delete the current image. | No |
 | `F / F11` | Toggle fullscreen mode. | No |
