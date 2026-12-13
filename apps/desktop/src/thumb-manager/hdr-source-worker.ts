@@ -3,8 +3,8 @@ import Vips from 'wasm-vips';
 import type { ImageHistogram } from 'internal-api';
 
 type OpenRequest = { id: string; type: 'open'; source: string; key: string; displayHeadroom: number; dynamicRange: 'hdr' | 'sdr' };
-type RegionRequest = { id: string; type: 'region'; source: string; key: string; displayHeadroom: number; x: number; y: number; width: number; height: number };
-type HistogramRequest = { id: string; type: 'histogram'; source: string; key: string; displayHeadroom: number };
+type RegionRequest = { id: string; type: 'region'; source: string; key: string; displayHeadroom: number; dynamicRange: 'hdr' | 'sdr'; x: number; y: number; width: number; height: number };
+type HistogramRequest = { id: string; type: 'histogram'; source: string; key: string; displayHeadroom: number; dynamicRange: 'hdr' | 'sdr' };
 type ReleaseRequest = { id: string; type: 'release' };
 type Request = OpenRequest | RegionRequest | HistogramRequest | ReleaseRequest;
 
@@ -128,7 +128,7 @@ const openSource = async (source: string, key: string, displayHeadroom: number, 
   using linear = dynamicRange === 'hdr'
     ? encoded.UHDR2scRGB()
     : encoded.colourspace('scrgb');
-  if (linear.bands < 3) throw new Error('The HDR source does not contain three RGB channels.');
+  if (linear.bands < 1) throw new Error('The image source does not contain pixel channels.');
 
   // Record the decoder output and corresponding encoded gainmap pixels at the
   // same source coordinates. This shows whether the local gainmap explains
@@ -165,7 +165,9 @@ const openSource = async (source: string, key: string, displayHeadroom: number, 
   const width = linear.width;
   const height = linear.height;
   {
-    using rgb = linear.extractBand(0, { n: 3 });
+    using rgb = linear.bands >= 3
+      ? linear.extractBand(0, { n: 3 })
+      : vips.Image.bandjoin([linear.extractBand(0), linear.extractBand(0), linear.extractBand(0)]);
     const pixels = rgb.writeToMemory();
     if (!(pixels instanceof Float32Array) && !(pixels instanceof Float64Array)) {
       throw new Error(`The HDR decoder returned ${pixels.constructor.name}, not linear floating-point pixels.`);
@@ -266,12 +268,12 @@ const handleRequest = async (request: Request): Promise<void> => {
       return;
     }
     if (request.type === 'histogram') {
-      await openSource(request.source, request.key, request.displayHeadroom);
+      await openSource(request.source, request.key, request.displayHeadroom, request.dynamicRange);
       parentPort?.postMessage({ id: request.id, success: true, histogram: calculateHistogram() } satisfies Response);
       return;
     }
     if (request.type === 'region') {
-      await openSource(request.source, request.key, request.displayHeadroom);
+      await openSource(request.source, request.key, request.displayHeadroom, request.dynamicRange);
       const response = readRegion(request.x, request.y, request.width, request.height);
       parentPort?.postMessage({ ...response, id: request.id }, response.data ? [ response.data.buffer as ArrayBuffer ] : []);
       return;
