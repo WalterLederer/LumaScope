@@ -3419,7 +3419,7 @@ export class ImageView {
     }) ?? images.find(candidate => {
       // Keep the loupe pinned to the nearest top/bottom edge while the pointer
       // remains horizontally over the image. Leaving the image vertically must
-      // not reset the capture-preview sample to pixel 0/0.
+      // not reset the HDR pixel sample to pixel 0/0.
       const bounds = candidate.getBoundingClientRect();
       return clientX >= bounds.left && clientX < bounds.right &&
         candidate.naturalWidth > 0 && candidate.naturalHeight > 0;
