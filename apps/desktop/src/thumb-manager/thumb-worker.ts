@@ -141,6 +141,12 @@ interface LibRawDecoder {
   getRawPitch: () => number;
   getLinearMax: (index: number) => number;
   getBlackLevel: (index: number) => number;
+  getCdesc: (index: number) => number;
+  getCamMul: (index: number) => number;
+  getPreMul: (index: number) => number;
+  getCamXyz: (row: number, column: number) => number;
+  getCmatrix: (row: number, column: number) => number;
+  getRgbCam: (row: number, column: number) => number;
   getColorMaximum: () => number;
   getDataMaximum: () => number;
   getColors: () => number;
@@ -336,7 +342,20 @@ async function decodeCameraRawToVips(
         }));
       }
 
-      console.info('[RawSource] DNG unpacked source diagnostics', {
+      const channelDescriptions = [ 0, 1, 2, 3 ].map((channel) => {
+        const code = decoder.getCdesc(channel);
+        return { code, character: code > 0 ? String.fromCharCode(code) : '' };
+      });
+      const cameraToXyz = Array.from({ length: 4 }, (_, row) =>
+        Array.from({ length: 3 }, (_, column) => decoder.getCamXyz(row, column))
+      );
+      const cameraToSrgb = Array.from({ length: 3 }, (_, row) =>
+        Array.from({ length: 4 }, (_, column) => decoder.getRgbCam(row, column))
+      );
+      const cameraMatrix = Array.from({ length: 3 }, (_, row) =>
+        Array.from({ length: 4 }, (_, column) => decoder.getCmatrix(row, column))
+      );
+      console.info('[RawSource] DNG unpacked source diagnostics\\n' + JSON.stringify({
         source,
         sourceLayout,
         activeDimensions: { width: activeWidth, height: activeHeight },
@@ -345,14 +364,20 @@ async function decodeCameraRawToVips(
         inferredChannels: channelCount,
         colors: decoder.getColors(),
         filters: decoder.getFilters(),
+        channelDescriptions,
         blackLevels: [ 0, 1, 2, 3 ].map((channel) => decoder.getBlackLevel(channel)),
         linearMax: [ 0, 1, 2, 3 ].map((channel) => decoder.getLinearMax(channel)),
+        cameraWhiteBalance: [ 0, 1, 2, 3 ].map((channel) => decoder.getCamMul(channel)),
+        daylightMultipliers: [ 0, 1, 2, 3 ].map((channel) => decoder.getPreMul(channel)),
+        cameraToXyz,
+        cameraToSrgb,
+        cameraMatrix,
         colorMaximum: decoder.getColorMaximum(),
         dataMaximum: decoder.getDataMaximum(),
         channels,
         centerRegion,
         centerChannels
-      });
+      }, null, 2));
     }
 
     decoder.dcrawProcess();
