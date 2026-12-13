@@ -2,9 +2,9 @@ import { parentPort } from 'node:worker_threads';
 import Vips from 'wasm-vips';
 import type { ImageHistogram } from 'internal-api';
 
-type OpenRequest = { id: string; type: 'open'; source: string; key: string };
-type RegionRequest = { id: string; type: 'region'; source: string; key: string; x: number; y: number; width: number; height: number };
-type HistogramRequest = { id: string; type: 'histogram'; source: string; key: string };
+type OpenRequest = { id: string; type: 'open'; source: string; key: string; displayHeadroom: number };
+type RegionRequest = { id: string; type: 'region'; source: string; key: string; displayHeadroom: number; x: number; y: number; width: number; height: number };
+type HistogramRequest = { id: string; type: 'histogram'; source: string; key: string; displayHeadroom: number };
 type ReleaseRequest = { id: string; type: 'release' };
 type Request = OpenRequest | RegionRequest | HistogramRequest | ReleaseRequest;
 
@@ -93,7 +93,153 @@ const readUhdrGainmapMetadata = (image: Vips.Image): Record<string, unknown> => 
   return metadata;
 };
 
-const openSource = async (source: string, key: string): Promise<{ width: number; height: number; diagnostics: Record<string, unknown> }> => {
+
+const invert3x3 = (m: number[]): number[] => {
+  const [ a, b, c, d, e, f, g, h, i ] = m;
+  const A = e * i - f * h;
+  const B = c * h - b * i;
+  const C = b * f - c * e;
+  const determinant = a * A + d * B + g * C;
+  if (!Number.isFinite(determinant) || Math.abs(determinant) < 1e-12) {
+    throw new Error('The Ultra HDR base image has an invalid RGB colour matrix.');
+  }
+  const scale = 1 / determinant;
+  return [
+    A * scale, B * scale, C * scale,
+    (f * g - d * i) * scale, (a * i - c * g) * scale, (c * d - a * f) * scale,
+    (d * h - e * g) * scale, (b * g - a * h) * scale, (a * e - b * d) * scale
+  ];
+};
+
+const readBaseRgbToXyzMatrix = (image: Vips.Image): number[] => {
+  const fallback = [
+    0.4360747, 0.3850649, 0.1430804,
+    0.2225045, 0.7168786, 0.0606169,
+    0.0139322, 0.0971045, 0.7141733
+  ];
+  if (image.getTypeof('icc-profile-data') === 0) return fallback;
+  const profile = image.getBlob('icc-profile-data');
+  if (profile.byteLength < 132) throw new Error('The embedded ICC profile is truncated.');
+  const view = new DataView(profile.buffer, profile.byteOffset, profile.byteLength);
+  const tagCount = view.getUint32(128, false);
+  const tags = new Map<string, number>();
+  for (let index = 0; index < tagCount; index++) {
+    const entry = 132 + index * 12;
+    if (entry + 12 > profile.byteLength) break;
+    const signature = String.fromCharCode(profile[entry], profile[entry + 1], profile[entry + 2], profile[entry + 3]);
+    tags.set(signature, view.getUint32(entry + 4, false));
+  }
+  const readColorant = (tag: string): number[] => {
+    const offset = tags.get(tag);
+    if (offset === undefined || offset + 20 > profile.byteLength) {
+      throw new Error(`The embedded ICC profile has no usable ${tag} matrix tag.`);
+    }
+    if (String.fromCharCode(profile[offset], profile[offset + 1], profile[offset + 2], profile[offset + 3]) !== 'XYZ ') {
+      throw new Error(`The embedded ICC profile ${tag} tag is not an XYZ matrix.`);
+    }
+    return [ 8, 12, 16 ].map(position => view.getInt32(offset + position, false) / 65536);
+  };
+  const red = readColorant('rXYZ');
+  const green = readColorant('gXYZ');
+  const blue = readColorant('bXYZ');
+  return [
+    red[0], green[0], blue[0],
+    red[1], green[1], blue[1],
+    red[2], green[2], blue[2]
+  ];
+};
+
+const decodeWeightedUhdr = (
+  vips: typeof Vips,
+  encoded: Vips.Image,
+  displayHeadroom: number
+): { image: Vips.Image; gainmapWeight: number } | null => {
+  const gainmap = encoded.gainmap;
+  if (!gainmap || encoded.getTypeof('gainmap-hdr-capacity-min') === 0 ||
+      encoded.getTypeof('gainmap-hdr-capacity-max') === 0) return null;
+  const capacityMin = encoded.getDouble('gainmap-hdr-capacity-min');
+  const capacityMax = encoded.getDouble('gainmap-hdr-capacity-max');
+  const denominator = capacityMax - capacityMin;
+  const gainmapWeight = denominator > 0
+    ? Math.max(0, Math.min(1, (Math.log2(Math.max(1, displayHeadroom)) - capacityMin) / denominator))
+    : 1;
+  const readArray = (name: string, fallback: number[]): number[] =>
+    encoded.getTypeof(name) !== 0 ? encoded.getArrayDouble(name) : fallback;
+  const gamma = readArray('gainmap-gamma', [ 1, 1, 1 ]);
+  const minBoost = readArray('gainmap-min-content-boost', [ 1, 1, 1 ]);
+  const maxBoost = readArray('gainmap-max-content-boost', [ 1, 1, 1 ]);
+  const offsetSdr = readArray('gainmap-offset-sdr', [ 0, 0, 0 ]);
+  const offsetHdr = readArray('gainmap-offset-hdr', [ 0, 0, 0 ]);
+  if (minBoost.some(value => value <= 0) || maxBoost.some(value => value <= 0)) {
+    throw new Error('The Ultra HDR gainmap contains invalid content boost metadata.');
+  }
+
+  using xyz = encoded.iccImport({ pcs: vips.PCS.xyz, embedded: true, input_profile: 'srgb' });
+  using resizedGainmap = gainmap.resize(encoded.width / gainmap.width, {
+    kernel: vips.Kernel.linear,
+    vscale: encoded.height / gainmap.height
+  });
+  const basePixels = xyz.writeToMemory();
+  const gainPixels = resizedGainmap.writeToMemory();
+  if (!(basePixels instanceof Float32Array) && !(basePixels instanceof Float64Array)) {
+    throw new Error('The Ultra HDR ICC decoder did not return floating-point XYZ pixels.');
+  }
+  if (!(gainPixels instanceof Uint8Array) && !(gainPixels instanceof Uint16Array)) {
+    throw new Error('The Ultra HDR gainmap decoder did not return unsigned integer pixels.');
+  }
+  const baseMatrix = readBaseRgbToXyzMatrix(encoded);
+  const toBaseRgb = invert3x3(baseMatrix);
+  const xyzToSrgb = [
+    0.03240626, -0.01537208, -0.004986286,
+    -0.009689307, 0.01875756, 0.000415175,
+    0.000557101, -0.002040211, 0.01056996
+  ];
+  const fromBaseRgb = [
+    xyzToSrgb[0] * baseMatrix[0] + xyzToSrgb[1] * baseMatrix[3] + xyzToSrgb[2] * baseMatrix[6],
+    xyzToSrgb[0] * baseMatrix[1] + xyzToSrgb[1] * baseMatrix[4] + xyzToSrgb[2] * baseMatrix[7],
+    xyzToSrgb[0] * baseMatrix[2] + xyzToSrgb[1] * baseMatrix[5] + xyzToSrgb[2] * baseMatrix[8],
+    xyzToSrgb[3] * baseMatrix[0] + xyzToSrgb[4] * baseMatrix[3] + xyzToSrgb[5] * baseMatrix[6],
+    xyzToSrgb[3] * baseMatrix[1] + xyzToSrgb[4] * baseMatrix[4] + xyzToSrgb[5] * baseMatrix[7],
+    xyzToSrgb[3] * baseMatrix[2] + xyzToSrgb[4] * baseMatrix[5] + xyzToSrgb[5] * baseMatrix[8],
+    xyzToSrgb[6] * baseMatrix[0] + xyzToSrgb[7] * baseMatrix[3] + xyzToSrgb[8] * baseMatrix[6],
+    xyzToSrgb[6] * baseMatrix[1] + xyzToSrgb[7] * baseMatrix[4] + xyzToSrgb[8] * baseMatrix[7],
+    xyzToSrgb[6] * baseMatrix[2] + xyzToSrgb[7] * baseMatrix[5] + xyzToSrgb[8] * baseMatrix[8]
+  ];
+  const channels = gainmap.bands;
+  if (channels !== 1 && channels !== 3) throw new Error(`Unsupported Ultra HDR gainmap channel count: ${channels}.`);
+  const pixels = new Float32Array(encoded.width * encoded.height * 3);
+  const gainScale = gainPixels instanceof Uint16Array ? 65535 : 255;
+  for (let pixel = 0; pixel < encoded.width * encoded.height; pixel++) {
+    const offset = pixel * 3;
+    const x = Number(basePixels[offset]);
+    const y = Number(basePixels[offset + 1]);
+    const z = Number(basePixels[offset + 2]);
+    const baseR = toBaseRgb[0] * x + toBaseRgb[1] * y + toBaseRgb[2] * z;
+    const baseG = toBaseRgb[3] * x + toBaseRgb[4] * y + toBaseRgb[5] * z;
+    const baseB = toBaseRgb[6] * x + toBaseRgb[7] * y + toBaseRgb[8] * z;
+    const gains = [ 0, 1, 2 ].map(channel => {
+      const metadataChannel = channels === 1 ? 1 : channel;
+      const encodedGain = Number(gainPixels[pixel * channels + (channels === 1 ? 0 : channel)]) / gainScale;
+      const recovery = Math.pow(Math.max(0, Math.min(1, encodedGain)), 1 / gamma[metadataChannel]);
+      const logBoost = Math.log2(minBoost[metadataChannel]) * (1 - recovery) +
+        Math.log2(maxBoost[metadataChannel]) * recovery;
+      return Math.pow(2, logBoost * gainmapWeight);
+    });
+    const adjustedR = (baseR + offsetSdr[0]) * gains[0] - offsetHdr[0];
+    const adjustedG = (baseG + offsetSdr[1]) * gains[1] - offsetHdr[1];
+    const adjustedB = (baseB + offsetSdr[2]) * gains[2] - offsetHdr[2];
+    const outX = baseMatrix[0] * adjustedR + baseMatrix[1] * adjustedG + baseMatrix[2] * adjustedB;
+    const outY = baseMatrix[3] * adjustedR + baseMatrix[4] * adjustedG + baseMatrix[5] * adjustedB;
+    const outZ = baseMatrix[6] * adjustedR + baseMatrix[7] * adjustedG + baseMatrix[8] * adjustedB;
+    pixels[offset] = xyzToSrgb[0] * outX + xyzToSrgb[1] * outY + xyzToSrgb[2] * outZ;
+    pixels[offset + 1] = xyzToSrgb[3] * outX + xyzToSrgb[4] * outY + xyzToSrgb[5] * outZ;
+    pixels[offset + 2] = xyzToSrgb[6] * outX + xyzToSrgb[7] * outY + xyzToSrgb[8] * outZ;
+  }
+  const output = vips.Image.newFromMemory(pixels, encoded.width, encoded.height, 3, 'float');
+  return { image: output, gainmapWeight };
+};
+
+const openSource = async (source: string, key: string, displayHeadroom: number): Promise<{ width: number; height: number; diagnostics: Record<string, unknown> }> => {
   if (sourceKey === key && sourcePixels) return { width: sourceWidth, height: sourceHeight, diagnostics: sourceDiagnostics ?? {} };
   sourcePixels = null;
   sourceKey = null;
@@ -104,7 +250,9 @@ const openSource = async (source: string, key: string): Promise<{ width: number;
   const vips = await getVips();
   using encoded = vips.Image.newFromFile(source, { access: 'random' });
   sourceDiagnostics = readUhdrGainmapMetadata(encoded);
-  using linear = encoded.uhdr2scRGB();
+  const weighted = decodeWeightedUhdr(vips, encoded, displayHeadroom);
+  if (weighted) sourceDiagnostics = { ...sourceDiagnostics, gainmapWeight: weighted.gainmapWeight, displayHeadroom };
+  using linear = weighted?.image ?? encoded.uhdr2scRGB();
   if (linear.bands < 3) throw new Error('The HDR source does not contain three RGB channels.');
 
   const width = linear.width;
@@ -204,17 +352,17 @@ let requestQueue: Promise<void> = Promise.resolve();
 const handleRequest = async (request: Request): Promise<void> => {
   try {
     if (request.type === 'open') {
-      const dimensions = await openSource(request.source, request.key);
+      const dimensions = await openSource(request.source, request.key, request.displayHeadroom);
       parentPort?.postMessage({ id: request.id, success: true, ...dimensions } satisfies Response);
       return;
     }
     if (request.type === 'histogram') {
-      await openSource(request.source, request.key);
+      await openSource(request.source, request.key, request.displayHeadroom);
       parentPort?.postMessage({ id: request.id, success: true, histogram: calculateHistogram() } satisfies Response);
       return;
     }
     if (request.type === 'region') {
-      await openSource(request.source, request.key);
+      await openSource(request.source, request.key, request.displayHeadroom);
       const response = readRegion(request.x, request.y, request.width, request.height);
       parentPort?.postMessage({ ...response, id: request.id }, response.data ? [ response.data.buffer as ArrayBuffer ] : []);
       return;
