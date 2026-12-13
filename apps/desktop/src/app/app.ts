@@ -32,6 +32,7 @@ export default class App {
   static mapWindowLocation: { latitude: number | null; longitude: number | null; bearing: number | null; imagePath: string | null; folderPath: string | null; recursive: boolean } = { latitude: null, longitude: null, bearing: null, imagePath: null, folderPath: null, recursive: false };
   static capturePreviewWindow: Electron.BrowserWindow | null = null;
   private static captureDimOverlayWindows: Electron.BrowserWindow[] = [];
+  private static captureDimOverlayTimeout: ReturnType<typeof setTimeout> | null = null;
   private static mapBoundsTimer: ReturnType<typeof setTimeout> | null = null;
   private static capturePreviewBoundsTimer: ReturnType<typeof setTimeout> | null = null;
   private static pendingCaptureHotkey: string | null = null;
@@ -505,7 +506,7 @@ export default class App {
         width: display.bounds.width,
         height: display.bounds.height,
         frame: false,
-        transparent: false,
+        transparent: true,
         backgroundColor: '#99000000',
         hasShadow: false,
         resizable: false,
@@ -519,13 +520,19 @@ export default class App {
         show: false
       });
       overlay.setAlwaysOnTop(true, 'screen-saver');
+      overlay.setIgnoreMouseEvents(true);
       overlay.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
       App.captureDimOverlayWindows.push(overlay);
       overlay.showInactive();
     }
+    App.captureDimOverlayTimeout = setTimeout(() => App.restoreCaptureDimOverlay(), 15000);
   }
 
   static restoreCaptureDimOverlay(): void {
+    if (App.captureDimOverlayTimeout !== null) {
+      clearTimeout(App.captureDimOverlayTimeout);
+      App.captureDimOverlayTimeout = null;
+    }
     const overlays = App.captureDimOverlayWindows;
     App.captureDimOverlayWindows = [];
     for (const overlay of overlays) {
