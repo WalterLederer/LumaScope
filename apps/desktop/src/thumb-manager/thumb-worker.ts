@@ -242,7 +242,7 @@ async function decodeCameraRawToVips(
 
     // Temporary S25 Ultra DNG investigation: inspect LibRaw's unpacked linear
     // three-channel source before dcrawProcess() creates a rendered RGB bitmap.
-    if (operation === 'metadata' && source.toLowerCase().endsWith('.dng')) {
+    if ((operation === 'metadata' || operation === 'thumbnail') && source.toLowerCase().endsWith('.dng')) {
       const sourcePixels = decoder.getColor3Image();
       if (sourcePixels) {
         const channelHistograms = [
