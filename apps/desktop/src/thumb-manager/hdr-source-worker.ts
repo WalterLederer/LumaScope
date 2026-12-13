@@ -194,7 +194,7 @@ const halfToFloat = (half: number): number => {
 };
 
 const calculateHistogram = (): ImageHistogram => {
-  if (!sourcePixels) throw new Error('No HDR source is open.');
+  if (!sourcePixels) throw new Error('No image source is open.');
   const minimumLogNits = 0.1;
   const linear = { white: new Array<number>(128).fill(0), red: new Array<number>(128).fill(0), green: new Array<number>(128).fill(0), blue: new Array<number>(128).fill(0) };
   const logarithmic = { white: new Array<number>(128).fill(0), red: new Array<number>(128).fill(0), green: new Array<number>(128).fill(0), blue: new Array<number>(128).fill(0) };
