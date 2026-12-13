@@ -3262,6 +3262,9 @@ export class ImageView {
         this.imageMetadataPath.set(path);
         this.imageTags.set(tags);
         this.imageBitDepth.set(tags === null ? null : this.getBitDepth(tags));
+        // The HDR corrections overlay shares the HDR source with the loupe.
+        // Start it only after metadata for this exact image is available.
+        if (this.hdrImageAdjustmentActive()) void this.renderHdrImageAdjustments(true);
         // Keep the Image tab's File and Color sections synchronized even when
         // the EXIF details panel was not expanded when the request completed.
         // The Image tab can become active independently of exifVisible.
@@ -4071,6 +4074,21 @@ export class ImageView {
 
   private readonly renderHdrImageAdjustments = async (recapture = false): Promise<void> => {
     if (!this.hdrImageAdjustmentActive()) return;
+    const sourcePath = this.debugSelectedImagePath;
+    if (!sourcePath || sourcePath === 'unknown' || sourcePath === 'none' || this.imageMetadataPath() !== sourcePath) return;
+    const isHdr = sourcePath.toLowerCase().endsWith('.ohsp')
+      || imageDynamicRange(sourcePath, this.imageTags(), this.imageBitDepth()) === 'HDR';
+    if (!isHdr) {
+      this.hdrImageAdjustmentRequest++;
+      this.hdrImageAdjustmentRecaptureQueued = false;
+      this.hdrImageAdjustmentPending.set(false);
+      this.hdrImageAdjustmentReady.set(false);
+      this.hdrImageAdjustmentRegion = null;
+      this.hdrImageAdjustmentRenderer.dispose();
+      this.hdrSourceDimensions = null;
+      void this.desktop?.HdrSource.release().catch(() => undefined);
+      return;
+    }
     if (recapture) {
       this.hdrImageAdjustmentRegion = null;
       this.hdrImageAdjustmentReady.set(false);
