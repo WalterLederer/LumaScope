@@ -18,6 +18,7 @@
 #include <limits>
 #include <stdexcept>
 #include <string>
+#include <thread>
 #include <vector>
 
 using Microsoft::WRL::ComPtr;
@@ -95,6 +96,141 @@ static void SaveExr(const std::filesystem::path& path, const uint8_t* pixels,
     std::cout << "FP16 RGB min/max: " << minValue << " / " << maxValue << "\n";
 }
 
+
+static int RunLoupeLoop(
+    ID3D11Device* device,
+    ID3D11DeviceContext* context,
+    IDXGIOutputDuplication* duplication,
+    ID3D11Texture2D* firstFrame,
+    const RECT& monitorBounds,
+    const std::filesystem::path& outputPath)
+{
+    D3D11_TEXTURE2D_DESC desktopDesc{};
+    firstFrame->GetDesc(&desktopDesc);
+    if (desktopDesc.Format != DXGI_FORMAT_R16G16B16A16_FLOAT)
+        throw std::runtime_error("Loupe loop requires an FP16/scRGB desktop texture.");
+
+    // Desktop Duplication's acquired resource is copied into an owned GPU texture
+    // before ReleaseFrame. The full desktop never crosses to CPU memory.
+    D3D11_TEXTURE2D_DESC ownedDesc = desktopDesc;
+    ownedDesc.Usage = D3D11_USAGE_DEFAULT;
+    ownedDesc.BindFlags = 0;
+    ownedDesc.CPUAccessFlags = 0;
+    ownedDesc.MiscFlags = 0;
+    ComPtr<ID3D11Texture2D> latestDesktop;
+    CheckHr(device->CreateTexture2D(&ownedDesc, nullptr, &latestDesktop),
+            "Create owned latest-desktop texture");
+    context->CopyResource(latestDesktop.Get(), firstFrame);
+    CheckHr(duplication->ReleaseFrame(), "Release initial frame");
+
+    const UINT cropWidth = std::min<UINT>(268, desktopDesc.Width);
+    const UINT cropHeight = std::min<UINT>(268, desktopDesc.Height);
+    D3D11_TEXTURE2D_DESC cropDesc{};
+    cropDesc.Width = cropWidth;
+    cropDesc.Height = cropHeight;
+    cropDesc.MipLevels = 1;
+    cropDesc.ArraySize = 1;
+    cropDesc.Format = desktopDesc.Format;
+    cropDesc.SampleDesc.Count = 1;
+    cropDesc.Usage = D3D11_USAGE_DEFAULT;
+    ComPtr<ID3D11Texture2D> loupeTexture;
+    CheckHr(device->CreateTexture2D(&cropDesc, nullptr, &loupeTexture),
+            "Create GPU-only loupe crop texture");
+
+    const auto started = Clock::now();
+    const auto deadline = started + std::chrono::seconds(3);
+    uint64_t acquireFrames = 1;
+    uint64_t acquireTimeouts = 0;
+    uint64_t cropUpdates = 0;
+    double acquireMs = 0;
+    double desktopCopyMs = 0;
+    double cropSubmitMs = 0;
+
+    while (Clock::now() < deadline)
+    {
+        ComPtr<IDXGIResource> frameResource;
+        DXGI_OUTDUPL_FRAME_INFO frameInfo{};
+        const auto acquireStart = Clock::now();
+        const HRESULT acquireHr = duplication->AcquireNextFrame(8, &frameInfo, &frameResource);
+        acquireMs += std::chrono::duration<double, std::milli>(Clock::now() - acquireStart).count();
+
+        if (acquireHr == S_OK)
+        {
+            ComPtr<ID3D11Texture2D> updatedDesktop;
+            CheckHr(frameResource.As(&updatedDesktop), "Query updated desktop texture");
+            const auto copyStart = Clock::now();
+            context->CopyResource(latestDesktop.Get(), updatedDesktop.Get());
+            desktopCopyMs += std::chrono::duration<double, std::milli>(Clock::now() - copyStart).count();
+            CheckHr(duplication->ReleaseFrame(), "Release acquired frame");
+            ++acquireFrames;
+        }
+        else if (acquireHr == DXGI_ERROR_WAIT_TIMEOUT)
+        {
+            ++acquireTimeouts;
+        }
+        else
+        {
+            CheckHr(acquireHr, "AcquireNextFrame in loupe loop");
+        }
+
+        // Cursor movement only changes the source rectangle. If no new desktop
+        // frame arrived, the previous GPU texture remains available for cropping.
+        POINT cursor{};
+        if (!GetCursorPos(&cursor))
+            CheckHr(HRESULT_FROM_WIN32(GetLastError()), "GetCursorPos in loupe loop");
+        const LONG maxLeft = static_cast<LONG>(desktopDesc.Width - cropWidth);
+        const LONG maxTop = static_cast<LONG>(desktopDesc.Height - cropHeight);
+        const LONG left = std::clamp<LONG>(
+            cursor.x - monitorBounds.left - static_cast<LONG>(cropWidth / 2), 0, maxLeft);
+        const LONG top = std::clamp<LONG>(
+            cursor.y - monitorBounds.top - static_cast<LONG>(cropHeight / 2), 0, maxTop);
+        const D3D11_BOX sourceBox{
+            static_cast<UINT>(left), static_cast<UINT>(top), 0,
+            static_cast<UINT>(left) + cropWidth,
+            static_cast<UINT>(top) + cropHeight, 1
+        };
+        const auto cropStart = Clock::now();
+        context->CopySubresourceRegion(
+            loupeTexture.Get(), 0, 0, 0, 0, latestDesktop.Get(), 0, &sourceBox);
+        cropSubmitMs += std::chrono::duration<double, std::milli>(Clock::now() - cropStart).count();
+        ++cropUpdates;
+        std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    }
+
+    // One final readback validates the tiny FP16 crop. Live loupe updates above
+    // use only GPU textures and never map the full desktop to CPU memory.
+    D3D11_TEXTURE2D_DESC stagingDesc = cropDesc;
+    stagingDesc.Usage = D3D11_USAGE_STAGING;
+    stagingDesc.CPUAccessFlags = D3D11_CPU_ACCESS_READ;
+    ComPtr<ID3D11Texture2D> staging;
+    CheckHr(device->CreateTexture2D(&stagingDesc, nullptr, &staging),
+            "Create final loupe staging texture");
+    context->CopyResource(staging.Get(), loupeTexture.Get());
+    D3D11_MAPPED_SUBRESOURCE mapped{};
+    CheckHr(context->Map(staging.Get(), 0, D3D11_MAP_READ, 0, &mapped),
+            "Map final loupe crop");
+    auto savedPath = outputPath;
+    savedPath.replace_extension(L".exr");
+    SaveExr(savedPath, static_cast<const uint8_t*>(mapped.pData),
+            static_cast<int>(cropWidth), static_cast<int>(cropHeight), mapped.RowPitch);
+    context->Unmap(staging.Get(), 0);
+
+    const double elapsedMs =
+        std::chrono::duration<double, std::milli>(Clock::now() - started).count();
+    std::cout << "Loupe loop duration: " << elapsedMs << " ms\n";
+    std::cout << "AcquireNextFrame: " << acquireFrames << " frames, "
+              << acquireTimeouts << " timeouts, cumulative wait "
+              << acquireMs << " ms\n";
+    std::cout << "Full-frame GPU copies: " << (acquireFrames - 1)
+              << ", cumulative submission " << desktopCopyMs << " ms\n";
+    std::cout << "268x268 GPU crop updates: " << cropUpdates
+              << ", cumulative submission " << cropSubmitMs << " ms\n";
+    std::cout << "Final loupe crop readback: " << cropWidth << "x" << cropHeight
+              << " FP16, saved " << savedPath.string() << "\n";
+    std::cout << "No full-frame CPU readback was performed.\n";
+    return 0;
+}
+
 int wmain(int argc, wchar_t** argv)
 {
     try
@@ -109,9 +245,10 @@ int wmain(int argc, wchar_t** argv)
                       dpiError == ERROR_ACCESS_DENIED ? "already configured" : "no")
                   << "\n";
 
-        const std::filesystem::path outputPath = argc > 1
-            ? std::filesystem::path(argv[1])
-            : std::filesystem::current_path() / L"dxgi-region";
+        const bool loupeMode = argc > 1 && wcscmp(argv[1], L"--loupe") == 0;
+        const std::filesystem::path outputPath = loupeMode
+            ? (argc > 2 ? std::filesystem::path(argv[2]) : std::filesystem::current_path() / L"dxgi-loupe")
+            : (argc > 1 ? std::filesystem::path(argv[1]) : std::filesystem::current_path() / L"dxgi-region");
 
         POINT cursor{};
         if (!GetCursorPos(&cursor)) CheckHr(HRESULT_FROM_WIN32(GetLastError()), "GetCursorPos");
@@ -253,6 +390,17 @@ int wmain(int argc, wchar_t** argv)
                   << (sourceDesc.Format == DXGI_FORMAT_R16G16B16A16_FLOAT ? " (FP16/scRGB)"
                       : sourceDesc.Format == DXGI_FORMAT_B8G8R8A8_UNORM ? " (BGRA8)" : " (other)")
                   << "\n";
+
+        if (loupeMode)
+        {
+            if (sourceDesc.Format != DXGI_FORMAT_R16G16B16A16_FLOAT)
+            {
+                duplication->ReleaseFrame();
+                throw std::runtime_error("Loupe mode requires FP16/scRGB output.");
+            }
+            return RunLoupeLoop(device.Get(), context.Get(), duplication.Get(),
+                                desktopTexture.Get(), selectedDesc.DesktopCoordinates, outputPath);
+        }
 
         // Capture a centered region only; keep the duplication session alive until after readback.
         const UINT cropWidth = std::min<UINT>(800, sourceDesc.Width);
