@@ -341,13 +341,20 @@ const captureHdrFrame = async (target: CaptureTarget): Promise<CapturedHdrFrame>
     ...(captureCapabilities.minimumUpdateInterval ? { minimumUpdateIntervalMs: 0 } : {})
   });
   let phase = 'initialize capture';
+  const timings = { startMs: 0, firstFrameMs: 0, bufferCopyMs: 0, stopMs: 0 };
+  let frameWidth = 0;
+  let frameHeight = 0;
+  const captureStartedAt = performance.now();
   const logPhase = (nextPhase: string): void => {
     phase = nextPhase;
   };
   try {
     logPhase('start native capture session');
+    let phaseStartedAt = performance.now();
     await capture.start();
+    timings.startMs = performance.now() - phaseStartedAt;
     logPhase('wait for first FP16 frame');
+    phaseStartedAt = performance.now();
     let timeout: ReturnType<typeof setTimeout> | undefined;
     const frame = await Promise.race([
       capture.nextFrame(),
@@ -359,9 +366,12 @@ const captureHdrFrame = async (target: CaptureTarget): Promise<CapturedHdrFrame>
         clearTimeout(timeout);
       }
     });
+    timings.firstFrameMs = performance.now() - phaseStartedAt;
     if (!frame) {
       throw new Error('The selected capture source is no longer available.');
     }
+    frameWidth = frame.width;
+    frameHeight = frame.height;
     logPhase('validate FP16 frame');
     if (
       frame.colorFormat !== 'rgba16F' || frame.rowPitch !== frame.width * 8
@@ -369,12 +379,14 @@ const captureHdrFrame = async (target: CaptureTarget): Promise<CapturedHdrFrame>
     ) {
       throw new Error('The capture did not return the expected packed FP16 HDR frame.');
     }
+    phaseStartedAt = performance.now();
     const captured: CapturedHdrFrame = {
       targetKey,
       width: frame.width,
       height: frame.height,
       buffer: Buffer.from(frame.buffer)
     };
+    timings.bufferCopyMs = performance.now() - phaseStartedAt;
     cachedHdrFrame = captured;
 
     logPhase(`FP16 HDR frame ready (${frame.width}x${frame.height})`);
@@ -383,7 +395,16 @@ const captureHdrFrame = async (target: CaptureTarget): Promise<CapturedHdrFrame>
     const message = error instanceof Error ? error.message : String(error);
     throw new Error(`[HDR Capture] Failed during "${phase}": ${message}`);
   } finally {
+    const stopStartedAt = performance.now();
     await capture.stop().catch(() => undefined);
+    timings.stopMs = performance.now() - stopStartedAt;
+    console.info('[HDR Capture] WGC timing:', JSON.stringify({
+      target: targetKey,
+      width: frameWidth,
+      height: frameHeight,
+      totalMs: Math.round(performance.now() - captureStartedAt),
+      ...Object.fromEntries(Object.entries(timings).map(([key, value]) => [key, Math.round(value * 100) / 100]))
+    }));
   }
 };
 
@@ -617,7 +638,7 @@ const selectCaptureRectangle = async (ownerWindow?: Electron.BrowserWindow | nul
         'const shaderCode=\`struct Params{zoom:f32,outputWidth:f32,outputHeight:f32,centerX:f32,centerY:f32,_pad0:f32,_pad1:f32,_pad2:f32};@group(0) @binding(0) var sourceTexture: texture_2d<f32>;@group(0) @binding(1) var<uniform> params:Params;struct VOut{@builtin(position) position:vec4<f32>,@location(0) uv:vec2<f32>};@vertex fn vs(@builtin(vertex_index) i:u32)->VOut{var p=array<vec2<f32>,3>(vec2<f32>(-1.0,-1.0),vec2<f32>(3.0,-1.0),vec2<f32>(-1.0,3.0));var o:VOut;let v=p[i];o.position=vec4<f32>(v,0.0,1.0);o.uv=vec2<f32>((v.x+1.0)*0.5,(1.0-v.y)*0.5);return o;}fn linearToExtendedSrgb(v:f32)->f32{if(v<=0.0031308){return v*12.92;}return 1.055*pow(v,1.0/2.4)-0.055;}@fragment fn fs(i:VOut)->@location(0) vec4<f32>{let dims=vec2<i32>(textureDimensions(sourceTexture));let span=vec2<f32>(params.outputWidth,params.outputHeight)/max(params.zoom,0.01);let pos=vec2<f32>(params.centerX,params.centerY)+(i.uv-vec2<f32>(0.5))*span;if(pos.x<0.0||pos.y<0.0||pos.x>=f32(dims.x)||pos.y>=f32(dims.y)){return vec4<f32>(0.0,0.0,0.0,1.0);}let linear=textureLoad(sourceTexture,vec2<i32>(floor(pos)),0).rgb;let encoded=vec3<f32>(linearToExtendedSrgb(linear.r),linearToExtendedSrgb(linear.g),linearToExtendedSrgb(linear.b));return vec4<f32>(encoded,1.0);}\`;',
         'const initializeLoupeGpu=async()=>{if(gpuReady)return;const gpu=navigator.gpu;if(!gpu)throw new Error("WebGPU is unavailable for HDR magnifier rendering (secureContext="+isSecureContext+", origin="+location.origin+").");const adapter=await gpu.requestAdapter();if(!adapter)throw new Error("No WebGPU adapter is available for HDR magnifier rendering.");gpuDevice=await adapter.requestDevice();gpuContext=loupeCanvas.getContext("webgpu");if(!gpuContext)throw new Error("Could not create the HDR magnifier WebGPU canvas.");gpuContext.configure({device:gpuDevice,format:"rgba16float",colorSpace:"srgb",toneMapping:{mode:"extended"},alphaMode:"opaque"});const module=gpuDevice.createShaderModule({code:shaderCode});gpuPipeline=gpuDevice.createRenderPipeline({layout:"auto",vertex:{module,entryPoint:"vs"},fragment:{module,entryPoint:"fs",targets:[{format:"rgba16float"}]},primitive:{topology:"triangle-list"}});gpuUniform=gpuDevice.createBuffer({size:32,usage:GPUBufferUsage.UNIFORM|GPUBufferUsage.COPY_DST});gpuReady=true;};',
         'window.prepareLoupe=async()=>{await initializeLoupeGpu();};',
-        'window.installLoupeFrame=async(base64,width,height)=>{const binary=atob(base64),bytes=new Uint8Array(binary.length);for(let i=0;i<binary.length;i++)bytes[i]=binary.charCodeAt(i);if(bytes.byteLength!==width*height*8)throw new Error("Invalid FP16 monitor snapshot size.");sourcePixels=new Uint16Array(bytes.buffer);sourceWidth=width;sourceHeight=height;sourceTexture=gpuDevice.createTexture({size:{width,height},format:"rgba16float",usage:GPUTextureUsage.TEXTURE_BINDING|GPUTextureUsage.COPY_DST});gpuDevice.queue.writeTexture({texture:sourceTexture},sourcePixels,{bytesPerRow:width*8,rowsPerImage:height},{width,height,depthOrArrayLayers:1});};',
+        'window.installLoupeFrame=async(base64,width,height)=>{const started=performance.now();const binary=atob(base64);const base64DecodeMs=performance.now()-started;const byteConversionStarted=performance.now();const bytes=new Uint8Array(binary.length);for(let i=0;i<binary.length;i++)bytes[i]=binary.charCodeAt(i);const byteArrayMs=performance.now()-byteConversionStarted;if(bytes.byteLength!==width*height*8)throw new Error("Invalid FP16 monitor snapshot size.");const uint16Started=performance.now();sourcePixels=new Uint16Array(bytes.buffer);sourceWidth=width;sourceHeight=height;const uint16ViewMs=performance.now()-uint16Started;const textureStarted=performance.now();sourceTexture=gpuDevice.createTexture({size:{width,height},format:"rgba16float",usage:GPUTextureUsage.TEXTURE_BINDING|GPUTextureUsage.COPY_DST});const textureCreateMs=performance.now()-textureStarted;const uploadStarted=performance.now();gpuDevice.queue.writeTexture({texture:sourceTexture},sourcePixels,{bytesPerRow:width*8,rowsPerImage:height},{width,height,depthOrArrayLayers:1});const uploadSubmitMs=performance.now()-uploadStarted;await gpuDevice.queue.onSubmittedWorkDone();const uploadCompleteMs=performance.now()-uploadStarted;console.info("[HDR Loupe] Frame install timing",JSON.stringify({width,height,megabytes:Math.round(bytes.byteLength/10485.76)/100,base64DecodeMs:+base64DecodeMs.toFixed(2),byteArrayMs:+byteArrayMs.toFixed(2),uint16ViewMs:+uint16ViewMs.toFixed(2),textureCreateMs:+textureCreateMs.toFixed(2),uploadSubmitMs:+uploadSubmitMs.toFixed(2),uploadCompleteMs:+uploadCompleteMs.toFixed(2),totalMs:+(performance.now()-started).toFixed(2)}));};',
         'const updateLoupe=async p=>{if(!gpuReady||!sourcePixels)return;const width=240,height=240;const x=p.x*sourceTexture.width/innerWidth,y=p.y*sourceTexture.height/innerHeight;const zoom=8;gpuDevice.queue.writeBuffer(gpuUniform,0,new Float32Array([zoom,width,height,x,y,0,0,0]));const group=gpuDevice.createBindGroup({layout:gpuPipeline.getBindGroupLayout(0),entries:[{binding:0,resource:sourceTexture.createView()},{binding:1,resource:{buffer:gpuUniform}}]});const encoder=gpuDevice.createCommandEncoder();const pass=encoder.beginRenderPass({colorAttachments:[{view:gpuContext.getCurrentTexture().createView(),clearValue:{r:0,g:0,b:0,a:1},loadOp:"clear",storeOp:"store"}]});pass.setPipeline(gpuPipeline);pass.setBindGroup(0,group);pass.draw(3);pass.end();gpuDevice.queue.submit([encoder.finish()]);const lx=Math.min(innerWidth-250,p.x+22),ly=Math.min(innerHeight-250,p.y+22);loupe.style.left=Math.max(8,lx)+"px";loupe.style.top=Math.max(8,ly)+"px";document.getElementById("loupe-info").style.left=lx+240+10+280>innerWidth?"-290px":"250px";const px=Math.max(0,Math.min(sourceWidth-1,Math.floor(x))),py=Math.max(0,Math.min(sourceHeight-1,Math.floor(y))),offset=(py*sourceWidth+px)*4,bits=[sourcePixels[offset],sourcePixels[offset+1],sourcePixels[offset+2]];const toFloat=v=>{const sign=(v&0x8000)?-1:1,exponent=(v>>>10)&31,fraction=v&1023;if(exponent===0)return sign*Math.pow(2,-14)*fraction/1024;if(exponent===31)return fraction===0?sign*Infinity:NaN;return sign*Math.pow(2,exponent-15)*(1+fraction/1024);};const values=bits.map(toFloat);["r","g","b"].forEach((channel,index)=>{const nits=Math.max(0,values[index]*80),bar=Math.min(100,Math.log1p(nits)/Math.log1p(10000)*100);document.getElementById("loupe-"+channel+"-fill").style.width=bar+"%";});const display=values.map(v=>{const mapped=Math.max(0,v)/(1+Math.max(0,v)),srgb=mapped<=0.0031308?mapped*12.92:1.055*Math.pow(mapped,1/2.4)-0.055;return Math.max(0,Math.min(255,Math.round(srgb*255)));});loupeSwatch.style.backgroundColor="rgb("+display.join(" ")+")";document.getElementById("loupe-r-value").textContent=Number.isFinite(values[0])?values[0].toFixed(4):"—";document.getElementById("loupe-g-value").textContent=Number.isFinite(values[1])?values[1].toFixed(4):"—";document.getElementById("loupe-b-value").textContent=Number.isFinite(values[2])?values[2].toFixed(4):"—";["r","g","b"].forEach((channel,index)=>{document.getElementById("loupe-"+channel+"-hex").textContent="0x"+bits[index].toString(16).padStart(4,"0").toUpperCase();});coordinates.textContent="Desktop: "+Math.round(window.__desktopX+p.x)+", "+Math.round(window.__desktopY+p.y);if(!loupeHasFrame){await gpuDevice.queue.onSubmittedWorkDone();await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));loupe.style.visibility="visible";loupeHasFrame=true;}};',
         'window.enableSelection=async(initialPoint)=>{if(initialPoint&&initialPoint.x>=0&&initialPoint.y>=0&&initialPoint.x<innerWidth&&initialPoint.y<innerHeight){await updateLoupe(initialPoint);}sourceReady=true;document.getElementById("hint").firstChild.textContent="Drag to select HDR capture area · Esc to cancel";document.body.style.cursor="crosshair";};const point=e=>({x:Math.max(0,Math.min(innerWidth,e.clientX)),y:Math.max(0,Math.min(innerHeight,e.clientY))});const updateShade=(x,y,w,h)=>{const W=innerWidth,H=innerHeight;shade.setAttribute("viewBox",`0 0 ${W} ${H}`);shadePath.setAttribute("d",`M0 0H${W}V${H}H0Z M${x} ${y}H${x+w}V${y+h}H${x}Z`);shadeRect={x,y,w,h};shade.style.display="block";};addEventListener("resize",()=>{if(shadeRect)updateShade(shadeRect.x,shadeRect.y,shadeRect.w,shadeRect.h);});',
         'addEventListener("pointerdown",e=>{if(!sourceReady||e.button!==0)return;start=point(e);shadeRect=null;shade.style.display="none";box.style.display="none";try{e.target.setPointerCapture(e.pointerId)}catch{}});',
