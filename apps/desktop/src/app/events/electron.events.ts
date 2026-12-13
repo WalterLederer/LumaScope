@@ -303,6 +303,8 @@ interface DxgiMonitorInfo {
 
 const enumerateDxgiMonitors = (): DxgiMonitorInfo[] => {
   const { user32, MonitorInfoEx } = getWin32NativeApi();
+  // Desktop Duplication and monitor geometry must use the same physical-pixel coordinate space.
+  user32.SetProcessDpiAwarenessContext(-4); // DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2
   const monitors: DxgiMonitorInfo[] = [];
   let callbackError: Error | null = null;
   const enumerate = (handle: number): number => {
