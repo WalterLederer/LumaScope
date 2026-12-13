@@ -4292,9 +4292,7 @@ export class ImageView {
     // Wait until EXIF metadata belongs to the currently selected path. The
     // previous image's metadata is intentionally retained during navigation.
     if (!sourcePath || sourcePath === 'unknown' || sourcePath === 'none' || this.imageMetadataPath() !== sourcePath) return;
-    const isHdr = sourcePath.toLowerCase().endsWith('.ohsp')
-      || imageDynamicRange(sourcePath, this.imageTags(), this.imageBitDepth()) === 'HDR';
-    if (!isHdr) {
+    if (!this.isCurrentImageHdr()) {
       this.loupeRendererMode.set('css');
       this.hdrLoupeActive.set(false);
       return;
