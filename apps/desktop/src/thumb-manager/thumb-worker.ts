@@ -1104,10 +1104,6 @@ function cancelRequest(id: string) {
   );
 }
 
-// Pre-initialize Vips in worker
-getVips().catch(err => {
-  console.error('[ThumbWorker] Failed to initialize Vips:', err);
-});
 if (parentPort) {
   parentPort.on('message', async (request: ThumbWorkerRequest) => {
     if (request.type === 'cancel') {
