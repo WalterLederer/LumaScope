@@ -122,6 +122,30 @@ Build both executables as before. Run the DXGI comparison with HDR enabled and t
 This test intentionally does not reuse a session across separate process invocations. It isolates the key difference from the old LumaScope DXGI test: the combined ordered format list rather than three independent format attempts. It also measures the one-time setup, first-frame wait, and region readback separately. The existing `hdr-capture.exe` remains the WGC control.
 
 
+## Persistent DXGI loupe pipe server
+
+The `lumascope-dxgi-loupe` target builds the same DXGI acquisition path as a
+long-running binary-pipe service. Start it with:
+
+```powershell
+.\build\Release\lumascope-dxgi-loupe.exe --server
+```
+
+The service selects the monitor under the cursor once, opens one
+`DuplicateOutput1` FP16/scRGB session, and keeps it alive until its stdout pipe
+is closed or the process is terminated. It emits a 16-byte little-endian header
+followed by tightly packed RGBA16F bytes for each frame:
+
+- `LSRD`: ready message; width=268, height=268, payload length=0.
+- `LSFR`: frame message; monotonically increasing sequence, width=268,
+  height=268, payload length=268×268×8 bytes.
+- The crop is centered on the current cursor position and clamped to the
+  selected monitor bounds. Only the 268×268 region is copied to CPU memory.
+- stdout is binary-only; diagnostics are redirected to stderr.
+
+The pipe service is an initial native transport milestone. It is not yet wired
+to Electron's `Loupe.sample` IPC or packaged with the desktop application.
+
 ## DXGI GPU-only loupe crop loop
 
 The DXGI executable also has a `--loupe` diagnostic mode. It keeps one Desktop Duplication session alive for three seconds and:
