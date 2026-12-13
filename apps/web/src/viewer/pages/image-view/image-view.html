@@ -114,6 +114,46 @@
             aria-label="HDR image adjustments" aria-hidden="true"></canvas>
   }
 
+  <ng-template #loupeRgbOverlay>
+    <section class="loupe-info-box location-info-box" aria-label="Magnifier RGB pixel information">
+      <div class="loupe-info-heading location-heading"><span class="loupe-coordinates">X: {{ loupeSourcePoint().x }} · Y: {{ loupeSourcePoint().y }}</span></div>
+      <section class="loupe-sdr-info" aria-label="SDR pixel information">
+        <div class="loupe-info-subheading"><span class="loupe-rgb-swatch" [style.background-color]="pixelColor() ? 'rgb(' + pixelColor()?.r + ' ' + pixelColor()?.g + ' ' + pixelColor()?.b + ')' : 'transparent'" aria-hidden="true"></span><span>SDR RGB · 8 bit</span></div>
+        @if (pixelColor(); as rgb) {
+          <div class="loupe-channel-meters" aria-label="SDR RGB channel values and levels">
+            <div class="loupe-channel-meter"><span class="loupe-channel-value">{{ rgb.r.toString(16).padStart(2, '0').toUpperCase() }}</span><span class="loupe-rgb-track"><span class="loupe-rgb-fill red" [style.width.%]="rgb.r / 255 * 100"></span></span></div>
+            <div class="loupe-channel-meter"><span class="loupe-channel-value">{{ rgb.g.toString(16).padStart(2, '0').toUpperCase() }}</span><span class="loupe-rgb-track"><span class="loupe-rgb-fill green" [style.width.%]="rgb.g / 255 * 100"></span></span></div>
+            <div class="loupe-channel-meter"><span class="loupe-channel-value">{{ rgb.b.toString(16).padStart(2, '0').toUpperCase() }}</span><span class="loupe-rgb-track"><span class="loupe-rgb-fill blue" [style.width.%]="rgb.b / 255 * 100"></span></span></div>
+          </div>
+        } @else { <div class="loupe-capture-error">SDR pixel unavailable</div> }
+      </section>
+      <section class="loupe-hdr-info" aria-label="HDR pixel information">
+        <div class="loupe-info-subheading"><span class="loupe-rgb-swatch loupe-hdr-swatch-container" aria-hidden="true"><canvas class="loupe-hdr-swatch-canvas"></canvas></span><span>HDR RGB · FP16/scRGB</span></div>
+        @if (loupeHdrRgb(); as hdr) {
+          <div class="loupe-channel-meters hdr-rgb-channels">
+            <div class="loupe-channel-meter"><span class="loupe-channel-value">{{ hdr.rHex }}</span><span class="loupe-rgb-track hdr-rgb-track"><span class="loupe-rgb-fill red" [style.width.%]="hdrRgbBarWidth(hdr.r)"></span></span></div>
+            <div class="loupe-channel-meter"><span class="loupe-channel-value">{{ hdr.gHex }}</span><span class="loupe-rgb-track hdr-rgb-track"><span class="loupe-rgb-fill green" [style.width.%]="hdrRgbBarWidth(hdr.g)"></span></span></div>
+            <div class="loupe-channel-meter"><span class="loupe-channel-value">{{ hdr.bHex }}</span><span class="loupe-rgb-track hdr-rgb-track"><span class="loupe-rgb-fill blue" [style.width.%]="hdrRgbBarWidth(hdr.b)"></span></span></div>
+          </div>
+          <div class="loupe-hdr-linear"><span class="loupe-scrgb-values">{{ hdr.r | number:'1.0-4' }}</span><span class="loupe-scrgb-values">{{ hdr.g | number:'1.0-4' }}</span><span class="loupe-scrgb-values">{{ hdr.b | number:'1.0-4' }}</span><span class="loupe-scrgb-label">scRGB</span></div>
+        } @else { <div class="loupe-capture-error">HDR pixel unavailable</div> }
+      </section>
+      @if (loupeShowsCapturePreview()) {
+        <section class="loupe-hdr-info loupe-capture-pixel-info" aria-label="Screen capture FP16 pixel information">
+          <div class="loupe-info-subheading"><span class="loupe-rgb-swatch loupe-capture-rgb-swatch-container" aria-hidden="true"><canvas class="loupe-capture-rgb-swatch-canvas"></canvas></span><span>Screen capture · FP16/scRGB</span></div>
+          @if (loupeCaptureRgb(); as captureRgb) {
+            <div class="loupe-channel-meters hdr-rgb-channels">
+              <div class="loupe-channel-meter"><span class="loupe-channel-value">{{ captureRgb.rHex }}</span><span class="loupe-rgb-track hdr-rgb-track"><span class="loupe-rgb-fill red" [style.width.%]="hdrRgbBarWidth(captureRgb.r)"></span></span></div>
+              <div class="loupe-channel-meter"><span class="loupe-channel-value">{{ captureRgb.gHex }}</span><span class="loupe-rgb-track hdr-rgb-track"><span class="loupe-rgb-fill green" [style.width.%]="hdrRgbBarWidth(captureRgb.g)"></span></span></div>
+              <div class="loupe-channel-meter"><span class="loupe-channel-value">{{ captureRgb.bHex }}</span><span class="loupe-rgb-track hdr-rgb-track"><span class="loupe-rgb-fill blue" [style.width.%]="hdrRgbBarWidth(captureRgb.b)"></span></span></div>
+            </div>
+            <div class="loupe-hdr-linear"><span class="loupe-scrgb-values">{{ captureRgb.r * 0.5 | number:'1.0-4' }}</span><span class="loupe-scrgb-values">{{ captureRgb.g * 0.5 | number:'1.0-4' }}</span><span class="loupe-scrgb-values">{{ captureRgb.b * 0.5 | number:'1.0-4' }}</span><span class="loupe-scrgb-label">scRGB</span></div>
+          } @else { <div class="loupe-capture-error">Capture pixel unavailable</div> }
+        </section>
+      }
+    </section>
+  </ng-template>
+
   @if (loupeEnabled() && selected !== null) {
 <aside class="hdr-loupe-overlay" [class.circular]="loupeShape() === 'circular'" [class.rectangular]="loupeShape() === 'rectangular'" [class.ruler]="loupeShape() === 'ruler'" [style.left.px]="loupePosition().x" [style.top.px]="loupePosition().y" [style.transform]="'scale(' + loupeSizeScale() + ')'" aria-label="HDR cursor loupe" aria-live="off">
       @if (loupeShape() !== 'ruler' && loupeShape() !== 'vertical-ruler') {
@@ -133,9 +173,12 @@
         </div>
       }
       <div class="loupe-image-viewport" [class.circular]="loupeShape() === 'circular'" [class.ruler]="loupeShape() === 'ruler'" [class.vertical-ruler]="loupeShape() === 'vertical-ruler'">
-        <canvas class="loupe-image hdr-loupe-canvas" [style.display]="loupeRendererMode() === 'webgpu' ? 'block' : 'none'" aria-hidden="true"></canvas>
+        <canvas class="loupe-image hdr-loupe-canvas" [style.display]="loupeRendererMode() === 'webgpu' && !loupeShowsCapturePreview() ? 'block' : 'none'" aria-hidden="true"></canvas>
+        @if (loupeShowsCapturePreview()) {
+          <canvas #loupeCaptureZoomCanvas class="loupe-image loupe-capture-zoom-canvas" aria-label="Screen capture magnified at the cursor pixel"></canvas>
+        }
         <img class="loupe-image"
-             [style.display]="loupeRendererMode() === 'css' ? 'block' : 'none'"
+             [style.display]="loupeRendererMode() === 'css' && !loupeShowsCapturePreview() ? 'block' : 'none'"
              [src]="selected.url"
              [width]="dimensions.width"
              [height]="dimensions.height"
@@ -148,7 +191,7 @@
              draggable="false" />
         <div class="loupe-crosshair" aria-hidden="true"></div>
       </div>
-      
+      <ng-container [ngTemplateOutlet]="loupeRgbOverlay" />
     </aside>
   }
 
@@ -371,92 +414,8 @@
           </details>
         }
       @if (sidebarSectionExpanded('loupe') && loupeEnabled()) {
-        <section class="loupe-info-box location-info-box" aria-label="Location pixel information">
-          <div class="loupe-info-heading location-heading">
-            <span class="loupe-coordinates">
-              @if (loupeSample(); as sample) {
-                X: {{ loupeSourcePoint().x }}/{{ imageDimensions().width > 0 ? imageDimensions().width - 1 : '—' }} · Y: {{ loupeSourcePoint().y }}/{{ imageDimensions().height > 0 ? imageDimensions().height - 1 : '—' }}
-              } @else {
-                X: —/{{ loupeCaptureGeometry()?.width || '—' }} · Y: —/{{ loupeCaptureGeometry()?.height || '—' }}
-              }
-            </span>
-          </div>
-          <section class="loupe-sdr-info" aria-label="SDR pixel information">
-            <div class="loupe-info-subheading"><span class="loupe-rgb-swatch" [style.background-color]="pixelColor() ? 'rgb(' + pixelColor()?.r + ' ' + pixelColor()?.g + ' ' + pixelColor()?.b + ')' : 'transparent'" aria-hidden="true"></span><span>SDR 0x (max=255)</span></div>
-            @if (pixelColor(); as rgb) {
-              <div class="loupe-channel-meters" aria-label="SDR RGB channel values and levels">
-                <div class="loupe-channel-meter">
-                  <span class="loupe-channel-value">{{ rgb.r.toString(16).padStart(2, '0').toUpperCase() }}</span>
-                  <span class="loupe-rgb-track"><span class="loupe-rgb-fill red" [style.width.%]="rgb.r / 255 * 100"></span></span>
-                </div>
-                <div class="loupe-channel-meter">
-                  <span class="loupe-channel-value">{{ rgb.g.toString(16).padStart(2, '0').toUpperCase() }}</span>
-                  <span class="loupe-rgb-track"><span class="loupe-rgb-fill green" [style.width.%]="rgb.g / 255 * 100"></span></span>
-                </div>
-                <div class="loupe-channel-meter">
-                  <span class="loupe-channel-value">{{ rgb.b.toString(16).padStart(2, '0').toUpperCase() }}</span>
-                  <span class="loupe-rgb-track"><span class="loupe-rgb-fill blue" [style.width.%]="rgb.b / 255 * 100"></span></span>
-                </div>
-              </div>
-            } @else {
-              <div class="loupe-channel-meters">
-                <div class="loupe-channel-meter"><span class="loupe-channel-value">—</span><span class="loupe-rgb-track"></span></div>
-                <div class="loupe-channel-meter"><span class="loupe-channel-value">—</span><span class="loupe-rgb-track"></span></div>
-                <div class="loupe-channel-meter"><span class="loupe-channel-value">—</span><span class="loupe-rgb-track"></span></div>
-              </div>
-            }
-          </section>
-          <section class="loupe-hdr-info" aria-label="HDR pixel information">
-            <div class="loupe-info-subheading"><span class="loupe-rgb-swatch loupe-hdr-swatch-container" aria-hidden="true"><canvas class="loupe-hdr-swatch-canvas"></canvas></span><span>HDR 0x (max=10k nits)</span></div>
-            @if (loupeHdrRgb(); as hdr) {
-              <div class="loupe-channel-meters hdr-rgb-channels" aria-label="HDR RGB channel values and levels; logarithmic scale to 10000 nits; scRGB 1.0 reference-white boundary">
-                <div class="loupe-channel-meter">
-                  <span class="loupe-channel-value">{{ hdr.rHex }}</span>
-                  <span class="loupe-rgb-track hdr-rgb-track"><span class="loupe-rgb-fill red" [style.width.%]="hdrRgbBarWidth(hdr.r)"></span></span>
-                </div>
-                <div class="loupe-channel-meter">
-                  <span class="loupe-channel-value">{{ hdr.gHex }}</span>
-                  <span class="loupe-rgb-track hdr-rgb-track"><span class="loupe-rgb-fill green" [style.width.%]="hdrRgbBarWidth(hdr.g)"></span></span>
-                </div>
-                <div class="loupe-channel-meter">
-                  <span class="loupe-channel-value">{{ hdr.bHex }}</span>
-                  <span class="loupe-rgb-track hdr-rgb-track"><span class="loupe-rgb-fill blue" [style.width.%]="hdrRgbBarWidth(hdr.b)"></span></span>
-                </div>
-              </div>
-              <div class="loupe-hdr-linear"><span class="loupe-scrgb-values">{{ hdr.r | number:'1.0-4' }}</span><span class="loupe-scrgb-values">{{ hdr.g | number:'1.0-4' }}</span><span class="loupe-scrgb-values">{{ hdr.b | number:'1.0-4' }}</span><span class="loupe-scrgb-label">scRGB</span></div>
-            } @else if (loupeCaptureError(); as captureError) {
-              <div class="loupe-capture-error" role="status">HDR pixel info unavailable: {{ captureError }}</div>
-            } @else {
-              <div class="loupe-channel-meters">
-                <div class="loupe-channel-meter"><span class="loupe-channel-value">—</span><span class="loupe-rgb-track"></span></div>
-                <div class="loupe-channel-meter"><span class="loupe-channel-value">—</span><span class="loupe-rgb-track"></span></div>
-                <div class="loupe-channel-meter"><span class="loupe-channel-value">—</span><span class="loupe-rgb-track"></span></div>
-              </div>
-              <div class="loupe-hdr-linear"><span class="loupe-scrgb-values">—</span><span class="loupe-scrgb-values">—</span><span class="loupe-scrgb-values">—</span><span class="loupe-scrgb-label">scRGB</span></div>
-            }
-          </section>
-          @if (loupeShowsCapturePreview()) {
-              <section class="loupe-hdr-info loupe-capture-pixel-info" aria-label="Capture preview FP16 pixel values">
-                <div class="loupe-info-subheading"><span class="loupe-rgb-swatch loupe-capture-rgb-swatch-container" aria-hidden="true"><canvas class="loupe-capture-rgb-swatch-canvas"></canvas></span><span>Capture preview · FP16/scRGB (raw values)</span></div>
-                @if (loupeCaptureRgb(); as captureRgb) {
-                  <div class="loupe-channel-meters hdr-rgb-channels">
-                    <div class="loupe-channel-meter"><span class="loupe-channel-value">{{ captureRgb.rHex }}</span><span class="loupe-rgb-track hdr-rgb-track"><span class="loupe-rgb-fill red" [style.width.%]="hdrRgbBarWidth(captureRgb.r)"></span></span></div>
-                    <div class="loupe-channel-meter"><span class="loupe-channel-value">{{ captureRgb.gHex }}</span><span class="loupe-rgb-track hdr-rgb-track"><span class="loupe-rgb-fill green" [style.width.%]="hdrRgbBarWidth(captureRgb.g)"></span></span></div>
-                    <div class="loupe-channel-meter"><span class="loupe-channel-value">{{ captureRgb.bHex }}</span><span class="loupe-rgb-track hdr-rgb-track"><span class="loupe-rgb-fill blue" [style.width.%]="hdrRgbBarWidth(captureRgb.b)"></span></span></div>
-                  </div>
-                  <div class="loupe-hdr-linear"><span class="loupe-scrgb-values">{{ captureRgb.r * 0.5 | number:'1.0-4' }}</span><span class="loupe-scrgb-values">{{ captureRgb.g * 0.5 | number:'1.0-4' }}</span><span class="loupe-scrgb-values">{{ captureRgb.b * 0.5 | number:'1.0-4' }}</span><span class="loupe-scrgb-label">scRGB</span></div>
-                  <div class="loupe-hdr-linear"><span class="loupe-scrgb-values">{{ captureRgb.r * 40 | number:'1.0-1' }}</span><span class="loupe-scrgb-values">{{ captureRgb.g * 40 | number:'1.0-1' }}</span><span class="loupe-scrgb-values">{{ captureRgb.b * 40 | number:'1.0-1' }}</span><span class="loupe-scrgb-label">cd/m²</span></div>
-                  @if (loupeRgbDifference(); as diff) {
-                    <div class="loupe-hdr-linear" title="Hauptbild minus Capture Preview nach dem bestehenden Capture-Faktor 0,5">
-                      <span class="loupe-scrgb-values">{{ diff.r.delta | number:'1.0-4' }}<small> ({{ diff.r.percent === null ? '—' : diff.r.percent.toFixed(1) }}%)</small></span>
-                      <span class="loupe-scrgb-values">{{ diff.g.delta | number:'1.0-4' }}<small> ({{ diff.g.percent === null ? '—' : diff.g.percent.toFixed(1) }}%)</small></span>
-                      <span class="loupe-scrgb-values">{{ diff.b.delta | number:'1.0-4' }}<small> ({{ diff.b.percent === null ? '—' : diff.b.percent.toFixed(1) }}%)</small></span>
-                      <span class="loupe-scrgb-label">Δ scRGB (%)</span>
-                    </div>
-                  }
-                } @else { <div class="loupe-capture-error">No capture pixel at the current cursor position. Check that the preview source matches the current display/window.</div> }
-              </section>
-          }
+        <div class="loupe-info-sidebar-hint">RGB values and channel bars are displayed in the floating magnifier.</div>
+      }
 
           <label class="histogram-capture-preview-toggle loupe-capture-preview-toggle">
             <input type="checkbox" [checked]="loupeShowsCapturePreview()" (change)="loupeShowsCapturePreview.set($any($event.target).checked)" />
@@ -468,13 +427,7 @@
                 <canvas #loupeCapturePreviewCanvas aria-label="HDR Capture Preview at magnifier cursor coordinates"></canvas>
                 <figcaption>HDR Capture Preview · {{ capturePreview.width }} × {{ capturePreview.height }} · cursor pixel X: {{ loupeCaptureRgb()?.x ?? '—' }} · Y: {{ loupeCaptureRgb()?.y ?? '—' }}</figcaption>
               </figure>
-              <figure class="loupe-capture-zoom-preview">
-                <div class="loupe-capture-zoom-viewport">
-                  <canvas #loupeCaptureZoomCanvas aria-label="WebGPU magnification of the HDR capture preview at the cursor pixel"></canvas>
-                  <div class="loupe-crosshair" aria-hidden="true"></div>
-                </div>
-                <figcaption>Capture preview · WebGPU magnifier · zoom {{ (loupePixelSize() * (loupeCaptureGeometry()?.scaleFactor ?? 1) / loupeSizeScale()).toFixed(2) }}× · center pixel X: {{ loupeCaptureRgb()?.x ?? '—' }} · Y: {{ loupeCaptureRgb()?.y ?? '—' }}</figcaption>
-              </figure>
+              
             } @else { <p class="loupe-capture-error">No capture preview available. Open the Capture tab and select “Preview source” first.</p> }
           }
         </section>
