@@ -57,7 +57,18 @@ export class HdrSourceManager {
     if (!response.success || !response.width || !response.height) {
       throw new Error(response.error ?? 'The HDR source could not be opened.');
     }
-    console.info(`[HDR source] decoded ${JSON.stringify({ file: basename(resolvedSource), width: response.width, height: response.height, ...response.diagnostics })}`);
+    const gainmapDiagnostics = response.diagnostics ?? {};
+    const capacityMinStops = typeof gainmapDiagnostics.hdrCapacityMin === 'number' ? gainmapDiagnostics.hdrCapacityMin : null;
+    const capacityMaxStops = typeof gainmapDiagnostics.hdrCapacityMax === 'number' ? gainmapDiagnostics.hdrCapacityMax : null;
+    const gainmapWeightsByDisplay = displayHeadroom.displays.flatMap(display => {
+      if (!display.hdrEnabled || display.relativeHeadroom === null || capacityMinStops === null || capacityMaxStops === null) return [];
+      const denominator = capacityMaxStops - capacityMinStops;
+      const weight = denominator > 0
+        ? Math.max(0, Math.min(1, (Math.log2(display.relativeHeadroom) - capacityMinStops) / denominator))
+        : 1;
+      return [{ deviceName: display.deviceName, displayHeadroom: display.relativeHeadroom, gainmapWeight: weight }];
+    });
+    console.info(`[HDR source] decoded ${JSON.stringify({ file: basename(resolvedSource), width: response.width, height: response.height, ...gainmapDiagnostics, gainmapWeightsByDisplay })}`);
     this.activeSource = { path: resolvedSource, key };
     return { width: response.width, height: response.height };
   };
