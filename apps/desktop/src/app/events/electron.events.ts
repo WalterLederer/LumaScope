@@ -1,8 +1,4 @@
-import {
-  captureApiSupport,
-  enumerateMonitors,
-  ScreenCapture
-} from '@screen-capture/node';
+import { captureApiSupport, enumerateMonitors } from '@screen-capture/node';
 import { app, BrowserWindow, clipboard, ClipboardItem, dialog, ipcMain, IpcMainInvokeEvent, nativeImage, screen, shell } from 'electron';
 import { encodeExr, init as initExr } from 'exrs';
 import { CaptureFormat, CapturePreview, CaptureResult, CaptureSources, CaptureTarget, FileListing, supportedFileExtensions, formatOsDateTime } from 'internal-api';
@@ -19,6 +15,7 @@ import App from '../app';
 import { IpcRegistry } from '../decorators/ipc-registry';
 import { captureLoupeFrame, releaseLoupeFrame, sampleLoupeRectangle, sampleLoupeRegion } from '../loupe-capture';
 import { DxgiLoupeHost } from '../dxgi-loupe-host';
+import { captureDxgiRegion } from '../dxgi-capture-host';
 import { MapsforgeManager } from '../../mapsforge/mapsforge-manager';
 
 let exrInitPromise: Promise<void> | undefined;
@@ -308,111 +305,18 @@ const queryCaptureWindowState = (handle: number): CaptureWindowState => {
 };
 
 const captureHdrFrame = async (target: CaptureTarget): Promise<CapturedHdrFrame> => {
-  if (process.platform !== 'win32') {
-    throw new Error('HDR capture is currently supported on Windows only.');
-  }
-  if (target?.kind !== 'monitor' && target?.kind !== 'window') {
-    throw new Error('Choose a monitor or application window to capture.');
-  }
-  if (target.kind === 'window') {
-    const state = queryCaptureWindowState(target.handle);
-    if (!state.exists) {
-      throw new Error(
-        'The selected application window no longer exists. Refresh the capture sources and select it again.'
-      );
-    }
-    if (state.minimized) {
-      throw new Error(
-        'The selected application window is minimized. Restore it before capturing.'
-      );
-    }
-    enumerateTopLevelWindows();
-    if (latestWindowVisibility.get(target.handle) !== true) {
-      throw new Error(
-        'The selected application window is partially or fully covered by another window. Bring it fully to the front and try again.'
-      );
-    }
-  }
-
-  const targetKey = captureTargetKey(target);
-  const options = target.kind === 'monitor' ? { monitorIndex: target.index } : { windowHandle: target.handle };
-  const captureCapabilities = captureApiSupport();
-  const capture = new ScreenCapture({
-    ...options,
-    colorFormat: 'rgba16F' as unknown as ConstructorParameters<typeof ScreenCapture>[0]['colorFormat'],
-    cursorCapture: false,
-    // Windows 10 build 19045 does not expose IsBorderRequired. Leave the
-    // optional setting untouched there and keep the system-default border.
-    ...(captureCapabilities.borderSettings ? { drawBorder: false } : {}),
-    // Windows 10 build 19045 does not support this optional WGC setting.
-    ...(captureCapabilities.minimumUpdateInterval ? { minimumUpdateIntervalMs: 0 } : {})
-  });
-  let phase = 'initialize capture';
-  const timings = { startMs: 0, firstFrameMs: 0, bufferCopyMs: 0, stopMs: 0 };
-  let frameWidth = 0;
-  let frameHeight = 0;
-  const captureStartedAt = performance.now();
-  const logPhase = (nextPhase: string): void => {
-    phase = nextPhase;
+  if (process.platform !== 'win32') throw new Error('DXGI Desktop Duplication is currently supported on Windows only.');
+  if (target?.kind !== 'monitor') throw new Error('DXGI monitor acquisition requires a monitor target.');
+  const monitors = enumerateMonitors();
+  const monitor = monitors[target.index - 1];
+  if (!monitor?.deviceName) throw new Error('The selected monitor could not be mapped to a DXGI output.');
+  const captured = await captureDxgiRegion(monitor.deviceName, 0, 0, monitor.width, monitor.height);
+  const frame: CapturedHdrFrame = {
+    targetKey: captureTargetKey(target), width: captured.width, height: captured.height,
+    buffer: Buffer.from(captured.pixels.buffer, captured.pixels.byteOffset, captured.pixels.byteLength)
   };
-  try {
-    logPhase('start native capture session');
-    let phaseStartedAt = performance.now();
-    await capture.start();
-    timings.startMs = performance.now() - phaseStartedAt;
-    logPhase('wait for first FP16 frame');
-    phaseStartedAt = performance.now();
-    let timeout: ReturnType<typeof setTimeout> | undefined;
-    const frame = await Promise.race([
-      capture.nextFrame(),
-      new Promise<never>((_, reject) => {
-        timeout = setTimeout(() => reject(new Error('Timed out waiting for the HDR capture frame.')), 10000);
-      })
-    ]).finally(() => {
-      if (timeout !== undefined) {
-        clearTimeout(timeout);
-      }
-    });
-    timings.firstFrameMs = performance.now() - phaseStartedAt;
-    if (!frame) {
-      throw new Error('The selected capture source is no longer available.');
-    }
-    frameWidth = frame.width;
-    frameHeight = frame.height;
-    logPhase('validate FP16 frame');
-    if (
-      frame.colorFormat !== 'rgba16F' || frame.rowPitch !== frame.width * 8
-      || frame.buffer.byteLength !== frame.width * frame.height * 8
-    ) {
-      throw new Error('The capture did not return the expected packed FP16 HDR frame.');
-    }
-    phaseStartedAt = performance.now();
-    const captured: CapturedHdrFrame = {
-      targetKey,
-      width: frame.width,
-      height: frame.height,
-      buffer: Buffer.from(frame.buffer)
-    };
-    timings.bufferCopyMs = performance.now() - phaseStartedAt;
-    cachedHdrFrame = captured;
-
-    logPhase(`FP16 HDR frame ready (${frame.width}x${frame.height})`);
-    return captured;
-  } catch (error) {
-    const message = error instanceof Error ? error.message : String(error);
-    throw new Error(`[HDR Capture] Failed during "${phase}": ${message}`);
-  } finally {
-    const stopStartedAt = performance.now();
-    await capture.stop().catch(() => undefined);
-    timings.stopMs = performance.now() - stopStartedAt;
-    console.info('[HDR Capture] WGC timing:', JSON.stringify({
-      target: targetKey,
-      width: frameWidth,
-      height: frameHeight,
-      totalMs: Math.round(performance.now() - captureStartedAt),
-      ...Object.fromEntries(Object.entries(timings).map(([key, value]) => [key, Math.round(value * 100) / 100]))
-    }));
-  }
+  cachedHdrFrame = frame;
+  return frame;
 };
 
 const getForegroundWindowHandle = () => {
@@ -516,25 +420,20 @@ const cropWindowFromMonitorFrame = async (handle: number, targetKey: string): Pr
   const geometry = getWindowMonitorGeometry(handle);
   const monitors = enumerateMonitors();
   const monitorPosition = monitors.findIndex(item => Number(item.handle) === geometry.monitorHandle);
-  if (monitorPosition < 0) throw new Error('The window monitor could not be matched to an HDR capture device.');
-  // ScreenCapture.monitorIndex uses the monitor's position in EnumDisplayMonitors order.
-  // MonitorInfo.index can instead reflect the Windows DISPLAYn device suffix.
-  const source = await captureHdrFrame({ kind:'monitor', index:monitorPosition + 1 });
-  const scaleX = source.width / (geometry.monitorRight - geometry.monitorLeft);
-  const scaleY = source.height / (geometry.monitorBottom - geometry.monitorTop);
-  const left = Math.max(0,Math.round((geometry.windowLeft-geometry.monitorLeft)*scaleX));
-  const top = Math.max(0,Math.round((geometry.windowTop-geometry.monitorTop)*scaleY));
-  const right = Math.min(source.width,Math.round((geometry.windowRight-geometry.monitorLeft)*scaleX));
-  const bottom = Math.min(source.height,Math.round((geometry.windowBottom-geometry.monitorTop)*scaleY));
-  const width=right-left, height=bottom-top;
-  if(width<8||height<8) throw new Error('The selected window is outside the captured monitor frame.');
-  const rowBytes=width*8, buffer=Buffer.allocUnsafe(rowBytes*height);
-  for(let row=0;row<height;row++){
-    const sourceStart=((top+row)*source.width+left)*8;
-    source.buffer.copy(buffer,row*rowBytes,sourceStart,sourceStart+rowBytes);
-  }
-  const frame:CapturedHdrFrame={targetKey,width,height,buffer};
-  cachedHdrFrame=frame;
+  if (monitorPosition < 0) throw new Error('The window monitor could not be matched to a DXGI output.');
+  const monitor = monitors[monitorPosition];
+  if (!monitor?.deviceName) throw new Error('The window monitor has no DXGI device name.');
+  const left = Math.max(0, geometry.windowLeft - geometry.monitorLeft);
+  const top = Math.max(0, geometry.windowTop - geometry.monitorTop);
+  const width = Math.min(geometry.windowRight, geometry.monitorRight) - Math.max(geometry.windowLeft, geometry.monitorLeft);
+  const height = Math.min(geometry.windowBottom, geometry.monitorBottom) - Math.max(geometry.windowTop, geometry.monitorTop);
+  if (width < 8 || height < 8) throw new Error('The selected window is outside the captured monitor.');
+  const captured = await captureDxgiRegion(monitor.deviceName, left, top, width, height);
+  const frame: CapturedHdrFrame = {
+    targetKey, width: captured.width, height: captured.height,
+    buffer: Buffer.from(captured.pixels.buffer, captured.pixels.byteOffset, captured.pixels.byteLength)
+  };
+  cachedHdrFrame = frame;
   return frame;
 };
 
@@ -560,8 +459,8 @@ const captureTopWindowFrame = async (includeAppWindows = false, ownerWindow?: El
       'Status: Forced application window'
     ].join('\n');
     console.info('[HDR Capture] Top Window source:', sourceDetails);
-    // Capture the selected HWND directly, including when another window covers it.
-    const captured = await captureHdrFrame({ kind: 'window', handle });
+    // DXGI reads the visible desktop; covered windows are rejected before this point.
+    const captured = await cropWindowFromMonitorFrame(handle, `window:${handle}`);
     const frame: CapturedHdrFrame = { ...captured, targetKey: 'top-window', sourceDetails };
     cachedHdrFrame = frame;
     return frame;
@@ -570,8 +469,8 @@ const captureTopWindowFrame = async (includeAppWindows = false, ownerWindow?: El
   const foreground = getForegroundWindowHandle();
   const sourceDetails = describeTopWindow(foreground);
   console.info('[HDR Capture] Top Window source:', sourceDetails);
-  // Always capture the selected HWND directly, including when it is obscured.
-  const captured = await captureHdrFrame({ kind: 'window', handle: foreground.handle });
+  // DXGI reads the visible desktop; partially covered windows are never eligible.
+  const captured = await cropWindowFromMonitorFrame(foreground.handle, `window:${foreground.handle}`);
   const frame: CapturedHdrFrame = { ...captured, targetKey: 'top-window', sourceDetails };
   cachedHdrFrame = frame;
   return frame;
@@ -777,55 +676,26 @@ const selectCaptureRectangle = async (ownerWindow?: Electron.BrowserWindow | nul
 
 const captureRectangleFrame = async (ownerWindow?: Electron.BrowserWindow | null): Promise<CapturedHdrFrame> => {
   const selection = await selectCaptureRectangle(ownerWindow);
-  const releaseAt = performance.now();
-  // Start the visual confirmation as soon as the user releases the mouse.
-  // The full-resolution capture and preview encoding continue afterwards.
   pendingRectangleFeedbackBounds = {
     x: Math.round(selection.displayBounds.x + selection.x / selection.scaleFactor),
     y: Math.round(selection.displayBounds.y + selection.y / selection.scaleFactor),
     width: Math.round(selection.width / selection.scaleFactor),
     height: Math.round(selection.height / selection.scaleFactor)
   };
-  const monitors = enumerateMonitors();
-  const selectedDevice = selection.deviceName.toLowerCase().replace(/[^a-z0-9]/g, '');
-  const monitor = monitors.find(item =>
-    selectedDevice && (item.deviceName ?? '').toLowerCase().replace(/[^a-z0-9]/g, '') === selectedDevice
-  ) ?? monitors.find(item => String(item.handle) === selection.monitorHandle);
-  if (!monitor) throw new Error('The selected display "' + selection.deviceName + '" could not be matched to an HDR capture monitor.');
-
-  const captureMonitorIndex = monitors.indexOf(monitor) + 1;
-  const captureStartedAt = performance.now();
-  // Resolve the selected display to the matching native HDR capture monitor.
-  const source = cachedHdrFrame?.targetKey === `monitor:${captureMonitorIndex}`
-    ? cachedHdrFrame
-    : await captureHdrFrame({ kind: 'monitor', index: captureMonitorIndex });
-  const scaleX = source.width / selection.screenWidth;
-  const scaleY = source.height / selection.screenHeight;
-  // The selection border is 2 CSS pixels wide. Convert that inset with the
-  // display's DPI scale factor; source/screen ratios alone lose this offset
-  // when both dimensions are already expressed in physical pixels.
-  const horizontalInset = Math.max(1, Math.ceil(2 * selection.scaleFactor));
-  const bottomInset = Math.max(1, Math.ceil(2 * selection.scaleFactor));
-  const left = Math.max(0, Math.round(selection.x * scaleX) + horizontalInset);
-  const top = Math.max(0, Math.round(selection.y * scaleY));
-  const right = Math.max(0, Math.min(source.width, Math.round((selection.x + selection.width) * scaleX)) - horizontalInset);
-  const bottom = Math.max(0, Math.min(source.height, Math.round((selection.y + selection.height) * scaleY)) - bottomInset);
-  const width = right - left, height = bottom - top;
-  if (width < 8 || height < 8) throw new Error('The selected rectangle is outside the captured display.');
-  const rowBytes = width * 8, buffer = Buffer.allocUnsafe(rowBytes * height);
-  for (let row = 0; row < height; row++) {
-    const sourceStart = ((top + row) * source.width + left) * 8;
-    source.buffer.copy(buffer, row * rowBytes, sourceStart, sourceStart + rowBytes);
-  }
-  const cropFinishedAt = performance.now();
-  const frame: CapturedHdrFrame = { targetKey: 'rectangle', width, height, buffer };
+  const scale = selection.scaleFactor;
+  const left = Math.max(0, Math.round(selection.x * scale));
+  const top = Math.max(0, Math.round(selection.y * scale));
+  const horizontalInset = Math.max(1, Math.ceil(2 * scale));
+  const bottomInset = Math.max(1, Math.ceil(2 * scale));
+  const width = Math.round(selection.width * scale) - horizontalInset * 2;
+  const height = Math.round(selection.height * scale) - bottomInset;
+  if (width < 8 || height < 8) throw new Error('The selected rectangle is outside the display.');
+  const captured = await captureDxgiRegion(selection.deviceName, left + horizontalInset, top, width, height);
+  const frame: CapturedHdrFrame = {
+    targetKey: 'rectangle', width: captured.width, height: captured.height,
+    buffer: Buffer.from(captured.pixels.buffer, captured.pixels.byteOffset, captured.pixels.byteLength)
+  };
   cachedHdrFrame = frame;
-  console.info('[Capture Rectangle] release-to-frame-ready', JSON.stringify({
-    monitorResolveMs: Number((captureStartedAt - releaseAt).toFixed(1)),
-    captureAndCropMs: Number((cropFinishedAt - captureStartedAt).toFixed(1)),
-    totalMs: Number((cropFinishedAt - releaseAt).toFixed(1)),
-    width, height, bytes: buffer.length
-  }));
   return frame;
 };
 
@@ -902,6 +772,15 @@ const captureTargetFrame = async (target: CaptureTarget, ownerWindow?: Electron.
   }
   if (target.kind === 'top-window') return captureTopWindowFrame(target.includeAppWindows === true, ownerWindow);
   if (target.kind === 'rectangle') return captureRectangleFrame(ownerWindow);
+  if (target.kind === 'window') {
+    const state = queryCaptureWindowState(target.handle);
+    if (!state.exists || state.minimized) throw new Error('The selected application window is no longer available or is minimized.');
+    enumerateTopLevelWindows();
+    if (latestWindowVisibility.get(target.handle) !== true) {
+      throw new Error('The selected application window is partially or fully covered. Bring it fully to the front and try again.');
+    }
+    return cropWindowFromMonitorFrame(target.handle, captureTargetKey(target));
+  }
   return captureHdrFrame(target);
 };
 
