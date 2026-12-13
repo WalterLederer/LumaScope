@@ -1842,6 +1842,14 @@ export class ImageView {
   protected readonly imageTags = signal<ExifTags | null>(null);
   private readonly imageMetadataPath = signal<string | null>(null);
 
+  /** Classify only when the EXIF metadata belongs to the currently selected file. */
+  private readonly isCurrentImageHdr = (): boolean => {
+    const sourcePath = this.debugSelectedImagePath;
+    return this.imageMetadataPath() === sourcePath
+      && (sourcePath.toLowerCase().endsWith('.ohsp')
+        || imageDynamicRange(sourcePath, this.imageTags(), this.imageBitDepth()) === 'HDR');
+  };
+
   protected readonly exifXmpTags = signal<ExifTags | null>(null);
   protected readonly exifXmpPath = signal('');
   protected readonly exifXmpStatus = signal('');
@@ -3093,9 +3101,7 @@ export class ImageView {
       const metadataPath = this.imageMetadataPath();
       if (!enabled || decoding || dimensions.width <= 0 || dimensions.height <= 0 || metadataPath !== sourcePath) return;
 
-      const isHdr = sourcePath.toLowerCase().endsWith('.ohsp')
-        || imageDynamicRange(sourcePath, this.imageTags(), this.imageBitDepth()) === 'HDR';
-      if (!isHdr) {
+      if (!this.isCurrentImageHdr()) {
         // SDR images use the existing CSS <img> magnifier directly. Do not
         // ask the HDR worker to open a source that cannot contain HDR pixels.
         if (this.loupeRendererMode() !== 'css') {
@@ -4076,9 +4082,7 @@ export class ImageView {
     if (!this.hdrImageAdjustmentActive()) return;
     const sourcePath = this.debugSelectedImagePath;
     if (!sourcePath || sourcePath === 'unknown' || sourcePath === 'none' || this.imageMetadataPath() !== sourcePath) return;
-    const isHdr = sourcePath.toLowerCase().endsWith('.ohsp')
-      || imageDynamicRange(sourcePath, this.imageTags(), this.imageBitDepth()) === 'HDR';
-    if (!isHdr) {
+    if (!this.isCurrentImageHdr()) {
       this.hdrImageAdjustmentRequest++;
       this.hdrImageAdjustmentRecaptureQueued = false;
       this.hdrImageAdjustmentPending.set(false);
