@@ -1,6 +1,5 @@
 @let selected = selectedImage$ | async;
 @let currentImageLocation = imageLocation$ | async;
-@let capturePreview = capturePreviewStore.frame();
 @let fullScreen = isFullScreen();
 @let dimensions = imageDimensions();
 @let exif = exifState();
@@ -141,20 +140,6 @@
           <div class="loupe-hdr-linear"><span class="loupe-scrgb-values">{{ hdr.r | number:'1.0-4' }}</span><span class="loupe-scrgb-values">{{ hdr.g | number:'1.0-4' }}</span><span class="loupe-scrgb-values">{{ hdr.b | number:'1.0-4' }}</span><span class="loupe-scrgb-label">scRGB</span></div>
         } @else { <div class="loupe-capture-error">HDR pixel unavailable</div> }
       </section>
-      @if (loupeShowsCapturePreview()) {
-        <section class="loupe-hdr-info loupe-capture-pixel-info" aria-label="Screen capture FP16 pixel information">
-          <div class="loupe-info-subheading"><span class="loupe-rgb-swatch loupe-capture-rgb-swatch-container" aria-hidden="true"><canvas class="loupe-capture-rgb-swatch-canvas"></canvas></span><span>Screen capture · FP16/scRGB</span></div>
-          @if (loupeCaptureRgb(); as captureRgb) {
-          <div class="loupe-hdr-hex"><span>0x{{ captureRgb.rHex }}</span><span>0x{{ captureRgb.gHex }}</span><span>0x{{ captureRgb.bHex }}</span></div>
-            <div class="loupe-channel-meters hdr-rgb-channels">
-              <div class="loupe-channel-meter"><span class="loupe-rgb-track hdr-rgb-track"><span class="loupe-rgb-fill red" [style.width.%]="hdrRgbBarWidth(captureRgb.r)"></span></span></div>
-              <div class="loupe-channel-meter"><span class="loupe-rgb-track hdr-rgb-track"><span class="loupe-rgb-fill green" [style.width.%]="hdrRgbBarWidth(captureRgb.g)"></span></span></div>
-              <div class="loupe-channel-meter"><span class="loupe-rgb-track hdr-rgb-track"><span class="loupe-rgb-fill blue" [style.width.%]="hdrRgbBarWidth(captureRgb.b)"></span></span></div>
-            </div>
-            <div class="loupe-hdr-linear"><span class="loupe-scrgb-values">{{ captureRgb.r * 0.5 | number:'1.0-4' }}</span><span class="loupe-scrgb-values">{{ captureRgb.g * 0.5 | number:'1.0-4' }}</span><span class="loupe-scrgb-values">{{ captureRgb.b * 0.5 | number:'1.0-4' }}</span><span class="loupe-scrgb-label">scRGB</span></div>
-            } @else { <div class="loupe-capture-error">Capture pixel unavailable</div> }
-        </section>
-      }
       </section>
     </details>
   </ng-template>
@@ -178,12 +163,9 @@
         </div>
       }
       <div class="loupe-image-viewport" [class.circular]="loupeShape() === 'circular'" [class.ruler]="loupeShape() === 'ruler'" [class.vertical-ruler]="loupeShape() === 'vertical-ruler'">
-        <canvas class="loupe-image hdr-loupe-canvas" [style.display]="loupeRendererMode() === 'webgpu' && !loupeShowsCapturePreview() ? 'block' : 'none'" aria-hidden="true"></canvas>
-        @if (loupeShowsCapturePreview()) {
-          <canvas #loupeCaptureZoomCanvas class="loupe-image loupe-capture-zoom-canvas" aria-label="Screen capture magnified at the cursor pixel"></canvas>
-        }
+        <canvas class="loupe-image hdr-loupe-canvas" [style.display]="loupeRendererMode() === 'webgpu' ? 'block' : 'none'" aria-hidden="true"></canvas>
         <img class="loupe-image"
-             [style.display]="loupeRendererMode() === 'css' && !loupeShowsCapturePreview() ? 'block' : 'none'"
+             [style.display]="loupeRendererMode() === 'css' ? 'block' : 'none'"
              [src]="selected.url"
              [width]="dimensions.width"
              [height]="dimensions.height"
@@ -421,19 +403,6 @@
         <div class="loupe-info-sidebar-hint">RGB values and channel bars are displayed in the floating magnifier.</div>
       }
 
-          <label class="histogram-capture-preview-toggle loupe-capture-preview-toggle">
-            <input type="checkbox" [checked]="loupeShowsCapturePreview()" (change)="loupeShowsCapturePreview.set($any($event.target).checked)" />
-            Show also capture preview
-          </label>
-          @if (loupeShowsCapturePreview()) {
-            @if (capturePreview) {
-              <figure class="loupe-capture-preview">
-                <canvas #loupeCapturePreviewCanvas aria-label="HDR Capture Preview at magnifier cursor coordinates"></canvas>
-                <figcaption>HDR Capture Preview · {{ capturePreview.width }} × {{ capturePreview.height }} · cursor pixel X: {{ loupeCaptureRgb()?.x ?? '—' }} · Y: {{ loupeCaptureRgb()?.y ?? '—' }}</figcaption>
-              </figure>
-              
-            } @else { <p class="loupe-capture-error">No capture preview available. Open the Capture tab and select “Preview source” first.</p> }
-          }
       </details>
        </section>
       }
