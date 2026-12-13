@@ -605,7 +605,7 @@ const selectCaptureRectangle = async (ownerWindow?: Electron.BrowserWindow | nul
       const display = displays[position];
       const html = [
         '<!doctype html><html data-theme="' + appTheme + '"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">',
-        '<style>*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;cursor:crosshair;background:transparent;font:600 18px "Segoe UI",sans-serif;color:#fff;cursor:wait}',
+        '<style>*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;cursor:wait;background:transparent;font:600 18px "Segoe UI",sans-serif;color:#fff}',
         '#hint{position:absolute;left:24px;top:20px;padding:10px 14px;background:rgba(0,0,0,.72);border-radius:6px;pointer-events:none}',
         '#coordinates{display:block;margin-top:5px;font:500 13px "Segoe UI",sans-serif;color:#bfe7ff}',
         '#loupe{position:absolute;display:none;width:240px;height:240px;border:2px solid #39b9ff;border-radius:50%;background:#080808;box-shadow:0 3px 18px rgba(0,0,0,.8);pointer-events:none;z-index:10}',
