@@ -31,6 +31,7 @@ export default class App {
   static mapOverlayWindow: Electron.BrowserWindow | null = null;
   static mapWindowLocation: { latitude: number | null; longitude: number | null; bearing: number | null; imagePath: string | null; folderPath: string | null; recursive: boolean } = { latitude: null, longitude: null, bearing: null, imagePath: null, folderPath: null, recursive: false };
   static capturePreviewWindow: Electron.BrowserWindow | null = null;
+  private static captureDimOverlayWindows: Electron.BrowserWindow[] = [];
   private static mapBoundsTimer: ReturnType<typeof setTimeout> | null = null;
   private static capturePreviewBoundsTimer: ReturnType<typeof setTimeout> | null = null;
   private static pendingCaptureHotkey: string | null = null;
@@ -80,6 +81,7 @@ export default class App {
   }
 
   private static triggerCaptureHotkey(channel: string): void {
+    if (channel === 'Capture.rectangleClipboardHotkey') App.showCaptureDimOverlay();
     const previewOpen = App.isCapturePreviewWindowOpen();
     const rendererReady = previewOpen && App.capturePreviewRendererReady;
     App.logStartup('Global capture shortcut received', {
@@ -138,6 +140,7 @@ export default class App {
   }
 
   private static onWindowAllClosed() {
+    App.restoreCaptureDimOverlay();
     App.logShutdown('window-all-closed', { platform: process.platform });
     if (process.platform !== 'darwin') {
       App.logShutdown('quit-requested', { source: 'window-all-closed' });
@@ -493,6 +496,43 @@ export default class App {
     return true;
   }
 
+  private static showCaptureDimOverlay(): void {
+    App.restoreCaptureDimOverlay();
+    for (const display of screen.getAllDisplays()) {
+      const overlay = new BrowserWindow({
+        x: display.bounds.x,
+        y: display.bounds.y,
+        width: display.bounds.width,
+        height: display.bounds.height,
+        frame: false,
+        transparent: false,
+        backgroundColor: '#99000000',
+        hasShadow: false,
+        resizable: false,
+        movable: false,
+        minimizable: false,
+        maximizable: false,
+        fullscreenable: false,
+        focusable: false,
+        skipTaskbar: true,
+        alwaysOnTop: true,
+        show: false
+      });
+      overlay.setAlwaysOnTop(true, 'screen-saver');
+      overlay.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
+      App.captureDimOverlayWindows.push(overlay);
+      overlay.showInactive();
+    }
+  }
+
+  static restoreCaptureDimOverlay(): void {
+    const overlays = App.captureDimOverlayWindows;
+    App.captureDimOverlayWindows = [];
+    for (const overlay of overlays) {
+      if (!overlay.isDestroyed()) overlay.destroy();
+    }
+  }
+
   static isCapturePreviewWindowOpen(): boolean {
     return App.capturePreviewWindow !== null && !App.capturePreviewWindow.isDestroyed();
   }
@@ -574,6 +614,7 @@ export default class App {
       if (!openedByHotkey) App.capturePreviewWindow.show();
     });
     App.capturePreviewWindow.on('closed', () => {
+      App.restoreCaptureDimOverlay();
       App.pendingCaptureHotkey = null;
       App.capturePreviewRendererReady = false;
       App.logShutdown('window-closed', { window: 'capture-preview' });
