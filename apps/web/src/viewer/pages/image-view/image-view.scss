@@ -524,6 +524,11 @@
     background: rgb(12 14 18 / 97%);
     font: 600 12px/1.35 sans-serif;
     text-shadow: none;
+    transition: color 180ms ease, background-color 180ms ease, border-color 180ms ease;
+  }
+
+  .hdr-loupe-overlay .loupe-rgb-disclosure > summary.section-heading:hover {
+    background: rgb(128 128 128 / 16%);
   }
 
   .hdr-loupe-overlay .loupe-info-box.location-info-box {
