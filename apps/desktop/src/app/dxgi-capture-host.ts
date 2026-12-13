@@ -86,8 +86,7 @@ export const captureDxgiRegion = async (
           fail(new Error('DXGI capture helper returned unexpected trailing data.'));
           return;
         }
-        const bytes = payload.buffer.slice(payload.byteOffset, payload.byteOffset + payload.byteLength);
-        const pixels = new Uint16Array(bytes);
+        const pixels = new Uint16Array(payload.buffer, payload.byteOffset, payload.byteLength / 2);
         settled = true;
         resolve({ width, height, pixels });
       }
