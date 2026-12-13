@@ -204,9 +204,16 @@ static int RunLoupeServer(
                           static_cast<uint16_t>(cropWidth),
                           static_cast<uint16_t>(cropHeight), 0};
     if (!WritePipeBytes(&ready, sizeof(ready)))
-        throw std::runtime_error("Could not write DXGI loupe READY message.");
-    if (!emitCrop(firstFrame))
-        throw std::runtime_error("DXGI loupe output pipe closed.");
+    {
+        CheckHr(duplication->ReleaseFrame(), "Release initial DXGI loupe frame");
+        return 0;
+    }
+    const bool firstCropWritten = emitCrop(firstFrame);
+    // The first frame was acquired by the caller before entering this server.
+    // Release it before the next AcquireNextFrame call; DXGI permits only one
+    // outstanding acquired frame per duplication session.
+    CheckHr(duplication->ReleaseFrame(), "Release initial DXGI loupe frame");
+    if (!firstCropWritten) return 0;
 
     while (true)
     {
