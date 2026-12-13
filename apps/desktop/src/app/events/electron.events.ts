@@ -748,7 +748,6 @@ const selectCaptureRectangle = async (ownerWindow?: Electron.BrowserWindow | nul
             });
             await firstFrame;
             if (settled) return;
-            if (settled) return;
             windows[0]?.focus();
             // Keep the desktop dimmed until the captured FP16 frame is installed and
             // the magnifier has been rendered at the current pointer position.
