@@ -133,7 +133,12 @@ interface LibRawDecoder {
   setNoAutoBright: (value: number) => void;
   setUseCameraWb: (value: number) => void;
   setHalfSize: (value: number) => void;
+  getRawImage: () => Uint16Array | null;
   getColor3Image: () => Uint16Array | null;
+  getColor4Image: () => Uint16Array | null;
+  getRawWidth: () => number;
+  getRawHeight: () => number;
+  getRawPitch: () => number;
   getLinearMax: (index: number) => number;
   getBlackLevel: (index: number) => number;
   getColorMaximum: () => number;
@@ -240,28 +245,38 @@ async function decodeCameraRawToVips(
     decoder.setNoAutoBright(1);
     decoder.unpack();
 
-    // Temporary S25 Ultra DNG investigation: inspect LibRaw's unpacked linear
-    // three-channel source before dcrawProcess() creates a rendered RGB bitmap.
+    // Temporary S25 Ultra DNG investigation: LibRaw may expose a linear
+    // multi-channel DNG through getRawImage(), not getColor3Image().
     if ((operation === 'metadata' || operation === 'thumbnail') && source.toLowerCase().endsWith('.dng')) {
-      const sourcePixels = decoder.getColor3Image();
-      if (sourcePixels) {
-        const channelHistograms = [
-          new Uint32Array(65536),
-          new Uint32Array(65536),
-          new Uint32Array(65536)
-        ];
-        const channelMinimum = [ 65535, 65535, 65535 ];
-        const channelMaximum = [ 0, 0, 0 ];
-        for (let offset = 0; offset + 2 < sourcePixels.length; offset += 3) {
-          for (let channel = 0; channel < 3; channel++) {
+      const rawPixels = decoder.getRawImage();
+      const color3Pixels = rawPixels ? null : decoder.getColor3Image();
+      const color4Pixels = rawPixels || color3Pixels ? null : decoder.getColor4Image();
+      const sourcePixels = rawPixels ?? color3Pixels ?? color4Pixels;
+      const sourceLayout = rawPixels ? 'raw' : color3Pixels ? 'color3' : color4Pixels ? 'color4' : null;
+      const activeWidth = decoder.getActiveWidth();
+      const activeHeight = decoder.getActiveHeight();
+      const rawWidth = decoder.getRawWidth();
+      const rawHeight = decoder.getRawHeight();
+      const pixelCount = rawWidth * rawHeight;
+      const channelCount = pixelCount > 0 && sourcePixels && sourcePixels.length % pixelCount === 0
+        ? sourcePixels.length / pixelCount
+        : null;
+
+      let channels: Array<Record<string, number>> | null = null;
+      if (sourcePixels && channelCount !== null && channelCount >= 1 && channelCount <= 4) {
+        const histograms = Array.from({ length: channelCount }, () => new Uint32Array(65536));
+        const minimum = Array<number>(channelCount).fill(65535);
+        const maximum = Array<number>(channelCount).fill(0);
+        for (let offset = 0; offset + channelCount <= sourcePixels.length; offset += channelCount) {
+          for (let channel = 0; channel < channelCount; channel++) {
             const value = sourcePixels[offset + channel];
-            channelHistograms[channel][value]++;
-            channelMinimum[channel] = Math.min(channelMinimum[channel], value);
-            channelMaximum[channel] = Math.max(channelMaximum[channel], value);
+            histograms[channel][value]++;
+            minimum[channel] = Math.min(minimum[channel], value);
+            maximum[channel] = Math.max(maximum[channel], value);
           }
         }
         const percentile = (histogram: Uint32Array, fraction: number): number => {
-          const target = Math.ceil(sourcePixels.length / 3 * fraction);
+          const target = Math.ceil(sourcePixels.length / channelCount! * fraction);
           let accumulated = 0;
           for (let value = 0; value < histogram.length; value++) {
             accumulated += histogram[value];
@@ -269,34 +284,33 @@ async function decodeCameraRawToVips(
           }
           return 65535;
         };
-        console.info('[RawSource] DNG unpacked linear source diagnostics', {
-          source,
-          dimensions: { width: decoder.getActiveWidth(), height: decoder.getActiveHeight() },
-          sourceSamples: sourcePixels.length,
-          colors: decoder.getColors(),
-          filters: decoder.getFilters(),
-          blackLevels: [ 0, 1, 2 ].map((channel) => decoder.getBlackLevel(channel)),
-          linearMax: [ 0, 1, 2 ].map((channel) => decoder.getLinearMax(channel)),
-          colorMaximum: decoder.getColorMaximum(),
-          dataMaximum: decoder.getDataMaximum(),
-          channels: [ 0, 1, 2 ].map((channel) => ({
-            min: channelMinimum[channel],
-            max: channelMaximum[channel],
-            p50: percentile(channelHistograms[channel], 0.5),
-            p90: percentile(channelHistograms[channel], 0.9),
-            p99: percentile(channelHistograms[channel], 0.99),
-            p999: percentile(channelHistograms[channel], 0.999),
-            p9999: percentile(channelHistograms[channel], 0.9999),
-            atMaximum: channelHistograms[channel][channelMaximum[channel]]
-          }))
-        });
-      } else {
-        console.info('[RawSource] LibRaw did not expose a three-channel unpacked DNG buffer', {
-          source,
-          colors: decoder.getColors(),
-          filters: decoder.getFilters()
-        });
+        channels = histograms.map((histogram, channel) => ({
+          min: minimum[channel],
+          max: maximum[channel],
+          p50: percentile(histogram, 0.5),
+          p90: percentile(histogram, 0.9),
+          p99: percentile(histogram, 0.99),
+          p999: percentile(histogram, 0.999),
+          p9999: percentile(histogram, 0.9999),
+          atMaximum: histogram[maximum[channel]]
+        }));
       }
+
+      console.info('[RawSource] DNG unpacked source diagnostics', {
+        source,
+        sourceLayout,
+        activeDimensions: { width: activeWidth, height: activeHeight },
+        storedDimensions: { width: rawWidth, height: rawHeight, pitchBytes: decoder.getRawPitch() },
+        sourceSamples: sourcePixels?.length ?? null,
+        inferredChannels: channelCount,
+        colors: decoder.getColors(),
+        filters: decoder.getFilters(),
+        blackLevels: [ 0, 1, 2, 3 ].map((channel) => decoder.getBlackLevel(channel)),
+        linearMax: [ 0, 1, 2, 3 ].map((channel) => decoder.getLinearMax(channel)),
+        colorMaximum: decoder.getColorMaximum(),
+        dataMaximum: decoder.getDataMaximum(),
+        channels
+      });
     }
 
     decoder.dcrawProcess();
