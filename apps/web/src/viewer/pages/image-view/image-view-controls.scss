@@ -1,0 +1,410 @@
+/* Keep the View tab neutral rather than using the global action-button theme. */
+:host .image-controls-sidebar .image-sidebar-tabs > button.image-neutral-tab,
+:host .image-controls-sidebar .image-sidebar-tabs > button.image-neutral-tab:hover,
+:host .image-controls-sidebar .image-sidebar-tabs > button.image-neutral-tab:focus,
+:host .image-controls-sidebar .image-sidebar-tabs > button.image-neutral-tab:active {
+  appearance: none !important;
+  -webkit-appearance: none !important;
+  background: #ededed !important;
+  background-color: #ededed !important;
+  background-image: none !important;
+  color: #202124 !important;
+  border: 1px solid #999 !important;
+  box-shadow: none !important;
+  text-shadow: none !important;
+  transform: none !important;
+}
+:host .image-controls-sidebar .image-sidebar-tabs > button.image-neutral-tab.active {
+  background: #c9c9c9 !important;
+  background-color: #c9c9c9 !important;
+  color: #111 !important;
+  border: 2px solid #555 !important;
+  box-shadow: inset 0 0 0 1px #fff !important;
+  font-weight: 700 !important;
+}
+:host-context(html[data-theme='dark']) .image-controls-sidebar .image-sidebar-tabs > button.image-neutral-tab {
+  background: #34373b !important;
+  background-color: #34373b !important;
+  color: #e8e8e8 !important;
+  border-color: #777 !important;
+}
+:host-context(html[data-theme='dark']) .image-controls-sidebar .image-sidebar-tabs > button.image-neutral-tab.active {
+  background: #555b62 !important;
+  background-color: #555b62 !important;
+  color: #fff !important;
+  border: 2px solid #c5cbd2 !important;
+  box-shadow: inset 0 0 0 1px #25282c !important;
+  font-weight: 700 !important;
+}
+
+
+/* Make the four comparison-layout indicators clearly legible. */
+:host .image-controls-sidebar .mode-row .mode-layout-icon {
+  top: 5px !important;
+  right: 6px !important;
+  z-index: 3;
+  width: 34px !important;
+  height: 34px !important;
+  opacity: 1 !important;
+}
+:host .image-controls-sidebar .mode-row .mode-layout-icon.overlay span {
+  width: 21px !important;
+  height: 21px !important;
+  border-width: 2px !important;
+  border-radius: 2px !important;
+  background: #30343a !important;
+}
+:host .image-controls-sidebar .mode-row .mode-layout-icon.fullsize span {
+  inset: 2px !important;
+  border-width: 3px !important;
+  border-radius: 2px !important;
+  box-shadow: inset 0 0 0 4px #30343a !important;
+}
+
+/* Keep the View-mode buttons independent of the configurable blue
+   action-button theme. The Image/View tabs themselves are not modified. */
+:host .image-controls-sidebar .mode-row .mode-layout-icon {
+  position: absolute !important;
+  top: 5px !important;
+  right: 6px !important;
+  z-index: 3 !important;
+  display: block !important;
+  width: 34px !important;
+  height: 34px !important;
+  box-sizing: border-box !important;
+  opacity: 1 !important;
+}
+:host .image-controls-sidebar .mode-row .mode-layout-icon.overlay {
+  font-size: 0 !important;
+  line-height: 0 !important;
+}
+:host .image-controls-sidebar .mode-row .mode-layout-icon.overlay::before,
+:host .image-controls-sidebar .mode-row .mode-layout-icon.overlay::after {
+  content: "";
+  position: absolute;
+  width: 21px;
+  height: 21px;
+  box-sizing: border-box;
+  border: 2px solid #30343a;
+  border-radius: 2px;
+  background: #fff;
+}
+:host .image-controls-sidebar .mode-row .mode-layout-icon.overlay::before {
+  top: 1px;
+  left: 1px;
+}
+:host .image-controls-sidebar .mode-row .mode-layout-icon.overlay::after {
+  right: 1px;
+  bottom: 1px;
+  background: #c9c9c9;
+}
+:host .image-controls-sidebar .mode-row .mode-layout-icon.fullsize span {
+  inset: 2px !important;
+  border: 3px solid #30343a !important;
+  border-radius: 2px !important;
+  box-shadow: inset 0 0 0 4px #c9c9c9 !important;
+}
+
+
+/* Comparison modes are one native radio selection, not six action buttons. */
+:host .image-controls-sidebar .mode-row {
+  align-items: stretch;
+}
+:host .image-controls-sidebar .mode-row > .mode-option {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: 100%;
+  height: 80px;
+  min-height: 80px;
+  margin: 0;
+  padding: 7px 5px 5px;
+  overflow: hidden;
+  cursor: pointer;
+  appearance: none;
+  -webkit-appearance: none;
+  background: #fff;
+  color: #202124;
+  border: 1px solid #999;
+  border-radius: 4px;
+  box-shadow: none;
+}
+:host .image-controls-sidebar .mode-row > .mode-option.selected {
+  background: #d9d9d9;
+  color: #111;
+  border: 2px solid #555;
+  box-shadow: none;
+}
+:host .image-controls-sidebar .mode-row > .mode-option.disabled {
+  opacity: .45;
+  cursor: not-allowed;
+}
+:host .image-controls-sidebar .mode-radio-input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  clip-path: inset(50%);
+  border: 0;
+}
+:host .image-controls-sidebar .mode-radio-input:focus-visible + .mode-option-content { outline: none; }
+:host .image-controls-sidebar .mode-option-content {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+}
+:host-context(html[data-theme='dark']) .image-controls-sidebar .mode-row > .mode-option {
+  background: #34373b;
+  color: #e8e8e8;
+  border-color: #777;
+}
+:host-context(html[data-theme='dark']) .image-controls-sidebar .mode-row > .mode-option.selected {
+  background: #555b62;
+  color: #fff;
+  border: 2px solid #c5cbd2;
+  box-shadow: none;
+}
+
+
+/* The comparison-mode logos are artwork, not HDR image previews. Keep their
+   luminance restrained so the symbols remain comfortable against the controls. */
+:host .image-controls-sidebar .mode-logo-image {
+  filter: brightness(.72);
+}
+:host .image-controls-sidebar .mode-logo-image.sdr-logo-image {
+  filter: brightness(.72) drop-shadow(0 2px 5px rgb(0 0 0 / 30%));
+}
+
+
+/* Arrange each comparison mode vertically: centered logo artwork, then its
+   readable caption. Keep the layout indicator in its own corner of the logo
+   area so it cannot collide with the caption. */
+:host .image-controls-sidebar .mode-row {
+  gap: 12px 8px !important;
+}
+:host .image-controls-sidebar .mode-row > .mode-option {
+  height: 136px !important;
+  min-height: 136px !important;
+  padding: 7px 6px 8px !important;
+  overflow: visible !important;
+}
+:host .image-controls-sidebar .mode-row .mode-option-content {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 5px !important;
+  min-width: 0 !important;
+  height: 100% !important;
+}
+:host .image-controls-sidebar .mode-row .mode-logo-area {
+  position: relative;
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-width: 0;
+  min-height: 0;
+}
+:host .image-controls-sidebar .mode-row .mode-logo-area > .mode-logo-image {
+  width: 60px !important;
+  height: 60px !important;
+}
+:host .image-controls-sidebar .mode-row .mode-logo-area > .mode-logo-pair .mode-logo-image {
+  width: 54px !important;
+  height: 54px !important;
+}
+:host .image-controls-sidebar .mode-row .mode-logo-area > .mode-logo-pair.vertical .mode-logo-image {
+  width: 44px !important;
+  height: 44px !important;
+}
+:host .image-controls-sidebar .mode-row .mode-logo-area > .mode-logo-pair.vertical.overlay-pair .mode-logo-image + .mode-logo-image {
+  margin-top: -22px !important;
+}
+:host .image-controls-sidebar .mode-row .mode-logo-area > .mode-layout-icon {
+  top: 0 !important;
+  right: 0 !important;
+}
+:host .image-controls-sidebar .mode-row .mode-option-label {
+  display: block;
+  flex: 0 0 auto;
+  width: 100%;
+  min-width: 0;
+  color: inherit;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 14px;
+  text-align: center;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+:host-context(html[data-theme='dark']) .image-controls-sidebar .mode-row .mode-option-label {
+  color: inherit;
+}
+
+
+/* Explain why HDR comparison modes are unavailable for SDR source images. */
+:host .image-controls-sidebar .mode-sdr-unavailable-hint {
+  margin: 8px 2px 4px;
+  padding: 7px 9px;
+  border-left: 3px solid var(--color-border-strong, #888);
+  border-radius: 3px;
+  background: var(--color-surface-default-low, #eee);
+  color: var(--color-text-secondary, #555);
+  font-size: 11px;
+  line-height: 1.4;
+}
+
+
+/* Compact three-column list for all six View modes:
+   source logos | layout indicator | mode description. */
+:host .image-controls-sidebar .mode-row {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: stretch !important;
+  gap: 6px !important;
+}
+:host .image-controls-sidebar .mode-row > .mode-option {
+  display: block !important;
+  width: 100% !important;
+  height: 96px !important;
+  min-height: 96px !important;
+  padding: 5px 9px !important;
+  box-sizing: border-box !important;
+  overflow: visible !important;
+}
+:host .image-controls-sidebar .mode-row .mode-option-content {
+  display: grid !important;
+  grid-template-columns: 112px 60px minmax(0, 1fr) !important;
+  align-items: center !important;
+  justify-content: stretch !important;
+  gap: 8px !important;
+  width: 100% !important;
+  height: 100% !important;
+}
+:host .image-controls-sidebar .mode-row .mode-logo-area {
+  position: static !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  width: 112px !important;
+  height: 100% !important;
+  min-height: 0 !important;
+}
+:host .image-controls-sidebar .mode-row .mode-logo-area > .mode-logo-image {
+  display: block !important;
+  width: 54px !important;
+  height: 54px !important;
+  max-width: 100% !important;
+  object-fit: contain !important;
+  opacity: 1 !important;
+  filter: none !important;
+}
+:host .image-controls-sidebar .mode-row .mode-logo-pair {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 2px !important;
+}
+:host .image-controls-sidebar .mode-row .mode-logo-pair .mode-logo-image {
+  width: 42px !important;
+  height: 42px !important;
+}
+:host .image-controls-sidebar .mode-row .mode-logo-pair.vertical {
+  flex-direction: column !important;
+  gap: 0 !important;
+}
+:host .image-controls-sidebar .mode-row .mode-logo-pair.vertical .mode-logo-image {
+  width: 34px !important;
+  height: 34px !important;
+}
+:host .image-controls-sidebar .mode-row .mode-logo-pair.overlay-pair .mode-logo-image + .mode-logo-image {
+  position: relative !important;
+  z-index: 2 !important;
+  margin-left: -20px !important;
+}
+:host .image-controls-sidebar .mode-row .mode-logo-pair.vertical.overlay-pair .mode-logo-image + .mode-logo-image {
+  margin-top: -16px !important;
+  margin-left: 0 !important;
+}
+:host .image-controls-sidebar .mode-row .mode-layout-cell {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  width: 60px !important;
+  height: 100% !important;
+}
+:host .image-controls-sidebar .mode-row .mode-layout-placeholder {
+  display: block;
+  width: 34px;
+  height: 34px;
+}
+:host .image-controls-sidebar .mode-row .mode-layout-cell > .mode-layout-icon {
+  position: relative !important;
+  inset: auto !important;
+  display: block !important;
+  flex: 0 0 34px !important;
+  width: 34px !important;
+  height: 34px !important;
+  opacity: 1 !important;
+}
+:host .image-controls-sidebar .mode-row .mode-option-label {
+  display: block !important;
+  width: auto !important;
+  min-width: 0 !important;
+  text-align: left !important;
+  font-size: 12px !important;
+  line-height: 1.3 !important;
+  overflow-wrap: normal !important;
+}
+:host .image-controls-sidebar .mode-row .mode-logo-image,
+:host .image-controls-sidebar .mode-row .mode-logo-image.sdr-logo-image {
+  opacity: 1 !important;
+  filter: none !important;
+}
+
+:host .image-controls-sidebar .mode-row .mode-option-label {
+  grid-column: 3 !important;
+  grid-row: 1 !important;
+  align-self: center !important;
+}
+
+
+/* Compact question-mark mark for the Help sidebar tab. */
+.image-sidebar-tabs .image-sidebar-help-logo {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 17px;
+  height: 17px;
+  border: 1px solid currentColor;
+  border-radius: 50%;
+  font-size: 12px;
+  font-weight: 800;
+  line-height: 1;
+}
+
+.image-controls-sidebar.ocr-tab-active { display:flex; flex-direction:column; overflow:hidden; }
+.image-controls-sidebar.ocr-tab-active > .image-sidebar-tabs { flex:0 0 auto; }
+.image-controls-sidebar.ocr-tab-active > .image-sidebar-subtabs { flex:0 0 auto; }
+.image-controls-sidebar.ocr-tab-active > .image-ocr-viewer { flex:1 1 auto; min-height:0; }
+.image-ocr-viewer { display:flex; flex:1 1 auto; flex-direction:column; gap:8px; min-height:0; padding:8px; overflow:hidden; }
+.image-ocr-toolbar { width:100%; table-layout:auto; border:0; border-collapse:collapse; border-spacing:0; background:transparent; }
+.image-ocr-toolbar > tbody > tr > td { border:0; padding:0; vertical-align:middle; background:transparent; }
+.image-ocr-toolbar .image-ocr-status { width:100%; text-align:left; }
+.image-ocr-toolbar .image-ocr-action { width:1%; white-space:nowrap; text-align:right; }
+.image-controls-sidebar .image-ocr-toolbar > tbody > tr > td > button.image-database-refresh-button.image-ocr-button { display:inline-flex; align-items:center; justify-content:center; gap:5px; flex:0 0 96px; width:96px; min-width:96px; max-width:96px; height:32px; min-height:32px; box-sizing:border-box; margin:3px 0 3px 8px; padding:5px 8px; color:#fff !important; -webkit-text-fill-color:#fff !important; background:linear-gradient(180deg, #d73540 0%, #b51f2a 55%, #861720 100%) !important; background-color:#b51f2a !important; background-image:linear-gradient(180deg, #d73540 0%, #b51f2a 55%, #861720 100%) !important; border:1px solid #8f1520 !important; border-radius:4px; box-shadow:inset 0 1px 0 rgb(255 255 255 / 18%), 0 1px 3px rgb(0 0 0 / 35%) !important; font:inherit; font-size:11px; line-height:1; text-shadow:none !important; }
+.image-controls-sidebar .image-ocr-toolbar > tbody > tr > td > button.image-database-refresh-button.image-ocr-button:hover:not(:disabled) { background:linear-gradient(180deg, #ed4650 0%, #ca2935 55%, #991c27 100%) !important; background-color:#ca2935 !important; background-image:linear-gradient(180deg, #ed4650 0%, #ca2935 55%, #991c27 100%) !important; border-color:#a91c27 !important; }
+.ocr-button-icon { display:inline-block; flex:0 0 14px; width:14px; height:14px; vertical-align:middle; }
+.image-ocr-toolbar > span { min-width:0; overflow-wrap:anywhere; font-size:.82em; opacity:.8; }
+.image-ocr-text { flex:1 1 auto; width:100%; min-height:120px; resize:vertical; box-sizing:border-box; padding:8px; color:inherit; background:rgb(128 128 128 / 8%); border:1px solid rgb(128 128 128 / 35%); border-radius:4px; font:.86em/1.45 Consolas,'Courier New',monospace; white-space:pre-wrap; }
+
