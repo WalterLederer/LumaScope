@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { join } from 'node:path';
+import { basename, extname, join } from 'node:path';
 import { stat } from 'node:fs/promises';
 import { Worker } from 'node:worker_threads';
 import { IpcHandler } from '../app/decorators/ipc-handler';
@@ -17,6 +17,7 @@ type HdrSourceResponse = {
   y?: number;
   data?: Uint16Array;
   histogram?: import('internal-api').ImageHistogram;
+  diagnostics?: Record<string, unknown>;
 };
 
 type PendingRequest = (response: HdrSourceResponse) => void;
@@ -35,12 +36,14 @@ export class HdrSourceManager {
 
   @IpcHandler({ name: 'HdrSource.open' })
   readonly open = async (_: unknown, source: string): Promise<{ width: number; height: number }> => {
+    console.info(`[HDR source] open requested ${JSON.stringify({ file: basename(source), extension: extname(source).toLowerCase() })}`);
     this.activeSource = null;
     const injector = Injector.getInstance();
     const thumbManager = injector.inject('ThumbManager');
     const derivative = await getFullSizeDerivative(source, injector.inject('CacheManager'), thumbManager, 'preview');
     const resolvedSource = derivative ?? source;
     const metadata = await thumbManager.getImageMetadata(resolvedSource);
+    console.info(`[HDR source] source resolved ${JSON.stringify({ file: basename(resolvedSource), extension: extname(resolvedSource).toLowerCase(), isHdr: metadata?.isHdr ?? null })}`);
     if (metadata && !metadata.isHdr) {
       await this.request({ type: 'release' });
       throw new Error('The selected image does not contain an HDR source.');
@@ -51,6 +54,7 @@ export class HdrSourceManager {
     if (!response.success || !response.width || !response.height) {
       throw new Error(response.error ?? 'The HDR source could not be opened.');
     }
+    console.info(`[HDR source] decoded ${JSON.stringify({ file: basename(resolvedSource), width: response.width, height: response.height, ...response.diagnostics })}`);
     this.activeSource = { path: resolvedSource, key };
     return { width: response.width, height: response.height };
   };
