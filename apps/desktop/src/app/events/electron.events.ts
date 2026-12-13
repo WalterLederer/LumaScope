@@ -811,7 +811,7 @@ const showRectangleCaptureSuccessFeedback = (): void => {
     ...bounds,
     frame: false,
     transparent: true,
-    backgroundColor: '#00000000',
+    backgroundColor: '#8039b9ff',
     hasShadow: false,
     resizable: false,
     movable: false,
@@ -821,8 +821,7 @@ const showRectangleCaptureSuccessFeedback = (): void => {
     focusable: false,
     skipTaskbar: true,
     alwaysOnTop: true,
-    show: false,
-    webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true }
+    show: false
   });
   feedback.setAlwaysOnTop(true, 'screen-saver');
   feedback.setIgnoreMouseEvents(true);
@@ -833,24 +832,22 @@ const showRectangleCaptureSuccessFeedback = (): void => {
   if (rectangleFeedbackWindow && !rectangleFeedbackWindow.isDestroyed()) rectangleFeedbackWindow.destroy();
   rectangleFeedbackWindow = feedback;
 
-  const html = '<!doctype html><html><head><meta charset="utf-8"><style>'
-    + 'html,body{margin:0;width:100%;height:100%;overflow:hidden;background:transparent}'
-    + '#frame{position:absolute;inset:0;background:rgba(57,185,255,.48);opacity:0;animation:blink .22s ease-in-out 3}'
-    + '@keyframes blink{0%,100%{opacity:0}50%{opacity:1}}'
-    + '</style></head><body><div id="frame"></div></body></html>';
-  void feedback.loadURL('data:text/html;charset=utf-8,' + encodeURIComponent(html))
-    .then(() => {
-      if (!feedback.isDestroyed()) {
-        feedback.showInactive();
-      }
-      setTimeout(() => {
-        if (!feedback.isDestroyed()) feedback.destroy();
-      }, 800);
-    })
-    .catch(error => {
-      console.warn('[Capture] Could not show rectangle success feedback:', error);
-      if (!feedback.isDestroyed()) feedback.destroy();
-    });
+  // Use the native transparent window background for the three flashes.
+  // Loading a data URL here delayed the completion signal after clipboard success.
+  feedback.setOpacity(0.48);
+  feedback.showInactive();
+  let flash = 0;
+  const toggleFlash = (): void => {
+    if (feedback.isDestroyed()) return;
+    flash++;
+    if (flash >= 6) {
+      feedback.destroy();
+      return;
+    }
+    feedback.setOpacity(flash % 2 === 0 ? 0.48 : 0);
+    setTimeout(toggleFlash, 110);
+  };
+  setTimeout(toggleFlash, 110);
 };
 
 const captureTargetFrame = async (target: CaptureTarget, ownerWindow?: Electron.BrowserWindow | null): Promise<CapturedHdrFrame> => {
