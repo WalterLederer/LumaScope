@@ -238,10 +238,11 @@ static int RunLoupeServer(
 
         const bool cursorChanged = !hasPreviousCursor
             || currentCursor.x != previousCursor.x || currentCursor.y != previousCursor.y;
-        const bool desktopChanged = frameInfo.LastPresentTime.QuadPart != 0;
 
+        // The screen-capture loupe is cursor-driven: desktop-only updates must
+        // never trigger a crop, readback, or pipe transfer.
         bool emitted = true;
-        if (cursorChanged || desktopChanged)
+        if (cursorChanged)
         {
             ComPtr<ID3D11Texture2D> desktopTexture;
             CheckHr(frameResource.As(&desktopTexture), "Query DXGI loupe desktop texture");
