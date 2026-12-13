@@ -431,7 +431,7 @@ export interface CacheImageStatus {
 }
 
 export interface DesktopHdrSource {
-  readonly open: (path: string) => Promise<{ width: number; height: number }>;
+  readonly open: (path: string) => Promise<{ width: number; height: number; dynamicRange: 'hdr' | 'sdr' }>;
   readonly region: (x: number, y: number, width: number, height: number) => Promise<{
     width: number; height: number; x: number; y: number; data: Uint16Array;
   } | null>;
