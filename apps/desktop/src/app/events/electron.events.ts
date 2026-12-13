@@ -1511,6 +1511,7 @@ const enumerateTopLevelWindows = (): CaptureSources['windows'] => {
 
   const user32 = koffi.load('user32.dll');
   const kernel32 = koffi.load('kernel32.dll');
+  const dwmapi = koffi.load('dwmapi.dll');
 
   const Rect = koffi.struct('LightMatterWindowRect', {
     Left: 'int32_t',
@@ -1536,6 +1537,7 @@ const enumerateTopLevelWindows = (): CaptureSources['windows'] => {
   const GetWindowTextW = user32.func('int32_t __stdcall GetWindowTextW(uintptr_t hWnd, _Out_ char16_t *text, int32_t maxCount)');
   const GetWindowThreadProcessId = user32.func('uint32_t __stdcall GetWindowThreadProcessId(uintptr_t hWnd, _Out_ uint32_t *processId)');
   const GetWindowRect = user32.func('int32_t __stdcall GetWindowRect(uintptr_t hWnd, _Out_ LightMatterWindowRect *rect)');
+  const DwmGetWindowAttribute = dwmapi.func('int32_t __stdcall DwmGetWindowAttribute(uintptr_t hWnd, uint32_t attribute, _Out_ LightMatterWindowRect *value, uint32_t size)');
   const MonitorFromRect = user32.func('uintptr_t __stdcall MonitorFromRect(const LightMatterWindowRect *rect, uint32_t flags)');
   const GetMonitorInfoW = user32.func('int32_t __stdcall GetMonitorInfoW(uintptr_t monitor, _Inout_ LightMatterMonitorInfoEx *info)');
 
@@ -1554,10 +1556,11 @@ const enumerateTopLevelWindows = (): CaptureSources['windows'] => {
       try {
         if (IsWindowVisible(handle) === 0) return 1;
 
-        // Keep every visible top-level window as an occlusion candidate, even
-        // when it has no title and therefore is not shown in the source list.
+        // DWM's extended frame bounds exclude the invisible resize border and
+        // match the visible window frame used by the capture crop.
         const rect = { Left: 0, Top: 0, Right: 0, Bottom: 0 };
-        const hasRect = GetWindowRect(handle, rect) !== 0;
+        const hasDwmRect = DwmGetWindowAttribute(handle, 9, rect, koffi.sizeof(Rect)) === 0;
+        const hasRect = hasDwmRect || GetWindowRect(handle, rect) !== 0;
         const isMinimized = IsIconic(handle) !== 0;
         if (hasRect && !isMinimized && rect.Right > rect.Left && rect.Bottom > rect.Top) {
           visibleWindowRects.push({ handle, zOrder: currentZOrder, rect: { ...rect } });
