@@ -17,7 +17,7 @@ const FRAME_MAGIC = 'LSFR';
 
 export class DxgiLoupeHost {
   private child: ChildProcessWithoutNullStreams | null = null;
-  private pending = Buffer.alloc(0);
+  private pending: Buffer<ArrayBufferLike> = Buffer.alloc(0);
   private readyResolve: (() => void) | null = null;
   private readyReject: ((error: Error) => void) | null = null;
   private readyTimer: NodeJS.Timeout | null = null;
