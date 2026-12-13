@@ -1,6 +1,6 @@
 #include <windows.h>
 #include <d3d11.h>
-#include <dxgi1_5.h>
+#include <dxgi1_6.h>
 #include <wrl/client.h>
 
 #include <OpenEXR/ImfRgbaFile.h>
