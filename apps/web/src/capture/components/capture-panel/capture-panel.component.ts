@@ -920,19 +920,31 @@ export class CapturePanelComponent {
       return;
     }
     this.error.set(null);
+    const isRectangle = (targetOverride ?? this.selectedCaptureTarget())?.kind === 'rectangle';
     await this.previewNow(targetOverride);
     const frame = this.previewFrame();
     if (!frame) return;
 
     this.capturing.set(true);
+    const clipboardStarted = performance.now();
     try {
       this.status.set('Preparing SDR clipboard image…');
+      const pngStarted = performance.now();
       const pngData = await this.createSdrClipboardPng(frame);
-      const rectangleSelectionFeedback =
-        (targetOverride ?? this.selectedCaptureTarget())?.kind === 'rectangle';
+      const pngDurationMs = performance.now() - pngStarted;
+      const writeStarted = performance.now();
       const result = await this.captureService.copyPreviewToClipboard(
-        pngData, playFeedback, rectangleSelectionFeedback
+        pngData, playFeedback, isRectangle
       );
+      if (isRectangle) {
+        console.info('[Capture Rectangle] clipboard completion', {
+          width: result.width,
+          height: result.height,
+          pngEncodeMs: Math.round(pngDurationMs * 10) / 10,
+          clipboardMs: Math.round((performance.now() - writeStarted) * 10) / 10,
+          postSelectionMs: Math.round((performance.now() - clipboardStarted) * 10) / 10
+        });
+      }
       this.lastOutputPath.set('Windows Clipboard');
       this.status.set(`Copied ${result.width} × ${result.height} SDR preview to Windows Clipboard`);
     } catch (error) {
