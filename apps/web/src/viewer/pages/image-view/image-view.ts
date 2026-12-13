@@ -4142,6 +4142,30 @@ export class ImageView {
       const sh = Math.min(image.naturalHeight - sy, region.height / sourceDimensions.height * image.naturalHeight);
       sdrContext.drawImage(image, sx, sy, sw, sh, 0, 0, region.width, region.height);
       this.hdrImageAdjustmentSdrPixels = new Uint8Array(sdrContext.getImageData(0, 0, region.width, region.height).data);
+      const diagnosticPoints = [
+        [Math.floor(region.width / 2), Math.floor(region.height / 2)],
+        [Math.floor(region.width / 4), Math.floor(region.height / 2)],
+        [Math.floor(region.width * 3 / 4), Math.floor(region.height / 2)]
+      ];
+      const halfToFloat = (value: number): number => {
+        const sign = (value & 0x8000) ? -1 : 1;
+        const exponent = (value >>> 10) & 0x1f;
+        const fraction = value & 0x03ff;
+        if (exponent === 0) return sign * Math.pow(2, -14) * (fraction / 1024);
+        if (exponent === 0x1f) return fraction ? Number.NaN : sign * Number.POSITIVE_INFINITY;
+        return sign * Math.pow(2, exponent - 15) * (1 + fraction / 1024);
+      };
+      console.info('[HDR comparison] aligned source samples', JSON.stringify(diagnosticPoints.map(([x, y]) => {
+        const offset = (y * region.width + x);
+        const hdrOffset = offset * 4;
+        const sdrOffset = hdrOffset;
+        return {
+          x: region.x + x,
+          y: region.y + y,
+          scRgb: [0, 1, 2].map(channel => Number(halfToFloat(region.data[hdrOffset + channel]).toFixed(4))),
+          sdr: [0, 1, 2].map(channel => Number((this.hdrImageAdjustmentSdrPixels![sdrOffset + channel] / 255).toFixed(4)))
+        };
+      })));
       this.hdrImageAdjustmentSourceKey = 'capture-' + request + ':' + this.debugSelectedImagePath;
       await this.drawHdrImageAdjustments();
     } catch (error) {
