@@ -483,6 +483,8 @@ export interface CaptureWindow {
   monitorDeviceName?: string;
   /** Whether the window is currently minimized. */
   isMinimized?: boolean;
+  /** False when any visible top-level window above it overlaps its bounds. */
+  isFullyVisible?: boolean;
 }
 
 export interface CaptureSources {
