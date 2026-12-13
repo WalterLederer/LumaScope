@@ -141,6 +141,11 @@ followed by tightly packed RGBA16F bytes for each frame:
   height=268, payload length=268×268×8 bytes.
 - The crop is centered on the current cursor position and clamped to the
   selected monitor bounds. Only the 268×268 region is copied to CPU memory.
+- A crop is emitted only when the cursor position changes or DXGI reports a
+  new desktop image (`LastPresentTime`). Pointer-only updates do not trigger a
+  crop when the cursor position is unchanged; desktop updates refresh the crop
+  even while the cursor is stationary. DXGI waits up to one second for the next
+  update instead of polling continuously.
 - stdout is binary-only; diagnostics are redirected to stderr.
 
 The pipe service is an initial native transport milestone. It is not yet wired
