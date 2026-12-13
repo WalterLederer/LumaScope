@@ -102,3 +102,21 @@ Before wiring UI controls, change the capture target from the whole monitor to t
 ## Current limitation
 
 This is still a capture-format proof of concept. It does not yet capture the Light Matter window, expose a native API to Electron, or render a loupe. The 3-second burst measures frame delivery; it is not a requirement to recapture on mouse movement.
+
+## DXGI Desktop Duplication comparison (new)
+
+The separate `dxgi-capture` executable reproduces the ShareX-HDR acquisition setup without changing the existing WGC test:
+
+- Selects the DXGI output containing the mouse cursor.
+- Creates the D3D11 device on that output's adapter.
+- Calls `IDXGIOutput5::DuplicateOutput1` once with the ordered format list `R16G16B16A16_FLOAT`, then `B8G8R8A8_UNORM` (FP16 first, BGRA8 fallback).
+- Acquires one frame, reports the actual texture format and timings, and copies only a centered 800×600 region to a staging texture.
+- Saves FP16 as linear scRGB EXR or BGRA8 as BMP. The duplication interface remains alive through the region copy/readback.
+
+Build both executables as before. Run the DXGI comparison with HDR enabled and the mouse over the target HDR monitor:
+
+\`\`\`powershell
+.\\build\\Release\\dxgi-capture.exe .\\dxgi-region
+\`\`\`
+
+This test intentionally does not reuse a session across separate process invocations. It isolates the key difference from the old LumaScope DXGI test: the combined ordered format list rather than three independent format attempts. It also measures the one-time setup, first-frame wait, and region readback separately. The existing `hdr-capture.exe` remains the WGC control.
