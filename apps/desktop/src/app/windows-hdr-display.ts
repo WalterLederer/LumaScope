@@ -68,7 +68,7 @@ const enumAdaptersType = koffi.proto('int32_t __stdcall EnumAdapters1(void *self
 const enumOutputsType = koffi.proto('int32_t __stdcall EnumOutputs(void *self, uint32_t index, void **output)');
 const getDesc1Type = koffi.proto('int32_t __stdcall GetDesc1(void *self, void *description)');
 
-const comMethod = (instance: bigint, index: number, signature: ReturnType<typeof koffi.proto>): ((...args: any[]) => any) => {
+const comMethod = (instance: bigint, index: number, signature: ReturnType<typeof koffi.proto>): ((...args: unknown[]) => unknown) => {
   const vtable = koffi.decode(instance, 'void *') as bigint;
   const address = koffi.decode(vtable, index * pointerSize, 'void *') as bigint;
   return (...args: any[]) => koffi.call(address, signature, instance, ...args);
@@ -118,7 +118,14 @@ const queryDxgiOutputs = (): Array<Omit<HdrDisplayInfo, 'sdrWhiteLevelNits' | 'r
             const descriptionBuffer = Buffer.alloc(koffi.sizeof(DxgiOutputDesc1));
             const getDesc1 = comMethod(output6, 27, getDesc1Type);
             if (getDesc1(descriptionBuffer) !== 0) continue;
-            const description = koffi.decode(descriptionBuffer, DxgiOutputDesc1) as Record<string, any>;
+            const description = koffi.decode(descriptionBuffer, DxgiOutputDesc1) as {
+              deviceName: string;
+              attachedToDesktop: number;
+              colorSpace: number;
+              minLuminance: number;
+              maxLuminance: number;
+              maxFullFrameLuminance: number;
+            };
             if (!description.attachedToDesktop || !description.deviceName) continue;
             results.push({
               deviceName: String(description.deviceName),
@@ -164,10 +171,13 @@ const querySdrWhiteLevels = (): Map<string, number> => {
   if (queryResult !== 0) throw new Error('QueryDisplayConfig failed: ' + queryResult);
 
   const levels = new Map<string, number>();
-  const paths = koffi.decode(pathBuffer, Path, Number(returnedPaths[0])) as Array<Record<string, any>>;
+  const paths = koffi.decode(pathBuffer, Path, Number(returnedPaths[0])) as Array<{
+    sourceInfo: { adapterId: { lowPart: number; highPart: number }; id: number };
+    targetInfo: { adapterId: { lowPart: number; highPart: number }; id: number };
+  }>;
   for (const path of paths) {
-    const source = path.sourceInfo as Record<string, any>;
-    const target = path.targetInfo as Record<string, any>;
+    const source = path.sourceInfo;
+    const target = path.targetInfo;
     const sourceNamePacket = Buffer.alloc(84);
     sourceNamePacket.writeUInt32LE(1, 0); // DISPLAYCONFIG_DEVICE_INFO_GET_SOURCE_NAME
     sourceNamePacket.writeUInt32LE(84, 4);
