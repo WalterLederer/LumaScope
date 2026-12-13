@@ -168,27 +168,41 @@ static int RunLoupeServer(
 
     auto emitCrop = [&](ID3D11Texture2D* desktopTexture, const POINT& cursor) -> bool
     {
-        const LONG maxLeft = static_cast<LONG>(sourceDesc.Width - cropWidth);
-        const LONG maxTop = static_cast<LONG>(sourceDesc.Height - cropHeight);
-        const LONG left = std::clamp<LONG>(
-            cursor.x - monitorBounds.left - static_cast<LONG>(cropWidth / 2), 0, maxLeft);
-        const LONG top = std::clamp<LONG>(
-            cursor.y - monitorBounds.top - static_cast<LONG>(cropHeight / 2), 0, maxTop);
+        const LONG cursorX = cursor.x - monitorBounds.left;
+        const LONG cursorY = cursor.y - monitorBounds.top;
+        const LONG requestedLeft = cursorX - static_cast<LONG>(cropWidth / 2);
+        const LONG requestedTop = cursorY - static_cast<LONG>(cropHeight / 2);
+        const LONG sourceLeft = std::max<LONG>(0, requestedLeft);
+        const LONG sourceTop = std::max<LONG>(0, requestedTop);
+        const LONG sourceRight = std::min<LONG>(static_cast<LONG>(sourceDesc.Width), requestedLeft + static_cast<LONG>(cropWidth));
+        const LONG sourceBottom = std::min<LONG>(static_cast<LONG>(sourceDesc.Height), requestedTop + static_cast<LONG>(cropHeight));
+        const UINT destinationLeft = static_cast<UINT>(sourceLeft - requestedLeft);
+        const UINT destinationTop = static_cast<UINT>(sourceTop - requestedTop);
+        const UINT validWidth = static_cast<UINT>(sourceRight - sourceLeft);
+        const UINT validHeight = static_cast<UINT>(sourceBottom - sourceTop);
         const D3D11_BOX sourceBox{
-            static_cast<UINT>(left), static_cast<UINT>(top), 0,
-            static_cast<UINT>(left) + cropWidth,
-            static_cast<UINT>(top) + cropHeight, 1
+            static_cast<UINT>(sourceLeft), static_cast<UINT>(sourceTop), 0,
+            static_cast<UINT>(sourceRight), static_cast<UINT>(sourceBottom), 1
         };
 
-        context->CopySubresourceRegion(staging.Get(), 0, 0, 0, 0,
+        // Keep the cursor at the exact center of the 268x268 payload, even at
+        // monitor edges. Pixels outside the desktop remain black.
+        std::fill(payload.begin(), payload.end(), 0);
+        context->CopySubresourceRegion(staging.Get(), 0, destinationLeft, destinationTop, 0,
                                        desktopTexture, 0, &sourceBox);
         D3D11_MAPPED_SUBRESOURCE mapped{};
         CheckHr(context->Map(staging.Get(), 0, D3D11_MAP_READ, 0, &mapped),
                 "Map DXGI loupe crop");
-        for (UINT row = 0; row < cropHeight; ++row)
-            std::memcpy(payload.data() + row * rowBytes,
-                        static_cast<const uint8_t*>(mapped.pData) + row * mapped.RowPitch,
-                        rowBytes);
+        for (UINT row = 0; row < validHeight; ++row)
+        {
+            const size_t destinationOffset =
+                static_cast<size_t>(destinationTop + row) * rowBytes + destinationLeft * bytesPerPixel;
+            const size_t sourceOffset =
+                static_cast<size_t>(destinationTop + row) * mapped.RowPitch + destinationLeft * bytesPerPixel;
+            std::memcpy(payload.data() + destinationOffset,
+                        static_cast<const uint8_t*>(mapped.pData) + sourceOffset,
+                        static_cast<size_t>(validWidth) * bytesPerPixel);
+        }
         context->Unmap(staging.Get(), 0);
 
         LoupePipeHeader header{{ 'L', 'S', 'F', 'R' }, ++sequence,
