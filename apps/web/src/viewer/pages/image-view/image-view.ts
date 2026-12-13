@@ -1840,6 +1840,7 @@ export class ImageView {
   protected readonly imageBitDepth = signal<string | null>(null);
 
   protected readonly imageTags = signal<ExifTags | null>(null);
+  private readonly imageMetadataPath = signal<string | null>(null);
 
   protected readonly exifXmpTags = signal<ExifTags | null>(null);
   protected readonly exifXmpPath = signal('');
@@ -3088,10 +3089,26 @@ export class ImageView {
       const geometry = this.loupeCaptureGeometry();
       const pending = this.hdrSourcePending();
       const dimensions = this.imageDimensions();
-      const rendererMode = this.loupeRendererMode();
-      if (enabled && dimensions.width > 0 && dimensions.height > 0 && rendererMode === 'webgpu' && !decoding && !geometry && !pending) {
-        void this.captureLoupeAfterRender();
+      const sourcePath = this.debugSelectedImagePath;
+      const metadataPath = this.imageMetadataPath();
+      if (!enabled || decoding || dimensions.width <= 0 || dimensions.height <= 0 || metadataPath !== sourcePath) return;
+
+      const isHdr = sourcePath.toLowerCase().endsWith('.ohsp')
+        || imageDynamicRange(sourcePath, this.imageTags(), this.imageBitDepth()) === 'HDR';
+      if (!isHdr) {
+        // SDR images use the existing CSS <img> magnifier directly. Do not
+        // ask the HDR worker to open a source that cannot contain HDR pixels.
+        if (this.loupeRendererMode() !== 'css') {
+          this.loupeRendererMode.set('css');
+          this.hdrLoupeRenderer.dispose();
+        }
+        this.hdrLoupeActive.set(false);
+        this.hdrSourcePending.set(false);
+        return;
       }
+
+      if (this.loupeRendererMode() !== 'webgpu') this.loupeRendererMode.set('webgpu');
+      if (!geometry && !pending) void this.captureLoupeAfterRender();
     });
 
     // A full-monitor capture must be refreshed when the Chromium content area
@@ -3150,6 +3167,7 @@ export class ImageView {
       )
       .subscribe(image => {
         this.debugSelectedImagePath = image?.path ?? 'none';
+        this.imageMetadataPath.set(null);
         // Changing the selected Gallery row must never switch tabs automatically.
         // The Image tab is entered only through an explicit tab click.
         if (!image) {
@@ -3234,12 +3252,14 @@ export class ImageView {
           }
         }),
         switchMap(path => from(this.exif.read(path)).pipe(
-          map(response => response.success ? response.data : null),
-          catchError(() => of(null))
+          map(response => ({ path, tags: response.success ? response.data : null })),
+          catchError(() => of({ path, tags: null }))
         )),
         takeUntilDestroyed()
       )
-      .subscribe(tags => {
+      .subscribe(({ path, tags }) => {
+        if (this.debugSelectedImagePath !== path) return;
+        this.imageMetadataPath.set(path);
         this.imageTags.set(tags);
         this.imageBitDepth.set(tags === null ? null : this.getBitDepth(tags));
         // Keep the Image tab's File and Color sections synchronized even when
@@ -4245,7 +4265,19 @@ export class ImageView {
 
   private readonly captureLoupeAfterRender = async () => {
     const desktop = this.desktop;
+    const sourcePath = this.debugSelectedImagePath;
     if (!this.loupeEnabled() || !desktop || this.hdrSourcePending() || this.hdrSourceDimensions) return;
+    // Wait until EXIF metadata belongs to the currently selected path. The
+    // previous image's metadata is intentionally retained during navigation.
+    if (!sourcePath || sourcePath === 'unknown' || sourcePath === 'none' || this.imageMetadataPath() !== sourcePath) return;
+    const isHdr = sourcePath.toLowerCase().endsWith('.ohsp')
+      || imageDynamicRange(sourcePath, this.imageTags(), this.imageBitDepth()) === 'HDR';
+    if (!isHdr) {
+      this.loupeRendererMode.set('css');
+      this.hdrLoupeActive.set(false);
+      return;
+    }
+    if (this.loupeRendererMode() !== 'webgpu') return;
     const request = ++this.loupeCaptureRequest;
     this.loupeCaptureError.set(null);
     this.hdrLoupeActive.set(false);
@@ -4259,8 +4291,6 @@ export class ImageView {
       return;
     }
     try {
-      const sourcePath = this.debugSelectedImagePath;
-      if (!sourcePath || sourcePath === 'unknown' || sourcePath === 'none') throw new Error('No image source is selected.');
       this.hdrSourceDimensions = await desktop.HdrSource.open(sourcePath);
       this.loupeCaptureGeometry.set(null);
       const lastMouse = this.lastMousePosition();
