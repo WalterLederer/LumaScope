@@ -163,7 +163,7 @@ const loadLeaflet = (document: Document): Promise<LeafletApi> => {
     ButtonTooltipDirective
   ],
   templateUrl: './image-view.html',
-  styleUrl: './image-view.scss',
+  styleUrls: ['./image-view.scss', './image-view-controls.scss'],
   host: { '[class.decoding]': 'isDecoding()', '[class.browse-layout]': "activeImageSidebarTab() === 'gallery'" },
   changeDetection: ChangeDetectionStrategy.OnPush
 })
