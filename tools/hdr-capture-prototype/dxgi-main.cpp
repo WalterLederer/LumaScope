@@ -125,6 +125,28 @@ static int RunLoupeLoop(
     CheckHr(device->CreateTexture2D(&cropDesc, nullptr, &loupeTexture),
             "Create GPU-only loupe crop texture");
 
+    struct ReadbackSlot
+    {
+        ComPtr<ID3D11Texture2D> staging;
+        ComPtr<ID3D11Query> ready;
+        std::vector<uint8_t> bytes;
+        bool pending = false;
+    };
+    constexpr size_t slotCount = 3;
+    std::array<ReadbackSlot, slotCount> slots;
+    D3D11_TEXTURE2D_DESC stagingDesc = cropDesc;
+    stagingDesc.Usage = D3D11_USAGE_STAGING;
+    stagingDesc.CPUAccessFlags = D3D11_CPU_ACCESS_READ;
+    D3D11_QUERY_DESC queryDesc{};
+    queryDesc.Query = D3D11_QUERY_EVENT;
+    for (auto& slot : slots)
+    {
+        CheckHr(device->CreateTexture2D(&stagingDesc, nullptr, &slot.staging),
+                "Create asynchronous loupe staging texture");
+        CheckHr(device->CreateQuery(&queryDesc, &slot.ready),
+                "Create asynchronous loupe readback query");
+    }
+
     auto copyCursorCrop = [&](ID3D11Texture2D* desktopTexture)
     {
         POINT cursor{};
@@ -147,9 +169,58 @@ static int RunLoupeLoop(
         return std::chrono::duration<double, std::milli>(Clock::now() - cropStart).count();
     };
 
-    // Crop directly from the acquired desktop texture while it is valid.
-    // No full-frame copy and no full-frame CPU readback are performed.
+    auto queueReadback = [&](ReadbackSlot& slot)
+    {
+        context->CopyResource(slot.staging.Get(), loupeTexture.Get());
+        context->End(slot.ready.Get());
+        slot.pending = true;
+    };
+
+    uint64_t completedReadbacks = 0;
+    uint64_t droppedReadbacks = 0;
+    uint64_t bytesReadBack = 0;
+    double mapAndCopyMs = 0;
+    double maxMapAndCopyMs = 0;
+    size_t latestCompletedSlot = slotCount;
+    auto collectReadbacks = [&]()
+    {
+        for (size_t index = 0; index < slots.size(); ++index)
+        {
+            auto& slot = slots[index];
+            if (!slot.pending) continue;
+            const HRESULT ready = context->GetData(
+                slot.ready.Get(), nullptr, 0, D3D11_ASYNC_GETDATA_DONOTFLUSH);
+            if (ready == S_FALSE) continue;
+            CheckHr(ready, "Poll loupe readback event");
+
+            D3D11_MAPPED_SUBRESOURCE mapped{};
+            const auto mapStart = Clock::now();
+            const HRESULT mapHr = context->Map(
+                slot.staging.Get(), 0, D3D11_MAP_READ, D3D11_MAP_FLAG_DO_NOT_WAIT, &mapped);
+            if (mapHr == DXGI_ERROR_WAS_STILL_DRAWING) continue;
+            CheckHr(mapHr, "Map completed loupe crop");
+            const size_t rowBytes = static_cast<size_t>(cropWidth) * 8;
+            slot.bytes.resize(rowBytes * cropHeight);
+            for (UINT row = 0; row < cropHeight; ++row)
+            {
+                std::memcpy(slot.bytes.data() + row * rowBytes,
+                            static_cast<const uint8_t*>(mapped.pData) + row * mapped.RowPitch,
+                            rowBytes);
+            }
+            context->Unmap(slot.staging.Get(), 0);
+            const double duration =
+                std::chrono::duration<double, std::milli>(Clock::now() - mapStart).count();
+            mapAndCopyMs += duration;
+            maxMapAndCopyMs = std::max(maxMapAndCopyMs, duration);
+            bytesReadBack += slot.bytes.size();
+            ++completedReadbacks;
+            latestCompletedSlot = index;
+            slot.pending = false;
+        }
+    };
+
     double cropSubmitMs = copyCursorCrop(firstFrame);
+    queueReadback(slots[0]);
     CheckHr(duplication->ReleaseFrame(), "Release initial frame");
 
     const auto started = Clock::now();
@@ -159,9 +230,12 @@ static int RunLoupeLoop(
     uint64_t mouseUpdates = 0;
     uint64_t cropUpdates = 1;
     double acquireMs = 0;
+    size_t nextSlot = 1;
 
     while (Clock::now() < deadline)
     {
+        collectReadbacks();
+
         ComPtr<IDXGIResource> frameResource;
         DXGI_OUTDUPL_FRAME_INFO frameInfo{};
         const auto acquireStart = Clock::now();
@@ -175,6 +249,26 @@ static int RunLoupeLoop(
             if (frameInfo.LastMouseUpdateTime.QuadPart != 0) ++mouseUpdates;
             cropSubmitMs += copyCursorCrop(updatedDesktop.Get());
             ++cropUpdates;
+
+            size_t availableSlot = slotCount;
+            for (size_t offset = 0; offset < slotCount; ++offset)
+            {
+                const size_t candidate = (nextSlot + offset) % slotCount;
+                if (!slots[candidate].pending)
+                {
+                    availableSlot = candidate;
+                    break;
+                }
+            }
+            if (availableSlot < slotCount)
+            {
+                queueReadback(slots[availableSlot]);
+                nextSlot = (availableSlot + 1) % slotCount;
+            }
+            else
+            {
+                ++droppedReadbacks;
+            }
             CheckHr(duplication->ReleaseFrame(), "Release acquired frame");
             ++acquireFrames;
         }
@@ -188,23 +282,45 @@ static int RunLoupeLoop(
         }
     }
 
-    // One final readback validates the tiny FP16 crop. Live updates above use
-    // only a 268x268 GPU texture; the 4K desktop is never copied to CPU memory.
-    D3D11_TEXTURE2D_DESC stagingDesc = cropDesc;
-    stagingDesc.Usage = D3D11_USAGE_STAGING;
-    stagingDesc.CPUAccessFlags = D3D11_CPU_ACCESS_READ;
-    ComPtr<ID3D11Texture2D> staging;
-    CheckHr(device->CreateTexture2D(&stagingDesc, nullptr, &staging),
-            "Create final loupe staging texture");
-    context->CopyResource(staging.Get(), loupeTexture.Get());
-    D3D11_MAPPED_SUBRESOURCE mapped{};
-    CheckHr(context->Map(staging.Get(), 0, D3D11_MAP_READ, 0, &mapped),
-            "Map final loupe crop");
+    // Drain outstanding small crops after the measurement window. This may wait
+    // for the final GPU commands, but never maps or reads the full desktop frame.
+    for (size_t index = 0; index < slots.size(); ++index)
+    {
+        auto& slot = slots[index];
+        if (!slot.pending) continue;
+        CheckHr(context->GetData(slot.ready.Get(), nullptr, 0, 0),
+                "Wait for final loupe readback event");
+        D3D11_MAPPED_SUBRESOURCE mapped{};
+        const auto mapStart = Clock::now();
+        CheckHr(context->Map(slot.staging.Get(), 0, D3D11_MAP_READ, 0, &mapped),
+                "Map final loupe crop");
+        const size_t rowBytes = static_cast<size_t>(cropWidth) * 8;
+        slot.bytes.resize(rowBytes * cropHeight);
+        for (UINT row = 0; row < cropHeight; ++row)
+        {
+            std::memcpy(slot.bytes.data() + row * rowBytes,
+                        static_cast<const uint8_t*>(mapped.pData) + row * mapped.RowPitch,
+                        rowBytes);
+        }
+        context->Unmap(slot.staging.Get(), 0);
+        const double duration =
+            std::chrono::duration<double, std::milli>(Clock::now() - mapStart).count();
+        mapAndCopyMs += duration;
+        maxMapAndCopyMs = std::max(maxMapAndCopyMs, duration);
+        bytesReadBack += slot.bytes.size();
+        ++completedReadbacks;
+        latestCompletedSlot = index;
+        slot.pending = false;
+    }
+
     auto savedPath = outputPath;
     savedPath.replace_extension(L".exr");
-    SaveExr(savedPath, static_cast<const uint8_t*>(mapped.pData),
-            static_cast<int>(cropWidth), static_cast<int>(cropHeight), mapped.RowPitch);
-    context->Unmap(staging.Get(), 0);
+    if (latestCompletedSlot < slotCount)
+    {
+        const auto& finalBytes = slots[latestCompletedSlot].bytes;
+        SaveExr(savedPath, finalBytes.data(), static_cast<int>(cropWidth),
+                static_cast<int>(cropHeight), cropWidth * 8);
+    }
 
     const double elapsedMs =
         std::chrono::duration<double, std::milli>(Clock::now() - started).count();
@@ -215,12 +331,16 @@ static int RunLoupeLoop(
     std::cout << "Frames with mouse updates: " << mouseUpdates << "\n";
     std::cout << "268x268 GPU crop updates: " << cropUpdates
               << ", cumulative submission " << cropSubmitMs << " ms\n";
-    std::cout << "Final loupe crop readback: " << cropWidth << "x" << cropHeight
-              << " FP16, saved " << savedPath.string() << "\n";
+    std::cout << "Small FP16 crop readbacks: " << completedReadbacks
+              << ", skipped (3 slots busy): " << droppedReadbacks << "\n";
+    std::cout << "Crop bytes copied to CPU: " << bytesReadBack
+              << ", Map+memcpy cumulative/max: " << mapAndCopyMs
+              << " / " << maxMapAndCopyMs << " ms\n";
+    if (latestCompletedSlot < slotCount)
+        std::cout << "Final crop saved: " << savedPath.string() << "\n";
     std::cout << "No full-frame GPU copy or CPU readback was performed.\n";
     return 0;
 }
-
 int wmain(int argc, wchar_t** argv)
 {
     try
