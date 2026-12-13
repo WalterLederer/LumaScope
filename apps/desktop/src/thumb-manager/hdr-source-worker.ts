@@ -94,165 +94,17 @@ const readUhdrGainmapMetadata = (image: Vips.Image): Record<string, unknown> => 
 };
 
 
-const invert3x3 = (m: number[]): number[] => {
-  const [ a, b, c, d, e, f, g, h, i ] = m;
-  const A = e * i - f * h;
-  const B = c * h - b * i;
-  const C = b * f - c * e;
-  const determinant = a * A + d * B + g * C;
-  if (!Number.isFinite(determinant) || Math.abs(determinant) < 1e-12) {
-    throw new Error('The Ultra HDR base image has an invalid RGB colour matrix.');
-  }
-  const scale = 1 / determinant;
-  return [
-    A * scale, B * scale, C * scale,
-    (f * g - d * i) * scale, (a * i - c * g) * scale, (c * d - a * f) * scale,
-    (d * h - e * g) * scale, (b * g - a * h) * scale, (a * e - b * d) * scale
-  ];
-};
-
-const readRgbToXyzMatrix = (image: Vips.Image): number[] => {
-  const fallback = [
-    0.4360747, 0.3850649, 0.1430804,
-    0.2225045, 0.7168786, 0.0606169,
-    0.0139322, 0.0971045, 0.7141733
-  ];
-  if (image.getTypeof('icc-profile-data') === 0) return fallback;
-  try {
-    const profile = image.getBlob('icc-profile-data');
-    if (profile.byteLength < 132) return fallback;
-    const view = new DataView(profile.buffer, profile.byteOffset, profile.byteLength);
-    const tagCount = view.getUint32(128, false);
-    const tags = new Map<string, number>();
-    for (let index = 0; index < tagCount; index++) {
-      const entry = 132 + index * 12;
-      if (entry + 12 > profile.byteLength) break;
-      const signature = String.fromCharCode(profile[entry], profile[entry + 1], profile[entry + 2], profile[entry + 3]);
-      tags.set(signature, view.getUint32(entry + 4, false));
-    }
-    const readColorant = (tag: string): number[] | null => {
-      const offset = tags.get(tag);
-      if (offset === undefined || offset + 20 > profile.byteLength) return null;
-      if (String.fromCharCode(profile[offset], profile[offset + 1], profile[offset + 2], profile[offset + 3]) !== 'XYZ ') return null;
-      return [ 8, 12, 16 ].map(position => view.getInt32(offset + position, false) / 65536);
-    };
-    const red = readColorant('rXYZ');
-    const green = readColorant('gXYZ');
-    const blue = readColorant('bXYZ');
-    if (!red || !green || !blue) return fallback;
-    return [
-      red[0], green[0], blue[0],
-      red[1], green[1], blue[1],
-      red[2], green[2], blue[2]
-    ];
-  } catch {
-    // Match libvips UHDR2scRGB: profiles without usable matrix primaries
-    // use the built-in sRGB primaries for gainmap application.
-    return fallback;
-  }
-};
-
-const decodeWeightedUhdr = (
-  vips: typeof Vips,
-  encoded: Vips.Image,
-  displayHeadroom: number
-): { image: Vips.Image; gainmapWeight: number } | null => {
-  const gainmap = encoded.gainmap;
-  if (!gainmap || encoded.getTypeof('gainmap-hdr-capacity-min') === 0 ||
-      encoded.getTypeof('gainmap-hdr-capacity-max') === 0) return null;
-  const capacityMin = encoded.getDouble('gainmap-hdr-capacity-min');
-  const capacityMax = encoded.getDouble('gainmap-hdr-capacity-max');
-  const denominator = capacityMax - capacityMin;
-  const gainmapWeight = denominator > 0
-    ? Math.max(0, Math.min(1, (Math.log2(Math.max(1, displayHeadroom)) - capacityMin) / denominator))
-    : 1;
-  const readArray = (name: string, fallback: number[]): number[] =>
-    encoded.getTypeof(name) !== 0 ? encoded.getArrayDouble(name) : fallback;
-  const gamma = readArray('gainmap-gamma', [ 1, 1, 1 ]);
-  const minBoost = readArray('gainmap-min-content-boost', [ 1, 1, 1 ]);
-  const maxBoost = readArray('gainmap-max-content-boost', [ 1, 1, 1 ]);
-  const offsetSdr = readArray('gainmap-offset-sdr', [ 0, 0, 0 ]);
-  const offsetHdr = readArray('gainmap-offset-hdr', [ 0, 0, 0 ]);
-  if (minBoost.some(value => value <= 0) || maxBoost.some(value => value <= 0)) {
-    throw new Error('The Ultra HDR gainmap contains invalid content boost metadata.');
-  }
-
-  using xyz = encoded.iccImport({ pcs: vips.PCS.xyz, embedded: true, input_profile: 'srgb' });
-  using resizedGainmap = gainmap.resize(encoded.width / gainmap.width, {
-    kernel: vips.Kernel.linear,
-    vscale: encoded.height / gainmap.height
-  });
-  const basePixels = xyz.writeToMemory();
-  const gainPixels = resizedGainmap.writeToMemory();
-  if (!(basePixels instanceof Float32Array) && !(basePixels instanceof Float64Array)) {
-    throw new Error('The Ultra HDR ICC decoder did not return floating-point XYZ pixels.');
-  }
-  if (!(gainPixels instanceof Uint8Array) && !(gainPixels instanceof Uint16Array)) {
-    throw new Error('The Ultra HDR gainmap decoder did not return unsigned integer pixels.');
-  }
-  const useBaseCg = encoded.getTypeof('gainmap-use-base-cg') === 0 || encoded.getInt('gainmap-use-base-cg') !== 0;
-  const baseMatrix = readRgbToXyzMatrix(!useBaseCg && gainmap.getTypeof('icc-profile-data') !== 0 ? gainmap : encoded);
-  const toBaseRgb = invert3x3(baseMatrix);
-  const xyzToSrgb = [
-    0.03240626, -0.01537208, -0.004986286,
-    -0.009689307, 0.01875756, 0.000415175,
-    0.000557101, -0.002040211, 0.01056996
-  ];
-  const fromBaseRgb = [
-    xyzToSrgb[0] * baseMatrix[0] + xyzToSrgb[1] * baseMatrix[3] + xyzToSrgb[2] * baseMatrix[6],
-    xyzToSrgb[0] * baseMatrix[1] + xyzToSrgb[1] * baseMatrix[4] + xyzToSrgb[2] * baseMatrix[7],
-    xyzToSrgb[0] * baseMatrix[2] + xyzToSrgb[1] * baseMatrix[5] + xyzToSrgb[2] * baseMatrix[8],
-    xyzToSrgb[3] * baseMatrix[0] + xyzToSrgb[4] * baseMatrix[3] + xyzToSrgb[5] * baseMatrix[6],
-    xyzToSrgb[3] * baseMatrix[1] + xyzToSrgb[4] * baseMatrix[4] + xyzToSrgb[5] * baseMatrix[7],
-    xyzToSrgb[3] * baseMatrix[2] + xyzToSrgb[4] * baseMatrix[5] + xyzToSrgb[5] * baseMatrix[8],
-    xyzToSrgb[6] * baseMatrix[0] + xyzToSrgb[7] * baseMatrix[3] + xyzToSrgb[8] * baseMatrix[6],
-    xyzToSrgb[6] * baseMatrix[1] + xyzToSrgb[7] * baseMatrix[4] + xyzToSrgb[8] * baseMatrix[7],
-    xyzToSrgb[6] * baseMatrix[2] + xyzToSrgb[7] * baseMatrix[5] + xyzToSrgb[8] * baseMatrix[8]
-  ];
-  const channels = gainmap.bands;
-  if (channels !== 1 && channels !== 3) throw new Error(`Unsupported Ultra HDR gainmap channel count: ${channels}.`);
-  const pixels = new Float32Array(encoded.width * encoded.height * 3);
-  const gainScale = gainPixels instanceof Uint16Array ? 65535 : 255;
-  for (let pixel = 0; pixel < encoded.width * encoded.height; pixel++) {
-    const offset = pixel * 3;
-    const x = Number(basePixels[offset]);
-    const y = Number(basePixels[offset + 1]);
-    const z = Number(basePixels[offset + 2]);
-    const baseR = toBaseRgb[0] * x + toBaseRgb[1] * y + toBaseRgb[2] * z;
-    const baseG = toBaseRgb[3] * x + toBaseRgb[4] * y + toBaseRgb[5] * z;
-    const baseB = toBaseRgb[6] * x + toBaseRgb[7] * y + toBaseRgb[8] * z;
-    const gains = [ 0, 1, 2 ].map(channel => {
-      const metadataChannel = channels === 1 ? 1 : channel;
-      const encodedGain = Number(gainPixels[pixel * channels + (channels === 1 ? 0 : channel)]) / gainScale;
-      const recovery = Math.pow(Math.max(0, Math.min(1, encodedGain)), 1 / gamma[metadataChannel]);
-      const logBoost = Math.log2(minBoost[metadataChannel]) * (1 - recovery) +
-        Math.log2(maxBoost[metadataChannel]) * recovery;
-      return Math.pow(2, logBoost * gainmapWeight);
-    });
-    const offsetChannel = channels === 1 ? 1 : 0;
-    const adjustedR = (baseR + offsetSdr[channels === 1 ? offsetChannel : 0]) * gains[0] - offsetHdr[channels === 1 ? offsetChannel : 0];
-    const adjustedG = (baseG + offsetSdr[channels === 1 ? offsetChannel : 1]) * gains[1] - offsetHdr[channels === 1 ? offsetChannel : 1];
-    const adjustedB = (baseB + offsetSdr[channels === 1 ? offsetChannel : 2]) * gains[2] - offsetHdr[channels === 1 ? offsetChannel : 2];
-    const outX = baseMatrix[0] * adjustedR + baseMatrix[1] * adjustedG + baseMatrix[2] * adjustedB;
-    const outY = baseMatrix[3] * adjustedR + baseMatrix[4] * adjustedG + baseMatrix[5] * adjustedB;
-    const outZ = baseMatrix[6] * adjustedR + baseMatrix[7] * adjustedG + baseMatrix[8] * adjustedB;
-    pixels[offset] = xyzToSrgb[0] * outX + xyzToSrgb[1] * outY + xyzToSrgb[2] * outZ;
-    pixels[offset + 1] = xyzToSrgb[3] * outX + xyzToSrgb[4] * outY + xyzToSrgb[5] * outZ;
-    pixels[offset + 2] = xyzToSrgb[6] * outX + xyzToSrgb[7] * outY + xyzToSrgb[8] * outZ;
-  }
-  const output = vips.Image.newFromMemory(pixels, encoded.width, encoded.height, 3, vips.BandFormat.float);
-  return { image: output, gainmapWeight };
-};
-
 const openSource = async (source: string, key: string, displayHeadroom: number): Promise<{ width: number; height: number; diagnostics: Record<string, unknown> }> => {
   if (sourceKey === key && sourcePixels) return { width: sourceWidth, height: sourceHeight, diagnostics: sourceDiagnostics ?? {} };
 
   const vips = await getVips();
   using encoded = vips.Image.newFromFile(source, { access: 'random' });
   const diagnostics = readUhdrGainmapMetadata(encoded);
-  const weighted = decodeWeightedUhdr(vips, encoded, displayHeadroom);
-  const decodedDiagnostics = weighted ? { ...diagnostics, gainmapWeight: weighted.gainmapWeight, displayHeadroom } : diagnostics;
-  using linear = weighted?.image ?? encoded.uhdr2scRGB();
+  // Use libvips' native Ultra HDR reconstruction. The previous custom
+  // per-pixel gainmap loop was both much slower and produced a weaker HDR
+  // result than the decoder that originally powered the loupe.
+  const decodedDiagnostics = { ...diagnostics, displayHeadroom, decoder: 'libvips-uhdr2scRGB' };
+  using linear = encoded.uhdr2scRGB();
   if (linear.bands < 3) throw new Error('The HDR source does not contain three RGB channels.');
 
   const width = linear.width;
