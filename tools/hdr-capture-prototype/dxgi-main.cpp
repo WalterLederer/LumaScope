@@ -654,16 +654,6 @@ int wmain(int argc, wchar_t** argv)
 #ifndef LUMASCOPE_DXGI_LOUPE_SERVER_ONLY
         const bool loupeMode = argc > 1 && wcscmp(argv[1], L"--loupe") == 0;
 #endif
-        if (captureMode)
-        {
-            const int left = std::stoi(argv[3]);
-            const int top = std::stoi(argv[4]);
-            const int width = std::stoi(argv[5]);
-            const int height = std::stoi(argv[6]);
-            return RunOneShotCapture(device.Get(), context.Get(), duplication.Get(),
-                desktopTexture.Get(), left, top, width, height);
-        }
-
         if (serverMode || captureMode)
         {
             // stdout is a binary protocol in both helper modes; diagnostics belong on stderr.
@@ -830,6 +820,16 @@ int wmain(int argc, wchar_t** argv)
                   << (sourceDesc.Format == DXGI_FORMAT_R16G16B16A16_FLOAT ? " (FP16/scRGB)"
                       : sourceDesc.Format == DXGI_FORMAT_B8G8R8A8_UNORM ? " (BGRA8)" : " (other)")
                   << "\n";
+
+        if (captureMode)
+        {
+            const int left = std::stoi(argv[3]);
+            const int top = std::stoi(argv[4]);
+            const int width = std::stoi(argv[5]);
+            const int height = std::stoi(argv[6]);
+            return RunOneShotCapture(device.Get(), context.Get(), duplication.Get(),
+                desktopTexture.Get(), left, top, width, height);
+        }
 
         if (serverMode)
         {
