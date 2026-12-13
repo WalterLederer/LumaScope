@@ -571,19 +571,14 @@ const selectCaptureRectangle = async (ownerWindow?: Electron.BrowserWindow | nul
     throw new Error('Could not safely map Electron display ' + display.id + ' (' + width + 'x' + height + ') to an HDR capture monitor.');
   });
 
-  // One immutable HDR snapshot per monitor, captured before the selection windows appear.
-  const monitorFrames: CapturedHdrFrame[] = [];
-  for (const monitor of displayMonitors) {
-    const captureIndex = monitors.findIndex(item => String(item.handle) === String(monitor.handle)) + 1;
-    if (captureIndex < 1) throw new Error('Could not resolve the HDR capture index for a selection monitor.');
-    monitorFrames.push(await captureHdrFrame({ kind: 'monitor', index: captureIndex }));
-  }
-
   // WebGPU is exposed only in secure contexts. A top-level data: URL has an
   // opaque origin, so serve the temporary selection UI from file:// instead.
   const htmlDirectory = await fs.mkdtemp(path.join(os.tmpdir(), 'lumascope-hdr-rectangle-'));
   const windows: Electron.BrowserWindow[] = [];
+  const monitorFrames: CapturedHdrFrame[] = [];
   let settled = false;
+  let readyCount = 0;
+  let preparingAndShowing = false;
   return await new Promise<{
     deviceName: string; monitorHandle: string; screenWidth: number; screenHeight: number; scaleFactor: number;
     displayBounds: Electron.Rectangle; x: number; y: number; width: number; height: number;
@@ -599,6 +594,7 @@ const selectCaptureRectangle = async (ownerWindow?: Electron.BrowserWindow | nul
     }, error?: Error): void => {
       if (settled) return;
       settled = true;
+      App.restoreCaptureDimOverlay();
       cleanup();
       if (error) reject(error);
       else if (value) resolve(value);
@@ -619,8 +615,9 @@ const selectCaptureRectangle = async (ownerWindow?: Electron.BrowserWindow | nul
         'const box=document.getElementById("selection"),shade=document.getElementById("shade"),shadePath=document.getElementById("shade-path"),loupe=document.getElementById("loupe"),loupeCanvas=document.getElementById("loupe-canvas"),coordinates=document.getElementById("coordinates"),loupeSwatch=document.getElementById("loupe-swatch"),loupeLinear=document.getElementById("loupe-linear");let start=null,shadeRect=null;',
         'let sourceTexture=null,gpuDevice=null,gpuPipeline=null,gpuUniform=null,gpuContext=null,gpuReady=false,sourcePixels=null,sourceWidth=0,sourceHeight=0;',
         'const shaderCode=\`struct Params{zoom:f32,outputWidth:f32,outputHeight:f32,centerX:f32,centerY:f32,_pad0:f32,_pad1:f32,_pad2:f32};@group(0) @binding(0) var sourceTexture: texture_2d<f32>;@group(0) @binding(1) var<uniform> params:Params;struct VOut{@builtin(position) position:vec4<f32>,@location(0) uv:vec2<f32>};@vertex fn vs(@builtin(vertex_index) i:u32)->VOut{var p=array<vec2<f32>,3>(vec2<f32>(-1.0,-1.0),vec2<f32>(3.0,-1.0),vec2<f32>(-1.0,3.0));var o:VOut;let v=p[i];o.position=vec4<f32>(v,0.0,1.0);o.uv=vec2<f32>((v.x+1.0)*0.5,(1.0-v.y)*0.5);return o;}fn linearToExtendedSrgb(v:f32)->f32{if(v<=0.0031308){return v*12.92;}return 1.055*pow(v,1.0/2.4)-0.055;}@fragment fn fs(i:VOut)->@location(0) vec4<f32>{let dims=vec2<i32>(textureDimensions(sourceTexture));let span=vec2<f32>(params.outputWidth,params.outputHeight)/max(params.zoom,0.01);let pos=vec2<f32>(params.centerX,params.centerY)+(i.uv-vec2<f32>(0.5))*span;if(pos.x<0.0||pos.y<0.0||pos.x>=f32(dims.x)||pos.y>=f32(dims.y)){return vec4<f32>(0.0,0.0,0.0,1.0);}let linear=textureLoad(sourceTexture,vec2<i32>(floor(pos)),0).rgb;let encoded=vec3<f32>(linearToExtendedSrgb(linear.r),linearToExtendedSrgb(linear.g),linearToExtendedSrgb(linear.b));return vec4<f32>(encoded,1.0);}\`;',
-        'const initializeLoupeGpu=async(width,height)=>{if(gpuReady)return;const gpu=navigator.gpu;if(!gpu)throw new Error("WebGPU is unavailable for HDR magnifier rendering (secureContext="+isSecureContext+", origin="+location.origin+").");const adapter=await gpu.requestAdapter();if(!adapter)throw new Error("No WebGPU adapter is available for HDR magnifier rendering.");gpuDevice=await adapter.requestDevice();gpuContext=loupeCanvas.getContext("webgpu");if(!gpuContext)throw new Error("Could not create the HDR magnifier WebGPU canvas.");gpuContext.configure({device:gpuDevice,format:"rgba16float",colorSpace:"srgb",toneMapping:{mode:"extended"},alphaMode:"opaque"});const module=gpuDevice.createShaderModule({code:shaderCode});gpuPipeline=gpuDevice.createRenderPipeline({layout:"auto",vertex:{module,entryPoint:"vs"},fragment:{module,entryPoint:"fs",targets:[{format:"rgba16float"}]},primitive:{topology:"triangle-list"}});gpuUniform=gpuDevice.createBuffer({size:32,usage:GPUBufferUsage.UNIFORM|GPUBufferUsage.COPY_DST});sourceTexture=gpuDevice.createTexture({size:{width,height},format:"rgba16float",usage:GPUTextureUsage.TEXTURE_BINDING|GPUTextureUsage.COPY_DST});gpuReady=true;};',
-        'window.installLoupeFrame=async(base64,width,height)=>{const binary=atob(base64),bytes=new Uint8Array(binary.length);for(let i=0;i<binary.length;i++)bytes[i]=binary.charCodeAt(i);if(bytes.byteLength!==width*height*8)throw new Error("Invalid FP16 monitor snapshot size.");sourcePixels=new Uint16Array(bytes.buffer);sourceWidth=width;sourceHeight=height;await initializeLoupeGpu(width,height);gpuDevice.queue.writeTexture({texture:sourceTexture},sourcePixels,{bytesPerRow:width*8,rowsPerImage:height},{width,height,depthOrArrayLayers:1});};',
+        'const initializeLoupeGpu=async()=>{if(gpuReady)return;const gpu=navigator.gpu;if(!gpu)throw new Error("WebGPU is unavailable for HDR magnifier rendering (secureContext="+isSecureContext+", origin="+location.origin+").");const adapter=await gpu.requestAdapter();if(!adapter)throw new Error("No WebGPU adapter is available for HDR magnifier rendering.");gpuDevice=await adapter.requestDevice();gpuContext=loupeCanvas.getContext("webgpu");if(!gpuContext)throw new Error("Could not create the HDR magnifier WebGPU canvas.");gpuContext.configure({device:gpuDevice,format:"rgba16float",colorSpace:"srgb",toneMapping:{mode:"extended"},alphaMode:"opaque"});const module=gpuDevice.createShaderModule({code:shaderCode});gpuPipeline=gpuDevice.createRenderPipeline({layout:"auto",vertex:{module,entryPoint:"vs"},fragment:{module,entryPoint:"fs",targets:[{format:"rgba16float"}]},primitive:{topology:"triangle-list"}});gpuUniform=gpuDevice.createBuffer({size:32,usage:GPUBufferUsage.UNIFORM|GPUBufferUsage.COPY_DST});gpuReady=true;};',
+        'window.prepareLoupe=async()=>{await initializeLoupeGpu();};',
+        'window.installLoupeFrame=async(base64,width,height)=>{const binary=atob(base64),bytes=new Uint8Array(binary.length);for(let i=0;i<binary.length;i++)bytes[i]=binary.charCodeAt(i);if(bytes.byteLength!==width*height*8)throw new Error("Invalid FP16 monitor snapshot size.");sourcePixels=new Uint16Array(bytes.buffer);sourceWidth=width;sourceHeight=height;sourceTexture=gpuDevice.createTexture({size:{width,height},format:"rgba16float",usage:GPUTextureUsage.TEXTURE_BINDING|GPUTextureUsage.COPY_DST});gpuDevice.queue.writeTexture({texture:sourceTexture},sourcePixels,{bytesPerRow:width*8,rowsPerImage:height},{width,height,depthOrArrayLayers:1});};',
         'const updateLoupe=p=>{if(!gpuReady||!sourcePixels)return;const width=240,height=240;const x=p.x*sourceTexture.width/innerWidth,y=p.y*sourceTexture.height/innerHeight;const zoom=8;gpuDevice.queue.writeBuffer(gpuUniform,0,new Float32Array([zoom,width,height,x,y,0,0,0]));const group=gpuDevice.createBindGroup({layout:gpuPipeline.getBindGroupLayout(0),entries:[{binding:0,resource:sourceTexture.createView()},{binding:1,resource:{buffer:gpuUniform}}]});const encoder=gpuDevice.createCommandEncoder();const pass=encoder.beginRenderPass({colorAttachments:[{view:gpuContext.getCurrentTexture().createView(),clearValue:{r:0,g:0,b:0,a:1},loadOp:"clear",storeOp:"store"}]});pass.setPipeline(gpuPipeline);pass.setBindGroup(0,group);pass.draw(3);pass.end();gpuDevice.queue.submit([encoder.finish()]);const lx=Math.min(innerWidth-250,p.x+22),ly=Math.min(innerHeight-250,p.y+22);loupe.style.left=Math.max(8,lx)+"px";loupe.style.top=Math.max(8,ly)+"px";loupe.style.display="block";document.getElementById("loupe-info").style.left=lx+240+10+280>innerWidth?"-290px":"250px";const px=Math.max(0,Math.min(sourceWidth-1,Math.floor(x))),py=Math.max(0,Math.min(sourceHeight-1,Math.floor(y))),offset=(py*sourceWidth+px)*4,bits=[sourcePixels[offset],sourcePixels[offset+1],sourcePixels[offset+2]];const toFloat=v=>{const sign=(v&0x8000)?-1:1,exponent=(v>>>10)&31,fraction=v&1023;if(exponent===0)return sign*Math.pow(2,-14)*fraction/1024;if(exponent===31)return fraction===0?sign*Infinity:NaN;return sign*Math.pow(2,exponent-15)*(1+fraction/1024);};const values=bits.map(toFloat),hex=bits.map(v=>v.toString(16).padStart(4,"0").toUpperCase());["r","g","b"].forEach((channel,index)=>{document.getElementById("loupe-"+channel+"-hex").textContent="0x"+hex[index];const nits=Math.max(0,values[index]*80),bar=Math.min(100,Math.log1p(nits)/Math.log1p(10000)*100);document.getElementById("loupe-"+channel+"-fill").style.width=bar+"%";});const display=values.map(v=>{const mapped=Math.max(0,v)/(1+Math.max(0,v)),srgb=mapped<=0.0031308?mapped*12.92:1.055*Math.pow(mapped,1/2.4)-0.055;return Math.max(0,Math.min(255,Math.round(srgb*255)));});loupeSwatch.style.backgroundColor="rgb("+display.join(" ")+")";document.getElementById("loupe-r-value").textContent=Number.isFinite(values[0])?values[0].toFixed(4):"—";document.getElementById("loupe-g-value").textContent=Number.isFinite(values[1])?values[1].toFixed(4):"—";document.getElementById("loupe-b-value").textContent=Number.isFinite(values[2])?values[2].toFixed(4):"—";coordinates.textContent="Desktop: "+Math.round(window.__desktopX+p.x)+", "+Math.round(window.__desktopY+p.y);};',
         'const point=e=>({x:Math.max(0,Math.min(innerWidth,e.clientX)),y:Math.max(0,Math.min(innerHeight,e.clientY))});const updateShade=(x,y,w,h)=>{const W=innerWidth,H=innerHeight;shade.setAttribute("viewBox",`0 0 ${W} ${H}`);shadePath.setAttribute("d",`M0 0H${W}V${H}H0Z M${x} ${y}H${x+w}V${y+h}H${x}Z`);shadeRect={x,y,w,h};shade.style.display="block";};addEventListener("resize",()=>{if(shadeRect)updateShade(shadeRect.x,shadeRect.y,shadeRect.w,shadeRect.h);});',
         'addEventListener("pointerdown",e=>{if(e.button!==0)return;start=point(e);shadeRect=null;shade.style.display="none";box.style.display="none";try{e.target.setPointerCapture(e.pointerId)}catch{}});',
@@ -677,16 +674,42 @@ const selectCaptureRectangle = async (ownerWindow?: Electron.BrowserWindow | nul
         .then(() => window.loadFile(htmlPath))
         .then(async () => {
           if (settled || window.isDestroyed()) return;
-          const frame = monitorFrames[position];
-          const installScript = '(async()=>{window.__desktopX=' + JSON.stringify(display.bounds.x)
-            + ';window.__desktopY=' + JSON.stringify(display.bounds.y)
-            + ';await window.installLoupeFrame(' + JSON.stringify(frame.buffer.toString('base64'))
-            + ',' + frame.width + ',' + frame.height + ');})()';
-          await window.webContents.executeJavaScript(installScript, true);
-          frame.buffer = Buffer.alloc(0);
+          await window.webContents.executeJavaScript('window.prepareLoupe()', true);
           if (settled || window.isDestroyed()) return;
-          if (position === 0) { window.show(); window.focus(); }
-          else window.showInactive();
+          readyCount++;
+          if (readyCount !== displays.length || preparingAndShowing) return;
+          preparingAndShowing = true;
+          try {
+            // The magnifier UI and WebGPU pipeline are ready behind the dim
+            // overlay. Restore the desktop before taking any HDR snapshots.
+            App.restoreCaptureDimOverlay();
+            await new Promise(resolve => setTimeout(resolve, 180));
+            for (const monitor of displayMonitors) {
+              const captureIndex = monitors.findIndex(item => String(item.handle) === String(monitor.handle)) + 1;
+              if (captureIndex < 1) throw new Error('Could not resolve the HDR capture index for a selection monitor.');
+              monitorFrames.push(await captureHdrFrame({ kind: 'monitor', index: captureIndex }));
+            }
+            for (let index = 0; index < windows.length; index++) {
+              const selectionWindow = windows[index];
+              if (settled || selectionWindow.isDestroyed()) return;
+              const frame = monitorFrames[index];
+              const selectionDisplay = displays[index];
+              const installScript = '(async()=>{window.__desktopX=' + JSON.stringify(selectionDisplay.bounds.x)
+                + ';window.__desktopY=' + JSON.stringify(selectionDisplay.bounds.y)
+                + ';await window.installLoupeFrame(' + JSON.stringify(frame.buffer.toString('base64'))
+                + ',' + frame.width + ',' + frame.height + ');})()';
+              await selectionWindow.webContents.executeJavaScript(installScript, true);
+              frame.buffer = Buffer.alloc(0);
+            }
+            if (settled) return;
+            windows.forEach((selectionWindow, index) => {
+              if (selectionWindow.isDestroyed()) return;
+              if (index === 0) { selectionWindow.show(); selectionWindow.focus(); }
+              else selectionWindow.showInactive();
+            });
+          } catch (error) {
+            finish(undefined, error instanceof Error ? error : new Error(String(error)));
+          }
         })
         .catch(error => finish(undefined, error instanceof Error ? error : new Error(String(error))));
     }
@@ -1672,12 +1695,6 @@ ipcMain.handle(
   'Capture.preview',
   async (event, target: CaptureTarget): Promise<{ width: number; height: number; pixels: Uint16Array; sdrImage: Uint8Array; sourceDetails?: string; }> => {
     // console.info('[HDR Capture] preview requested');
-    // Restore the desktop before taking any HDR monitor snapshots so the dim
-    // feedback overlay is never included in the captured pixels.
-    if (target?.kind === 'rectangle') {
-      App.restoreCaptureDimOverlay();
-      await new Promise(resolve => setTimeout(resolve, 180));
-    }
     // Always capture a fresh frame for Preview. The resulting frame remains cached
     // so Save can reuse exactly the image the user just inspected.
     const ownerWindow = BrowserWindow.fromWebContents(event.sender);
