@@ -807,13 +807,16 @@ const captureRectangleFrame = async (ownerWindow?: Electron.BrowserWindow | null
     const sourceStart = ((top + row) * source.width + left) * 8;
     source.buffer.copy(buffer, row * rowBytes, sourceStart, sourceStart + rowBytes);
   }
-  const frame: CapturedHdrFrame = { targetKey: 'rectangle', width, height, buffer };
+  // Start the visual confirmation as soon as the user releases the mouse.
+  // The full-resolution capture and preview encoding continue afterwards.
   pendingRectangleFeedbackBounds = {
     x: Math.round(selection.displayBounds.x + selection.x / selection.scaleFactor),
     y: Math.round(selection.displayBounds.y + selection.y / selection.scaleFactor),
     width: Math.round(selection.width / selection.scaleFactor),
     height: Math.round(selection.height / selection.scaleFactor)
   };
+  showRectangleCaptureSuccessFeedback();
+  const frame: CapturedHdrFrame = { targetKey: 'rectangle', width, height, buffer };
   cachedHdrFrame = frame;
   return frame;
 };
