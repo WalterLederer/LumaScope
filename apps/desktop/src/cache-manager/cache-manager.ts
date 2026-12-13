@@ -26,6 +26,9 @@ const DNG_THUMBNAIL_CACHE_VERSION = 3;
 const OHSP_THUMBNAIL_CACHE_VERSION = 13;
 const THUMBNAIL_CACHE_TAG = 'sidecar-thumbnail-v2';
 const FULLSIZE_CACHE_VERSION = 38;
+const DNG_FULLSIZE_CACHE_VERSION = 39;
+const getFullSizeCacheVersion = (sourceName: string): number =>
+  extname(sourceName).toLowerCase() === '.dng' ? DNG_FULLSIZE_CACHE_VERSION : FULLSIZE_CACHE_VERSION;
 const getThumbnailCacheVersion = (sourceName: string): number => {
   const extension = extname(sourceName).toLowerCase();
   return extension === '.dng' ? DNG_THUMBNAIL_CACHE_VERSION : extension === '.ohsp' ? OHSP_THUMBNAIL_CACHE_VERSION : THUMBNAIL_CACHE_VERSION;
@@ -1528,7 +1531,7 @@ export class CacheManager {
         if (!row || !sourceMatches) return null;
         const id = kind === 'thumbnail' ? row.thumbnail_cache_id : row.fullsize_cache_id;
         const version = kind === 'thumbnail' ? row.thumbnail_cache_version : row.fullsize_cache_version;
-        const expectedVersion = kind === 'thumbnail' ? getThumbnailCacheVersion(sourceName) : FULLSIZE_CACHE_VERSION;
+        const expectedVersion = kind === 'thumbnail' ? getThumbnailCacheVersion(sourceName) : getFullSizeCacheVersion(sourceName);
         if (id === null || expectedVersion === null || version !== expectedVersion) return null;
         const parallel = id === CACHE_STORAGE_TYPE.PARALLEL && kind === 'fullsize';
         return {
@@ -2310,9 +2313,12 @@ export class CacheManager {
       return pattern;
     };
     const fullSizeExtensionFilter = [...FULL_SIZE_EXTENSIONS].map(extension => extensionPattern(extension)).join(' OR ');
-    const fullSizeCases = [`(photos.fullsize_cache_id IS NOT NULL AND photos.fullsize_cache_version = ${FULLSIZE_CACHE_VERSION} AND (${fullSizeExtensionFilter}))`];
     const ohspExtension = extensionPattern('ohsp');
     const dngExtension = extensionPattern('dng');
+    const fullSizeCases = [
+      `(photos.fullsize_cache_id IS NOT NULL AND photos.fullsize_cache_version = ${FULLSIZE_CACHE_VERSION} AND (${fullSizeExtensionFilter}) AND NOT (${dngExtension}))`,
+      `(${dngExtension} AND photos.fullsize_cache_id IS NOT NULL AND photos.fullsize_cache_version = ${DNG_FULLSIZE_CACHE_VERSION})`
+    ];
     const ohspFullSizeCase = `(${ohspExtension} AND photos.fullsize_cache_id IS NOT NULL AND photos.fullsize_cache_version = ${FULLSIZE_CACHE_VERSION})`;
     const thumbnailValid = `(
       (${dngExtension} AND photos.thumbnail_cache_id = ${CACHE_STORAGE_TYPE.SIDECAR} AND photos.thumbnail_cache_version = ${DNG_THUMBNAIL_CACHE_VERSION})
@@ -2390,7 +2396,7 @@ export class CacheManager {
       const extension = extname(sourceName).toLowerCase();
       const isOhsp = extension === '.ohsp';
       const fullSizeValid = FULL_SIZE_EXTENSIONS.has(extension) && row.fullsize_cache_id !== null
-        && row.fullsize_cache_version === FULLSIZE_CACHE_VERSION;
+        && row.fullsize_cache_version === getFullSizeCacheVersion(sourceName);
       // OHSP gallery previews use the full-size derivative as their thumbnail.
       const thumbnailValid = isOhsp
         ? fullSizeValid
@@ -3307,7 +3313,7 @@ export class CacheManager {
 
   readonly existsFullSize = (sourceName: string): Record<string, SQLOutputValue> | null => {
     const row = this.getPhoto(sourceName);
-    if (!row || row.fullsize_cache_id === null || row.fullsize_cache_version !== FULLSIZE_CACHE_VERSION) return null;
+    if (!row || row.fullsize_cache_id === null || row.fullsize_cache_version !== getFullSizeCacheVersion(sourceName)) return null;
     return { storage_type_id: row.fullsize_cache_id, source_size: row.file_size, updated_at: row.modified_at,
       target_path: row.fullsize_cache_id === CACHE_STORAGE_TYPE.PARALLEL ? this.getParallelPath(sourceName) : this.getSidecarPath(sourceName, true) };
   };
@@ -3361,7 +3367,7 @@ export class CacheManager {
       const previous = this.getPhoto(sourceName, db);
       const sourceChanged = previous !== null && (previous.file_size !== sourceStats.size || previous.modified_at !== sourceStats.mtimeMs);
       if (previous?.fullsize_cache_id === CACHE_STORAGE_TYPE.PARALLEL &&
-          (previous.fullsize_cache_version !== FULLSIZE_CACHE_VERSION || sourceChanged)) {
+          (previous.fullsize_cache_version !== getFullSizeCacheVersion(sourceName) || sourceChanged)) {
         await rm(targetPath, { force: true }).catch(() => undefined);
         return null;
       }
@@ -3370,7 +3376,7 @@ export class CacheManager {
         await rm(this.getSidecarPath(sourceName, true), { force: true });
       }
       db.prepare('UPDATE photos SET fullsize_cache_id = :cacheId, fullsize_cache_version = :version WHERE id = :id')
-        .run({ cacheId: CACHE_STORAGE_TYPE.PARALLEL, version: FULLSIZE_CACHE_VERSION, id: row.id });
+        .run({ cacheId: CACHE_STORAGE_TYPE.PARALLEL, version: getFullSizeCacheVersion(sourceName), id: row.id });
       return targetPath;
     } catch { return null; }
   };
@@ -3422,7 +3428,7 @@ export class CacheManager {
     const cacheVersion = full ? previous?.fullsize_cache_version : previous?.thumbnail_cache_version;
     const sourceChanged = previous !== null && (previousSize !== sourceStats.size || previousModified !== sourceStats.mtimeMs);
     const isOhsp = extname(sourceName).toLowerCase() === '.ohsp';
-    const storedVersion = full ? FULLSIZE_CACHE_VERSION
+    const storedVersion = full ? getFullSizeCacheVersion(sourceName)
       : sourceTag === THUMBNAIL_CACHE_TAG || isOhsp ? getThumbnailCacheVersion(sourceName) : null;
     const targetExistedBefore = existsSync(targetPath);
     const versionMismatch = storedVersion !== null && cacheVersion !== storedVersion;
@@ -3874,7 +3880,7 @@ export class CacheManager {
       insertPath.run({ folder });
       const path = findPath.get({ folder }) as { id: number };
       insertPhoto.run({ pathId: path.id, file, size: Number(row.source_size ?? 0), modified: Number(row.updated_at ?? 0), hdr: 0 });
-      updatePhoto.run({ full: full ? 1 : 0, cacheId: storageId, version: full ? FULLSIZE_CACHE_VERSION : tag === THUMBNAIL_CACHE_TAG ? getThumbnailCacheVersion(file) : null, pathId: path.id, file });
+      updatePhoto.run({ full: full ? 1 : 0, cacheId: storageId, version: full ? getFullSizeCacheVersion(file) : tag === THUMBNAIL_CACHE_TAG ? getThumbnailCacheVersion(file) : null, pathId: path.id, file });
     }
     db.exec('DROP TABLE cache_files; DROP TABLE IF EXISTS cache_volume_settings;');
   };
