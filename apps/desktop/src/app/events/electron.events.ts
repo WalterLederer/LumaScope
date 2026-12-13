@@ -826,16 +826,13 @@ const showRectangleCaptureSuccessFeedback = (): void => {
 
   const html = '<!doctype html><html><head><meta charset="utf-8"><style>'
     + 'html,body{margin:0;width:100%;height:100%;overflow:hidden;background:transparent}'
-    + '#frame{position:absolute;inset:1px;border:3px solid #39b9ff;box-shadow:0 0 0 1px rgba(255,255,255,.9),0 0 14px rgba(57,185,255,.85)}'
-    + '@keyframes blink{0%,100%{opacity:1}50%{opacity:.08}}'
+    + '#frame{position:absolute;inset:0;background:rgba(57,185,255,.48);opacity:0;animation:blink .22s ease-in-out 3}'
+    + '@keyframes blink{0%,100%{opacity:0}50%{opacity:1}}'
     + '</style></head><body><div id="frame"></div></body></html>';
   void feedback.loadURL('data:text/html;charset=utf-8,' + encodeURIComponent(html))
     .then(() => {
       if (!feedback.isDestroyed()) {
         feedback.showInactive();
-        void feedback.webContents.executeJavaScript(
-          "document.getElementById('frame').style.animation='blink .22s ease-in-out 3';"
-        );
       }
       setTimeout(() => {
         if (!feedback.isDestroyed()) feedback.destroy();
