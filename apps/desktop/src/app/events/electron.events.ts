@@ -486,22 +486,50 @@ const cropWindowFromMonitorFrame = async (handle: number, targetKey: string): Pr
   if (latestWindowVisibility.get(handle) !== true) {
     throw new Error('The selected application window is partially or fully covered. Bring it fully to the front and try again.');
   }
+
   const geometry = getWindowMonitorGeometry(handle);
+  const left = geometry.windowLeft;
+  const top = geometry.windowTop;
+  const width = geometry.windowRight - geometry.windowLeft;
+  const height = geometry.windowBottom - geometry.windowTop;
+  if (width < 8 || height < 8 || width > 65535 || height > 65535) {
+    throw new Error('The selected window has invalid or unsupported dimensions.');
+  }
+
   const monitors = enumerateDxgiMonitors();
-  const monitorPosition = monitors.findIndex(item => Number(item.handle) === geometry.monitorHandle);
-  if (monitorPosition < 0) throw new Error('The window monitor could not be matched to a DXGI output.');
-  const monitor = monitors[monitorPosition];
-  if (!monitor?.deviceName) throw new Error('The window monitor has no DXGI device name.');
-  const left = Math.max(0, geometry.windowLeft - geometry.monitorLeft);
-  const top = Math.max(0, geometry.windowTop - geometry.monitorTop);
-  const width = Math.min(geometry.windowRight, geometry.monitorRight) - Math.max(geometry.windowLeft, geometry.monitorLeft);
-  const height = Math.min(geometry.windowBottom, geometry.monitorBottom) - Math.max(geometry.windowTop, geometry.monitorTop);
-  if (width < 8 || height < 8) throw new Error('The selected window is outside the captured monitor.');
-  const captured = await captureDxgiRegion(monitor.deviceName, left, top, width, height);
-  const frame: CapturedHdrFrame = {
-    targetKey, width: captured.width, height: captured.height,
-    buffer: Buffer.from(captured.pixels.buffer, captured.pixels.byteOffset, captured.pixels.byteLength)
-  };
+  const buffer = Buffer.alloc(width * height * 8);
+  let capturedArea = 0;
+  for (const monitor of monitors) {
+    const intersectionLeft = Math.max(left, monitor.left);
+    const intersectionTop = Math.max(top, monitor.top);
+    const intersectionRight = Math.min(left + width, monitor.left + monitor.width);
+    const intersectionBottom = Math.min(top + height, monitor.top + monitor.height);
+    const regionWidth = intersectionRight - intersectionLeft;
+    const regionHeight = intersectionBottom - intersectionTop;
+    if (regionWidth <= 0 || regionHeight <= 0) continue;
+    if (!monitor.deviceName) throw new Error('A display intersecting the selected window has no DXGI device name.');
+
+    const captured = await captureDxgiRegion(
+      monitor.deviceName,
+      intersectionLeft - monitor.left,
+      intersectionTop - monitor.top,
+      regionWidth,
+      regionHeight
+    );
+    const source = Buffer.from(captured.pixels.buffer, captured.pixels.byteOffset, captured.pixels.byteLength);
+    const destinationX = intersectionLeft - left;
+    const destinationY = intersectionTop - top;
+    const rowBytes = regionWidth * 8;
+    for (let row = 0; row < regionHeight; row++) {
+      const sourceOffset = row * rowBytes;
+      const destinationOffset = ((destinationY + row) * width + destinationX) * 8;
+      source.copy(buffer, destinationOffset, sourceOffset, sourceOffset + rowBytes);
+    }
+    capturedArea += regionWidth * regionHeight;
+  }
+  if (capturedArea === 0) throw new Error('The selected window does not intersect an active DXGI display.');
+
+  const frame: CapturedHdrFrame = { targetKey, width, height, buffer };
   cachedHdrFrame = frame;
   return frame;
 };
