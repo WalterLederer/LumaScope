@@ -1840,16 +1840,6 @@ export class ImageView {
   protected readonly imageBitDepth = signal<string | null>(null);
 
   protected readonly imageTags = signal<ExifTags | null>(null);
-  private readonly imageMetadataPath = signal<string | null>(null);
-
-  /** Classify only when the EXIF metadata belongs to the currently selected file. */
-  private readonly isCurrentImageHdr = (): boolean => {
-    const sourcePath = this.debugSelectedImagePath;
-    return this.imageMetadataPath() === sourcePath
-      && (sourcePath.toLowerCase().endsWith('.ohsp')
-        || imageDynamicRange(sourcePath, this.imageTags(), this.imageBitDepth()) === 'HDR');
-  };
-
   protected readonly exifXmpTags = signal<ExifTags | null>(null);
   protected readonly exifXmpPath = signal('');
   protected readonly exifXmpStatus = signal('');
@@ -3098,24 +3088,10 @@ export class ImageView {
       const pending = this.hdrSourcePending();
       const dimensions = this.imageDimensions();
       const sourcePath = this.debugSelectedImagePath;
-      const metadataPath = this.imageMetadataPath();
-      if (!enabled || decoding || dimensions.width <= 0 || dimensions.height <= 0 || metadataPath !== sourcePath) return;
+      if (!enabled || decoding || dimensions.width <= 0 || dimensions.height <= 0 || !sourcePath || sourcePath === 'none' || sourcePath === 'unknown') return;
 
-      if (!this.isCurrentImageHdr()) {
-        // SDR images use the existing CSS <img> magnifier directly. Do not
-        // ask the HDR worker to open a source that cannot contain HDR pixels.
-        if (this.loupeRendererMode() !== 'css') {
-          this.loupeRendererMode.set('css');
-          this.hdrLoupeRenderer.dispose();
-        }
-        this.hdrLoupeActive.set(false);
-        this.hdrSourcePending.set(false);
-        // Drain any previous HDR open that was still queued when navigation
-        // switched to this SDR image.
-        void this.desktop?.HdrSource.release().catch(() => undefined);
-        return;
-      }
-
+      // HdrSource provides the same linear FP16 pixel representation for SDR
+      // and HDR, so both sources use the same WebGPU loupe renderer.
       if (this.loupeRendererMode() !== 'webgpu') this.loupeRendererMode.set('webgpu');
       if (!geometry && !pending) void this.captureLoupeAfterRender();
     });
@@ -3176,7 +3152,6 @@ export class ImageView {
       )
       .subscribe(image => {
         this.debugSelectedImagePath = image?.path ?? 'none';
-        this.imageMetadataPath.set(null);
         // Changing the selected Gallery row must never switch tabs automatically.
         // The Image tab is entered only through an explicit tab click.
         if (!image) {
@@ -3268,11 +3243,9 @@ export class ImageView {
       )
       .subscribe(({ path, tags }) => {
         if (this.debugSelectedImagePath !== path) return;
-        this.imageMetadataPath.set(path);
         this.imageTags.set(tags);
         this.imageBitDepth.set(tags === null ? null : this.getBitDepth(tags));
-        // The HDR corrections overlay shares the HDR source with the loupe.
-        // Start it only after metadata for this exact image is available.
+        // The corrections overlay shares the unified SDR/HDR source with the loupe.
         if (this.hdrImageAdjustmentActive()) void this.renderHdrImageAdjustments(true);
         // Keep the Image tab's File and Color sections synchronized even when
         // the EXIF details panel was not expanded when the request completed.
@@ -4084,18 +4057,7 @@ export class ImageView {
   private readonly renderHdrImageAdjustments = async (recapture = false): Promise<void> => {
     if (!this.hdrImageAdjustmentActive()) return;
     const sourcePath = this.debugSelectedImagePath;
-    if (!sourcePath || sourcePath === 'unknown' || sourcePath === 'none' || this.imageMetadataPath() !== sourcePath) return;
-    if (!this.isCurrentImageHdr()) {
-      this.hdrImageAdjustmentRequest++;
-      this.hdrImageAdjustmentRecaptureQueued = false;
-      this.hdrImageAdjustmentPending.set(false);
-      this.hdrImageAdjustmentReady.set(false);
-      this.hdrImageAdjustmentRegion = null;
-      this.hdrImageAdjustmentRenderer.dispose();
-      this.hdrSourceDimensions = null;
-      void this.desktop?.HdrSource.release().catch(() => undefined);
-      return;
-    }
+    if (!sourcePath || sourcePath === 'unknown' || sourcePath === 'none') return;
     if (recapture) {
       this.hdrImageAdjustmentRegion = null;
       this.hdrImageAdjustmentReady.set(false);
@@ -4292,15 +4254,8 @@ export class ImageView {
     const desktop = this.desktop;
     const sourcePath = this.debugSelectedImagePath;
     if (!this.loupeEnabled() || !desktop || this.hdrSourcePending() || this.hdrSourceDimensions) return;
-    // Wait until EXIF metadata belongs to the currently selected path. The
-    // previous image's metadata is intentionally retained during navigation.
-    if (!sourcePath || sourcePath === 'unknown' || sourcePath === 'none' || this.imageMetadataPath() !== sourcePath) return;
-    if (!this.isCurrentImageHdr()) {
-      this.loupeRendererMode.set('css');
-      this.hdrLoupeActive.set(false);
-      return;
-    }
-    if (this.loupeRendererMode() !== 'webgpu') return;
+    if (!sourcePath || sourcePath === 'unknown' || sourcePath === 'none') return;
+    if (this.loupeRendererMode() !== 'webgpu') this.loupeRendererMode.set('webgpu');
     const request = ++this.loupeCaptureRequest;
     this.loupeCaptureError.set(null);
     this.hdrLoupeActive.set(false);
@@ -4314,9 +4269,9 @@ export class ImageView {
       return;
     }
     try {
-      const sourceDimensions = await desktop.HdrSource.open(sourcePath);
+      const source = await desktop.HdrSource.open(sourcePath);
       if (request !== this.loupeCaptureRequest || sourcePath !== this.debugSelectedImagePath) return;
-      this.hdrSourceDimensions = sourceDimensions;
+      this.hdrSourceDimensions = { width: source.width, height: source.height };
       this.loupeCaptureGeometry.set(null);
       const lastMouse = this.lastMousePosition();
       if (lastMouse) this.sampleLoupeAtPosition(lastMouse, true);
