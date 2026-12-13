@@ -268,6 +268,10 @@ async function decodeCameraRawToVips(
         ? sourcePixels.length / pixelCount
         : null;
 
+      const centerWidth = Math.floor(rawWidth * 0.2);
+      const centerHeight = Math.floor(rawHeight * 0.2);
+      const centerLeft = Math.floor((rawWidth - centerWidth) / 2);
+      const centerTop = Math.floor((rawHeight - centerHeight) / 2);
       let channels: Array<Record<string, number | { x: number; y: number }>> | null = null;
       let centerChannels: Array<Record<string, number>> | null = null;
       let centerRegion: { left: number; top: number; right: number; bottom: number } | null = null;
@@ -279,10 +283,6 @@ async function decodeCameraRawToVips(
         const maxPosition = Array<{ x: number; y: number }>(channelCount).fill({ x: -1, y: -1 });
         const centerMinimum = Array<number>(Math.min(channelCount, 3)).fill(65535);
         const centerMaximum = Array<number>(Math.min(channelCount, 3)).fill(0);
-        const centerWidth = Math.floor(rawWidth * 0.2);
-        const centerHeight = Math.floor(rawHeight * 0.2);
-        const centerLeft = Math.floor((rawWidth - centerWidth) / 2);
-        const centerTop = Math.floor((rawHeight - centerHeight) / 2);
         centerRegion = {
           left: centerLeft,
           top: centerTop,
@@ -364,7 +364,6 @@ async function decodeCameraRawToVips(
           const maximum = [ -Infinity, -Infinity, -Infinity ];
           const centerMinimum = [ Infinity, Infinity, Infinity ];
           const centerMaximum = [ -Infinity, -Infinity, -Infinity ];
-          const centerCount = centerWidth * centerHeight;
           const aboveWhite = [ 0, 0, 0 ];
           const belowZero = [ 0, 0, 0 ];
           let clippedGreenPixel: number[] | null = null;
