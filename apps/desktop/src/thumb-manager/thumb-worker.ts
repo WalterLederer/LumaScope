@@ -262,21 +262,51 @@ async function decodeCameraRawToVips(
         ? sourcePixels.length / pixelCount
         : null;
 
-      let channels: Array<Record<string, number>> | null = null;
+      let channels: Array<Record<string, number | { x: number; y: number }>> | null = null;
+      let centerChannels: Array<Record<string, number>> | null = null;
+      let centerRegion: { left: number; top: number; right: number; bottom: number } | null = null;
       if (sourcePixels && channelCount !== null && channelCount >= 1 && channelCount <= 4) {
         const histograms = Array.from({ length: channelCount }, () => new Uint32Array(65536));
+        const centerHistograms = Array.from({ length: Math.min(channelCount, 3) }, () => new Uint32Array(65536));
         const minimum = Array<number>(channelCount).fill(65535);
         const maximum = Array<number>(channelCount).fill(0);
-        for (let offset = 0; offset + channelCount <= sourcePixels.length; offset += channelCount) {
+        const maxPosition = Array<{ x: number; y: number }>(channelCount).fill({ x: -1, y: -1 });
+        const centerMinimum = Array<number>(Math.min(channelCount, 3)).fill(65535);
+        const centerMaximum = Array<number>(Math.min(channelCount, 3)).fill(0);
+        const centerWidth = Math.floor(rawWidth * 0.2);
+        const centerHeight = Math.floor(rawHeight * 0.2);
+        const centerLeft = Math.floor((rawWidth - centerWidth) / 2);
+        const centerTop = Math.floor((rawHeight - centerHeight) / 2);
+        centerRegion = {
+          left: centerLeft,
+          top: centerTop,
+          right: centerLeft + centerWidth,
+          bottom: centerTop + centerHeight
+        };
+
+        for (let pixel = 0; pixel < rawWidth * rawHeight; pixel++) {
+          const x = pixel % rawWidth;
+          const y = Math.floor(pixel / rawWidth);
+          const offset = pixel * channelCount;
+          const inCenter = x >= centerLeft && x < centerLeft + centerWidth &&
+            y >= centerTop && y < centerTop + centerHeight;
           for (let channel = 0; channel < channelCount; channel++) {
             const value = sourcePixels[offset + channel];
             histograms[channel][value]++;
             minimum[channel] = Math.min(minimum[channel], value);
-            maximum[channel] = Math.max(maximum[channel], value);
+            if (value > maximum[channel]) {
+              maximum[channel] = value;
+              maxPosition[channel] = { x, y };
+            }
+            if (inCenter && channel < centerHistograms.length) {
+              centerHistograms[channel][value]++;
+              centerMinimum[channel] = Math.min(centerMinimum[channel], value);
+              centerMaximum[channel] = Math.max(centerMaximum[channel], value);
+            }
           }
         }
-        const percentile = (histogram: Uint32Array, fraction: number): number => {
-          const target = Math.ceil(sourcePixels.length / channelCount! * fraction);
+        const percentile = (histogram: Uint32Array, fraction: number, count: number): number => {
+          const target = Math.ceil(count * fraction);
           let accumulated = 0;
           for (let value = 0; value < histogram.length; value++) {
             accumulated += histogram[value];
@@ -287,12 +317,22 @@ async function decodeCameraRawToVips(
         channels = histograms.map((histogram, channel) => ({
           min: minimum[channel],
           max: maximum[channel],
-          p50: percentile(histogram, 0.5),
-          p90: percentile(histogram, 0.9),
-          p99: percentile(histogram, 0.99),
-          p999: percentile(histogram, 0.999),
-          p9999: percentile(histogram, 0.9999),
-          atMaximum: histogram[maximum[channel]]
+          maxPosition: maxPosition[channel],
+          p50: percentile(histogram, 0.5, rawWidth * rawHeight),
+          p90: percentile(histogram, 0.9, rawWidth * rawHeight),
+          p99: percentile(histogram, 0.99, rawWidth * rawHeight),
+          p999: percentile(histogram, 0.999, rawWidth * rawHeight),
+          p9999: percentile(histogram, 0.9999, rawWidth * rawHeight),
+          at4095: histogram[4095]
+        }));
+        centerChannels = centerHistograms.map((histogram, channel) => ({
+          min: centerMinimum[channel],
+          max: centerMaximum[channel],
+          p50: percentile(histogram, 0.5, centerWidth * centerHeight),
+          p90: percentile(histogram, 0.9, centerWidth * centerHeight),
+          p99: percentile(histogram, 0.99, centerWidth * centerHeight),
+          p999: percentile(histogram, 0.999, centerWidth * centerHeight),
+          at4095: histogram[4095]
         }));
       }
 
@@ -309,7 +349,9 @@ async function decodeCameraRawToVips(
         linearMax: [ 0, 1, 2, 3 ].map((channel) => decoder.getLinearMax(channel)),
         colorMaximum: decoder.getColorMaximum(),
         dataMaximum: decoder.getDataMaximum(),
-        channels
+        channels,
+        centerRegion,
+        centerChannels
       });
     }
 
