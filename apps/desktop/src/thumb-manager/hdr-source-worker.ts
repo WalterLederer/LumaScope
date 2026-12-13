@@ -246,17 +246,12 @@ const decodeWeightedUhdr = (
 
 const openSource = async (source: string, key: string, displayHeadroom: number): Promise<{ width: number; height: number; diagnostics: Record<string, unknown> }> => {
   if (sourceKey === key && sourcePixels) return { width: sourceWidth, height: sourceHeight, diagnostics: sourceDiagnostics ?? {} };
-  sourcePixels = null;
-  sourceKey = null;
-  sourceWidth = 0;
-  sourceHeight = 0;
-  sourceDiagnostics = null;
 
   const vips = await getVips();
   using encoded = vips.Image.newFromFile(source, { access: 'random' });
-  sourceDiagnostics = readUhdrGainmapMetadata(encoded);
+  const diagnostics = readUhdrGainmapMetadata(encoded);
   const weighted = decodeWeightedUhdr(vips, encoded, displayHeadroom);
-  if (weighted) sourceDiagnostics = { ...sourceDiagnostics, gainmapWeight: weighted.gainmapWeight, displayHeadroom };
+  const decodedDiagnostics = weighted ? { ...diagnostics, gainmapWeight: weighted.gainmapWeight, displayHeadroom } : diagnostics;
   using linear = weighted?.image ?? encoded.uhdr2scRGB();
   if (linear.bands < 3) throw new Error('The HDR source does not contain three RGB channels.');
 
@@ -270,12 +265,14 @@ const openSource = async (source: string, key: string, displayHeadroom: number):
     }
     const half = new Uint16Array(width * height * 3);
     for (let index = 0; index < half.length; index++) half[index] = floatToHalf(Number(pixels[index]));
-    sourcePixels = half;
+    const decodedPixels = half;
+    sourcePixels = decodedPixels;
   }
   sourceKey = key;
   sourceWidth = width;
   sourceHeight = height;
-  return { width, height, diagnostics: sourceDiagnostics ?? {} };
+  sourceDiagnostics = decodedDiagnostics;
+  return { width, height, diagnostics: sourceDiagnostics };
 };
 
 const halfToFloat = (half: number): number => {
