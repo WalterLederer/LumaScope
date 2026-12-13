@@ -103,16 +103,11 @@ const queryDxgiOutputs = (): Array<Omit<HdrDisplayInfo, 'sdrWhiteLevelNits' | 'r
             if (queryResult !== 0) continue;
             output6 = readPointer(output6Buffer);
             if (!output6) continue;
-            const description = {
-              deviceName: '',
-              desktopCoordinates: { left: 0, top: 0, right: 0, bottom: 0 },
-              attachedToDesktop: 0, rotation: 0, monitor: 0,
-              bitsPerColor: 0, colorSpace: 0,
-              redPrimary: [ 0, 0 ], greenPrimary: [ 0, 0 ], bluePrimary: [ 0, 0 ],
-              whitePoint: [ 0, 0 ], minLuminance: 0, maxLuminance: 0, maxFullFrameLuminance: 0
-            };
+            const descriptionBuffer = Buffer.alloc(koffi.sizeof(DxgiOutputDesc1));
             const getDesc1 = comMethod(output6, 27, getDesc1Type);
-            if (getDesc1(description) !== 0 || !description.attachedToDesktop || !description.deviceName) continue;
+            if (getDesc1(descriptionBuffer) !== 0) continue;
+            const description = koffi.decode(descriptionBuffer, DxgiOutputDesc1) as Record<string, any>;
+            if (!description.attachedToDesktop || !description.deviceName) continue;
             results.push({
               deviceName: String(description.deviceName),
               colorSpace: Number(description.colorSpace),
