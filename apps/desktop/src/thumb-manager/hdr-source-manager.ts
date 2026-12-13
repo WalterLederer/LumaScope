@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { basename, extname, join } from 'node:path';
 import { stat } from 'node:fs/promises';
 import { Worker } from 'node:worker_threads';
+import { BrowserWindow } from 'electron';
 import { IpcHandler } from '../app/decorators/ipc-handler';
 import { Injector } from '../injector/injector';
 import { getFullSizeDerivative } from '../protocol-handler/full-size-derivative';
@@ -27,7 +28,7 @@ export class HdrSourceManager {
   private readonly workerPath = join(__dirname, 'hdr-source-worker.js');
   private worker: Worker | null = null;
   private readonly pending = new Map<string, PendingRequest>();
-  private activeSource: { path: string; key: string } | null = null;
+  private activeSource: { path: string; key: string; displayHeadroom: number } | null = null;
   private terminated = false;
 
   constructor() {
@@ -35,11 +36,32 @@ export class HdrSourceManager {
     registerAppShutdownTask('HDR source worker', () => this.terminate());
   }
 
+
+  private readonly getDisplayHeadroom = (): { displayHeadroom: number; diagnostics: ReturnType<typeof queryWindowsHdrDisplayHeadroom> } => {
+    const diagnostics = queryWindowsHdrDisplayHeadroom();
+    const window = BrowserWindow.getFocusedWindow() ?? BrowserWindow.getAllWindows()[0] ?? null;
+    const bounds = window?.getBounds();
+    if (!bounds) return { displayHeadroom: 1, diagnostics };
+    const centerX = bounds.x + bounds.width / 2;
+    const centerY = bounds.y + bounds.height / 2;
+    const display = diagnostics.displays.find(candidate =>
+      centerX >= candidate.desktopCoordinates.left && centerX < candidate.desktopCoordinates.right &&
+      centerY >= candidate.desktopCoordinates.top && centerY < candidate.desktopCoordinates.bottom
+    );
+    return {
+      displayHeadroom: display?.hdrEnabled && display.relativeHeadroom !== null
+        ? display.relativeHeadroom
+        : 1,
+      diagnostics
+    };
+  };
+
   @IpcHandler({ name: 'HdrSource.open' })
   readonly open = async (_: unknown, source: string): Promise<{ width: number; height: number }> => {
     console.info(`[HDR source] open requested ${JSON.stringify({ file: basename(source), extension: extname(source).toLowerCase() })}`);
-    const displayHeadroom = queryWindowsHdrDisplayHeadroom();
-    console.info(`[HDR source] Windows display headroom ${JSON.stringify(displayHeadroom)}`);
+    const display = this.getDisplayHeadroom();
+    const displayHeadroom = display.displayHeadroom;
+    console.info(`[HDR source] Windows display headroom ${JSON.stringify(display.diagnostics)}`);
     this.activeSource = null;
     const injector = Injector.getInstance();
     const thumbManager = injector.inject('ThumbManager');
@@ -52,15 +74,15 @@ export class HdrSourceManager {
       throw new Error('The selected image does not contain an HDR source.');
     }
     const sourceStat = await stat(resolvedSource);
-    const key = `${resolvedSource}:${sourceStat.size}:${sourceStat.mtimeMs}:${sourceStat.ctimeMs}`;
-    const response = await this.request({ type: 'open', source: resolvedSource, key });
+    const key = `${resolvedSource}:${sourceStat.size}:${sourceStat.mtimeMs}:${sourceStat.ctimeMs}:headroom:${displayHeadroom}`;
+    const response = await this.request({ type: 'open', source: resolvedSource, key, displayHeadroom });
     if (!response.success || !response.width || !response.height) {
       throw new Error(response.error ?? 'The HDR source could not be opened.');
     }
     const gainmapDiagnostics = response.diagnostics ?? {};
     const capacityMinStops = typeof gainmapDiagnostics.hdrCapacityMin === 'number' ? gainmapDiagnostics.hdrCapacityMin : null;
     const capacityMaxStops = typeof gainmapDiagnostics.hdrCapacityMax === 'number' ? gainmapDiagnostics.hdrCapacityMax : null;
-    const gainmapWeightsByDisplay = displayHeadroom.displays.flatMap(display => {
+    const gainmapWeightsByDisplay = display.diagnostics.displays.flatMap(display => {
       if (!display.hdrEnabled || display.relativeHeadroom === null || capacityMinStops === null || capacityMaxStops === null) return [];
       const denominator = capacityMaxStops - capacityMinStops;
       const weight = denominator > 0
@@ -69,7 +91,7 @@ export class HdrSourceManager {
       return [{ deviceName: display.deviceName, displayHeadroom: display.relativeHeadroom, gainmapWeight: weight }];
     });
     console.info(`[HDR source] decoded ${JSON.stringify({ file: basename(resolvedSource), width: response.width, height: response.height, ...gainmapDiagnostics, gainmapWeightsByDisplay })}`);
-    this.activeSource = { path: resolvedSource, key };
+    this.activeSource = { path: resolvedSource, key, displayHeadroom };
     return { width: response.width, height: response.height };
   };
 
@@ -78,7 +100,10 @@ export class HdrSourceManager {
     const derivative = await getFullSizeDerivative(source, injector.inject('CacheManager'), injector.inject('ThumbManager'), 'histogram');
     const resolvedSource = derivative ?? source;
     const sourceStat = await stat(resolvedSource);
-    const key = `${resolvedSource}:${sourceStat.size}:${sourceStat.mtimeMs}:${sourceStat.ctimeMs}`;
+    const displayHeadroom = this.activeSource?.path === resolvedSource
+      ? this.activeSource.displayHeadroom
+      : this.getDisplayHeadroom().displayHeadroom;
+    const key = `${resolvedSource}:${sourceStat.size}:${sourceStat.mtimeMs}:${sourceStat.ctimeMs}:headroom:${displayHeadroom}`;
     const thumbManager = injector.inject('ThumbManager');
     const metadata = await thumbManager.getImageMetadata(resolvedSource);
     if (metadata && !metadata.isHdr) {
@@ -86,8 +111,8 @@ export class HdrSourceManager {
       if (sdrHistogram) return sdrHistogram;
       throw new Error('The SDR image histogram could not be calculated.');
     }
-    if (this.activeSource?.path === resolvedSource) this.activeSource = { path: resolvedSource, key };
-    const response = await this.request({ type: 'histogram', source: resolvedSource, key });
+    if (this.activeSource?.path === resolvedSource) this.activeSource = { path: resolvedSource, key, displayHeadroom };
+    const response = await this.request({ type: 'histogram', source: resolvedSource, key, displayHeadroom });
     if (!response.success || !response.histogram) {
       throw new Error(response.error ?? 'The HDR source histogram could not be calculated.');
     }
@@ -103,7 +128,7 @@ export class HdrSourceManager {
     // A worker request must never leave the pointer sampler blocked forever.
     // If decoding/another queued task stalls the worker, restart it and let the
     // renderer fall back rather than freezing the loupe permanently.
-    const response = await this.request({ type: 'region', source: source.path, key: source.key, x, y, width, height }, 8000);
+    const response = await this.request({ type: 'region', source: source.path, key: source.key, displayHeadroom: source.displayHeadroom, x, y, width, height }, 8000);
     if (!response.success || !response.data || response.width === undefined || response.height === undefined) {
       if (!response.success) throw new Error(response.error ?? 'The HDR source region could not be read.');
       return null;
