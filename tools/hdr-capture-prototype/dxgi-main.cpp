@@ -471,6 +471,15 @@ int wmain(int argc, wchar_t** argv)
 {
     try
     {
+        const bool serverMode = argc > 1 && wcscmp(argv[1], L"--server") == 0;
+        const bool loupeMode = argc > 1 && wcscmp(argv[1], L"--loupe") == 0;
+        if (serverMode)
+        {
+            // stdout is a binary pipe in server mode; keep diagnostics on stderr.
+            std::cout.rdbuf(std::cerr.rdbuf());
+            std::wcout.rdbuf(std::wcerr.rdbuf());
+        }
+
         // Desktop Duplication can reject processes without per-monitor DPI awareness.
         const BOOL dpiSet = SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
         const DWORD dpiError = dpiSet ? ERROR_SUCCESS : GetLastError();
@@ -481,14 +490,6 @@ int wmain(int argc, wchar_t** argv)
                       dpiError == ERROR_ACCESS_DENIED ? "already configured" : "no")
                   << "\n";
 
-        const bool serverMode = argc > 1 && wcscmp(argv[1], L"--server") == 0;
-        const bool loupeMode = argc > 1 && wcscmp(argv[1], L"--loupe") == 0;
-        if (serverMode)
-        {
-            // stdout is a binary pipe in server mode; keep diagnostics on stderr.
-            std::cout.rdbuf(std::cerr.rdbuf());
-            std::wcout.rdbuf(std::wcerr.rdbuf());
-        }
         const std::filesystem::path outputPath = loupeMode
             ? (argc > 2 ? std::filesystem::path(argv[2]) : std::filesystem::current_path() / L"dxgi-loupe")
             : (argc > 1 ? std::filesystem::path(argv[1]) : std::filesystem::current_path() / L"dxgi-region");
