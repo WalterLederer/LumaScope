@@ -42,7 +42,6 @@
   "overrides": {},
   "dependencies": {
     "@colorhythm/libraw-wasm": "1.1.1",
-    "@screen-capture/node": "1.1.0",
     "@tesseract.js-data/deu": "1.0.0",
     "@tesseract.js-data/eng": "1.0.0",
     "electron-updater": "6.8.9",
@@ -129,7 +128,6 @@
     "syncDesktopName": true
   },
   "optionalDependencies": {
-    "@screen-capture/node-win32-x64-msvc": "^1.1.0",
     "node-windows-readdir-fast": "1.0.3"
   }
 }
