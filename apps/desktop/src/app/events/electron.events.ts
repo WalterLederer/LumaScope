@@ -793,7 +793,23 @@ const captureRectangleFrame = async (ownerWindow?: Electron.BrowserWindow | null
   const width = selection.width - horizontalInset * 2;
   const height = selection.height - bottomInset;
   if (width < 8 || height < 8) throw new Error('The selected rectangle is outside the display.');
+  const captureStarted = performance.now();
   const captured = await captureDxgiRegion(selection.deviceName, left, top, width, height);
+  const capturePixels = captured.pixels;
+  let nonBlackSamples = 0;
+  for (let index = 0; index < capturePixels.length; index += 256) {
+    if (capturePixels[index] !== 0 || capturePixels[index + 1] !== 0 || capturePixels[index + 2] !== 0) nonBlackSamples++;
+  }
+  const centerOffset = (Math.floor(captured.height / 2) * captured.width + Math.floor(captured.width / 2)) * 4;
+  console.info('[Capture Rectangle] DXGI readback', {
+    device: selection.deviceName,
+    width: captured.width,
+    height: captured.height,
+    durationMs: Math.round((performance.now() - captureStarted) * 10) / 10,
+    nonBlackSamples,
+    sampledPixels: Math.ceil(capturePixels.length / 256),
+    centerRgba16: Array.from(capturePixels.subarray(centerOffset, centerOffset + 4))
+  });
   const frame: CapturedHdrFrame = {
     targetKey: 'rectangle', width: captured.width, height: captured.height,
     buffer: Buffer.from(captured.pixels.buffer, captured.pixels.byteOffset, captured.pixels.byteLength)
