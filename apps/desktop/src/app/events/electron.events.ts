@@ -326,6 +326,12 @@ const captureHdrFrame = async (target: CaptureTarget): Promise<CapturedHdrFrame>
         'The selected application window is minimized. Restore it before capturing.'
       );
     }
+    const currentWindow = enumerateTopLevelWindows().find(window => window.handle === target.handle);
+    if (!currentWindow || currentWindow.isFullyVisible !== true) {
+      throw new Error(
+        'The selected application window is partially or fully covered by another window. Bring it fully to the front and try again.'
+      );
+    }
   }
 
   const targetKey = captureTargetKey(target);
@@ -1538,6 +1544,7 @@ const enumerateTopLevelWindows = (): CaptureSources['windows'] => {
 
   const runEnumeration = (): CaptureSources['windows'] => {
     const rows: CaptureSources['windows'] = [];
+    const visibleWindowRects: Array<{ handle: number; zOrder: number; rect: Win32Rect }> = [];
     let callbackError: Error | null = null;
     let zOrder = 0;
 
@@ -1545,6 +1552,15 @@ const enumerateTopLevelWindows = (): CaptureSources['windows'] => {
       const currentZOrder = zOrder++;
       try {
         if (IsWindowVisible(handle) === 0) return 1;
+
+        // Keep every visible top-level window as an occlusion candidate, even
+        // when it has no title and therefore is not shown in the source list.
+        const rect = { Left: 0, Top: 0, Right: 0, Bottom: 0 };
+        const hasRect = GetWindowRect(handle, rect) !== 0;
+        const isMinimized = IsIconic(handle) !== 0;
+        if (hasRect && !isMinimized && rect.Right > rect.Left && rect.Bottom > rect.Top) {
+          visibleWindowRects.push({ handle, zOrder: currentZOrder, rect: { ...rect } });
+        }
 
         const titleBuffer = Buffer.alloc(2048);
         const titleLength = GetWindowTextW(handle, titleBuffer, titleBuffer.length / 2);
@@ -1557,11 +1573,8 @@ const enumerateTopLevelWindows = (): CaptureSources['windows'] => {
         GetWindowThreadProcessId(handle, processIdOut);
         const processId = Number(processIdOut[0]) || 0;
 
-        const rect = { Left: 0, Top: 0, Right: 0, Bottom: 0 };
-        const hasRect = GetWindowRect(handle, rect) !== 0;
         const width = hasRect ? Math.max(0, rect.Right - rect.Left) : 0;
         const height = hasRect ? Math.max(0, rect.Bottom - rect.Top) : 0;
-        const isMinimized = IsIconic(handle) !== 0;
 
         let executablePath: string | undefined;
         // Only inspect a process when its window is large enough to be a useful capture source.
@@ -1641,8 +1654,21 @@ const enumerateTopLevelWindows = (): CaptureSources['windows'] => {
     // Exclude the first 30 native Z-order entries. These are commonly
     // transient/system-owned windows (for example TextInputHost) rather than
     // useful application capture sources. Keep the original Z-order values.
+    const intersects = (a: Win32Rect, b: Win32Rect): boolean =>
+      Math.max(a.Left, b.Left) < Math.min(a.Right, b.Right)
+      && Math.max(a.Top, b.Top) < Math.min(a.Bottom, b.Bottom);
+
     return rows
       .filter(row => row.zOrder >= 30)
+      .map(row => {
+        const target = visibleWindowRects.find(item => item.handle === row.handle);
+        const isFullyVisible = !!target && !visibleWindowRects.some(item =>
+          item.zOrder < row.zOrder
+          && item.handle !== row.handle
+          && intersects(item.rect, target.rect)
+        );
+        return { ...row, isFullyVisible };
+      })
       .sort((a, b) => a.zOrder - b.zOrder);
   };
 
