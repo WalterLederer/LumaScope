@@ -528,7 +528,9 @@ int wmain(int argc, wchar_t** argv)
     try
     {
         const bool serverMode = argc > 1 && wcscmp(argv[1], L"--server") == 0;
+#ifndef LUMASCOPE_DXGI_LOUPE_SERVER_ONLY
         const bool loupeMode = argc > 1 && wcscmp(argv[1], L"--loupe") == 0;
+#endif
         if (serverMode)
         {
             // stdout is a binary pipe in server mode; keep diagnostics on stderr.
@@ -546,9 +548,11 @@ int wmain(int argc, wchar_t** argv)
                       dpiError == ERROR_ACCESS_DENIED ? "already configured" : "no")
                   << "\n";
 
+#ifndef LUMASCOPE_DXGI_LOUPE_SERVER_ONLY
         const std::filesystem::path outputPath = loupeMode
             ? (argc > 2 ? std::filesystem::path(argv[2]) : std::filesystem::current_path() / L"dxgi-loupe")
             : (argc > 1 ? std::filesystem::path(argv[1]) : std::filesystem::current_path() / L"dxgi-region");
+#endif
 
         POINT cursor{};
         if (!GetCursorPos(&cursor)) CheckHr(HRESULT_FROM_WIN32(GetLastError()), "GetCursorPos");
