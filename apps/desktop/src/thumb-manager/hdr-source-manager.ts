@@ -125,7 +125,7 @@ export class HdrSourceManager {
       throw new Error('The SDR image histogram could not be calculated.');
     }
     if (this.activeSource?.path === resolvedSource) this.activeSource = { ...this.activeSource, key, displayHeadroom };
-    const response = await this.request({ type: 'histogram', source: resolvedSource, key, displayHeadroom });
+    const response = await this.request({ type: 'histogram', source: resolvedSource, key, displayHeadroom, dynamicRange: 'hdr' });
     if (!response.success || !response.histogram) {
       throw new Error(response.error ?? 'The HDR source histogram could not be calculated.');
     }
@@ -136,13 +136,13 @@ export class HdrSourceManager {
     width: number; height: number; x: number; y: number; data: Uint16Array;
   } | null> => this.serializeSourceOperation(async () => {
     const source = this.activeSource;
-    if (!source) throw new Error('No HDR image source is active.');
+    if (!source) throw new Error('No image source is active.');
     // A worker request must never leave the pointer sampler blocked forever.
     // If decoding/another queued task stalls the worker, restart it and let the
     // renderer fall back rather than freezing the loupe permanently.
-    const response = await this.request({ type: 'region', source: source.path, key: source.key, displayHeadroom: source.displayHeadroom, x, y, width, height }, 8000);
+    const response = await this.request({ type: 'region', source: source.path, key: source.key, displayHeadroom: source.displayHeadroom, dynamicRange: source.dynamicRange, x, y, width, height }, 8000);
     if (!response.success || !response.data || response.width === undefined || response.height === undefined) {
-      if (!response.success) throw new Error(response.error ?? 'The HDR source region could not be read.');
+      if (!response.success) throw new Error(response.error ?? 'The image source region could not be read.');
       return null;
     }
     return { width: response.width, height: response.height, x: response.x ?? 0, y: response.y ?? 0, data: response.data };
