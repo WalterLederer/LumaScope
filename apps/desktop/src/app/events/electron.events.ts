@@ -326,8 +326,8 @@ const captureHdrFrame = async (target: CaptureTarget): Promise<CapturedHdrFrame>
         'The selected application window is minimized. Restore it before capturing.'
       );
     }
-    const currentWindow = enumerateTopLevelWindows().find(window => window.handle === target.handle);
-    if (!currentWindow || currentWindow.isFullyVisible !== true) {
+    enumerateTopLevelWindows();
+    if (latestWindowVisibility.get(target.handle) !== true) {
       throw new Error(
         'The selected application window is partially or fully covered by another window. Bring it fully to the front and try again.'
       );
@@ -424,7 +424,7 @@ const getForegroundWindowHandle = () => {
     ? Number(previewWindow.getNativeWindowHandle().readBigUInt64LE(0))
     : 0;
   const candidate = enumerateTopLevelWindows().find(window =>
-    window.isTopWindowCandidate && window.handle !== previewHandle
+    window.isTopWindowCandidate && window.isFullyVisible === true && window.handle !== previewHandle
   );
   if (!candidate) {
     throw new Error('No eligible Top Window was found. Refresh the source list and inspect the window sizes and minimized states.');
@@ -1504,6 +1504,7 @@ const queryWindowsMonitorHdrModes = (): Record<string, boolean | null> => {
 };
 
 let cachedTopLevelWindowEnumerator: (() => CaptureSources['windows']) | null = null;
+let latestWindowVisibility = new Map<number, boolean>();
 
 const enumerateTopLevelWindows = (): CaptureSources['windows'] => {
   if (cachedTopLevelWindowEnumerator) return cachedTopLevelWindowEnumerator();
@@ -1658,17 +1659,18 @@ const enumerateTopLevelWindows = (): CaptureSources['windows'] => {
       Math.max(a.Left, b.Left) < Math.min(a.Right, b.Right)
       && Math.max(a.Top, b.Top) < Math.min(a.Bottom, b.Bottom);
 
+    latestWindowVisibility = new Map(visibleWindowRects.map(target => [
+      target.handle,
+      !visibleWindowRects.some(item =>
+        item.zOrder < target.zOrder
+        && item.handle !== target.handle
+        && intersects(item.rect, target.rect)
+      )
+    ]));
+
     return rows
       .filter(row => row.zOrder >= 30)
-      .map(row => {
-        const target = visibleWindowRects.find(item => item.handle === row.handle);
-        const isFullyVisible = !!target && !visibleWindowRects.some(item =>
-          item.zOrder < row.zOrder
-          && item.handle !== row.handle
-          && intersects(item.rect, target.rect)
-        );
-        return { ...row, isFullyVisible };
-      })
+      .map(row => ({ ...row, isFullyVisible: latestWindowVisibility.get(row.handle) === true }))
       .sort((a, b) => a.zOrder - b.zOrder);
   };
 
