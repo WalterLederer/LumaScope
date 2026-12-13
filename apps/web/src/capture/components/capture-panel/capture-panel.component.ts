@@ -547,12 +547,7 @@ export class CapturePanelComponent {
     this.sourceDiagnostics.set('');
     this.status.set('Capturing source preview…');
     try {
-      const previewStartedAt = performance.now();
       const preview = await this.captureService.preview(target);
-      if (target.kind === 'rectangle') console.info('[Capture Rectangle] renderer preview received', JSON.stringify({
-        ipcRoundTripMs: Number((performance.now() - previewStartedAt).toFixed(1)),
-        width: preview.width, height: preview.height, fp16Bytes: preview.pixels.byteLength
-      }));
       if (requestId !== this.previewRequestId) return;
       this.setPreviewFrame(preview);
       this.previewSize.set(`${preview.width} × ${preview.height}`);
@@ -932,20 +927,12 @@ export class CapturePanelComponent {
     this.capturing.set(true);
     try {
       this.status.set('Preparing SDR clipboard image…');
-      const pngStartedAt = performance.now();
       const pngData = await this.createSdrClipboardPng(frame);
-      const pngFinishedAt = performance.now();
       const rectangleSelectionFeedback =
         (targetOverride ?? this.selectedCaptureTarget())?.kind === 'rectangle';
-      const clipboardStartedAt = performance.now();
       const result = await this.captureService.copyPreviewToClipboard(
         pngData, playFeedback, rectangleSelectionFeedback
       );
-      if (rectangleSelectionFeedback) console.info('[Capture Rectangle] renderer export timings', JSON.stringify({
-        pngEncodeMs: Number((pngFinishedAt - pngStartedAt).toFixed(1)),
-        clipboardRoundTripMs: Number((performance.now() - clipboardStartedAt).toFixed(1)),
-        pngBytes: pngData.byteLength
-      }));
       this.lastOutputPath.set('Windows Clipboard');
       this.status.set(`Copied ${result.width} × ${result.height} SDR preview to Windows Clipboard`);
     } catch (error) {
