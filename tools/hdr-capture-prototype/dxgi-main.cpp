@@ -10,8 +10,10 @@
 #include <Imath/ImathBox.h>
 
 #include <algorithm>
+#include <array>
 #include <chrono>
 #include <cwchar>
+#include <cstring>
 #include <cstdint>
 #include <filesystem>
 #include <fstream>
