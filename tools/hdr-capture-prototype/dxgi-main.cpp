@@ -21,6 +21,7 @@
 #include <fstream>
 #include <iostream>
 #include <limits>
+#include <cmath>
 #include <stdexcept>
 #include <string>
 #include <thread>
@@ -130,6 +131,110 @@ static bool WritePipeBytes(const void* data, uint32_t length)
         length -= written;
     }
     return true;
+}
+
+static uint16_t FloatToHalf(float value)
+{
+    uint32_t bits = 0;
+    std::memcpy(&bits, &value, sizeof(bits));
+    const uint32_t sign = (bits >> 16) & 0x8000;
+    int32_t exponent = static_cast<int32_t>((bits >> 23) & 0xff) - 127 + 15;
+    uint32_t mantissa = bits & 0x7fffff;
+    if (exponent <= 0)
+    {
+        if (exponent < -10) return static_cast<uint16_t>(sign);
+        mantissa = (mantissa | 0x800000) >> (1 - exponent);
+        return static_cast<uint16_t>(sign | ((mantissa + 0x1000) >> 13));
+    }
+    if (exponent >= 31)
+        return static_cast<uint16_t>(sign | 0x7c00 | (mantissa ? 0x0200 : 0));
+    return static_cast<uint16_t>(sign | (static_cast<uint32_t>(exponent) << 10)
+        | ((mantissa + 0x1000) >> 13));
+}
+
+static float SrgbToLinear(uint8_t value)
+{
+    const float s = static_cast<float>(value) / 255.0f;
+    return s <= 0.04045f ? s / 12.92f : std::pow((s + 0.055f) / 1.055f, 2.4f);
+}
+
+static int RunOneShotCapture(
+    ID3D11Device* device,
+    ID3D11DeviceContext* context,
+    IDXGIOutputDuplication* duplication,
+    ID3D11Texture2D* desktopTexture,
+    const RECT& monitorBounds,
+    int left, int top, int width, int height)
+{
+    D3D11_TEXTURE2D_DESC sourceDesc{};
+    desktopTexture->GetDesc(&sourceDesc);
+    if (left < 0 || top < 0 || width < 1 || height < 1
+        || static_cast<uint64_t>(left) + width > sourceDesc.Width
+        || static_cast<uint64_t>(top) + height > sourceDesc.Height)
+        throw std::runtime_error("Requested DXGI capture rectangle is outside the monitor.");
+
+    D3D11_TEXTURE2D_DESC stagingDesc{};
+    stagingDesc.Width = static_cast<UINT>(width);
+    stagingDesc.Height = static_cast<UINT>(height);
+    stagingDesc.MipLevels = 1;
+    stagingDesc.ArraySize = 1;
+    stagingDesc.Format = sourceDesc.Format;
+    stagingDesc.SampleDesc.Count = 1;
+    stagingDesc.Usage = D3D11_USAGE_STAGING;
+    stagingDesc.CPUAccessFlags = D3D11_CPU_ACCESS_READ;
+    ComPtr<ID3D11Texture2D> staging;
+    CheckHr(device->CreateTexture2D(&stagingDesc, nullptr, &staging), "Create capture staging texture");
+
+    const D3D11_BOX sourceBox{
+        static_cast<UINT>(left), static_cast<UINT>(top), 0,
+        static_cast<UINT>(left + width), static_cast<UINT>(top + height), 1
+    };
+    context->CopySubresourceRegion(staging.Get(), 0, 0, 0, 0, desktopTexture, 0, &sourceBox);
+    D3D11_MAPPED_SUBRESOURCE mapped{};
+    CheckHr(context->Map(staging.Get(), 0, D3D11_MAP_READ, 0, &mapped), "Map DXGI capture staging texture");
+
+    const size_t pixelCount = static_cast<size_t>(width) * height;
+    std::vector<uint16_t> fp16(pixelCount * 4);
+    if (sourceDesc.Format == DXGI_FORMAT_R16G16B16A16_FLOAT)
+    {
+        for (int y = 0; y < height; ++y)
+            std::memcpy(fp16.data() + static_cast<size_t>(y) * width * 4,
+                static_cast<const uint8_t*>(mapped.pData) + static_cast<size_t>(y) * mapped.RowPitch,
+                static_cast<size_t>(width) * 8);
+    }
+    else if (sourceDesc.Format == DXGI_FORMAT_B8G8R8A8_UNORM
+        || sourceDesc.Format == DXGI_FORMAT_B8G8R8A8_UNORM_SRGB)
+    {
+        for (int y = 0; y < height; ++y)
+        {
+            const auto* row = static_cast<const uint8_t*>(mapped.pData) + static_cast<size_t>(y) * mapped.RowPitch;
+            for (int x = 0; x < width; ++x)
+            {
+                const uint8_t* pixel = row + static_cast<size_t>(x) * 4;
+                const size_t out = (static_cast<size_t>(y) * width + x) * 4;
+                fp16[out + 0] = FloatToHalf(SrgbToLinear(pixel[2]));
+                fp16[out + 1] = FloatToHalf(SrgbToLinear(pixel[1]));
+                fp16[out + 2] = FloatToHalf(SrgbToLinear(pixel[0]));
+                fp16[out + 3] = FloatToHalf(1.0f);
+            }
+        }
+    }
+    else
+    {
+        context->Unmap(staging.Get(), 0);
+        duplication->ReleaseFrame();
+        throw std::runtime_error("DXGI returned an unsupported desktop texture format.");
+    }
+
+    context->Unmap(staging.Get(), 0);
+    CheckHr(duplication->ReleaseFrame(), "Release DXGI capture frame");
+    LoupePipeHeader header{{ 'L', 'S', 'C', 'P' }, 1,
+        static_cast<uint16_t>(width), static_cast<uint16_t>(height),
+        static_cast<uint32_t>(fp16.size() * sizeof(uint16_t))};
+    if (!WritePipeBytes(&header, sizeof(header))
+        || !WritePipeBytes(fp16.data(), header.byteLength))
+        throw std::runtime_error("Could not write DXGI capture payload.");
+    return 0;
 }
 
 static int RunLoupeServer(
@@ -528,9 +633,22 @@ int wmain(int argc, wchar_t** argv)
     try
     {
         const bool serverMode = argc > 1 && wcscmp(argv[1], L"--server") == 0;
+        const bool captureMode = argc > 1 && wcscmp(argv[1], L"--capture") == 0;
+        if (captureMode && argc != 7)
+            throw std::runtime_error("Usage: --capture <deviceName> <left> <top> <width> <height>");
 #ifndef LUMASCOPE_DXGI_LOUPE_SERVER_ONLY
         const bool loupeMode = argc > 1 && wcscmp(argv[1], L"--loupe") == 0;
 #endif
+        if (captureMode)
+        {
+            const int left = std::stoi(argv[3]);
+            const int top = std::stoi(argv[4]);
+            const int width = std::stoi(argv[5]);
+            const int height = std::stoi(argv[6]);
+            return RunOneShotCapture(device.Get(), context.Get(), duplication.Get(),
+                desktopTexture.Get(), selectedDesc.DesktopCoordinates, left, top, width, height);
+        }
+
         if (serverMode)
         {
             // stdout is a binary pipe in server mode; keep diagnostics on stderr.
@@ -556,7 +674,8 @@ int wmain(int argc, wchar_t** argv)
 
         POINT cursor{};
         if (!GetCursorPos(&cursor)) CheckHr(HRESULT_FROM_WIN32(GetLastError()), "GetCursorPos");
-        const HMONITOR targetMonitor = MonitorFromPoint(cursor, MONITOR_DEFAULTTONEAREST);
+        const HMONITOR targetMonitor = captureMode ? nullptr : MonitorFromPoint(cursor, MONITOR_DEFAULTTONEAREST);
+        const std::wstring requestedDevice = captureMode ? argv[2] : L"";
 
         ComPtr<IDXGIFactory1> factory;
         CheckHr(CreateDXGIFactory1(IID_PPV_ARGS(&factory)), "CreateDXGIFactory1");
@@ -575,7 +694,7 @@ int wmain(int argc, wchar_t** argv)
                 if (adapter->EnumOutputs(oi, &output) == DXGI_ERROR_NOT_FOUND) break;
                 DXGI_OUTPUT_DESC desc{};
                 CheckHr(output->GetDesc(&desc), "IDXGIOutput::GetDesc");
-                if (desc.AttachedToDesktop && desc.Monitor == targetMonitor)
+                if (desc.AttachedToDesktop && (captureMode ? requestedDevice == desc.DeviceName : desc.Monitor == targetMonitor))
                 {
                     selectedAdapter = adapter;
                     selectedOutput = output;
@@ -585,7 +704,9 @@ int wmain(int argc, wchar_t** argv)
             }
             if (selectedOutput) break;
         }
-        if (!selectedOutput) throw std::runtime_error("Could not map cursor monitor to a DXGI output.");
+        if (!selectedOutput) throw std::runtime_error(captureMode
+            ? "Could not map requested device name to a DXGI output."
+            : "Could not map cursor monitor to a DXGI output.");
 
         DXGI_ADAPTER_DESC1 adapterDesc{};
         CheckHr(selectedAdapter->GetDesc1(&adapterDesc), "IDXGIAdapter1::GetDesc1");
