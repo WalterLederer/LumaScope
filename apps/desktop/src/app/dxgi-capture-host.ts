@@ -36,7 +36,10 @@ export const captureDxgiRegion = async (
       stdio: ['ignore', 'pipe', 'pipe'],
       windowsHide: true
     });
-    let pending = Buffer.alloc(0);
+    const header = Buffer.alloc(HEADER_BYTES);
+    let headerReceived = 0;
+    let payload: Buffer | null = null;
+    let payloadReceived = 0;
     let stderr = '';
     let settled = false;
     const fail = (error: Error): void => {
@@ -52,27 +55,42 @@ export const captureDxgiRegion = async (
     });
     child.stdout.on('data', (chunk: Buffer | Uint8Array) => {
       if (settled) return;
-      pending = pending.length ? Buffer.concat([pending, Buffer.from(chunk)]) : Buffer.from(chunk);
-      if (pending.length < HEADER_BYTES) return;
-      const magic = pending.toString('ascii', 0, 4);
-      const resultWidth = pending.readUInt16LE(8);
-      const resultHeight = pending.readUInt16LE(10);
-      const byteLength = pending.readUInt32LE(12);
-      const expectedBytes = resultWidth * resultHeight * 8;
-      if (magic !== MAGIC || resultWidth !== width || resultHeight !== height || byteLength !== expectedBytes) {
-        fail(new Error(`Invalid DXGI capture response (magic=${magic}, size=${resultWidth}x${resultHeight}, bytes=${byteLength}).`));
-        return;
+      const data = Buffer.from(chunk);
+      let offset = 0;
+      if (headerReceived < HEADER_BYTES) {
+        const count = Math.min(HEADER_BYTES - headerReceived, data.length);
+        data.copy(header, headerReceived, 0, count);
+        headerReceived += count;
+        offset += count;
+        if (headerReceived === HEADER_BYTES) {
+          const magic = header.toString('ascii', 0, 4);
+          const resultWidth = header.readUInt16LE(8);
+          const resultHeight = header.readUInt16LE(10);
+          const byteLength = header.readUInt32LE(12);
+          const expectedBytes = resultWidth * resultHeight * 8;
+          if (magic !== MAGIC || resultWidth !== width || resultHeight !== height || byteLength !== expectedBytes) {
+            fail(new Error(`Invalid DXGI capture response (magic=${magic}, size=${resultWidth}x${resultHeight}, bytes=${byteLength}).`));
+            return;
+          }
+          payload = Buffer.allocUnsafe(byteLength);
+        }
       }
-      if (pending.length < HEADER_BYTES + byteLength) return;
-      if (pending.length !== HEADER_BYTES + byteLength) {
-        fail(new Error('DXGI capture helper returned unexpected trailing data.'));
-        return;
+      if (payload && offset < data.length) {
+        const count = Math.min(payload.length - payloadReceived, data.length - offset);
+        data.copy(payload, payloadReceived, offset, offset + count);
+        payloadReceived += count;
+        offset += count;
       }
-      const payload = pending.subarray(HEADER_BYTES);
-      const bytes = payload.buffer.slice(payload.byteOffset, payload.byteOffset + byteLength);
-      const pixels = new Uint16Array(bytes);
-      settled = true;
-      resolve({ width: resultWidth, height: resultHeight, pixels });
+      if (payload && payloadReceived === payload.length) {
+        if (offset !== data.length) {
+          fail(new Error('DXGI capture helper returned unexpected trailing data.'));
+          return;
+        }
+        const bytes = payload.buffer.slice(payload.byteOffset, payload.byteOffset + payload.byteLength);
+        const pixels = new Uint16Array(bytes);
+        settled = true;
+        resolve({ width, height, pixels });
+      }
     });
     child.once('error', error => fail(error));
     child.once('close', code => {
