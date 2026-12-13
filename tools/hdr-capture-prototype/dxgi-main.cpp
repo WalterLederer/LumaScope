@@ -111,19 +111,6 @@ static int RunLoupeLoop(
     if (desktopDesc.Format != DXGI_FORMAT_R16G16B16A16_FLOAT)
         throw std::runtime_error("Loupe loop requires an FP16/scRGB desktop texture.");
 
-    // Desktop Duplication's acquired resource is copied into an owned GPU texture
-    // before ReleaseFrame. The full desktop never crosses to CPU memory.
-    D3D11_TEXTURE2D_DESC ownedDesc = desktopDesc;
-    ownedDesc.Usage = D3D11_USAGE_DEFAULT;
-    ownedDesc.BindFlags = 0;
-    ownedDesc.CPUAccessFlags = 0;
-    ownedDesc.MiscFlags = 0;
-    ComPtr<ID3D11Texture2D> latestDesktop;
-    CheckHr(device->CreateTexture2D(&ownedDesc, nullptr, &latestDesktop),
-            "Create owned latest-desktop texture");
-    context->CopyResource(latestDesktop.Get(), firstFrame);
-    CheckHr(duplication->ReleaseFrame(), "Release initial frame");
-
     const UINT cropWidth = std::min<UINT>(268, desktopDesc.Width);
     const UINT cropHeight = std::min<UINT>(268, desktopDesc.Height);
     D3D11_TEXTURE2D_DESC cropDesc{};
@@ -138,44 +125,8 @@ static int RunLoupeLoop(
     CheckHr(device->CreateTexture2D(&cropDesc, nullptr, &loupeTexture),
             "Create GPU-only loupe crop texture");
 
-    const auto started = Clock::now();
-    const auto deadline = started + std::chrono::seconds(3);
-    uint64_t acquireFrames = 1;
-    uint64_t acquireTimeouts = 0;
-    uint64_t cropUpdates = 0;
-    double acquireMs = 0;
-    double desktopCopyMs = 0;
-    double cropSubmitMs = 0;
-
-    while (Clock::now() < deadline)
+    auto copyCursorCrop = [&](ID3D11Texture2D* desktopTexture)
     {
-        ComPtr<IDXGIResource> frameResource;
-        DXGI_OUTDUPL_FRAME_INFO frameInfo{};
-        const auto acquireStart = Clock::now();
-        const HRESULT acquireHr = duplication->AcquireNextFrame(8, &frameInfo, &frameResource);
-        acquireMs += std::chrono::duration<double, std::milli>(Clock::now() - acquireStart).count();
-
-        if (acquireHr == S_OK)
-        {
-            ComPtr<ID3D11Texture2D> updatedDesktop;
-            CheckHr(frameResource.As(&updatedDesktop), "Query updated desktop texture");
-            const auto copyStart = Clock::now();
-            context->CopyResource(latestDesktop.Get(), updatedDesktop.Get());
-            desktopCopyMs += std::chrono::duration<double, std::milli>(Clock::now() - copyStart).count();
-            CheckHr(duplication->ReleaseFrame(), "Release acquired frame");
-            ++acquireFrames;
-        }
-        else if (acquireHr == DXGI_ERROR_WAIT_TIMEOUT)
-        {
-            ++acquireTimeouts;
-        }
-        else
-        {
-            CheckHr(acquireHr, "AcquireNextFrame in loupe loop");
-        }
-
-        // Cursor movement only changes the source rectangle. If no new desktop
-        // frame arrived, the previous GPU texture remains available for cropping.
         POINT cursor{};
         if (!GetCursorPos(&cursor))
             CheckHr(HRESULT_FROM_WIN32(GetLastError()), "GetCursorPos in loupe loop");
@@ -192,14 +143,53 @@ static int RunLoupeLoop(
         };
         const auto cropStart = Clock::now();
         context->CopySubresourceRegion(
-            loupeTexture.Get(), 0, 0, 0, 0, latestDesktop.Get(), 0, &sourceBox);
-        cropSubmitMs += std::chrono::duration<double, std::milli>(Clock::now() - cropStart).count();
-        ++cropUpdates;
-        std::this_thread::sleep_for(std::chrono::milliseconds(1));
+            loupeTexture.Get(), 0, 0, 0, 0, desktopTexture, 0, &sourceBox);
+        return std::chrono::duration<double, std::milli>(Clock::now() - cropStart).count();
+    };
+
+    // Crop directly from the acquired desktop texture while it is valid.
+    // No full-frame copy and no full-frame CPU readback are performed.
+    double cropSubmitMs = copyCursorCrop(firstFrame);
+    CheckHr(duplication->ReleaseFrame(), "Release initial frame");
+
+    const auto started = Clock::now();
+    const auto deadline = started + std::chrono::seconds(3);
+    uint64_t acquireFrames = 1;
+    uint64_t acquireTimeouts = 0;
+    uint64_t mouseUpdates = 0;
+    uint64_t cropUpdates = 1;
+    double acquireMs = 0;
+
+    while (Clock::now() < deadline)
+    {
+        ComPtr<IDXGIResource> frameResource;
+        DXGI_OUTDUPL_FRAME_INFO frameInfo{};
+        const auto acquireStart = Clock::now();
+        const HRESULT acquireHr = duplication->AcquireNextFrame(8, &frameInfo, &frameResource);
+        acquireMs += std::chrono::duration<double, std::milli>(Clock::now() - acquireStart).count();
+
+        if (acquireHr == S_OK)
+        {
+            ComPtr<ID3D11Texture2D> updatedDesktop;
+            CheckHr(frameResource.As(&updatedDesktop), "Query updated desktop texture");
+            if (frameInfo.LastMouseUpdateTime.QuadPart != 0) ++mouseUpdates;
+            cropSubmitMs += copyCursorCrop(updatedDesktop.Get());
+            ++cropUpdates;
+            CheckHr(duplication->ReleaseFrame(), "Release acquired frame");
+            ++acquireFrames;
+        }
+        else if (acquireHr == DXGI_ERROR_WAIT_TIMEOUT)
+        {
+            ++acquireTimeouts;
+        }
+        else
+        {
+            CheckHr(acquireHr, "AcquireNextFrame in loupe loop");
+        }
     }
 
-    // One final readback validates the tiny FP16 crop. Live loupe updates above
-    // use only GPU textures and never map the full desktop to CPU memory.
+    // One final readback validates the tiny FP16 crop. Live updates above use
+    // only a 268x268 GPU texture; the 4K desktop is never copied to CPU memory.
     D3D11_TEXTURE2D_DESC stagingDesc = cropDesc;
     stagingDesc.Usage = D3D11_USAGE_STAGING;
     stagingDesc.CPUAccessFlags = D3D11_CPU_ACCESS_READ;
@@ -222,13 +212,12 @@ static int RunLoupeLoop(
     std::cout << "AcquireNextFrame: " << acquireFrames << " frames, "
               << acquireTimeouts << " timeouts, cumulative wait "
               << acquireMs << " ms\n";
-    std::cout << "Full-frame GPU copies: " << (acquireFrames - 1)
-              << ", cumulative submission " << desktopCopyMs << " ms\n";
+    std::cout << "Frames with mouse updates: " << mouseUpdates << "\n";
     std::cout << "268x268 GPU crop updates: " << cropUpdates
               << ", cumulative submission " << cropSubmitMs << " ms\n";
     std::cout << "Final loupe crop readback: " << cropWidth << "x" << cropHeight
               << " FP16, saved " << savedPath.string() << "\n";
-    std::cout << "No full-frame CPU readback was performed.\n";
+    std::cout << "No full-frame GPU copy or CPU readback was performed.\n";
     return 0;
 }
 
