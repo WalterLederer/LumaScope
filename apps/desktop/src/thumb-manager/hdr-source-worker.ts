@@ -60,6 +60,37 @@ const floatToHalf = (value: number): number => {
   return sign | (exponent << 10) | (mantissa >>> 13);
 };
 
+const logUhdrGainmapMetadata = (image: Vips.Image): void => {
+  const readArray = (name: string): number[] | null =>
+    image.getTypeof(name) !== 0 ? image.getArrayDouble(name) : null;
+  const readNumber = (name: string): number | null =>
+    image.getTypeof(name) !== 0 ? image.getDouble(name) : null;
+  const gainmap = image.gainmap;
+
+  const metadata = {
+    hasGainmapData: image.getTypeof('gainmap-data') !== 0,
+    gainmapDataBytes: image.getTypeof('gainmap-data') !== 0
+      ? image.getBlob('gainmap-data').byteLength
+      : 0,
+    gainmapSize: gainmap ? [ gainmap.width, gainmap.height, gainmap.bands ] : null,
+    maxContentBoost: readArray('gainmap-max-content-boost'),
+    minContentBoost: readArray('gainmap-min-content-boost'),
+    gamma: readArray('gainmap-gamma'),
+    offsetSdr: readArray('gainmap-offset-sdr'),
+    offsetHdr: readArray('gainmap-offset-hdr'),
+    hdrCapacityMin: readNumber('gainmap-hdr-capacity-min'),
+    hdrCapacityMax: readNumber('gainmap-hdr-capacity-max'),
+    useBaseCg: image.getTypeof('gainmap-use-base-cg') !== 0
+      ? image.getInt('gainmap-use-base-cg')
+      : null,
+    scaleFactor: image.getTypeof('gainmap-scale-factor') !== 0
+      ? image.getInt('gainmap-scale-factor')
+      : null
+  };
+
+  console.info(`[HDR source] UHDR gainmap metadata ${JSON.stringify(metadata)}`);
+};
+
 const openSource = async (source: string, key: string): Promise<{ width: number; height: number }> => {
   if (sourceKey === key && sourcePixels) return { width: sourceWidth, height: sourceHeight };
   sourcePixels = null;
@@ -69,6 +100,7 @@ const openSource = async (source: string, key: string): Promise<{ width: number;
 
   const vips = await getVips();
   using encoded = vips.Image.newFromFile(source, { access: 'random' });
+  logUhdrGainmapMetadata(encoded);
   using linear = encoded.uhdr2scRGB();
   if (linear.bands < 3) throw new Error('The HDR source does not contain three RGB channels.');
 
