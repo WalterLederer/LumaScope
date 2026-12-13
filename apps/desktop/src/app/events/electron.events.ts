@@ -718,7 +718,12 @@ const selectCaptureRectangle = async (ownerWindow?: Electron.BrowserWindow | nul
             const initialPoint = { x: cursor.x - selectionDisplay.bounds.x, y: cursor.y - selectionDisplay.bounds.y };
             let firstFrameResolve: (() => void) | null = null;
             let firstFrameReject: ((error: Error) => void) | null = null;
-            const firstFrame = new Promise<void>((resolve, reject) => { firstFrameResolve = resolve; firstFrameReject = reject; });
+            let firstFrameTimeout: NodeJS.Timeout | null = null;
+            const firstFrame = new Promise<void>((resolve, reject) => {
+              firstFrameResolve = () => { if (firstFrameTimeout) clearTimeout(firstFrameTimeout); resolve(); };
+              firstFrameReject = error => { if (firstFrameTimeout) clearTimeout(firstFrameTimeout); reject(error); };
+              firstFrameTimeout = setTimeout(() => firstFrameReject?.(new Error('DXGI loupe helper did not deliver its first crop within 5 seconds.')), 5000);
+            });
             let frameQueue = Promise.resolve();
             let firstFrameInstalled = false;
             await dxgiLoupeHost.start(frame => {
