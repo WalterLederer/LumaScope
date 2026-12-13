@@ -312,34 +312,6 @@ export class ImageView {
   private readonly histogram = inject(HistogramService);
   protected readonly capturePreviewStore = inject(CapturePreviewStore);
   protected readonly histogramCaptureCanvas = viewChild<ElementRef<HTMLCanvasElement>>('histogramCaptureCanvas');
-  protected readonly loupeCapturePreviewCanvas = viewChild<ElementRef<HTMLCanvasElement>>('loupeCapturePreviewCanvas');
-  protected readonly loupeShowsCapturePreview = signal(false);
-  protected readonly loupeCaptureZoomCanvas = viewChild<ElementRef<HTMLCanvasElement>>('loupeCaptureZoomCanvas');
-  private readonly capturePreviewLoupeRenderer = new HdrLoupeRenderer();
-  private readonly capturePreviewSwatchRenderer = new HdrLoupeRenderer();
-  private capturePreviewSwatchRenderRequest = 0;
-  private capturePreviewLoupeRenderRequest = 0;
-  private readonly capturePreviewLoupeEffect = effect(() => {
-    const enabled = this.loupeShowsCapturePreview();
-    const frame = this.capturePreviewStore.frame();
-    const mouse = this.lastMousePosition();
-    const sourcePoint = this.loupeSourcePoint();
-    // Read the viewChild signal as a dependency: the conditional canvas may not
-    // exist during the first effect run. When Angular creates it, this effect
-    // must run again instead of leaving the initial WebGPU canvas gray.
-    const canvas = this.loupeCaptureZoomCanvas();
-    // Re-render when the cursor, source frame, canvas, or magnification changes,
-    // including slider changes while the cursor is stationary.
-    this.loupePixelSize();
-    this.loupeSizeScale();
-    if (!enabled || !frame || !canvas || !this.loupeEnabled()) return;
-    void this.renderCapturePreviewSwatch(frame, sourcePoint);
-    const request = ++this.capturePreviewLoupeRenderRequest;
-    requestAnimationFrame(() => {
-      if (request === this.capturePreviewLoupeRenderRequest) void this.renderCapturePreviewLoupe(frame, request);
-    });
-  });
-
   private readonly processManager = inject(ProcessManager);
 
   private readonly cacheManager = inject(CacheManager);
@@ -623,107 +595,6 @@ export class ImageView {
     pixels: Array<{ x: number; y: number; color: string }>;
     zoom: number;
   } | null>(null);
-
-  /** Decode the current center pixel directly from the captured FP16 buffer.
-   * This keeps the numeric readout and bars tied to the live capture data,
-   * rather than potentially stale convenience fields on the returned sample.
-   */
-  private readonly renderCapturePreviewSwatch = async (frame: CapturePreview, sourcePoint: { x: number; y: number }): Promise<void> => {
-    const request = ++this.capturePreviewSwatchRenderRequest;
-    try {
-      await new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
-      if (request !== this.capturePreviewSwatchRenderRequest || !this.loupeShowsCapturePreview() || !this.loupeEnabled()) return;
-      const canvas = this.document.querySelector<HTMLCanvasElement>('.loupe-capture-rgb-swatch-canvas');
-      if (!canvas || frame.width <= 0 || frame.height <= 0 || frame.pixels.length < frame.width * frame.height * 4) return;
-      const imageSize = this.imageDimensions();
-      if (imageSize.width <= 0 || imageSize.height <= 0) return;
-      const x = Math.max(0, Math.min(frame.width - 1, Math.floor(sourcePoint.x * frame.width / imageSize.width)));
-      const y = Math.max(0, Math.min(frame.height - 1, Math.floor(sourcePoint.y * frame.height / imageSize.height)));
-      const offset = (y * frame.width + x) * 4;
-      await this.capturePreviewSwatchRenderer.render(canvas, {
-        width: 1, height: 1, centerX: 0, centerY: 0,
-        data: frame.pixels.slice(offset, offset + 4)
-      }, HDR_WEBGPU_BRIGHTNESS_CORRECTION, 1);
-    } catch (error) {
-      console.warn('Capture preview HDR pixel swatch WebGPU render failed:', error);
-    }
-  };
-
-  private readonly renderCapturePreviewLoupe = async (frame: CapturePreview, request: number): Promise<void> => {
-    const canvas = this.loupeCaptureZoomCanvas()?.nativeElement;
-    if (!canvas || request !== this.capturePreviewLoupeRenderRequest || !this.loupeShowsCapturePreview() || !this.loupeEnabled()) return;
-    if (frame.width <= 0 || frame.height <= 0 || frame.pixels.length < frame.width * frame.height * 4) return;
-    // The preview is compared against the image shown in the viewer, not against
-    // the physical desktop coordinates. Map the image-relative loupe source point
-    // into the preview frame; equal-sized images therefore use identical x/y pixels.
-    const sourcePoint = this.loupeSourcePoint();
-    const imageSize = this.imageDimensions();
-    if (imageSize.width <= 0 || imageSize.height <= 0) return;
-    const centerX = Math.max(0, Math.min(frame.width - 1,
-      Math.floor(sourcePoint.x * frame.width / imageSize.width)));
-    const centerY = Math.max(0, Math.min(frame.height - 1,
-      Math.floor(sourcePoint.y * frame.height / imageSize.height)));
-
-    const outputWidth = Math.max(1, canvas.parentElement?.clientWidth ?? canvas.clientWidth ?? 280);
-    const outputHeight = Math.max(1, canvas.parentElement?.clientHeight ?? canvas.clientHeight ?? 180);
-    const zoom = this.loupePixelSize() * this.hdrLoupeSourceScale / this.loupeSizeScale();
-    const halfWidth = Math.ceil(outputWidth / Math.max(zoom, 0.01) / 2) + 2;
-    const halfHeight = Math.ceil(outputHeight / Math.max(zoom, 0.01) / 2) + 2;
-    const left = Math.max(0, centerX - halfWidth);
-    const top = Math.max(0, centerY - halfHeight);
-    const right = Math.min(frame.width, centerX + halfWidth + 1);
-    const bottom = Math.min(frame.height, centerY + halfHeight + 1);
-    const width = right - left;
-    const height = bottom - top;
-    if (width <= 0 || height <= 0) return;
-    const data = new Uint16Array(width * height * 4);
-    for (let row = 0; row < height; row++) {
-      const sourceStart = ((top + row) * frame.width + left) * 4;
-      data.set(frame.pixels.subarray(sourceStart, sourceStart + width * 4), row * width * 4);
-    }
-    try {
-      await this.capturePreviewLoupeRenderer.render(canvas, {
-        width, height, centerX: centerX - left, centerY: centerY - top, data
-      }, HDR_WEBGPU_BRIGHTNESS_CORRECTION, zoom);
-    } catch (error) {
-      console.warn('Capture preview WebGPU magnifier render failed:', error);
-    }
-  };
-
-  protected readonly loupeCaptureRgb = computed(() => {
-    const frame = this.loupeShowsCapturePreview() ? this.capturePreviewStore.frame() : null;
-    const sourcePoint = this.loupeSourcePoint();
-    const imageSize = this.imageDimensions();
-    if (!frame || !imageSize.width || !imageSize.height || frame.pixels.length < frame.width * frame.height * 4) return null;
-    // Use the same image-relative mapping as the magnified capture preview.
-    // When image and capture frame have equal dimensions, x/y are identical.
-    const x = Math.max(0, Math.min(frame.width - 1, Math.floor(sourcePoint.x * frame.width / imageSize.width)));
-    const y = Math.max(0, Math.min(frame.height - 1, Math.floor(sourcePoint.y * frame.height / imageSize.height)));
-    const offset = (y * frame.width + x) * 4; const bits = [frame.pixels[offset], frame.pixels[offset + 1], frame.pixels[offset + 2]];
-    const toFloat = (v: number): number => { const sign = (v & 0x8000) ? -1 : 1; const exponent = (v >>> 10) & 0x1f; const fraction = v & 0x03ff; if (exponent === 0) return sign * Math.pow(2, -14) * fraction / 1024; if (exponent === 0x1f) return fraction === 0 ? sign * Infinity : NaN; return sign * Math.pow(2, exponent - 15) * (1 + fraction / 1024); };
-    return { x, y, r: toFloat(bits[0]), g: toFloat(bits[1]), b: toFloat(bits[2]), rHex: bits[0].toString(16).padStart(4, '0').toUpperCase(), gHex: bits[1].toString(16).padStart(4, '0').toUpperCase(), bHex: bits[2].toString(16).padStart(4, '0').toUpperCase() };
-  });
-
-  /** Compare the main screen sample with the capture preview after the existing 0.5 display-value adjustment. */
-  protected readonly loupeRgbDifference = computed(() => {
-    const main = this.loupeHdrRgb();
-    const capture = this.loupeCaptureRgb();
-    if (!main || !capture) return null;
-    const compare = (mainValue: number, captureValue: number) => {
-      const adjustedCapture = captureValue * 0.5;
-      const delta = mainValue - adjustedCapture;
-      const denominator = Math.max(Math.abs(mainValue), Math.abs(adjustedCapture));
-      return {
-        delta,
-        percent: denominator < 0.0001 ? null : Math.abs(delta) / denominator * 100
-      };
-    };
-    return {
-      r: compare(main.r, capture.r),
-      g: compare(main.g, capture.g),
-      b: compare(main.b, capture.b)
-    };
-  });
 
   protected readonly loupeHdrRgb = computed(() => {
     const sample = this.loupeSample();
@@ -3055,12 +2926,6 @@ export class ImageView {
     });
 
     effect(() => {
-      const frame = this.loupeShowsCapturePreview() ? this.capturePreviewStore.frame() : null;
-      const canvas = this.loupeCapturePreviewCanvas()?.nativeElement;
-      if (frame && canvas) void this.renderLoupeCapturePreviewHdr(canvas, frame); else this.disposeLoupeCapturePreview();
-    });
-
-    effect(() => {
       const frame = this.histogramUsesCapturePreview() ? this.capturePreviewStore.frame() : null;
       const canvas = this.histogramCaptureCanvas()?.nativeElement;
       if (frame && canvas) void this.renderCapturePreviewHdr(canvas, frame);
@@ -3184,8 +3049,6 @@ export class ImageView {
       this.hdrLoupeRenderer.dispose();
       this.hdrSwatchRenderRequest++;
       this.hdrSwatchRenderer.dispose();
-      this.capturePreviewSwatchRenderRequest++;
-      this.capturePreviewSwatchRenderer.dispose();
       this.hdrImageAdjustmentRenderer.dispose();
       this.hdrImageAdjustmentRequest++;
       this.desktop?.HdrSource.release().catch(() => undefined);
@@ -3369,11 +3232,6 @@ export class ImageView {
   private histogramCaptureTexture: { destroy(): void } | null = null;
   private histogramCaptureContext: { unconfigure(): void; configure(options: any): void; getCurrentTexture(): any } | null = null;
   private histogramCaptureRenderRequest = 0;
-  private loupeCapturePreviewDevice: { destroy(): void } | null = null;
-  private loupeCapturePreviewTexture: { destroy(): void } | null = null;
-  private loupeCapturePreviewContext: { unconfigure(): void; configure(options: any): void; getCurrentTexture(): any } | null = null;
-  private loupeCapturePreviewRenderRequest = 0;
-
   private readonly disposeHistogramCapturePreview = (): void => {
     this.histogramCaptureRenderRequest++;
     try { this.histogramCaptureContext?.unconfigure(); } catch { /* already unconfigured */ }
@@ -3464,94 +3322,6 @@ export class ImageView {
       }
     }
   };
-
-  /** Render the same FP16/scRGB frame with the same extended-range WebGPU path as Capture Preview. */
-  private readonly disposeLoupeCapturePreview = (): void => {
-    this.loupeCapturePreviewRenderRequest++;
-    try { this.loupeCapturePreviewContext?.unconfigure(); } catch { /* already unconfigured */ }
-    this.loupeCapturePreviewTexture?.destroy(); this.loupeCapturePreviewDevice?.destroy();
-    this.loupeCapturePreviewTexture = null; this.loupeCapturePreviewDevice = null; this.loupeCapturePreviewContext = null;
-  };
-
-  private readonly renderLoupeCapturePreviewHdr = async (canvas: HTMLCanvasElement, frame: CapturePreview): Promise<void> => {
-    const requestId = ++this.loupeCapturePreviewRenderRequest;
-    try {
-      const gpu = (navigator as Navigator & { gpu?: any }).gpu;
-      if (!gpu) throw new Error('WebGPU is unavailable; HDR capture preview cannot be displayed.');
-      try { this.loupeCapturePreviewContext?.unconfigure(); } catch { /* already unconfigured */ }
-      this.loupeCapturePreviewTexture?.destroy();
-      this.loupeCapturePreviewDevice?.destroy();
-      this.loupeCapturePreviewTexture = null;
-      this.loupeCapturePreviewDevice = null;
-      this.loupeCapturePreviewContext = null;
-
-      canvas.width = frame.width;
-      canvas.height = frame.height;
-      canvas.style.aspectRatio = `${frame.width} / ${frame.height}`;
-      const adapter = await gpu.requestAdapter();
-      if (requestId !== this.loupeCapturePreviewRenderRequest) return;
-      if (!adapter) throw new Error('No WebGPU adapter is available for the HDR capture preview.');
-      const device: any = await adapter.requestDevice();
-      if (requestId !== this.loupeCapturePreviewRenderRequest) { device.destroy(); return; }
-      const context = canvas.getContext('webgpu') as any;
-      if (!context) {
-        device.destroy();
-        throw new Error('Could not create a WebGPU canvas for the HDR capture preview.');
-      }
-      context.configure({ device, format: 'rgba16float', colorSpace: 'srgb', alphaMode: 'opaque', toneMapping: { mode: 'extended' } });
-      const texture = device.createTexture({
-        size: { width: frame.width, height: frame.height },
-        format: 'rgba16float',
-        usage: 4 | 2
-      });
-      device.queue.writeTexture({ texture }, frame.pixels, { bytesPerRow: frame.width * 8, rowsPerImage: frame.height }, { width: frame.width, height: frame.height, depthOrArrayLayers: 1 });
-      const shader = device.createShaderModule({ code: `
-        @group(0) @binding(0) var sourceTexture: texture_2d<f32>;
-        struct VertexOutput { @builtin(position) position: vec4<f32>, @location(0) uv: vec2<f32> }
-        @vertex fn vs(@builtin(vertex_index) index: u32) -> VertexOutput {
-          var positions = array<vec2<f32>, 3>(vec2<f32>(-1.0, -1.0), vec2<f32>(3.0, -1.0), vec2<f32>(-1.0, 3.0));
-          var output: VertexOutput;
-          let p = positions[index];
-          output.position = vec4<f32>(p, 0.0, 1.0);
-          output.uv = vec2<f32>((p.x + 1.0) * 0.5, (1.0 - p.y) * 0.5);
-          return output;
-        }
-        fn linearToExtendedSrgb(value: f32) -> f32 {
-          if (value <= 0.0031308) { return value * 12.92; }
-          return 1.055 * pow(value, 1.0 / 2.4) - 0.055;
-        }
-        @fragment fn fs(input: VertexOutput) -> @location(0) vec4<f32> {
-          let dims = vec2<i32>(textureDimensions(sourceTexture));
-          let coords = vec2<i32>(clamp(input.uv * vec2<f32>(dims), vec2<f32>(0.0), vec2<f32>(dims - vec2<i32>(1, 1))));
-          let linearColor = textureLoad(sourceTexture, coords, 0).rgb * 0.4;
-          return vec4<f32>(linearToExtendedSrgb(linearColor.r), linearToExtendedSrgb(linearColor.g), linearToExtendedSrgb(linearColor.b), 1.0);
-        }
-      ` });
-      const pipeline = device.createRenderPipeline({ layout: 'auto', vertex: { module: shader, entryPoint: 'vs' }, fragment: { module: shader, entryPoint: 'fs', targets: [{ format: 'rgba16float' }] }, primitive: { topology: 'triangle-list' } });
-      const bindGroup = device.createBindGroup({ layout: pipeline.getBindGroupLayout(0), entries: [{ binding: 0, resource: texture.createView() }] });
-      const encoder = device.createCommandEncoder();
-      const pass = encoder.beginRenderPass({ colorAttachments: [{ view: context.getCurrentTexture().createView(), clearValue: { r: 0, g: 0, b: 0, a: 1 }, loadOp: 'clear', storeOp: 'store' }] });
-      pass.setPipeline(pipeline);
-      pass.setBindGroup(0, bindGroup);
-      pass.draw(3);
-      pass.end();
-      device.queue.submit([encoder.finish()]);
-      if (requestId !== this.loupeCapturePreviewRenderRequest) {
-        context.unconfigure();
-        texture.destroy();
-        device.destroy();
-        return;
-      }
-      this.loupeCapturePreviewDevice = device;
-      this.loupeCapturePreviewTexture = texture;
-      this.loupeCapturePreviewContext = context;
-    } catch (error) {
-      if (requestId === this.loupeCapturePreviewRenderRequest) {
-        console.error('[HDR Magnifier Capture Preview] WebGPU preview failed:', error);
-      }
-    }
-  };
-
 
   private readonly loadCapturePreviewHistogram = async (frame: CapturePreview): Promise<void> => {
     const requestId = ++this.histogramRequestId;
@@ -4817,8 +4587,6 @@ export class ImageView {
 
   private readonly copyLoupeValuesToClipboard = async (): Promise<void> => {
     const main = this.loupeHdrRgb();
-    const capture = this.loupeCaptureRgb();
-    const difference = this.loupeRgbDifference();
     const point = this.loupeSourcePoint();
     const dimensions = this.imageDimensions();
     const x = Math.max(0, Math.min(Math.max(0, dimensions.width - 1), Math.floor(point.x)));
@@ -4834,18 +4602,6 @@ export class ImageView {
       `main_hex_R=${main?.rHex ?? ''}`,
       `main_hex_G=${main?.gHex ?? ''}`,
       `main_hex_B=${main?.bHex ?? ''}`,
-      `capture_scRGB_R_x0.5=${fmt(capture ? capture.r * 0.5 : null)}`,
-      `capture_scRGB_G_x0.5=${fmt(capture ? capture.g * 0.5 : null)}`,
-      `capture_scRGB_B_x0.5=${fmt(capture ? capture.b * 0.5 : null)}`,
-      `capture_hex_R=${capture?.rHex ?? ''}`,
-      `capture_hex_G=${capture?.gHex ?? ''}`,
-      `capture_hex_B=${capture?.bHex ?? ''}`,
-      `delta_R=${fmt(difference?.r.delta)}`,
-      `delta_G=${fmt(difference?.g.delta)}`,
-      `delta_B=${fmt(difference?.b.delta)}`,
-      `delta_percent_R=${fmt(difference?.r.percent)}`,
-      `delta_percent_G=${fmt(difference?.g.percent)}`,
-      `delta_percent_B=${fmt(difference?.b.percent)}`
     ];
     try {
       await this.document.defaultView?.navigator.clipboard.writeText(fields.join('\\t'));
