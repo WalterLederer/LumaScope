@@ -35,12 +35,24 @@ const DxgiOutputDesc1 = koffi.struct('LumaScopeDxgiOutputDesc1', {
   maxFullFrameLuminance: 'float'
 });
 
-const Guid = koffi.struct('LumaScopeGuid', {
+koffi.struct('LumaScopeGuid', {
   data1: 'uint32_t',
   data2: 'uint16_t',
   data3: 'uint16_t',
   data4: koffi.array('uint8_t', 8)
 });
+
+const Luid = koffi.struct('LumaScopeDisplayLuid', { lowPart: 'uint32_t', highPart: 'int32_t' });
+const Source = koffi.struct('LumaScopeDisplayPathSource', {
+  adapterId: Luid, id: 'uint32_t', modeInfoIdx: 'uint32_t', statusFlags: 'uint32_t'
+});
+const Target = koffi.struct('LumaScopeDisplayPathTarget', {
+  adapterId: Luid, id: 'uint32_t', modeInfoIdx: 'uint32_t', outputTechnology: 'uint32_t',
+  rotation: 'uint32_t', scaling: 'uint32_t', refreshNumerator: 'uint32_t',
+  refreshDenominator: 'uint32_t', scanLineOrdering: 'uint32_t', targetAvailable: 'int32_t',
+  statusFlags: 'uint32_t'
+});
+const Path = koffi.struct('LumaScopeDisplayPathInfo', { sourceInfo: Source, targetInfo: Target, flags: 'uint32_t' });
 const dxgiFactory1Iid = {
   data1: 0x770aae78, data2: 0xf26f, data3: 0x4dba,
   data4: [ 0xa8, 0x29, 0x25, 0x3c, 0x83, 0xd1, 0xb3, 0x87 ]
@@ -50,7 +62,7 @@ const dxgiOutput6Iid = {
   data4: [ 0xad, 0xd7, 0x13, 0x7f, 0x51, 0x3f, 0x77, 0xa1 ]
 };
 
-const queryInterfaceType = koffi.proto('int32_t __stdcall QueryInterface(void *self, const void *iid, void **result)');
+const queryInterfaceType = koffi.proto('int32_t __stdcall QueryInterface(void *self, const LumaScopeGuid *iid, void **result)');
 const releaseType = koffi.proto('uint32_t __stdcall Release(void *self)');
 const enumAdaptersType = koffi.proto('int32_t __stdcall EnumAdapters1(void *self, uint32_t index, void **adapter)');
 const enumOutputsType = koffi.proto('int32_t __stdcall EnumOutputs(void *self, uint32_t index, void **output)');
@@ -69,7 +81,7 @@ const releaseCom = (instance: bigint | null): void => {
 
 const queryDxgiOutputs = (): Array<Omit<HdrDisplayInfo, 'sdrWhiteLevelNits' | 'relativeHeadroom'>> => {
   const dxgi = koffi.load('dxgi.dll');
-  const createFactory = dxgi.func('int32_t __stdcall CreateDXGIFactory1(const void *iid, void **factory)');
+  const createFactory = dxgi.func('int32_t __stdcall CreateDXGIFactory1(const LumaScopeGuid *iid, void **factory)');
   const factoryBuffer = Buffer.alloc(pointerSize);
   const createResult = createFactory(dxgiFactory1Iid, factoryBuffer);
   if (createResult !== 0) throw new Error('CreateDXGIFactory1 failed: 0x' + (createResult >>> 0).toString(16));
@@ -137,17 +149,6 @@ const querySdrWhiteLevels = (): Map<string, number> => {
   const queryDisplayConfig = user32.func('int32_t __stdcall QueryDisplayConfig(uint32_t flags, _Inout_ uint32_t *pathCount, void *paths, _Inout_ uint32_t *modeCount, void *modes, void *currentTopologyId)');
   const getDeviceInfo = user32.func('int32_t __stdcall DisplayConfigGetDeviceInfo(void *requestPacket)');
 
-  const Luid = koffi.struct('LumaScopeDisplayLuid', { lowPart: 'uint32_t', highPart: 'int32_t' });
-  const Source = koffi.struct('LumaScopeDisplayPathSource', {
-    adapterId: Luid, id: 'uint32_t', modeInfoIdx: 'uint32_t', statusFlags: 'uint32_t'
-  });
-  const Target = koffi.struct('LumaScopeDisplayPathTarget', {
-    adapterId: Luid, id: 'uint32_t', modeInfoIdx: 'uint32_t', outputTechnology: 'uint32_t',
-    rotation: 'uint32_t', scaling: 'uint32_t', refreshNumerator: 'uint32_t',
-    refreshDenominator: 'uint32_t', scanLineOrdering: 'uint32_t', targetAvailable: 'int32_t',
-    statusFlags: 'uint32_t'
-  });
-  const Path = koffi.struct('LumaScopeDisplayPathInfo', { sourceInfo: Source, targetInfo: Target, flags: 'uint32_t' });
   const pathCount = [ 0 ];
   const modeCount = [ 0 ];
   const sizeResult = getBufferSizes(2, pathCount, modeCount);
