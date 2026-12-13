@@ -579,6 +579,7 @@ export class ImageView {
   protected readonly imageLoadFailed = signal(false);
 
   protected readonly loupeEnabled = signal(false);
+  protected readonly loupeRgbExpanded = signal(true);
 
   /** True only while the FP16 capture is successfully rendered through WebGPU. */
   protected readonly hdrLoupeActive = signal(false);
@@ -5060,6 +5061,12 @@ export class ImageView {
         if (event.key === 'F8') {
           event.preventDefault();
           this.copyPhoto();
+          return;
+        }
+
+        if (event.key === 'i' || event.key === 'I') {
+          event.preventDefault();
+          this.loupeRgbExpanded.set(!this.loupeRgbExpanded());
           return;
         }
 
