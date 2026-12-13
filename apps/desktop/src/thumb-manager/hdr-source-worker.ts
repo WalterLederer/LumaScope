@@ -18,6 +18,7 @@ type Response = {
   y?: number;
   data?: Uint16Array;
   histogram?: ImageHistogram;
+  diagnostics?: Record<string, unknown>;
 };
 
 let vipsPromise: Promise<typeof Vips> | null = null;
@@ -25,6 +26,7 @@ let sourceKey: string | null = null;
 let sourceWidth = 0;
 let sourceHeight = 0;
 let sourcePixels: Uint16Array | null = null;
+let sourceDiagnostics: Record<string, unknown> | null = null;
 const floatBuffer = new ArrayBuffer(4);
 const floatView = new DataView(floatBuffer);
 
@@ -60,7 +62,7 @@ const floatToHalf = (value: number): number => {
   return sign | (exponent << 10) | (mantissa >>> 13);
 };
 
-const logUhdrGainmapMetadata = (image: Vips.Image): void => {
+const readUhdrGainmapMetadata = (image: Vips.Image): Record<string, unknown> => {
   const readArray = (name: string): number[] | null =>
     image.getTypeof(name) !== 0 ? image.getArrayDouble(name) : null;
   const readNumber = (name: string): number | null =>
@@ -88,19 +90,20 @@ const logUhdrGainmapMetadata = (image: Vips.Image): void => {
       : null
   };
 
-  console.info(`[HDR source] UHDR gainmap metadata ${JSON.stringify(metadata)}`);
+  return metadata;
 };
 
-const openSource = async (source: string, key: string): Promise<{ width: number; height: number }> => {
-  if (sourceKey === key && sourcePixels) return { width: sourceWidth, height: sourceHeight };
+const openSource = async (source: string, key: string): Promise<{ width: number; height: number; diagnostics: Record<string, unknown> }> => {
+  if (sourceKey === key && sourcePixels) return { width: sourceWidth, height: sourceHeight, diagnostics: sourceDiagnostics ?? {} };
   sourcePixels = null;
   sourceKey = null;
   sourceWidth = 0;
   sourceHeight = 0;
+  sourceDiagnostics = null;
 
   const vips = await getVips();
   using encoded = vips.Image.newFromFile(source, { access: 'random' });
-  logUhdrGainmapMetadata(encoded);
+  sourceDiagnostics = readUhdrGainmapMetadata(encoded);
   using linear = encoded.uhdr2scRGB();
   if (linear.bands < 3) throw new Error('The HDR source does not contain three RGB channels.');
 
@@ -119,7 +122,7 @@ const openSource = async (source: string, key: string): Promise<{ width: number;
   sourceKey = key;
   sourceWidth = width;
   sourceHeight = height;
-  return { width, height };
+  return { width, height, diagnostics: sourceDiagnostics ?? {} };
 };
 
 const halfToFloat = (half: number): number => {
