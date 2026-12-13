@@ -133,6 +133,15 @@ interface LibRawDecoder {
   setNoAutoBright: (value: number) => void;
   setUseCameraWb: (value: number) => void;
   setHalfSize: (value: number) => void;
+  getColor3Image: () => Uint16Array | null;
+  getLinearMax: (index: number) => number;
+  getBlackLevel: (index: number) => number;
+  getColorMaximum: () => number;
+  getDataMaximum: () => number;
+  getColors: () => number;
+  getFilters: () => number;
+  getActiveWidth: () => number;
+  getActiveHeight: () => number;
   dispose: () => void;
 }
 
@@ -230,6 +239,66 @@ async function decodeCameraRawToVips(
     decoder.setGamma(1, 1);
     decoder.setNoAutoBright(1);
     decoder.unpack();
+
+    // Temporary S25 Ultra DNG investigation: inspect LibRaw's unpacked linear
+    // three-channel source before dcrawProcess() creates a rendered RGB bitmap.
+    if (operation === 'metadata' && source.toLowerCase().endsWith('.dng')) {
+      const sourcePixels = decoder.getColor3Image();
+      if (sourcePixels) {
+        const channelHistograms = [
+          new Uint32Array(65536),
+          new Uint32Array(65536),
+          new Uint32Array(65536)
+        ];
+        const channelMinimum = [ 65535, 65535, 65535 ];
+        const channelMaximum = [ 0, 0, 0 ];
+        for (let offset = 0; offset + 2 < sourcePixels.length; offset += 3) {
+          for (let channel = 0; channel < 3; channel++) {
+            const value = sourcePixels[offset + channel];
+            channelHistograms[channel][value]++;
+            channelMinimum[channel] = Math.min(channelMinimum[channel], value);
+            channelMaximum[channel] = Math.max(channelMaximum[channel], value);
+          }
+        }
+        const percentile = (histogram: Uint32Array, fraction: number): number => {
+          const target = Math.ceil(sourcePixels.length / 3 * fraction);
+          let accumulated = 0;
+          for (let value = 0; value < histogram.length; value++) {
+            accumulated += histogram[value];
+            if (accumulated >= target) return value;
+          }
+          return 65535;
+        };
+        console.info('[RawSource] DNG unpacked linear source diagnostics', {
+          source,
+          dimensions: { width: decoder.getActiveWidth(), height: decoder.getActiveHeight() },
+          sourceSamples: sourcePixels.length,
+          colors: decoder.getColors(),
+          filters: decoder.getFilters(),
+          blackLevels: [ 0, 1, 2 ].map((channel) => decoder.getBlackLevel(channel)),
+          linearMax: [ 0, 1, 2 ].map((channel) => decoder.getLinearMax(channel)),
+          colorMaximum: decoder.getColorMaximum(),
+          dataMaximum: decoder.getDataMaximum(),
+          channels: [ 0, 1, 2 ].map((channel) => ({
+            min: channelMinimum[channel],
+            max: channelMaximum[channel],
+            p50: percentile(channelHistograms[channel], 0.5),
+            p90: percentile(channelHistograms[channel], 0.9),
+            p99: percentile(channelHistograms[channel], 0.99),
+            p999: percentile(channelHistograms[channel], 0.999),
+            p9999: percentile(channelHistograms[channel], 0.9999),
+            atMaximum: channelHistograms[channel][channelMaximum[channel]]
+          }))
+        });
+      } else {
+        console.info('[RawSource] LibRaw did not expose a three-channel unpacked DNG buffer', {
+          source,
+          colors: decoder.getColors(),
+          filters: decoder.getFilters()
+        });
+      }
+    }
+
     decoder.dcrawProcess();
 
     const decoded = decoder.dcrawMakeMemImage();
