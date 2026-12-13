@@ -253,15 +253,16 @@ static int RunLoupeServer(
     D3D11_TEXTURE2D_DESC sourceDesc{};
     firstFrame->GetDesc(&sourceDesc);
     if (sourceDesc.Format != DXGI_FORMAT_R16G16B16A16_FLOAT
-        || sourceDesc.Width < cropWidth || sourceDesc.Height < cropHeight)
-        throw std::runtime_error("DXGI loupe server requires an FP16 monitor at least 268x268.");
+        && sourceDesc.Format != DXGI_FORMAT_B8G8R8A8_UNORM
+        && sourceDesc.Format != DXGI_FORMAT_B8G8R8A8_UNORM_SRGB)
+        throw std::runtime_error("DXGI loupe server received an unsupported desktop format.");
 
     D3D11_TEXTURE2D_DESC stagingDesc{};
     stagingDesc.Width = cropWidth;
     stagingDesc.Height = cropHeight;
     stagingDesc.MipLevels = 1;
     stagingDesc.ArraySize = 1;
-    stagingDesc.Format = DXGI_FORMAT_R16G16B16A16_FLOAT;
+    stagingDesc.Format = sourceDesc.Format;
     stagingDesc.SampleDesc.Count = 1;
     stagingDesc.Usage = D3D11_USAGE_STAGING;
     stagingDesc.CPUAccessFlags = D3D11_CPU_ACCESS_READ;
@@ -304,13 +305,28 @@ static int RunLoupeServer(
                 "Map DXGI loupe crop");
         for (UINT row = 0; row < validHeight; ++row)
         {
-            const size_t destinationOffset =
-                static_cast<size_t>(destinationTop + row) * rowBytes + destinationLeft * bytesPerPixel;
-            const size_t sourceOffset =
-                static_cast<size_t>(destinationTop + row) * mapped.RowPitch + destinationLeft * bytesPerPixel;
-            std::memcpy(payload.data() + destinationOffset,
-                        static_cast<const uint8_t*>(mapped.pData) + sourceOffset,
-                        static_cast<size_t>(validWidth) * bytesPerPixel);
+            const auto* sourceRow = static_cast<const uint8_t*>(mapped.pData)
+                + static_cast<size_t>(destinationTop + row) * mapped.RowPitch
+                + static_cast<size_t>(destinationLeft) * (sourceDesc.Format == DXGI_FORMAT_R16G16B16A16_FLOAT ? 8 : 4);
+            auto* destinationRow = payload.data()
+                + static_cast<size_t>(destinationTop + row) * rowBytes
+                + static_cast<size_t>(destinationLeft) * bytesPerPixel;
+            if (sourceDesc.Format == DXGI_FORMAT_R16G16B16A16_FLOAT)
+            {
+                std::memcpy(destinationRow, sourceRow, static_cast<size_t>(validWidth) * bytesPerPixel);
+            }
+            else
+            {
+                for (UINT x = 0; x < validWidth; ++x)
+                {
+                    const uint8_t* pixel = sourceRow + static_cast<size_t>(x) * 4;
+                    uint16_t* outputPixel = reinterpret_cast<uint16_t*>(destinationRow + static_cast<size_t>(x) * 8);
+                    outputPixel[0] = FloatToHalf(SrgbToLinear(pixel[2]));
+                    outputPixel[1] = FloatToHalf(SrgbToLinear(pixel[1]));
+                    outputPixel[2] = FloatToHalf(SrgbToLinear(pixel[0]));
+                    outputPixel[3] = FloatToHalf(1.0f);
+                }
+            }
         }
         context->Unmap(staging.Get(), 0);
 
@@ -818,11 +834,6 @@ int wmain(int argc, wchar_t** argv)
 
         if (serverMode)
         {
-            if (sourceDesc.Format != DXGI_FORMAT_R16G16B16A16_FLOAT)
-            {
-                duplication->ReleaseFrame();
-                throw std::runtime_error("DXGI loupe server requires FP16/scRGB output.");
-            }
             return RunLoupeServer(device.Get(), context.Get(), duplication.Get(),
                                   desktopTexture.Get(), selectedDesc.DesktopCoordinates);
         }
