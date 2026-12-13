@@ -1634,14 +1634,8 @@ ipcMain.handle(
       throw new Error('Electron could not decode the rendered WebGPU preview PNG.');
     }
     const size = image.getSize();
-    const clipboardStartedAt = performance.now();
     const imageBlob = new Blob([new Uint8Array(pngData)], { type: 'image/png' });
     await clipboard.write([new ClipboardItem({ 'image/png': imageBlob })]);
-    const clipboardWrittenAt = performance.now();
-    if (rectangleSelectionFeedback) console.info('[Capture Rectangle] clipboard ready', JSON.stringify({
-      pngBytes: pngData.byteLength,
-      clipboardWriteMs: Number((clipboardWrittenAt - clipboardStartedAt).toFixed(1))
-    }));
     if (playFeedback) shell.beep();
     // The animation is the completion signal: start it only after the clipboard write succeeds.
     if (rectangleSelectionFeedback) showRectangleCaptureSuccessFeedback();
@@ -1664,20 +1658,13 @@ ipcMain.handle(
     // console.info('[HDR Capture] preview requested');
     // Always capture a fresh frame for Preview. The resulting frame remains cached
     // so Save can reuse exactly the image the user just inspected.
-    const previewStartedAt = performance.now();
     const ownerWindow = BrowserWindow.fromWebContents(event.sender);
     const frame = await captureTargetFrame(target, ownerWindow);
-    const captureFinishedAt = performance.now();
     const pixels = new Uint16Array(
       frame.buffer.buffer.slice(frame.buffer.byteOffset, frame.buffer.byteOffset + frame.buffer.byteLength)
     );
     // SDR preview and clipboard output are tone-mapped directly from this FP16 frame in the renderer.
     // Keep the empty field for compatibility with the existing CapturePreview IPC contract.
-    if (target.kind === 'rectangle') console.info('[Capture Rectangle] preview IPC ready', JSON.stringify({
-      captureMs: Number((captureFinishedAt - previewStartedAt).toFixed(1)),
-      pixelTransferPreparationMs: Number((performance.now() - captureFinishedAt).toFixed(1)),
-      width: frame.width, height: frame.height, fp16Bytes: pixels.byteLength
-    }));
     return { width: frame.width, height: frame.height, pixels, sdrImage: new Uint8Array(), sourceDetails: frame.sourceDetails };
   }
 );
