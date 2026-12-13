@@ -4277,7 +4277,7 @@ export class ImageView {
       if (lastMouse) this.sampleLoupeAtPosition(lastMouse, true);
     } catch (error) {
       this.hdrSourceDimensions = null;
-      this.fallbackLoupeToCss(error, 'HDR image source could not be opened; switching to CSS (SDR) mode.');
+      this.fallbackLoupeToCss(error, 'Image source could not be opened; WebGPU loupe is unavailable.');
     } finally {
       if (request === this.loupeCaptureRequest) this.hdrSourcePending.set(false);
     }
