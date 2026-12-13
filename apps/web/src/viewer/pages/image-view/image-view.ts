@@ -1664,7 +1664,6 @@ export class ImageView {
   protected readonly setDebugImageSwitching = (enabled: boolean): void => { try { this.document.defaultView?.localStorage.setItem('debugImageSwitching', String(enabled)); } catch { /* storage may be unavailable */ } this.debugImageSwitching.set(enabled); };
   // Render HDR corrections over the full displayed image using the same HdrSource as the loupe.
   protected readonly hdrImageAdjustmentActive = computed(() =>
-    this.loupeEnabled() ||
     this.mainImageBrightness() !== 1 || this.imageContrast() !== 1 || this.imageGamma() !== 1 ||
     this.redChannelLevel() !== 1 || this.greenChannelLevel() !== 1 || this.blueChannelLevel() !== 1 ||
     this.invertRedChannel() || this.invertGreenChannel() || this.invertBlueChannel() || this.invertAllRgbChannels() ||
@@ -3777,8 +3776,8 @@ export class ImageView {
 
   protected readonly toggleLoupe = async (enabled: boolean) => {
     this.loupeEnabled.set(enabled);
-    // The correction source must be recaptured because its display region
-    // changes between full-image corrections and the half-width comparison.
+    // Corrections are independent of the loupe. Start the loupe's own HDR
+    // source capture instead of using the corrections overlay as a trigger.
     this.refreshHdrImageAdjustments(true);
     this.loupeSample.set(null);
     this.loupeCaptureError.set(null);
@@ -3818,7 +3817,9 @@ export class ImageView {
       this.loupePosition.set({ x: Math.max(8, Math.min(viewWidth - loupeWidth - 8, left)), y: Math.max(8, Math.min(viewHeight - loupeHeight - 8, top)) });
     }
 
-    // The constructor effect starts capture now or retries when decoding finishes.
+    // The loupe owns its HDR source capture; it must not depend on the
+    // corrections overlay being present.
+    void this.captureLoupeAfterRender();
   };
 
   private loupeSdrPixelCanvas: HTMLCanvasElement | null = null;
@@ -4187,13 +4188,7 @@ export class ImageView {
     const right = Math.min(hostBounds.right, imageBounds.right);
     const bottom = Math.min(hostBounds.bottom, imageBounds.bottom);
     if (right <= left || bottom <= top) return;
-    let width = right - left;
-    if (this.loupeEnabled()) {
-      // Match the half-image source region captured above; never stretch a
-      // full-width correction frame into the comparison half.
-      left += width / 2;
-      width /= 2;
-    }
+    const width = right - left;
     this.hdrImageAdjustmentBounds.set({ left, top, width, height: bottom - top });
     const request = this.hdrImageAdjustmentRequest;
     await this.hdrImageAdjustmentRenderer.render(
