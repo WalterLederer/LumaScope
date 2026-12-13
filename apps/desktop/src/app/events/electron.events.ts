@@ -143,6 +143,7 @@ interface Win32NativeApi {
   AdvancedColorInfo: ReturnType<typeof koffi.struct>;
   AdvancedColorInfo2: ReturnType<typeof koffi.struct>;
   EnumWindowsProc: ReturnType<typeof koffi.proto>;
+  EnumMonitorProc: ReturnType<typeof koffi.proto>;
   user32: {
     IsWindow: (handle: number) => number;
     IsWindowVisible: (handle: number) => number;
