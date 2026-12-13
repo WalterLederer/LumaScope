@@ -103,10 +103,11 @@ const openSource = async (source: string, key: string, displayHeadroom: number):
   // Keep a few SDR-base samples beside the reconstructed scRGB values. This
   // distinguishes a decoder/gainmap problem from differences in the browser's
   // HDR-to-SDR canvas readback without copying the entire source image.
+  // Use the exact source coordinates emitted by the renderer's aligned-sample diagnostic.
   const diagnosticPoints = [
-    [Math.floor(encoded.width / 2), Math.floor(encoded.height / 2)],
-    [Math.floor(encoded.width / 4), Math.floor(encoded.height / 2)],
-    [Math.floor(encoded.width * 3 / 4), Math.floor(encoded.height / 2)]
+    [Math.floor(encoded.width * 3 / 4), Math.floor(encoded.height / 2)],
+    [Math.floor(encoded.width * 5 / 8), Math.floor(encoded.height / 2)],
+    [Math.floor(encoded.width * 7 / 8), Math.floor(encoded.height / 2)]
   ];
   const srgbToLinear = (value: number): number =>
     value <= 0.04045 ? value / 12.92 : Math.pow((value + 0.055) / 1.055, 2.4);
@@ -124,9 +125,39 @@ const openSource = async (source: string, key: string, displayHeadroom: number):
   // Use libvips' native Ultra HDR reconstruction. The previous custom
   // per-pixel gainmap loop was both much slower and produced a weaker HDR
   // result than the decoder that originally powered the loupe.
-  const decodedDiagnostics = { ...diagnostics, displayHeadroom, decoder: 'libvips-uhdr2scRGB', sdrBaseSamples };
   using linear = encoded.uhdr2scRGB();
   if (linear.bands < 3) throw new Error('The HDR source does not contain three RGB channels.');
+
+  // Record the decoder output and corresponding encoded gainmap pixels at the
+  // same source coordinates. This shows whether the local gainmap explains
+  // the difference between the SDR base and reconstructed scRGB values.
+  const gainmap = encoded.gainmap;
+  const decodedSamples = diagnosticPoints.map(([x, y]) => {
+    using decodedPixel = linear.extractArea(x, y, 1, 1);
+    const decodedValues = decodedPixel.writeToMemory();
+    let gainmapSample: number[] | null = null;
+    if (gainmap) {
+      const gainX = Math.min(gainmap.width - 1, Math.floor(x * gainmap.width / encoded.width));
+      const gainY = Math.min(gainmap.height - 1, Math.floor(y * gainmap.height / encoded.height));
+      using gainPixel = gainmap.extractArea(gainX, gainY, 1, 1);
+      const gainValues = gainPixel.writeToMemory();
+      const gainScale = gainValues instanceof Uint16Array ? 65535
+        : gainValues instanceof Uint8Array || gainValues instanceof Uint8ClampedArray ? 255 : 1;
+      gainmapSample = Array.from(gainValues).map(value => Number((Number(value) / gainScale).toFixed(4)));
+    }
+    return {
+      x, y,
+      decodedLinearRgb: [0, 1, 2].map(channel => Number(Number(decodedValues[channel] ?? 0).toFixed(4))),
+      gainmapPixel: gainmapSample
+    };
+  });
+  const decodedDiagnostics = {
+    ...diagnostics,
+    displayHeadroom,
+    decoder: 'libvips-uhdr2scRGB',
+    sdrBaseSamples,
+    decodedSamples
+  };
 
   const width = linear.width;
   const height = linear.height;
