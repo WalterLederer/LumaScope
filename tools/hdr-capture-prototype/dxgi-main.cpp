@@ -665,9 +665,9 @@ int wmain(int argc, wchar_t** argv)
                 desktopTexture.Get(), selectedDesc.DesktopCoordinates, left, top, width, height);
         }
 
-        if (serverMode)
+        if (serverMode || captureMode)
         {
-            // stdout is a binary pipe in server mode; keep diagnostics on stderr.
+            // stdout is a binary protocol in both helper modes; diagnostics belong on stderr.
             std::cout.rdbuf(std::cerr.rdbuf());
             std::wcout.rdbuf(std::wcerr.rdbuf());
         }
