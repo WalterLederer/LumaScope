@@ -4,7 +4,7 @@ import { ChangeDetectionStrategy, Component, computed, DestroyRef, HostListener,
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { ConfirmationDialogComponent, SliderComponent, ButtonTooltipDirective} from '@light-matter/ui';
-import { allThumbnailSizes, CapturePreview, defaultThumbnailSize, Desktop, ExifTags, HexReadRow, ImageHistogram, PhotoDatabaseRecord, thumbnailDimensions, formatGpsCoordinate as formatSystemGpsCoordinate, formatGpsCoordinates, formatOsDateTime } from 'internal-api';
+import { allThumbnailSizes, defaultThumbnailSize, Desktop, ExifTags, HexReadRow, ImageHistogram, PhotoDatabaseRecord, thumbnailDimensions, formatGpsCoordinate as formatSystemGpsCoordinate, formatGpsCoordinates, formatOsDateTime } from 'internal-api';
 import { catchError, distinctUntilChanged, filter, firstValueFrom, from, fromEvent, map, of, startWith, switchMap, take, tap } from 'rxjs';
 import { ExifService } from '../../../ipc/exif';
 import { HistogramService } from '../../../ipc/histogram';
@@ -17,7 +17,6 @@ import { SettingsPanelComponent } from '../../../settings/components/settings-di
 import { Configuration } from '../../../system/services/configuration/configuration';
 import { ThemeService } from '../../../system/services/theme/theme.service';
 import { Keyboard } from '../../../system/services/keyboard/keyboard';
-import { CapturePreviewStore } from '../../../capture/capture-preview-store';
 import { CaptureHotkeyService } from '../../../capture/capture-hotkey.service';
 import { ExifInfoComponent } from '../../components/exif-info/exif-info.component';
 import { ImageRendererComponent } from '../../components/image-renderer/image-renderer.component';
@@ -310,8 +309,6 @@ export class ImageView {
   private readonly exif = inject(ExifService);
 
   private readonly histogram = inject(HistogramService);
-  protected readonly capturePreviewStore = inject(CapturePreviewStore);
-  protected readonly histogramCaptureCanvas = viewChild<ElementRef<HTMLCanvasElement>>('histogramCaptureCanvas');
   private readonly processManager = inject(ProcessManager);
 
   private readonly cacheManager = inject(CacheManager);
@@ -2587,7 +2584,6 @@ export class ImageView {
 
   protected readonly histogramData = signal<ImageHistogram | null>(null);
 
-  protected readonly histogramUsesCapturePreview = signal(false);
 
   protected readonly histogramHoverStatus = signal<string | null>(null);
 
@@ -2925,27 +2921,6 @@ export class ImageView {
       void this.syncLocationMap(container, coordinates, request);
     });
 
-    effect(() => {
-      const frame = this.histogramUsesCapturePreview() ? this.capturePreviewStore.frame() : null;
-      const canvas = this.histogramCaptureCanvas()?.nativeElement;
-      if (frame && canvas) void this.renderCapturePreviewHdr(canvas, frame);
-      else this.disposeHistogramCapturePreview();
-    });
-
-    effect(() => {
-      if (!this.histogramUsesCapturePreview()) return;
-      const frame = this.capturePreviewStore.frame();
-      if (frame) {
-        void this.loadCapturePreviewHistogram(frame);
-      } else {
-        this.histogramRequestId++;
-        this.histogramData.set(null);
-        this.histogramLoading.set(false);
-        this.histogramErrorMessage.set('No capture preview available. Open the Capture tab and select “Preview source” first.');
-        this.histogramError.set(true);
-      }
-    });
-
     // If the loupe is enabled while the image is still decoding, the initial
     // toggle cannot capture yet. Retry automatically once decoding has ended;
     // without this, the canvas and HDR pixel readouts stay blank until off/on.
@@ -3211,209 +3186,6 @@ export class ImageView {
     this.selectedImage$
       .pipe(take(1), filter(image => image !== null))
       .subscribe(image => this.loadHistogram(image.path));
-  };
-
-  protected readonly setHistogramCapturePreview = (enabled: boolean): void => {
-    this.histogramUsesCapturePreview.set(enabled);
-    this.histogramRequestId++;
-    this.histogramLoading.set(false);
-    this.histogramData.set(null);
-    this.histogramError.set(false);
-    this.histogramHoverStatus.set(null);
-
-    if (!enabled) {
-      this.selectedImage$
-        .pipe(take(1), filter(image => image !== null))
-        .subscribe(image => this.loadHistogram(image.path));
-    }
-  };
-
-  private histogramCaptureDevice: { destroy(): void } | null = null;
-  private histogramCaptureTexture: { destroy(): void } | null = null;
-  private histogramCaptureContext: { unconfigure(): void; configure(options: any): void; getCurrentTexture(): any } | null = null;
-  private histogramCaptureRenderRequest = 0;
-  private readonly disposeHistogramCapturePreview = (): void => {
-    this.histogramCaptureRenderRequest++;
-    try { this.histogramCaptureContext?.unconfigure(); } catch { /* already unconfigured */ }
-    this.histogramCaptureTexture?.destroy();
-    this.histogramCaptureDevice?.destroy();
-    this.histogramCaptureTexture = null;
-    this.histogramCaptureDevice = null;
-    this.histogramCaptureContext = null;
-  };
-
-  private readonly renderCapturePreviewHdr = async (canvas: HTMLCanvasElement, frame: CapturePreview): Promise<void> => {
-    const requestId = ++this.histogramCaptureRenderRequest;
-    try {
-      const gpu = (navigator as Navigator & { gpu?: any }).gpu;
-      if (!gpu) throw new Error('WebGPU is unavailable; HDR capture preview cannot be displayed.');
-      try { this.histogramCaptureContext?.unconfigure(); } catch { /* already unconfigured */ }
-      this.histogramCaptureTexture?.destroy();
-      this.histogramCaptureDevice?.destroy();
-      this.histogramCaptureTexture = null;
-      this.histogramCaptureDevice = null;
-      this.histogramCaptureContext = null;
-
-      canvas.width = frame.width;
-      canvas.height = frame.height;
-      canvas.style.aspectRatio = `${frame.width} / ${frame.height}`;
-      const adapter = await gpu.requestAdapter();
-      if (requestId !== this.histogramCaptureRenderRequest) return;
-      if (!adapter) throw new Error('No WebGPU adapter is available for the HDR capture preview.');
-      const device: any = await adapter.requestDevice();
-      if (requestId !== this.histogramCaptureRenderRequest) { device.destroy(); return; }
-      const context = canvas.getContext('webgpu') as any;
-      if (!context) {
-        device.destroy();
-        throw new Error('Could not create a WebGPU canvas for the HDR capture preview.');
-      }
-      context.configure({ device, format: 'rgba16float', colorSpace: 'srgb', alphaMode: 'opaque', toneMapping: { mode: 'extended' } });
-      const texture = device.createTexture({
-        size: { width: frame.width, height: frame.height },
-        format: 'rgba16float',
-        usage: 4 | 2
-      });
-      device.queue.writeTexture({ texture }, frame.pixels, { bytesPerRow: frame.width * 8, rowsPerImage: frame.height }, { width: frame.width, height: frame.height, depthOrArrayLayers: 1 });
-      const shader = device.createShaderModule({ code: `
-        @group(0) @binding(0) var sourceTexture: texture_2d<f32>;
-        struct VertexOutput { @builtin(position) position: vec4<f32>, @location(0) uv: vec2<f32> }
-        @vertex fn vs(@builtin(vertex_index) index: u32) -> VertexOutput {
-          var positions = array<vec2<f32>, 3>(vec2<f32>(-1.0, -1.0), vec2<f32>(3.0, -1.0), vec2<f32>(-1.0, 3.0));
-          var output: VertexOutput;
-          let p = positions[index];
-          output.position = vec4<f32>(p, 0.0, 1.0);
-          output.uv = vec2<f32>((p.x + 1.0) * 0.5, (1.0 - p.y) * 0.5);
-          return output;
-        }
-        fn linearToExtendedSrgb(value: f32) -> f32 {
-          if (value <= 0.0031308) { return value * 12.92; }
-          return 1.055 * pow(value, 1.0 / 2.4) - 0.055;
-        }
-        @fragment fn fs(input: VertexOutput) -> @location(0) vec4<f32> {
-          let dims = vec2<i32>(textureDimensions(sourceTexture));
-          let coords = vec2<i32>(clamp(input.uv * vec2<f32>(dims), vec2<f32>(0.0), vec2<f32>(dims - vec2<i32>(1, 1))));
-          let linearColor = textureLoad(sourceTexture, coords, 0).rgb * 0.4;
-          return vec4<f32>(linearToExtendedSrgb(linearColor.r), linearToExtendedSrgb(linearColor.g), linearToExtendedSrgb(linearColor.b), 1.0);
-        }
-      ` });
-      const pipeline = device.createRenderPipeline({ layout: 'auto', vertex: { module: shader, entryPoint: 'vs' }, fragment: { module: shader, entryPoint: 'fs', targets: [{ format: 'rgba16float' }] }, primitive: { topology: 'triangle-list' } });
-      const bindGroup = device.createBindGroup({ layout: pipeline.getBindGroupLayout(0), entries: [{ binding: 0, resource: texture.createView() }] });
-      const encoder = device.createCommandEncoder();
-      const pass = encoder.beginRenderPass({ colorAttachments: [{ view: context.getCurrentTexture().createView(), clearValue: { r: 0, g: 0, b: 0, a: 1 }, loadOp: 'clear', storeOp: 'store' }] });
-      pass.setPipeline(pipeline);
-      pass.setBindGroup(0, bindGroup);
-      pass.draw(3);
-      pass.end();
-      device.queue.submit([encoder.finish()]);
-      if (requestId !== this.histogramCaptureRenderRequest) {
-        context.unconfigure();
-        texture.destroy();
-        device.destroy();
-        return;
-      }
-      this.histogramCaptureDevice = device;
-      this.histogramCaptureTexture = texture;
-      this.histogramCaptureContext = context;
-    } catch (error) {
-      if (requestId === this.histogramCaptureRenderRequest) {
-        this.histogramErrorMessage.set(error instanceof Error ? error.message : String(error));
-        this.histogramError.set(true);
-        console.error('[HDR Capture Histogram] WebGPU preview failed:', error);
-      }
-    }
-  };
-
-  private readonly loadCapturePreviewHistogram = async (frame: CapturePreview): Promise<void> => {
-    const requestId = ++this.histogramRequestId;
-    this.histogramLoading.set(true);
-    this.histogramError.set(false);
-    this.histogramData.set(null);
-    const pixelCount = Math.min(frame.width * frame.height, Math.floor(frame.pixels.length / 4));
-    const minimumLogNits = 0.1;
-    const chunkSize = 250_000;
-    const linear = {
-      white: new Array<number>(128).fill(0),
-      red: new Array<number>(128).fill(0),
-      green: new Array<number>(128).fill(0),
-      blue: new Array<number>(128).fill(0)
-    };
-    const logarithmic = {
-      white: new Array<number>(128).fill(0),
-      red: new Array<number>(128).fill(0),
-      green: new Array<number>(128).fill(0),
-      blue: new Array<number>(128).fill(0)
-    };
-
-    // Decode IEEE-754 binary16 values without changing the captured FP16 data.
-    const halfToFloat = (half: number): number => {
-      const sign = (half & 0x8000) ? -1 : 1;
-      const exponent = (half >> 10) & 0x1f;
-      const mantissa = half & 0x03ff;
-      if (exponent === 0) return sign * Math.pow(2, -14) * (mantissa / 1024);
-      if (exponent === 0x1f) return mantissa === 0 ? sign * Infinity : NaN;
-      return sign * Math.pow(2, exponent - 15) * (1 + mantissa / 1024);
-    };
-    const toNits = (value: number): number => Number.isFinite(value) ? Math.max(0, value * 80) : 0;
-    const luminance = (r: number, g: number, b: number): number =>
-      Math.max(0, 0.2126 * r + 0.7152 * g + 0.0722 * b);
-
-    try {
-      let actualMaximumNits = 0;
-      for (let start = 0; start < pixelCount; start += chunkSize) {
-        const end = Math.min(pixelCount, start + chunkSize);
-        for (let pixel = start; pixel < end; pixel++) {
-          const offset = pixel * 4;
-          const red = toNits(halfToFloat(frame.pixels[offset]));
-          const green = toNits(halfToFloat(frame.pixels[offset + 1]));
-          const blue = toNits(halfToFloat(frame.pixels[offset + 2]));
-          actualMaximumNits = Math.max(actualMaximumNits, red, green, blue, luminance(red, green, blue));
-        }
-        if (requestId !== this.histogramRequestId) return;
-        await new Promise<void>(resolve => setTimeout(resolve, 0));
-      }
-
-      const maximumNits = Math.max(minimumLogNits * 1.01, actualMaximumNits * 1.02);
-      const linearBin = (nits: number): number =>
-        Math.min(127, Math.max(0, Math.floor(nits / maximumNits * 128)));
-      const logarithmicBin = (nits: number): number =>
-        Math.min(127, Math.max(0, Math.floor(
-          Math.log(Math.max(minimumLogNits, nits) / minimumLogNits) /
-          Math.log(maximumNits / minimumLogNits) * 128
-        )));
-
-      for (let start = 0; start < pixelCount; start += chunkSize) {
-        const end = Math.min(pixelCount, start + chunkSize);
-        for (let pixel = start; pixel < end; pixel++) {
-          const offset = pixel * 4;
-          const red = toNits(halfToFloat(frame.pixels[offset]));
-          const green = toNits(halfToFloat(frame.pixels[offset + 1]));
-          const blue = toNits(halfToFloat(frame.pixels[offset + 2]));
-          const white = luminance(red, green, blue);
-          linear.white[linearBin(white)]++;
-          linear.red[linearBin(red)]++;
-          linear.green[linearBin(green)]++;
-          linear.blue[linearBin(blue)]++;
-          logarithmic.white[logarithmicBin(white)]++;
-          logarithmic.red[logarithmicBin(red)]++;
-          logarithmic.green[logarithmicBin(green)]++;
-          logarithmic.blue[logarithmicBin(blue)]++;
-        }
-        if (requestId !== this.histogramRequestId) return;
-        await new Promise<void>(resolve => setTimeout(resolve, 0));
-      }
-
-      if (requestId !== this.histogramRequestId || !this.histogramUsesCapturePreview()) return;
-      this.histogramData.set({ linear, logarithmic, maximumNits, minimumLogNits });
-      this.histogramError.set(false);
-      this.histogramErrorMessage.set('Histogram could not be calculated.');
-    } catch (error) {
-      if (requestId === this.histogramRequestId) {
-        this.histogramErrorMessage.set(error instanceof Error ? error.message : String(error));
-        this.histogramError.set(true);
-      }
-    } finally {
-      if (requestId === this.histogramRequestId) this.histogramLoading.set(false);
-    }
   };
 
   protected readonly closeHistogram = () => {
@@ -4552,7 +4324,6 @@ export class ImageView {
   };
 
   private readonly loadHistogram = (path: string) => {
-    if (this.histogramUsesCapturePreview()) return;
     const requestId = ++this.histogramRequestId;
     this.histogramData.set(null);
     this.histogramError.set(false);
