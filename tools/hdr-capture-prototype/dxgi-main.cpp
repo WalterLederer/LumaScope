@@ -99,6 +99,16 @@ int wmain(int argc, wchar_t** argv)
 {
     try
     {
+        // Desktop Duplication can reject processes without per-monitor DPI awareness.
+        const BOOL dpiSet = SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
+        const DWORD dpiError = dpiSet ? ERROR_SUCCESS : GetLastError();
+        const DPI_AWARENESS dpiAwareness =
+            GetAwarenessFromDpiAwarenessContext(GetThreadDpiAwarenessContext());
+        std::cout << "DPI awareness: " << static_cast<int>(dpiAwareness)
+                  << ", PMv2 set: " << (dpiSet ? "yes" :
+                      dpiError == ERROR_ACCESS_DENIED ? "already configured" : "no")
+                  << "\n";
+
         const std::filesystem::path outputPath = argc > 1
             ? std::filesystem::path(argv[1])
             : std::filesystem::current_path() / L"dxgi-region";
@@ -136,6 +146,15 @@ int wmain(int argc, wchar_t** argv)
         }
         if (!selectedOutput) throw std::runtime_error("Could not map cursor monitor to a DXGI output.");
 
+        DXGI_ADAPTER_DESC1 adapterDesc{};
+        CheckHr(selectedAdapter->GetDesc1(&adapterDesc), "IDXGIAdapter1::GetDesc1");
+        std::wcout << L"Adapter: " << adapterDesc.Description
+                   << L" (vendor 0x" << std::hex << adapterDesc.VendorId
+                   << L", device 0x" << adapterDesc.DeviceId << std::dec << L")\n";
+        std::wcout << L"Output: " << selectedDesc.DeviceName
+                   << L", attached=" << (selectedDesc.AttachedToDesktop ? L"yes" : L"no")
+                   << L"\n";
+
         ComPtr<IDXGIOutput5> output5;
         CheckHr(selectedOutput.As(&output5), "Query IDXGIOutput5");
         ComPtr<ID3D11Device> device;
@@ -161,9 +180,25 @@ int wmain(int argc, wchar_t** argv)
 
         const auto initStart = Clock::now();
         ComPtr<IDXGIOutputDuplication> duplication;
-        CheckHr(output5->DuplicateOutput1(device.Get(), 0, ARRAYSIZE(formats), formats, &duplication),
-                "IDXGIOutput5::DuplicateOutput1");
+        HRESULT duplicateResult = output5->DuplicateOutput1(
+            device.Get(), 0, ARRAYSIZE(formats), formats, &duplication);
+        bool usedLegacyDuplicateOutput = false;
+        if (FAILED(duplicateResult))
+        {
+            std::cout << "DuplicateOutput1 result: 0x" << std::hex
+                      << static_cast<unsigned long>(duplicateResult) << std::dec << "\n";
+            // Control test: the original API always returns BGRA8.
+            ComPtr<IDXGIOutput1> output1;
+            CheckHr(selectedOutput.As(&output1), "Query IDXGIOutput1");
+            duplicateResult = output1->DuplicateOutput(device.Get(), &duplication);
+            if (FAILED(duplicateResult))
+                CheckHr(duplicateResult, "IDXGIOutput1::DuplicateOutput fallback");
+            usedLegacyDuplicateOutput = true;
+        }
         const double initMs = std::chrono::duration<double, std::milli>(Clock::now() - initStart).count();
+        std::cout << "Acquisition API: "
+                  << (usedLegacyDuplicateOutput ? "DuplicateOutput (BGRA8 control)" : "DuplicateOutput1")
+                  << "\n";
 
         DXGI_OUTDUPL_DESC duplicationDesc{};
         duplication->GetDesc(&duplicationDesc);
