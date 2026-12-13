@@ -67,14 +67,14 @@ export class HdrSourceManager {
     if (existing) return existing;
 
     const opening = this.serializeSourceOperation(async () => {
-      console.info(`[HDR source] open requested ${JSON.stringify({ file: basename(source), extension: extname(source).toLowerCase() })}`);
-      console.info(`[HDR source] Windows display headroom ${JSON.stringify(display.diagnostics)}`);
+      console.info(`[Image source] open requested ${JSON.stringify({ file: basename(source), extension: extname(source).toLowerCase() })}`);
+      console.info(`[Image source] Windows display headroom ${JSON.stringify(display.diagnostics)}`);
       const injector = Injector.getInstance();
       const thumbManager = injector.inject('ThumbManager');
       const derivative = await getFullSizeDerivative(source, injector.inject('CacheManager'), thumbManager, 'preview');
       const resolvedSource = derivative ?? source;
       const metadata = await thumbManager.getImageMetadata(resolvedSource);
-      console.info(`[HDR source] source resolved ${JSON.stringify({ file: basename(resolvedSource), extension: extname(resolvedSource).toLowerCase(), isHdr: metadata?.isHdr ?? null })}`);
+      console.info(`[Image source] source resolved ${JSON.stringify({ file: basename(resolvedSource), extension: extname(resolvedSource).toLowerCase(), isHdr: metadata?.isHdr ?? null })}`);
       const dynamicRange: 'hdr' | 'sdr' = metadata?.isHdr === false ? 'sdr' : 'hdr';
       const sourceStat = await stat(resolvedSource);
       const key = `${resolvedSource}:${sourceStat.size}:${sourceStat.mtimeMs}:${sourceStat.ctimeMs}:range:${dynamicRange}:headroom:${displayHeadroom}`;
@@ -83,7 +83,7 @@ export class HdrSourceManager {
       }
       const response = await this.request({ type: 'open', source: resolvedSource, key, displayHeadroom, dynamicRange });
       if (!response.success || !response.width || !response.height) {
-        throw new Error(response.error ?? 'The HDR source could not be opened.');
+        throw new Error(response.error ?? 'The image source could not be opened.');
       }
       const gainmapDiagnostics = response.diagnostics ?? {};
       const capacityMinStops = typeof gainmapDiagnostics.hdrCapacityMin === 'number' ? gainmapDiagnostics.hdrCapacityMin : null;
@@ -96,7 +96,7 @@ export class HdrSourceManager {
           : 1;
         return [{ deviceName: display.deviceName, displayHeadroom: display.relativeHeadroom, gainmapWeight: weight }];
       });
-      console.info(`[HDR source] ready ${JSON.stringify({ file: basename(resolvedSource), width: response.width, height: response.height, ...gainmapDiagnostics, gainmapWeightsByDisplay })}`);
+      console.info(`[Image source] ready ${JSON.stringify({ file: basename(resolvedSource), width: response.width, height: response.height, ...gainmapDiagnostics, gainmapWeightsByDisplay })}`);
       this.activeSource = { path: resolvedSource, key, displayHeadroom, width: response.width, height: response.height, dynamicRange };
       return { width: response.width, height: response.height, dynamicRange };
     });
