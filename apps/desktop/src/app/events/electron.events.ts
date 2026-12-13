@@ -474,6 +474,12 @@ const getWindowMonitorGeometry = (handle: number): {
 };
 
 const cropWindowFromMonitorFrame = async (handle: number, targetKey: string): Promise<CapturedHdrFrame> => {
+  const state = queryCaptureWindowState(handle);
+  if (!state.exists || state.minimized) throw new Error('The selected application window is no longer available or is minimized.');
+  enumerateTopLevelWindows();
+  if (latestWindowVisibility.get(handle) !== true) {
+    throw new Error('The selected application window is partially or fully covered. Bring it fully to the front and try again.');
+  }
   const geometry = getWindowMonitorGeometry(handle);
   const monitors = enumerateDxgiMonitors();
   const monitorPosition = monitors.findIndex(item => Number(item.handle) === geometry.monitorHandle);
@@ -1574,7 +1580,7 @@ ipcMain.handle('Capture.listSources', async (): Promise<CaptureSources> => {
   const monitors = enumerateDxgiMonitors().map((monitor, position) => {
     const deviceKey = (monitor.deviceName ?? '').toLowerCase().replace(/[^a-z0-9]/g, '');
     return {
-      // This is the one-based EnumDisplayMonitors position expected by ScreenCapture.
+      // This is the one-based EnumDisplayMonitors position used by the DXGI output list.
       // Do not use MonitorInfo.index here: it may be the Windows DISPLAYn suffix.
       index: position + 1,
       name: monitor.name || monitor.deviceName || `Monitor ${position + 1}`,
