@@ -295,6 +295,8 @@ interface DxgiMonitorInfo {
   index: number;
   name: string;
   deviceName: string;
+  left: number;
+  top: number;
   width: number;
   height: number;
   refreshRate: number;
@@ -330,6 +332,8 @@ const enumerateDxgiMonitors = (): DxgiMonitorInfo[] => {
         index: monitors.length + 1,
         name: info.szDevice || `Monitor ${monitors.length + 1}`,
         deviceName: info.szDevice,
+        left: info.rcMonitor.Left,
+        top: info.rcMonitor.Top,
         width,
         height,
         refreshRate: display?.displayFrequency ?? 0,
@@ -558,13 +562,16 @@ const selectCaptureRectangle = async (ownerWindow?: Electron.BrowserWindow | nul
   if (!display || !monitors.length) throw new Error('No active display is available for rectangle capture.');
 
   const displayMonitors = [display].map(display => {
+    const left = Math.round(display.bounds.x * display.scaleFactor);
+    const top = Math.round(display.bounds.y * display.scaleFactor);
     const width = Math.round(display.bounds.width * display.scaleFactor);
     const height = Math.round(display.bounds.height * display.scaleFactor);
-    const indexed = monitors[position];
-    if (indexed && Math.abs(indexed.width - width) <= 2 && Math.abs(indexed.height - height) <= 2) return indexed;
-    const matches = monitors.filter(item => Math.abs(item.width - width) <= 2 && Math.abs(item.height - height) <= 2);
+    const matches = monitors.filter(item =>
+      Math.abs(item.left - left) <= 2 && Math.abs(item.top - top) <= 2
+      && Math.abs(item.width - width) <= 2 && Math.abs(item.height - height) <= 2
+    );
     if (matches.length === 1) return matches[0];
-    throw new Error('Could not safely map Electron display ' + display.id + ' (' + width + 'x' + height + ') to an HDR capture monitor.');
+    throw new Error('Could not safely map Electron display ' + display.id + ' (' + left + ',' + top + ' ' + width + 'x' + height + ') to a DXGI output.');
   });
 
   // WebGPU is exposed only in secure contexts. A top-level data: URL has an
@@ -1225,21 +1232,15 @@ ipcMain.handle('Loupe.capture', async () => {
   const contentBounds = App.mainWindow.getContentBounds();
   const display = screen.getDisplayMatching(windowBounds);
   const displays = screen.getAllDisplays();
-  const displayPosition = displays.findIndex(candidate => candidate.id === display.id);
   const monitors = enumerateDxgiMonitors();
   const expectedWidth = Math.round(display.bounds.width * display.scaleFactor);
   const expectedHeight = Math.round(display.bounds.height * display.scaleFactor);
-  let monitorIndex = displayPosition >= 0 ? displayPosition + 1 : 1;
-  const indexedMonitor = monitors[monitorIndex - 1];
-  if (!indexedMonitor || Math.abs(indexedMonitor.width - expectedWidth) > 2
-    || Math.abs(indexedMonitor.height - expectedHeight) > 2) {
-    const closest = monitors.map((monitor, position) => ({
-      index: position + 1,
-      score: Math.abs(monitor.width - expectedWidth) + Math.abs(monitor.height - expectedHeight)
-    })).sort((a, b) => a.score - b.score)[0];
-    if (closest) monitorIndex = closest.index;
-  }
-  const monitor = monitors[monitorIndex - 1];
+  const expectedLeft = Math.round(display.bounds.x * display.scaleFactor);
+  const expectedTop = Math.round(display.bounds.y * display.scaleFactor);
+  const monitor = monitors.find(item =>
+    Math.abs(item.left - expectedLeft) <= 2 && Math.abs(item.top - expectedTop) <= 2
+    && Math.abs(item.width - expectedWidth) <= 2 && Math.abs(item.height - expectedHeight) <= 2
+  );
   if (!monitor?.deviceName) throw new Error('Could not map the application display to a DXGI output.');
   const frame = await captureLoupeFrame(monitor.deviceName, monitor.width, monitor.height);
   return {
