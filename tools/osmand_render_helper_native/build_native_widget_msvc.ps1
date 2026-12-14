@@ -501,7 +501,7 @@ elseif (-not (Test-Path $physicalBuildDir)) {
 }
 
 if (-not $ConfigureOnly) {
-    & $CMakeExe --build $shortBuildDir --target osmand_native_widget --config $BuildType --parallel $Jobs -- /m:$Jobs /nodeReuse:false /p:UseMultiToolTask=true /p:CL_MPCount=$Jobs /p:BuildInParallel=true
+    & $CMakeExe --build $shortBuildDir --target osmand_native_widget osmand_atlas_native --config $BuildType --parallel $Jobs -- /m:$Jobs /nodeReuse:false /p:UseMultiToolTask=true /p:CL_MPCount=$Jobs /p:BuildInParallel=true
     if ($LASTEXITCODE -ne 0) {
         throw "Official OsmAnd native widget build failed with exit code $LASTEXITCODE"
     }
@@ -525,11 +525,30 @@ if (-not $ConfigureOnly) {
 
     $widgetDistPath = Join-Path $localDistDir 'osmand_native_widget.dll'
     Assert-Exists $widgetDistPath
+ 
+    $atlasAddonCandidates = Get-ChildItem -Path (Join-Path $workspaceRoot 'binaries\windows\msvc-amd64') -Recurse -Filter lumascope_osmand_atlas.node -File |
+        Sort-Object FullName
+    if (-not $atlasAddonCandidates) {
+        throw "OsmAnd Atlas Node-API addon was not produced under $msvcOutputRoot"
+    }
+
+    $atlasAddonOutput = $atlasAddonCandidates |
+        Where-Object { $_.FullName -match [regex]::Escape("\$BuildType\") } |
+        Select-Object -First 1
+    if (-not $atlasAddonOutput) {
+        $atlasAddonOutput = $atlasAddonCandidates | Select-Object -First 1
+    }
+
+    Copy-DirectoryDlls -SourceDir $atlasAddonOutput.Directory.FullName -DestinationDir $localDistDir
+    $atlasAddonDistPath = Join-Path $localDistDir 'lumascope_osmand_atlas.node'
+    Copy-Item -Path $atlasAddonOutput.FullName -Destination $atlasAddonDistPath -Force
+    Assert-Exists $atlasAddonDistPath
 }
 
 Write-Host "MSVC native widget output root: $msvcOutputRoot"
 Write-Host "Using Qt headers root: $QtHeadersRoot"
 Write-Host "Build parallelism: $Jobs"
 if (-not $ConfigureOnly) {
-    Write-Host "Native widget runtime mirrored to: $localDistDir"
+    Write-Host "Native widget and OsmAnd Atlas Node-API runtime mirrored to: $localDistDir"
+    Write-Host "OsmAnd Atlas Node-API addon: $(Join-Path $localDistDir 'lumascope_osmand_atlas.node')"
 }
