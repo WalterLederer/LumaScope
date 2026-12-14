@@ -508,8 +508,10 @@ export interface CaptureResult {
 export interface CapturePreview {
   width: number;
   height: number;
-  /** Packed RGBA16F/scRGB pixels from the native HDR capture. */
-  pixels: Uint16Array;
+  /** Packed RGBA16F/scRGB pixels, or RGBA8 when pixelFormat is rgba8. */
+  pixels: Uint16Array | Uint8Array;
+  /** Pixel storage format. Omitted means RGBA16F. */
+  pixelFormat?: 'rgba16f' | 'rgba8';
   /** Browser-decodable Ultra HDR JPEG used as the SDR readback reference. */
   sdrImage?: Uint8Array;
   /** Native source details for diagnosing Top Window selection. */
@@ -627,7 +629,7 @@ export interface GlobalShortcutStatus {
 export interface DesktopCapture {
   readonly listSources: () => Promise<CaptureSources>;
   readonly chooseFolder: (initialPath?: string) => Promise<string | null>;
-  readonly preview: (target: CaptureTarget) => Promise<CapturePreview>;
+  readonly preview: (target: CaptureTarget, clipboardOnly?: boolean) => Promise<CapturePreview>;
   readonly capture: (target: CaptureTarget, folder: string, format?: CaptureFormat, gammaCorrection?: number, encoderQuality?: number, previewFrame?: CapturePreview) => Promise<CaptureResult>;
   readonly copyPreviewToClipboard: (pngData: Uint8Array, playFeedback?: boolean, rectangleSelectionFeedback?: boolean) => Promise<CaptureResult>;
   readonly getGlobalShortcutStatus: () => Promise<GlobalShortcutStatus[]>;
