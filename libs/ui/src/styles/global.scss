@@ -121,6 +121,7 @@ button[role='tab']
 }button:not(.lumascope-menu-trigger):not([role='option']):not(.detail-header > th > button:not(.lumascope-menu-trigger):not(.detail-actions-column-toggle)):hover:not(:disabled)
 {
   filter: saturate(var(--theme-color-saturation, 100%)) brightness(calc(var(--theme-total-brightness, 100%) * 1.18));
+  animation: lumascope-control-hover-fade 220ms ease-out forwards;
 }button:not(.lumascope-menu-trigger):not([role='option']):not(.detail-header > th > button:not(.lumascope-menu-trigger):not(.detail-actions-column-toggle)),
 button[role='tab']
 {
