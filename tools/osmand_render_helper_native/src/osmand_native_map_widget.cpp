@@ -1390,8 +1390,9 @@ void OsmAndNativeMapWidget::syncRendererViewport(bool forcedUpdate)
     const auto configuredScale = std::isfinite(_configuration.displayScale)
         ? _configuration.displayScale : 1.0;
     const auto scale = std::clamp(configuredScale, 1.0, 4.0);
-    const auto logicalWidth = std::max(1, width());
-    const auto logicalHeight = std::max(1, height());
+    const auto devicePixelRatio = std::max(1.0, devicePixelRatioF());
+    const auto framebufferWidth = std::max(1, static_cast<int>(std::lround(width() * devicePixelRatio)));
+    const auto framebufferHeight = std::max(1, static_cast<int>(std::lround(height() * devicePixelRatio)));
 
     if (std::getenv("OSMAND_ATLAS_DEBUG_GEOMETRY") != nullptr)
     {
@@ -1403,11 +1404,11 @@ void OsmAndNativeMapWidget::syncRendererViewport(bool forcedUpdate)
         {
             std::cerr
                 << "[OsmAnd Atlas][geometry] viewport"
-                << " widgetLogical=" << logicalWidth << "x" << logicalHeight
-                << " widgetDpr=" << devicePixelRatioF()
+                << " widgetLogical=" << width() << "x" << height()
+                << " widgetDpr=" << devicePixelRatio
                 << " presentationScale=" << scale
-                << " rendererViewport=" << logicalWidth
-                << "x" << logicalHeight
+                << " rendererViewport=" << framebufferWidth
+                << "x" << framebufferHeight
                 << " forced=" << forcedUpdate
                 << std::endl;
 
@@ -1417,15 +1418,15 @@ void OsmAndNativeMapWidget::syncRendererViewport(bool forcedUpdate)
         }
     }
 
-    // Keep the geographic viewport identical to the actual framebuffer.
-    // Applying displayScale here enlarges the GL viewport (for example 768px
-    // inside a 512px FBO at 150% density), so grabFramebuffer() captures only
-    // its centre and neighbouring XYZ tiles no longer share exact edges.
-    // High-DPI symbol/text sizing is already applied by MapPresentationEnvironment.
-    _mapRenderer->setWindowSize(OsmAnd::PointI(logicalWidth, logicalHeight), forcedUpdate);
-    _mapRenderer->setViewport(OsmAnd::AreaI(0, 0, logicalHeight, logicalWidth), forcedUpdate);
+    // Atlas renders into the physical OpenGL framebuffer, while QWidget geometry
+    // is expressed in device-independent pixels. Use the framebuffer dimensions
+    // here; otherwise a high-DPI framebuffer is only partially covered (for
+    // example, a 1280x960 renderer viewport inside a 1920x1440 framebuffer at 150%).
+    // High-DPI symbol/text sizing is handled separately by MapPresentationEnvironment.
+    _mapRenderer->setWindowSize(OsmAnd::PointI(framebufferWidth, framebufferHeight), forcedUpdate);
+    _mapRenderer->setViewport(OsmAnd::AreaI(0, 0, framebufferHeight, framebufferWidth), forcedUpdate);
     _mapRenderer->setViewportScale(1.0f, forcedUpdate);
-    _mapRenderer->setViewportShift(logicalWidth / 2, logicalHeight / 2, forcedUpdate);
+    _mapRenderer->setViewportShift(framebufferWidth / 2, framebufferHeight / 2, forcedUpdate);
 }
 
 void OsmAndNativeMapWidget::syncRendererCamera(bool forcedUpdate)
