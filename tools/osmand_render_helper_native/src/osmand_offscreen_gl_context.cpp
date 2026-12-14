@@ -73,7 +73,7 @@ bool OsmAndOffscreenGlContext::initialize(int width, int height, QString& errorM
     if (!_impl->surface->isValid())
     {
         errorMessage = QStringLiteral("Failed to create QOffscreenSurface");
-        _impl_->surface.reset();
+        _impl->surface.reset();
         _impl->ownerThread = nullptr;
         return false;
     }
