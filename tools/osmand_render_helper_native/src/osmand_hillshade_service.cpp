@@ -6,7 +6,6 @@
 #include <QSqlDatabase>
 #include <QSqlError>
 #include <QSqlQuery>
-#include <QThread>
 
 bool OsmAndHillshadeService::readTilePng(
     const QString& databasePath,
@@ -25,9 +24,7 @@ bool OsmAndHillshadeService::readTilePng(
     }
 
     static std::atomic<quint64> connectionCounter{0};
-    const auto threadId = reinterpret_cast<quintptr>(QThread::currentThreadId());
-    const auto connectionName = QStringLiteral("lumascope_hillshade_%1_%2")
-        .arg(threadId, 0, 16)
+    const auto connectionName = QStringLiteral("lumascope_hillshade_%1")
         .arg(connectionCounter.fetch_add(1, std::memory_order_relaxed));
 
     {
