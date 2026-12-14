@@ -630,8 +630,13 @@ void CompletePendingLoupeCapture(ID3D11Device* device, ID3D11DeviceContext* cont
             throw std::runtime_error("Unsupported DXGI desktop texture format for selected crop.");
         }
         context->Unmap(staging.Get(), 0);
-    } catch (const std::exception& error) { request->error = error.what(); }
-      catch (...) { request->error = "Unexpected native error while reading the selected DXGI crop."; }
+    } catch (const std::exception& error) {
+        std::lock_guard<std::mutex> lock(request->mutex);
+        request->error = error.what();
+    } catch (...) {
+        std::lock_guard<std::mutex> lock(request->mutex);
+        request->error = "Unexpected native error while reading the selected DXGI crop.";
+    }
     {
         std::lock_guard<std::mutex> lock(request->mutex);
         request->done = true;
