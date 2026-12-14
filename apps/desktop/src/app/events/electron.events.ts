@@ -619,7 +619,7 @@ const selectCaptureRectangle = async (ownerWindow?: Electron.BrowserWindow | nul
     const cleanup = (): void => {
       if (pendingRectangleSelectionCleanup === cleanup) pendingRectangleSelectionCleanup = null;
       for (const window of windows) if (!window.isDestroyed()) window.destroy();
-      void stopLoupe();
+      void dxgiLoupeHost.stop();
       void fs.rm(htmlDirectory, { recursive: true, force: true });
     };
     const finish = (value?: {
