@@ -706,7 +706,7 @@ void main(uint3 id : SV_DispatchThreadID) {
     const auto* values = static_cast<const uint32_t*>(mapped.pData);
     result.zeroPixels = values[0];
     std::copy(values + 1, values + 32769, result.bins.begin());
-    result.maxLuminance = *reinterpret_cast<const float*>(values + 32769);
+    std::memcpy(&result.maxLuminance, values + 32769, sizeof(result.maxLuminance));
     context->Unmap(readback.Get(), 0);
     return true;
 }
