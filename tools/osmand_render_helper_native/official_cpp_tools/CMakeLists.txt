@@ -32,6 +32,8 @@ set(_helper_common_sources
 
 add_executable(osmand_render_helper
     ${_helper_common_sources}
+    "${_helper_src_dir}/osmand_render_service.cpp"
+    "${_helper_src_dir}/osmand_render_service.h"
     "${_helper_src_dir}/main.cpp"
 )
 
