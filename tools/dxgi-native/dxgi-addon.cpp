@@ -2,11 +2,15 @@
 #include <node_api.h>
 
 #include <windows.h>
+#include <d3d11.h>
 #include <dxgi1_6.h>
 #include <wrl/client.h>
 
 #include <string>
 #include <vector>
+#include <cstring>
+#include <cmath>
+#include <stdexcept>
 
 using Microsoft::WRL::ComPtr;
 
@@ -178,9 +182,10 @@ napi_value Initialize(napi_env env, napi_value exports)
 {
     napi_property_descriptor properties[] = {
         { "getApiVersion", nullptr, GetApiVersion, nullptr, nullptr, nullptr, napi_default, nullptr },
-        { "enumerateOutputs", nullptr, EnumerateOutputs, nullptr, nullptr, nullptr, napi_default, nullptr }
+        { "enumerateOutputs", nullptr, EnumerateOutputs, nullptr, nullptr, nullptr, napi_default, nullptr },
+        { "captureRegion", nullptr, CaptureRegion, nullptr, nullptr, nullptr, napi_default, nullptr }
     };
-    if (napi_define_properties(env, exports, 2, properties) != napi_ok) return nullptr;
+    if (napi_define_properties(env, exports, 3, properties) != napi_ok) return nullptr;
     return exports;
 }
 
