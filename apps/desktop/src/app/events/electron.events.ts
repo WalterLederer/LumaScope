@@ -827,7 +827,7 @@ const captureRectangleFrame = async (ownerWindow?: Electron.BrowserWindow | null
   const captureStarted = performance.now();
   if (clipboardOnly) {
     try {
-      const capturedSdr = await captureDxgiLoupeRegionSdr(left, top, width, height, 1);
+      const capturedSdr = await captureDxgiLoupeRegionSdr(left, top, width, height);
       console.info('[Capture Rectangle] GPU SDR conversion', {
         width: capturedSdr.width,
         height: capturedSdr.height,
