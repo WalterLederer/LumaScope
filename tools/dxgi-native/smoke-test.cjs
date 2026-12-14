@@ -1,4 +1,6 @@
 const path = require('node:path');
+const fs = require('node:fs/promises');
+const os = require('node:os');
 
 const addonPath = path.join(__dirname, 'stage', 'lumascope_dxgi.node');
 
@@ -10,6 +12,27 @@ async function main() {
   }
 
   console.log(`[DXGI Node-API] Loaded ${addonPath}; runtime API version=${apiVersion}`);
+  if (typeof addon.encodeJxr !== 'function') {
+    throw new Error('Native WIC JPEG XR encoding API is missing.');
+  }
+  const jxrDirectory = await fs.mkdtemp(path.join(os.tmpdir(), 'lumascope-jxr-smoke-'));
+  const jxrPath = path.join(jxrDirectory, 'smoke.jxr');
+  try {
+    const pixels = Buffer.alloc(4 * 4 * 8);
+    for (let pixel = 0; pixel < 16; pixel++) {
+      pixels.writeUInt16LE(0x3c00, pixel * 8);
+      pixels.writeUInt16LE(0x3800, pixel * 8 + 2);
+      pixels.writeUInt16LE(0x3400, pixel * 8 + 4);
+      pixels.writeUInt16LE(0x0000, pixel * 8 + 6);
+    }
+    await addon.encodeJxr(pixels, 4, 4, 100, jxrPath);
+    const encoded = await fs.readFile(jxrPath);
+    if (encoded.byteLength < 16) throw new Error('Native WIC JPEG XR output is unexpectedly small.');
+    console.log(`[DXGI Node-API] WIC JPEG XR: 4x4 FP16 RGBA encoded; bytes=${encoded.byteLength}`);
+  } finally {
+    await fs.rm(jxrDirectory, { recursive: true, force: true });
+  }
+
   if (typeof addon.enumerateOutputs !== 'function') {
     throw new Error('DXGI output enumeration API is missing.');
   }
