@@ -83,7 +83,9 @@ export interface AppConfigV1Gallery {
   sortBy?: SortType;
   sortDir?: SortDirection;
   selectedLocation?: string;
-  /** Last explicitly selected file for each favorite root, keyed by the exact favorite path. */
+  /** Last file row explicitly marked in Browse; restored only when its folder is active at startup. */
+  selectedFilePath?: string;
+  /** Last explicitly opened file for each favorite root, keyed by the exact favorite path. */
   lastUsedFilesByFavorite?: Record<string, string>;
   /** Source used to enumerate gallery files. Defaults to filesystem. */
   dataSource?: 'filesystem' | 'database';
@@ -212,6 +214,7 @@ export const isAppConfig: (input: unknown) => input is AppConfigV1 = (() => {
     && (undefined === input.sortBy || allSortTypes.includes(input.sortBy))
     && (undefined === input.sortDir || allSortDirections.includes(input.sortDir))
     && (undefined === input.selectedLocation || 'string' === typeof input.selectedLocation)
+    && (undefined === input.selectedFilePath || 'string' === typeof input.selectedFilePath)
     && (undefined === input.lastUsedFilesByFavorite || 'object' === typeof input.lastUsedFilesByFavorite && null !== input.lastUsedFilesByFavorite && !Array.isArray(input.lastUsedFilesByFavorite) && Object.values(input.lastUsedFilesByFavorite).every((elem: any) => 'string' === typeof elem))
     && (undefined === input.dataSource || 'filesystem' === input.dataSource || 'database' === input.dataSource)
     && (undefined === input.includeFilesRecursive || 'boolean' === typeof input.includeFilesRecursive)
