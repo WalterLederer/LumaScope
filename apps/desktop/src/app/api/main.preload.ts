@@ -423,9 +423,10 @@ const api: Desktop = {
   Capture: {
     listSources: () => ipcRenderer.invoke('Capture.listSources'),
     chooseFolder: (initialPath?: string) => ipcRenderer.invoke('Capture.chooseFolder', initialPath),
-    preview: (target, clipboardOnly = false) => ipcRenderer.invoke('Capture.preview', target, clipboardOnly),
+    preview: target => ipcRenderer.invoke('Capture.preview', target),
     capture: (target, folder: string, format?: 'exr' | 'jxr' | 'uhdr' | 'clipboard', gammaCorrection?: number, encoderQuality?: number, previewFrame?: import('internal-api').CapturePreview) => ipcRenderer.invoke('Capture.capture', target, folder, format, gammaCorrection, encoderQuality, previewFrame),
     copyPreviewToClipboard: (pngData: Uint8Array, playFeedback = true, rectangleSelectionFeedback = false) => ipcRenderer.invoke('Capture.copyPreviewToClipboard', pngData, playFeedback, rectangleSelectionFeedback),
+    copyRectangleToClipboard: (playFeedback = false) => ipcRenderer.invoke('Capture.copyRectangleToClipboard', playFeedback),
     getGlobalShortcutStatus: () => ipcRenderer.invoke('Capture.getGlobalShortcutStatus'),
     onGlobalShortcutStatusChanged: (callback: (statuses: import('internal-api').GlobalShortcutStatus[]) => void) => {
       const listener = (_event: Electron.IpcRendererEvent, statuses: import('internal-api').GlobalShortcutStatus[]): void => callback(statuses);
