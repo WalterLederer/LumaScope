@@ -382,14 +382,9 @@ export class CapturePanelComponent {
     if (usable(processName)) return processName;
     return 'Unknown executable';
   };
-  private clipboardOnlyFrame: CapturePreview | null = null;
-
-  private readonly setPreviewFrame = (frame: CapturePreview, clipboardOnly = false): void => {
-    // A hotkey rectangle capture does not need to paint an on-screen preview before
-    // immediately converting the same frame for the clipboard.
-    this.clipboardOnlyFrame = clipboardOnly ? frame : null;
+  private readonly setPreviewFrame = (frame: CapturePreview): void => {
     this.previewFrame.set(frame);
-    if (!clipboardOnly) this.capturePreviewStore.setFrame(frame);
+    this.capturePreviewStore.setFrame(frame);
   };
 
   protected readonly changeTarget = (value: string): void => {
@@ -429,13 +424,13 @@ export class CapturePanelComponent {
     effect(() => {
       const frame = this.previewFrame();
       const canvas = this.previewCanvas()?.nativeElement;
-      if (frame && canvas && frame !== this.clipboardOnlyFrame) void this.renderHdrPreview(canvas, frame);
+      if (frame && canvas) void this.renderHdrPreview(canvas, frame);
     });
     effect(() => {
       const frame = this.previewFrame();
       const brightness = this.captureBrightness();
       const canvas = this.sdrPreviewCanvas()?.nativeElement;
-      if (frame && canvas && frame !== this.clipboardOnlyFrame) void this.renderSdrPreview(canvas, frame, brightness);
+      if (frame && canvas) void this.renderSdrPreview(canvas, frame, brightness);
     });
     void this.loadSources(true);
   }
@@ -539,7 +534,7 @@ export class CapturePanelComponent {
     return null;
   }
 
-  protected readonly previewNow = async (targetOverride?: CaptureTarget, clipboardOnly = false): Promise<void> => {
+  protected readonly previewNow = async (targetOverride?: CaptureTarget): Promise<void> => {
     const target = targetOverride ?? this.selectedCaptureTarget();
     if (!target) {
       this.error.set('Select a rectangle, top window, monitor, or application window.');
@@ -552,7 +547,7 @@ export class CapturePanelComponent {
     this.sourceDiagnostics.set('');
     this.status.set('Capturing source preview…');
     try {
-      const preview = await this.captureService.preview(target, clipboardOnly);
+      const preview = await this.captureService.preview(target);
       if (requestId !== this.previewRequestId) return;
       if (target.kind === 'rectangle') {
         console.info('[Capture Rectangle] preview roundtrip', {
@@ -561,7 +556,7 @@ export class CapturePanelComponent {
           totalMs: Math.round((performance.now() - previewStarted) * 10) / 10
         });
       }
-      this.setPreviewFrame(preview, clipboardOnly);
+      this.setPreviewFrame(preview);
       this.previewSize.set(`${preview.width} × ${preview.height}`);
       this.sourceDiagnostics.set(preview.sourceDetails ?? '');
       this.status.set(`Capture ready · ${preview.width} × ${preview.height}`);
@@ -864,17 +859,6 @@ export class CapturePanelComponent {
     const context = canvas.getContext('2d', { colorSpace: 'srgb', willReadFrequently: true });
     if (!context) throw new Error('Could not create the SDR image canvas.');
     const imageData = context.createImageData(frame.width, frame.height);
-    if (frame.pixelFormat === 'rgba8') {
-      if (!(frame.pixels instanceof Uint8Array) || frame.pixels.byteLength !== frame.width * frame.height * 4) {
-        throw new Error('The native GPU SDR preview returned an invalid RGBA8 buffer.');
-      }
-      imageData.data.set(frame.pixels);
-      context.putImageData(imageData, 0, 0);
-      return;
-    }
-    if (!(frame.pixels instanceof Uint16Array) || frame.pixels.byteLength !== frame.width * frame.height * 8) {
-      throw new Error('The HDR preview returned an invalid FP16 buffer.');
-    }
     this.applySdrToneMapping(imageData, frame, previewBrightness, collectDiagnostics);
     context.putImageData(imageData, 0, 0);
   };
@@ -971,8 +955,22 @@ export class CapturePanelComponent {
     }
     this.error.set(null);
     const isRectangle = (targetOverride ?? this.selectedCaptureTarget())?.kind === 'rectangle';
-    const previousFrame = this.previewFrame();
-    await this.previewNow(targetOverride, isRectangle);
+    if (isRectangle) {
+      this.capturing.set(true);
+      try {
+        this.status.set('Copying rectangle to Windows Clipboard…');
+        const result = await this.captureService.copyRectangleToClipboard(playFeedback);
+        this.lastOutputPath.set('Windows Clipboard');
+        this.status.set(`Copied ${result.width} × ${result.height} SDR preview to Windows Clipboard`);
+      } catch (error) {
+        this.status.set('');
+        this.error.set(error instanceof Error ? error.message : String(error));
+      } finally {
+        this.capturing.set(false);
+      }
+      return;
+    }
+    await this.previewNow(targetOverride);
     const frame = this.previewFrame();
     if (!frame) return;
 
@@ -984,28 +982,13 @@ export class CapturePanelComponent {
       const pngData = await this.createSdrClipboardPng(frame, 1, isRectangle);
       const pngDurationMs = performance.now() - pngStarted;
       const writeStarted = performance.now();
-      const result = await this.captureService.copyPreviewToClipboard(
-        pngData, playFeedback, isRectangle
-      );
-      if (isRectangle) {
-        console.info('[Capture Rectangle] clipboard completion', {
-          width: result.width,
-          height: result.height,
-          pngEncodeMs: Math.round(pngDurationMs * 10) / 10,
-          clipboardMs: Math.round((performance.now() - writeStarted) * 10) / 10,
-          postSelectionMs: Math.round((performance.now() - clipboardStarted) * 10) / 10
-        });
-      }
+      const result = await this.captureService.copyPreviewToClipboard(pngData, playFeedback);
       this.lastOutputPath.set('Windows Clipboard');
       this.status.set(`Copied ${result.width} × ${result.height} SDR preview to Windows Clipboard`);
     } catch (error) {
       this.status.set('');
       this.error.set(error instanceof Error ? error.message : String(error));
     } finally {
-      if (this.clipboardOnlyFrame === frame) {
-        this.clipboardOnlyFrame = null;
-        this.previewFrame.set(previousFrame);
-      }
       this.capturing.set(false);
     }
   };
