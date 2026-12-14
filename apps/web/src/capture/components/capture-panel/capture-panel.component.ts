@@ -542,6 +542,7 @@ export class CapturePanelComponent {
       return;
     }
     const requestId = ++this.previewRequestId;
+    const previewStarted = performance.now();
     this.previewing.set(true);
     this.error.set(null);
     this.sourceDiagnostics.set('');
@@ -549,6 +550,13 @@ export class CapturePanelComponent {
     try {
       const preview = await this.captureService.preview(target);
       if (requestId !== this.previewRequestId) return;
+      if (target.kind === 'rectangle') {
+        console.info('[Capture Rectangle] preview roundtrip', {
+          width: preview.width,
+          height: preview.height,
+          totalMs: Math.round((performance.now() - previewStarted) * 10) / 10
+        });
+      }
       this.setPreviewFrame(preview);
       this.previewSize.set(`${preview.width} × ${preview.height}`);
       this.sourceDiagnostics.set(preview.sourceDetails ?? '');
