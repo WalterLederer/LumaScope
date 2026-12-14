@@ -429,6 +429,31 @@ add_executable(osmand_atlas_offscreen_renderer_poc
     src/atlas_offscreen_renderer_poc.cpp
 )
 
+# Reusable offscreen Atlas renderer shared by the future Node-API module.
+add_library(osmand_atlas_render_service STATIC
+    ${OSMAND_COMMON_SOURCES}
+    src/osmand_offscreen_gl_context.cpp
+    src/osmand_offscreen_gl_context.h
+    src/osmand_atlas_render_service.cpp
+    src/osmand_atlas_render_service.h
+)
+set_target_properties(osmand_atlas_render_service PROPERTIES
+    POSITION_INDEPENDENT_CODE ON
+)
+target_include_directories(osmand_atlas_render_service
+    PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/src"
+)
+target_link_libraries(osmand_atlas_render_service
+    PUBLIC
+        OsmAndCoreTools_static
+        Qt6::Core
+        Qt6::Network
+        Qt6::Gui
+        Qt6::OpenGL
+        Qt6::Sql
+        dwrite
+)
+
 # Persistent Atlas process. Kept separate from the existing tile helper.
 add_executable(osmand_atlas_render_helper
     ${OSMAND_COMMON_SOURCES}
