@@ -6,6 +6,7 @@
 #include <QSurfaceFormat>
 
 #include <algorithm>
+#include <cstdlib>
 #include <array>
 #include <iostream>
 
