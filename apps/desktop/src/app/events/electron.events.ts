@@ -110,6 +110,7 @@ interface CapturedHdrFrame {
 let cachedHdrFrame: CapturedHdrFrame | null = null;
 let pendingRectangleFeedbackBounds: Electron.Rectangle | null = null;
 let pendingRectangleSelectionCleanup: (() => void) | null = null;
+let pendingRectangleSelectionStop: (() => Promise<void>) | null = null;
 let rectangleFeedbackWindow: Electron.BrowserWindow | null = null;
 
 const captureTargetKey = (target: CaptureTarget, ownerWindow?: Electron.BrowserWindow | null): string =>
@@ -637,6 +638,7 @@ const selectCaptureRectangle = async (ownerWindow?: Electron.BrowserWindow | nul
         // The inverse rectangle remains visible until clipboard completion feedback ends.
         pendingRectangleSelectionCleanup?.();
         pendingRectangleSelectionCleanup = cleanup;
+        pendingRectangleSelectionStop = () => dxgiLoupeHost.stop();
         resolve(value);
       } else {
         cleanup();
@@ -791,6 +793,10 @@ const selectCaptureRectangle = async (ownerWindow?: Electron.BrowserWindow | nul
 
 const captureRectangleFrame = async (ownerWindow?: Electron.BrowserWindow | null): Promise<CapturedHdrFrame> => {
   const selection = await selectCaptureRectangle(ownerWindow);
+  // DXGI permits only one active duplication session per output in this process.
+  // The selection loupe owns that session; stop it before captureRegion opens its own.
+  const stopSelectionLoupe = pendingRectangleSelectionStop;
+  pendingRectangleSelectionStop = null;
   pendingRectangleFeedbackBounds = {
     x: Math.round(selection.displayBounds.x + selection.x / selection.scaleFactor),
     y: Math.round(selection.displayBounds.y + selection.y / selection.scaleFactor),
@@ -812,6 +818,7 @@ const captureRectangleFrame = async (ownerWindow?: Electron.BrowserWindow | null
   const captureStarted = performance.now();
   let captured: Awaited<ReturnType<typeof captureDxgiRegion>>;
   try {
+    await stopSelectionLoupe?.();
     captured = await captureDxgiRegion(selection.deviceName, left, top, width, height);
   } catch (error) {
     pendingRectangleFeedbackBounds = null;
