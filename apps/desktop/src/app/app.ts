@@ -587,20 +587,13 @@ export default class App {
       App.logStartup('Queued capture hotkey dispatched', { channel: pendingHotkey });
     };
     ipcMain.on('CapturePreviewWindow.rendererReady', onPreviewRendererReady);
-    let capturePreviewMainFrameNavigationCount = 0;
-    App.capturePreviewWindow.webContents.on('did-start-navigation', (_event, navigationUrl, isInPlace, isMainFrame, frameProcessId, frameRoutingId) => {
-      if (isMainFrame) {
-        App.capturePreviewRendererReady = false;
-        capturePreviewMainFrameNavigationCount++;
-      }
-      App.logStartup('Capture preview navigation started', {
-        navigationUrl,
-        isMainFrame,
-        isInPlace,
-        mainFrameNavigationCount: capturePreviewMainFrameNavigationCount,
-        frameProcessId,
-        frameRoutingId
-      });
+    App.capturePreviewWindow.webContents.on('did-start-navigation', (_event, navigationUrl, isInPlace, isMainFrame) => {
+      // Angular's initial hash-router normalization is an in-place navigation
+      // from index.html#/route to the directory base/#/route. It does not
+      // replace the renderer document or invalidate the rendererReady handshake.
+      if (!isMainFrame || isInPlace) return;
+      App.capturePreviewRendererReady = false;
+      App.logStartup('Capture preview document navigation started', { navigationUrl });
     });
     App.capturePreviewWindow.webContents.on('render-process-gone', (_event, details) => {
       App.capturePreviewRendererReady = false;
