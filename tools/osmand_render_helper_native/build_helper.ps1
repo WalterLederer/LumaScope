@@ -90,7 +90,7 @@ if ($LASTEXITCODE -ne 0) {
     throw "CMake configure failed with exit code $LASTEXITCODE"
 }
 
-& $CMakeExe --build $buildRoot --config $BuildType --target osmand_render_helper osmand_search_helper osmand_native_widget osmand_atlas_frame_poc osmand_atlas_render_helper osmand_atlas_offscreen_context_poc osmand_atlas_offscreen_renderer_poc osmand_atlas_render_service
+& $CMakeExe --build $buildRoot --config $BuildType --target osmand_render_helper osmand_search_helper osmand_native_widget osmand_atlas_frame_poc osmand_atlas_render_helper osmand_atlas_offscreen_context_poc osmand_atlas_offscreen_renderer_poc osmand_atlas_render_service osmand_atlas_render_service_poc
 
 if ($LASTEXITCODE -ne 0) {
     throw "CMake build failed with exit code $LASTEXITCODE"
@@ -106,6 +106,7 @@ Write-Host "Helper built at: $(Join-Path $projectRoot 'dist\osmand_render_helper
 Write-Host "Atlas frame POC built at: $(Join-Path $projectRoot 'dist\osmand_atlas_frame_poc.exe')"
 Write-Host "Atlas offscreen context POC built at: $(Join-Path $projectRoot 'dist\osmand_atlas_offscreen_context_poc.exe')"
 Write-Host "Atlas offscreen renderer POC built at: $(Join-Path $projectRoot 'dist\osmand_atlas_offscreen_renderer_poc.exe')"
+Write-Host "Atlas render service POC built at: $(Join-Path $projectRoot 'dist\osmand_atlas_render_service_poc.exe')"
 Write-Host "Persistent Atlas helper built at: $(Join-Path $projectRoot 'dist\osmand_atlas_render_helper.exe')"
 if (Test-Path (Join-Path $projectRoot 'dist\osmand_native_widget.dll')) {
     Write-Host "Native widget built at: $(Join-Path $projectRoot 'dist\osmand_native_widget.dll')"
