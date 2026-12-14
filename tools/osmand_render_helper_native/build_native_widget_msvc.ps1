@@ -305,6 +305,31 @@ function Repair-SkiaWindowsSdkCompatibility {
     }
 }
 
+function Repair-IcuMsvcStrictStrings {
+    param(
+        [Parameter(Mandatory = $true)][string]$HeaderPath,
+        [Parameter(Mandatory = $true)][string]$SourcePath
+    )
+
+    Assert-Exists $HeaderPath
+    Assert-Exists $SourcePath
+
+    $utf8NoBom = New-Object System.Text.UTF8Encoding($false)
+    foreach ($path in @($HeaderPath, $SourcePath)) {
+        $content = [System.IO.File]::ReadAllText($path)
+        # The format pattern is read-only. ICU 52's non-const signature rejects
+        # wide string literals with MSVC /Zc:strictStrings.
+        $pattern = '(\bformat\s*\(\s*int32_t\s*,\s*UnicodeString\s*&\s*)wchar_t\s*\*'
+        $repaired = [regex]::Replace($content, $pattern, '$1const wchar_t *')
+        if ($repaired -eq $content -and $content -notmatch '(\bformat\s*\(\s*int32_t\s*,\s*UnicodeString\s*&\s*)const\s+wchar_t\s*\*') {
+            throw "Unable to apply ICU strict-strings compatibility fix in $path"
+        }
+        if ($repaired -ne $content) {
+            [System.IO.File]::WriteAllText($path, $repaired, $utf8NoBom)
+        }
+    }
+}
+
 function New-QtImportLibrary {
     param(
         [Parameter(Mandatory = $true)][string]$DllPath,
