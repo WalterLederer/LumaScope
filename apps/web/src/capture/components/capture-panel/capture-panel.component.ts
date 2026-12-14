@@ -1022,10 +1022,6 @@ export class CapturePanelComponent {
     try {
       if (preview.selectionAction === 'save-hdr') {
         const folder = this.destinationFolder();
-        if (!folder) {
-          this.error.set('Choose a destination folder before saving an HDR capture.');
-          return;
-        }
         this.status.set('Saving selected HDR capture…');
         const result = await this.captureService.capture(
           target,
