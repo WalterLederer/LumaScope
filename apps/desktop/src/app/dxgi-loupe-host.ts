@@ -46,7 +46,9 @@ export class DxgiLoupeHost {
       this.clearReadyTimer();
       this.readyResolve = null;
       this.readyReject = null;
-      throw error instanceof Error ? error : new Error(String(error));
+      const failure = error instanceof Error ? error : new Error(String(error));
+      this.onError?.(failure);
+      throw failure;
     }
     await ready;
   }
