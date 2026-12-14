@@ -413,6 +413,12 @@ add_executable(osmand_atlas_frame_poc
     src/atlas_frame_poc.cpp
 )
 
+# Verify that the Qt/OpenGL stack supports a true offscreen surface and FBO.
+# This is the foundation for moving Atlas rendering out of QOpenGLWidget.
+add_executable(osmand_atlas_offscreen_context_poc
+    src/atlas_offscreen_context_poc.cpp
+)
+
 # Persistent Atlas process. Kept separate from the existing tile helper.
 add_executable(osmand_atlas_render_helper
     ${OSMAND_COMMON_SOURCES}
@@ -477,6 +483,13 @@ target_link_libraries(osmand_atlas_frame_poc
         Qt6::OpenGLWidgets
         Qt6::Sql
         dwrite
+)
+
+target_link_libraries(osmand_atlas_offscreen_context_poc
+    PRIVATE
+        Qt6::Core
+        Qt6::Gui
+        Qt6::OpenGL
 )
 target_link_options(osmand_atlas_frame_poc
     PRIVATE
@@ -551,6 +564,15 @@ set_target_properties(osmand_atlas_frame_poc PROPERTIES
     RUNTIME_OUTPUT_DIRECTORY_MINSIZEREL "${DIST_DIR}"
 )
 
+set_target_properties(osmand_atlas_offscreen_context_poc PROPERTIES
+    OUTPUT_NAME "osmand_atlas_offscreen_context_poc"
+    RUNTIME_OUTPUT_DIRECTORY "${DIST_DIR}"
+    RUNTIME_OUTPUT_DIRECTORY_DEBUG "${DIST_DIR}"
+    RUNTIME_OUTPUT_DIRECTORY_RELEASE "${DIST_DIR}"
+    RUNTIME_OUTPUT_DIRECTORY_RELWITHDEBINFO "${DIST_DIR}"
+    RUNTIME_OUTPUT_DIRECTORY_MINSIZEREL "${DIST_DIR}"
+)
+
 set_target_properties(osmand_atlas_render_helper PROPERTIES
     OUTPUT_NAME "osmand_atlas_render_helper"
     RUNTIME_OUTPUT_DIRECTORY "${DIST_DIR}"
@@ -613,6 +635,15 @@ if(CMAKE_TARGET_OS STREQUAL "windows")
                 --no-system-d3d-compiler
                 --no-opengl-sw
                 "$<TARGET_FILE:osmand_atlas_frame_poc>"
+            COMMAND_EXPAND_LISTS
+            VERBATIM
+        )
+        add_custom_command(TARGET osmand_atlas_offscreen_context_poc POST_BUILD
+            COMMAND "${_windeployqt}"
+                --no-translations
+                --no-system-d3d-compiler
+                --no-opengl-sw
+                "$<TARGET_FILE:osmand_atlas_offscreen_context_poc>"
             COMMAND_EXPAND_LISTS
             VERBATIM
         )
