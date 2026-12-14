@@ -587,9 +587,20 @@ export default class App {
       App.logStartup('Queued capture hotkey dispatched', { channel: pendingHotkey });
     };
     ipcMain.on('CapturePreviewWindow.rendererReady', onPreviewRendererReady);
-    App.capturePreviewWindow.webContents.on('did-start-loading', () => {
-      App.capturePreviewRendererReady = false;
-      App.logStartup('Capture preview renderer navigation started');
+    let capturePreviewMainFrameNavigationCount = 0;
+    App.capturePreviewWindow.webContents.on('did-start-navigation', (_event, navigationUrl, isInPlace, isMainFrame, frameProcessId, frameRoutingId) => {
+      if (isMainFrame) {
+        App.capturePreviewRendererReady = false;
+        capturePreviewMainFrameNavigationCount++;
+      }
+      App.logStartup('Capture preview navigation started', {
+        navigationUrl,
+        isMainFrame,
+        isInPlace,
+        mainFrameNavigationCount: capturePreviewMainFrameNavigationCount,
+        frameProcessId,
+        frameRoutingId
+      });
     });
     App.capturePreviewWindow.webContents.on('render-process-gone', (_event, details) => {
       App.capturePreviewRendererReady = false;
