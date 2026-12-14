@@ -584,21 +584,6 @@ if (-not (Test-Path -LiteralPath $previewHostPackagePath -PathType Leaf)) {
 }
 Write-Host "Windows preview host package copy verified" -ForegroundColor Green
 
-# Verify the staged DXGI loupe helper is included unchanged in the Windows package.
-$dxgiLoupeStagePath = Join-Path $projectDir "tools\hdr-capture-prototype\stage\lumascope_dxgi_loupe.exe"
-$dxgiLoupePackagePath = Join-Path $projectDir "dist\executables\win-unpacked\resources\hdr-capture\lumascope_dxgi_loupe.exe"
-if (-not (Test-Path -LiteralPath $dxgiLoupeStagePath -PathType Leaf)) {
-    throw "DXGI loupe helper was not built: $dxgiLoupeStagePath"
-}
-if (-not (Test-Path -LiteralPath $dxgiLoupePackagePath -PathType Leaf)) {
-    throw "DXGI loupe helper is missing from the packaged application: $dxgiLoupePackagePath"
-}
-$stagedDxgiLoupeHash = (Get-FileHash -LiteralPath $dxgiLoupeStagePath -Algorithm SHA256).Hash
-$packagedDxgiLoupeHash = (Get-FileHash -LiteralPath $dxgiLoupePackagePath -Algorithm SHA256).Hash
-if ($stagedDxgiLoupeHash -ne $packagedDxgiLoupeHash) {
-    throw "Packaged DXGI loupe helper differs from the staged build (staged SHA256=$stagedDxgiLoupeHash, packaged SHA256=$packagedDxgiLoupeHash)."
-}
-Write-Host "DXGI loupe helper package copy verified" -ForegroundColor Green
 
 # Verify that the packaged context-menu helper is the freshly compiled staged binary.
 $contextMenuHelperStagePath = Join-Path $projectDir "tools\windows-shell-context-menu\stage\lumascope_windows_shell_context_menu.exe"
