@@ -14,7 +14,15 @@ public:
     OsmAndOffscreenGlContext(const OsmAndOffscreenGlContext&) = delete;
     OsmAndOffscreenGlContext& operator=(const OsmAndOffscreenGlContext&) = delete;
 
+    // QOffscreenSurface must be created and destroyed on the QGuiApplication thread.
+    // The OpenGL context may then be created and used on its dedicated worker thread.
+    bool createSurface(QString& errorMessage);
+    bool initializeContext(int width, int height, QString& errorMessage);
+    bool destroySurface(QString& errorMessage);
+
+    // Convenience path for single-threaded callers and existing native test tools.
     bool initialize(int width, int height, QString& errorMessage);
+
     bool makeCurrent(QString& errorMessage);
     void doneCurrent();
     bool resizeFramebuffer(int width, int height, QString& errorMessage);
