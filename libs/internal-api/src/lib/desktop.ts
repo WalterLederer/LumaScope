@@ -514,6 +514,8 @@ export interface CapturePreview {
   sdrImage?: Uint8Array;
   /** Native source details for diagnosing Top Window selection. */
   sourceDetails?: string;
+  /** User's confirmation action from the unified rectangle selection overlay. */
+  selectionAction?: 'copy-sdr' | 'save-hdr';
 }
 
 export type CaptureFormat = 'exr' | 'jxr' | 'uhdr' | 'clipboard';
