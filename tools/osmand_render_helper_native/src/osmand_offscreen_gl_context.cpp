@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <memory>
 
+#include <QCoreApplication>
 #include <QOffscreenSurface>
 #include <QOpenGLContext>
 #include <QOpenGLFramebufferObject>
@@ -13,7 +14,8 @@
 class OsmAndOffscreenGlContext::Impl
 {
 public:
-    std::unique_ptr<QOffscreenSurface> surface;
+    QOffscreenSurface* surface = nullptr;
+    QThread* surfaceThread = nullptr;
     std::unique_ptr<QOpenGLContext> context;
     std::unique_ptr<QOpenGLFramebufferObject> framebuffer;
     QThread* ownerThread = nullptr;
@@ -34,21 +36,73 @@ OsmAndOffscreenGlContext::OsmAndOffscreenGlContext()
 
 OsmAndOffscreenGlContext::~OsmAndOffscreenGlContext()
 {
-    if (!_impl || !_impl->context || QThread::currentThread() != _impl->ownerThread)
+    if (!_impl)
         return;
 
-    const bool wasCurrent = QOpenGLContext::currentContext() == _impl->context.get();
-    if (!wasCurrent && _impl->surface)
-        _impl->context->makeCurrent(_impl->surface.get());
-    _impl->framebuffer.reset();
-    if (QOpenGLContext::currentContext() == _impl->context.get())
-        _impl->context->doneCurrent();
-    _impl->context.reset();
-    _impl->surface.reset();
+    if (_impl->context && QThread::currentThread() == _impl->ownerThread)
+    {
+        const bool wasCurrent = QOpenGLContext::currentContext() == _impl->context.get();
+        if (!wasCurrent && _impl->surface)
+            _impl->context->makeCurrent(_impl->surface);
+        _impl->framebuffer.reset();
+        if (QOpenGLContext::currentContext() == _impl->context.get())
+            _impl->context->doneCurrent();
+        _impl->context.reset();
+    }
+
+    if (_impl->surface)
+    {
+        if (QThread::currentThread() == _impl->surfaceThread)
+        {
+            _impl->surface->destroy();
+            delete _impl->surface;
+        }
+        else
+        {
+            // Defer QObject destruction to the GUI thread that created the surface.
+            _impl->surface->deleteLater();
+        }
+        _impl->surface = nullptr;
+    }
 }
 
-bool OsmAndOffscreenGlContext::initialize(int width, int height, QString& errorMessage)
+bool OsmAndOffscreenGlContext::createSurface(QString& errorMessage)
 {
+    if (_impl->surface)
+    {
+        errorMessage = QStringLiteral("Offscreen surface is already created");
+        return false;
+    }
+    auto* application = QCoreApplication::instance();
+    if (!application || QThread::currentThread() != application->thread())
+    {
+        errorMessage = QStringLiteral("QOffscreenSurface must be created on the QGuiApplication thread");
+        return false;
+    }
+
+    auto* surface = new QOffscreenSurface();
+    surface->setFormat(QSurfaceFormat::defaultFormat());
+    surface->create();
+    if (!surface->isValid())
+    {
+        errorMessage = QStringLiteral("Failed to create QOffscreenSurface");
+        surface->destroy();
+        delete surface;
+        return false;
+    }
+
+    _impl->surface = surface;
+    _impl->surfaceThread = QThread::currentThread();
+    return true;
+}
+
+bool OsmAndOffscreenGlContext::initializeContext(int width, int height, QString& errorMessage)
+{
+    if (!_impl->surface || !_impl->surface->isValid())
+    {
+        errorMessage = QStringLiteral("Offscreen surface must be created before the OpenGL context");
+        return false;
+    }
     if (_impl->context)
     {
         errorMessage = QStringLiteral("Offscreen OpenGL context is already initialized");
@@ -61,7 +115,7 @@ bool OsmAndOffscreenGlContext::initialize(int width, int height, QString& errorM
     }
 
     _impl->ownerThread = QThread::currentThread();
-    auto format = QSurfaceFormat::defaultFormat();
+    auto format = _impl->surface->format();
     format.setRenderableType(QSurfaceFormat::OpenGL);
     if (format.majorVersion() < 3)
     {
@@ -72,45 +126,64 @@ bool OsmAndOffscreenGlContext::initialize(int width, int height, QString& errorM
     format.setStencilBufferSize(std::max(8, format.stencilBufferSize()));
     format.setAlphaBufferSize(std::max(8, format.alphaBufferSize()));
 
-    _impl->surface = std::make_unique<QOffscreenSurface>();
-    _impl->surface->setFormat(format);
-    _impl->surface->create();
-    if (!_impl->surface->isValid())
-    {
-        errorMessage = QStringLiteral("Failed to create QOffscreenSurface");
-        _impl->surface.reset();
-        _impl->ownerThread = nullptr;
-        return false;
-    }
-
-    _impl->context = std::make_unique<QOpenGLContext>();
-    _impl->context->setFormat(_impl->surface->format());
-    if (!_impl->context->create())
+    auto context = std::make_unique<QOpenGLContext>();
+    context->setFormat(format);
+    if (!context->create())
     {
         errorMessage = QStringLiteral("Failed to create QOpenGLContext");
-        _impl->context.reset();
-        _impl->surface.reset();
         _impl->ownerThread = nullptr;
         return false;
     }
-    if (!_impl->context->makeCurrent(_impl->surface.get()))
+    if (!context->makeCurrent(_impl->surface))
     {
         errorMessage = QStringLiteral("Failed to make offscreen OpenGL context current");
-        _impl->context.reset();
-        _impl->surface.reset();
         _impl->ownerThread = nullptr;
         return false;
     }
 
+    _impl->context = std::move(context);
     if (!resizeFramebuffer(width, height, errorMessage))
     {
         _impl->context->doneCurrent();
         _impl->context.reset();
-        _impl->surface.reset();
         _impl->ownerThread = nullptr;
         return false;
     }
     return true;
+}
+
+bool OsmAndOffscreenGlContext::destroySurface(QString& errorMessage)
+{
+    if (!_impl->surface)
+        return true;
+    if (QThread::currentThread() != _impl->surfaceThread)
+    {
+        errorMessage = QStringLiteral("QOffscreenSurface must be destroyed on its creating GUI thread");
+        return false;
+    }
+    if (_impl->context)
+    {
+        errorMessage = QStringLiteral("OpenGL context must be destroyed before its offscreen surface");
+        return false;
+    }
+
+    _impl->surface->destroy();
+    delete _impl->surface;
+    _impl->surface = nullptr;
+    _impl->surfaceThread = nullptr;
+    return true;
+}
+
+bool OsmAndOffscreenGlContext::initialize(int width, int height, QString& errorMessage)
+{
+    if (!createSurface(errorMessage))
+        return false;
+    if (initializeContext(width, height, errorMessage))
+        return true;
+
+    QString cleanupError;
+    destroySurface(cleanupError);
+    return false;
 }
 
 bool OsmAndOffscreenGlContext::makeCurrent(QString& errorMessage)
@@ -124,7 +197,7 @@ bool OsmAndOffscreenGlContext::makeCurrent(QString& errorMessage)
         return false;
     if (QOpenGLContext::currentContext() == _impl->context.get())
         return true;
-    if (!_impl->context->makeCurrent(_impl->surface.get()))
+    if (!_impl->context->makeCurrent(_impl->surface))
     {
         errorMessage = QStringLiteral("Failed to make offscreen OpenGL context current");
         return false;
