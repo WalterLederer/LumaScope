@@ -14,6 +14,9 @@ export class DxgiLoupeHost {
   private readyTimer: NodeJS.Timeout | null = null;
   private onFrame: ((frame: DxgiLoupeFrame) => void) | null = null;
   private onError: ((error: Error) => void) | null = null;
+  private nativeStarted = false;
+  private frameBusy = false;
+  private pendingFrame: DxgiLoupeFrame | null = null;
 
   async start(
     deviceName: string,
@@ -37,6 +40,7 @@ export class DxgiLoupeHost {
 
     try {
       getDxgiNativeAddon().startLoupe(deviceName, event => this.consume(event));
+      this.nativeStarted = true;
     } catch (error) {
       this.running = false;
       this.clearReadyTimer();
@@ -68,7 +72,24 @@ export class DxgiLoupeHost {
       event.pixels.byteOffset,
       event.pixels.byteLength / Uint16Array.BYTES_PER_ELEMENT
     );
-    this.onFrame?.({ sequence: event.sequence ?? 0, width: 268, height: 268, pixels });
+    const frame: DxgiLoupeFrame = { sequence: event.sequence ?? 0, width: 268, height: 268, pixels };
+    if (this.frameBusy) {
+      this.pendingFrame = frame;
+      return;
+    }
+    this.dispatchFrame(frame);
+  }
+
+  private dispatchFrame(frame: DxgiLoupeFrame): void {
+    this.frameBusy = true;
+    Promise.resolve(this.onFrame?.(frame)).catch(error => {
+      this.onError?.(error instanceof Error ? error : new Error(String(error)));
+    }).finally(() => {
+      const pending = this.pendingFrame;
+      this.pendingFrame = null;
+      this.frameBusy = false;
+      if (pending && this.onFrame) this.dispatchFrame(pending);
+    });
   }
 
   private fail(error: Error): void {
@@ -90,8 +111,11 @@ export class DxgiLoupeHost {
     this.readyReject = null;
     this.onFrame = null;
     this.onError = null;
-    if (!this.running) return;
+    this.pendingFrame = null;
     this.running = false;
-    getDxgiNativeAddon().stopLoupe();
+    if (this.nativeStarted) {
+      this.nativeStarted = false;
+      getDxgiNativeAddon().stopLoupe();
+    }
   }
 }
