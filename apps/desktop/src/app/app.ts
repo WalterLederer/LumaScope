@@ -524,6 +524,12 @@ export default class App {
     App.captureDimOverlayTimeout = setTimeout(() => App.restoreCaptureDimOverlay(), 15000);
   }
 
+  static getCaptureDimOverlayHandles(): number[] {
+    return App.captureDimOverlayWindows
+      .filter(overlay => !overlay.isDestroyed())
+      .map(overlay => Number(overlay.getNativeWindowHandle().readBigUInt64LE(0)));
+  }
+
   static restoreCaptureDimOverlay(): void {
     if (App.captureDimOverlayTimeout !== null) {
       clearTimeout(App.captureDimOverlayTimeout);
