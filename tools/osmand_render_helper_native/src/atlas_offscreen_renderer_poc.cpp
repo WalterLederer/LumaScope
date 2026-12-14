@@ -134,14 +134,26 @@ int main(int argc, char* argv[])
     const auto zoom = args.size() >= 8 ? args.at(7).toDouble() : 13.0;
     const int width = 1280;
     const int height = 960;
+    QElapsedTimer startupTimer;
+    startupTimer.start();
+    QElapsedTimer stageTimer;
+    qint64 glContextInitMs = 0;
+    qint64 coreAcquireMs = 0;
+    qint64 styleLoadMs = 0;
+    qint64 obfSetupMs = 0;
+    qint64 providerSetupMs = 0;
+    qint64 rendererSetupMs = 0;
+    qint64 rendererInitializeMs = 0;
 
     QString error;
     OsmAndOffscreenGlContext gl;
+    stageTimer.start();
     if (!gl.initialize(width, height, error))
     {
         std::cerr << "Offscreen GL initialization failed: " << error.toStdString() << "\n";
         return 3;
     }
+    glContextInitMs = stageTimer.elapsed();
     if (!gl.makeCurrent(error) || !gl.bindFramebuffer(error))
     {
         std::cerr << "Offscreen framebuffer setup failed: " << error.toStdString() << "\n";
@@ -152,11 +164,13 @@ int main(int argc, char* argv[])
               << gl.openGlRenderer().toStdString() << " | "
               << gl.openGlVersion().toStdString() << "\n";
 
+    stageTimer.restart();
     if (!OsmAndCoreRuntime::instance().acquire(args.at(2), error))
     {
         std::cerr << "OsmAnd Core initialization failed: " << error.toStdString() << "\n";
         return 5;
     }
+    coreAcquireMs = stageTimer.elapsed();
 
     auto styles = std::make_shared<OsmAnd::MapStylesCollection>();
     auto obfs = std::make_shared<OsmAnd::ObfsCollection>();
@@ -183,13 +197,17 @@ int main(int argc, char* argv[])
         OsmAndCoreRuntime::instance().release();
     };
 
+    stageTimer.restart();
     if (!loadStyleChain(args.at(3), args.at(2), styles, error))
     {
         std::cerr << "Style loading failed: " << error.toStdString() << "\n";
         cleanup();
         return 6;
     }
+    styleLoadMs = stageTimer.elapsed();
+    stageTimer.restart();
     obfs->addFile(args.at(1));
+    obfSetupMs = stageTimer.elapsed();
 
     auto styleName = QFileInfo(args.at(3)).fileName();
     if (styleName.endsWith(QStringLiteral(".render.xml"), Qt::CaseInsensitive))
@@ -202,6 +220,7 @@ int main(int argc, char* argv[])
         return 7;
     }
 
+    stageTimer.restart();
     environment = std::make_shared<OsmAnd::MapPresentationEnvironment>(mapStyle, 1.0f, 1.0f, 1.0f);
     environment->setLocaleLanguageId(QStringLiteral("de"));
     primitiviser = std::make_shared<OsmAnd::MapPrimitiviser>(environment);
@@ -212,7 +231,9 @@ int main(int argc, char* argv[])
     symbolsProvider = std::make_shared<OsmAnd::MapObjectsSymbolsProvider>(
         primitivesProvider, kTileSize, std::shared_ptr<const OsmAnd::SymbolRasterizer>(), true);
     rasterProvider = std::make_shared<OffscreenAtlasRasterLayerProvider>(primitivesProvider);
+    providerSetupMs = stageTimer.elapsed();
 
+    stageTimer.restart();
     renderer = OsmAnd::createMapRenderer(OsmAnd::MapRendererClass::AtlasMapRenderer_OpenGL2plus);
     if (!renderer)
     {
@@ -252,12 +273,15 @@ int main(int argc, char* argv[])
     renderer->setAzimuth(0.0f, true);
     renderer->setDetailedDistance(0.5f, true);
     renderer->setSymbolsOpacity(1.0f, true);
+    rendererSetupMs = stageTimer.elapsed();
+    stageTimer.restart();
     if (!renderer->initializeRendering(true))
     {
         std::cerr << "Atlas initializeRendering failed\n";
         cleanup();
         return 10;
     }
+    rendererInitializeMs = stageTimer.elapsed();
 
     auto* functions = QOpenGLContext::currentContext()->functions();
     functions->glDisable(GL_SCISSOR_TEST);
@@ -403,7 +427,15 @@ int main(int argc, char* argv[])
         return 12;
     }
 
-    std::cout << "PNG: " << args.at(4).toStdString() << "\n"
+    std::cout << "Startup timing ms: gl_context=" << glContextInitMs
+              << " core_acquire=" << coreAcquireMs
+              << " style_load=" << styleLoadMs
+              << " obf_setup=" << obfSetupMs
+              << " providers=" << providerSetupMs
+              << " renderer_setup=" << rendererSetupMs
+              << " renderer_initialize=" << rendererInitializeMs
+              << " pre_render_total=" << startupTimer.elapsed() << "\n"
+              << "PNG: " << args.at(4).toStdString() << "\n"
               << "Size: " << outWidth << " x " << outHeight << "\n"
               << "Frames: " << frames << "\n"
               << "Prepared frames: " << preparedFrames << "\n"
