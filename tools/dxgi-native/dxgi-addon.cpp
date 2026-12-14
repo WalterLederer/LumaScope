@@ -13,6 +13,8 @@
 #include <string>
 #include <vector>
 #include <cstdio>
+#include <cstdint>
+#include <limits>
 #include <cstring>
 #include <cmath>
 #include <stdexcept>
