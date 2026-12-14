@@ -379,8 +379,21 @@ void ExecuteCapture(napi_env, void* data)
 
         ComPtr<IDXGIResource> resource;
         DXGI_OUTDUPL_FRAME_INFO frameInfo{};
-        hr = duplication->AcquireNextFrame(3000, &frameInfo, &resource);
-        if (FAILED(hr)) throw std::runtime_error("AcquireNextFrame failed.");
+        const ULONGLONG captureDeadline = GetTickCount64() + 5000;
+        for (;;) {
+            hr = duplication->AcquireNextFrame(100, &frameInfo, &resource);
+            if (hr == DXGI_ERROR_WAIT_TIMEOUT) {
+                if (GetTickCount64() >= captureDeadline)
+                    throw std::runtime_error("No new desktop image frame arrived within 5 seconds.");
+                continue;
+            }
+            if (FAILED(hr)) throw std::runtime_error("AcquireNextFrame failed.");
+            if (frameInfo.LastPresentTime.QuadPart != 0) break;
+            duplication->ReleaseFrame();
+            resource.Reset();
+            if (GetTickCount64() >= captureDeadline)
+                throw std::runtime_error("DXGI supplied only pointer updates; no valid desktop image frame arrived within 5 seconds.");
+        }
         try {
             ComPtr<ID3D11Texture2D> desktop;
             if (FAILED(resource.As(&desktop))) throw std::runtime_error("Desktop frame is not a D3D11 texture.");
@@ -644,8 +657,21 @@ void RunLoupeWorker(std::wstring deviceName, LoupeContext* callbackContext)
 
         ComPtr<IDXGIResource> initialResource;
         DXGI_OUTDUPL_FRAME_INFO initialInfo{};
-        hr = duplication->AcquireNextFrame(3000, &initialInfo, &initialResource);
-        if (FAILED(hr)) throw std::runtime_error("AcquireNextFrame timed out while starting the loupe.");
+        const ULONGLONG initialDeadline = GetTickCount64() + 5000;
+        for (;;) {
+            hr = duplication->AcquireNextFrame(100, &initialInfo, &initialResource);
+            if (hr == DXGI_ERROR_WAIT_TIMEOUT) {
+                if (GetTickCount64() >= initialDeadline)
+                    throw std::runtime_error("No initial desktop image frame arrived within 5 seconds.");
+                continue;
+            }
+            if (FAILED(hr)) throw std::runtime_error("AcquireNextFrame failed while starting the loupe.");
+            if (initialInfo.LastPresentTime.QuadPart != 0) break;
+            duplication->ReleaseFrame();
+            initialResource.Reset();
+            if (GetTickCount64() >= initialDeadline)
+                throw std::runtime_error("DXGI supplied only pointer updates; no initial desktop image frame arrived within 5 seconds.");
+        }
         ComPtr<ID3D11Texture2D> initialTexture;
         if (FAILED(initialResource.As(&initialTexture))) {
             duplication->ReleaseFrame();
@@ -659,6 +685,19 @@ void RunLoupeWorker(std::wstring deviceName, LoupeContext* callbackContext)
             duplication->ReleaseFrame();
             throw std::runtime_error("DXGI loupe received an unsupported desktop format.");
         }
+        // Keep the most recent valid desktop image. Pointer-only duplication frames
+        // do not contain a new desktop image and must never replace this cache.
+        D3D11_TEXTURE2D_DESC cachedDesc = desktopDesc;
+        cachedDesc.Usage = D3D11_USAGE_DEFAULT;
+        cachedDesc.CPUAccessFlags = 0;
+        cachedDesc.BindFlags = 0;
+        cachedDesc.MiscFlags = 0;
+        ComPtr<ID3D11Texture2D> latestDesktop;
+        if (FAILED(device->CreateTexture2D(&cachedDesc, nullptr, &latestDesktop))) {
+            duplication->ReleaseFrame();
+            throw std::runtime_error("Could not create the cached DXGI desktop texture.");
+        }
+        context->CopyResource(latestDesktop.Get(), initialTexture.Get());
 
         constexpr UINT cropSize = 268;
         constexpr size_t pixelCount = static_cast<size_t>(cropSize) * cropSize * 4;
@@ -755,7 +794,7 @@ void RunLoupeWorker(std::wstring deviceName, LoupeContext* callbackContext)
 
         POINT cursor{};
         if (!GetCursorPos(&cursor)) { duplication->ReleaseFrame(); throw std::runtime_error("GetCursorPos failed while starting the loupe."); }
-        submitCrop(initialTexture.Get(), cursor);
+        submitCrop(latestDesktop.Get(), cursor);
         previousCursor = cursor; haveCursor = true;
         duplication->ReleaseFrame();
         SendLoupeEvent(callbackContext, new LoupeEvent{LoupeEvent::Kind::Ready});
@@ -767,11 +806,18 @@ void RunLoupeWorker(std::wstring deviceName, LoupeContext* callbackContext)
             const HRESULT acquireHr = duplication->AcquireNextFrame(8, &frameInfo, &frameResource);
             if (acquireHr == DXGI_ERROR_WAIT_TIMEOUT) continue;
             if (FAILED(acquireHr)) throw std::runtime_error("AcquireNextFrame failed in DXGI loupe session.");
-            POINT currentCursor{};
-            if (GetCursorPos(&currentCursor)
-                && (!haveCursor || currentCursor.x != previousCursor.x || currentCursor.y != previousCursor.y)) {
+            const bool desktopUpdated = frameInfo.LastPresentTime.QuadPart != 0;
+            if (desktopUpdated) {
                 ComPtr<ID3D11Texture2D> desktop;
-                if (SUCCEEDED(frameResource.As(&desktop))) submitCrop(desktop.Get(), currentCursor);
+                if (SUCCEEDED(frameResource.As(&desktop)))
+                    context->CopyResource(latestDesktop.Get(), desktop.Get());
+            }
+            POINT currentCursor{};
+            if (GetCursorPos(&currentCursor)) {
+                const bool cursorMoved = !haveCursor
+                    || currentCursor.x != previousCursor.x || currentCursor.y != previousCursor.y;
+                if (desktopUpdated || cursorMoved)
+                    submitCrop(latestDesktop.Get(), currentCursor);
                 previousCursor = currentCursor; haveCursor = true;
             }
             duplication->ReleaseFrame();
