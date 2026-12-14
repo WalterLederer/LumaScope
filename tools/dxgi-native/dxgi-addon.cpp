@@ -631,7 +631,12 @@ void main(uint3 id : SV_DispatchThreadID) {
     ComPtr<ID3DBlob> bytecode, errors;
     HRESULT hr = D3DCompile(shaderSource, sizeof(shaderSource) - 1, nullptr, nullptr, nullptr,
         "main", "cs_5_0", D3DCOMPILE_OPTIMIZATION_LEVEL3, 0, &bytecode, &errors);
-    if (FAILED(hr)) throw std::runtime_error("Could not compile the native SDR histogram compute shader.");
+    if (FAILED(hr)) {
+        const std::string detail = errors
+            ? std::string(static_cast<const char*>(errors->GetBufferPointer()), errors->GetBufferSize())
+            : std::string("No compiler diagnostics were returned.");
+        throw std::runtime_error("Could not compile the native SDR histogram compute shader: " + detail);
+    }
 
     D3D11_SHADER_RESOURCE_VIEW_DESC sourceViewDesc{};
     sourceViewDesc.Format = DXGI_FORMAT_R16G16B16A16_FLOAT;
@@ -831,7 +836,12 @@ void main(uint3 id : SV_DispatchThreadID) {
     ComPtr<ID3DBlob> bytecode, errors;
     HRESULT hr = D3DCompile(shaderSource, sizeof(shaderSource) - 1, nullptr, nullptr, nullptr,
         "main", "cs_5_0", D3DCOMPILE_OPTIMIZATION_LEVEL3, 0, &bytecode, &errors);
-    if (FAILED(hr)) throw std::runtime_error("Could not compile the native SDR tone-map compute shader.");
+    if (FAILED(hr)) {
+        const std::string detail = errors
+            ? std::string(static_cast<const char*>(errors->GetBufferPointer()), errors->GetBufferSize())
+            : std::string("No compiler diagnostics were returned.");
+        throw std::runtime_error("Could not compile the native SDR tone-map compute shader: " + detail);
+    }
 
     D3D11_SHADER_RESOURCE_VIEW_DESC sourceViewDesc{};
     sourceViewDesc.Format = DXGI_FORMAT_R16G16B16A16_FLOAT;
