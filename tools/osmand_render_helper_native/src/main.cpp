@@ -116,6 +116,7 @@ public:
         {
             if (styleChain.contains(currentStylePath))
             {
+                stylesCollection.reset();
                 OsmAndCoreRuntime::instance().release();
                 errorMessage = QStringLiteral("Circular OsmAnd rendering-style dependency: %1").arg(currentStylePath);
                 return false;
@@ -125,6 +126,7 @@ public:
             QFile currentStyleFile(currentStylePath);
             if (!currentStyleFile.open(QIODevice::ReadOnly | QIODevice::Text))
             {
+                stylesCollection.reset();
                 OsmAndCoreRuntime::instance().release();
                 errorMessage = QStringLiteral("Unable to read rendering style: %1").arg(currentStylePath);
                 return false;
@@ -135,6 +137,7 @@ public:
                 styleXml.readNext();
             if (!styleXml.isStartElement() || styleXml.name() != QStringLiteral("renderingStyle"))
             {
+                stylesCollection.reset();
                 OsmAndCoreRuntime::instance().release();
                 errorMessage = QStringLiteral("Invalid OsmAnd rendering-style root element: %1").arg(currentStylePath);
                 return false;
@@ -147,6 +150,7 @@ public:
             const auto dependencyPath = QDir(stylesDirectory).filePath(dependency + QStringLiteral(".render.xml"));
             if (!QFileInfo::exists(dependencyPath))
             {
+                stylesCollection.reset();
                 OsmAndCoreRuntime::instance().release();
                 errorMessage = QStringLiteral("Rendering style dependency '%1' required by '%2' was not found: %3")
                     .arg(dependency, currentStylePath, dependencyPath);
@@ -160,6 +164,7 @@ public:
         {
             if (!stylesCollection->addStyleFromFile(inheritedStylePath))
             {
+                stylesCollection.reset();
                 OsmAndCoreRuntime::instance().release();
                 errorMessage = QStringLiteral("Unable to load rendering style or dependency: %1").arg(inheritedStylePath);
                 return false;
