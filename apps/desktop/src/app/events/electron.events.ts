@@ -627,6 +627,7 @@ const selectCaptureRectangle = async (ownerWindow?: Electron.BrowserWindow | nul
     const finish = (value?: {
       deviceName: string; monitorHandle: string; screenWidth: number; screenHeight: number; scaleFactor: number;
       displayBounds: Electron.Rectangle; x: number; y: number; width: number; height: number;
+      dragDurationMs: number; selectionReceivedAt: number;
     }, error?: Error): void => {
       if (settled) return;
       settled = true;
