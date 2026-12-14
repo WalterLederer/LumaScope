@@ -14,7 +14,7 @@ import App from '../app';
 import { IpcRegistry } from '../decorators/ipc-registry';
 import { captureLoupeFrame, releaseLoupeFrame, sampleLoupeRectangle, sampleLoupeRegion } from '../loupe-capture';
 import { DxgiLoupeHost } from '../dxgi-loupe-host';
-import { captureDxgiLoupeRegion, captureDxgiRegion } from '../dxgi-capture-host';
+import { captureDxgiLoupeRegion, captureDxgiLoupeRegionSdr, captureDxgiRegion } from '../dxgi-capture-host';
 import { MapsforgeManager } from '../../mapsforge/mapsforge-manager';
 
 let exrInitPromise: Promise<void> | undefined;
@@ -104,6 +104,7 @@ interface CapturedHdrFrame {
   width: number;
   height: number;
   buffer: Buffer;
+  pixelFormat?: 'rgba16f' | 'rgba8';
   sourceDetails?: string;
 }
 
@@ -794,7 +795,7 @@ const selectCaptureRectangle = async (ownerWindow?: Electron.BrowserWindow | nul
   });
 };
 
-const captureRectangleFrame = async (ownerWindow?: Electron.BrowserWindow | null): Promise<CapturedHdrFrame> => {
+const captureRectangleFrame = async (ownerWindow?: Electron.BrowserWindow | null, clipboardOnly = false): Promise<CapturedHdrFrame> => {
   const selectionStarted = performance.now();
   const selection = await selectCaptureRectangle(ownerWindow);
   const selectionResolvedAt = performance.now();
@@ -824,6 +825,25 @@ const captureRectangleFrame = async (ownerWindow?: Electron.BrowserWindow | null
   const height = selection.height - bottomInset;
   if (width < 8 || height < 8) throw new Error('The selected rectangle is outside the display.');
   const captureStarted = performance.now();
+  if (clipboardOnly) {
+    try {
+      const capturedSdr = await captureDxgiLoupeRegionSdr(left, top, width, height, 1);
+      console.info('[Capture Rectangle] GPU SDR conversion', {
+        width: capturedSdr.width,
+        height: capturedSdr.height,
+        durationMs: Math.round((performance.now() - captureStarted) * 10) / 10,
+        pixelBytes: capturedSdr.pixels.byteLength
+      });
+      return {
+        targetKey: 'rectangle', width: capturedSdr.width, height: capturedSdr.height,
+        buffer: Buffer.from(capturedSdr.pixels.buffer, capturedSdr.pixels.byteOffset, capturedSdr.pixels.byteLength),
+        pixelFormat: 'rgba8'
+      };
+    } catch (error) {
+      console.warn('[Capture Rectangle] GPU SDR conversion unavailable; using the FP16 renderer fallback.',
+        error instanceof Error ? error.message : String(error));
+    }
+  }
   let captured: Awaited<ReturnType<typeof captureDxgiLoupeRegion>>;
   try {
     captured = await captureDxgiLoupeRegion(left, top, width, height);
@@ -907,7 +927,7 @@ const showRectangleCaptureSuccessFeedback = (): void => {
   setTimeout(toggleFlash, 110);
 };
 
-const captureTargetFrame = async (target: CaptureTarget, ownerWindow?: Electron.BrowserWindow | null): Promise<CapturedHdrFrame> => {
+const captureTargetFrame = async (target: CaptureTarget, ownerWindow?: Electron.BrowserWindow | null, clipboardOnly = false): Promise<CapturedHdrFrame> => {
   if (target.kind === 'monitor') {
     const appWindows=[App.mainWindow,App.capturePreviewWindow,App.mapWindow]
       .filter((window):window is Electron.BrowserWindow=>!!window&&!window.isDestroyed());
@@ -928,7 +948,7 @@ const captureTargetFrame = async (target: CaptureTarget, ownerWindow?: Electron.
     }
   }
   if (target.kind === 'top-window') return captureTopWindowFrame(target.includeAppWindows === true, ownerWindow);
-  if (target.kind === 'rectangle') return captureRectangleFrame(ownerWindow);
+  if (target.kind === 'rectangle') return captureRectangleFrame(ownerWindow, clipboardOnly);
   if (target.kind === 'window') {
     const state = queryCaptureWindowState(target.handle);
     if (!state.exists || state.minimized) throw new Error('The selected application window is no longer available or is minimized.');
@@ -1759,29 +1779,31 @@ ipcMain.handle('CapturePreviewWindow.getFrame', async (): Promise<{ width: numbe
 
 ipcMain.handle(
   'Capture.preview',
-  async (event, target: CaptureTarget): Promise<{ width: number; height: number; pixels: Uint16Array; sdrImage: Uint8Array; sourceDetails?: string; }> => {
+  async (event, target: CaptureTarget, clipboardOnly = false): Promise<{ width: number; height: number; pixels: Uint16Array | Uint8Array; pixelFormat?: 'rgba16f' | 'rgba8'; sdrImage: Uint8Array; sourceDetails?: string; }> => {
     const handlerStarted = performance.now();
     console.info('[Capture Rectangle] preview IPC received', { target: target?.kind });
     // Always capture a fresh frame for Preview. The resulting frame remains cached
     // so Save can reuse exactly the image the user just inspected.
     const ownerWindow = BrowserWindow.fromWebContents(event.sender);
     const captureStarted = performance.now();
-    const frame = await captureTargetFrame(target, ownerWindow);
+    const frame = await captureTargetFrame(target, ownerWindow, clipboardOnly);
     const captureMs = performance.now() - captureStarted;
     const copyStarted = performance.now();
-    const pixels = new Uint16Array(
-      frame.buffer.buffer.slice(frame.buffer.byteOffset, frame.buffer.byteOffset + frame.buffer.byteLength)
-    );
+    const pixelBuffer = frame.buffer.buffer.slice(frame.buffer.byteOffset, frame.buffer.byteOffset + frame.buffer.byteLength);
+    const pixels = frame.pixelFormat === 'rgba8' ? new Uint8Array(pixelBuffer) : new Uint16Array(pixelBuffer);
     const copyMs = performance.now() - copyStarted;
-    // SDR preview and clipboard output are tone-mapped directly from this FP16 frame in the renderer.
-    // Keep the empty field for compatibility with the existing CapturePreview IPC contract.
     console.info('[Capture Rectangle] preview IPC prepared', {
       width: frame.width, height: frame.height, pixelBytes: pixels.byteLength,
+      pixelFormat: frame.pixelFormat ?? 'rgba16f',
       captureMs: Math.round(captureMs * 10) / 10,
       bufferCopyMs: Math.round(copyMs * 10) / 10,
       handlerMs: Math.round((performance.now() - handlerStarted) * 10) / 10
     });
-    return { width: frame.width, height: frame.height, pixels, sdrImage: new Uint8Array(), sourceDetails: frame.sourceDetails };
+    return {
+      width: frame.width, height: frame.height, pixels,
+      pixelFormat: frame.pixelFormat ?? 'rgba16f',
+      sdrImage: new Uint8Array(), sourceDetails: frame.sourceDetails
+    };
   }
 );
 
