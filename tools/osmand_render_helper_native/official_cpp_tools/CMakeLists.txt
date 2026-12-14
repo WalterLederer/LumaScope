@@ -52,6 +52,52 @@ add_library(osmand_native_widget SHARED
     "${_helper_src_dir}/osmand_native_map_widget.h"
     "${_helper_src_dir}/osmand_native_widget_bridge.cpp"
 )
+ 
+set(_node_api_include "${_helper_source_root}/../dxgi-native/vendor/node-api-headers/include")
+if(NOT EXISTS "${_node_api_include}/node_api.h")
+    message(FATAL_ERROR "Vendored Node-API headers are missing: ${_node_api_include}")
+endif()
+
+add_library(osmand_atlas_native MODULE
+    "${_helper_src_dir}/file_system_core_resources_provider.cpp"
+    "${_helper_src_dir}/file_system_core_resources_provider.h"
+    "${_helper_src_dir}/osmand_core_runtime.cpp"
+    "${_helper_src_dir}/osmand_core_runtime.h"
+    "${_helper_src_dir}/osmand_offscreen_gl_context.cpp"
+    "${_helper_src_dir}/osmand_offscreen_gl_context.h"
+    "${_helper_src_dir}/osmand_atlas_render_service.cpp"
+    "${_helper_src_dir}/osmand_atlas_render_service.h"
+    "${_helper_src_dir}/osmand_atlas_node_addon.cpp"
+)
+
+target_include_directories(osmand_atlas_native PRIVATE
+    "${_helper_src_dir}"
+    "${_node_api_include}"
+)
+
+target_compile_definitions(osmand_atlas_native PRIVATE
+    UNICODE _UNICODE NOMINMAX WIN32_LEAN_AND_MEAN
+    BUILDING_NODE_EXTENSION
+    NODE_GYP_MODULE_NAME=lumascope_osmand_atlas
+    NAPI_VERSION=8
+)
+
+target_link_libraries(osmand_atlas_native PRIVATE
+    OsmAndCoreTools_shared
+    Qt5::Core
+    Qt5::Network
+    Qt6::Core
+    Qt6::Gui
+    Qt6::OpenGL
+    Qt6::Sql
+    dwrite
+)
+
+set_target_properties(osmand_atlas_native PROPERTIES
+    PREFIX ""
+    SUFFIX ".node"
+    OUTPUT_NAME "lumascope_osmand_atlas"
+)
 
 target_include_directories(osmand_render_helper
     PRIVATE
@@ -145,3 +191,4 @@ endfunction()
 _copy_common_runtime_dlls(osmand_render_helper)
 _copy_common_runtime_dlls(osmand_search_helper)
 _copy_common_runtime_dlls(osmand_native_widget)
+_copy_common_runtime_dlls(osmand_atlas_native)
