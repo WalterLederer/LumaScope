@@ -815,7 +815,8 @@ void main(uint3 id : SV_DispatchThreadID) {
     float3 srgb = lerp(outputLinear * 12.92,
         1.055 * pow(outputLinear, 1.0 / 2.4) - 0.055,
         step(0.0031308, outputLinear));
-    Destination[id.xy] = float4(saturate(srgb), 1.0);
+    // Electron's raw nativeImage bitmap input is BGRA byte order.
+    Destination[id.xy] = float4(saturate(srgb.bgr), 1.0);
 })";
     struct Parameters {
         UINT left, top, width, height;
@@ -1337,7 +1338,7 @@ void CompleteLoupeCapture(napi_env env, napi_status status, void* data)
         g_napi_create_buffer_copy(env, byteLength, data, &copied, &pixels);
         g_napi_create_int32(env, request.width, &width);
         g_napi_create_int32(env, request.height, &height);
-        g_napi_create_string_utf8(env, request.sdrOutput ? "rgba8" : "rgba16f", NAPI_AUTO_LENGTH, &format);
+        g_napi_create_string_utf8(env, request.sdrOutput ? "bgra8" : "rgba16f", NAPI_AUTO_LENGTH, &format);
         g_napi_set_named_property(env, result, "width", width);
         g_napi_set_named_property(env, result, "height", height);
         g_napi_set_named_property(env, result, "pixels", pixels);
