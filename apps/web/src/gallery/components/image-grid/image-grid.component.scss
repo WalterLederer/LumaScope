@@ -700,12 +700,12 @@ ui-toolbar {
   font: inherit;
   text-align: left;
   cursor: pointer;
-  transition: background-color 900ms ease-out;
+  transition: background-color var(--tree-hover-duration, 900ms) ease-out;
 }
 
 .browse-folder-entry:hover {
   transition-duration: 0ms;
-  background: color-mix(in srgb, var(--tree-hover-color, #e0b52f) 22%, transparent);
+  background: color-mix(in srgb, var(--tree-hover-color, #e0b52f) var(--tree-hover-opacity, 22%), transparent);
 }
 
 .browse-folder-entry ui-icon {
