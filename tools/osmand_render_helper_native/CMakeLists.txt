@@ -417,6 +417,8 @@ add_executable(osmand_atlas_frame_poc
 # This is the foundation for moving Atlas rendering out of QOpenGLWidget.
 add_executable(osmand_atlas_offscreen_context_poc
     src/atlas_offscreen_context_poc.cpp
+    src/osmand_offscreen_gl_context.cpp
+    src/osmand_offscreen_gl_context.h
 )
 
 # Persistent Atlas process. Kept separate from the existing tile helper.
