@@ -34,6 +34,6 @@ The Windows helpers above are built by their corresponding npm scripts. The norm
 npm run build:garmin-img-renderer
 npm run build:windows-shell-context-menu
 npm run build:windows-preview-handler
-npm run build:dxgi-loupe
+
 ```
 
