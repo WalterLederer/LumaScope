@@ -534,7 +534,8 @@ $qtModules = @(
     'Qt6Gui',
     'Qt6Widgets',
     'Qt6OpenGL',
-    'Qt6OpenGLWidgets'
+    'Qt6OpenGLWidgets',
+    'Qt6Sql'
 )
 foreach ($qtModule in $qtModules) {
     $dllPath = Join-Path $PySide6Root "$qtModule.dll"
