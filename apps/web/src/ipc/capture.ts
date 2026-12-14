@@ -8,8 +8,8 @@ export class CaptureService implements DesktopCapture {
   readonly chooseFolder = (initialPath?: string): Promise<string | null> =>
     window.desktop.Capture.chooseFolder(initialPath);
 
-  readonly preview = (target: CaptureTarget): Promise<CapturePreview> =>
-    window.desktop.Capture.preview(target);
+  readonly preview = (target: CaptureTarget, clipboardOnly = false): Promise<CapturePreview> =>
+    window.desktop.Capture.preview(target, clipboardOnly);
 
   readonly capture = (target: CaptureTarget, folder: string, format?: CaptureFormat, gammaCorrection?: number, encoderQuality?: number, previewFrame?: CapturePreview): Promise<CaptureResult> =>
     window.desktop.Capture.capture(target, folder, format, gammaCorrection, encoderQuality, previewFrame);
