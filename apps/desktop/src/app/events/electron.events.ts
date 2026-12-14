@@ -1702,13 +1702,28 @@ ipcMain.handle(
       throw new Error('The WebGPU preview did not provide valid PNG image data.');
     }
 
+    const clipboardStarted = performance.now();
     const image = nativeImage.createFromBuffer(Buffer.from(pngData));
+    const decodeMs = performance.now() - clipboardStarted;
     if (image.isEmpty()) {
       throw new Error('Electron could not decode the rendered WebGPU preview PNG.');
     }
     const size = image.getSize();
+    const blobStarted = performance.now();
     const imageBlob = new Blob([new Uint8Array(pngData)], { type: 'image/png' });
+    const blobMs = performance.now() - blobStarted;
+    const writeStarted = performance.now();
     await clipboard.write([new ClipboardItem({ 'image/png': imageBlob })]);
+    const writeMs = performance.now() - writeStarted;
+    if (rectangleSelectionFeedback) {
+      console.info('[Capture Rectangle] main clipboard timing', {
+        pngBytes: pngData.byteLength,
+        decodeMs: Math.round(decodeMs * 10) / 10,
+        blobMs: Math.round(blobMs * 10) / 10,
+        writeMs: Math.round(writeMs * 10) / 10,
+        totalMs: Math.round((performance.now() - clipboardStarted) * 10) / 10
+      });
+    }
     if (playFeedback) shell.beep();
     // The animation is the completion signal: start it only after the clipboard write succeeds.
     if (rectangleSelectionFeedback) showRectangleCaptureSuccessFeedback();
