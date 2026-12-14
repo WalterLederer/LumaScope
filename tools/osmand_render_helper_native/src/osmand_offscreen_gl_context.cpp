@@ -34,12 +34,17 @@ OsmAndOffscreenGlContext::OsmAndOffscreenGlContext()
 
 OsmAndOffscreenGlContext::~OsmAndOffscreenGlContext()
 {
-    if (_impl && _impl->context && _impl->context->isValid()
-        && QThread::currentThread() == _impl->ownerThread)
-    {
-        if (QOpenGLContext::currentContext() == _impl->context.get())
-            _impl->context->doneCurrent();
-    }
+    if (!_impl || !_impl->context || QThread::currentThread() != _impl->ownerThread)
+        return;
+
+    const bool wasCurrent = QOpenGLContext::currentContext() == _impl->context.get();
+    if (!wasCurrent && _impl->surface)
+        _impl->context->makeCurrent(_impl->surface.get());
+    _impl->framebuffer.reset();
+    if (QOpenGLContext::currentContext() == _impl->context.get())
+        _impl->context->doneCurrent();
+    _impl->context.reset();
+    _impl->surface.reset();
 }
 
 bool OsmAndOffscreenGlContext::initialize(int width, int height, QString& errorMessage)
@@ -202,6 +207,8 @@ bool OsmAndOffscreenGlContext::readRgba(
 {
     pixels.clear();
     width = height = stride = 0;
+    if (!_impl->onOwnerThread(errorMessage))
+        return false;
     if (!_impl->framebuffer || !_impl->context
         || QOpenGLContext::currentContext() != _impl->context.get())
     {
