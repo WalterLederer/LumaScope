@@ -382,8 +382,12 @@ export class CapturePanelComponent {
     if (usable(processName)) return processName;
     return 'Unknown executable';
   };
-  private readonly setPreviewFrame = (frame: CapturePreview): void => {
-    // Keep the captured FP16 frame untouched for the HDR preview and downstream capture actions.
+  private clipboardOnlyFrame: CapturePreview | null = null;
+
+  private readonly setPreviewFrame = (frame: CapturePreview, clipboardOnly = false): void => {
+    // A hotkey rectangle capture does not need to paint an on-screen preview before
+    // immediately converting the same frame for the clipboard.
+    this.clipboardOnlyFrame = clipboardOnly ? frame : null;
     this.previewFrame.set(frame);
     this.capturePreviewStore.setFrame(frame);
   };
@@ -425,13 +429,13 @@ export class CapturePanelComponent {
     effect(() => {
       const frame = this.previewFrame();
       const canvas = this.previewCanvas()?.nativeElement;
-      if (frame && canvas) void this.renderHdrPreview(canvas, frame);
+      if (frame && canvas && frame !== this.clipboardOnlyFrame) void this.renderHdrPreview(canvas, frame);
     });
     effect(() => {
       const frame = this.previewFrame();
       const brightness = this.captureBrightness();
       const canvas = this.sdrPreviewCanvas()?.nativeElement;
-      if (frame && canvas) void this.renderSdrPreview(canvas, frame, brightness);
+      if (frame && canvas && frame !== this.clipboardOnlyFrame) void this.renderSdrPreview(canvas, frame, brightness);
     });
     void this.loadSources(true);
   }
@@ -535,7 +539,7 @@ export class CapturePanelComponent {
     return null;
   }
 
-  protected readonly previewNow = async (targetOverride?: CaptureTarget): Promise<void> => {
+  protected readonly previewNow = async (targetOverride?: CaptureTarget, clipboardOnly = false): Promise<void> => {
     const target = targetOverride ?? this.selectedCaptureTarget();
     if (!target) {
       this.error.set('Select a rectangle, top window, monitor, or application window.');
@@ -557,7 +561,7 @@ export class CapturePanelComponent {
           totalMs: Math.round((performance.now() - previewStarted) * 10) / 10
         });
       }
-      this.setPreviewFrame(preview);
+      this.setPreviewFrame(preview, clipboardOnly);
       this.previewSize.set(`${preview.width} × ${preview.height}`);
       this.sourceDiagnostics.set(preview.sourceDetails ?? '');
       this.status.set(`Capture ready · ${preview.width} × ${preview.height}`);
@@ -870,15 +874,34 @@ export class CapturePanelComponent {
     }
   };
 
-  private readonly createSdrClipboardPng = async (frame: CapturePreview, brightness = 1): Promise<Uint8Array> => {
+  private readonly createSdrClipboardPng = async (
+    frame: CapturePreview,
+    brightness = 1,
+    logTimings = false
+  ): Promise<Uint8Array> => {
+    const started = performance.now();
     const canvas = document.createElement('canvas');
     this.renderSdrImage(canvas, frame, brightness);
+    const toneMappingMs = performance.now() - started;
+    const encodeStarted = performance.now();
     const blob = await new Promise<Blob>((resolve, reject) => {
       canvas.toBlob(result => result
         ? resolve(result)
         : reject(new Error('Could not encode the adjusted SDR image as PNG.')), 'image/png');
     });
-    return new Uint8Array(await blob.arrayBuffer());
+    const pngEncodeMs = performance.now() - encodeStarted;
+    const bufferStarted = performance.now();
+    const data = new Uint8Array(await blob.arrayBuffer());
+    if (logTimings) {
+      console.info('[Capture Rectangle] SDR clipboard preparation', {
+        toneMappingMs: Math.round(toneMappingMs * 10) / 10,
+        pngEncodeMs: Math.round(pngEncodeMs * 10) / 10,
+        arrayBufferMs: Math.round((performance.now() - bufferStarted) * 10) / 10,
+        totalMs: Math.round((performance.now() - started) * 10) / 10,
+        pngBytes: data.byteLength
+      });
+    }
+    return data;
   };
 
   protected readonly runFileOcr = async (): Promise<void> => {
@@ -929,7 +952,7 @@ export class CapturePanelComponent {
     }
     this.error.set(null);
     const isRectangle = (targetOverride ?? this.selectedCaptureTarget())?.kind === 'rectangle';
-    await this.previewNow(targetOverride);
+    await this.previewNow(targetOverride, isRectangle);
     const frame = this.previewFrame();
     if (!frame) return;
 
@@ -938,7 +961,7 @@ export class CapturePanelComponent {
     try {
       this.status.set('Preparing SDR clipboard image…');
       const pngStarted = performance.now();
-      const pngData = await this.createSdrClipboardPng(frame);
+      const pngData = await this.createSdrClipboardPng(frame, 1, isRectangle);
       const pngDurationMs = performance.now() - pngStarted;
       const writeStarted = performance.now();
       const result = await this.captureService.copyPreviewToClipboard(
@@ -959,6 +982,7 @@ export class CapturePanelComponent {
       this.status.set('');
       this.error.set(error instanceof Error ? error.message : String(error));
     } finally {
+      if (this.clipboardOnlyFrame === frame) this.clipboardOnlyFrame = null;
       this.capturing.set(false);
     }
   };
