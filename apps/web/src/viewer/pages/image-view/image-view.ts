@@ -616,7 +616,8 @@ export class ImageView {
       r: toFloat(rBits), g: toFloat(gBits), b: toFloat(bBits),
       rHex: rBits.toString(16).padStart(4, '0').toUpperCase(),
       gHex: gBits.toString(16).padStart(4, '0').toUpperCase(),
-      bHex: bBits.toString(16).padStart(4, '0').toUpperCase()
+      bHex: bBits.toString(16).padStart(4, '0').toUpperCase(),
+      color: `#${hdrPixelColorHex(toFloat(rBits))}${hdrPixelColorHex(toFloat(gBits))}${hdrPixelColorHex(toFloat(bBits))}`
     };
   });
 
