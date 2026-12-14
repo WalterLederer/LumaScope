@@ -732,7 +732,7 @@ const selectCaptureRectangle = async (ownerWindow?: Electron.BrowserWindow | nul
             });
             let frameQueue = Promise.resolve();
             let firstFrameInstalled = false;
-            await dxgiLoupeHost.start(frame => {
+            await dxgiLoupeHost.start(displayMonitors[0].deviceName, frame => {
               frameQueue = frameQueue.then(async () => {
                 if (settled || selectionWindow.isDestroyed()) return;
                 const frameBase64 = Buffer.from(frame.pixels.buffer, frame.pixels.byteOffset, frame.pixels.byteLength).toString('base64');
