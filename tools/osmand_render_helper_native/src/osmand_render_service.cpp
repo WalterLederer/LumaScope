@@ -87,7 +87,7 @@ public:
         if (!OsmAndCoreRuntime::instance().acquire(resourcesRoot, errorMessage))
             return false;
 
-        const auto stylesCollection = std::make_shared<OsmAnd::MapStylesCollection>();
+        auto stylesCollection = std::make_shared<OsmAnd::MapStylesCollection>();
 
         // Load the complete style inheritance chain from base to selected style.
         // Specialized styles such as offroad.render.xml depend on topo.render.xml;
@@ -158,7 +158,7 @@ public:
         for (const auto& obfPath : obfPaths)
             obfsCollection->addFile(obfPath);
 
-                _stylesCollection = stylesCollection;
+        _stylesCollection = stylesCollection;
         _obfsCollection = obfsCollection;
         _resourcesRoot = resourcesRoot;
         _stylePath = stylePath;
