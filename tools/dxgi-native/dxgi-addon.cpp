@@ -1,4 +1,5 @@
 #define NAPI_VERSION 8
+#define NAPI_EXTERN
 #include <node_api.h>
 
 #include <windows.h>
@@ -22,6 +23,112 @@ using Microsoft::WRL::ComPtr;
 
 namespace {
 
+decltype(&napi_call_function) g_napi_call_function = nullptr;
+decltype(&napi_call_threadsafe_function) g_napi_call_threadsafe_function = nullptr;
+decltype(&napi_create_array_with_length) g_napi_create_array_with_length = nullptr;
+decltype(&napi_create_async_work) g_napi_create_async_work = nullptr;
+decltype(&napi_create_buffer_copy) g_napi_create_buffer_copy = nullptr;
+decltype(&napi_create_error) g_napi_create_error = nullptr;
+decltype(&napi_create_int32) g_napi_create_int32 = nullptr;
+decltype(&napi_create_int64) g_napi_create_int64 = nullptr;
+decltype(&napi_create_object) g_napi_create_object = nullptr;
+decltype(&napi_create_promise) g_napi_create_promise = nullptr;
+decltype(&napi_create_string_utf16) g_napi_create_string_utf16 = nullptr;
+decltype(&napi_create_string_utf8) g_napi_create_string_utf8 = nullptr;
+decltype(&napi_create_threadsafe_function) g_napi_create_threadsafe_function = nullptr;
+decltype(&napi_create_uint32) g_napi_create_uint32 = nullptr;
+decltype(&napi_define_properties) g_napi_define_properties = nullptr;
+decltype(&napi_delete_async_work) g_napi_delete_async_work = nullptr;
+decltype(&napi_get_boolean) g_napi_get_boolean = nullptr;
+decltype(&napi_get_cb_info) g_napi_get_cb_info = nullptr;
+decltype(&napi_get_global) g_napi_get_global = nullptr;
+decltype(&napi_get_value_int32) g_napi_get_value_int32 = nullptr;
+decltype(&napi_get_value_string_utf16) g_napi_get_value_string_utf16 = nullptr;
+decltype(&napi_get_version) g_napi_get_version = nullptr;
+decltype(&napi_queue_async_work) g_napi_queue_async_work = nullptr;
+decltype(&napi_reject_deferred) g_napi_reject_deferred = nullptr;
+decltype(&napi_release_threadsafe_function) g_napi_release_threadsafe_function = nullptr;
+decltype(&napi_resolve_deferred) g_napi_resolve_deferred = nullptr;
+decltype(&napi_set_element) g_napi_set_element = nullptr;
+decltype(&napi_set_named_property) g_napi_set_named_property = nullptr;
+decltype(&napi_throw_error) g_napi_throw_error = nullptr;
+decltype(&napi_throw_range_error) g_napi_throw_range_error = nullptr;
+decltype(&napi_throw_type_error) g_napi_throw_type_error = nullptr;
+decltype(&napi_typeof) g_napi_typeof = nullptr;
+
+bool ResolveNodeApi()
+{
+    // Resolve against the executable that owns this Node environment.
+    // A static NODE.EXE import would load a second Node/V8 runtime inside Electron.
+    HMODULE runtime = GetModuleHandleW(nullptr);
+    if (!runtime) return false;
+    g_napi_call_function = reinterpret_cast<decltype(g_napi_call_function)>(GetProcAddress(runtime, "napi_call_function"));
+    if (!g_napi_call_function) { OutputDebugStringA("[LumaScope DXGI] Missing Node-API export: napi_call_function\n"); return false; }
+    g_napi_call_threadsafe_function = reinterpret_cast<decltype(g_napi_call_threadsafe_function)>(GetProcAddress(runtime, "napi_call_threadsafe_function"));
+    if (!g_napi_call_threadsafe_function) { OutputDebugStringA("[LumaScope DXGI] Missing Node-API export: napi_call_threadsafe_function\n"); return false; }
+    g_napi_create_array_with_length = reinterpret_cast<decltype(g_napi_create_array_with_length)>(GetProcAddress(runtime, "napi_create_array_with_length"));
+    if (!g_napi_create_array_with_length) { OutputDebugStringA("[LumaScope DXGI] Missing Node-API export: napi_create_array_with_length\n"); return false; }
+    g_napi_create_async_work = reinterpret_cast<decltype(g_napi_create_async_work)>(GetProcAddress(runtime, "napi_create_async_work"));
+    if (!g_napi_create_async_work) { OutputDebugStringA("[LumaScope DXGI] Missing Node-API export: napi_create_async_work\n"); return false; }
+    g_napi_create_buffer_copy = reinterpret_cast<decltype(g_napi_create_buffer_copy)>(GetProcAddress(runtime, "napi_create_buffer_copy"));
+    if (!g_napi_create_buffer_copy) { OutputDebugStringA("[LumaScope DXGI] Missing Node-API export: napi_create_buffer_copy\n"); return false; }
+    g_napi_create_error = reinterpret_cast<decltype(g_napi_create_error)>(GetProcAddress(runtime, "napi_create_error"));
+    if (!g_napi_create_error) { OutputDebugStringA("[LumaScope DXGI] Missing Node-API export: napi_create_error\n"); return false; }
+    g_napi_create_int32 = reinterpret_cast<decltype(g_napi_create_int32)>(GetProcAddress(runtime, "napi_create_int32"));
+    if (!g_napi_create_int32) { OutputDebugStringA("[LumaScope DXGI] Missing Node-API export: napi_create_int32\n"); return false; }
+    g_napi_create_int64 = reinterpret_cast<decltype(g_napi_create_int64)>(GetProcAddress(runtime, "napi_create_int64"));
+    if (!g_napi_create_int64) { OutputDebugStringA("[LumaScope DXGI] Missing Node-API export: napi_create_int64\n"); return false; }
+    g_napi_create_object = reinterpret_cast<decltype(g_napi_create_object)>(GetProcAddress(runtime, "napi_create_object"));
+    if (!g_napi_create_object) { OutputDebugStringA("[LumaScope DXGI] Missing Node-API export: napi_create_object\n"); return false; }
+    g_napi_create_promise = reinterpret_cast<decltype(g_napi_create_promise)>(GetProcAddress(runtime, "napi_create_promise"));
+    if (!g_napi_create_promise) { OutputDebugStringA("[LumaScope DXGI] Missing Node-API export: napi_create_promise\n"); return false; }
+    g_napi_create_string_utf16 = reinterpret_cast<decltype(g_napi_create_string_utf16)>(GetProcAddress(runtime, "napi_create_string_utf16"));
+    if (!g_napi_create_string_utf16) { OutputDebugStringA("[LumaScope DXGI] Missing Node-API export: napi_create_string_utf16\n"); return false; }
+    g_napi_create_string_utf8 = reinterpret_cast<decltype(g_napi_create_string_utf8)>(GetProcAddress(runtime, "napi_create_string_utf8"));
+    if (!g_napi_create_string_utf8) { OutputDebugStringA("[LumaScope DXGI] Missing Node-API export: napi_create_string_utf8\n"); return false; }
+    g_napi_create_threadsafe_function = reinterpret_cast<decltype(g_napi_create_threadsafe_function)>(GetProcAddress(runtime, "napi_create_threadsafe_function"));
+    if (!g_napi_create_threadsafe_function) { OutputDebugStringA("[LumaScope DXGI] Missing Node-API export: napi_create_threadsafe_function\n"); return false; }
+    g_napi_create_uint32 = reinterpret_cast<decltype(g_napi_create_uint32)>(GetProcAddress(runtime, "napi_create_uint32"));
+    if (!g_napi_create_uint32) { OutputDebugStringA("[LumaScope DXGI] Missing Node-API export: napi_create_uint32\n"); return false; }
+    g_napi_define_properties = reinterpret_cast<decltype(g_napi_define_properties)>(GetProcAddress(runtime, "napi_define_properties"));
+    if (!g_napi_define_properties) { OutputDebugStringA("[LumaScope DXGI] Missing Node-API export: napi_define_properties\n"); return false; }
+    g_napi_delete_async_work = reinterpret_cast<decltype(g_napi_delete_async_work)>(GetProcAddress(runtime, "napi_delete_async_work"));
+    if (!g_napi_delete_async_work) { OutputDebugStringA("[LumaScope DXGI] Missing Node-API export: napi_delete_async_work\n"); return false; }
+    g_napi_get_boolean = reinterpret_cast<decltype(g_napi_get_boolean)>(GetProcAddress(runtime, "napi_get_boolean"));
+    if (!g_napi_get_boolean) { OutputDebugStringA("[LumaScope DXGI] Missing Node-API export: napi_get_boolean\n"); return false; }
+    g_napi_get_cb_info = reinterpret_cast<decltype(g_napi_get_cb_info)>(GetProcAddress(runtime, "napi_get_cb_info"));
+    if (!g_napi_get_cb_info) { OutputDebugStringA("[LumaScope DXGI] Missing Node-API export: napi_get_cb_info\n"); return false; }
+    g_napi_get_global = reinterpret_cast<decltype(g_napi_get_global)>(GetProcAddress(runtime, "napi_get_global"));
+    if (!g_napi_get_global) { OutputDebugStringA("[LumaScope DXGI] Missing Node-API export: napi_get_global\n"); return false; }
+    g_napi_get_value_int32 = reinterpret_cast<decltype(g_napi_get_value_int32)>(GetProcAddress(runtime, "napi_get_value_int32"));
+    if (!g_napi_get_value_int32) { OutputDebugStringA("[LumaScope DXGI] Missing Node-API export: napi_get_value_int32\n"); return false; }
+    g_napi_get_value_string_utf16 = reinterpret_cast<decltype(g_napi_get_value_string_utf16)>(GetProcAddress(runtime, "napi_get_value_string_utf16"));
+    if (!g_napi_get_value_string_utf16) { OutputDebugStringA("[LumaScope DXGI] Missing Node-API export: napi_get_value_string_utf16\n"); return false; }
+    g_napi_get_version = reinterpret_cast<decltype(g_napi_get_version)>(GetProcAddress(runtime, "napi_get_version"));
+    if (!g_napi_get_version) { OutputDebugStringA("[LumaScope DXGI] Missing Node-API export: napi_get_version\n"); return false; }
+    g_napi_queue_async_work = reinterpret_cast<decltype(g_napi_queue_async_work)>(GetProcAddress(runtime, "napi_queue_async_work"));
+    if (!g_napi_queue_async_work) { OutputDebugStringA("[LumaScope DXGI] Missing Node-API export: napi_queue_async_work\n"); return false; }
+    g_napi_reject_deferred = reinterpret_cast<decltype(g_napi_reject_deferred)>(GetProcAddress(runtime, "napi_reject_deferred"));
+    if (!g_napi_reject_deferred) { OutputDebugStringA("[LumaScope DXGI] Missing Node-API export: napi_reject_deferred\n"); return false; }
+    g_napi_release_threadsafe_function = reinterpret_cast<decltype(g_napi_release_threadsafe_function)>(GetProcAddress(runtime, "napi_release_threadsafe_function"));
+    if (!g_napi_release_threadsafe_function) { OutputDebugStringA("[LumaScope DXGI] Missing Node-API export: napi_release_threadsafe_function\n"); return false; }
+    g_napi_resolve_deferred = reinterpret_cast<decltype(g_napi_resolve_deferred)>(GetProcAddress(runtime, "napi_resolve_deferred"));
+    if (!g_napi_resolve_deferred) { OutputDebugStringA("[LumaScope DXGI] Missing Node-API export: napi_resolve_deferred\n"); return false; }
+    g_napi_set_element = reinterpret_cast<decltype(g_napi_set_element)>(GetProcAddress(runtime, "napi_set_element"));
+    if (!g_napi_set_element) { OutputDebugStringA("[LumaScope DXGI] Missing Node-API export: napi_set_element\n"); return false; }
+    g_napi_set_named_property = reinterpret_cast<decltype(g_napi_set_named_property)>(GetProcAddress(runtime, "napi_set_named_property"));
+    if (!g_napi_set_named_property) { OutputDebugStringA("[LumaScope DXGI] Missing Node-API export: napi_set_named_property\n"); return false; }
+    g_napi_throw_error = reinterpret_cast<decltype(g_napi_throw_error)>(GetProcAddress(runtime, "napi_throw_error"));
+    if (!g_napi_throw_error) { OutputDebugStringA("[LumaScope DXGI] Missing Node-API export: napi_throw_error\n"); return false; }
+    g_napi_throw_range_error = reinterpret_cast<decltype(g_napi_throw_range_error)>(GetProcAddress(runtime, "napi_throw_range_error"));
+    if (!g_napi_throw_range_error) { OutputDebugStringA("[LumaScope DXGI] Missing Node-API export: napi_throw_range_error\n"); return false; }
+    g_napi_throw_type_error = reinterpret_cast<decltype(g_napi_throw_type_error)>(GetProcAddress(runtime, "napi_throw_type_error"));
+    if (!g_napi_throw_type_error) { OutputDebugStringA("[LumaScope DXGI] Missing Node-API export: napi_throw_type_error\n"); return false; }
+    g_napi_typeof = reinterpret_cast<decltype(g_napi_typeof)>(GetProcAddress(runtime, "napi_typeof"));
+    if (!g_napi_typeof) { OutputDebugStringA("[LumaScope DXGI] Missing Node-API export: napi_typeof\n"); return false; }
+    return true;
+}
+
 struct OutputInfo {
     std::wstring deviceName;
     std::wstring description;
@@ -44,7 +151,7 @@ struct EnumerateWork {
 napi_value MakeString(napi_env env, const std::wstring& value)
 {
     napi_value result = nullptr;
-    if (napi_create_string_utf16(env,
+    if (g_napi_create_string_utf16(env,
             reinterpret_cast<const char16_t*>(value.data()), value.size(), &result) != napi_ok)
         return nullptr;
     return result;
@@ -116,34 +223,34 @@ void CompleteEnumerate(napi_env env, napi_status status, void* data)
         napi_value message = nullptr;
         const std::string error = task->error.empty()
             ? "DXGI output enumeration was cancelled." : task->error;
-        napi_create_string_utf8(env, error.c_str(), error.size(), &message);
+        g_napi_create_string_utf8(env, error.c_str(), error.size(), &message);
         napi_value exception = nullptr;
-        napi_create_error(env, nullptr, message, &exception);
-        napi_reject_deferred(env, task->deferred, exception);
-    } else if (napi_create_array_with_length(env, task->outputs.size(), &result) == napi_ok) {
+        g_napi_create_error(env, nullptr, message, &exception);
+        g_napi_reject_deferred(env, task->deferred, exception);
+    } else if (g_napi_create_array_with_length(env, task->outputs.size(), &result) == napi_ok) {
         for (size_t i = 0; i < task->outputs.size(); ++i) {
             const auto& output = task->outputs[i];
             napi_value item = nullptr;
-            napi_create_object(env, &item);
-            napi_set_named_property(env, item, "deviceName", MakeString(env, output.deviceName));
-            napi_set_named_property(env, item, "left", [&] { napi_value v; napi_create_int32(env, output.left, &v); return v; }());
-            napi_set_named_property(env, item, "top", [&] { napi_value v; napi_create_int32(env, output.top, &v); return v; }());
-            napi_set_named_property(env, item, "right", [&] { napi_value v; napi_create_int32(env, output.right, &v); return v; }());
-            napi_set_named_property(env, item, "bottom", [&] { napi_value v; napi_create_int32(env, output.bottom, &v); return v; }());
-            napi_set_named_property(env, item, "bitsPerColor", [&] { napi_value v; napi_create_uint32(env, output.bitsPerColor, &v); return v; }());
-            napi_set_named_property(env, item, "colorSpace", [&] { napi_value v; napi_create_uint32(env, static_cast<uint32_t>(output.colorSpace), &v); return v; }());
-            napi_set_element(env, result, static_cast<uint32_t>(i), item);
+            g_napi_create_object(env, &item);
+            g_napi_set_named_property(env, item, "deviceName", MakeString(env, output.deviceName));
+            g_napi_set_named_property(env, item, "left", [&] { napi_value v; g_napi_create_int32(env, output.left, &v); return v; }());
+            g_napi_set_named_property(env, item, "top", [&] { napi_value v; g_napi_create_int32(env, output.top, &v); return v; }());
+            g_napi_set_named_property(env, item, "right", [&] { napi_value v; g_napi_create_int32(env, output.right, &v); return v; }());
+            g_napi_set_named_property(env, item, "bottom", [&] { napi_value v; g_napi_create_int32(env, output.bottom, &v); return v; }());
+            g_napi_set_named_property(env, item, "bitsPerColor", [&] { napi_value v; g_napi_create_uint32(env, output.bitsPerColor, &v); return v; }());
+            g_napi_set_named_property(env, item, "colorSpace", [&] { napi_value v; g_napi_create_uint32(env, static_cast<uint32_t>(output.colorSpace), &v); return v; }());
+            g_napi_set_element(env, result, static_cast<uint32_t>(i), item);
         }
-        napi_resolve_deferred(env, task->deferred, result);
+        g_napi_resolve_deferred(env, task->deferred, result);
     } else {
         napi_value message = nullptr;
-        napi_create_string_utf8(env, "Could not create DXGI output result.", NAPI_AUTO_LENGTH, &message);
+        g_napi_create_string_utf8(env, "Could not create DXGI output result.", NAPI_AUTO_LENGTH, &message);
         napi_value exception = nullptr;
-        napi_create_error(env, nullptr, message, &exception);
-        napi_reject_deferred(env, task->deferred, exception);
+        g_napi_create_error(env, nullptr, message, &exception);
+        g_napi_reject_deferred(env, task->deferred, exception);
     }
 
-    napi_delete_async_work(env, task->work);
+    g_napi_delete_async_work(env, task->work);
     delete task;
 }
 
@@ -153,22 +260,22 @@ napi_value EnumerateOutputs(napi_env env, napi_callback_info)
     task->env = env;
 
     napi_value promise = nullptr;
-    if (napi_create_promise(env, &task->deferred, &promise) != napi_ok) {
+    if (g_napi_create_promise(env, &task->deferred, &promise) != napi_ok) {
         delete task;
         return nullptr;
     }
 
     napi_value resourceName = nullptr;
-    napi_create_string_utf8(env, "DXGI output enumeration", NAPI_AUTO_LENGTH, &resourceName);
-    if (napi_create_async_work(env, nullptr, resourceName, ExecuteEnumerate,
+    g_napi_create_string_utf8(env, "DXGI output enumeration", NAPI_AUTO_LENGTH, &resourceName);
+    if (g_napi_create_async_work(env, nullptr, resourceName, ExecuteEnumerate,
             CompleteEnumerate, task, &task->work) != napi_ok
-        || napi_queue_async_work(env, task->work) != napi_ok) {
-        if (task->work) napi_delete_async_work(env, task->work);
+        || g_napi_queue_async_work(env, task->work) != napi_ok) {
+        if (task->work) g_napi_delete_async_work(env, task->work);
         napi_value message = nullptr;
-        napi_create_string_utf8(env, "Could not queue DXGI output enumeration.", NAPI_AUTO_LENGTH, &message);
+        g_napi_create_string_utf8(env, "Could not queue DXGI output enumeration.", NAPI_AUTO_LENGTH, &message);
         napi_value exception = nullptr;
-        napi_create_error(env, nullptr, message, &exception);
-        napi_reject_deferred(env, task->deferred, exception);
+        g_napi_create_error(env, nullptr, message, &exception);
+        g_napi_reject_deferred(env, task->deferred, exception);
         delete task;
         return promise;
     }
@@ -348,30 +455,30 @@ void CompleteCapture(napi_env env, napi_status status, void* data)
     if (status != napi_ok || !task->error.empty()) {
         const std::string messageText = task->error.empty() ? "DXGI capture was cancelled." : task->error;
         napi_value message = nullptr, error = nullptr;
-        napi_create_string_utf8(env, messageText.c_str(), messageText.size(), &message);
-        napi_create_error(env, nullptr, message, &error);
-        napi_reject_deferred(env, task->deferred, error);
+        g_napi_create_string_utf8(env, messageText.c_str(), messageText.size(), &message);
+        g_napi_create_error(env, nullptr, message, &error);
+        g_napi_reject_deferred(env, task->deferred, error);
     } else {
         napi_value result = nullptr, pixels = nullptr, width = nullptr, height = nullptr, format = nullptr, rowPitch = nullptr, present = nullptr, mouse = nullptr;
         void* copied = nullptr;
-        napi_create_object(env, &result);
-        napi_create_buffer_copy(env, task->pixels.size() * sizeof(uint16_t), task->pixels.data(), &copied, &pixels);
-        napi_create_int32(env, task->width, &width);
-        napi_create_int32(env, task->height, &height);
-        napi_set_named_property(env, result, "width", width);
-        napi_set_named_property(env, result, "height", height);
-        napi_set_named_property(env, result, "pixels", pixels);
-        napi_create_uint32(env, task->sourceFormat, &format);
-        napi_create_uint32(env, task->rowPitch, &rowPitch);
-        napi_create_int64(env, task->lastPresentTime, &present);
-        napi_create_int64(env, task->lastMouseUpdateTime, &mouse);
-        napi_set_named_property(env, result, "sourceFormat", format);
-        napi_set_named_property(env, result, "rowPitch", rowPitch);
-        napi_set_named_property(env, result, "lastPresentTime", present);
-        napi_set_named_property(env, result, "lastMouseUpdateTime", mouse);
-        napi_resolve_deferred(env, task->deferred, result);
+        g_napi_create_object(env, &result);
+        g_napi_create_buffer_copy(env, task->pixels.size() * sizeof(uint16_t), task->pixels.data(), &copied, &pixels);
+        g_napi_create_int32(env, task->width, &width);
+        g_napi_create_int32(env, task->height, &height);
+        g_napi_set_named_property(env, result, "width", width);
+        g_napi_set_named_property(env, result, "height", height);
+        g_napi_set_named_property(env, result, "pixels", pixels);
+        g_napi_create_uint32(env, task->sourceFormat, &format);
+        g_napi_create_uint32(env, task->rowPitch, &rowPitch);
+        g_napi_create_int64(env, task->lastPresentTime, &present);
+        g_napi_create_int64(env, task->lastMouseUpdateTime, &mouse);
+        g_napi_set_named_property(env, result, "sourceFormat", format);
+        g_napi_set_named_property(env, result, "rowPitch", rowPitch);
+        g_napi_set_named_property(env, result, "lastPresentTime", present);
+        g_napi_set_named_property(env, result, "lastMouseUpdateTime", mouse);
+        g_napi_resolve_deferred(env, task->deferred, result);
     }
-    napi_delete_async_work(env, task->work);
+    g_napi_delete_async_work(env, task->work);
     delete task;
 }
 
@@ -379,40 +486,40 @@ napi_value CaptureRegion(napi_env env, napi_callback_info info)
 {
     size_t argc = 5;
     napi_value argv[5]{};
-    if (napi_get_cb_info(env, info, &argc, argv, nullptr, nullptr) != napi_ok || argc != 5) {
-        napi_throw_type_error(env, nullptr, "captureRegion expects deviceName, left, top, width and height.");
+    if (g_napi_get_cb_info(env, info, &argc, argv, nullptr, nullptr) != napi_ok || argc != 5) {
+        g_napi_throw_type_error(env, nullptr, "captureRegion expects deviceName, left, top, width and height.");
         return nullptr;
     }
     auto* task = new CaptureWork();
     size_t nameLength = 0;
-    if (napi_get_value_string_utf16(env, argv[0], nullptr, 0, &nameLength) != napi_ok) {
-        delete task; napi_throw_type_error(env, nullptr, "deviceName must be a string."); return nullptr;
+    if (g_napi_get_value_string_utf16(env, argv[0], nullptr, 0, &nameLength) != napi_ok) {
+        delete task; g_napi_throw_type_error(env, nullptr, "deviceName must be a string."); return nullptr;
     }
     std::u16string name(nameLength + 1, u'\0');
-    if (napi_get_value_string_utf16(env, argv[0], reinterpret_cast<char16_t*>(name.data()), name.size(), &nameLength) != napi_ok) {
-        delete task; napi_throw_type_error(env, nullptr, "deviceName must be a string."); return nullptr;
+    if (g_napi_get_value_string_utf16(env, argv[0], reinterpret_cast<char16_t*>(name.data()), name.size(), &nameLength) != napi_ok) {
+        delete task; g_napi_throw_type_error(env, nullptr, "deviceName must be a string."); return nullptr;
     }
     task->deviceName.assign(reinterpret_cast<const wchar_t*>(name.data()), nameLength);
     int32_t values[4]{};
     for (size_t i = 0; i < 4; ++i) {
-        if (napi_get_value_int32(env, argv[i + 1], &values[i]) != napi_ok) {
-            delete task; napi_throw_type_error(env, nullptr, "Capture coordinates must be integers."); return nullptr;
+        if (g_napi_get_value_int32(env, argv[i + 1], &values[i]) != napi_ok) {
+            delete task; g_napi_throw_type_error(env, nullptr, "Capture coordinates must be integers."); return nullptr;
         }
     }
     task->left = values[0]; task->top = values[1]; task->width = values[2]; task->height = values[3];
     if (task->width < 1 || task->height < 1 || task->width > 65535 || task->height > 65535) {
-        delete task; napi_throw_range_error(env, nullptr, "Capture dimensions are out of range."); return nullptr;
+        delete task; g_napi_throw_range_error(env, nullptr, "Capture dimensions are out of range."); return nullptr;
     }
     napi_value promise = nullptr, resourceName = nullptr;
-    if (napi_create_promise(env, &task->deferred, &promise) != napi_ok) {
+    if (g_napi_create_promise(env, &task->deferred, &promise) != napi_ok) {
         delete task; return nullptr;
     }
-    napi_create_string_utf8(env, "DXGI region capture", NAPI_AUTO_LENGTH, &resourceName);
-    if (napi_create_async_work(env, nullptr, resourceName, ExecuteCapture, CompleteCapture, task, &task->work) != napi_ok
-        || napi_queue_async_work(env, task->work) != napi_ok) {
-        if (task->work) napi_delete_async_work(env, task->work);
+    g_napi_create_string_utf8(env, "DXGI region capture", NAPI_AUTO_LENGTH, &resourceName);
+    if (g_napi_create_async_work(env, nullptr, resourceName, ExecuteCapture, CompleteCapture, task, &task->work) != napi_ok
+        || g_napi_queue_async_work(env, task->work) != napi_ok) {
+        if (task->work) g_napi_delete_async_work(env, task->work);
         delete task;
-        napi_throw_error(env, nullptr, "Could not queue DXGI capture.");
+        g_napi_throw_error(env, nullptr, "Could not queue DXGI capture.");
         return nullptr;
     }
     return promise;
@@ -443,35 +550,35 @@ void LoupeCallJs(napi_env env, napi_value callback, void*, void* data)
     std::unique_ptr<LoupeEvent> event(static_cast<LoupeEvent*>(data));
     if (!env || !callback || !event) return;
     napi_value value = nullptr, type = nullptr;
-    napi_create_object(env, &value);
+    g_napi_create_object(env, &value);
     const char* typeText = event->kind == LoupeEvent::Kind::Ready ? "ready"
         : event->kind == LoupeEvent::Kind::Frame ? "frame" : "error";
-    napi_create_string_utf8(env, typeText, NAPI_AUTO_LENGTH, &type);
-    napi_set_named_property(env, value, "type", type);
+    g_napi_create_string_utf8(env, typeText, NAPI_AUTO_LENGTH, &type);
+    g_napi_set_named_property(env, value, "type", type);
     if (event->kind == LoupeEvent::Kind::Frame) {
         napi_value sequence = nullptr, pixels = nullptr, width = nullptr, height = nullptr;
         void* copied = nullptr;
-        napi_create_uint32(env, event->sequence, &sequence);
-        napi_create_int32(env, 268, &width);
-        napi_create_int32(env, 268, &height);
-        napi_create_buffer_copy(env, event->pixels.size() * sizeof(uint16_t), event->pixels.data(), &copied, &pixels);
-        napi_set_named_property(env, value, "sequence", sequence);
-        napi_set_named_property(env, value, "width", width);
-        napi_set_named_property(env, value, "height", height);
-        napi_set_named_property(env, value, "pixels", pixels);
+        g_napi_create_uint32(env, event->sequence, &sequence);
+        g_napi_create_int32(env, 268, &width);
+        g_napi_create_int32(env, 268, &height);
+        g_napi_create_buffer_copy(env, event->pixels.size() * sizeof(uint16_t), event->pixels.data(), &copied, &pixels);
+        g_napi_set_named_property(env, value, "sequence", sequence);
+        g_napi_set_named_property(env, value, "width", width);
+        g_napi_set_named_property(env, value, "height", height);
+        g_napi_set_named_property(env, value, "pixels", pixels);
     } else if (event->kind == LoupeEvent::Kind::Error) {
         napi_value message = nullptr;
-        napi_create_string_utf8(env, event->error.c_str(), event->error.size(), &message);
-        napi_set_named_property(env, value, "message", message);
+        g_napi_create_string_utf8(env, event->error.c_str(), event->error.size(), &message);
+        g_napi_set_named_property(env, value, "message", message);
     }
     napi_value global = nullptr, ignored = nullptr;
-    napi_get_global(env, &global);
-    napi_call_function(env, global, callback, 1, &value, &ignored);
+    g_napi_get_global(env, &global);
+    g_napi_call_function(env, global, callback, 1, &value, &ignored);
 }
 
 void SendLoupeEvent(LoupeContext* context, LoupeEvent* event)
 {
-    if (napi_call_threadsafe_function(context->tsfn, event, napi_tsfn_nonblocking) != napi_ok)
+    if (g_napi_call_threadsafe_function(context->tsfn, event, napi_tsfn_nonblocking) != napi_ok)
         delete event;
 }
 
@@ -662,45 +769,45 @@ void RunLoupeWorker(std::wstring deviceName, LoupeContext* callbackContext)
         event->error = "Unexpected native error in DXGI loupe session."; SendLoupeEvent(callbackContext, event);
     }
     if (uninitializeCom) CoUninitialize();
-    napi_release_threadsafe_function(callbackContext->tsfn, napi_tsfn_release);
+    g_napi_release_threadsafe_function(callbackContext->tsfn, napi_tsfn_release);
     delete callbackContext;
 }
 
 napi_value StartLoupe(napi_env env, napi_callback_info info)
 {
     size_t argc = 2; napi_value argv[2]{};
-    if (napi_get_cb_info(env, info, &argc, argv, nullptr, nullptr) != napi_ok || argc != 2) {
-        napi_throw_type_error(env, nullptr, "startLoupe expects deviceName and callback."); return nullptr;
+    if (g_napi_get_cb_info(env, info, &argc, argv, nullptr, nullptr) != napi_ok || argc != 2) {
+        g_napi_throw_type_error(env, nullptr, "startLoupe expects deviceName and callback."); return nullptr;
     }
     napi_valuetype callbackType{};
-    if (napi_typeof(env, argv[1], &callbackType) != napi_ok || callbackType != napi_function) {
-        napi_throw_type_error(env, nullptr, "startLoupe callback must be a function."); return nullptr;
+    if (g_napi_typeof(env, argv[1], &callbackType) != napi_ok || callbackType != napi_function) {
+        g_napi_throw_type_error(env, nullptr, "startLoupe callback must be a function."); return nullptr;
     }
     size_t length = 0;
-    if (napi_get_value_string_utf16(env, argv[0], nullptr, 0, &length) != napi_ok) {
-        napi_throw_type_error(env, nullptr, "deviceName must be a string."); return nullptr;
+    if (g_napi_get_value_string_utf16(env, argv[0], nullptr, 0, &length) != napi_ok) {
+        g_napi_throw_type_error(env, nullptr, "deviceName must be a string."); return nullptr;
     }
     std::u16string utf16(length + 1, u'\0');
-    napi_get_value_string_utf16(env, argv[0], reinterpret_cast<char16_t*>(utf16.data()), utf16.size(), &length);
+    g_napi_get_value_string_utf16(env, argv[0], reinterpret_cast<char16_t*>(utf16.data()), utf16.size(), &length);
     std::wstring deviceName(reinterpret_cast<const wchar_t*>(utf16.data()), length);
     std::lock_guard<std::mutex> lock(g_loupeMutex);
     if (g_loupeThread.joinable()) { g_loupeStop.store(true, std::memory_order_relaxed); g_loupeThread.join(); }
     g_loupeRunning = false;
     auto* callbackContext = new LoupeContext();
     napi_value resourceName = nullptr;
-    napi_create_string_utf8(env, "DXGI native loupe", NAPI_AUTO_LENGTH, &resourceName);
-    if (napi_create_threadsafe_function(env, argv[1], nullptr, resourceName, 2, 1,
+    g_napi_create_string_utf8(env, "DXGI native loupe", NAPI_AUTO_LENGTH, &resourceName);
+    if (g_napi_create_threadsafe_function(env, argv[1], nullptr, resourceName, 2, 1,
         nullptr, nullptr, nullptr, LoupeCallJs, &callbackContext->tsfn) != napi_ok) {
-        delete callbackContext; napi_throw_error(env, nullptr, "Could not create DXGI loupe callback."); return nullptr;
+        delete callbackContext; g_napi_throw_error(env, nullptr, "Could not create DXGI loupe callback."); return nullptr;
     }
     g_loupeStop.store(false, std::memory_order_relaxed);
     try { g_loupeThread = std::thread(RunLoupeWorker, std::move(deviceName), callbackContext); }
     catch (...) {
-        napi_release_threadsafe_function(callbackContext->tsfn, napi_tsfn_abort);
-        delete callbackContext; napi_throw_error(env, nullptr, "Could not start DXGI loupe worker thread."); return nullptr;
+        g_napi_release_threadsafe_function(callbackContext->tsfn, napi_tsfn_abort);
+        delete callbackContext; g_napi_throw_error(env, nullptr, "Could not start DXGI loupe worker thread."); return nullptr;
     }
     g_loupeRunning = true;
-    napi_value started = nullptr; napi_get_boolean(env, true, &started); return started;
+    napi_value started = nullptr; g_napi_get_boolean(env, true, &started); return started;
 }
 
 napi_value StopLoupe(napi_env env, napi_callback_info)
@@ -709,20 +816,21 @@ napi_value StopLoupe(napi_env env, napi_callback_info)
     std::lock_guard<std::mutex> lock(g_loupeMutex);
     if (g_loupeThread.joinable()) g_loupeThread.join();
     g_loupeRunning = false;
-    napi_value stopped = nullptr; napi_get_boolean(env, true, &stopped); return stopped;
+    napi_value stopped = nullptr; g_napi_get_boolean(env, true, &stopped); return stopped;
 }
 
 napi_value GetApiVersion(napi_env env, napi_callback_info)
 {
     uint32_t version = 0;
-    if (napi_get_version(env, &version) != napi_ok) return nullptr;
+    if (g_napi_get_version(env, &version) != napi_ok) return nullptr;
     napi_value result = nullptr;
-    if (napi_create_uint32(env, version, &result) != napi_ok) return nullptr;
+    if (g_napi_create_uint32(env, version, &result) != napi_ok) return nullptr;
     return result;
 }
 
 napi_value Initialize(napi_env env, napi_value exports)
 {
+    if (!ResolveNodeApi()) return nullptr;
     napi_property_descriptor properties[] = {
         { "getApiVersion", nullptr, GetApiVersion, nullptr, nullptr, nullptr, napi_default, nullptr },
         { "enumerateOutputs", nullptr, EnumerateOutputs, nullptr, nullptr, nullptr, napi_default, nullptr },
@@ -730,7 +838,7 @@ napi_value Initialize(napi_env env, napi_value exports)
         { "startLoupe", nullptr, StartLoupe, nullptr, nullptr, nullptr, napi_default, nullptr },
         { "stopLoupe", nullptr, StopLoupe, nullptr, nullptr, nullptr, napi_default, nullptr }
     };
-    if (napi_define_properties(env, exports, 5, properties) != napi_ok) return nullptr;
+    if (g_napi_define_properties(env, exports, 5, properties) != napi_ok) return nullptr;
     return exports;
 }
 
