@@ -728,8 +728,12 @@ const selectCaptureRectangle = async (ownerWindow?: Electron.BrowserWindow | nul
             const firstFrame = new Promise<void>((resolve, reject) => {
               firstFrameResolve = () => { if (firstFrameTimeout) clearTimeout(firstFrameTimeout); resolve(); };
               firstFrameReject = error => { if (firstFrameTimeout) clearTimeout(firstFrameTimeout); reject(error); };
-              firstFrameTimeout = setTimeout(() => firstFrameReject?.(new Error('DXGI loupe helper did not deliver its first crop within 5 seconds.')), 5000);
+              firstFrameTimeout = setTimeout(() => firstFrameReject?.(new Error('Native DXGI loupe did not deliver its first crop within 5 seconds.')), 5000);
             });
+            // The start operation can fail before the first-frame await below. Attach
+            // a rejection observer immediately; the original promise is still awaited
+            // later so the failure reaches this selection flow's catch handler.
+            void firstFrame.catch(() => undefined);
             let firstFrameInstalled = false;
             await dxgiLoupeHost.start(displayMonitors[0].deviceName, async frame => {
               if (settled || selectionWindow.isDestroyed()) return;
