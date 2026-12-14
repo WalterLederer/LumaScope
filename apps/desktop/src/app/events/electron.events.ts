@@ -1723,7 +1723,8 @@ ipcMain.handle(
         decodeMs: Math.round(decodeMs * 10) / 10,
         blobMs: Math.round(blobMs * 10) / 10,
         writeMs: Math.round(writeMs * 10) / 10,
-        totalMs: Math.round((performance.now() - clipboardStarted) * 10) / 10
+        totalMs: Math.round((performance.now() - clipboardStarted) * 10) / 10,
+        handlerMs: Math.round((performance.now() - handlerStarted) * 10) / 10
       });
     }
     if (playFeedback) shell.beep();
