@@ -529,6 +529,7 @@ napi_value CaptureRegion(napi_env env, napi_callback_info info)
 struct LoupeEvent {
     enum class Kind { Ready, Frame, Error } kind = Kind::Ready;
     uint32_t sequence = 0;
+    int32_t cursorX = 0, cursorY = 0, cropLeft = 0, cropTop = 0;
     std::vector<uint16_t> pixels;
     std::string error;
 };
@@ -538,6 +539,7 @@ struct LoupeSlot {
     ComPtr<ID3D11Query> ready;
     bool pending = false;
     uint32_t sequence = 0;
+    LONG cursorX = 0, cursorY = 0, cropLeft = 0, cropTop = 0;
     UINT validWidth = 0, validHeight = 0, destinationLeft = 0, destinationTop = 0;
 };
 std::mutex g_loupeMutex;
@@ -557,6 +559,7 @@ void LoupeCallJs(napi_env env, napi_value callback, void*, void* data)
     g_napi_set_named_property(env, value, "type", type);
     if (event->kind == LoupeEvent::Kind::Frame) {
         napi_value sequence = nullptr, pixels = nullptr, width = nullptr, height = nullptr;
+        napi_value cursorX = nullptr, cursorY = nullptr, cropLeft = nullptr, cropTop = nullptr;
         void* copied = nullptr;
         g_napi_create_uint32(env, event->sequence, &sequence);
         g_napi_create_int32(env, 268, &width);
@@ -566,6 +569,14 @@ void LoupeCallJs(napi_env env, napi_value callback, void*, void* data)
         g_napi_set_named_property(env, value, "width", width);
         g_napi_set_named_property(env, value, "height", height);
         g_napi_set_named_property(env, value, "pixels", pixels);
+        g_napi_create_int32(env, event->cursorX, &cursorX);
+        g_napi_create_int32(env, event->cursorY, &cursorY);
+        g_napi_create_int32(env, event->cropLeft, &cropLeft);
+        g_napi_create_int32(env, event->cropTop, &cropTop);
+        g_napi_set_named_property(env, value, "cursorX", cursorX);
+        g_napi_set_named_property(env, value, "cursorY", cursorY);
+        g_napi_set_named_property(env, value, "cropLeft", cropLeft);
+        g_napi_set_named_property(env, value, "cropTop", cropTop);
     } else if (event->kind == LoupeEvent::Kind::Error) {
         napi_value message = nullptr;
         g_napi_create_string_utf8(env, event->error.c_str(), event->error.size(), &message);
@@ -697,6 +708,8 @@ void RunLoupeWorker(std::wstring deviceName, LoupeContext* callbackContext)
             context->CopySubresourceRegion(slot.staging.Get(), 0, slot.destinationLeft, slot.destinationTop, 0, desktop, 0, &box);
             context->End(slot.ready.Get());
             slot.sequence = ++sequence;
+            slot.cursorX = cursor.x; slot.cursorY = cursor.y;
+            slot.cropLeft = requestedLeft; slot.cropTop = requestedTop;
             slot.pending = true;
             nextSlot = (selected + 1) % slots.size();
         };
@@ -714,6 +727,8 @@ void RunLoupeWorker(std::wstring deviceName, LoupeContext* callbackContext)
                 auto event = std::make_unique<LoupeEvent>();
                 event->kind = LoupeEvent::Kind::Frame;
                 event->sequence = slot.sequence;
+                event->cursorX = slot.cursorX; event->cursorY = slot.cursorY;
+                event->cropLeft = slot.cropLeft; event->cropTop = slot.cropTop;
                 event->pixels.assign(pixelCount, 0);
                 const size_t sourceBpp = desktopDesc.Format == DXGI_FORMAT_R16G16B16A16_FLOAT ? 8 : 4;
                 for (UINT row = 0; row < slot.validHeight; ++row) {
