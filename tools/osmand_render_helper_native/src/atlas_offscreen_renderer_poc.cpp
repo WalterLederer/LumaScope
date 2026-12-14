@@ -315,6 +315,7 @@ int main(int argc, char* argv[])
         extraFunctions->glGenQueries(kMaxGpuQueries, gpuQueries.data());
     }
     int gpuQueryCount = 0;
+    std::vector<qint64> cpuRenderFrameMs;
     int frames = 0;
     int preparedFrames = 0;
     while (elapsed.elapsed() < 30000)
@@ -352,6 +353,7 @@ int main(int argc, char* argv[])
                 firstTenRenderMs += phaseMs;
             else
                 laterRenderMs += phaseMs;
+            cpuRenderFrameMs.push_back(phaseMs);
             if (phaseMs > 100)
                 ++renderCallsOver100Ms;
             if (phaseMs > renderMaxMs)
@@ -382,6 +384,7 @@ int main(int argc, char* argv[])
     double laterGpuMs = 0.0;
     double gpuMaxMs = 0.0;
     int gpuSlowestFrame = 0;
+    std::vector<std::pair<double, int>> gpuFrameTimes;
     if (gpuTimerQueriesAvailable && gpuQueryCount > 0)
     {
         phaseTimer.restart();
@@ -393,6 +396,7 @@ int main(int argc, char* argv[])
             extraFunctions->glGetQueryObjectuiv(
                 gpuQueries[static_cast<size_t>(i)], GL_QUERY_RESULT, &elapsedNanoseconds);
             const double gpuMs = static_cast<double>(elapsedNanoseconds) / 1000000.0;
+            gpuFrameTimes.emplace_back(gpuMs, i + 1);
             gpuTotalMs += gpuMs;
             if (i == 0)
                 firstGpuMs = gpuMs;
@@ -407,6 +411,8 @@ int main(int argc, char* argv[])
             }
         }
         extraFunctions->glDeleteQueries(kMaxGpuQueries, gpuQueries.data());
+        std::sort(gpuFrameTimes.begin(), gpuFrameTimes.end(),
+            [](const auto& left, const auto& right) { return left.first > right.first; });
     }
     QByteArray pixels;
     int outWidth = 0;
@@ -466,6 +472,15 @@ int main(int argc, char* argv[])
               << "Atlas idle: " << (renderer->isIdle() ? "yes" : "no") << "\n"
               << "Frame invalidated: " << (renderer->isFrameInvalidated() ? "yes" : "no") << "\n"
               << "Frame settled: " << (settled ? "yes" : "no") << "\n";
+    for (size_t i = 0; i < std::min<size_t>(5, gpuFrameTimes.size()); ++i)
+    {
+        const auto [gpuMs, frame] = gpuFrameTimes[i];
+        const auto cpuMs = frame <= static_cast<int>(cpuRenderFrameMs.size())
+            ? cpuRenderFrameMs[static_cast<size_t>(frame - 1)] : -1;
+        std::cout << "GPU outlier " << (i + 1) << ": frame=" << frame
+                  << " gpu_ms=" << std::fixed << std::setprecision(2) << gpuMs
+                  << " cpu_render_ms=" << cpuMs << "\n";
+    }
 
     cleanup();
     gl.releaseFramebuffer();
