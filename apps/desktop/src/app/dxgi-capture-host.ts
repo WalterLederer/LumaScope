@@ -39,8 +39,8 @@ export const getDxgiNativeAddon = (): DxgiNativeAddon => {
   if (!nodeModule) throw new Error('Node.js module API is unavailable.');
   const requireFromDesktop = nodeModule.createRequire(join(__dirname, 'package.json'));
   nativeAddon = requireFromDesktop(addonPath) as DxgiNativeAddon;
-  if (typeof nativeAddon.captureRegion !== 'function') {
-    throw new Error('The native DXGI module does not expose captureRegion(). Rebuild the native module.');
+  if (typeof nativeAddon.captureRegion !== 'function' || typeof nativeAddon.captureLoupeRegion !== 'function') {
+    throw new Error('The native DXGI module is missing a required capture API. Rebuild the native module.');
   }
   return nativeAddon;
 };
