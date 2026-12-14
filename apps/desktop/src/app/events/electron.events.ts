@@ -786,9 +786,8 @@ const captureRectangleFrame = async (ownerWindow?: Electron.BrowserWindow | null
     width: Math.round(selection.width / selection.scaleFactor),
     height: Math.round(selection.height / selection.scaleFactor)
   };
-  // Acknowledge the accepted rectangle immediately. Do not make the user wait
-  // for DXGI readback, PNG conversion and the clipboard write before the flash.
-  showRectangleCaptureSuccessFeedback();
+  // Keep the selected bounds pending until clipboard.write succeeds; the
+  // completion feedback is shown by Capture.copyPreviewToClipboard.
   // selectCaptureRectangle already converts the CSS selection to physical pixels.
   // Apply the scale only to the small visual-border inset, never to the coordinates again.
   const scale = selection.scaleFactor;
