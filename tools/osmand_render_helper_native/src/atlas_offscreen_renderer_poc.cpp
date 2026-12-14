@@ -1,0 +1,277 @@
+#include "file_system_core_resources_provider.h"
+#include "osmand_core_runtime.h"
+#include "osmand_offscreen_gl_context.h"
+
+#include <algorithm>
+#include <cmath>
+#include <iostream>
+#include <memory>
+
+#include <QDir>
+#include <QFile>
+#include <QFileInfo>
+#include <QGuiApplication>
+#include <QImage>
+#include <QThread>
+#include <QXmlStreamReader>
+
+#include <OsmAndCore/ObfsCollection.h>
+#include <OsmAndCore/Utilities.h>
+#include <OsmAndCore/Map/AtlasMapRendererConfiguration.h>
+#include <OsmAndCore/Map/IMapRenderer.h>
+#include <OsmAndCore/Map/MapObjectsSymbolsProvider.h>
+#include <OsmAndCore/Map/MapPresentationEnvironment.h>
+#include <OsmAndCore/Map/MapPrimitivesProvider.h>
+#include <OsmAndCore/Map/MapPrimitiviser.h>
+#include <OsmAndCore/Map/MapRasterLayerProvider_Software.h>
+#include <OsmAndCore/Map/MapStylesCollection.h>
+#include <OsmAndCore/Map/ObfMapObjectsProvider.h>
+
+namespace
+{
+constexpr int kTileSize = 256;
+constexpr int kReadLimit = 0;
+
+bool loadStyleChain(
+    const QString& selectedPath,
+    const QString& resourcesRoot,
+    const std::shared_ptr<OsmAnd::MapStylesCollection>& styles,
+    QString& error)
+{
+    QStringList chain;
+    auto current = selectedPath;
+    const auto stylesDirectory = QDir(resourcesRoot).filePath(QStringLiteral("rendering_styles"));
+    while (!current.isEmpty())
+    {
+        if (chain.contains(current))
+        {
+            error = QStringLiteral("Circular rendering style dependency: %1").arg(current);
+            return false;
+        }
+        chain.append(current);
+        QFile file(current);
+        if (!file.open(QIODevice::ReadOnly | QIODevice::Text))
+        {
+            error = QStringLiteral("Unable to read rendering style: %1").arg(current);
+            return false;
+        }
+        QXmlStreamReader xml(&file);
+        while (!xml.atEnd() && !xml.isStartElement())
+            xml.readNext();
+        if (!xml.isStartElement() || xml.name() != QStringLiteral("renderingStyle"))
+        {
+            error = QStringLiteral("Invalid rendering style: %1").arg(current);
+            return false;
+        }
+        const auto dependency = xml.attributes().value(QStringLiteral("depends")).toString().trimmed();
+        if (dependency.isEmpty())
+            break;
+        current = QDir(stylesDirectory).filePath(dependency + QStringLiteral(".render.xml"));
+        if (!QFileInfo::exists(current))
+        {
+            error = QStringLiteral("Missing rendering style dependency: %1").arg(current);
+            return false;
+        }
+    }
+    std::reverse(chain.begin(), chain.end());
+    for (const auto& path : chain)
+    {
+        if (!styles->addStyleFromFile(path))
+        {
+            error = QStringLiteral("Unable to register rendering style: %1").arg(path);
+            return false;
+        }
+    }
+    return true;
+}
+}
+
+int main(int argc, char* argv[])
+{
+    if (argc < 5 || argc > 8)
+    {
+        std::cerr << "Usage: osmand_atlas_offscreen_renderer_poc.exe <map.obf> <resources-root> <style-file> <output.png> [longitude] [latitude] [zoom]\\n";
+        return 2;
+    }
+
+    QGuiApplication app(argc, argv);
+    const auto args = app.arguments();
+    const auto longitude = args.size() >= 6 ? args.at(5).toDouble() : 16.3738;
+    const auto latitude = args.size() >= 7 ? args.at(6).toDouble() : 48.2082;
+    const auto zoom = args.size() >= 8 ? args.at(7).toDouble() : 13.0;
+    const int width = 1280;
+    const int height = 960;
+
+    QString error;
+    OsmAndOffscreenGlContext gl;
+    if (!gl.initialize(width, height, error))
+    {
+        std::cerr << "Offscreen GL initialization failed: " << error.toStdString() << "\\n";
+        return 3;
+    }
+    if (!gl.makeCurrent(error) || !gl.bindFramebuffer(error))
+    {
+        std::cerr << "Offscreen framebuffer setup failed: " << error.toStdString() << "\\n";
+        return 4;
+    }
+
+    std::cout << "OpenGL: " << gl.openGlVendor().toStdString() << " | "
+              << gl.openGlRenderer().toStdString() << " | "
+              << gl.openGlVersion().toStdString() << "\\n";
+
+    if (!OsmAndCoreRuntime::instance().acquire(args.at(2), error))
+    {
+        std::cerr << "OsmAnd Core initialization failed: " << error.toStdString() << "\\n";
+        return 5;
+    }
+
+    auto styles = std::make_shared<OsmAnd::MapStylesCollection>();
+    auto obfs = std::make_shared<OsmAnd::ObfsCollection>();
+    std::shared_ptr<OsmAnd::MapPresentationEnvironment> environment;
+    std::shared_ptr<OsmAnd::MapPrimitiviser> primitiviser;
+    std::shared_ptr<OsmAnd::ObfMapObjectsProvider> objectsProvider;
+    std::shared_ptr<OsmAnd::MapPrimitivesProvider> primitivesProvider;
+    std::shared_ptr<OsmAnd::MapObjectsSymbolsProvider> symbolsProvider;
+    std::shared_ptr<OsmAnd::MapRasterLayerProvider_Software> rasterProvider;
+    std::shared_ptr<OsmAnd::IMapRenderer> renderer;
+
+    const auto cleanup = [&]() {
+        if (renderer && renderer->isRenderingInitialized())
+            renderer->releaseRendering(false);
+        renderer.reset();
+        rasterProvider.reset();
+        symbolsProvider.reset();
+        primitivesProvider.reset();
+        objectsProvider.reset();
+        primitiviser.reset();
+        environment.reset();
+        obfs.reset();
+        styles.reset();
+        OsmAndCoreRuntime::instance().release();
+    };
+
+    if (!loadStyleChain(args.at(3), args.at(2), styles, error))
+    {
+        std::cerr << "Style loading failed: " << error.toStdString() << "\\n";
+        cleanup();
+        return 6;
+    }
+    obfs->addFile(args.at(1));
+
+    auto styleName = QFileInfo(args.at(3)).fileName();
+    if (styleName.endsWith(QStringLiteral(".render.xml"), Qt::CaseInsensitive))
+        styleName.chop(QStringLiteral(".render.xml").size());
+    const auto mapStyle = styles->getResolvedStyleByName(styleName);
+    if (!mapStyle)
+    {
+        std::cerr << "Unable to resolve rendering style: " << styleName.toStdString() << "\\n";
+        cleanup();
+        return 7;
+    }
+
+    environment = std::make_shared<OsmAnd::MapPresentationEnvironment>(mapStyle, 1.0f, 1.0f, 1.0f);
+    environment->setLocaleLanguageId(QStringLiteral("de"));
+    primitiviser = std::make_shared<OsmAnd::MapPrimitiviser>(environment);
+    objectsProvider = std::make_shared<OsmAnd::ObfMapObjectsProvider>(
+        obfs, OsmAnd::ObfMapObjectsProvider::Mode::OnlyBinaryMapObjects, kReadLimit);
+    primitivesProvider = std::make_shared<OsmAnd::MapPrimitivesProvider>(
+        objectsProvider, primitiviser, kTileSize);
+    symbolsProvider = std::make_shared<OsmAnd::MapObjectsSymbolsProvider>(
+        primitivesProvider, kTileSize, std::shared_ptr<const OsmAnd::SymbolRasterizer>(), true);
+    rasterProvider = std::make_shared<OsmAnd::MapRasterLayerProvider_Software>(
+        primitivesProvider, true, true, true);
+
+    renderer = OsmAnd::createMapRenderer(OsmAnd::MapRendererClass::AtlasMapRenderer_OpenGL2plus);
+    if (!renderer)
+    {
+        std::cerr << "No supported Atlas renderer found\\n";
+        cleanup();
+        return 8;
+    }
+
+    OsmAnd::MapRendererSetupOptions setup;
+    setup.gpuWorkerThreadEnabled = false;
+    setup.displayDensityFactor = 1.0f;
+    if (!renderer->setup(setup))
+    {
+        std::cerr << "Atlas renderer setup failed\\n";
+        cleanup();
+        return 9;
+    }
+    auto rendererConfiguration = std::static_pointer_cast<OsmAnd::AtlasMapRendererConfiguration>(renderer->getConfiguration());
+    rendererConfiguration->referenceTileSizeOnScreenInPixels = static_cast<float>(kTileSize);
+    renderer->setConfiguration(rendererConfiguration);
+    renderer->setFieldOfView(16.5f);
+    renderer->setElevationAngle(90.0f);
+    renderer->setMapLayerProvider(0, rasterProvider);
+    renderer->addSymbolsProvider(symbolsProvider);
+    renderer->setResourceWorkerThreadsLimit(static_cast<unsigned int>(std::clamp(QThread::idealThreadCount(), 4, 8)));
+    renderer->setWindowSize(OsmAnd::PointI(width, height), true);
+    renderer->setViewport(OsmAnd::AreaI(0, 0, height, width), true);
+    renderer->setViewportScale(1.0f, true);
+    renderer->setViewportShift(width / 2, height / 2, true);
+    const auto target = OsmAnd::Utilities::convertLatLonTo31(OsmAnd::LatLon(latitude, longitude));
+    renderer->setTarget(target, true);
+    renderer->setZoom(static_cast<float>(zoom), true);
+    renderer->setAzimuth(0.0f, true);
+    renderer->setDetailedDistance(0.5f, true);
+    renderer->setSymbolsOpacity(1.0f, true);
+    if (!renderer->initializeRendering(true))
+    {
+        std::cerr << "Atlas initializeRendering failed\\n";
+        cleanup();
+        return 10;
+    }
+
+    auto* functions = QOpenGLContext::currentContext()->functions();
+    functions->glDisable(GL_SCISSOR_TEST);
+    functions->glClearColor(0.53f, 0.65f, 0.76f, 1.0f);
+    functions->glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+
+    QElapsedTimer elapsed;
+    elapsed.start();
+    int frames = 0;
+    while (elapsed.elapsed() < 30000)
+    {
+        renderer->update();
+        if (renderer->prepareFrame())
+            renderer->renderFrame();
+        ++frames;
+        if (renderer->isIdle() && !renderer->isFrameInvalidated())
+            break;
+        QThread::msleep(16);
+    }
+
+    const bool settled = renderer->isIdle() && !renderer->isFrameInvalidated();
+    QByteArray pixels;
+    int outWidth = 0;
+    int outHeight = 0;
+    int stride = 0;
+    if (!gl.readRgba(pixels, outWidth, outHeight, stride, error))
+    {
+        std::cerr << "Framebuffer readback failed: " << error.toStdString() << "\\n";
+        cleanup();
+        return 11;
+    }
+    const QImage image(reinterpret_cast<const uchar*>(pixels.constData()),
+        outWidth, outHeight, stride, QImage::Format_RGBA8888);
+    if (!image.copy().save(args.at(4), "PNG"))
+    {
+        std::cerr << "Failed to save output image\\n";
+        cleanup();
+        return 12;
+    }
+
+    std::cout << "PNG: " << args.at(4).toStdString() << "\\n"
+              << "Size: " << outWidth << " x " << outHeight << "\\n"
+              << "Frames: " << frames << "\\n"
+              << "Wait ms: " << elapsed.elapsed() << "\\n"
+              << "Atlas idle: " << (renderer->isIdle() ? "yes" : "no") << "\\n"
+              << "Frame invalidated: " << (renderer->isFrameInvalidated() ? "yes" : "no") << "\\n"
+              << "Frame settled: " << (settled ? "yes" : "no") << "\\n";
+
+    cleanup();
+    gl.releaseFramebuffer();
+    gl.doneCurrent();
+    return settled ? 0 : 13;
+}
