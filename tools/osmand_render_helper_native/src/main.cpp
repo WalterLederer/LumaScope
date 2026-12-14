@@ -1,4 +1,4 @@
-#include "file_system_core_resources_provider.h"
+#include "osmand_core_runtime.h"
 
 #include <algorithm>
 #include <cmath>
@@ -103,21 +103,8 @@ public:
             return false;
         }
 
-        const auto provider = std::make_shared<FileSystemCoreResourcesProvider>(resourcesRoot);
-        if (!provider->containsResource(QStringLiteral("map/styles/default.render.xml")))
-        {
-            errorMessage = QStringLiteral("default.render.xml was not found in the mapped OsmAnd resources");
+        if (!OsmAndCoreRuntime::instance().acquire(resourcesRoot, errorMessage))
             return false;
-        }
-
-        const auto fontsRoot = QDir(resourcesRoot).filePath(QStringLiteral("rendering_styles/fonts"));
-        const auto fontsRootUtf8 = QFile::encodeName(QDir::toNativeSeparators(fontsRoot));
-        const auto bitness = OsmAnd::InitializeCore(provider, fontsRootUtf8.constData());
-        if (bitness == 0)
-        {
-            errorMessage = QStringLiteral("OsmAnd::InitializeCore failed");
-            return false;
-        }
 
         const auto stylesCollection = std::make_shared<OsmAnd::MapStylesCollection>();
 
@@ -131,7 +118,7 @@ public:
         {
             if (styleChain.contains(currentStylePath))
             {
-                OsmAnd::ReleaseCore();
+                OsmAndCoreRuntime::instance().release();
                 errorMessage = QStringLiteral("Circular OsmAnd rendering-style dependency: %1").arg(currentStylePath);
                 return false;
             }
@@ -140,7 +127,7 @@ public:
             QFile currentStyleFile(currentStylePath);
             if (!currentStyleFile.open(QIODevice::ReadOnly | QIODevice::Text))
             {
-                OsmAnd::ReleaseCore();
+                OsmAndCoreRuntime::instance().release();
                 errorMessage = QStringLiteral("Unable to read rendering style: %1").arg(currentStylePath);
                 return false;
             }
@@ -150,7 +137,7 @@ public:
                 styleXml.readNext();
             if (!styleXml.isStartElement() || styleXml.name() != QStringLiteral("renderingStyle"))
             {
-                OsmAnd::ReleaseCore();
+                OsmAndCoreRuntime::instance().release();
                 errorMessage = QStringLiteral("Invalid OsmAnd rendering-style root element: %1").arg(currentStylePath);
                 return false;
             }
@@ -162,7 +149,7 @@ public:
             const auto dependencyPath = QDir(stylesDirectory).filePath(dependency + QStringLiteral(".render.xml"));
             if (!QFileInfo::exists(dependencyPath))
             {
-                OsmAnd::ReleaseCore();
+                OsmAndCoreRuntime::instance().release();
                 errorMessage = QStringLiteral("Rendering style dependency '%1' required by '%2' was not found: %3")
                     .arg(dependency, currentStylePath, dependencyPath);
                 return false;
@@ -175,7 +162,7 @@ public:
         {
             if (!stylesCollection->addStyleFromFile(inheritedStylePath))
             {
-                OsmAnd::ReleaseCore();
+                OsmAndCoreRuntime::instance().release();
                 errorMessage = QStringLiteral("Unable to load rendering style or dependency: %1").arg(inheritedStylePath);
                 return false;
             }
@@ -185,8 +172,7 @@ public:
         for (const auto& obfPath : obfPaths)
             obfsCollection->addFile(obfPath);
 
-        _provider = provider;
-        _stylesCollection = stylesCollection;
+                _stylesCollection = stylesCollection;
         _obfsCollection = obfsCollection;
         _resourcesRoot = resourcesRoot;
         _stylePath = stylePath;
@@ -375,12 +361,8 @@ public:
 
     void shutdown()
     {
-        if (_initialized)
-        {
-            OsmAnd::ReleaseCore();
-        }
-
-        _provider.reset();
+        // Release all objects that depend on OsmAndCore before dropping the
+        // shared runtime reference. Other native services may still be using it.
         _stylesCollection.reset();
         _obfsCollection.reset();
         _mapPresentationEnvironment.reset();
@@ -388,6 +370,8 @@ public:
         _mapObjectsProvider.reset();
         _primitivesProvider.reset();
         _rasterizer.reset();
+        if (_initialized)
+            OsmAndCoreRuntime::instance().release();
         _resourcesRoot.clear();
         _stylePath.clear();
         _styleName.clear();
@@ -548,7 +532,6 @@ private:
         return true;
     }
 
-    std::shared_ptr<const FileSystemCoreResourcesProvider> _provider;
     std::shared_ptr<OsmAnd::MapStylesCollection> _stylesCollection;
     std::shared_ptr<OsmAnd::ObfsCollection> _obfsCollection;
     std::shared_ptr<OsmAnd::MapPresentationEnvironment> _mapPresentationEnvironment;
