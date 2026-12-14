@@ -4,6 +4,7 @@
 #include <memory>
 
 #include <QCoreApplication>
+#include <QGuiApplication>
 #include <QOffscreenSurface>
 #include <QOpenGLContext>
 #include <QOpenGLFramebufferObject>
@@ -73,15 +74,26 @@ bool OsmAndOffscreenGlContext::createSurface(QString& errorMessage)
         errorMessage = QStringLiteral("Offscreen surface is already created");
         return false;
     }
-    auto* application = QCoreApplication::instance();
+    auto* application = qobject_cast<QGuiApplication*>(QCoreApplication::instance());
     if (!application || QThread::currentThread() != application->thread())
     {
         errorMessage = QStringLiteral("QOffscreenSurface must be created on the QGuiApplication thread");
         return false;
     }
 
+    auto format = QSurfaceFormat::defaultFormat();
+    format.setRenderableType(QSurfaceFormat::OpenGL);
+    if (format.majorVersion() < 3)
+    {
+        format.setVersion(3, 3);
+        format.setProfile(QSurfaceFormat::CoreProfile);
+    }
+    format.setDepthBufferSize(std::max(24, format.depthBufferSize()));
+    format.setStencilBufferSize(std::max(8, format.stencilBufferSize()));
+    format.setAlphaBufferSize(std::max(8, format.alphaBufferSize()));
+
     auto* surface = new QOffscreenSurface();
-    surface->setFormat(QSurfaceFormat::defaultFormat());
+    surface->setFormat(format);
     surface->create();
     if (!surface->isValid())
     {
@@ -115,19 +127,8 @@ bool OsmAndOffscreenGlContext::initializeContext(int width, int height, QString&
     }
 
     _impl->ownerThread = QThread::currentThread();
-    auto format = _impl->surface->format();
-    format.setRenderableType(QSurfaceFormat::OpenGL);
-    if (format.majorVersion() < 3)
-    {
-        format.setVersion(3, 3);
-        format.setProfile(QSurfaceFormat::CoreProfile);
-    }
-    format.setDepthBufferSize(std::max(24, format.depthBufferSize()));
-    format.setStencilBufferSize(std::max(8, format.stencilBufferSize()));
-    format.setAlphaBufferSize(std::max(8, format.alphaBufferSize()));
-
     auto context = std::make_unique<QOpenGLContext>();
-    context->setFormat(format);
+    context->setFormat(_impl->surface->format());
     if (!context->create())
     {
         errorMessage = QStringLiteral("Failed to create QOpenGLContext");
