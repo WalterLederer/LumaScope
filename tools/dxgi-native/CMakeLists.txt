@@ -29,7 +29,7 @@ target_compile_definitions(lumascope-dxgi-native PRIVATE
   NODE_GYP_MODULE_NAME=lumascope_dxgi
   NAPI_VERSION=8
 )
-target_link_libraries(lumascope-dxgi-native PRIVATE d3d11 d3dcompiler dxgi user32 ole32)
+target_link_libraries(lumascope-dxgi-native PRIVATE d3d11 d3dcompiler dxgi user32 ole32 oleaut32 windowscodecs)
 set_target_properties(lumascope-dxgi-native PROPERTIES
   PREFIX ""
   SUFFIX ".node"
