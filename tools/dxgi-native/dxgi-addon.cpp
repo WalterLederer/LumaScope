@@ -289,6 +289,9 @@ napi_value EnumerateOutputs(napi_env env, napi_callback_info)
 struct LoupeCaptureRequest {
     int left = 0, top = 0, width = 0, height = 0;
     std::vector<uint16_t> pixels;
+    std::vector<uint8_t> rgba;
+    bool sdrOutput = false;
+    float previewBrightness = 1.0f;
     std::string error;
     bool done = false;
     std::mutex mutex;
@@ -609,7 +612,7 @@ void main(uint3 id : SV_DispatchThreadID) {
         isfinite(rgb.b) ? max(0.0, rgb.b) : (rgb.b > 0.0 ? 65504.0 : 0.0));
     float luminance = dot(rgb, float3(0.2126, 0.7152, 0.0722));
     if (luminance > 0.0) {
-        uint bin = min(32767u, (uint)floor((log(min(luminance, 65504.0)) - LogMin) / LogRange * 32768.0));
+        uint bin = (uint)clamp(floor((log(min(luminance, 65504.0)) - LogMin) / LogRange * 32768.0), 0.0, 32767.0);
         InterlockedAdd(Statistics[bin + 1], 1);
     } else {
         InterlockedAdd(Statistics[0], 1);
@@ -928,6 +931,14 @@ void CompletePendingLoupeCapture(ID3D11Device* device, ID3D11DeviceContext* cont
             || static_cast<uint64_t>(request->left) + request->width > desktopDesc.Width
             || static_cast<uint64_t>(request->top) + request->height > desktopDesc.Height)
             throw std::runtime_error("Selected rectangle is outside the active DXGI desktop frame.");
+        if (request->sdrOutput) {
+            if (desktopDesc.Format != DXGI_FORMAT_R16G16B16A16_FLOAT)
+                throw std::runtime_error("Native GPU SDR conversion currently requires an FP16 HDR desktop frame.");
+            if (!ProcessGpuSdrCapture(device, context, latestDesktop, desktopDesc,
+                request->left, request->top, request->width, request->height,
+                request->previewBrightness, request->rgba))
+                throw std::runtime_error("Native GPU SDR conversion is unavailable for this desktop format.");
+        } else {
         D3D11_TEXTURE2D_DESC desc{};
         desc.Width = static_cast<UINT>(request->width); desc.Height = static_cast<UINT>(request->height);
         desc.MipLevels = 1; desc.ArraySize = 1; desc.Format = desktopDesc.Format;
@@ -965,6 +976,7 @@ void CompletePendingLoupeCapture(ID3D11Device* device, ID3D11DeviceContext* cont
             throw std::runtime_error("Unsupported DXGI desktop texture format for selected crop.");
         }
         context->Unmap(staging.Get(), 0);
+        }
     } catch (const std::exception& error) {
         std::lock_guard<std::mutex> lock(request->mutex);
         request->error = error.what();
@@ -1314,15 +1326,22 @@ void CompleteLoupeCapture(napi_env env, napi_status status, void* data)
         g_napi_reject_deferred(env, task->deferred, error);
     } else {
         const auto& request = *task->request;
-        napi_value result = nullptr, pixels = nullptr, width = nullptr, height = nullptr;
+        napi_value result = nullptr, pixels = nullptr, width = nullptr, height = nullptr, format = nullptr;
         void* copied = nullptr;
         g_napi_create_object(env, &result);
-        g_napi_create_buffer_copy(env, request.pixels.size() * sizeof(uint16_t), request.pixels.data(), &copied, &pixels);
+        const void* data = request.sdrOutput
+            ? static_cast<const void*>(request.rgba.data())
+            : static_cast<const void*>(request.pixels.data());
+        const size_t byteLength = request.sdrOutput
+            ? request.rgba.size() : request.pixels.size() * sizeof(uint16_t);
+        g_napi_create_buffer_copy(env, byteLength, data, &copied, &pixels);
         g_napi_create_int32(env, request.width, &width);
         g_napi_create_int32(env, request.height, &height);
+        g_napi_create_string_utf8(env, request.sdrOutput ? "rgba8" : "rgba16f", NAPI_AUTO_LENGTH, &format);
         g_napi_set_named_property(env, result, "width", width);
         g_napi_set_named_property(env, result, "height", height);
         g_napi_set_named_property(env, result, "pixels", pixels);
+        g_napi_set_named_property(env, result, "format", format);
         g_napi_resolve_deferred(env, task->deferred, result);
     }
     g_napi_delete_async_work(env, task->work);
@@ -1357,6 +1376,46 @@ napi_value CaptureLoupeRegion(napi_env env, napi_callback_info info)
         || g_napi_queue_async_work(env, task->work) != napi_ok) {
         if (task->work) g_napi_delete_async_work(env, task->work);
         delete task; g_napi_throw_error(env, nullptr, "Could not queue DXGI loupe crop."); return nullptr;
+    }
+    return promise;
+}
+
+
+napi_value CaptureLoupeRegionSdr(napi_env env, napi_callback_info info)
+{
+    size_t argc = 5; napi_value argv[5]{};
+    if (g_napi_get_cb_info(env, info, &argc, argv, nullptr, nullptr) != napi_ok || argc != 5) {
+        g_napi_throw_type_error(env, nullptr, "captureLoupeRegionSdr expects left, top, width, height and brightness."); return nullptr;
+    }
+    int32_t values[4]{};
+    for (size_t i = 0; i < 4; ++i) {
+        if (g_napi_get_value_int32(env, argv[i], &values[i]) != napi_ok) {
+            g_napi_throw_type_error(env, nullptr, "DXGI SDR crop coordinates must be integers."); return nullptr;
+        }
+    }
+    double brightness = 1.0;
+    if (g_napi_get_value_double(env, argv[4], &brightness) != napi_ok || !std::isfinite(brightness)
+        || brightness < 0.0 || brightness > 16.0) {
+        g_napi_throw_range_error(env, nullptr, "DXGI SDR preview brightness must be between 0 and 16."); return nullptr;
+    }
+    if (values[0] < 0 || values[1] < 0 || values[2] < 1 || values[3] < 1
+        || values[2] > 65535 || values[3] > 65535) {
+        g_napi_throw_range_error(env, nullptr, "DXGI SDR crop dimensions are out of range."); return nullptr;
+    }
+    auto* task = new LoupeCaptureWork();
+    task->request = std::make_shared<LoupeCaptureRequest>();
+    task->request->left = values[0]; task->request->top = values[1];
+    task->request->width = values[2]; task->request->height = values[3];
+    task->request->sdrOutput = true;
+    task->request->previewBrightness = static_cast<float>(brightness);
+    napi_value promise = nullptr, resourceName = nullptr;
+    if (g_napi_create_promise(env, &task->deferred, &promise) != napi_ok) { delete task; return nullptr; }
+    g_napi_create_string_utf8(env, "DXGI persistent loupe SDR crop", NAPI_AUTO_LENGTH, &resourceName);
+    if (g_napi_create_async_work(env, nullptr, resourceName, ExecuteLoupeCapture,
+            CompleteLoupeCapture, task, &task->work) != napi_ok
+        || g_napi_queue_async_work(env, task->work) != napi_ok) {
+        if (task->work) g_napi_delete_async_work(env, task->work);
+        delete task; g_napi_throw_error(env, nullptr, "Could not queue DXGI loupe SDR crop."); return nullptr;
     }
     return promise;
 }
@@ -1428,10 +1487,11 @@ napi_value Initialize(napi_env env, napi_value exports)
         { "enumerateOutputs", nullptr, EnumerateOutputs, nullptr, nullptr, nullptr, napi_default, nullptr },
         { "captureRegion", nullptr, CaptureRegion, nullptr, nullptr, nullptr, napi_default, nullptr },
         { "captureLoupeRegion", nullptr, CaptureLoupeRegion, nullptr, nullptr, nullptr, napi_default, nullptr },
+        { "captureLoupeRegionSdr", nullptr, CaptureLoupeRegionSdr, nullptr, nullptr, nullptr, napi_default, nullptr },
         { "startLoupe", nullptr, StartLoupe, nullptr, nullptr, nullptr, napi_default, nullptr },
         { "stopLoupe", nullptr, StopLoupe, nullptr, nullptr, nullptr, napi_default, nullptr }
     };
-    if (g_napi_define_properties(env, exports, 6, properties) != napi_ok) return nullptr;
+    if (g_napi_define_properties(env, exports, 7, properties) != napi_ok) return nullptr;
     return exports;
 }
 
