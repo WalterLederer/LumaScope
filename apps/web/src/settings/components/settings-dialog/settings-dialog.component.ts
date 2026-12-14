@@ -249,10 +249,6 @@ export class SettingsPanelComponent {
         'java.exe',
         'Java Mapsforge renderer (Mapsforge 0.25.0). Runs the bundled mapsforge-renderer.jar as a persistent worker, reads selected .map files and renders 256×256 vector-map tiles using either the selected external XML render theme or Mapsforge’s built-in default theme; Windows display density is applied to text and symbols.'
       ],
-      [
-        'jxr-wic-encoder.exe',
-        'Encode an FP16 HDR capture as JPEG XR using the native Windows Imaging Component encoder.'
-      ]
     ];
     for (const [programName, description] of knownPrograms) {
       const key = programName.toLowerCase();
@@ -324,9 +320,6 @@ export class SettingsPanelComponent {
       return 'C++ OsmAnd Hillshade renderer: reads elevation data from SQLite hillshade databases and renders raster tiles independently of the Atlas OBF renderer';
     }
 
-    if (program === 'jxr-wic-encoder.exe') {
-      return 'Encode an FP16 HDR capture as JPEG XR using the native Windows Imaging Component encoder';
-    }
 
     return 'Run an external helper process requested by the application';
   };
