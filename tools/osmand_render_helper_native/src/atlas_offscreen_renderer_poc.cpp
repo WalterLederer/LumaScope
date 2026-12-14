@@ -2,6 +2,7 @@
 #include "osmand_offscreen_gl_context.h"
 
 #include <algorithm>
+#include <atomic>
 #include <cmath>
 #include <iostream>
 #include <memory>
@@ -217,8 +218,12 @@ int main(int argc, char* argv[])
         return 8;
     }
 
+    std::atomic<unsigned int> frameUpdateRequests{0};
     OsmAnd::MapRendererSetupOptions setup;
     setup.gpuWorkerThreadEnabled = false;
+    setup.frameUpdateRequestCallback = [&frameUpdateRequests](const OsmAnd::IMapRenderer*) {
+        frameUpdateRequests.fetch_add(1, std::memory_order_relaxed);
+    };
     setup.displayDensityFactor = 1.0f;
     if (!renderer->setup(setup))
     {
@@ -258,17 +263,52 @@ int main(int argc, char* argv[])
 
     QElapsedTimer elapsed;
     elapsed.start();
+    QElapsedTimer phaseTimer;
+    qint64 updateTotalMs = 0;
+    qint64 updateMaxMs = 0;
+    qint64 prepareTotalMs = 0;
+    qint64 prepareMaxMs = 0;
+    qint64 renderTotalMs = 0;
+    qint64 renderMaxMs = 0;
+    qint64 eventsTotalMs = 0;
+    qint64 eventsMaxMs = 0;
+    qint64 sleepTotalMs = 0;
     int frames = 0;
+    int preparedFrames = 0;
     while (elapsed.elapsed() < 30000)
     {
+        phaseTimer.start();
         renderer->update();
-        if (renderer->prepareFrame())
+        auto phaseMs = phaseTimer.elapsed();
+        updateTotalMs += phaseMs;
+        updateMaxMs = std::max(updateMaxMs, phaseMs);
+
+        phaseTimer.restart();
+        const auto framePrepared = renderer->prepareFrame();
+        phaseMs = phaseTimer.elapsed();
+        prepareTotalMs += phaseMs;
+        prepareMaxMs = std::max(prepareMaxMs, phaseMs);
+        if (framePrepared)
+        {
+            ++preparedFrames;
+            phaseTimer.restart();
             renderer->renderFrame();
+            phaseMs = phaseTimer.elapsed();
+            renderTotalMs += phaseMs;
+            renderMaxMs = std::max(renderMaxMs, phaseMs);
+        }
+
         ++frames;
+        phaseTimer.restart();
         QCoreApplication::processEvents(QEventLoop::AllEvents, 5);
+        phaseMs = phaseTimer.elapsed();
+        eventsTotalMs += phaseMs;
+        eventsMaxMs = std::max(eventsMaxMs, phaseMs);
         if (renderer->isIdle() && !renderer->isFrameInvalidated())
             break;
+        phaseTimer.restart();
         QThread::msleep(16);
+        sleepTotalMs += phaseTimer.elapsed();
     }
 
     const bool settled = renderer->isIdle() && !renderer->isFrameInvalidated();
@@ -294,7 +334,16 @@ int main(int argc, char* argv[])
     std::cout << "PNG: " << args.at(4).toStdString() << "\n"
               << "Size: " << outWidth << " x " << outHeight << "\n"
               << "Frames: " << frames << "\n"
+              << "Prepared frames: " << preparedFrames << "\n"
               << "Wait ms: " << elapsed.elapsed() << "\n"
+              << "Phase ms (total/max): update=" << updateTotalMs << "/" << updateMaxMs
+              << " prepare=" << prepareTotalMs << "/" << prepareMaxMs
+              << " render=" << renderTotalMs << "/" << renderMaxMs
+              << " events=" << eventsTotalMs << "/" << eventsMaxMs
+              << " sleep=" << sleepTotalMs << "\n"
+              << "Frame update callbacks: " << frameUpdateRequests.load(std::memory_order_relaxed) << "\n"
+              << "Active resource requests: " << renderer->getActiveResourceRequestsCount() << "\n"
+              << "Not idle reason: " << renderer->getNotIdleReason().toStdString() << "\n"
               << "Atlas idle: " << (renderer->isIdle() ? "yes" : "no") << "\n"
               << "Frame invalidated: " << (renderer->isFrameInvalidated() ? "yes" : "no") << "\n"
               << "Frame settled: " << (settled ? "yes" : "no") << "\n";
