@@ -25,12 +25,27 @@ if(NOT TARGET Qt6::Sql)
     if(NOT EXISTS "${_qt6_sql_import_library}" OR NOT EXISTS "${_qt6_sql_runtime}")
         message(FATAL_ERROR "Qt6::Sql fallback requires Qt6Sql.lib and Qt6Sql.dll")
     endif()
+    set(_qt6_sql_include_root "${QT6_HEADERS_ROOT}/QtSql")
+    if(NOT EXISTS "${QT6_HEADERS_ROOT}/QtCore/QtGlobal" OR NOT EXISTS "${_qt6_sql_include_root}/QSqlDatabase")
+        message(FATAL_ERROR "Qt6::Sql fallback requires Qt6 Core and QtSql headers under QT6_HEADERS_ROOT")
+    endif()
     add_library(Qt6::Sql SHARED IMPORTED GLOBAL)
     set_target_properties(Qt6::Sql PROPERTIES
         IMPORTED_IMPLIB "${_qt6_sql_import_library}"
         IMPORTED_LOCATION "${_qt6_sql_runtime}"
+        INTERFACE_INCLUDE_DIRECTORIES "${QT6_HEADERS_ROOT};${_qt6_sql_include_root}"
+        INTERFACE_COMPILE_DEFINITIONS "QT_SQL_LIB;QT_NO_DEBUG"
+        INTERFACE_LINK_LIBRARIES Qt6::Core
     )
 endif()
+
+# This standalone official-tools workspace is configured independently of the
+# repository's primary helper CMake project, so provide the same revision
+# metadata definition here as well.
+if(NOT DEFINED LUMASCOPE_OSMAND_SDK_REVISION OR LUMASCOPE_OSMAND_SDK_REVISION STREQUAL "")
+    set(LUMASCOPE_OSMAND_SDK_REVISION "unknown")
+endif()
+add_compile_definitions(LUMASCOPE_OSMAND_SDK_REVISION="${LUMASCOPE_OSMAND_SDK_REVISION}")
 
 set(OSMAND_RENDER_HELPER_SOURCE_ROOT "${CMAKE_CURRENT_LIST_DIR}/.." CACHE PATH "Absolute path to the osmand_render_helper_native workspace root")
 set(_helper_source_root "${OSMAND_RENDER_HELPER_SOURCE_ROOT}")
