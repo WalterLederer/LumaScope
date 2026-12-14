@@ -1,5 +1,6 @@
 #include "osmand_atlas_render_service.h"
 
+#include <QElapsedTimer>
 #include <QGuiApplication>
 #include <QImage>
 #include <QTextStream>
@@ -39,12 +40,21 @@ int main(int argc, char** argv)
 
     OsmAndAtlasRenderService service;
     QString error;
+    QElapsedTimer totalTimer;
+    totalTimer.start();
+    QElapsedTimer phaseTimer;
+    phaseTimer.start();
     if (!service.initialize(resourcesRoot, styleFile, {obf}, 1280, 960, error))
     {
-        err << "Initialize failed: " << error << "\n";
+        err << "Initialize failed after " << phaseTimer.elapsed() << " ms: " << error << "\n";
         return 1;
     }
+    const qint64 initializeMs = phaseTimer.elapsed();
+    out << "Initialize: " << initializeMs << " ms\n";
+    out.flush();
 
+    qint64 renderTimes[2] = {};
+    qint64 saveTimes[2] = {};
     for (int index = 0; index < 2; ++index)
     {
         QByteArray rgba;
@@ -55,25 +65,41 @@ int main(int argc, char** argv)
         const double latitude = index == 0 ? latitude1 : latitude2;
         const QString output = index == 0 ? output1 : output2;
 
+        phaseTimer.restart();
         if (!service.render(longitude, latitude, 13.0, rgba, width, height, stride, error))
         {
-            err << "Render " << (index + 1) << " failed: " << error << "\n";
+            err << "Render " << (index + 1) << " failed after " << phaseTimer.elapsed()
+                << " ms: " << error << "\n";
             service.shutdown();
             return 1;
         }
+        renderTimes[index] = phaseTimer.elapsed();
+        phaseTimer.restart();
         if (!saveFrame(rgba, width, height, stride, output))
         {
             err << "Could not save frame: " << output << "\n";
             service.shutdown();
             return 1;
         }
+        saveTimes[index] = phaseTimer.elapsed();
         out << "Render " << (index + 1) << ": " << width << "x" << height
             << ", stride=" << stride << ", bytes=" << rgba.size()
+            << ", render=" << renderTimes[index] << " ms"
+            << ", save=" << saveTimes[index] << " ms"
             << ", output=" << output << "\n";
         out.flush();
     }
 
+    phaseTimer.restart();
     service.shutdown();
+    const qint64 shutdownMs = phaseTimer.elapsed();
+    out << "Timing summary (ms): initialize=" << initializeMs
+        << ", render1=" << renderTimes[0]
+        << ", save1=" << saveTimes[0]
+        << ", render2=" << renderTimes[1]
+        << ", save2=" << saveTimes[1]
+        << ", shutdown=" << shutdownMs
+        << ", total=" << totalTimer.elapsed() << "\n";
     out << "Service shutdown: ok\n";
     return 0;
 }
