@@ -475,6 +475,7 @@ target_link_libraries(osmand_atlas_frame_poc
         Qt6::Widgets
         Qt6::OpenGL
         Qt6::OpenGLWidgets
+        Qt6::Sql
         dwrite
 )
 target_link_options(osmand_atlas_frame_poc
