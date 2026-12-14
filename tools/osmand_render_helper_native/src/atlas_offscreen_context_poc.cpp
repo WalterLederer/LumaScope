@@ -5,6 +5,7 @@
 #include <QOpenGLFunctions>
 #include <QSurfaceFormat>
 
+#include <algorithm>
 #include <array>
 #include <iostream>
 
