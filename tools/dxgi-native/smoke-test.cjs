@@ -59,6 +59,11 @@ async function main() {
           reject(error);
         }
       });
+      const selectedCrop = await addon.captureLoupeRegion(0, 0, width, height);
+      if (selectedCrop.width !== width || selectedCrop.height !== height || selectedCrop.pixels.byteLength !== width * height * 8) {
+        throw new Error('Persistent DXGI loupe crop returned an invalid frame.');
+      }
+      console.log(`[DXGI Node-API] Persistent session crop: ${selectedCrop.width}x${selectedCrop.height}; bytes=${selectedCrop.pixels.byteLength}`);
     } finally {
       addon.stopLoupe();
     }
