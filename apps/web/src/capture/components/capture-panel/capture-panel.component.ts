@@ -1088,6 +1088,10 @@ export class CapturePanelComponent {
 
   protected readonly captureNow = async (): Promise<void> => {
     const target = this.selectedCaptureTarget();
+    if (target?.kind === 'rectangle') {
+      await this.runUnifiedRectangleCapture();
+      return;
+    }
     const folder = this.destinationFolder();
     const format = this.selectedFormat();
     if (!target) {
