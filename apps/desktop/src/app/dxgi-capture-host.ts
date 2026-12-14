@@ -1,16 +1,39 @@
 import { app } from 'electron';
-import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { join } from 'node:path';
-
-const HEADER_BYTES = 16;
-const MAGIC = 'LSCP';
 
 export interface DxgiCapturedRegion {
   width: number;
   height: number;
   pixels: Uint16Array;
 }
+
+interface DxgiNativeAddon {
+  captureRegion(deviceName: string, left: number, top: number, width: number, height: number): Promise<{
+    width: number;
+    height: number;
+    pixels: Buffer;
+  }>;
+}
+
+const nodeRequire = createRequire(__filename);
+let nativeAddon: DxgiNativeAddon | null = null;
+
+const getNativeAddon = (): DxgiNativeAddon => {
+  if (nativeAddon) return nativeAddon;
+  const addonPath = app.isPackaged
+    ? join(process.resourcesPath, 'hdr-capture', 'lumascope_dxgi.node')
+    : join(process.cwd(), 'tools', 'dxgi-native', 'stage', 'lumascope_dxgi.node');
+  if (!existsSync(addonPath)) {
+    throw new Error('The native DXGI Node-API module is missing. Run npm run build:dxgi-native first.');
+  }
+  nativeAddon = nodeRequire(addonPath) as DxgiNativeAddon;
+  if (typeof nativeAddon.captureRegion !== 'function') {
+    throw new Error('The native DXGI module does not expose captureRegion(). Rebuild the native module.');
+  }
+  return nativeAddon;
+};
 
 export const captureDxgiRegion = async (
   deviceName: string,
@@ -25,76 +48,15 @@ export const captureDxgiRegion = async (
     throw new Error('Invalid DXGI capture device or region.');
   }
 
-  const executable = 'lumascope_dxgi_loupe.exe';
-  const helperPath = app.isPackaged
-    ? join(process.resourcesPath, 'hdr-capture', executable)
-    : join(process.cwd(), 'tools', 'hdr-capture-prototype', 'stage', executable);
-  if (!existsSync(helperPath)) throw new Error('The DXGI capture helper is missing. Run .\\build.ps1 first.');
-
-  return await new Promise<DxgiCapturedRegion>((resolve, reject) => {
-    const child = spawn(helperPath, ['--capture', deviceName, String(left), String(top), String(width), String(height)], {
-      stdio: ['ignore', 'pipe', 'pipe'],
-      windowsHide: true
-    });
-    const header = Buffer.alloc(HEADER_BYTES);
-    let headerReceived = 0;
-    let payload: Buffer | null = null;
-    let payloadReceived = 0;
-    let stderr = '';
-    let settled = false;
-    const fail = (error: Error): void => {
-      if (settled) return;
-      settled = true;
-      reject(error);
-      if (child.exitCode === null) child.kill();
-    };
-
-    child.stderr.on('data', chunk => {
-      stderr += Buffer.from(chunk).toString('utf8');
-      if (stderr.length > 16_384) stderr = stderr.slice(-16_384);
-    });
-    child.stdout.on('data', (chunk: Buffer | Uint8Array) => {
-      if (settled) return;
-      const data = Buffer.from(chunk);
-      let offset = 0;
-      if (headerReceived < HEADER_BYTES) {
-        const count = Math.min(HEADER_BYTES - headerReceived, data.length);
-        data.copy(header, headerReceived, 0, count);
-        headerReceived += count;
-        offset += count;
-        if (headerReceived === HEADER_BYTES) {
-          const magic = header.toString('ascii', 0, 4);
-          const resultWidth = header.readUInt16LE(8);
-          const resultHeight = header.readUInt16LE(10);
-          const byteLength = header.readUInt32LE(12);
-          const expectedBytes = resultWidth * resultHeight * 8;
-          if (magic !== MAGIC || resultWidth !== width || resultHeight !== height || byteLength !== expectedBytes) {
-            fail(new Error(`Invalid DXGI capture response (magic=${magic}, size=${resultWidth}x${resultHeight}, bytes=${byteLength}).`));
-            return;
-          }
-          payload = Buffer.allocUnsafe(byteLength);
-        }
-      }
-      if (payload && offset < data.length) {
-        const count = Math.min(payload.length - payloadReceived, data.length - offset);
-        data.copy(payload, payloadReceived, offset, offset + count);
-        payloadReceived += count;
-        offset += count;
-      }
-      if (payload && payloadReceived === payload.length) {
-        if (offset !== data.length) {
-          fail(new Error('DXGI capture helper returned unexpected trailing data.'));
-          return;
-        }
-        const pixels = new Uint16Array(payload.buffer, payload.byteOffset, payload.byteLength / 2);
-        settled = true;
-        resolve({ width, height, pixels });
-      }
-    });
-    child.once('error', error => fail(error));
-    child.once('close', code => {
-      if (settled) return;
-      fail(new Error(`DXGI capture helper exited with code ${code ?? 'unknown'}.${stderr.trim() ? ` ${stderr.trim()}` : ''}`));
-    });
-  });
+  const result = await getNativeAddon().captureRegion(deviceName, left, top, width, height);
+  if (result.width !== width || result.height !== height
+    || !Buffer.isBuffer(result.pixels) || result.pixels.byteLength !== width * height * 8) {
+    throw new Error('The native DXGI module returned an invalid capture buffer.');
+  }
+  const pixels = new Uint16Array(
+    result.pixels.buffer,
+    result.pixels.byteOffset,
+    result.pixels.byteLength / Uint16Array.BYTES_PER_ELEMENT
+  );
+  return { width, height, pixels };
 };
