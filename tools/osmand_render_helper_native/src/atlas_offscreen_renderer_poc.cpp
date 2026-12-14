@@ -284,10 +284,12 @@ int main(int argc, char* argv[])
     constexpr int kMaxGpuQueries = 2048;
     std::vector<GLuint> gpuQueries(kMaxGpuQueries, 0);
     auto* extraFunctions = QOpenGLContext::currentContext()->extraFunctions();
-    const bool gpuTimerQueriesAvailable = extraFunctions
-        && extraFunctions->initializeOpenGLFunctions();
+    const bool gpuTimerQueriesAvailable = extraFunctions != nullptr;
     if (gpuTimerQueriesAvailable)
+    {
+        extraFunctions->initializeOpenGLFunctions();
         extraFunctions->glGenQueries(kMaxGpuQueries, gpuQueries.data());
+    }
     int gpuQueryCount = 0;
     int frames = 0;
     int preparedFrames = 0;
