@@ -135,6 +135,7 @@ public:
     int width = 0;
     int height = 0;
     bool coreAcquired = false;
+    bool configured = false;
 
     bool onOwnerThread(QString& error) const
     {
@@ -171,6 +172,7 @@ public:
             gl.doneCurrent();
         }
         width = height = 0;
+        configured = false;
         ownerThread = nullptr;
     }
 };
@@ -293,16 +295,9 @@ bool OsmAndAtlasRenderService::initialize(
     _impl->renderer->setViewport(OsmAnd::AreaI(0, 0, height, width), true);
     _impl->renderer->setViewportScale(1.0f, true);
     _impl->renderer->setViewportShift(width / 2, height / 2, true);
-    if (!_impl->renderer->initializeRendering(true))
-    {
-        errorMessage = QStringLiteral("Atlas initializeRendering failed");
-        _impl->release();
-        return false;
-    }
-    auto* functions = QOpenGLContext::currentContext()->functions();
-    functions->glDisable(GL_SCISSOR_TEST);
-    functions->glClearColor(0.53f, 0.65f, 0.76f, 1.0f);
-    functions->glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+    // Initialize Atlas only after the first render request sets its camera.
+    // The working offscreen POC sets target/zoom before initializeRendering().
+    _impl->configured = true;
     return true;
 }
 
@@ -354,6 +349,23 @@ bool OsmAndAtlasRenderService::render(
     const auto target = OsmAnd::Utilities::convertLatLonTo31(OsmAnd::LatLon(latitude, longitude));
     _impl->renderer->setTarget(target, true);
     _impl->renderer->setZoom(static_cast<float>(zoom), true);
+    _impl->renderer->setAzimuth(0.0f, true);
+    _impl->renderer->setElevationAngle(90.0f, true);
+    _impl->renderer->setDetailedDistance(0.5f, true);
+    _impl->renderer->setSymbolsOpacity(1.0f, true);
+
+    if (!_impl->renderer->isRenderingInitialized())
+    {
+        if (!_impl->renderer->initializeRendering(true))
+        {
+            errorMessage = QStringLiteral("Atlas initializeRendering failed");
+            return false;
+        }
+        auto* functions = QOpenGLContext::currentContext()->functions();
+        functions->glDisable(GL_SCISSOR_TEST);
+        functions->glClearColor(0.53f, 0.65f, 0.76f, 1.0f);
+        functions->glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+    }
 
     QElapsedTimer elapsed;
     elapsed.start();
@@ -395,6 +407,5 @@ void OsmAndAtlasRenderService::shutdown()
 
 bool OsmAndAtlasRenderService::isInitialized() const
 {
-    return _impl && _impl->renderer && _impl->renderer->isRenderingInitialized()
-        && _impl->gl.isInitialized();
+    return _impl && _impl->configured && _impl->renderer && _impl->gl.isInitialized();
 }
