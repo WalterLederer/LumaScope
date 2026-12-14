@@ -1036,7 +1036,7 @@ export class CapturePanelComponent {
         this.status.set(`Saved ${result.width} × ${result.height} HDR · ${result.path}`);
       } else {
         this.status.set('Preparing SDR clipboard image…');
-        const pngData = await this.createSdrClipboardPng(preview, this.captureBrightness(), true);
+        const pngData = await this.createSdrClipboardPng(preview, 1, true);
         const result = await this.captureService.copyPreviewToClipboard(pngData, false, true);
         this.lastOutputPath.set('Windows Clipboard');
         this.status.set(`Copied ${result.width} × ${result.height} SDR preview to Windows Clipboard`);
