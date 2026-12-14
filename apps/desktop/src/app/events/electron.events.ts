@@ -1928,6 +1928,11 @@ ipcMain.handle(
   }
 );
 
+ipcMain.handle('Capture.cancelRectangleSelection', (): void => {
+  pendingRectangleFeedbackBounds = null;
+  pendingRectangleSelectionCleanup?.();
+});
+
 ipcMain.handle('CapturePreviewWindow.open', async (): Promise<boolean> => App.openCapturePreviewWindow());
 ipcMain.handle('CapturePreviewWindow.close', async (): Promise<void> => App.closeCapturePreviewWindow());
 ipcMain.handle('CapturePreviewWindow.isOpen', async (): Promise<boolean> => App.isCapturePreviewWindowOpen());
