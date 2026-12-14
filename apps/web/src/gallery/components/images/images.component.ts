@@ -145,7 +145,14 @@ export class ImagesComponent {
   private resetRowHoverImmediately(row: HTMLElement | null): void {
     if (!row?.isConnected) return;
     row.classList.add('selection-reset');
-    row.ownerDocument.defaultView?.requestAnimationFrame(() => row.classList.remove('selection-reset'));
+    const clear = (): void => {
+      row.classList.remove('selection-reset');
+      row.removeEventListener('pointerleave', clear);
+    };
+    // If the pointer is still over the old row, keep its hover suppressed
+    // until it leaves; otherwise clear the one-frame reset immediately.
+    if (row.matches(':hover')) row.addEventListener('pointerleave', clear, { once: true });
+    else row.ownerDocument.defaultView?.requestAnimationFrame(clear);
   }
 
   private updateDetailFileSelection(path: string | null, row?: ThumbnailComponent, rowElement?: HTMLElement | null): void {
