@@ -1,4 +1,3 @@
-#include "file_system_core_resources_provider.h"
 #include "osmand_core_runtime.h"
 #include "osmand_offscreen_gl_context.h"
 
@@ -12,6 +11,9 @@
 #include <QFileInfo>
 #include <QGuiApplication>
 #include <QImage>
+#include <QElapsedTimer>
+#include <QOpenGLContext>
+#include <QOpenGLFunctions>
 #include <QThread>
 #include <QXmlStreamReader>
 
