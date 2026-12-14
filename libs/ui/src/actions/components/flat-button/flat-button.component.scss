@@ -1,3 +1,7 @@
+@keyframes lumascope-flat-button-text-hover-fade {
+  from { color: oklch(from var(--text-color) calc(l - l * 0.08) calc(c + c * 0.3) h); }
+  to { color: var(--text-color); }
+}
 @keyframes lumascope-flat-button-hover-fade {
   from { background: oklch(from var(--background-color) calc(l + l * 0.08) calc(c + c * 0.3) h); color: oklch(from var(--text-color) calc(l - l * 0.08) calc(c + c * 0.3) h); }
   to { background: var(--background-color); color: var(--text-color); }
@@ -60,6 +64,7 @@
 
     button {
       color: oklch(from var(--text-color) calc(l - l * 0.08) calc(c + c * 0.3) h);
+      animation: lumascope-flat-button-text-hover-fade 220ms ease-out forwards;
     }
   }
 
