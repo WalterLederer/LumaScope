@@ -120,7 +120,7 @@ button[role='tab']
   filter: saturate(var(--theme-color-saturation, 100%)) brightness(var(--theme-total-brightness, 100%));
 }button:not(.lumascope-menu-trigger):not([role='option']):not(.detail-header > th > button:not(.lumascope-menu-trigger):not(.detail-actions-column-toggle)):hover:not(:disabled)
 {
-  filter: saturate(var(--theme-color-saturation, 100%)) brightness(calc(var(--theme-total-brightness, 100%) * 1.18)) !important;
+  filter: saturate(var(--theme-color-saturation, 100%)) brightness(calc(var(--theme-total-brightness, 100%) * 1.18));
 }button:not(.lumascope-menu-trigger):not([role='option']):not(.detail-header > th > button:not(.lumascope-menu-trigger):not(.detail-actions-column-toggle)),
 button[role='tab']
 {
@@ -215,8 +215,8 @@ html[data-tab-bar-style='rounded'] [role='tablist'] button[role='tab'][aria-sele
   to { filter: saturate(var(--theme-color-saturation, 100%)) brightness(var(--theme-total-brightness, 100%)); }
 }
 @keyframes lumascope-checkbox-hover-fade {
-  from { box-shadow: 0 0 0 3px color-mix(in srgb, var(--button-border-strong, #3988c8) 25%, transparent), inset 0 2px 2px rgb(255 255 255 / 55%), 0 2px 0 var(--button-shadow, #174b7d); }
-  to { box-shadow: inset 0 2px 2px rgb(255 255 255 / 55%), 0 2px 0 var(--button-shadow, #174b7d); }
+  from { filter: brightness(1.12); box-shadow: 0 0 0 3px color-mix(in srgb, var(--button-border-strong, #3988c8) 25%, transparent), inset 0 2px 2px rgb(255 255 255 / 55%), 0 2px 0 var(--button-shadow, #174b7d); }
+  to { filter: none; box-shadow: inset 0 2px 2px rgb(255 255 255 / 55%), 0 2px 0 var(--button-shadow, #174b7d); }
 }
 
 /* Shared action-button appearance across the application. Disclosure headings are excluded. */
