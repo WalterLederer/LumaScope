@@ -800,7 +800,7 @@ const captureRectangleFrame = async (ownerWindow?: Electron.BrowserWindow | null
   console.info('[Capture Rectangle] selection timing', {
     totalMs: Math.round((selectionResolvedAt - selectionStarted) * 10) / 10,
     dragMs: Math.round(selection.dragDurationMs * 10) / 10,
-    afterSelectionEventMs: Math.round((selectionResolvedAt - selection.selectionReceivedAt) * 10) / 10,
+    resumeAfterSelectionEventMs: Math.round((selectionResolvedAt - selection.selectionReceivedAt) * 10) / 10,
     width: selection.width,
     height: selection.height
   });
