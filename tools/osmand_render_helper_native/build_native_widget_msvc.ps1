@@ -526,6 +526,10 @@ Repair-SkiaWindowsSdkCompatibility `
     -WicSourcePath (Join-Path $workspaceRoot 'OsmAnd-core\externals\skia\upstream.patched\src\ports\SkImageGeneratorWIC.cpp') `
     -ScalerContextSourcePath (Join-Path $workspaceRoot 'OsmAnd-core\externals\skia\upstream.patched\src\ports\SkScalerContext_win_dw.cpp')
 
+Repair-IcuMsvcStrictStrings `
+    -HeaderPath (Join-Path $workspaceRoot 'OsmAnd-core\externals\icu4c\upstream.patched\icu4c\source\i18n\winnmfmt.h') `
+    -SourcePath (Join-Path $workspaceRoot 'OsmAnd-core\externals\icu4c\upstream.patched\icu4c\source\i18n\winnmfmt.cpp')
+
 $boostBuildBat = Join-Path $workspaceRoot 'core\externals\boost\build.bat'
 if (-not (Test-Path $boostBuildBat)) {
     @"
