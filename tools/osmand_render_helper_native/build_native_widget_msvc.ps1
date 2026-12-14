@@ -319,9 +319,9 @@ function Repair-IcuMsvcStrictStrings {
         $content = [System.IO.File]::ReadAllText($path)
         # The format pattern is read-only. ICU 52's non-const signature rejects
         # wide string literals with MSVC /Zc:strictStrings.
-        $pattern = '(\bformat\s*\(\s*int32_t\s*,\s*UnicodeString\s*&\s*,\s*)wchar_t\s*\*'
+        $pattern = '(\bformat\s*\(\s*int32_t\s*,\s*UnicodeString\s*&\s*[A-Za-z_]\w*\s*,\s*)wchar_t\s*\*'
         $repaired = [regex]::Replace($content, $pattern, '${1}const wchar_t *')
-        if ($repaired -eq $content -and $content -notmatch '(\bformat\s*\(\s*int32_t\s*,\s*UnicodeString\s*&\s*,\s*)const\s+wchar_t\s*\*') {
+        if ($repaired -eq $content -and $content -notmatch '(\bformat\s*\(\s*int32_t\s*,\s*UnicodeString\s*&\s*[A-Za-z_]\w*\s*,\s*)const\s+wchar_t\s*\*') {
             throw "Unable to apply ICU strict-strings compatibility fix in $path"
         }
         if ($repaired -ne $content) {
