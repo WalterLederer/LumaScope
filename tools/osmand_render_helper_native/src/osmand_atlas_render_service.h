@@ -1,0 +1,42 @@
+#pragma once
+
+#include <memory>
+
+#include <QByteArray>
+#include <QString>
+#include <QStringList>
+
+class OsmAndAtlasRenderService final
+{
+public:
+    OsmAndAtlasRenderService();
+    ~OsmAndAtlasRenderService();
+
+    OsmAndAtlasRenderService(const OsmAndAtlasRenderService&) = delete;
+    OsmAndAtlasRenderService& operator=(const OsmAndAtlasRenderService&) = delete;
+
+    bool initialize(
+        const QString& resourcesRoot,
+        const QString& styleFile,
+        const QStringList& obfFiles,
+        int width,
+        int height,
+        QString& errorMessage);
+    bool resize(int width, int height, QString& errorMessage);
+    bool render(
+        double longitude,
+        double latitude,
+        double zoom,
+        QByteArray& rgba,
+        int& width,
+        int& height,
+        int& stride,
+        QString& errorMessage,
+        int timeoutMs = 30000);
+    void shutdown();
+    bool isInitialized() const;
+
+private:
+    class Impl;
+    std::unique_ptr<Impl> _impl;
+};
