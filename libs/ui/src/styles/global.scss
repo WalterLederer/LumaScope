@@ -6,7 +6,7 @@
 @use "global/typography";
 
 :root {
-  --tree-hover-duration: 900ms;
+  --tree-hover-duration: 200ms;
   --tree-hover-opacity: 22%;
 }
 
@@ -216,6 +216,14 @@ html[data-tab-bar-style='rounded'] [role='tablist'] button[role='tab'][aria-sele
 .block-icon {
   display: block;
 }/* Hover feedback is a short acknowledgement, not a persistent state. */
+@keyframes lumascope-tab-hover-fade {
+  from { background-color: color-mix(in srgb, var(--tree-hover-color, #e0b52f) var(--tree-hover-opacity, 22%), transparent); }
+  to { background-color: transparent; }
+}
+html body button[role='tab']:hover:not(.active):not([aria-selected='true']):not(:disabled) {
+  animation: lumascope-tab-hover-fade 200ms ease-out forwards !important;
+}
+
 @keyframes lumascope-control-hover-fade {
   from { filter: saturate(var(--theme-color-saturation, 100%)) brightness(calc(var(--theme-total-brightness, 100%) * 1.18)); }
   to { filter: saturate(var(--theme-color-saturation, 100%)) brightness(var(--theme-total-brightness, 100%)); }
