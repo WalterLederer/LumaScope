@@ -535,6 +535,7 @@ RemoveExecutableDirs
 # the Angular/Electron bundles and otherwise leaves the staged EXE unchanged.
 Invoke-CheckedCommand "npm" @("run", "build:windows-shell-context-menu")
 Invoke-CheckedCommand "npm" @("run", "build:windows-preview-handler")
+Invoke-CheckedCommand "npm" @("run", "build:dxgi-native")
 Invoke-CheckedCommand "npm" @("run", "build:dxgi-loupe")
 
 
