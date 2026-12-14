@@ -16,6 +16,11 @@ export interface DxgiNativeAddon {
     height: number;
     pixels: Buffer;
   }>;
+  captureLoupeRegion(left: number, top: number, width: number, height: number): Promise<{
+    width: number;
+    height: number;
+    pixels: Buffer;
+  }>;
   startLoupe(deviceName: string, callback: (event: DxgiNativeLoupeEvent) => void): boolean;
   stopLoupe(): boolean;
 }
@@ -38,6 +43,25 @@ export const getDxgiNativeAddon = (): DxgiNativeAddon => {
     throw new Error('The native DXGI module does not expose captureRegion(). Rebuild the native module.');
   }
   return nativeAddon;
+};
+
+export const captureDxgiLoupeRegion = async (
+  left: number,
+  top: number,
+  width: number,
+  height: number
+): Promise<DxgiCapturedRegion> => {
+  if (process.platform !== 'win32') throw new Error('DXGI loupe capture is available only on Windows.');
+  if (![left, top, width, height].every(Number.isSafeInteger)
+    || left < 0 || top < 0 || width < 1 || height < 1 || width > 65535 || height > 65535) {
+    throw new Error('Invalid DXGI loupe capture region.');
+  }
+  const capture = await getDxgiNativeAddon().captureLoupeRegion(left, top, width, height);
+  return {
+    width: capture.width,
+    height: capture.height,
+    pixels: new Uint16Array(capture.pixels.buffer, capture.pixels.byteOffset, capture.pixels.byteLength / 2)
+  };
 };
 
 export const captureDxgiRegion = async (
