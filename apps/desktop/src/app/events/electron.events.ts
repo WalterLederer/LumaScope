@@ -730,11 +730,10 @@ const selectCaptureRectangle = async (ownerWindow?: Electron.BrowserWindow | nul
               firstFrameReject = error => { if (firstFrameTimeout) clearTimeout(firstFrameTimeout); reject(error); };
               firstFrameTimeout = setTimeout(() => firstFrameReject?.(new Error('DXGI loupe helper did not deliver its first crop within 5 seconds.')), 5000);
             });
-            let frameQueue = Promise.resolve();
             let firstFrameInstalled = false;
-            await dxgiLoupeHost.start(displayMonitors[0].deviceName, frame => {
-              frameQueue = frameQueue.then(async () => {
-                if (settled || selectionWindow.isDestroyed()) return;
+            await dxgiLoupeHost.start(displayMonitors[0].deviceName, async frame => {
+              if (settled || selectionWindow.isDestroyed()) return;
+              try {
                 const frameBase64 = Buffer.from(frame.pixels.buffer, frame.pixels.byteOffset, frame.pixels.byteLength).toString('base64');
                 const installScript = '(async()=>{try{await window.installLoupeFrame(' + JSON.stringify(frameBase64) + ',268,268);return null;}catch(error){return {message:String(error),stack:error&&error.stack?String(error.stack):""};}})()';
                 const installError = await selectionWindow.webContents.executeJavaScript(installScript, true) as { message?: string; stack?: string } | null;
@@ -749,12 +748,12 @@ const selectCaptureRectangle = async (ownerWindow?: Electron.BrowserWindow | nul
                 } else {
                   await selectionWindow.webContents.executeJavaScript('window.updateLoupeAtCurrentPointer()', true);
                 }
-              }).catch(error => {
+              } catch (error) {
                 const failure = error instanceof Error ? error : new Error(String(error));
                 firstFrameReject?.(failure);
                 firstFrameReject = null;
                 finish(undefined, failure);
-              });
+              }
             }, error => {
               firstFrameReject?.(error);
               firstFrameReject = null;
