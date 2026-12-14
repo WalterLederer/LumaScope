@@ -638,8 +638,10 @@ const selectCaptureRectangle = async (ownerWindow?: Electron.BrowserWindow | nul
         pendingRectangleSelectionCleanup?.();
         pendingRectangleSelectionCleanup = cleanup;
         resolve(value);
+      } else {
+        cleanup();
+        reject(new Error('Rectangle selection was cancelled.'));
       }
-      else reject(new Error('Rectangle selection was cancelled.'));
     };
 
     {
@@ -808,7 +810,13 @@ const captureRectangleFrame = async (ownerWindow?: Electron.BrowserWindow | null
   const height = selection.height - bottomInset;
   if (width < 8 || height < 8) throw new Error('The selected rectangle is outside the display.');
   const captureStarted = performance.now();
-  const captured = await captureDxgiRegion(selection.deviceName, left, top, width, height);
+  let captured: Awaited<ReturnType<typeof captureDxgiRegion>>;
+  try {
+    captured = await captureDxgiRegion(selection.deviceName, left, top, width, height);
+  } catch (error) {
+    pendingRectangleSelectionCleanup?.();
+    throw error;
+  }
   const capturePixels = captured.pixels;
   let nonBlackSamples = 0;
   for (let index = 0; index < capturePixels.length; index += 256) {
