@@ -282,7 +282,7 @@ int main(int argc, char* argv[])
     }
     const QImage image(reinterpret_cast<const uchar*>(pixels.constData()),
         outWidth, outHeight, stride, QImage::Format_RGBA8888);
-    if (!image.copy().save(args.at(4), "PNG"))
+    if (!image.mirrored(false, true).save(args.at(4), "PNG"))
     {
         std::cerr << "Failed to save output image\n";
         cleanup();
