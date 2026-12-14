@@ -1,3 +1,8 @@
+@keyframes lumascope-flat-button-hover-fade {
+  from { background: oklch(from var(--background-color) calc(l + l * 0.08) calc(c + c * 0.3) h); color: oklch(from var(--text-color) calc(l - l * 0.08) calc(c + c * 0.3) h); }
+  to { background: var(--background-color); color: var(--text-color); }
+}
+
 :host {
   --font-family: var(--text-font-family);
   --font-size: var(--text-font-size);
@@ -51,6 +56,7 @@
 
   &:hover {
     background: oklch(from var(--background-color) calc(l + l * 0.08) calc(c + c * 0.3) h);
+    animation: lumascope-flat-button-hover-fade 220ms ease-out forwards;
 
     button {
       color: oklch(from var(--text-color) calc(l - l * 0.08) calc(c + c * 0.3) h);
