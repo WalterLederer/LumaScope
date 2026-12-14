@@ -142,9 +142,16 @@ export class ImagesComponent {
   private pendingKeyboardSelectionPath: string | null = null;
   private detailSelectionProbeId = 0;
 
+  private resetRowHoverImmediately(row: HTMLElement | null): void {
+    if (!row?.isConnected) return;
+    row.classList.add('selection-reset');
+    row.ownerDocument.defaultView?.requestAnimationFrame(() => row.classList.remove('selection-reset'));
+  }
+
   private updateDetailFileSelection(path: string | null, row?: ThumbnailComponent, rowElement?: HTMLElement | null): void {
     if (path === this.selectedDetailRowPath && this.selectedDetailRowElement?.isConnected) return;
 
+    this.resetRowHoverImmediately(this.selectedDetailRowElement);
     this.selectedDetailRowElement?.classList.remove('selected-image');
     this.selectedDetailRowElement = null;
     this.selectedDetailRowPath = path;
@@ -195,6 +202,7 @@ export class ImagesComponent {
   protected readonly selectFolderRow = (path: string): void => {
     if (!path?.trim()) return;
     this.cancelPendingDetailKeyboardSelection();
+    this.resetRowHoverImmediately(this.selectedDetailRowElement);
     this.selectedDetailRowElement?.classList.remove('selected-image');
     this.selectedDetailRowElement = null;
     this.selectedDetailRowPath = null;
