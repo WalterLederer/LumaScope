@@ -675,8 +675,8 @@ void main(uint3 id : SV_DispatchThreadID) {
     if (FAILED(device->CreateBuffer(&readbackDesc, nullptr, &readback)))
         throw std::runtime_error("Could not create the GPU SDR histogram readback buffer.");
 
-    const UINT zero = 0;
-    context->ClearUnorderedAccessViewUint(statsView.Get(), &zero);
+    const UINT zero[4] = { 0, 0, 0, 0 };
+    context->ClearUnorderedAccessViewUint(statsView.Get(), zero);
     ComPtr<ID3D11ComputeShader> shader;
     if (FAILED(device->CreateComputeShader(bytecode->GetBufferPointer(), bytecode->GetBufferSize(), nullptr, &shader)))
         throw std::runtime_error("Could not create the GPU SDR histogram shader.");
