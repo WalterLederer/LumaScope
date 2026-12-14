@@ -78,9 +78,8 @@ export const captureDxgiLoupeRegionSdr = async (
 ): Promise<{ width: number; height: number; pixels: Uint8Array }> => {
   if (process.platform !== 'win32') throw new Error('DXGI loupe capture is available only on Windows.');
   if (![left, top, width, height].every(Number.isSafeInteger)
-    || left < 0 || top < 0 || width < 1 || height < 1 || width > 65535 || height > 65535
-    ) {
-    throw new Error('Invalid DXGI SDR capture region or brightness.');
+    || left < 0 || top < 0 || width < 1 || height < 1 || width > 65535 || height > 65535) {
+    throw new Error('Invalid DXGI SDR capture region.');
   }
   const capture = await getDxgiNativeAddon().captureLoupeRegionSdr(left, top, width, height);
   if (capture.format !== 'bgra8' || capture.width !== width || capture.height !== height
