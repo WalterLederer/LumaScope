@@ -11,6 +11,11 @@
 #include <cstring>
 #include <cmath>
 #include <stdexcept>
+#include <thread>
+#include <atomic>
+#include <mutex>
+#include <array>
+#include <algorithm>
 
 using Microsoft::WRL::ComPtr;
 
@@ -412,6 +417,300 @@ napi_value CaptureRegion(napi_env env, napi_callback_info info)
     return promise;
 }
 
+
+struct LoupeEvent {
+    enum class Kind { Ready, Frame, Error } kind = Kind::Ready;
+    uint32_t sequence = 0;
+    std::vector<uint16_t> pixels;
+    std::string error;
+};
+struct LoupeContext { napi_threadsafe_function tsfn = nullptr; };
+struct LoupeSlot {
+    ComPtr<ID3D11Texture2D> staging;
+    ComPtr<ID3D11Query> ready;
+    bool pending = false;
+    uint32_t sequence = 0;
+    UINT validWidth = 0, validHeight = 0, destinationLeft = 0, destinationTop = 0;
+};
+std::mutex g_loupeMutex;
+std::thread g_loupeThread;
+std::atomic<bool> g_loupeStop{false};
+bool g_loupeRunning = false;
+
+void LoupeCallJs(napi_env env, napi_value callback, void*, void* data)
+{
+    std::unique_ptr<LoupeEvent> event(static_cast<LoupeEvent*>(data));
+    if (!env || !callback || !event) return;
+    napi_value value = nullptr, type = nullptr;
+    napi_create_object(env, &value);
+    const char* typeText = event->kind == LoupeEvent::Kind::Ready ? "ready"
+        : event->kind == LoupeEvent::Kind::Frame ? "frame" : "error";
+    napi_create_string_utf8(env, typeText, NAPI_AUTO_LENGTH, &type);
+    napi_set_named_property(env, value, "type", type);
+    if (event->kind == LoupeEvent::Kind::Frame) {
+        napi_value sequence = nullptr, pixels = nullptr, width = nullptr, height = nullptr;
+        void* copied = nullptr;
+        napi_create_uint32(env, event->sequence, &sequence);
+        napi_create_int32(env, 268, &width);
+        napi_create_int32(env, 268, &height);
+        napi_create_buffer_copy(env, event->pixels.size() * sizeof(uint16_t), event->pixels.data(), &copied, &pixels);
+        napi_set_named_property(env, value, "sequence", sequence);
+        napi_set_named_property(env, value, "width", width);
+        napi_set_named_property(env, value, "height", height);
+        napi_set_named_property(env, value, "pixels", pixels);
+    } else if (event->kind == LoupeEvent::Kind::Error) {
+        napi_value message = nullptr;
+        napi_create_string_utf8(env, event->error.c_str(), event->error.size(), &message);
+        napi_set_named_property(env, value, "message", message);
+    }
+    napi_value global = nullptr, ignored = nullptr;
+    napi_get_global(env, &global);
+    napi_call_function(env, global, callback, 1, &value, &ignored);
+}
+
+void SendLoupeEvent(LoupeContext* context, LoupeEvent* event)
+{
+    if (napi_call_threadsafe_function(context->tsfn, event, napi_tsfn_nonblocking) != napi_ok)
+        delete event;
+}
+
+void RunLoupeWorker(std::wstring deviceName, LoupeContext* callbackContext)
+{
+    const HRESULT comHr = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
+    const bool uninitializeCom = SUCCEEDED(comHr);
+    try {
+        ComPtr<IDXGIFactory1> factory;
+        HRESULT hr = CreateDXGIFactory1(IID_PPV_ARGS(&factory));
+        if (FAILED(hr)) throw std::runtime_error("CreateDXGIFactory1 failed.");
+        ComPtr<IDXGIAdapter1> adapter;
+        ComPtr<IDXGIOutput> output;
+        DXGI_OUTPUT_DESC outputDesc{};
+        for (UINT ai = 0; !output; ++ai) {
+            ComPtr<IDXGIAdapter1> candidateAdapter;
+            hr = factory->EnumAdapters1(ai, &candidateAdapter);
+            if (hr == DXGI_ERROR_NOT_FOUND) break;
+            if (FAILED(hr)) throw std::runtime_error("DXGI adapter enumeration failed.");
+            for (UINT oi = 0; ; ++oi) {
+                ComPtr<IDXGIOutput> candidateOutput;
+                hr = candidateAdapter->EnumOutputs(oi, &candidateOutput);
+                if (hr == DXGI_ERROR_NOT_FOUND) break;
+                if (FAILED(hr)) throw std::runtime_error("DXGI output enumeration failed.");
+                DXGI_OUTPUT_DESC desc{};
+                if (SUCCEEDED(candidateOutput->GetDesc(&desc)) && desc.AttachedToDesktop && deviceName == desc.DeviceName) {
+                    adapter = candidateAdapter; output = candidateOutput; outputDesc = desc; break;
+                }
+            }
+        }
+        if (!output) throw std::runtime_error("Requested DXGI output is not attached to the desktop.");
+        ComPtr<ID3D11Device> device;
+        ComPtr<ID3D11DeviceContext> context;
+        D3D_FEATURE_LEVEL featureLevel{};
+        const D3D_FEATURE_LEVEL levels[] = { D3D_FEATURE_LEVEL_11_1, D3D_FEATURE_LEVEL_11_0 };
+        hr = D3D11CreateDevice(adapter.Get(), D3D_DRIVER_TYPE_UNKNOWN, nullptr, D3D11_CREATE_DEVICE_BGRA_SUPPORT,
+            levels, ARRAYSIZE(levels), D3D11_SDK_VERSION, &device, &featureLevel, &context);
+        if (hr == E_INVALIDARG)
+            hr = D3D11CreateDevice(adapter.Get(), D3D_DRIVER_TYPE_UNKNOWN, nullptr, D3D11_CREATE_DEVICE_BGRA_SUPPORT,
+                levels + 1, 1, D3D11_SDK_VERSION, &device, &featureLevel, &context);
+        if (FAILED(hr)) throw std::runtime_error("D3D11CreateDevice failed.");
+        ComPtr<IDXGIOutput5> output5;
+        if (FAILED(output.As(&output5))) throw std::runtime_error("IDXGIOutput5 is unavailable.");
+        ComPtr<IDXGIOutputDuplication> duplication;
+        const DXGI_FORMAT formats[] = { DXGI_FORMAT_R16G16B16A16_FLOAT, DXGI_FORMAT_B8G8R8A8_UNORM };
+        hr = output5->DuplicateOutput1(device.Get(), 0, ARRAYSIZE(formats), formats, &duplication);
+        if (FAILED(hr)) {
+            ComPtr<IDXGIOutput1> output1;
+            if (FAILED(output.As(&output1)) || FAILED(output1->DuplicateOutput(device.Get(), &duplication)))
+                throw std::runtime_error("DXGI Desktop Duplication initialization failed.");
+        }
+
+        ComPtr<IDXGIResource> initialResource;
+        DXGI_OUTDUPL_FRAME_INFO initialInfo{};
+        hr = duplication->AcquireNextFrame(3000, &initialInfo, &initialResource);
+        if (FAILED(hr)) throw std::runtime_error("AcquireNextFrame timed out while starting the loupe.");
+        ComPtr<ID3D11Texture2D> initialTexture;
+        if (FAILED(initialResource.As(&initialTexture))) {
+            duplication->ReleaseFrame();
+            throw std::runtime_error("Initial desktop frame is not a D3D11 texture.");
+        }
+        D3D11_TEXTURE2D_DESC desktopDesc{};
+        initialTexture->GetDesc(&desktopDesc);
+        if (desktopDesc.Format != DXGI_FORMAT_R16G16B16A16_FLOAT
+            && desktopDesc.Format != DXGI_FORMAT_B8G8R8A8_UNORM
+            && desktopDesc.Format != DXGI_FORMAT_B8G8R8A8_UNORM_SRGB) {
+            duplication->ReleaseFrame();
+            throw std::runtime_error("DXGI loupe received an unsupported desktop format.");
+        }
+
+        constexpr UINT cropSize = 268;
+        constexpr size_t pixelCount = static_cast<size_t>(cropSize) * cropSize * 4;
+        D3D11_TEXTURE2D_DESC stagingDesc{};
+        stagingDesc.Width = cropSize; stagingDesc.Height = cropSize;
+        stagingDesc.MipLevels = 1; stagingDesc.ArraySize = 1;
+        stagingDesc.Format = desktopDesc.Format; stagingDesc.SampleDesc.Count = 1;
+        stagingDesc.Usage = D3D11_USAGE_STAGING; stagingDesc.CPUAccessFlags = D3D11_CPU_ACCESS_READ;
+        D3D11_QUERY_DESC queryDesc{}; queryDesc.Query = D3D11_QUERY_EVENT;
+        std::array<LoupeSlot, 3> slots;
+        for (auto& slot : slots) {
+            if (FAILED(device->CreateTexture2D(&stagingDesc, nullptr, &slot.staging))
+                || FAILED(device->CreateQuery(&queryDesc, &slot.ready))) {
+                duplication->ReleaseFrame();
+                throw std::runtime_error("Could not create asynchronous loupe readback slots.");
+            }
+        }
+        uint32_t sequence = 0;
+        size_t nextSlot = 0;
+        POINT previousCursor{};
+        bool haveCursor = false;
+        auto submitCrop = [&](ID3D11Texture2D* desktop, const POINT& cursor) {
+            if (cursor.x < outputDesc.DesktopCoordinates.left || cursor.x >= outputDesc.DesktopCoordinates.right
+                || cursor.y < outputDesc.DesktopCoordinates.top || cursor.y >= outputDesc.DesktopCoordinates.bottom) return;
+            size_t selected = slots.size();
+            for (size_t offset = 0; offset < slots.size(); ++offset) {
+                const size_t index = (nextSlot + offset) % slots.size();
+                if (!slots[index].pending) { selected = index; break; }
+            }
+            if (selected == slots.size()) return;
+            auto& slot = slots[selected];
+            const LONG centerX = cursor.x - outputDesc.DesktopCoordinates.left;
+            const LONG centerY = cursor.y - outputDesc.DesktopCoordinates.top;
+            const LONG requestedLeft = centerX - static_cast<LONG>(cropSize / 2);
+            const LONG requestedTop = centerY - static_cast<LONG>(cropSize / 2);
+            const LONG sourceLeft = std::max<LONG>(0, requestedLeft);
+            const LONG sourceTop = std::max<LONG>(0, requestedTop);
+            const LONG sourceRight = std::min<LONG>(static_cast<LONG>(desktopDesc.Width), requestedLeft + cropSize);
+            const LONG sourceBottom = std::min<LONG>(static_cast<LONG>(desktopDesc.Height), requestedTop + cropSize);
+            if (sourceRight <= sourceLeft || sourceBottom <= sourceTop) return;
+            slot.validWidth = static_cast<UINT>(sourceRight - sourceLeft);
+            slot.validHeight = static_cast<UINT>(sourceBottom - sourceTop);
+            slot.destinationLeft = static_cast<UINT>(sourceLeft - requestedLeft);
+            slot.destinationTop = static_cast<UINT>(sourceTop - requestedTop);
+            D3D11_BOX box{ static_cast<UINT>(sourceLeft), static_cast<UINT>(sourceTop), 0,
+                static_cast<UINT>(sourceRight), static_cast<UINT>(sourceBottom), 1 };
+            context->CopySubresourceRegion(slot.staging.Get(), 0, slot.destinationLeft, slot.destinationTop, 0, desktop, 0, &box);
+            context->End(slot.ready.Get());
+            slot.sequence = ++sequence;
+            slot.pending = true;
+            nextSlot = (selected + 1) % slots.size();
+        };
+        auto collectFrames = [&]() {
+            std::unique_ptr<LoupeEvent> latest;
+            for (auto& slot : slots) {
+                if (!slot.pending) continue;
+                const HRESULT ready = context->GetData(slot.ready.Get(), nullptr, 0, D3D11_ASYNC_GETDATA_DONOTFLUSH);
+                if (ready == S_FALSE) continue;
+                if (FAILED(ready)) throw std::runtime_error("Could not poll DXGI loupe readback.");
+                D3D11_MAPPED_SUBRESOURCE mapped{};
+                const HRESULT mapHr = context->Map(slot.staging.Get(), 0, D3D11_MAP_READ, D3D11_MAP_FLAG_DO_NOT_WAIT, &mapped);
+                if (mapHr == DXGI_ERROR_WAS_STILL_DRAWING) continue;
+                if (FAILED(mapHr)) throw std::runtime_error("Could not map completed DXGI loupe crop.");
+                auto event = std::make_unique<LoupeEvent>();
+                event->kind = LoupeEvent::Kind::Frame;
+                event->sequence = slot.sequence;
+                event->pixels.assign(pixelCount, 0);
+                const size_t sourceBpp = desktopDesc.Format == DXGI_FORMAT_R16G16B16A16_FLOAT ? 8 : 4;
+                for (UINT row = 0; row < slot.validHeight; ++row) {
+                    const auto* sourceRow = static_cast<const uint8_t*>(mapped.pData)
+                        + static_cast<size_t>(slot.destinationTop + row) * mapped.RowPitch
+                        + static_cast<size_t>(slot.destinationLeft) * sourceBpp;
+                    auto* target = event->pixels.data()
+                        + (static_cast<size_t>(slot.destinationTop + row) * cropSize + slot.destinationLeft) * 4;
+                    if (sourceBpp == 8) std::memcpy(target, sourceRow, static_cast<size_t>(slot.validWidth) * 8);
+                    else for (UINT x = 0; x < slot.validWidth; ++x) {
+                        const uint8_t* p = sourceRow + static_cast<size_t>(x) * 4;
+                        target[x * 4] = FloatToHalf(SrgbToLinear(p[2]));
+                        target[x * 4 + 1] = FloatToHalf(SrgbToLinear(p[1]));
+                        target[x * 4 + 2] = FloatToHalf(SrgbToLinear(p[0]));
+                        target[x * 4 + 3] = FloatToHalf(1.0f);
+                    }
+                }
+                context->Unmap(slot.staging.Get(), 0);
+                slot.pending = false;
+                if (!latest || event->sequence > latest->sequence) latest = std::move(event);
+            }
+            if (latest) SendLoupeEvent(callbackContext, latest.release());
+        };
+
+        POINT cursor{};
+        if (!GetCursorPos(&cursor)) { duplication->ReleaseFrame(); throw std::runtime_error("GetCursorPos failed while starting the loupe."); }
+        submitCrop(initialTexture.Get(), cursor);
+        previousCursor = cursor; haveCursor = true;
+        duplication->ReleaseFrame();
+        SendLoupeEvent(callbackContext, new LoupeEvent{LoupeEvent::Kind::Ready});
+
+        while (!g_loupeStop.load(std::memory_order_relaxed)) {
+            collectFrames();
+            ComPtr<IDXGIResource> frameResource;
+            DXGI_OUTDUPL_FRAME_INFO frameInfo{};
+            const HRESULT acquireHr = duplication->AcquireNextFrame(8, &frameInfo, &frameResource);
+            if (acquireHr == DXGI_ERROR_WAIT_TIMEOUT) continue;
+            if (FAILED(acquireHr)) throw std::runtime_error("AcquireNextFrame failed in DXGI loupe session.");
+            POINT currentCursor{};
+            if (GetCursorPos(&currentCursor)
+                && (!haveCursor || currentCursor.x != previousCursor.x || currentCursor.y != previousCursor.y)) {
+                ComPtr<ID3D11Texture2D> desktop;
+                if (SUCCEEDED(frameResource.As(&desktop))) submitCrop(desktop.Get(), currentCursor);
+                previousCursor = currentCursor; haveCursor = true;
+            }
+            duplication->ReleaseFrame();
+        }
+    } catch (const std::exception& e) {
+        auto* event = new LoupeEvent(); event->kind = LoupeEvent::Kind::Error; event->error = e.what();
+        SendLoupeEvent(callbackContext, event);
+    } catch (...) {
+        auto* event = new LoupeEvent(); event->kind = LoupeEvent::Kind::Error;
+        event->error = "Unexpected native error in DXGI loupe session."; SendLoupeEvent(callbackContext, event);
+    }
+    if (uninitializeCom) CoUninitialize();
+    napi_release_threadsafe_function(callbackContext->tsfn, napi_tsfn_release);
+    delete callbackContext;
+}
+
+napi_value StartLoupe(napi_env env, napi_callback_info info)
+{
+    size_t argc = 2; napi_value argv[2]{};
+    if (napi_get_cb_info(env, info, &argc, argv, nullptr, nullptr) != napi_ok || argc != 2) {
+        napi_throw_type_error(env, nullptr, "startLoupe expects deviceName and callback."); return nullptr;
+    }
+    napi_valuetype callbackType{};
+    if (napi_typeof(env, argv[1], &callbackType) != napi_ok || callbackType != napi_function) {
+        napi_throw_type_error(env, nullptr, "startLoupe callback must be a function."); return nullptr;
+    }
+    size_t length = 0;
+    if (napi_get_value_string_utf16(env, argv[0], nullptr, 0, &length) != napi_ok) {
+        napi_throw_type_error(env, nullptr, "deviceName must be a string."); return nullptr;
+    }
+    std::u16string utf16(length + 1, u'\0');
+    napi_get_value_string_utf16(env, argv[0], reinterpret_cast<char16_t*>(utf16.data()), utf16.size(), &length);
+    std::wstring deviceName(reinterpret_cast<const wchar_t*>(utf16.data()), length);
+    std::lock_guard<std::mutex> lock(g_loupeMutex);
+    if (g_loupeThread.joinable()) { g_loupeStop.store(true, std::memory_order_relaxed); g_loupeThread.join(); }
+    g_loupeRunning = false;
+    auto* callbackContext = new LoupeContext();
+    napi_value resourceName = nullptr;
+    napi_create_string_utf8(env, "DXGI native loupe", NAPI_AUTO_LENGTH, &resourceName);
+    if (napi_create_threadsafe_function(env, argv[1], nullptr, resourceName, 1, 1,
+        nullptr, nullptr, nullptr, LoupeCallJs, &callbackContext->tsfn) != napi_ok) {
+        delete callbackContext; napi_throw_error(env, nullptr, "Could not create DXGI loupe callback."); return nullptr;
+    }
+    g_loupeStop.store(false, std::memory_order_relaxed);
+    try { g_loupeThread = std::thread(RunLoupeWorker, std::move(deviceName), callbackContext); }
+    catch (...) {
+        napi_release_threadsafe_function(callbackContext->tsfn, napi_tsfn_abort);
+        delete callbackContext; napi_throw_error(env, nullptr, "Could not start DXGI loupe worker thread."); return nullptr;
+    }
+    g_loupeRunning = true;
+    napi_value started = nullptr; napi_get_boolean(env, true, &started); return started;
+}
+
+napi_value StopLoupe(napi_env env, napi_callback_info)
+{
+    g_loupeStop.store(true, std::memory_order_relaxed);
+    std::lock_guard<std::mutex> lock(g_loupeMutex);
+    if (g_loupeThread.joinable()) g_loupeThread.join();
+    g_loupeRunning = false;
+    napi_value stopped = nullptr; napi_get_boolean(env, true, &stopped); return stopped;
+}
+
 napi_value GetApiVersion(napi_env env, napi_callback_info)
 {
     uint32_t version = 0;
@@ -426,9 +725,11 @@ napi_value Initialize(napi_env env, napi_value exports)
     napi_property_descriptor properties[] = {
         { "getApiVersion", nullptr, GetApiVersion, nullptr, nullptr, nullptr, napi_default, nullptr },
         { "enumerateOutputs", nullptr, EnumerateOutputs, nullptr, nullptr, nullptr, napi_default, nullptr },
-        { "captureRegion", nullptr, CaptureRegion, nullptr, nullptr, nullptr, napi_default, nullptr }
+        { "captureRegion", nullptr, CaptureRegion, nullptr, nullptr, nullptr, napi_default, nullptr },
+        { "startLoupe", nullptr, StartLoupe, nullptr, nullptr, nullptr, napi_default, nullptr },
+        { "stopLoupe", nullptr, StopLoupe, nullptr, nullptr, nullptr, napi_default, nullptr }
     };
-    if (napi_define_properties(env, exports, 3, properties) != napi_ok) return nullptr;
+    if (napi_define_properties(env, exports, 5, properties) != napi_ok) return nullptr;
     return exports;
 }
 
