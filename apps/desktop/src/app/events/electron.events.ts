@@ -380,8 +380,7 @@ const captureHdrFrame = async (target: CaptureTarget): Promise<CapturedHdrFrame>
   const captured = await captureDxgiRegion(monitor.deviceName, 0, 0, monitor.width, monitor.height);
   const frame: CapturedHdrFrame = {
     targetKey: captureTargetKey(target), width: captured.width, height: captured.height,
-    buffer: Buffer.from(captured.pixels.buffer, captured.pixels.byteOffset, captured.pixels.byteLength),
-    selectionAction: selection.action
+    buffer: Buffer.from(captured.pixels.buffer, captured.pixels.byteOffset, captured.pixels.byteLength)
   };
   cachedHdrFrame = frame;
   return frame;
