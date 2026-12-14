@@ -3,6 +3,8 @@
 #include <node_api.h>
 
 #include <windows.h>
+#include <wincodec.h>
+#include <oleauto.h>
 #include <d3d11.h>
 #include <d3dcompiler.h>
 #include <dxgi1_6.h>
@@ -10,6 +12,7 @@
 
 #include <string>
 #include <vector>
+#include <cstdio>
 #include <cstring>
 #include <cmath>
 #include <stdexcept>
