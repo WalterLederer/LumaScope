@@ -596,6 +596,7 @@ const selectCaptureRectangle = async (ownerWindow?: Electron.BrowserWindow | nul
   const position = displays.findIndex(display => display.id === activeDisplay.id);
   const display = displays[position];
   const monitors = enumerateDxgiMonitors();
+  markPreparationStage('displayAndDxgiEnumeration');
   const themeWindow = ownerWindow && !ownerWindow.isDestroyed() ? ownerWindow : App.mainWindow;
   const appTheme: 'dark' | 'light' = themeWindow && !themeWindow.isDestroyed() && !themeWindow.webContents.isDestroyed()
     ? await themeWindow.webContents.executeJavaScript("document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light'").catch(() => 'light' as const)
@@ -683,6 +684,7 @@ const selectCaptureRectangle = async (ownerWindow?: Electron.BrowserWindow | nul
         'addEventListener("pointerup",e=>{if(e.button===0)complete(e)});addEventListener("mouseup",e=>{if(e.button===0)complete(e)});',
         '})();</script></body></html>'
       ].join('');
+      markPreparationStage('htmlBuild');
       const window = new BrowserWindow({
         x: display.bounds.x, y: display.bounds.y, width: display.bounds.width, height: display.bounds.height,
         frame: false, transparent: true, backgroundColor: '#00000000', hasShadow: false,
