@@ -735,7 +735,6 @@ const selectCaptureRectangle = async (ownerWindow?: Electron.BrowserWindow | nul
         .then(async () => {
           markPreparationStage('windowLoad');
           if (settled || window.isDestroyed()) return;
-          if (settled || window.isDestroyed()) return;
           readyCount++;
           if (readyCount !== 1 || preparingAndShowing) return;
           preparingAndShowing = true;
