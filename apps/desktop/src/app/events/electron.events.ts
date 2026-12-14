@@ -795,7 +795,7 @@ const selectCaptureRectangle = async (ownerWindow?: Electron.BrowserWindow | nul
   });
 };
 
-const captureRectangleFrame = async (ownerWindow?: Electron.BrowserWindow | null, clipboardOnly = false): Promise<CapturedHdrFrame> => {
+const captureRectangleFrame = async (ownerWindow?: Electron.BrowserWindow | null, nativeSdrOutput = false): Promise<CapturedHdrFrame> => {
   const selectionStarted = performance.now();
   const selection = await selectCaptureRectangle(ownerWindow);
   const selectionResolvedAt = performance.now();
@@ -812,8 +812,7 @@ const captureRectangleFrame = async (ownerWindow?: Electron.BrowserWindow | null
     width: Math.round(selection.width / selection.scaleFactor),
     height: Math.round(selection.height / selection.scaleFactor)
   };
-  // Keep the selected bounds pending until clipboard.write succeeds; the
-  // completion feedback is shown by Capture.copyPreviewToClipboard.
+  // Keep the selected bounds pending until the native clipboard write succeeds.
   // selectCaptureRectangle already converts the CSS selection to physical pixels.
   // Apply the scale only to the small visual-border inset, never to the coordinates again.
   const scale = selection.scaleFactor;
@@ -825,7 +824,7 @@ const captureRectangleFrame = async (ownerWindow?: Electron.BrowserWindow | null
   const height = selection.height - bottomInset;
   if (width < 8 || height < 8) throw new Error('The selected rectangle is outside the display.');
   const captureStarted = performance.now();
-  if (clipboardOnly) {
+  if (nativeSdrOutput) {
     try {
       const capturedSdr = await captureDxgiLoupeRegionSdr(left, top, width, height);
       console.info('[Capture Rectangle] GPU SDR conversion', {
