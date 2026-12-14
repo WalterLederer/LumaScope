@@ -72,10 +72,6 @@
         "to": "hdr-capture/lumascope_dxgi.node"
       },
       {
-        "from": "tools/hdr-capture-prototype/stage/lumascope_dxgi_loupe.exe",
-        "to": "hdr-capture/lumascope_dxgi_loupe.exe"
-      },
-      {
         "from": "README.md",
         "to": "docs/README.md"
       },
