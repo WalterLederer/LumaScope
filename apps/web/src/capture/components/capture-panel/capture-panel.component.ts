@@ -971,6 +971,7 @@ export class CapturePanelComponent {
     }
     this.error.set(null);
     const isRectangle = (targetOverride ?? this.selectedCaptureTarget())?.kind === 'rectangle';
+    const previousFrame = this.previewFrame();
     await this.previewNow(targetOverride, isRectangle);
     const frame = this.previewFrame();
     if (!frame) return;
@@ -1001,7 +1002,10 @@ export class CapturePanelComponent {
       this.status.set('');
       this.error.set(error instanceof Error ? error.message : String(error));
     } finally {
-      if (this.clipboardOnlyFrame === frame) this.clipboardOnlyFrame = null;
+      if (this.clipboardOnlyFrame === frame) {
+        this.clipboardOnlyFrame = null;
+        this.previewFrame.set(previousFrame);
+      }
       this.capturing.set(false);
     }
   };
