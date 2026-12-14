@@ -29,6 +29,32 @@
 #include <OsmAndCore/Map/MapStylesCollection.h>
 #include <OsmAndCore/Map/ObfMapObjectsProvider.h>
 
+class OffscreenAtlasRasterLayerProvider final : public OsmAnd::MapRasterLayerProvider_Software
+{
+public:
+    explicit OffscreenAtlasRasterLayerProvider(
+        const std::shared_ptr<OsmAnd::MapPrimitivesProvider>& primitivesProvider)
+        : OsmAnd::MapRasterLayerProvider_Software(primitivesProvider, true, true, true)
+    {
+    }
+
+    bool obtainData(
+        const OsmAnd::IMapDataProvider::Request& request,
+        std::shared_ptr<OsmAnd::IMapDataProvider::Data>& outData,
+        std::shared_ptr<OsmAnd::Metric>* const pOutMetric = nullptr) override
+    {
+        return OsmAnd::MapRasterLayerProvider_Software::obtainData(request, outData, pOutMetric);
+    }
+
+    void obtainDataAsync(
+        const OsmAnd::IMapDataProvider::Request& request,
+        const OsmAnd::IMapDataProvider::ObtainDataAsyncCallback callback,
+        const bool collectMetric = false) override
+    {
+        OsmAnd::MapRasterLayerProvider_Software::obtainDataAsync(request, callback, collectMetric);
+    }
+};
+
 namespace
 {
 constexpr int kTileSize = 256;
@@ -92,7 +118,7 @@ int main(int argc, char* argv[])
 {
     if (argc < 5 || argc > 8)
     {
-        std::cerr << "Usage: osmand_atlas_offscreen_renderer_poc.exe <map.obf> <resources-root> <style-file> <output.png> [longitude] [latitude] [zoom]\\n";
+        std::cerr << "Usage: osmand_atlas_offscreen_renderer_poc.exe <map.obf> <resources-root> <style-file> <output.png> [longitude] [latitude] [zoom]\n";
         return 2;
     }
 
@@ -108,22 +134,22 @@ int main(int argc, char* argv[])
     OsmAndOffscreenGlContext gl;
     if (!gl.initialize(width, height, error))
     {
-        std::cerr << "Offscreen GL initialization failed: " << error.toStdString() << "\\n";
+        std::cerr << "Offscreen GL initialization failed: " << error.toStdString() << "\n";
         return 3;
     }
     if (!gl.makeCurrent(error) || !gl.bindFramebuffer(error))
     {
-        std::cerr << "Offscreen framebuffer setup failed: " << error.toStdString() << "\\n";
+        std::cerr << "Offscreen framebuffer setup failed: " << error.toStdString() << "\n";
         return 4;
     }
 
     std::cout << "OpenGL: " << gl.openGlVendor().toStdString() << " | "
               << gl.openGlRenderer().toStdString() << " | "
-              << gl.openGlVersion().toStdString() << "\\n";
+              << gl.openGlVersion().toStdString() << "\n";
 
     if (!OsmAndCoreRuntime::instance().acquire(args.at(2), error))
     {
-        std::cerr << "OsmAnd Core initialization failed: " << error.toStdString() << "\\n";
+        std::cerr << "OsmAnd Core initialization failed: " << error.toStdString() << "\n";
         return 5;
     }
 
@@ -154,7 +180,7 @@ int main(int argc, char* argv[])
 
     if (!loadStyleChain(args.at(3), args.at(2), styles, error))
     {
-        std::cerr << "Style loading failed: " << error.toStdString() << "\\n";
+        std::cerr << "Style loading failed: " << error.toStdString() << "\n";
         cleanup();
         return 6;
     }
@@ -166,7 +192,7 @@ int main(int argc, char* argv[])
     const auto mapStyle = styles->getResolvedStyleByName(styleName);
     if (!mapStyle)
     {
-        std::cerr << "Unable to resolve rendering style: " << styleName.toStdString() << "\\n";
+        std::cerr << "Unable to resolve rendering style: " << styleName.toStdString() << "\n";
         cleanup();
         return 7;
     }
@@ -180,13 +206,12 @@ int main(int argc, char* argv[])
         objectsProvider, primitiviser, kTileSize);
     symbolsProvider = std::make_shared<OsmAnd::MapObjectsSymbolsProvider>(
         primitivesProvider, kTileSize, std::shared_ptr<const OsmAnd::SymbolRasterizer>(), true);
-    rasterProvider = std::make_shared<OsmAnd::MapRasterLayerProvider_Software>(
-        primitivesProvider, true, true, true);
+    rasterProvider = std::make_shared<OffscreenAtlasRasterLayerProvider>(primitivesProvider);
 
     renderer = OsmAnd::createMapRenderer(OsmAnd::MapRendererClass::AtlasMapRenderer_OpenGL2plus);
     if (!renderer)
     {
-        std::cerr << "No supported Atlas renderer found\\n";
+        std::cerr << "No supported Atlas renderer found\n";
         cleanup();
         return 8;
     }
@@ -196,7 +221,7 @@ int main(int argc, char* argv[])
     setup.displayDensityFactor = 1.0f;
     if (!renderer->setup(setup))
     {
-        std::cerr << "Atlas renderer setup failed\\n";
+        std::cerr << "Atlas renderer setup failed\n";
         cleanup();
         return 9;
     }
@@ -220,7 +245,7 @@ int main(int argc, char* argv[])
     renderer->setSymbolsOpacity(1.0f, true);
     if (!renderer->initializeRendering(true))
     {
-        std::cerr << "Atlas initializeRendering failed\\n";
+        std::cerr << "Atlas initializeRendering failed\n";
         cleanup();
         return 10;
     }
@@ -251,7 +276,7 @@ int main(int argc, char* argv[])
     int stride = 0;
     if (!gl.readRgba(pixels, outWidth, outHeight, stride, error))
     {
-        std::cerr << "Framebuffer readback failed: " << error.toStdString() << "\\n";
+        std::cerr << "Framebuffer readback failed: " << error.toStdString() << "\n";
         cleanup();
         return 11;
     }
@@ -259,18 +284,18 @@ int main(int argc, char* argv[])
         outWidth, outHeight, stride, QImage::Format_RGBA8888);
     if (!image.copy().save(args.at(4), "PNG"))
     {
-        std::cerr << "Failed to save output image\\n";
+        std::cerr << "Failed to save output image\n";
         cleanup();
         return 12;
     }
 
-    std::cout << "PNG: " << args.at(4).toStdString() << "\\n"
-              << "Size: " << outWidth << " x " << outHeight << "\\n"
-              << "Frames: " << frames << "\\n"
-              << "Wait ms: " << elapsed.elapsed() << "\\n"
-              << "Atlas idle: " << (renderer->isIdle() ? "yes" : "no") << "\\n"
-              << "Frame invalidated: " << (renderer->isFrameInvalidated() ? "yes" : "no") << "\\n"
-              << "Frame settled: " << (settled ? "yes" : "no") << "\\n";
+    std::cout << "PNG: " << args.at(4).toStdString() << "\n"
+              << "Size: " << outWidth << " x " << outHeight << "\n"
+              << "Frames: " << frames << "\n"
+              << "Wait ms: " << elapsed.elapsed() << "\n"
+              << "Atlas idle: " << (renderer->isIdle() ? "yes" : "no") << "\n"
+              << "Frame invalidated: " << (renderer->isFrameInvalidated() ? "yes" : "no") << "\n"
+              << "Frame settled: " << (settled ? "yes" : "no") << "\n";
 
     cleanup();
     gl.releaseFramebuffer();
