@@ -421,6 +421,14 @@ add_executable(osmand_atlas_offscreen_context_poc
     src/osmand_offscreen_gl_context.h
 )
 
+# Exercise the real OsmAnd Atlas renderer on the validated offscreen context.
+add_executable(osmand_atlas_offscreen_renderer_poc
+    ${OSMAND_COMMON_SOURCES}
+    src/osmand_offscreen_gl_context.cpp
+    src/osmand_offscreen_gl_context.h
+    src/atlas_offscreen_renderer_poc.cpp
+)
+
 # Persistent Atlas process. Kept separate from the existing tile helper.
 add_executable(osmand_atlas_render_helper
     ${OSMAND_COMMON_SOURCES}
@@ -493,6 +501,19 @@ target_link_libraries(osmand_atlas_offscreen_context_poc
         Qt6::Gui
         Qt6::OpenGL
 )
+
+target_link_libraries(osmand_atlas_offscreen_renderer_poc
+    PRIVATE
+        OsmAndCoreTools_static
+        Qt6::Core
+        Qt6::Network
+        Qt6::Gui
+        Qt6::OpenGL
+        Qt6::Sql
+        dwrite
+)
+target_include_directories(osmand_atlas_offscreen_renderer_poc PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src")
+target_link_options(osmand_atlas_offscreen_renderer_poc PRIVATE "-Wl,-u,DWriteCreateFactory")
 target_link_options(osmand_atlas_frame_poc
     PRIVATE
         "-Wl,-u,DWriteCreateFactory"
@@ -575,6 +596,15 @@ set_target_properties(osmand_atlas_offscreen_context_poc PROPERTIES
     RUNTIME_OUTPUT_DIRECTORY_MINSIZEREL "${DIST_DIR}"
 )
 
+set_target_properties(osmand_atlas_offscreen_renderer_poc PROPERTIES
+    OUTPUT_NAME "osmand_atlas_offscreen_renderer_poc"
+    RUNTIME_OUTPUT_DIRECTORY "${DIST_DIR}"
+    RUNTIME_OUTPUT_DIRECTORY_DEBUG "${DIST_DIR}"
+    RUNTIME_OUTPUT_DIRECTORY_RELEASE "${DIST_DIR}"
+    RUNTIME_OUTPUT_DIRECTORY_RELWITHDEBINFO "${DIST_DIR}"
+    RUNTIME_OUTPUT_DIRECTORY_MINSIZEREL "${DIST_DIR}"
+)
+
 set_target_properties(osmand_atlas_render_helper PROPERTIES
     OUTPUT_NAME "osmand_atlas_render_helper"
     RUNTIME_OUTPUT_DIRECTORY "${DIST_DIR}"
@@ -646,6 +676,15 @@ if(CMAKE_TARGET_OS STREQUAL "windows")
                 --no-system-d3d-compiler
                 --no-opengl-sw
                 "$<TARGET_FILE:osmand_atlas_offscreen_context_poc>"
+            COMMAND_EXPAND_LISTS
+            VERBATIM
+        )
+        add_custom_command(TARGET osmand_atlas_offscreen_renderer_poc POST_BUILD
+            COMMAND "${_windeployqt}"
+                --no-translations
+                --no-system-d3d-compiler
+                --no-opengl-sw
+                "$<TARGET_FILE:osmand_atlas_offscreen_renderer_poc>"
             COMMAND_EXPAND_LISTS
             VERBATIM
         )
