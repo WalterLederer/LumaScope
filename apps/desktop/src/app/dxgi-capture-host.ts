@@ -47,7 +47,7 @@ export const getDxgiNativeAddon = (): DxgiNativeAddon => {
   const requireFromDesktop = nodeModule.createRequire(join(__dirname, 'package.json'));
   nativeAddon = requireFromDesktop(addonPath) as DxgiNativeAddon;
   if (typeof nativeAddon.encodeJxr !== 'function' || typeof nativeAddon.captureRegion !== 'function' || typeof nativeAddon.captureLoupeRegion !== 'function' || typeof nativeAddon.captureLoupeRegionSdr !== 'function') {
-    throw new Error('The native DXGI module is missing a required capture API. Rebuild the native module.');
+    throw new Error('The native DXGI/WIC module is missing a required API. Rebuild it with npm run build:dxgi-native.');
   }
   return nativeAddon;
 };
