@@ -583,8 +583,8 @@ if (-not (Test-Path -LiteralPath $previewHostPackagePath -PathType Leaf)) {
 Write-Host "Windows preview host package copy verified" -ForegroundColor Green
 
 # Verify the native DXGI Node-API addon is included unchanged in the Windows package.
-$dxgiNativeStagePath = Join-Path $projectDir "tools\\dxgi-native\\stage\\lumascope_dxgi.node"
-$dxgiNativePackagePath = Join-Path $projectDir "dist\\executables\\win-unpacked\\resources\\hdr-capture\\lumascope_dxgi.node"
+$dxgiNativeStagePath = Join-Path $projectDir "tools\dxgi-native\stage\lumascope_dxgi.node"
+$dxgiNativePackagePath = Join-Path $projectDir "dist\executables\win-unpacked\resources\hdr-capture\lumascope_dxgi.node"
 if (-not (Test-Path -LiteralPath $dxgiNativeStagePath -PathType Leaf)) {
     throw "DXGI Node-API addon was not built: $dxgiNativeStagePath"
 }
