@@ -1,7 +1,5 @@
 #pragma once
 
-#include <OsmAndCore/QtExtensions.h>
-
 #include <memory>
 
 #include <QByteArray>
