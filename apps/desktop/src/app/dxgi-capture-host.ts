@@ -16,7 +16,7 @@ export interface DxgiNativeAddon {
     height: number;
     pixels: Buffer;
   }>;
-  captureLoupeRegionSdr(left: number, top: number, width: number, height: number, brightness: number): Promise<{
+  captureLoupeRegionSdr(left: number, top: number, width: number, height: number): Promise<{
     width: number;
     height: number;
     pixels: Buffer;
@@ -74,16 +74,15 @@ export const captureDxgiLoupeRegionSdr = async (
   left: number,
   top: number,
   width: number,
-  height: number,
-  brightness = 1
+  height: number
 ): Promise<{ width: number; height: number; pixels: Uint8Array }> => {
   if (process.platform !== 'win32') throw new Error('DXGI loupe capture is available only on Windows.');
   if (![left, top, width, height].every(Number.isSafeInteger)
     || left < 0 || top < 0 || width < 1 || height < 1 || width > 65535 || height > 65535
-    || !Number.isFinite(brightness) || brightness < 0 || brightness > 16) {
+    ) {
     throw new Error('Invalid DXGI SDR capture region or brightness.');
   }
-  const capture = await getDxgiNativeAddon().captureLoupeRegionSdr(left, top, width, height, brightness);
+  const capture = await getDxgiNativeAddon().captureLoupeRegionSdr(left, top, width, height);
   if (capture.format !== 'bgra8' || capture.width !== width || capture.height !== height
     || !Buffer.isBuffer(capture.pixels) || capture.pixels.byteLength !== width * height * 4) {
     throw new Error('The native DXGI module returned an invalid SDR capture buffer.');
