@@ -377,6 +377,8 @@ set(OSMAND_COMMON_SOURCES
     src/file_system_core_resources_provider.h
     src/osmand_core_runtime.cpp
     src/osmand_core_runtime.h
+    src/osmand_hillshade_service.cpp
+    src/osmand_hillshade_service.h
 )
 
 add_executable(osmand_render_helper
@@ -453,6 +455,7 @@ target_link_libraries(osmand_native_widget
         Qt6::Gui
         Qt6::Widgets
         Qt6::OpenGL
+        Qt6::Sql
         dwrite
 )
 
