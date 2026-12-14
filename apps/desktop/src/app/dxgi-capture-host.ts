@@ -1,6 +1,5 @@
 import { app } from 'electron';
 import { existsSync } from 'node:fs';
-import { createRequire } from 'node:module';
 import { join } from 'node:path';
 
 export interface DxgiCapturedRegion {
@@ -21,7 +20,6 @@ export interface DxgiNativeAddon {
   stopLoupe(): boolean;
 }
 
-const nodeRequire = createRequire(__filename);
 let nativeAddon: DxgiNativeAddon | null = null;
 
 export const getDxgiNativeAddon = (): DxgiNativeAddon => {
@@ -32,7 +30,10 @@ export const getDxgiNativeAddon = (): DxgiNativeAddon => {
   if (!existsSync(addonPath)) {
     throw new Error('The native DXGI Node-API module is missing. Run npm run build:dxgi-native first.');
   }
-  nativeAddon = nodeRequire(addonPath) as DxgiNativeAddon;
+  const nodeModule = process.getBuiltinModule('node:module') as typeof import('node:module') | undefined;
+  if (!nodeModule) throw new Error('Node.js module API is unavailable.');
+  const requireFromDesktop = nodeModule.createRequire(join(__dirname, 'package.json'));
+  nativeAddon = requireFromDesktop(addonPath) as DxgiNativeAddon;
   if (typeof nativeAddon.captureRegion !== 'function') {
     throw new Error('The native DXGI module does not expose captureRegion(). Rebuild the native module.');
   }
