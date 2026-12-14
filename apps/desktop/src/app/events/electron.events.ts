@@ -374,6 +374,7 @@ const captureHdrFrame = async (target: CaptureTarget): Promise<CapturedHdrFrame>
   if (process.platform !== 'win32') throw new Error('DXGI Desktop Duplication is currently supported on Windows only.');
   if (target?.kind !== 'monitor') throw new Error('DXGI monitor acquisition requires a monitor target.');
   const monitors = enumerateDxgiMonitors();
+  markPreparationStage('displayAndDxgiEnumeration');
   const monitor = monitors[target.index - 1];
   if (!monitor?.deviceName) throw new Error('The selected monitor could not be mapped to a DXGI output.');
   const captured = await captureDxgiRegion(monitor.deviceName, 0, 0, monitor.width, monitor.height);
@@ -581,6 +582,14 @@ const selectCaptureRectangle = async (ownerWindow?: Electron.BrowserWindow | nul
   displayBounds: Electron.Rectangle; x: number; y: number; width: number; height: number;
   dragDurationMs: number; selectionReceivedAt: number;
 }> => {
+  const preparationStartedAt = performance.now();
+  const preparationStages: Record<string, number> = {};
+  let preparationMark = preparationStartedAt;
+  const markPreparationStage = (name: string): void => {
+    const now = performance.now();
+    preparationStages[name] = Math.round((now - preparationMark) * 10) / 10;
+    preparationMark = now;
+  };
   const displays = screen.getAllDisplays();
   const cursor = screen.getCursorScreenPoint();
   const activeDisplay = screen.getDisplayNearestPoint(cursor);
@@ -591,6 +600,7 @@ const selectCaptureRectangle = async (ownerWindow?: Electron.BrowserWindow | nul
   const appTheme: 'dark' | 'light' = themeWindow && !themeWindow.isDestroyed() && !themeWindow.webContents.isDestroyed()
     ? await themeWindow.webContents.executeJavaScript("document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light'").catch(() => 'light' as const)
     : 'light';
+  markPreparationStage('themeLookup');
   if (!display || !monitors.length) throw new Error('No active display is available for rectangle capture.');
 
   const displayMonitors = [display].map(display => {
@@ -609,6 +619,7 @@ const selectCaptureRectangle = async (ownerWindow?: Electron.BrowserWindow | nul
   // WebGPU is exposed only in secure contexts. A top-level data: URL has an
   // opaque origin, so serve the temporary selection UI from file:// instead.
   const htmlDirectory = await fs.mkdtemp(path.join(os.tmpdir(), 'lumascope-hdr-rectangle-'));
+  markPreparationStage('temporaryDirectory');
   const windows: Electron.BrowserWindow[] = [];
   const dxgiLoupeHost = new DxgiLoupeHost();
   let settled = false;
@@ -719,10 +730,12 @@ const selectCaptureRectangle = async (ownerWindow?: Electron.BrowserWindow | nul
       });
       const htmlPath = path.join(htmlDirectory, 'selection-' + position + '.html');
       void fs.writeFile(htmlPath, html, 'utf8')
-        .then(() => window.loadFile(htmlPath))
+        .then(() => { markPreparationStage('htmlWrite'); return window.loadFile(htmlPath); })
         .then(async () => {
+          markPreparationStage('windowLoad');
           if (settled || window.isDestroyed()) return;
           await window.webContents.executeJavaScript('window.prepareLoupe()', true);
+          markPreparationStage('webGpuPrepare');
           if (settled || window.isDestroyed()) return;
           readyCount++;
           if (readyCount !== 1 || preparingAndShowing) return;
@@ -734,7 +747,9 @@ const selectCaptureRectangle = async (ownerWindow?: Electron.BrowserWindow | nul
               selectionWindow.setContentProtection(true);
               selectionWindow.showInactive();
             }
+            markPreparationStage('selectionWindowShow');
             await new Promise(resolve => setTimeout(resolve, 180));
+            markPreparationStage('postShowSettle');
             const selectionWindow = windows[0];
             if (!selectionWindow || settled || selectionWindow.isDestroyed()) return;
             const selectionDisplay = display;
@@ -752,8 +767,11 @@ const selectCaptureRectangle = async (ownerWindow?: Electron.BrowserWindow | nul
             // later so the failure reaches this selection flow's catch handler.
             void firstFrame.catch(() => undefined);
             let firstFrameInstalled = false;
+            let firstFrameInstallMs = 0;
+            const dxgiStartAt = performance.now();
             await dxgiLoupeHost.start(displayMonitors[0].deviceName, async frame => {
               if (settled || selectionWindow.isDestroyed()) return;
+              const frameInstallStartedAt = performance.now();
               try {
                 const frameBase64 = Buffer.from(frame.pixels.buffer, frame.pixels.byteOffset, frame.pixels.byteLength).toString('base64');
                 const installScript = '(async()=>{try{await window.installLoupeFrame(' + JSON.stringify(frameBase64) + ',268,268);return null;}catch(error){return {message:String(error),stack:error&&error.stack?String(error.stack):""};}})()';
@@ -764,6 +782,7 @@ const selectCaptureRectangle = async (ownerWindow?: Electron.BrowserWindow | nul
                   const enableError = await selectionWindow.webContents.executeJavaScript(enableScript, true) as { message?: string; stack?: string } | null;
                   if (enableError?.message) throw new Error('DXGI loupe selection activation failed: ' + enableError.message + (enableError.stack ? '\\n' + enableError.stack : ''));
                   firstFrameInstalled = true;
+                  firstFrameInstallMs = Math.round((performance.now() - frameInstallStartedAt) * 10) / 10;
                   firstFrameResolve?.();
                   firstFrameResolve = null;
                 } else {
@@ -780,12 +799,17 @@ const selectCaptureRectangle = async (ownerWindow?: Electron.BrowserWindow | nul
               firstFrameReject = null;
               finish(undefined, error);
             });
+            preparationStages['dxgiStartReady'] = Math.round((performance.now() - dxgiStartAt) * 10) / 10;
             await firstFrame;
+            markPreparationStage('firstFrameWaitAfterReady');
             if (settled) return;
             windows[0]?.focus();
             // Keep the desktop dimmed until the captured FP16 frame is installed and
             // the magnifier has been rendered at the current pointer position.
             App.restoreCaptureDimOverlay();
+            preparationStages['firstFrameInstall'] = firstFrameInstallMs;
+            preparationStages['totalPreparation'] = Math.round((performance.now() - preparationStartedAt) * 10) / 10;
+            console.info('[Capture Rectangle] selection preparation timing', preparationStages);
           } catch (error) {
             finish(undefined, error instanceof Error ? error : new Error(String(error)));
           }
