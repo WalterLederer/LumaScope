@@ -1,6 +1,6 @@
 #include "osmand_native_map_widget.h"
-#include "file_system_core_resources_provider.h"
 #include "osmand_core_runtime.h"
+#include "osmand_hillshade_service.h"
 
 #include <QApplication>
 #include <QOpenGLContext>
@@ -15,9 +15,6 @@
 #include <QJsonObject>
 #include <QMetaObject>
 #include <QTimer>
-#include <QSqlDatabase>
-#include <QSqlError>
-#include <QSqlQuery>
 #include <QHash>
 
 #include <OsmAndCore/ObfsCollection.h>
@@ -250,63 +247,6 @@ void writeRgbaFrame(
         writeProtocolBytes(rgba.constData(), static_cast<std::size_t>(rgba.size()));
 }
 
-bool readHillshadeTilePng(
-    const QString& databasePath, int z, int x, int y, int s,
-    QByteArray& pngData, QString& errorMessage)
-{
-    if (!QFileInfo::exists(databasePath))
-    {
-        errorMessage = QStringLiteral("Hillshade database does not exist: %1").arg(databasePath);
-        return false;
-    }
-
-    static quint64 connectionCounter = 0;
-    const auto connectionName = QStringLiteral("atlas_hillshade_%1").arg(++connectionCounter);
-    {
-        auto database = QSqlDatabase::addDatabase(QStringLiteral("QSQLITE"), connectionName);
-        database.setDatabaseName(databasePath);
-        database.setConnectOptions(QStringLiteral("QSQLITE_OPEN_READONLY"));
-        if (!database.open())
-        {
-            errorMessage = QStringLiteral("Unable to open Hillshade SQLite database read-only: %1")
-                .arg(database.lastError().text());
-            database.close();
-        }
-        else
-        {
-            QSqlQuery query(database);
-            query.prepare(QStringLiteral(
-                "SELECT image FROM tiles WHERE z = :z AND x = :x AND y = :y AND s = :s LIMIT 1"));
-            query.bindValue(QStringLiteral(":z"), z);
-            query.bindValue(QStringLiteral(":x"), x);
-            query.bindValue(QStringLiteral(":y"), y);
-            query.bindValue(QStringLiteral(":s"), s);
-            if (!query.exec())
-            {
-                errorMessage = QStringLiteral("Hillshade tile query failed: %1").arg(query.lastError().text());
-            }
-            else if (!query.next())
-            {
-                errorMessage = QStringLiteral("Hillshade tile not found for z=%1, x=%2, y=%3, s=%4")
-                    .arg(z).arg(x).arg(y).arg(s);
-            }
-            else
-            {
-                pngData = query.value(0).toByteArray();
-                static const QByteArray pngSignature = QByteArray::fromHex("89504e470d0a1a0a");
-                if (pngData.size() < 8 || pngData.left(8) != pngSignature)
-                {
-                    pngData.clear();
-                    errorMessage = QStringLiteral("Hillshade tile payload is not a PNG image");
-                }
-            }
-            query.finish();
-            database.close();
-        }
-    }
-    QSqlDatabase::removeDatabase(connectionName);
-    return !pngData.isEmpty();
-}
 
 void writeHillshadeResponse(std::uint32_t requestId, std::uint32_t status, const QByteArray& payload)
 {
@@ -356,7 +296,7 @@ int runHillshadeWorker()
             ? static_cast<std::uint32_t>(idValue.toDouble()) : 0u;
         QByteArray pngData;
         QString errorMessage;
-        const auto ok = readHillshadeTilePng(
+        const auto ok = OsmAndHillshadeService::readTilePng(
             command.value(QStringLiteral("databasePath")).toString(),
             command.value(QStringLiteral("z")).toInt(-1),
             command.value(QStringLiteral("x")).toInt(-1),
