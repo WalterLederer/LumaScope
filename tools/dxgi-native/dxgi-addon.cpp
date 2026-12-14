@@ -16,6 +16,7 @@
 #include <mutex>
 #include <array>
 #include <algorithm>
+#include <memory>
 
 using Microsoft::WRL::ComPtr;
 
