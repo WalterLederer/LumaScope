@@ -14,7 +14,7 @@ import App from '../app';
 import { IpcRegistry } from '../decorators/ipc-registry';
 import { captureLoupeFrame, releaseLoupeFrame, sampleLoupeRectangle, sampleLoupeRegion } from '../loupe-capture';
 import { DxgiLoupeHost } from '../dxgi-loupe-host';
-import { captureDxgiLoupeRegion } from '../dxgi-capture-host';
+import { captureDxgiLoupeRegion, captureDxgiRegion } from '../dxgi-capture-host';
 import { MapsforgeManager } from '../../mapsforge/mapsforge-manager';
 
 let exrInitPromise: Promise<void> | undefined;
