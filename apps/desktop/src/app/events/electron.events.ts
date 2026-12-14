@@ -14,7 +14,7 @@ import App from '../app';
 import { IpcRegistry } from '../decorators/ipc-registry';
 import { captureLoupeFrame, releaseLoupeFrame, sampleLoupeRectangle, sampleLoupeRegion } from '../loupe-capture';
 import { DxgiLoupeHost } from '../dxgi-loupe-host';
-import { captureDxgiRegion } from '../dxgi-capture-host';
+import { captureDxgiLoupeRegion } from '../dxgi-capture-host';
 import { MapsforgeManager } from '../../mapsforge/mapsforge-manager';
 
 let exrInitPromise: Promise<void> | undefined;
@@ -110,7 +110,6 @@ interface CapturedHdrFrame {
 let cachedHdrFrame: CapturedHdrFrame | null = null;
 let pendingRectangleFeedbackBounds: Electron.Rectangle | null = null;
 let pendingRectangleSelectionCleanup: (() => void) | null = null;
-let pendingRectangleSelectionStop: (() => Promise<void>) | null = null;
 let rectangleFeedbackWindow: Electron.BrowserWindow | null = null;
 
 const captureTargetKey = (target: CaptureTarget, ownerWindow?: Electron.BrowserWindow | null): string =>
@@ -610,7 +609,6 @@ const selectCaptureRectangle = async (ownerWindow?: Electron.BrowserWindow | nul
   const htmlDirectory = await fs.mkdtemp(path.join(os.tmpdir(), 'lumascope-hdr-rectangle-'));
   const windows: Electron.BrowserWindow[] = [];
   const dxgiLoupeHost = new DxgiLoupeHost();
-  const stopLoupe = (): Promise<void> => dxgiLoupeHost.stop();
   let settled = false;
   let readyCount = 0;
   let preparingAndShowing = false;
@@ -620,7 +618,6 @@ const selectCaptureRectangle = async (ownerWindow?: Electron.BrowserWindow | nul
   }>((resolve, reject) => {
     const cleanup = (): void => {
       if (pendingRectangleSelectionCleanup === cleanup) pendingRectangleSelectionCleanup = null;
-      if (pendingRectangleSelectionStop === stopLoupe) pendingRectangleSelectionStop = null;
       for (const window of windows) if (!window.isDestroyed()) window.destroy();
       void stopLoupe();
       void fs.rm(htmlDirectory, { recursive: true, force: true });
@@ -640,7 +637,6 @@ const selectCaptureRectangle = async (ownerWindow?: Electron.BrowserWindow | nul
         // The inverse rectangle remains visible until clipboard completion feedback ends.
         pendingRectangleSelectionCleanup?.();
         pendingRectangleSelectionCleanup = cleanup;
-        pendingRectangleSelectionStop = stopLoupe;
         resolve(value);
       } else {
         cleanup();
@@ -795,10 +791,6 @@ const selectCaptureRectangle = async (ownerWindow?: Electron.BrowserWindow | nul
 
 const captureRectangleFrame = async (ownerWindow?: Electron.BrowserWindow | null): Promise<CapturedHdrFrame> => {
   const selection = await selectCaptureRectangle(ownerWindow);
-  // DXGI permits only one active duplication session per output in this process.
-  // The selection loupe owns that session; stop it before captureRegion opens its own.
-  const stopSelectionLoupe = pendingRectangleSelectionStop;
-  pendingRectangleSelectionStop = null;
   pendingRectangleFeedbackBounds = {
     x: Math.round(selection.displayBounds.x + selection.x / selection.scaleFactor),
     y: Math.round(selection.displayBounds.y + selection.y / selection.scaleFactor),
@@ -820,8 +812,7 @@ const captureRectangleFrame = async (ownerWindow?: Electron.BrowserWindow | null
   const captureStarted = performance.now();
   let captured: Awaited<ReturnType<typeof captureDxgiRegion>>;
   try {
-    await stopSelectionLoupe?.();
-    captured = await captureDxgiRegion(selection.deviceName, left, top, width, height);
+    captured = await captureDxgiLoupeRegion(left, top, width, height);
   } catch (error) {
     pendingRectangleFeedbackBounds = null;
     pendingRectangleSelectionCleanup?.();
