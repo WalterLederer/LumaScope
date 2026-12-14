@@ -537,6 +537,12 @@ target_link_libraries(osmand_atlas_offscreen_renderer_poc
         Qt6::Sql
         dwrite
 )
+
+# Exercise multiple render requests against one persistent offscreen service instance.
+add_executable(osmand_atlas_render_service_poc src/atlas_render_service_poc.cpp)
+target_include_directories(osmand_atlas_render_service_poc PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src")
+target_link_libraries(osmand_atlas_render_service_poc PRIVATE osmand_atlas_render_service)
+target_link_options(osmand_atlas_render_service_poc PRIVATE "-Wl,-u,DWriteCreateFactory")
 target_include_directories(osmand_atlas_offscreen_renderer_poc PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src")
 target_link_options(osmand_atlas_offscreen_renderer_poc PRIVATE "-Wl,-u,DWriteCreateFactory")
 target_link_options(osmand_atlas_frame_poc
@@ -630,6 +636,15 @@ set_target_properties(osmand_atlas_offscreen_renderer_poc PROPERTIES
     RUNTIME_OUTPUT_DIRECTORY_MINSIZEREL "${DIST_DIR}"
 )
 
+set_target_properties(osmand_atlas_render_service_poc PROPERTIES
+    OUTPUT_NAME "osmand_atlas_render_service_poc"
+    RUNTIME_OUTPUT_DIRECTORY "${DIST_DIR}"
+    RUNTIME_OUTPUT_DIRECTORY_DEBUG "${DIST_DIR}"
+    RUNTIME_OUTPUT_DIRECTORY_RELEASE "${DIST_DIR}"
+    RUNTIME_OUTPUT_DIRECTORY_RELWITHDEBINFO "${DIST_DIR}"
+    RUNTIME_OUTPUT_DIRECTORY_MINSIZEREL "${DIST_DIR}"
+)
+
 set_target_properties(osmand_atlas_render_helper PROPERTIES
     OUTPUT_NAME "osmand_atlas_render_helper"
     RUNTIME_OUTPUT_DIRECTORY "${DIST_DIR}"
@@ -713,6 +728,15 @@ if(CMAKE_TARGET_OS STREQUAL "windows")
             COMMAND_EXPAND_LISTS
             VERBATIM
         )
+        add_custom_command(TARGET osmand_atlas_render_service_poc POST_BUILD
+            COMMAND "${_windeployqt}"
+                --no-translations
+                --no-system-d3d-compiler
+                --no-opengl-sw
+                "$<TARGET_FILE:osmand_atlas_render_service_poc>"
+            COMMAND_EXPAND_LISTS
+            VERBATIM
+        )
         add_custom_command(TARGET osmand_atlas_render_helper POST_BUILD
             COMMAND "${_windeployqt}"
                 --no-translations
@@ -751,6 +775,12 @@ if(CMAKE_TARGET_OS STREQUAL "windows")
                 VERBATIM
             )
             add_custom_command(TARGET osmand_atlas_render_helper POST_BUILD
+                COMMAND "${CMAKE_COMMAND}" -E copy_if_different
+                    "${MINGW_ROOT}/bin/${_mingw_runtime}"
+                    "${_helper_dist_dir}/${_mingw_runtime}"
+                VERBATIM
+            )
+            add_custom_command(TARGET osmand_atlas_render_service_poc POST_BUILD
                 COMMAND "${CMAKE_COMMAND}" -E copy_if_different
                     "${MINGW_ROOT}/bin/${_mingw_runtime}"
                     "${_helper_dist_dir}/${_mingw_runtime}"
