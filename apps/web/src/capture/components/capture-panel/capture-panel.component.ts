@@ -571,6 +571,10 @@ export class CapturePanelComponent {
       if (target.kind === 'window' && /0x80070057|Falscher Parameter|invalid parameter/i.test(message)) {
         this.unavailableTargets.update(keys => keys.includes(`window:${target.handle}`) ? keys : [...keys, `window:${target.handle}`]);
       }
+      if (message === 'Rectangle selection was cancelled.') {
+        this.error.set(null);
+        return null;
+      }
       this.error.set(message);
       return null;
     } finally {
