@@ -255,9 +255,7 @@ export class ProcessManager {
       ['osmand_atlas_render_helper', 'OsmAnd Atlas Helper'],
       ['osmand_atlas_render_helper.exe', 'OsmAnd Atlas Helper'],
       ['lumascope_windows_preview_handler.exe', 'Windows Preview Host'],
-      ['lumascope_windows_shell_context_menu.exe', 'Windows Shell Host'],
-      ['lumascope_dxgi_loupe.exe', 'DXGI Loupe Host']
-    ]);
+      ['lumascope_windows_shell_context_menu.exe', 'Windows Shell Host'],    ]);
     try {
       if (process.platform === 'win32') {
         const windowLabels = new Map<number, string[]>();
