@@ -8,6 +8,16 @@
 }
 
 
+/* Popup/menu hover colors fade back to their neutral surface while the pointer remains. */
+@keyframes lumascope-menu-item-hover-fade {
+  from { background-color: var(--color-surface-default-medium, #444); }
+  to { background-color: transparent; }
+}
+@keyframes lumascope-menu-trigger-hover-fade {
+  from { background-color: var(--color-surface-default-medium, #444); border-color: var(--color-content-default-medium, #999); }
+  to { background-color: var(--color-surface-default-low, #252525); border-color: var(--color-content-default-low, #666); }
+}
+
 /* One popup surface and one item treatment for map, thumbnail and CDK menus. */
 html body .gpx-row-action-menu,
 html body .detail-row-action-menu,
@@ -48,6 +58,14 @@ html body .gallery-location-menu-action:hover:not(:disabled),
 html body app-map-window .map-window .gpx-row-action-menu button:hover:not(:disabled),
 html body app-map-window .map-window .offline-row-action-menu button:hover:not(:disabled) {
   background: var(--color-surface-default-medium, #444) !important;
+}
+html body .gpx-row-action-menu button:hover:not(:disabled),
+html body .detail-row-action-menu button:hover:not(:disabled),
+html body ui-popup-menu button:hover:not(:disabled),
+html body .gallery-location-menu-action:hover:not(:disabled),
+html body app-map-window .map-window .gpx-row-action-menu button:hover:not(:disabled),
+html body app-map-window .map-window .offline-row-action-menu button:hover:not(:disabled) {
+  animation: lumascope-menu-item-hover-fade 220ms ease-out forwards !important;
 }
 html body .gpx-row-action-menu button:disabled,
 html body .detail-row-action-menu button:disabled,
@@ -104,6 +122,9 @@ html body button.lumascope-menu-trigger:not(:disabled) {
 html body button.lumascope-menu-trigger:not(:disabled):is(:hover, :focus-visible, [aria-expanded="true"]) {
   background: var(--color-surface-default-medium, #444) !important;
   border-color: var(--color-content-default-medium, #999) !important;
+}
+html body button.lumascope-menu-trigger:not(:disabled):hover:not(:focus-visible):not([aria-expanded="true"]) {
+  animation: lumascope-menu-trigger-hover-fade 220ms ease-out forwards !important;
 }
 
 html body button.lumascope-menu-trigger:disabled {
