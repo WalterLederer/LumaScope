@@ -610,6 +610,7 @@ const selectCaptureRectangle = async (ownerWindow?: Electron.BrowserWindow | nul
   const htmlDirectory = await fs.mkdtemp(path.join(os.tmpdir(), 'lumascope-hdr-rectangle-'));
   const windows: Electron.BrowserWindow[] = [];
   const dxgiLoupeHost = new DxgiLoupeHost();
+  const stopLoupe = (): Promise<void> => dxgiLoupeHost.stop();
   let settled = false;
   let readyCount = 0;
   let preparingAndShowing = false;
@@ -619,8 +620,9 @@ const selectCaptureRectangle = async (ownerWindow?: Electron.BrowserWindow | nul
   }>((resolve, reject) => {
     const cleanup = (): void => {
       if (pendingRectangleSelectionCleanup === cleanup) pendingRectangleSelectionCleanup = null;
+      if (pendingRectangleSelectionStop === stopLoupe) pendingRectangleSelectionStop = null;
       for (const window of windows) if (!window.isDestroyed()) window.destroy();
-      void dxgiLoupeHost.stop();
+      void stopLoupe();
       void fs.rm(htmlDirectory, { recursive: true, force: true });
     };
     const finish = (value?: {
@@ -638,7 +640,7 @@ const selectCaptureRectangle = async (ownerWindow?: Electron.BrowserWindow | nul
         // The inverse rectangle remains visible until clipboard completion feedback ends.
         pendingRectangleSelectionCleanup?.();
         pendingRectangleSelectionCleanup = cleanup;
-        pendingRectangleSelectionStop = () => dxgiLoupeHost.stop();
+        pendingRectangleSelectionStop = stopLoupe;
         resolve(value);
       } else {
         cleanup();
