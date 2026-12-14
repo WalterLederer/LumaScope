@@ -618,7 +618,7 @@ void main(uint3 id : SV_DispatchThreadID) {
         InterlockedAdd(Statistics[0], 1);
     }
     InterlockedMax(Statistics[32769], asuint(luminance));
-}";
+})";
     struct Parameters {
         UINT left, top, width, height;
         float logMin, logRange, padding[2];
