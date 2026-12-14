@@ -14,7 +14,6 @@ LumaScope uses dedicated helper processes for selected native or third-party tas
 | `jxr-wic-encoder.exe` | Encodes an FP16 HDR capture as JPEG XR using the native Windows Imaging Component encoder. |
 | `lumascope_windows_shell_context_menu.exe` | Native Windows Shell context-menu host. Uses the Windows Shell `IContextMenu` interfaces to display the classic context menu for a selected file or folder, including installed Shell-extension commands and submenus. Built from `tools/windows-shell-context-menu/`; staged at `tools/windows-shell-context-menu/stage/` and packaged under `resources/windows-shell-context-menu/`. Build with `npm run build:windows-shell-context-menu`. |
 | `lumascope_windows_preview_handler.exe` | Native Windows preview host, launched out of process by the desktop application to host Windows preview-handler integrations separately from the Electron renderer. Built from `tools/windows-preview-handler/`; staged at `tools/windows-preview-handler/stage/` and packaged under `resources/windows-preview-handler/`. Build with `npm run build:windows-preview-handler`. |
-| `lumascope_dxgi_loupe.exe` | Persistent native DXGI Desktop Duplication service for the screen-capture loupe. Keeps an FP16/scRGB duplication session open and sends fixed 268×268 RGBA16F crops only when the mouse position changes. Built from `tools/hdr-capture-prototype/`; staged at `tools/hdr-capture-prototype/stage/` and packaged under `resources/hdr-capture/`. Build with `npm run build:dxgi-loupe`. |
 
 ## Dynamically profiled processes
 
@@ -29,7 +28,7 @@ Processes can exit or become inaccessible while a snapshot is being collected, s
 
 ## Building the Windows-specific helpers
 
-The Windows helpers above are built by their corresponding npm scripts. The normal Windows packaging workflow (`pwsh build.ps1`) invokes all three build steps and verifies that the context-menu and preview-host executables, as well as the Garmin renderer, are present in the packaged resources. For an individual helper, run its script from the repository root:
+The Windows helpers above are built by their corresponding npm scripts. The normal Windows packaging workflow (`pwsh build.ps1`) builds the Node-API DXGI addon together with the Windows helper executables and verifies that the context-menu and preview-host executables, as well as the Garmin renderer, are present in the packaged resources. For an individual helper, run its script from the repository root:
 
 ```powershell
 npm run build:garmin-img-renderer
