@@ -961,9 +961,9 @@ const showRectangleCaptureSuccessFeedback = (): void => {
       return;
     }
     feedback.setOpacity(flash % 2 === 0 ? 0.48 : 0);
-    setTimeout(toggleFlash, 110);
+    setTimeout(toggleFlash, 55);
   };
-  setTimeout(toggleFlash, 110);
+  setTimeout(toggleFlash, 55);
 };
 
 const captureTargetFrame = async (target: CaptureTarget, ownerWindow?: Electron.BrowserWindow | null): Promise<CapturedHdrFrame> => {
