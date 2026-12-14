@@ -629,7 +629,7 @@ const selectCaptureRectangle = async (ownerWindow?: Electron.BrowserWindow | nul
   const pointerY = activeMonitor.top + Math.round((cursor.y - display.bounds.y) * display.scaleFactor);
   const getWindowBoundsAtPoint = (physicalX: number, physicalY: number): { x: number; y: number; width: number; height: number } | null => {
     const candidates = enumerateTopLevelWindows().filter(candidate =>
-      candidate.isTopWindowCandidate && candidate.isFullyVisible === true && candidate.handle !== previewHandle
+      candidate.isTopWindowCandidate && candidate.handle !== previewHandle
     );
     let topmostFallback: { x: number; y: number; width: number; height: number } | null = null;
     for (const candidate of candidates) {
