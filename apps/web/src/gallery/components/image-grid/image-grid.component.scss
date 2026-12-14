@@ -704,8 +704,7 @@ ui-toolbar {
 }
 
 .browse-folder-entry:hover {
-  transition-duration: 0ms;
-  background: color-mix(in srgb, var(--tree-hover-color, #e0b52f) var(--tree-hover-opacity, 22%), transparent);
+  animation: lumascope-tab-hover-fade 200ms ease-out forwards;
 }
 
 .browse-folder-entry ui-icon {
