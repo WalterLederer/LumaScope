@@ -1927,23 +1927,30 @@ ipcMain.handle(
 ipcMain.handle(
   'Capture.capture',
   async (event, target: CaptureTarget, folder: string, format: CaptureFormat = 'exr', gammaCorrection = 1, encoderQuality = 90, previewFrame?: CapturePreview): Promise<CaptureResult> => {
+    const failValidation = (message: string): never => {
+      if (target?.kind === 'rectangle') {
+        pendingRectangleFeedbackBounds = null;
+        pendingRectangleSelectionCleanup?.();
+      }
+      throw new Error(message);
+    };
     if (format !== 'exr' && format !== 'jxr' && format !== 'uhdr') {
-      throw new Error('Choose OpenEXR, JPEG XR, or Ultra HDR JPEG as the file capture format.');
+      failValidation('Choose OpenEXR, JPEG XR, or Ultra HDR JPEG as the file capture format.');
     }
     if (!Number.isFinite(gammaCorrection) || gammaCorrection < 0.1 || gammaCorrection > 2.2) {
-      throw new Error('Gamma correction must be between 0.1 and 2.2.');
+      failValidation('Gamma correction must be between 0.1 and 2.2.');
     }
     if (!Number.isInteger(encoderQuality) || encoderQuality < 0 || encoderQuality > 100) {
-      throw new Error('Encoder quality must be an integer between 0 and 100.');
+      failValidation('Encoder quality must be an integer between 0 and 100.');
     }
     if (process.platform !== 'win32') {
-      throw new Error('HDR capture is currently supported on Windows only.');
+      failValidation('HDR capture is currently supported on Windows only.');
     }
     if (!folder || !path.isAbsolute(folder)) {
-      throw new Error('Choose a valid destination folder before capturing.');
+      failValidation('Choose a valid destination folder before capturing.');
     }
     if (target?.kind !== 'monitor' && target?.kind !== 'window' && target?.kind !== 'top-window' && target?.kind !== 'rectangle') {
-      throw new Error('Choose a rectangle, monitor, top window, or application window to capture.');
+      failValidation('Choose a rectangle, monitor, top window, or application window to capture.');
     }
 
     let phase = 'get FP16 HDR frame';
