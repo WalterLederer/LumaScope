@@ -647,9 +647,9 @@ void FailPendingLoupeCapture(const char* message)
         request = std::move(g_pendingLoupeCapture);
     }
     if (!request) return;
-    request->error = message;
     {
         std::lock_guard<std::mutex> lock(request->mutex);
+        request->error = message;
         request->done = true;
     }
     request->completed.notify_one();
@@ -785,7 +785,10 @@ void RunLoupeWorker(std::wstring deviceName, LoupeContext* callbackContext)
         D3D11_TEXTURE2D_DESC cachedDesc = desktopDesc;
         cachedDesc.Usage = D3D11_USAGE_DEFAULT;
         cachedDesc.CPUAccessFlags = 0;
-        cachedDesc.BindFlags = 0;
+        // The persistent desktop copy is also the source for the native SDR
+        // compute pipeline. Keep it shader-readable without creating another
+        // capture device, duplication session, or full-frame readback.
+        cachedDesc.BindFlags = D3D11_BIND_SHADER_RESOURCE;
         cachedDesc.MiscFlags = 0;
         ComPtr<ID3D11Texture2D> latestDesktop;
         if (FAILED(device->CreateTexture2D(&cachedDesc, nullptr, &latestDesktop))) {
