@@ -1781,12 +1781,13 @@ ipcMain.handle(
       if (frame.pixelFormat !== 'bgra8') {
         throw new Error('The native GPU capture did not return a BGRA8 clipboard frame.');
       }
-      const image = nativeImage.createFromBuffer(frame.buffer, {
+      const image = nativeImage.createFromBitmap(frame.buffer, {
         width: frame.width,
         height: frame.height
       });
       if (image.isEmpty()) throw new Error('Electron could not create an image from the native BGRA8 capture.');
-      clipboard.writeImage(image);
+      const imageBlob = new Blob([new Uint8Array(image.toPNG())], { type: 'image/png' });
+      await clipboard.write([new ClipboardItem({ 'image/png': imageBlob })]);
       if (playFeedback) shell.beep();
       showRectangleCaptureSuccessFeedback();
       const size = image.getSize();
