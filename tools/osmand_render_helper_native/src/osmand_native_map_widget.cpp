@@ -909,6 +909,7 @@ bool OsmAndNativeMapWidget::initializeResources(QString& errorMessage)
     {
         if (styleChain.contains(currentStylePath))
         {
+            _stylesCollection.reset();
             OsmAndCoreRuntime::instance().release();
             errorMessage = QStringLiteral("Circular OsmAnd rendering-style dependency: %1").arg(currentStylePath);
             return false;
@@ -918,6 +919,7 @@ bool OsmAndNativeMapWidget::initializeResources(QString& errorMessage)
         QFile currentStyleFile(currentStylePath);
         if (!currentStyleFile.open(QIODevice::ReadOnly | QIODevice::Text))
         {
+            _stylesCollection.reset();
             OsmAndCoreRuntime::instance().release();
             errorMessage = QStringLiteral("Unable to read rendering style: %1").arg(currentStylePath);
             return false;
@@ -927,6 +929,7 @@ bool OsmAndNativeMapWidget::initializeResources(QString& errorMessage)
             styleXml.readNext();
         if (!styleXml.isStartElement() || styleXml.name() != QStringLiteral("renderingStyle"))
         {
+            _stylesCollection.reset();
             OsmAndCoreRuntime::instance().release();
             errorMessage = QStringLiteral("Invalid OsmAnd rendering-style root element: %1").arg(currentStylePath);
             return false;
@@ -955,6 +958,7 @@ bool OsmAndNativeMapWidget::initializeResources(QString& errorMessage)
         const auto dependencyPath = QDir(stylesDirectory).filePath(dependency + QStringLiteral(".render.xml"));
         if (!QFileInfo::exists(dependencyPath))
         {
+            _stylesCollection.reset();
             OsmAndCoreRuntime::instance().release();
             errorMessage = QStringLiteral("Rendering style dependency '%1' required by '%2' was not found: %3")
                 .arg(dependency, currentStylePath, dependencyPath);
@@ -984,6 +988,7 @@ bool OsmAndNativeMapWidget::initializeResources(QString& errorMessage)
                       << std::endl;
         if (!addSucceeded)
         {
+            _stylesCollection.reset();
             OsmAndCoreRuntime::instance().release();
             errorMessage = QStringLiteral("Unable to load rendering style or dependency: %1").arg(stylePath);
             if (debugStyleLoad)
