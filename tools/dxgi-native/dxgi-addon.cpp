@@ -1638,11 +1638,19 @@ napi_value EncodeJxr(napi_env env, napi_callback_info info)
         return nullptr;
     }
 
-    const std::uint64_t expectedBytes = static_cast<std::uint64_t>(values[0])
-        * static_cast<std::uint64_t>(values[1]) * 8u;
-    const std::uint64_t stride = static_cast<std::uint64_t>(values[0]) * 8u;
-    if (expectedBytes > std::numeric_limits<UINT>::max() || stride > std::numeric_limits<UINT>::max()
-        || expectedBytes != bufferLength) {
+    const std::uint64_t width = static_cast<std::uint64_t>(values[0]);
+    const std::uint64_t height = static_cast<std::uint64_t>(values[1]);
+    if (width > std::numeric_limits<UINT>::max() / 8u) {
+        g_napi_throw_range_error(env, nullptr, "JPEG XR row stride exceeds WIC limits.");
+        return nullptr;
+    }
+    const std::uint64_t stride = width * 8u;
+    if (height > std::numeric_limits<UINT>::max() / stride) {
+        g_napi_throw_range_error(env, nullptr, "JPEG XR image byte length exceeds WIC limits.");
+        return nullptr;
+    }
+    const std::uint64_t expectedBytes = stride * height;
+    if (expectedBytes != bufferLength) {
         g_napi_throw_range_error(env, nullptr, "JPEG XR buffer length must equal width * height * 8 and fit WIC limits.");
         return nullptr;
     }
