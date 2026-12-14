@@ -12,6 +12,7 @@
 #include <QGuiApplication>
 #include <QImage>
 #include <QElapsedTimer>
+#include <QEventLoop>
 #include <QOpenGLContext>
 #include <QOpenGLFunctions>
 #include <QThread>
@@ -264,6 +265,7 @@ int main(int argc, char* argv[])
         if (renderer->prepareFrame())
             renderer->renderFrame();
         ++frames;
+        QCoreApplication::processEvents(QEventLoop::AllEvents, 5);
         if (renderer->isIdle() && !renderer->isFrameInvalidated())
             break;
         QThread::msleep(16);
