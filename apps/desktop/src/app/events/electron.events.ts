@@ -1860,7 +1860,15 @@ ipcMain.handle(
     const imageBlob = new Blob([new Uint8Array(pngData)], { type: 'image/png' });
     const blobMs = performance.now() - blobStarted;
     const writeStarted = performance.now();
-    await clipboard.write([new ClipboardItem({ 'image/png': imageBlob })]);
+    try {
+      await clipboard.write([new ClipboardItem({ 'image/png': imageBlob })]);
+    } catch (error) {
+      if (rectangleSelectionFeedback) {
+        pendingRectangleFeedbackBounds = null;
+        pendingRectangleSelectionCleanup?.();
+      }
+      throw error;
+    }
     const writeMs = performance.now() - writeStarted;
     if (rectangleSelectionFeedback) {
       console.info('[Capture Rectangle] main clipboard timing', {
