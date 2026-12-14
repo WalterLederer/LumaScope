@@ -383,6 +383,8 @@ set(OSMAND_COMMON_SOURCES
 
 add_executable(osmand_render_helper
     ${OSMAND_COMMON_SOURCES}
+    src/osmand_render_service.cpp
+    src/osmand_render_service.h
     src/main.cpp
 )
 
