@@ -90,7 +90,7 @@ if ($LASTEXITCODE -ne 0) {
     throw "CMake configure failed with exit code $LASTEXITCODE"
 }
 
-& $CMakeExe --build $buildRoot --config $BuildType --target osmand_render_helper osmand_search_helper osmand_native_widget osmand_atlas_frame_poc osmand_atlas_render_helper osmand_atlas_offscreen_context_poc osmand_atlas_offscreen_renderer_poc
+& $CMakeExe --build $buildRoot --config $BuildType --target osmand_render_helper osmand_search_helper osmand_native_widget osmand_atlas_frame_poc osmand_atlas_render_helper osmand_atlas_offscreen_context_poc osmand_atlas_offscreen_renderer_poc osmand_atlas_render_service
 
 if ($LASTEXITCODE -ne 0) {
     throw "CMake build failed with exit code $LASTEXITCODE"
