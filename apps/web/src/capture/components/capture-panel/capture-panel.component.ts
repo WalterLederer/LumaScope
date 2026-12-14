@@ -534,11 +534,11 @@ export class CapturePanelComponent {
     return null;
   }
 
-  protected readonly previewNow = async (targetOverride?: CaptureTarget): Promise<void> => {
+  protected readonly previewNow = async (targetOverride?: CaptureTarget): Promise<CapturePreview | null> => {
     const target = targetOverride ?? this.selectedCaptureTarget();
     if (!target) {
       this.error.set('Select a rectangle, top window, monitor, or application window.');
-      return;
+      return null;
     }
     const requestId = ++this.previewRequestId;
     const previewStarted = performance.now();
@@ -561,6 +561,7 @@ export class CapturePanelComponent {
       this.sourceDiagnostics.set(preview.sourceDetails ?? '');
       this.status.set(`Capture ready · ${preview.width} × ${preview.height}`);
       if (!targetOverride) this.saveSelectedSource();
+      return preview;
     } catch (error) {
       if (requestId !== this.previewRequestId) return;
       this.previewFrame.set(null);
@@ -571,6 +572,7 @@ export class CapturePanelComponent {
         this.unavailableTargets.update(keys => keys.includes(`window:${target.handle}`) ? keys : [...keys, `window:${target.handle}`]);
       }
       this.error.set(message);
+      return null;
     } finally {
       if (requestId === this.previewRequestId) this.previewing.set(false);
     }
@@ -956,18 +958,7 @@ export class CapturePanelComponent {
     this.error.set(null);
     const isRectangle = (targetOverride ?? this.selectedCaptureTarget())?.kind === 'rectangle';
     if (isRectangle) {
-      this.capturing.set(true);
-      try {
-        this.status.set('Copying rectangle to Windows Clipboard…');
-        const result = await this.captureService.copyRectangleToClipboard(playFeedback);
-        this.lastOutputPath.set('Windows Clipboard');
-        this.status.set(`Copied ${result.width} × ${result.height} SDR preview to Windows Clipboard`);
-      } catch (error) {
-        this.status.set('');
-        this.error.set(error instanceof Error ? error.message : String(error));
-      } finally {
-        this.capturing.set(false);
-      }
+      await this.runUnifiedRectangleCapture();
       return;
     }
     await this.previewNow(targetOverride);
@@ -1017,7 +1008,49 @@ export class CapturePanelComponent {
   };
 
   protected readonly copyToClipboardRectangle = async (): Promise<void> => {
-    await this.copyToClipboard({ kind: 'rectangle' });
+    await this.runUnifiedRectangleCapture();
+  };
+
+  private readonly runUnifiedRectangleCapture = async (): Promise<void> => {
+    if (this.capturing() || this.previewing()) return;
+    const target: CaptureTarget = { kind: 'rectangle' };
+    const preview = await this.previewNow(target);
+    if (!preview) return;
+
+    this.error.set(null);
+    this.capturing.set(true);
+    try {
+      if (preview.selectionAction === 'save-hdr') {
+        const folder = this.destinationFolder();
+        if (!folder) {
+          this.error.set('Choose a destination folder before saving an HDR capture.');
+          return;
+        }
+        this.status.set('Saving selected HDR capture…');
+        const result = await this.captureService.capture(
+          target,
+          folder,
+          this.selectedFormat(),
+          this.applyGammaCorrectionOnSave() ? this.gammaCorrectionValue() : 1,
+          this.encoderQuality(),
+          preview
+        );
+        this.galleryLocations.addLocation(folder);
+        this.lastOutputPath.set(result.path);
+        this.status.set(`Saved ${result.width} × ${result.height} HDR · ${result.path}`);
+      } else {
+        this.status.set('Preparing SDR clipboard image…');
+        const pngData = await this.createSdrClipboardPng(preview, this.captureBrightness(), true);
+        const result = await this.captureService.copyPreviewToClipboard(pngData, false, true);
+        this.lastOutputPath.set('Windows Clipboard');
+        this.status.set(`Copied ${result.width} × ${result.height} SDR preview to Windows Clipboard`);
+      }
+    } catch (error) {
+      this.status.set('');
+      this.error.set(error instanceof Error ? error.message : String(error));
+    } finally {
+      this.capturing.set(false);
+    }
   };
 
   protected readonly savePreviewNow = async (): Promise<void> => {
