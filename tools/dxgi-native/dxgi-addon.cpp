@@ -708,6 +708,72 @@ void main(uint3 id : SV_DispatchThreadID) {
     return true;
 }
 
+
+struct SdrToneMapParameters {
+    float whitePoint = 0.000001f;
+    float maxLuminance = 0.0f;
+    float shoulderRange = 0.0f;
+    float curvature = 0.0f;
+    float exponentialDenominator = 1.0f;
+    float brightnessFactor = 1.0f;
+};
+
+double SdrHistogramPercentile(const SdrHistogramResult& histogram, uint64_t pixelCount,
+    double fraction, double maxLuminance)
+{
+    const uint64_t target = std::max<uint64_t>(1, static_cast<uint64_t>(std::ceil(pixelCount * fraction)));
+    uint64_t cumulative = histogram.zeroPixels;
+    if (cumulative >= target) return 0.0;
+    const double logMin = std::log(0.000001);
+    const double logRange = std::log(65504.0) - logMin;
+    for (size_t bin = 0; bin < histogram.bins.size(); ++bin) {
+        cumulative += histogram.bins[bin];
+        if (cumulative >= target)
+            return std::exp(logMin + ((static_cast<double>(bin) + 0.5) / histogram.bins.size()) * logRange);
+    }
+    return maxLuminance;
+}
+
+SdrToneMapParameters CalculateSdrToneMapParameters(const SdrHistogramResult& histogram,
+    int width, int height, float previewBrightness)
+{
+    const uint64_t pixelCount = static_cast<uint64_t>(width) * height;
+    const double maximum = histogram.maxLuminance;
+    const double p999 = SdrHistogramPercentile(histogram, pixelCount, 0.999, maximum);
+    const double p9999 = SdrHistogramPercentile(histogram, pixelCount, 0.9999, maximum);
+    constexpr double linearHighlightFraction = 0.92;
+    constexpr double shoulderHeight = 1.0 - linearHighlightFraction;
+    const double shoulderStart = std::max(0.000001, p999);
+    const double shoulderEnd = std::max(shoulderStart, maximum);
+    const double shoulderRange = shoulderEnd - shoulderStart;
+    const double normalizedShoulderRange = shoulderRange > 0.0
+        ? linearHighlightFraction * shoulderRange / (shoulderStart * shoulderHeight) : 0.0;
+
+    double curvature = 0.0;
+    if (normalizedShoulderRange > 1.000001) {
+        double low = 0.0;
+        double high = std::max(2.0, normalizedShoulderRange * 2.0);
+        for (int iteration = 0; iteration < 48; ++iteration) {
+            const double middle = (low + high) * 0.5;
+            const double ratio = middle / (1.0 - std::exp(-middle));
+            if (ratio < normalizedShoulderRange) low = middle;
+            else high = middle;
+        }
+        curvature = (low + high) * 0.5;
+    }
+
+    SdrToneMapParameters result;
+    result.whitePoint = static_cast<float>(shoulderStart);
+    result.maxLuminance = static_cast<float>(maximum);
+    result.shoulderRange = static_cast<float>(shoulderRange);
+    result.curvature = static_cast<float>(curvature);
+    result.exponentialDenominator = static_cast<float>(curvature > 0.0
+        ? 1.0 - std::exp(-curvature) : 1.0);
+    result.brightnessFactor = static_cast<float>(
+        (p9999 <= 5.0 ? 1.0 / linearHighlightFraction : 1.0) * previewBrightness);
+    return result;
+}
+
 void CompletePendingLoupeCapture(ID3D11Device* device, ID3D11DeviceContext* context,
     ID3D11Texture2D* latestDesktop, const D3D11_TEXTURE2D_DESC& desktopDesc)
 {
