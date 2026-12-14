@@ -306,22 +306,27 @@ function Repair-SkiaWindowsSdkCompatibility {
 }
 
 function Repair-IcuMsvcStrictStrings {
-    param([Parameter(Mandatory = $true)][string]$HeaderPath)
+    param(
+        [Parameter(Mandatory = $true)][string]$HeaderPath,
+        [Parameter(Mandatory = $true)][string]$SourcePath
+    )
 
-    Assert-Exists $HeaderPath
     $utf8NoBom = New-Object System.Text.UTF8Encoding($false)
-    $content = [System.IO.File]::ReadAllText($HeaderPath)
+    foreach ($path in @($HeaderPath, $SourcePath)) {
+        Assert-Exists $path
+        $content = [System.IO.File]::ReadAllText($path)
 
-    # ICU 52 declares its private printf-style format parameter as mutable,
-    # although all call sites pass string literals and only read the pattern.
-    $pattern = '(\bformat\s*\(\s*int32_t\s+[A-Za-z_]\w*\s*,\s*UnicodeString\s*&\s*[A-Za-z_]\w*\s*,\s*)wchar_t\s*\*'
-    $repaired = [regex]::Replace($content, $pattern, '${1}const wchar_t *')
-    if ($repaired -eq $content -and $content -notmatch '(\bformat\s*\(\s*int32_t\s+[A-Za-z_]\w*\s*,\s*UnicodeString\s*&\s*[A-Za-z_]\w*\s*,\s*)const\s+wchar_t\s*\*') {
-        throw "Unable to apply ICU strict-strings compatibility fix in $HeaderPath"
-    }
-
-    if ($repaired -ne $content) {
-        [System.IO.File]::WriteAllText($HeaderPath, $repaired, $utf8NoBom)
+        # The printf-style pattern is read-only. Keep declaration and
+        # out-of-line definition identical for MSVC /Zc:strictStrings.
+        $pattern = '(\bformat\s*\(\s*int32_t\s+[A-Za-z_]\w*\s*,\s*UnicodeString\s*&\s*[A-Za-z_]\w*\s*,\s*)wchar_t\s*\*'
+        $alreadyFixed = '(\bformat\s*\(\s*int32_t\s+[A-Za-z_]\w*\s*,\s*UnicodeString\s*&\s*[A-Za-z_]\w*\s*,\s*)const\s+wchar_t\s*\*'
+        $repaired = [regex]::Replace($content, $pattern, '${1}const wchar_t *')
+        if ($repaired -eq $content -and $content -notmatch $alreadyFixed) {
+            throw "Unable to apply ICU strict-strings compatibility fix in $path"
+        }
+        if ($repaired -ne $content) {
+            [System.IO.File]::WriteAllText($path, $repaired, $utf8NoBom)
+        }
     }
 }
 
@@ -522,7 +527,8 @@ Repair-SkiaWindowsSdkCompatibility `
     -ScalerContextSourcePath (Join-Path $workspaceRoot 'OsmAnd-core\externals\skia\upstream.patched\src\ports\SkScalerContext_win_dw.cpp')
 
 Repair-IcuMsvcStrictStrings `
-    -HeaderPath (Join-Path $workspaceRoot 'OsmAnd-core\externals\icu4c\upstream.patched\icu4c\source\i18n\winnmfmt.h')
+    -HeaderPath (Join-Path $workspaceRoot 'OsmAnd-core\externals\icu4c\upstream.patched\icu4c\source\i18n\winnmfmt.h') `
+    -SourcePath (Join-Path $workspaceRoot 'OsmAnd-core\externals\icu4c\upstream.patched\icu4c\source\i18n\winnmfmt.cpp')
 
 $boostBuildBat = Join-Path $workspaceRoot 'core\externals\boost\build.bat'
 if (-not (Test-Path $boostBuildBat)) {
