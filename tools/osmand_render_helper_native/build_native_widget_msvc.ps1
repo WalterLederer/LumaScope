@@ -1,10 +1,10 @@
 param(
     [string]$OsmAndWorkspaceRoot = "",
-    [string]$PythonVenv = "D:\python_code\iPhoto\.venv",
+    [string]$PythonVenv = "C:\__Daten\Dev\__LumaScope\OsmAnd-SDK\.venv",
     [string]$PySide6Root = "",
     [string]$QtHeadersRoot = "",
-    [string]$VcVarsBat = "C:\Program Files\Microsoft Visual Studio\2022\Community\VC\Auxiliary\Build\vcvars64.bat",
-    [string]$CMakeExe = "C:\Program Files\Microsoft Visual Studio\2022\Community\Common7\IDE\CommonExtensions\Microsoft\CMake\CMake\bin\cmake.exe",
+    [string]$VcVarsBat = "C:\Program Files\Microsoft Visual Studio\2022\Enterprise\VC\Auxiliary\Build\vcvars64.bat",
+    [string]$CMakeExe = "C:\Program Files\CMake\3.27.9\bin\cmake.exe",
     [string]$GitBashExe = "C:\Program Files\Git\bin\bash.exe",
     [string]$WorkspaceDrive = "O:",
     [ValidateSet("Debug", "Release", "RelWithDebInfo", "MinSizeRel")]
