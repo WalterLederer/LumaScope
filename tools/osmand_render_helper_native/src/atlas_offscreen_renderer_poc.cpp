@@ -363,8 +363,8 @@ int main(int argc, char* argv[])
         gpuSyncWaitMs = phaseTimer.elapsed();
         for (int i = 0; i < gpuQueryCount; ++i)
         {
-            GLuint64 elapsedNanoseconds = 0;
-            extraFunctions->glGetQueryObjectui64v(
+            GLuint elapsedNanoseconds = 0;
+            extraFunctions->glGetQueryObjectuiv(
                 gpuQueries[static_cast<size_t>(i)], GL_QUERY_RESULT, &elapsedNanoseconds);
             const double gpuMs = static_cast<double>(elapsedNanoseconds) / 1000000.0;
             gpuTotalMs += gpuMs;
