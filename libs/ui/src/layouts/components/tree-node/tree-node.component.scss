@@ -1,8 +1,3 @@
-@keyframes lumascope-tree-hover-fade {
-  from { background-color: var(--color-surface-default-high); }
-  to { background-color: transparent; }
-}
-
 :host {
   position: relative;
   display: flex;
@@ -14,9 +9,11 @@
   font-size: var(--text-font-size);
   border-radius: calc(var(--border-radius-large) - 1px);
   cursor: pointer;
-  transition: background-color 250ms ease-in-out;
+  transition: background-color 450ms ease-out;
   &.root { font-weight: bold; cursor: default; }
-  &:hover:not(.selected):not(.last-used-shortcut) { background-color: var(--color-surface-default-high); animation: lumascope-tree-hover-fade 220ms ease-out forwards; }
+  &:hover:not(.selected) {
+    background-color: color-mix(in srgb, var(--tree-hover-color, var(--color-surface-default-high)) 22%, transparent);
+  }
   &.selected { background-color: color-mix(in srgb, var(--color-content-primary-high, #0a84ff) 10%, transparent); }
   &:focus {
     outline: none;
