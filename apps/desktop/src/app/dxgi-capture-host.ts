@@ -84,7 +84,7 @@ export const captureDxgiLoupeRegionSdr = async (
     throw new Error('Invalid DXGI SDR capture region or brightness.');
   }
   const capture = await getDxgiNativeAddon().captureLoupeRegionSdr(left, top, width, height, brightness);
-  if (capture.format !== 'rgba8' || capture.width !== width || capture.height !== height
+  if (capture.format !== 'bgra8' || capture.width !== width || capture.height !== height
     || !Buffer.isBuffer(capture.pixels) || capture.pixels.byteLength !== width * height * 4) {
     throw new Error('The native DXGI module returned an invalid SDR capture buffer.');
   }
