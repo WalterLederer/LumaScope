@@ -423,7 +423,7 @@ const api: Desktop = {
   Capture: {
     listSources: () => ipcRenderer.invoke('Capture.listSources'),
     chooseFolder: (initialPath?: string) => ipcRenderer.invoke('Capture.chooseFolder', initialPath),
-    preview: target => ipcRenderer.invoke('Capture.preview', target),
+    preview: (target, clipboardOnly = false) => ipcRenderer.invoke('Capture.preview', target, clipboardOnly),
     capture: (target, folder: string, format?: 'exr' | 'jxr' | 'uhdr' | 'clipboard', gammaCorrection?: number, encoderQuality?: number, previewFrame?: import('internal-api').CapturePreview) => ipcRenderer.invoke('Capture.capture', target, folder, format, gammaCorrection, encoderQuality, previewFrame),
     copyPreviewToClipboard: (pngData: Uint8Array, playFeedback = true, rectangleSelectionFeedback = false) => ipcRenderer.invoke('Capture.copyPreviewToClipboard', pngData, playFeedback, rectangleSelectionFeedback),
     getGlobalShortcutStatus: () => ipcRenderer.invoke('Capture.getGlobalShortcutStatus'),
