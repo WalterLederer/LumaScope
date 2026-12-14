@@ -1694,6 +1694,8 @@ ipcMain.handle('Capture.chooseFolder', async (event, initialPath?: string): Prom
 ipcMain.handle(
   'Capture.copyPreviewToClipboard',
   async (_event, pngData: Uint8Array, playFeedback = false, rectangleSelectionFeedback = false): Promise<CaptureResult> => {
+    const handlerStarted = performance.now();
+    if (rectangleSelectionFeedback) console.info('[Capture Rectangle] clipboard IPC received', { pngBytes: pngData?.byteLength ?? 0 });
     if (process.platform !== 'win32') {
       throw new Error('Capture preview clipboard export is currently supported on Windows only.');
     }
@@ -1743,16 +1745,27 @@ ipcMain.handle('CapturePreviewWindow.getFrame', async (): Promise<{ width: numbe
 ipcMain.handle(
   'Capture.preview',
   async (event, target: CaptureTarget): Promise<{ width: number; height: number; pixels: Uint16Array; sdrImage: Uint8Array; sourceDetails?: string; }> => {
-    // console.info('[HDR Capture] preview requested');
+    const handlerStarted = performance.now();
+    console.info('[Capture Rectangle] preview IPC received', { target: target?.kind });
     // Always capture a fresh frame for Preview. The resulting frame remains cached
     // so Save can reuse exactly the image the user just inspected.
     const ownerWindow = BrowserWindow.fromWebContents(event.sender);
+    const captureStarted = performance.now();
     const frame = await captureTargetFrame(target, ownerWindow);
+    const captureMs = performance.now() - captureStarted;
+    const copyStarted = performance.now();
     const pixels = new Uint16Array(
       frame.buffer.buffer.slice(frame.buffer.byteOffset, frame.buffer.byteOffset + frame.buffer.byteLength)
     );
+    const copyMs = performance.now() - copyStarted;
     // SDR preview and clipboard output are tone-mapped directly from this FP16 frame in the renderer.
     // Keep the empty field for compatibility with the existing CapturePreview IPC contract.
+    console.info('[Capture Rectangle] preview IPC prepared', {
+      width: frame.width, height: frame.height, pixelBytes: pixels.byteLength,
+      captureMs: Math.round(captureMs * 10) / 10,
+      bufferCopyMs: Math.round(copyMs * 10) / 10,
+      handlerMs: Math.round((performance.now() - handlerStarted) * 10) / 10
+    });
     return { width: frame.width, height: frame.height, pixels, sdrImage: new Uint8Array(), sourceDetails: frame.sourceDetails };
   }
 );
