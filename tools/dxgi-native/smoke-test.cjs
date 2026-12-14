@@ -62,8 +62,14 @@ async function main() {
     } finally {
       addon.stopLoupe();
     }
-    const nonZero = frame.pixels.reduce((count, value) => count + (value !== 0 ? 1 : 0), 0);
-    console.log(`[DXGI Node-API] Persistent loupe: ${frame.width}x${frame.height}; sequence=${frame.sequence}; non-zero FP16 values=${nonZero}/${frame.pixels.length}`);
+    const nonZeroBytes = frame.pixels.reduce((count, value) => count + (value !== 0 ? 1 : 0), 0);
+    console.log(`[DXGI Node-API] Persistent loupe: ${frame.width}x${frame.height}; sequence=${frame.sequence}; cursor=${frame.cursorX},${frame.cursorY}; crop=${frame.cropLeft},${frame.cropTop}; non-zero bytes=${nonZeroBytes}/${frame.pixels.length}`);
+
+    // Compare the asynchronous loupe staging readback with the existing synchronous
+    // DXGI capture path at exactly the same monitor-relative crop coordinates.
+    const sync = await addon.captureRegion(output.deviceName, frame.cropLeft, frame.cropTop, frame.width, frame.height);
+    const syncNonZeroBytes = sync.pixels.reduce((count, value) => count + (value !== 0 ? 1 : 0), 0);
+    console.log(`[DXGI Node-API] Same-area synchronous comparison: ${sync.width}x${sync.height}; format=${sync.sourceFormat}; rowPitch=${sync.rowPitch}; non-zero bytes=${syncNonZeroBytes}/${sync.pixels.length}`);
   }
 
 }
