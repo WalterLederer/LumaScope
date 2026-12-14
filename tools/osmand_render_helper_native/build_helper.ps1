@@ -91,6 +91,7 @@ if ($LASTEXITCODE -ne 0) {
 }
 
 & $CMakeExe --build $buildRoot --config $BuildType --target osmand_render_helper osmand_search_helper osmand_native_widget osmand_atlas_frame_poc osmand_atlas_render_helper osmand_atlas_offscreen_context_poc
+Write-Host "Atlas offscreen renderer POC built at: $(Join-Path $projectRoot 'dist\osmand_atlas_offscreen_renderer_poc.exe')" osmand_atlas_offscreen_renderer_poc
 if ($LASTEXITCODE -ne 0) {
     throw "CMake build failed with exit code $LASTEXITCODE"
 }
