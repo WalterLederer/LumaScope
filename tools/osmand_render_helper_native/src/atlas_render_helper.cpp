@@ -1,5 +1,6 @@
 #include "osmand_native_map_widget.h"
 #include "file_system_core_resources_provider.h"
+#include "osmand_core_runtime.h"
 
 #include <QApplication>
 #include <QOpenGLContext>
@@ -413,18 +414,10 @@ int runObfMetadataMode(int argc, char* argv[])
         obfPaths.append(value.toString());
     }
 
-    const auto provider = std::make_shared<FileSystemCoreResourcesProvider>(resourcesRoot);
-    if (!provider->containsResource(QStringLiteral("map/styles/default.render.xml")))
+    QString runtimeError;
+    if (!OsmAndCoreRuntime::instance().acquire(resourcesRoot, runtimeError))
     {
-        std::cerr << "[atlas-helper] default.render.xml was not found in the configured OsmAnd resources" << std::endl;
-        return 3;
-    }
-
-    const auto fontsRoot = QDir(resourcesRoot).filePath(QStringLiteral("rendering_styles/fonts"));
-    const auto fontsRootUtf8 = QFile::encodeName(QDir::toNativeSeparators(fontsRoot));
-    if (OsmAnd::InitializeCore(provider, fontsRootUtf8.constData()) == 0)
-    {
-        std::cerr << "[atlas-helper] OsmAnd::InitializeCore failed while reading OBF metadata" << std::endl;
+        std::cerr << "[atlas-helper] " << runtimeError.toStdString() << std::endl;
         return 3;
     }
 
@@ -567,7 +560,7 @@ int runObfMetadataMode(int argc, char* argv[])
         }
     }
 
-    OsmAnd::ReleaseCore();
+    OsmAndCoreRuntime::instance().release();
     std::cout << "OBF_METADATA "
               << QJsonDocument(metadataResults).toJson(QJsonDocument::Compact).constData()
               << std::endl;
