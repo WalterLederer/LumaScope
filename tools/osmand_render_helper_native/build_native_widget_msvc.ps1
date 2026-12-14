@@ -286,8 +286,14 @@ function Repair-SkiaWindowsSdkCompatibility {
         }
     )
     foreach ($guidBlock in $wicGuidBlocks) {
-        if ($wicContent -notmatch [regex]::Escape($guidBlock.Symbol)) {
-            $wicContent = $wicContent.Replace('#include <wincodec.h>', "#include <wincodec.h>`r`n`r`n$($guidBlock.Block)")
+        # Match an actual GUID definition, not ordinary references to the symbol.
+        $definitionPattern = 'DEFINE_GUID\s*\(\s*' + [regex]::Escape($guidBlock.Symbol) + '\s*,'
+        if ($wicContent -notmatch $definitionPattern) {
+            $includeLine = '#include <wincodec.h>'
+            if ($wicContent -notmatch [regex]::Escape($includeLine)) {
+                throw "Unable to inject missing WIC GUID definition for $($guidBlock.Symbol): wincodec.h include not found."
+            }
+            $wicContent = $wicContent.Replace($includeLine, "$includeLine`r`n`r`n$($guidBlock.Block)")
         }
     }
     [System.IO.File]::WriteAllText($WicSourcePath, $wicContent, $utf8NoBom)
