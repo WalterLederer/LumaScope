@@ -1,46 +1,18 @@
-#include "osmand_core_runtime.h"
 #include "osmand_render_service.h"
 #include "osmand_hillshade_service.h"
 
-#include <algorithm>
-#include <cmath>
-#include <cstdint>
 #include <iostream>
-#include <memory>
 #include <string>
 
 #include <QByteArray>
 
-#include <QDateTime>
-#include <QDir>
 #include <QFile>
-#include <QFileInfo>
-#include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
-#include <QLocale>
 #include <QStringList>
-#include <QXmlStreamReader>
 
-#include <SkBitmap.h>
-#include <SkCanvas.h>
-#include <SkData.h>
-#include <SkEncodedImageFormat.h>
-#include <SkRect.h>
 
-#include <OsmAndCore.h>
 #include <OsmAndCore/Logging.h>
-#include <OsmAndCore/SimpleQueryController.h>
-#include <OsmAndCore/Data/MapObject.h>
-#include <OsmAndCore/Map/MapRasterizer.h>
-#include <OsmAndCore/Map/MapPrimitivesProvider.h>
-#include <OsmAndCore/Map/MapPresentationEnvironment.h>
-#include <OsmAndCore/Map/MapPrimitiviser.h>
-#include <OsmAndCore/Map/ObfMapObjectsProvider.h>
-#include <OsmAndCore/Map/MapStylesCollection.h>
-#include <OsmAndCore/ObfsCollection.h>
-#include <OsmAndCore/Utilities.h>
-#include <OsmAndCoreTools/EyePiece.h>
 
 namespace
 {
