@@ -757,8 +757,11 @@ const selectCaptureRectangle = async (ownerWindow?: Electron.BrowserWindow | nul
             const initialPoint = { x: cursor.x - selectionDisplay.bounds.x, y: cursor.y - selectionDisplay.bounds.y };
             // Start WebGPU initialization only after the overlay is visible, in parallel
             // with native DXGI startup. The first frame callback waits for this promise.
+            const webGpuPrepareStartedAt = performance.now();
             const webGpuPrepare = selectionWindow.webContents.executeJavaScript('window.prepareLoupe()', true)
-              .then(() => { markPreparationStage('webGpuPrepare'); });
+              .then(() => {
+                preparationStages['webGpuPrepare'] = Math.round((performance.now() - webGpuPrepareStartedAt) * 10) / 10;
+              });
             void webGpuPrepare.catch(() => undefined);
             let firstFrameResolve: (() => void) | null = null;
             let firstFrameReject: ((error: Error) => void) | null = null;
@@ -777,10 +780,10 @@ const selectCaptureRectangle = async (ownerWindow?: Electron.BrowserWindow | nul
             const dxgiStartAt = performance.now();
             await dxgiLoupeHost.start(displayMonitors[0].deviceName, async frame => {
               if (settled || selectionWindow.isDestroyed()) return;
-              const frameInstallStartedAt = performance.now();
               try {
                 await webGpuPrepare;
                 if (settled || selectionWindow.isDestroyed()) return;
+                const frameInstallStartedAt = performance.now();
                 const frameBase64 = Buffer.from(frame.pixels.buffer, frame.pixels.byteOffset, frame.pixels.byteLength).toString('base64');
                 const installScript = '(async()=>{try{await window.installLoupeFrame(' + JSON.stringify(frameBase64) + ',268,268);return null;}catch(error){return {message:String(error),stack:error&&error.stack?String(error.stack):""};}})()';
                 const installError = await selectionWindow.webContents.executeJavaScript(installScript, true) as { message?: string; stack?: string } | null;
