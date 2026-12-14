@@ -1667,19 +1667,26 @@ napi_value EncodeJxr(napi_env env, napi_callback_info info)
         return nullptr;
     }
 
-    auto* task = new JxrEncodeWork();
-    task->pixels.resize(bufferLength);
-    std::memcpy(task->pixels.data(), bufferData, bufferLength);
-    task->width = static_cast<std::uint32_t>(values[0]);
-    task->height = static_cast<std::uint32_t>(values[1]);
-    task->quality = static_cast<float>(values[2]) / 100.0f;
-    task->outputPath.assign(reinterpret_cast<const wchar_t*>(pathUtf16.data()), pathLength);
+    JxrEncodeWork* task = nullptr;
+    try {
+        task = new JxrEncodeWork();
+        task->pixels.resize(bufferLength);
+        std::memcpy(task->pixels.data(), bufferData, bufferLength);
+        task->width = static_cast<std::uint32_t>(values[0]);
+        task->height = static_cast<std::uint32_t>(values[1]);
+        task->quality = static_cast<float>(values[2]) / 100.0f;
+        task->outputPath.assign(reinterpret_cast<const wchar_t*>(pathUtf16.data()), pathLength);
 
-    // Desktop captures are opaque. Force alpha to 1.0 without modifying FP16 RGB.
-    auto* halfPixels = reinterpret_cast<std::uint16_t*>(task->pixels.data());
-    const std::uint64_t pixelCount = static_cast<std::uint64_t>(task->width) * task->height;
-    for (std::uint64_t pixel = 0; pixel < pixelCount; ++pixel)
-        halfPixels[pixel * 4u + 3u] = 0x3c00u;
+        // Desktop captures are opaque. Force alpha to 1.0 without modifying FP16 RGB.
+        auto* halfPixels = reinterpret_cast<std::uint16_t*>(task->pixels.data());
+        const std::uint64_t pixelCount = static_cast<std::uint64_t>(task->width) * task->height;
+        for (std::uint64_t pixel = 0; pixel < pixelCount; ++pixel)
+            halfPixels[pixel * 4u + 3u] = 0x3c00u;
+    } catch (...) {
+        delete task;
+        g_napi_throw_error(env, nullptr, "Could not allocate or prepare the JPEG XR input buffer.");
+        return nullptr;
+    }
 
     napi_value promise = nullptr, resourceName = nullptr;
     if (g_napi_create_promise(env, &task->deferred, &promise) != napi_ok) {
