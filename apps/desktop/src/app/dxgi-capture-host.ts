@@ -9,18 +9,22 @@ export interface DxgiCapturedRegion {
   pixels: Uint16Array;
 }
 
-interface DxgiNativeAddon {
+export interface DxgiNativeLoupeEvent { type: 'ready' | 'frame' | 'error'; sequence?: number; width?: number; height?: number; pixels?: Buffer; message?: string; }
+
+export interface DxgiNativeAddon {
   captureRegion(deviceName: string, left: number, top: number, width: number, height: number): Promise<{
     width: number;
     height: number;
     pixels: Buffer;
   }>;
+  startLoupe(deviceName: string, callback: (event: DxgiNativeLoupeEvent) => void): boolean;
+  stopLoupe(): boolean;
 }
 
 const nodeRequire = createRequire(__filename);
 let nativeAddon: DxgiNativeAddon | null = null;
 
-const getNativeAddon = (): DxgiNativeAddon => {
+export const getDxgiNativeAddon = (): DxgiNativeAddon => {
   if (nativeAddon) return nativeAddon;
   const addonPath = app.isPackaged
     ? join(process.resourcesPath, 'hdr-capture', 'lumascope_dxgi.node')
@@ -48,7 +52,7 @@ export const captureDxgiRegion = async (
     throw new Error('Invalid DXGI capture device or region.');
   }
 
-  const result = await getNativeAddon().captureRegion(deviceName, left, top, width, height);
+  const result = await getDxgiNativeAddon().captureRegion(deviceName, left, top, width, height);
   if (result.width !== width || result.height !== height
     || !Buffer.isBuffer(result.pixels) || result.pixels.byteLength !== width * height * 8) {
     throw new Error('The native DXGI module returned an invalid capture buffer.');
