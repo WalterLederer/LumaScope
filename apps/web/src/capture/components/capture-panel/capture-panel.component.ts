@@ -389,7 +389,7 @@ export class CapturePanelComponent {
     // immediately converting the same frame for the clipboard.
     this.clipboardOnlyFrame = clipboardOnly ? frame : null;
     this.previewFrame.set(frame);
-    this.capturePreviewStore.setFrame(frame);
+    if (!clipboardOnly) this.capturePreviewStore.setFrame(frame);
   };
 
   protected readonly changeTarget = (value: string): void => {
