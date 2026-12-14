@@ -270,6 +270,11 @@ int main(int argc, char* argv[])
     qint64 prepareMaxMs = 0;
     qint64 renderTotalMs = 0;
     qint64 renderMaxMs = 0;
+    qint64 firstRenderMs = 0;
+    qint64 firstTenRenderMs = 0;
+    qint64 laterRenderMs = 0;
+    int renderCallsOver100Ms = 0;
+    int slowestRenderFrame = 0;
     qint64 eventsTotalMs = 0;
     qint64 eventsMaxMs = 0;
     qint64 sleepTotalMs = 0;
@@ -295,7 +300,19 @@ int main(int argc, char* argv[])
             renderer->renderFrame();
             phaseMs = phaseTimer.elapsed();
             renderTotalMs += phaseMs;
-            renderMaxMs = std::max(renderMaxMs, phaseMs);
+            if (preparedFrames == 1)
+                firstRenderMs = phaseMs;
+            if (preparedFrames <= 10)
+                firstTenRenderMs += phaseMs;
+            else
+                laterRenderMs += phaseMs;
+            if (phaseMs > 100)
+                ++renderCallsOver100Ms;
+            if (phaseMs > renderMaxMs)
+            {
+                renderMaxMs = phaseMs;
+                slowestRenderFrame = preparedFrames;
+            }
         }
 
         ++frames;
@@ -339,7 +356,13 @@ int main(int argc, char* argv[])
               << "Phase ms (total/max): update=" << updateTotalMs << "/" << updateMaxMs
               << " prepare=" << prepareTotalMs << "/" << prepareMaxMs
               << " render=" << renderTotalMs << "/" << renderMaxMs
-              << " events=" << eventsTotalMs << "/" << eventsMaxMs
+              << " events=" << eventsTotalMs << "/" << eventsMaxMs << "\n"
+              << "Render timing: first=" << firstRenderMs
+              << " first10_total=" << firstTenRenderMs
+              << " remaining_total=" << laterRenderMs
+              << " calls_over_100ms=" << renderCallsOver100Ms
+              << " slowest_frame=" << slowestRenderFrame << "\n"
+              << "events=" << eventsTotalMs << "/" << eventsMaxMs
               << " sleep=" << sleepTotalMs << "\n"
               << "Frame update callbacks: " << frameUpdateRequests.load(std::memory_order_relaxed) << "\n"
               << "Active resource requests: " << renderer->getActiveResourceRequestsCount() << "\n"
