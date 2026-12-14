@@ -472,8 +472,11 @@ ui-side-panel {
 
 /* The shared Last used color controls the complete shortcut row. */
 :host ::ng-deep .gallery-folder-tree ui-tree-node.last-used-shortcut {
-  background-color: color-mix(in srgb, var(--last-used-color, #b7791f) 18%, transparent) !important;
+  background-color: color-mix(in srgb, var(--last-used-color, #b7791f) 18%, transparent);
   color: var(--last-used-color, #b7791f) !important;
+}
+:host ::ng-deep .gallery-folder-tree ui-tree-node.last-used-shortcut:hover:not(.selected) {
+  background-color: color-mix(in srgb, var(--tree-hover-color, #e0b52f) 22%, transparent);
 }
 :host ::ng-deep .gallery-folder-tree ui-tree-node.last-used-shortcut .last-used-label,
 :host ::ng-deep .gallery-folder-tree ui-tree-node.last-used-shortcut ui-text {
