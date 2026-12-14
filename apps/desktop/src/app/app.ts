@@ -73,8 +73,7 @@ export default class App {
   static startupConfig: StartupConfig;
   private static loupeGeometryTimer: ReturnType<typeof setTimeout> | null = null;
   private static globalCaptureShortcutStatuses: GlobalShortcutStatus[] = [
-    { id: 'top-window', accelerator: 'Ctrl + Win + PrtScn', active: false, error: 'Not registered yet.' },
-    { id: 'rectangle', accelerator: 'Ctrl + Shift + Win + PrtScn', active: false, error: 'Not registered yet.' }
+    { id: 'rectangle', accelerator: 'Ctrl + Win + PrtScn', active: false, error: 'Not registered yet.' }
   ];
 
   static getGlobalCaptureShortcutStatus(): GlobalShortcutStatus[] {
@@ -195,8 +194,7 @@ export default class App {
       App.initMainWindow();
       App.loadMainWindow();
       // Windows global shortcuts. Super is the Windows key in Electron accelerators.
-      const topWindowAccelerator = 'Control+Super+PrintScreen';
-      const rectangleAccelerator = 'Control+Shift+Super+PrintScreen';
+      const captureAccelerator = 'Control+Super+PrintScreen';
       const registerCaptureShortcut = (
         id: GlobalShortcutStatus['id'],
         accelerator: string,
@@ -245,11 +243,9 @@ export default class App {
         if (error) console.warn(`[Capture] Global shortcut ${label} is unavailable: ${error}`);
         App.publishGlobalCaptureShortcutStatus();
       };
-      registerCaptureShortcut('top-window', topWindowAccelerator, 'Capture.topWindowClipboardHotkey', 'Ctrl + Win + PrtScn');
-      registerCaptureShortcut('rectangle', rectangleAccelerator, 'Capture.rectangleClipboardHotkey', 'Ctrl + Shift + Win + PrtScn');
+      registerCaptureShortcut('rectangle', captureAccelerator, 'Capture.rectangleClipboardHotkey', 'Ctrl + Win + PrtScn');
       App.application.once('will-quit', () => {
-        globalShortcut.unregister(topWindowAccelerator);
-        globalShortcut.unregister(rectangleAccelerator);
+        globalShortcut.unregister(captureAccelerator);
       });
     }
   }
