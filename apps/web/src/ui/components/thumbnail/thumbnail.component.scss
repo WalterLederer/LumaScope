@@ -514,11 +514,11 @@
 /* Browse rows use the same hover color, opacity and fade timing as the
    favourite-folder tree. The cell shadow preserves zebra and progress fills. */
 :host(.view-details-mode) > td {
-  transition: box-shadow 900ms ease-out;
+  transition: box-shadow var(--tree-hover-duration, 900ms) ease-out;
 }
 :host(.view-details-mode):not(.selected-image):hover > td {
   transition-duration: 0ms;
-  box-shadow: inset 0 0 0 999px color-mix(in srgb, var(--tree-hover-color, #e0b52f) 22%, transparent);
+  box-shadow: inset 0 0 0 999px color-mix(in srgb, var(--tree-hover-color, #e0b52f) var(--tree-hover-opacity, 22%), transparent);
 }
 :host(.view-details-mode).selection-reset > td {
   transition: none !important;
