@@ -1,6 +1,6 @@
-#include "osmand_atlas_render_service.h"
-
 #include "osmand_core_runtime.h"
+
+#include "osmand_atlas_render_service.h"
 #include "osmand_offscreen_gl_context.h"
 
 #include <algorithm>
