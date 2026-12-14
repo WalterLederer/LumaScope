@@ -2067,7 +2067,6 @@ ipcMain.handle(
         logUhdrFileDiagnostics(vips, outputPath);
 
       } else {
-        let encoded: Buffer | Uint8Array;
         if (format === 'jxr') {
           logPhase('prepare packed RGBA16F input for the WIC JPEG XR encoder');
           const rgba = Buffer.allocUnsafe(frame.width * frame.height * 4 * 2);
@@ -2089,16 +2088,10 @@ ipcMain.handle(
             throw new Error('Packed RGBA16F buffer has an unexpected byte length.');
           }
 
-          const temporaryDirectory = await fs.mkdtemp(path.join(os.tmpdir(), 'light-matter-jxr-'));
-          const encodedPath = path.join(temporaryDirectory, 'capture.jxr');
-          try {
-            logPhase(`encode FP16 JPEG XR with native WIC Node-API (quality ${encoderQuality}%)`);
-            await encodeJxrCapture(rgba, frame.width, frame.height, encoderQuality, encodedPath);
-            encoded = await fs.readFile(encodedPath);
-          } finally {
-            await fs.rm(temporaryDirectory, { recursive: true, force: true });
-          }
+          logPhase(`encode FP16 JPEG XR directly to the destination with native WIC Node-API (quality ${encoderQuality}%)`);
+          await encodeJxrCapture(rgba, frame.width, frame.height, encoderQuality, outputPath);
         } else {
+          let encoded: Buffer | Uint8Array;
           logPhase(
             `convert native RGBA16F to Float32 RGBA (${frame.width}x${frame.height}) without brightness correction`
           );
@@ -2126,9 +2119,9 @@ ipcMain.handle(
               compression: 'zip'
             } ]
           });
+          logPhase('write OpenEXR file');
+          await fs.writeFile(outputPath, encoded, { flag: 'wx' });
         }
-        logPhase(`write ${format.toUpperCase()} file`);
-        await fs.writeFile(outputPath, encoded, { flag: 'wx' });
       }
       if (cachedHdrFrame === frame) {
         cachedHdrFrame = null;
