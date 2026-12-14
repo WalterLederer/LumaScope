@@ -3,8 +3,8 @@
 
 /* Single source of truth for subtle hover feedback across every data table. */
 :root {
-  --lumascope-table-hover-color: var(--color-accent-default, var(--detail-selected-row-color, #d18b24));
-  --lumascope-table-hover-opacity: 4%;
+  --lumascope-table-hover-color: var(--tree-hover-color, #e0b52f);
+  --lumascope-table-hover-opacity: 22%;
 }
 
 
