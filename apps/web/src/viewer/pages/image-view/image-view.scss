@@ -588,7 +588,9 @@
   .hdr-loupe-overlay .loupe-hdr-linear,
   .hdr-loupe-overlay .loupe-scrgb-values,
   .hdr-loupe-overlay .loupe-scrgb-label,
-  .hdr-loupe-overlay .loupe-capture-error { color: #202124; text-shadow: none; }
+  .hdr-loupe-overlay .loupe-capture-error,
+  .hdr-loupe-overlay .loupe-rgb-color-hex,
+  .hdr-loupe-overlay .loupe-hdr-hex { color: #202124; text-shadow: none; }
   .hdr-loupe-overlay .loupe-sdr-info,
   .hdr-loupe-overlay .loupe-hdr-info { border-top-color: rgb(0 0 0 / 16%); }
   .hdr-loupe-overlay .loupe-channel-meter .loupe-rgb-track { background: rgb(0 0 0 / 12%); }
