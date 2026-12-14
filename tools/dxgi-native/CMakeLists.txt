@@ -43,7 +43,7 @@ target_compile_definitions(lumascope-dxgi-native PRIVATE
 )
 target_link_libraries(lumascope-dxgi-native PRIVATE
   "${NODE_API_IMPORT_LIBRARY}"
-  d3d11 dxgi user32
+  d3d11 dxgi user32 ole32
 )
 set_target_properties(lumascope-dxgi-native PROPERTIES
   PREFIX ""
