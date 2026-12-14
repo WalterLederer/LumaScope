@@ -689,7 +689,7 @@ napi_value StartLoupe(napi_env env, napi_callback_info info)
     auto* callbackContext = new LoupeContext();
     napi_value resourceName = nullptr;
     napi_create_string_utf8(env, "DXGI native loupe", NAPI_AUTO_LENGTH, &resourceName);
-    if (napi_create_threadsafe_function(env, argv[1], nullptr, resourceName, 1, 1,
+    if (napi_create_threadsafe_function(env, argv[1], nullptr, resourceName, 2, 1,
         nullptr, nullptr, nullptr, LoupeCallJs, &callbackContext->tsfn) != napi_ok) {
         delete callbackContext; napi_throw_error(env, nullptr, "Could not create DXGI loupe callback."); return nullptr;
     }
