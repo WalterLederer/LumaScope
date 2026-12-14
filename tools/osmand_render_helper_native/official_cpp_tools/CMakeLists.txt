@@ -24,6 +24,10 @@ endif()
 set(_helper_common_sources
     "${_helper_src_dir}/file_system_core_resources_provider.cpp"
     "${_helper_src_dir}/file_system_core_resources_provider.h"
+    "${_helper_src_dir}/osmand_core_runtime.cpp"
+    "${_helper_src_dir}/osmand_core_runtime.h"
+    "${_helper_src_dir}/osmand_hillshade_service.cpp"
+    "${_helper_src_dir}/osmand_hillshade_service.h"
 )
 
 add_executable(osmand_render_helper
@@ -33,8 +37,6 @@ add_executable(osmand_render_helper
 
 add_executable(osmand_search_helper
     ${_helper_common_sources}
-    "${_helper_src_dir}/osmand_core_runtime.cpp"
-    "${_helper_src_dir}/osmand_core_runtime.h"
     "${_helper_src_dir}/osmand_search_service.cpp"
     "${_helper_src_dir}/osmand_search_service.h"
     "${_helper_src_dir}/osmand_search_helper.cpp"
@@ -42,8 +44,6 @@ add_executable(osmand_search_helper
 
 add_library(osmand_native_widget SHARED
     ${_helper_common_sources}
-    "${_helper_src_dir}/osmand_core_runtime.cpp"
-    "${_helper_src_dir}/osmand_core_runtime.h"
     "${_helper_src_dir}/osmand_search_service.cpp"
     "${_helper_src_dir}/osmand_search_service.h"
     "${_helper_src_dir}/osmand_native_map_widget.cpp"
