@@ -1879,6 +1879,7 @@ bool OsmAndSearchService::initialize(QString& errorMessage)
     _dataInterface = _obfsCollection->obtainDataInterface();
     if (!_dataInterface)
     {
+        _obfsCollection.reset();
         OsmAndCoreRuntime::instance().release();
         errorMessage = QStringLiteral("Failed to create OBF data interface");
         return false;
