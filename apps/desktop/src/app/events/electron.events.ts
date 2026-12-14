@@ -661,6 +661,7 @@ const selectCaptureRectangle = async (ownerWindow?: Electron.BrowserWindow | nul
   const htmlDirectory = await fs.mkdtemp(path.join(os.tmpdir(), 'lumascope-hdr-rectangle-'));
   markPreparationStage('temporaryDirectory');
   const windows: Electron.BrowserWindow[] = [];
+  const selectionOverlayHandles: number[] = [];
   const dxgiLoupeHost = new DxgiLoupeHost();
   let settled = false;
   let readyCount = 0;
@@ -672,6 +673,7 @@ const selectCaptureRectangle = async (ownerWindow?: Electron.BrowserWindow | nul
   }>((resolve, reject) => {
     const cleanup = (): void => {
       if (pendingRectangleSelectionCleanup === cleanup) pendingRectangleSelectionCleanup = null;
+      for (const handle of selectionOverlayHandles) captureSelectionOverlayHandles.delete(handle);
       for (const window of windows) if (!window.isDestroyed()) window.destroy();
       void dxgiLoupeHost.stop();
       void fs.rm(htmlDirectory, { recursive: true, force: true });
@@ -731,6 +733,11 @@ const selectCaptureRectangle = async (ownerWindow?: Electron.BrowserWindow | nul
         webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true }
       });
       windows.push(window);
+      const selectionOverlayHandle = Number(window.getNativeWindowHandle().readBigUInt64LE(0));
+      if (Number.isSafeInteger(selectionOverlayHandle) && selectionOverlayHandle > 0) {
+        selectionOverlayHandles.push(selectionOverlayHandle);
+        captureSelectionOverlayHandles.add(selectionOverlayHandle);
+      }
       window.setAlwaysOnTop(true, 'screen-saver');
       window.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
       window.webContents.on('before-input-event', (event, input) => {
@@ -1587,6 +1594,7 @@ const queryWindowsMonitorHdrModes = (): Record<string, boolean | null> => {
 
 let cachedTopLevelWindowEnumerator: (() => CaptureSources['windows']) | null = null;
 let latestWindowVisibility = new Map<number, boolean>();
+const captureSelectionOverlayHandles = new Set<number>();
 
 const enumerateTopLevelWindows = (): CaptureSources['windows'] => {
   if (cachedTopLevelWindowEnumerator) return cachedTopLevelWindowEnumerator();
@@ -1628,6 +1636,10 @@ const enumerateTopLevelWindows = (): CaptureSources['windows'] => {
   const CloseHandle = kernel32.func('int32_t __stdcall CloseHandle(uintptr_t handle)');
 
   const runEnumeration = (): CaptureSources['windows'] => {
+    const ignoredOverlayHandles = new Set<number>([
+      ...App.getCaptureDimOverlayHandles(),
+      ...captureSelectionOverlayHandles
+    ]);
     const rows: CaptureSources['windows'] = [];
     const visibleWindowRects: Array<{ handle: number; zOrder: number; rect: Win32Rect }> = [];
     let callbackError: Error | null = null;
@@ -1636,7 +1648,7 @@ const enumerateTopLevelWindows = (): CaptureSources['windows'] => {
     const enumerate = (handle: number, _lParam: number): number => {
       const currentZOrder = zOrder++;
       try {
-        if (IsWindowVisible(handle) === 0) return 1;
+        if (ignoredOverlayHandles.has(Number(handle)) || IsWindowVisible(handle) === 0) return 1;
 
         // DWM's extended frame bounds exclude the invisible resize border and
         // match the visible window frame used by the capture crop.
