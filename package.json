@@ -39,7 +39,7 @@
     "stage:mapsforge-runtime": "pwsh.exe -NoProfile -ExecutionPolicy Bypass -File tools/mapsforge-renderer/stage-runtime.ps1",
     "build:garmin-img-renderer": "pwsh.exe -NoProfile -ExecutionPolicy Bypass -File tools/garmin-img-renderer/build.ps1",
     "build:dxgi-native": "pwsh.exe -NoProfile -ExecutionPolicy Bypass -File tools/dxgi-native/build.ps1",
-    "test:dxgi-native": "electron tools/dxgi-native/smoke-test.cjs"
+    "test:dxgi-native": "node tools/dxgi-native/smoke-test.cjs"
   },
   "overrides": {},
   "dependencies": {
