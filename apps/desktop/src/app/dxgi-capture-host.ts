@@ -11,6 +11,7 @@ export interface DxgiCapturedRegion {
 export interface DxgiNativeLoupeEvent { type: 'ready' | 'frame' | 'error'; sequence?: number; width?: number; height?: number; pixels?: Buffer; message?: string; }
 
 export interface DxgiNativeAddon {
+  encodeJxr(pixels: Buffer, width: number, height: number, quality: number, outputPath: string): Promise<boolean>;
   captureRegion(deviceName: string, left: number, top: number, width: number, height: number): Promise<{
     width: number;
     height: number;
@@ -45,7 +46,7 @@ export const getDxgiNativeAddon = (): DxgiNativeAddon => {
   if (!nodeModule) throw new Error('Node.js module API is unavailable.');
   const requireFromDesktop = nodeModule.createRequire(join(__dirname, 'package.json'));
   nativeAddon = requireFromDesktop(addonPath) as DxgiNativeAddon;
-  if (typeof nativeAddon.captureRegion !== 'function' || typeof nativeAddon.captureLoupeRegion !== 'function' || typeof nativeAddon.captureLoupeRegionSdr !== 'function') {
+  if (typeof nativeAddon.encodeJxr !== 'function' || typeof nativeAddon.captureRegion !== 'function' || typeof nativeAddon.captureLoupeRegion !== 'function' || typeof nativeAddon.captureLoupeRegionSdr !== 'function') {
     throw new Error('The native DXGI module is missing a required capture API. Rebuild the native module.');
   }
   return nativeAddon;
@@ -115,4 +116,20 @@ export const captureDxgiRegion = async (
     result.pixels.byteLength / Uint16Array.BYTES_PER_ELEMENT
   );
   return { width, height, pixels };
+};
+
+export const encodeJxrCapture = async (
+  pixels: Buffer,
+  width: number,
+  height: number,
+  quality: number,
+  outputPath: string
+): Promise<void> => {
+  if (process.platform !== 'win32') throw new Error('WIC JPEG XR encoding is available only on Windows.');
+  if (!Buffer.isBuffer(pixels) || !Number.isSafeInteger(width) || !Number.isSafeInteger(height)
+    || width < 1 || height < 1 || pixels.byteLength !== width * height * 8
+    || !Number.isInteger(quality) || quality < 0 || quality > 100 || !outputPath) {
+    throw new Error('Invalid FP16 JPEG XR input or output settings.');
+  }
+  await getDxgiNativeAddon().encodeJxr(pixels, width, height, quality, outputPath);
 };
