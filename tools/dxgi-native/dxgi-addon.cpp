@@ -1046,12 +1046,16 @@ napi_value StartLoupe(napi_env env, napi_callback_info info)
         delete callbackContext; g_napi_throw_error(env, nullptr, "Could not create DXGI loupe callback."); return nullptr;
     }
     g_loupeStop.store(false, std::memory_order_relaxed);
+    // Publish the running state before the worker can fail and clear it. Setting
+    // this after std::thread construction races with a fast worker startup error:
+    // the worker could store false first, then this thread overwrite it with true.
+    g_loupeRunning.store(true, std::memory_order_release);
     try { g_loupeThread = std::thread(RunLoupeWorker, std::move(deviceName), callbackContext); }
     catch (...) {
+        g_loupeRunning.store(false, std::memory_order_release);
         g_napi_release_threadsafe_function(callbackContext->tsfn, napi_tsfn_abort);
         delete callbackContext; g_napi_throw_error(env, nullptr, "Could not start DXGI loupe worker thread."); return nullptr;
     }
-    g_loupeRunning = true;
     napi_value started = nullptr; g_napi_get_boolean(env, true, &started); return started;
 }
 
