@@ -200,7 +200,16 @@ set > "$envTarget"
         }
 
         foreach ($line in Get-Content -LiteralPath $envFile) {
-            if ($line -notmatch '^([^=]+)=(.*)
+            if ($line -notmatch '^([^=]+)=(.*)$') {
+                continue
+            }
+            [Environment]::SetEnvironmentVariable($Matches[1], $Matches[2], 'Process')
+        }
+    }
+    finally {
+        Remove-Item -LiteralPath $cmdFile, $envFile -Force -ErrorAction SilentlyContinue
+    }
+}
 
 function Repair-SkiaMsvcCMake {
     param([Parameter(Mandatory = $true)][string]$SkiaCMakePath)
