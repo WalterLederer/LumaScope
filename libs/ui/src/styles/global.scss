@@ -235,7 +235,7 @@ button:not(.lumascope-menu-trigger):not([role="tab"]):not(.app-disclosure-headin
   transition: filter 100ms ease, transform 100ms ease, box-shadow 100ms ease;
 }button:not(.lumascope-menu-trigger):not([role="tab"]):not(.app-disclosure-heading):not(.capture-ocr-button):not(.image-ocr-button):not([aria-expanded]):not([role="option"]):not(.detail-header > th > button:not(.lumascope-menu-trigger):not(.detail-actions-column-toggle)):hover:not(:disabled)
 {
-  filter: brightness(1.18) !important;
+  filter: brightness(1.18);
   transform: translateY(-1px) !important;
   animation: lumascope-control-hover-fade 220ms ease-out forwards !important;
 }button:not(.lumascope-menu-trigger):not([role="tab"]):not(.app-disclosure-heading):not(.capture-ocr-button):not(.image-ocr-button):not([aria-expanded]):not([role="option"]):not(.detail-header > th > button:not(.lumascope-menu-trigger):not(.detail-actions-column-toggle)):active:not(:disabled)
