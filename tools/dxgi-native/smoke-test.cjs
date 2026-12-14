@@ -35,6 +35,36 @@ async function main() {
       console.log(`[DXGI Node-API] ${output.deviceName} ${position.name}: ${capture.width}x${capture.height}; format=${capture.sourceFormat}; rowPitch=${capture.rowPitch}; present=${capture.lastPresentTime}; mouse=${capture.lastMouseUpdateTime}; non-zero bytes=${nonZeroBytes}/${capture.pixels.length}`);
     }
   }
+  if (typeof addon.startLoupe !== 'function' || typeof addon.stopLoupe !== 'function') {
+    throw new Error('Native DXGI loupe session API is missing.');
+  }
+  if (outputs.length) {
+    const output = outputs[0];
+    const frame = await new Promise((resolve, reject) => {
+      const timeout = setTimeout(() => reject(new Error('Native DXGI loupe did not deliver a frame within 6 seconds.')), 6000);
+      try {
+        addon.startLoupe(output.deviceName, event => {
+          if (event.type === 'error') {
+            clearTimeout(timeout);
+            reject(new Error(event.message || 'Native DXGI loupe failed.'));
+          } else if (event.type === 'frame') {
+            clearTimeout(timeout);
+            resolve(event);
+          }
+        });
+      } catch (error) {
+        clearTimeout(timeout);
+        reject(error);
+      }
+    });
+    try {
+      const nonZero = frame.pixels.reduce((count, value) => count + (value !== 0 ? 1 : 0), 0);
+      console.log(`[DXGI Node-API] Persistent loupe: ${frame.width}x${frame.height}; sequence=${frame.sequence}; non-zero FP16 values=${nonZero}/${frame.pixels.length}`);
+    } finally {
+      addon.stopLoupe();
+    }
+  }
+
 }
 
 main().catch(error => {
