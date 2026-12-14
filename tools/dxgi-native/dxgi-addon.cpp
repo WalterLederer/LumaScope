@@ -18,6 +18,8 @@
 #include <array>
 #include <algorithm>
 #include <memory>
+#include <condition_variable>
+#include <chrono>
 
 using Microsoft::WRL::ComPtr;
 
@@ -282,6 +284,23 @@ napi_value EnumerateOutputs(napi_env env, napi_callback_info)
     return promise;
 }
 
+
+struct LoupeCaptureRequest {
+    int left = 0, top = 0, width = 0, height = 0;
+    std::vector<uint16_t> pixels;
+    std::string error;
+    bool done = false;
+    std::mutex mutex;
+    std::condition_variable completed;
+};
+std::mutex g_loupeCaptureMutex;
+std::shared_ptr<LoupeCaptureRequest> g_pendingLoupeCapture;
+struct LoupeCaptureWork {
+    napi_async_work work = nullptr;
+    napi_deferred deferred = nullptr;
+    std::shared_ptr<LoupeCaptureRequest> request;
+    std::string error;
+};
 
 struct CaptureWork {
     napi_async_work work = nullptr;
@@ -558,7 +577,83 @@ struct LoupeSlot {
 std::mutex g_loupeMutex;
 std::thread g_loupeThread;
 std::atomic<bool> g_loupeStop{false};
-bool g_loupeRunning = false;
+std::atomic<bool> g_loupeRunning{false};
+
+void CompletePendingLoupeCapture(ID3D11Device* device, ID3D11DeviceContext* context,
+    ID3D11Texture2D* latestDesktop, const D3D11_TEXTURE2D_DESC& desktopDesc)
+{
+    std::shared_ptr<LoupeCaptureRequest> request;
+    {
+        std::lock_guard<std::mutex> lock(g_loupeCaptureMutex);
+        request = std::move(g_pendingLoupeCapture);
+    }
+    if (!request) return;
+    try {
+        if (request->left < 0 || request->top < 0 || request->width < 1 || request->height < 1
+            || static_cast<uint64_t>(request->left) + request->width > desktopDesc.Width
+            || static_cast<uint64_t>(request->top) + request->height > desktopDesc.Height)
+            throw std::runtime_error("Selected rectangle is outside the active DXGI desktop frame.");
+        D3D11_TEXTURE2D_DESC desc{};
+        desc.Width = static_cast<UINT>(request->width); desc.Height = static_cast<UINT>(request->height);
+        desc.MipLevels = 1; desc.ArraySize = 1; desc.Format = desktopDesc.Format;
+        desc.SampleDesc.Count = 1; desc.Usage = D3D11_USAGE_STAGING; desc.CPUAccessFlags = D3D11_CPU_ACCESS_READ;
+        ComPtr<ID3D11Texture2D> staging;
+        if (FAILED(device->CreateTexture2D(&desc, nullptr, &staging)))
+            throw std::runtime_error("Could not create the selected DXGI crop readback texture.");
+        D3D11_BOX box{static_cast<UINT>(request->left), static_cast<UINT>(request->top), 0,
+            static_cast<UINT>(request->left + request->width), static_cast<UINT>(request->top + request->height), 1};
+        context->CopySubresourceRegion(staging.Get(), 0, 0, 0, 0, latestDesktop, 0, &box);
+        D3D11_MAPPED_SUBRESOURCE mapped{};
+        if (FAILED(context->Map(staging.Get(), 0, D3D11_MAP_READ, 0, &mapped)))
+            throw std::runtime_error("DXGI selected crop readback Map failed.");
+        request->pixels.resize(static_cast<size_t>(request->width) * request->height * 4);
+        if (desktopDesc.Format == DXGI_FORMAT_R16G16B16A16_FLOAT) {
+            for (int y = 0; y < request->height; ++y)
+                std::memcpy(request->pixels.data() + static_cast<size_t>(y) * request->width * 4,
+                    static_cast<const uint8_t*>(mapped.pData) + static_cast<size_t>(y) * mapped.RowPitch,
+                    static_cast<size_t>(request->width) * 8);
+        } else if (desktopDesc.Format == DXGI_FORMAT_B8G8R8A8_UNORM
+            || desktopDesc.Format == DXGI_FORMAT_B8G8R8A8_UNORM_SRGB) {
+            for (int y = 0; y < request->height; ++y) {
+                const auto* row = static_cast<const uint8_t*>(mapped.pData) + static_cast<size_t>(y) * mapped.RowPitch;
+                for (int x = 0; x < request->width; ++x) {
+                    const uint8_t* p = row + static_cast<size_t>(x) * 4;
+                    const size_t out = (static_cast<size_t>(y) * request->width + x) * 4;
+                    request->pixels[out] = FloatToHalf(SrgbToLinear(p[2]));
+                    request->pixels[out + 1] = FloatToHalf(SrgbToLinear(p[1]));
+                    request->pixels[out + 2] = FloatToHalf(SrgbToLinear(p[0]));
+                    request->pixels[out + 3] = FloatToHalf(1.0f);
+                }
+            }
+        } else {
+            context->Unmap(staging.Get(), 0);
+            throw std::runtime_error("Unsupported DXGI desktop texture format for selected crop.");
+        }
+        context->Unmap(staging.Get(), 0);
+    } catch (const std::exception& error) { request->error = error.what(); }
+      catch (...) { request->error = "Unexpected native error while reading the selected DXGI crop."; }
+    {
+        std::lock_guard<std::mutex> lock(request->mutex);
+        request->done = true;
+    }
+    request->completed.notify_one();
+}
+
+void FailPendingLoupeCapture(const char* message)
+{
+    std::shared_ptr<LoupeCaptureRequest> request;
+    {
+        std::lock_guard<std::mutex> lock(g_loupeCaptureMutex);
+        request = std::move(g_pendingLoupeCapture);
+    }
+    if (!request) return;
+    request->error = message;
+    {
+        std::lock_guard<std::mutex> lock(request->mutex);
+        request->done = true;
+    }
+    request->completed.notify_one();
+}
 
 void LoupeCallJs(napi_env env, napi_value callback, void*, void* data)
 {
@@ -801,10 +896,14 @@ void RunLoupeWorker(std::wstring deviceName, LoupeContext* callbackContext)
 
         while (!g_loupeStop.load(std::memory_order_relaxed)) {
             collectFrames();
+            CompletePendingLoupeCapture(device.Get(), context.Get(), latestDesktop.Get(), desktopDesc);
             ComPtr<IDXGIResource> frameResource;
             DXGI_OUTDUPL_FRAME_INFO frameInfo{};
             const HRESULT acquireHr = duplication->AcquireNextFrame(8, &frameInfo, &frameResource);
-            if (acquireHr == DXGI_ERROR_WAIT_TIMEOUT) continue;
+            if (acquireHr == DXGI_ERROR_WAIT_TIMEOUT) {
+                CompletePendingLoupeCapture(device.Get(), context.Get(), latestDesktop.Get(), desktopDesc);
+                continue;
+            }
             if (FAILED(acquireHr)) throw std::runtime_error("AcquireNextFrame failed in DXGI loupe session.");
             const bool desktopUpdated = frameInfo.LastPresentTime.QuadPart != 0;
             if (desktopUpdated) {
@@ -821,6 +920,7 @@ void RunLoupeWorker(std::wstring deviceName, LoupeContext* callbackContext)
                 previousCursor = currentCursor; haveCursor = true;
             }
             duplication->ReleaseFrame();
+            CompletePendingLoupeCapture(device.Get(), context.Get(), latestDesktop.Get(), desktopDesc);
         }
     } catch (const std::exception& e) {
         auto* event = new LoupeEvent(); event->kind = LoupeEvent::Kind::Error; event->error = e.what();
@@ -829,9 +929,93 @@ void RunLoupeWorker(std::wstring deviceName, LoupeContext* callbackContext)
         auto* event = new LoupeEvent(); event->kind = LoupeEvent::Kind::Error;
         event->error = "Unexpected native error in DXGI loupe session."; SendLoupeEvent(callbackContext, event);
     }
+    g_loupeRunning.store(false, std::memory_order_relaxed);
+    FailPendingLoupeCapture("The native DXGI loupe session ended before the selected crop was captured.");
     if (uninitializeCom) CoUninitialize();
     g_napi_release_threadsafe_function(callbackContext->tsfn, napi_tsfn_release);
     delete callbackContext;
+}
+
+void ExecuteLoupeCapture(napi_env, void* data)
+{
+    auto* task = static_cast<LoupeCaptureWork*>(data);
+    auto request = task->request;
+    if (!request) { task->error = "DXGI loupe crop request was not initialized."; return; }
+    {
+        std::lock_guard<std::mutex> lock(g_loupeCaptureMutex);
+        if (!g_loupeRunning.load(std::memory_order_relaxed)) {
+            task->error = "The native DXGI loupe session is not running."; return;
+        }
+        if (g_pendingLoupeCapture) { task->error = "A selected DXGI crop is already pending."; return; }
+        g_pendingLoupeCapture = request;
+    }
+    std::unique_lock<std::mutex> lock(request->mutex);
+    if (!request->completed.wait_for(lock, std::chrono::seconds(5), [&] { return request->done; })) {
+        task->error = "The active DXGI loupe did not complete the selected crop within 5 seconds.";
+        lock.unlock();
+        std::lock_guard<std::mutex> pendingLock(g_loupeCaptureMutex);
+        if (g_pendingLoupeCapture == request) g_pendingLoupeCapture.reset();
+    } else if (!request->error.empty()) task->error = request->error;
+}
+
+void CompleteLoupeCapture(napi_env env, napi_status status, void* data)
+{
+    auto* task = static_cast<LoupeCaptureWork*>(data);
+    const std::string errorText = status != napi_ok ? "DXGI loupe crop request was cancelled."
+        : !task->error.empty() ? task->error
+        : task->request ? task->request->error : "DXGI loupe crop returned no frame.";
+    if (!errorText.empty()) {
+        napi_value message = nullptr, error = nullptr;
+        g_napi_create_string_utf8(env, errorText.c_str(), errorText.size(), &message);
+        g_napi_create_error(env, nullptr, message, &error);
+        g_napi_reject_deferred(env, task->deferred, error);
+    } else {
+        const auto& request = *task->request;
+        napi_value result = nullptr, pixels = nullptr, width = nullptr, height = nullptr;
+        void* copied = nullptr;
+        g_napi_create_object(env, &result);
+        g_napi_create_buffer_copy(env, request.pixels.size() * sizeof(uint16_t), request.pixels.data(), &copied, &pixels);
+        g_napi_create_int32(env, request.width, &width);
+        g_napi_create_int32(env, request.height, &height);
+        g_napi_set_named_property(env, result, "width", width);
+        g_napi_set_named_property(env, result, "height", height);
+        g_napi_set_named_property(env, result, "pixels", pixels);
+        g_napi_resolve_deferred(env, task->deferred, result);
+    }
+    g_napi_delete_async_work(env, task->work);
+    delete task;
+}
+
+napi_value CaptureLoupeRegion(napi_env env, napi_callback_info info)
+{
+    size_t argc = 4; napi_value argv[4]{};
+    if (g_napi_get_cb_info(env, info, &argc, argv, nullptr, nullptr) != napi_ok || argc != 4) {
+        g_napi_throw_type_error(env, nullptr, "captureLoupeRegion expects left, top, width and height."); return nullptr;
+    }
+    int32_t values[4]{};
+    for (size_t i = 0; i < 4; ++i) {
+        if (g_napi_get_value_int32(env, argv[i], &values[i]) != napi_ok) {
+            g_napi_throw_type_error(env, nullptr, "DXGI loupe crop coordinates must be integers."); return nullptr;
+        }
+    }
+    if (values[0] < 0 || values[1] < 0 || values[2] < 1 || values[3] < 1
+        || values[2] > 65535 || values[3] > 65535) {
+        g_napi_throw_range_error(env, nullptr, "DXGI loupe crop dimensions are out of range."); return nullptr;
+    }
+    auto* task = new LoupeCaptureWork();
+    task->request = std::make_shared<LoupeCaptureRequest>();
+    task->request->left = values[0]; task->request->top = values[1];
+    task->request->width = values[2]; task->request->height = values[3];
+    napi_value promise = nullptr, resourceName = nullptr;
+    if (g_napi_create_promise(env, &task->deferred, &promise) != napi_ok) { delete task; return nullptr; }
+    g_napi_create_string_utf8(env, "DXGI persistent loupe crop", NAPI_AUTO_LENGTH, &resourceName);
+    if (g_napi_create_async_work(env, nullptr, resourceName, ExecuteLoupeCapture,
+            CompleteLoupeCapture, task, &task->work) != napi_ok
+        || g_napi_queue_async_work(env, task->work) != napi_ok) {
+        if (task->work) g_napi_delete_async_work(env, task->work);
+        delete task; g_napi_throw_error(env, nullptr, "Could not queue DXGI loupe crop."); return nullptr;
+    }
+    return promise;
 }
 
 napi_value StartLoupe(napi_env env, napi_callback_info info)
@@ -896,10 +1080,11 @@ napi_value Initialize(napi_env env, napi_value exports)
         { "getApiVersion", nullptr, GetApiVersion, nullptr, nullptr, nullptr, napi_default, nullptr },
         { "enumerateOutputs", nullptr, EnumerateOutputs, nullptr, nullptr, nullptr, napi_default, nullptr },
         { "captureRegion", nullptr, CaptureRegion, nullptr, nullptr, nullptr, napi_default, nullptr },
+        { "captureLoupeRegion", nullptr, CaptureLoupeRegion, nullptr, nullptr, nullptr, napi_default, nullptr },
         { "startLoupe", nullptr, StartLoupe, nullptr, nullptr, nullptr, napi_default, nullptr },
         { "stopLoupe", nullptr, StopLoupe, nullptr, nullptr, nullptr, napi_default, nullptr }
     };
-    if (g_napi_define_properties(env, exports, 5, properties) != napi_ok) return nullptr;
+    if (g_napi_define_properties(env, exports, 6, properties) != napi_ok) return nullptr;
     return exports;
 }
 
