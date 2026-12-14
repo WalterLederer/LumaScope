@@ -814,6 +814,7 @@ const captureRectangleFrame = async (ownerWindow?: Electron.BrowserWindow | null
   try {
     captured = await captureDxgiRegion(selection.deviceName, left, top, width, height);
   } catch (error) {
+    pendingRectangleFeedbackBounds = null;
     pendingRectangleSelectionCleanup?.();
     throw error;
   }
