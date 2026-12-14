@@ -9,11 +9,11 @@
   font-size: var(--text-font-size);
   border-radius: calc(var(--border-radius-large) - 1px);
   cursor: pointer;
-  transition: background-color 900ms ease-out;
+  transition: background-color var(--tree-hover-duration, 900ms) ease-out;
   &.root { font-weight: bold; cursor: default; }
   &:hover:not(.selected) {
     transition-duration: 0ms;
-    background-color: color-mix(in srgb, var(--tree-hover-color, #e0b52f) 22%, transparent);
+    background-color: color-mix(in srgb, var(--tree-hover-color, #e0b52f) var(--tree-hover-opacity, 22%), transparent);
   }
   &.selected { background-color: color-mix(in srgb, var(--color-content-primary-high, #0a84ff) 10%, transparent); }
   &:focus {
