@@ -810,7 +810,7 @@ const captureRectangleFrame = async (ownerWindow?: Electron.BrowserWindow | null
   const height = selection.height - bottomInset;
   if (width < 8 || height < 8) throw new Error('The selected rectangle is outside the display.');
   const captureStarted = performance.now();
-  let captured: Awaited<ReturnType<typeof captureDxgiRegion>>;
+  let captured: Awaited<ReturnType<typeof captureDxgiLoupeRegion>>;
   try {
     captured = await captureDxgiLoupeRegion(left, top, width, height);
   } catch (error) {
