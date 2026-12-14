@@ -1046,6 +1046,7 @@ export class CapturePanelComponent {
         this.status.set(`Copied ${result.width} × ${result.height} SDR preview to Windows Clipboard`);
       }
     } catch (error) {
+      await this.captureService.cancelRectangleSelection().catch(() => undefined);
       this.status.set('');
       this.error.set(error instanceof Error ? error.message : String(error));
     } finally {
