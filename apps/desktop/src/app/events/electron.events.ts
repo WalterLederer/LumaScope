@@ -840,8 +840,9 @@ const captureRectangleFrame = async (ownerWindow?: Electron.BrowserWindow | null
         pixelFormat: 'bgra8'
       };
     } catch (error) {
-      console.warn('[Capture Rectangle] GPU SDR conversion unavailable; using the FP16 renderer fallback.',
+      console.error('[Capture Rectangle] GPU SDR conversion failed.',
         error instanceof Error ? error.message : String(error));
+      throw error;
     }
   }
   let captured: Awaited<ReturnType<typeof captureDxgiLoupeRegion>>;
