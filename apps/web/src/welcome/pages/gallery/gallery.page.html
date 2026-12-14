@@ -21,7 +21,7 @@
 
 @if (showFolderTree() && showImageGrid()) {
   <ui-side-panel>
-    <aside class="gallery-folder-tree">
+    <aside class="gallery-folder-tree" [style.--tree-hover-color]="folderStatusColors().normal">
       <ui-vertical-stack>
         <section>
 <div class="gallery-actions-column-header" [class.actions-column-right]="actionsColumnPosition() === 'right'">
@@ -61,7 +61,7 @@
   </ui-side-panel>
 } @else {
   @if (showFolderTree()) {
-    <aside class="gallery-folder-tree">
+    <aside class="gallery-folder-tree" [style.--tree-hover-color]="folderStatusColors().normal">
       <ui-vertical-stack>
         <section>
 <div class="gallery-actions-column-header" [class.actions-column-right]="actionsColumnPosition() === 'right'">
