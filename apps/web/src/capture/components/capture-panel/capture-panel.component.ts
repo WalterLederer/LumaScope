@@ -552,7 +552,7 @@ export class CapturePanelComponent {
     this.sourceDiagnostics.set('');
     this.status.set('Capturing source preview…');
     try {
-      const preview = await this.captureService.preview(target);
+      const preview = await this.captureService.preview(target, clipboardOnly);
       if (requestId !== this.previewRequestId) return;
       if (target.kind === 'rectangle') {
         console.info('[Capture Rectangle] preview roundtrip', {
@@ -583,6 +583,7 @@ export class CapturePanelComponent {
 
   private readonly renderHdrPreview = async (canvas: HTMLCanvasElement, frame: CapturePreview): Promise<void> => {
     try {
+      if (!(frame.pixels instanceof Uint16Array)) throw new Error('HDR preview requires an FP16 capture frame.');
       const gpu = (navigator as Navigator & { gpu?: any }).gpu;
       if (!gpu) throw new Error('WebGPU is unavailable; HDR preview cannot be displayed.');
       this.disposeHdrPreview();
@@ -863,6 +864,17 @@ export class CapturePanelComponent {
     const context = canvas.getContext('2d', { colorSpace: 'srgb', willReadFrequently: true });
     if (!context) throw new Error('Could not create the SDR image canvas.');
     const imageData = context.createImageData(frame.width, frame.height);
+    if (frame.pixelFormat === 'rgba8') {
+      if (!(frame.pixels instanceof Uint8Array) || frame.pixels.byteLength !== frame.width * frame.height * 4) {
+        throw new Error('The native GPU SDR preview returned an invalid RGBA8 buffer.');
+      }
+      imageData.data.set(frame.pixels);
+      context.putImageData(imageData, 0, 0);
+      return;
+    }
+    if (!(frame.pixels instanceof Uint16Array) || frame.pixels.byteLength !== frame.width * frame.height * 8) {
+      throw new Error('The HDR preview returned an invalid FP16 buffer.');
+    }
     this.applySdrToneMapping(imageData, frame, previewBrightness, collectDiagnostics);
     context.putImageData(imageData, 0, 0);
   };
