@@ -1768,6 +1768,43 @@ ipcMain.handle(
   }
 );
 
+ipcMain.handle(
+  'Capture.copyRectangleToClipboard',
+  async (event, playFeedback = false): Promise<CaptureResult> => {
+    const started = performance.now();
+    if (process.platform !== 'win32') {
+      throw new Error('Native rectangle clipboard capture is currently supported on Windows only.');
+    }
+    try {
+      const ownerWindow = BrowserWindow.fromWebContents(event.sender);
+      const frame = await captureRectangleFrame(ownerWindow, true);
+      if (frame.pixelFormat !== 'rgba8' && frame.pixelFormat !== 'bgra8') {
+        throw new Error('The native GPU capture did not return a BGRA8 clipboard frame.');
+      }
+      const image = nativeImage.createFromBuffer(frame.buffer, {
+        width: frame.width,
+        height: frame.height
+      });
+      if (image.isEmpty()) throw new Error('Electron could not create an image from the native BGRA8 capture.');
+      clipboard.writeImage(image);
+      if (playFeedback) shell.beep();
+      showRectangleCaptureSuccessFeedback();
+      const size = image.getSize();
+      console.info('[Capture Rectangle] GPU clipboard completed', {
+        width: size.width,
+        height: size.height,
+        pixelBytes: frame.buffer.byteLength,
+        totalMs: Math.round((performance.now() - started) * 10) / 10
+      });
+      return { path: 'Windows Clipboard', width: size.width, height: size.height };
+    } catch (error) {
+      pendingRectangleFeedbackBounds = null;
+      pendingRectangleSelectionCleanup?.();
+      throw error;
+    }
+  }
+);
+
 ipcMain.handle('CapturePreviewWindow.open', async (): Promise<boolean> => App.openCapturePreviewWindow());
 ipcMain.handle('CapturePreviewWindow.close', async (): Promise<void> => App.closeCapturePreviewWindow());
 ipcMain.handle('CapturePreviewWindow.isOpen', async (): Promise<boolean> => App.isCapturePreviewWindowOpen());
