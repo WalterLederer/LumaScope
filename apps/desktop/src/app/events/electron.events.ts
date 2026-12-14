@@ -104,7 +104,7 @@ interface CapturedHdrFrame {
   width: number;
   height: number;
   buffer: Buffer;
-  pixelFormat?: 'rgba16f' | 'rgba8';
+  pixelFormat?: 'rgba16f' | 'bgra8';
   sourceDetails?: string;
 }
 
@@ -837,7 +837,7 @@ const captureRectangleFrame = async (ownerWindow?: Electron.BrowserWindow | null
       return {
         targetKey: 'rectangle', width: capturedSdr.width, height: capturedSdr.height,
         buffer: Buffer.from(capturedSdr.pixels.buffer, capturedSdr.pixels.byteOffset, capturedSdr.pixels.byteLength),
-        pixelFormat: 'rgba8'
+        pixelFormat: 'bgra8'
       };
     } catch (error) {
       console.warn('[Capture Rectangle] GPU SDR conversion unavailable; using the FP16 renderer fallback.',
@@ -927,7 +927,7 @@ const showRectangleCaptureSuccessFeedback = (): void => {
   setTimeout(toggleFlash, 110);
 };
 
-const captureTargetFrame = async (target: CaptureTarget, ownerWindow?: Electron.BrowserWindow | null, clipboardOnly = false): Promise<CapturedHdrFrame> => {
+const captureTargetFrame = async (target: CaptureTarget, ownerWindow?: Electron.BrowserWindow | null): Promise<CapturedHdrFrame> => {
   if (target.kind === 'monitor') {
     const appWindows=[App.mainWindow,App.capturePreviewWindow,App.mapWindow]
       .filter((window):window is Electron.BrowserWindow=>!!window&&!window.isDestroyed());
@@ -948,7 +948,7 @@ const captureTargetFrame = async (target: CaptureTarget, ownerWindow?: Electron.
     }
   }
   if (target.kind === 'top-window') return captureTopWindowFrame(target.includeAppWindows === true, ownerWindow);
-  if (target.kind === 'rectangle') return captureRectangleFrame(ownerWindow, clipboardOnly);
+  if (target.kind === 'rectangle') return captureRectangleFrame(ownerWindow);
   if (target.kind === 'window') {
     const state = queryCaptureWindowState(target.handle);
     if (!state.exists || state.minimized) throw new Error('The selected application window is no longer available or is minimized.');
@@ -1778,7 +1778,7 @@ ipcMain.handle(
     try {
       const ownerWindow = BrowserWindow.fromWebContents(event.sender);
       const frame = await captureRectangleFrame(ownerWindow, true);
-      if (frame.pixelFormat !== 'rgba8' && frame.pixelFormat !== 'bgra8') {
+      if (frame.pixelFormat !== 'bgra8') {
         throw new Error('The native GPU capture did not return a BGRA8 clipboard frame.');
       }
       const image = nativeImage.createFromBuffer(frame.buffer, {
@@ -1816,31 +1816,27 @@ ipcMain.handle('CapturePreviewWindow.getFrame', async (): Promise<{ width: numbe
 
 ipcMain.handle(
   'Capture.preview',
-  async (event, target: CaptureTarget, clipboardOnly = false): Promise<{ width: number; height: number; pixels: Uint16Array | Uint8Array; pixelFormat?: 'rgba16f' | 'rgba8'; sdrImage: Uint8Array; sourceDetails?: string; }> => {
+  async (event, target: CaptureTarget): Promise<{ width: number; height: number; pixels: Uint16Array; sdrImage: Uint8Array; sourceDetails?: string; }> => {
     const handlerStarted = performance.now();
     console.info('[Capture Rectangle] preview IPC received', { target: target?.kind });
     // Always capture a fresh frame for Preview. The resulting frame remains cached
     // so Save can reuse exactly the image the user just inspected.
     const ownerWindow = BrowserWindow.fromWebContents(event.sender);
     const captureStarted = performance.now();
-    const frame = await captureTargetFrame(target, ownerWindow, clipboardOnly);
+    const frame = await captureTargetFrame(target, ownerWindow);
     const captureMs = performance.now() - captureStarted;
     const copyStarted = performance.now();
-    const pixelBuffer = frame.buffer.buffer.slice(frame.buffer.byteOffset, frame.buffer.byteOffset + frame.buffer.byteLength);
-    const pixels = frame.pixelFormat === 'rgba8' ? new Uint8Array(pixelBuffer) : new Uint16Array(pixelBuffer);
+    const pixels = new Uint16Array(
+      frame.buffer.buffer.slice(frame.buffer.byteOffset, frame.buffer.byteOffset + frame.buffer.byteLength)
+    );
     const copyMs = performance.now() - copyStarted;
     console.info('[Capture Rectangle] preview IPC prepared', {
       width: frame.width, height: frame.height, pixelBytes: pixels.byteLength,
-      pixelFormat: frame.pixelFormat ?? 'rgba16f',
       captureMs: Math.round(captureMs * 10) / 10,
       bufferCopyMs: Math.round(copyMs * 10) / 10,
       handlerMs: Math.round((performance.now() - handlerStarted) * 10) / 10
     });
-    return {
-      width: frame.width, height: frame.height, pixels,
-      pixelFormat: frame.pixelFormat ?? 'rgba16f',
-      sdrImage: new Uint8Array(), sourceDetails: frame.sourceDetails
-    };
+    return { width: frame.width, height: frame.height, pixels, sdrImage: new Uint8Array(), sourceDetails: frame.sourceDetails };
   }
 );
 
