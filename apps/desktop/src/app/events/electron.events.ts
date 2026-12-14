@@ -749,8 +749,10 @@ const selectCaptureRectangle = async (ownerWindow?: Electron.BrowserWindow | nul
               selectionWindow.showInactive();
             }
             markPreparationStage('selectionWindowShow');
-            await new Promise(resolve => setTimeout(resolve, 180));
-            markPreparationStage('postShowSettle');
+            // Let the selection window reach the compositor while DXGI initializes.
+            // The first frame may arrive before this settles; activation waits for both.
+            const postShowSettleStartedAt = performance.now();
+            const postShowSettle = new Promise<void>(resolve => setTimeout(resolve, 180));
             const selectionWindow = windows[0];
             if (!selectionWindow || settled || selectionWindow.isDestroyed()) return;
             const selectionDisplay = display;
@@ -779,11 +781,14 @@ const selectCaptureRectangle = async (ownerWindow?: Electron.BrowserWindow | nul
                 const installError = await selectionWindow.webContents.executeJavaScript(installScript, true) as { message?: string; stack?: string } | null;
                 if (installError?.message) throw new Error('DXGI loupe frame installation failed: ' + installError.message + (installError.stack ? '\\n' + installError.stack : ''));
                 if (!firstFrameInstalled) {
+                  const frameUploadMs = performance.now() - frameInstallStartedAt;
+                  await postShowSettle;
+                  const activationStartedAt = performance.now();
                   const enableScript = '(async()=>{try{await window.enableSelection(' + JSON.stringify(initialPoint) + ');return null;}catch(error){return {message:String(error),stack:error&&error.stack?String(error.stack):""};}})()';
                   const enableError = await selectionWindow.webContents.executeJavaScript(enableScript, true) as { message?: string; stack?: string } | null;
                   if (enableError?.message) throw new Error('DXGI loupe selection activation failed: ' + enableError.message + (enableError.stack ? '\\n' + enableError.stack : ''));
                   firstFrameInstalled = true;
-                  firstFrameInstallMs = Math.round((performance.now() - frameInstallStartedAt) * 10) / 10;
+                  firstFrameInstallMs = Math.round((frameUploadMs + performance.now() - activationStartedAt) * 10) / 10;
                   firstFrameResolve?.();
                   firstFrameResolve = null;
                 } else {
@@ -801,8 +806,10 @@ const selectCaptureRectangle = async (ownerWindow?: Electron.BrowserWindow | nul
               finish(undefined, error);
             });
             preparationStages['dxgiStartReady'] = Math.round((performance.now() - dxgiStartAt) * 10) / 10;
+            const firstFrameWaitStartedAt = performance.now();
             await firstFrame;
-            markPreparationStage('firstFrameWaitAfterReady');
+            preparationStages['postShowSettle'] = Math.round((performance.now() - postShowSettleStartedAt) * 10) / 10;
+            preparationStages['firstFrameWaitAfterReady'] = Math.round((performance.now() - firstFrameWaitStartedAt) * 10) / 10;
             if (settled) return;
             windows[0]?.focus();
             // Keep the desktop dimmed until the captured FP16 frame is installed and
