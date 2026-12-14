@@ -895,6 +895,25 @@ void main(uint3 id : SV_DispatchThreadID) {
     return true;
 }
 
+
+bool ProcessGpuSdrCapture(ID3D11Device* device, ID3D11DeviceContext* context,
+    ID3D11Texture2D* latestDesktop, const D3D11_TEXTURE2D_DESC& desktopDesc,
+    int left, int top, int width, int height, float previewBrightness,
+    std::vector<uint8_t>& rgba)
+{
+    if (left < 0 || top < 0 || width < 1 || height < 1
+        || static_cast<uint64_t>(left) + width > desktopDesc.Width
+        || static_cast<uint64_t>(top) + height > desktopDesc.Height)
+        throw std::runtime_error("Selected SDR rectangle is outside the active DXGI desktop frame.");
+    SdrHistogramResult histogram;
+    if (!BuildGpuSdrHistogram(device, context, latestDesktop, desktopDesc,
+        left, top, width, height, histogram))
+        return false;
+    const auto toneMap = CalculateSdrToneMapParameters(histogram, width, height, previewBrightness);
+    return RenderGpuSdrToneMap(device, context, latestDesktop,
+        left, top, width, height, toneMap, rgba);
+}
+
 void CompletePendingLoupeCapture(ID3D11Device* device, ID3D11DeviceContext* context,
     ID3D11Texture2D* latestDesktop, const D3D11_TEXTURE2D_DESC& desktopDesc)
 {
