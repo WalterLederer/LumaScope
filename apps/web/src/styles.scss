@@ -264,7 +264,7 @@ html body table:not([role="presentation"]) > tbody > tr:hover:not(.detail-virtua
   }
   to { box-shadow: inset 0 0 0 999px transparent; }
 }
-html body table:not([role="presentation"]) > tbody > tr:hover:not(.detail-virtual-spacer):not(.selected):not([aria-selected="true"]):not(.selected-image):not(.selected-folder-row) > td {
+html body table:not([role="presentation"]) > tbody > tr:hover:not(.detail-virtual-spacer):not(.view-details-mode):not(.selected):not([aria-selected="true"]):not(.selected-image):not(.selected-folder-row) > td {
   animation: lumascope-table-hover-fade 200ms ease-out forwards !important;
 }
 /* Selection remains visible when focus leaves the table; focus adds a stronger edge. */
