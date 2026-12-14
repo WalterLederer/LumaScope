@@ -71,7 +71,7 @@ async function main() {
       }
       const sdrCrop = await addon.captureLoupeRegionSdr(0, 0, width, height, 1);
       if (sdrCrop.width !== width || sdrCrop.height !== height
-        || sdrCrop.format !== 'rgba8' || sdrCrop.pixels.byteLength !== width * height * 4) {
+        || sdrCrop.format !== 'bgra8' || sdrCrop.pixels.byteLength !== width * height * 4) {
         throw new Error('Persistent GPU SDR crop returned an invalid RGBA8 frame.');
       }
       const nonZeroSdrBytes = sdrCrop.pixels.reduce((count, value) => count + (value !== 0 ? 1 : 0), 0);
