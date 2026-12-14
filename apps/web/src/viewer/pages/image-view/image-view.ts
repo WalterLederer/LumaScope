@@ -1310,10 +1310,12 @@ export class ImageView {
       path.replace(/[\\/]+/g, '\\\\').replace(/\\+$/, '').toLocaleLowerCase();
     const normalizedLocation = normalize(location);
     const normalizedFile = normalize(savedPath);
+    // Consume the startup candidate on the first restored folder. A later
+    // manual navigation to another favorite must not auto-select this file.
+    this.persistedGallerySelectionPath.set(null);
     if (!normalizedFile.startsWith(normalizedLocation + '\\\\')) return;
     this.lastGallerySelectionLocation = location;
     this.gallerySelectedFilePath.set(savedPath);
-    this.persistedGallerySelectionPath.set(null);
   });
 
   // A folder switch clears the transient row highlight. Startup restoration
