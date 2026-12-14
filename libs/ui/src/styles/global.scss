@@ -5,6 +5,11 @@
 @use "global/palette2";
 @use "global/typography";
 
+:root {
+  --tree-hover-duration: 900ms;
+  --tree-hover-opacity: 22%;
+}
+
 
 @include cdk.overlay();
 
