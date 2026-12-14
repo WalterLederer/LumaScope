@@ -246,8 +246,8 @@ html body table:not([role="presentation"]):not(.detail-native-table) > tbody > t
 /* Shared row interaction treatment for all native data tables. Browse keeps
    its virtual-row selector, but uses the same 8% hover and 24% selection tint. */
 html body table:not([role="presentation"]) > tbody > tr:hover:not(.detail-virtual-spacer) > td {
-  /* Tint the existing cell surface; do not remove zebra/progress backgrounds. */
-  background-color: color-mix(in srgb, var(--lumascope-table-hover-color) var(--lumascope-table-hover-opacity), var(--detail-row-base-color, var(--detail-odd-row-color, #ffffff)));
+  /* Use an inset overlay so zebra/progress background declarations remain intact. */
+  box-shadow: inset 0 0 0 999px color-mix(in srgb, var(--lumascope-table-hover-color) var(--lumascope-table-hover-opacity), transparent);
   filter: none !important;
 }
 
@@ -256,11 +256,9 @@ html body table:not([role="presentation"]) > tbody > tr:hover:not(.detail-virtua
    Selected rows keep their independent, persistent selection treatment. */
 @keyframes lumascope-table-hover-fade {
   from {
-    background-color: color-mix(in srgb, var(--lumascope-table-hover-color) var(--lumascope-table-hover-opacity), var(--detail-row-base-color, var(--detail-odd-row-color, #ffffff)));
+    box-shadow: inset 0 0 0 999px color-mix(in srgb, var(--lumascope-table-hover-color) var(--lumascope-table-hover-opacity), transparent);
   }
-  to {
-    background-color: var(--detail-row-base-color, var(--detail-odd-row-color, #ffffff));
-  }
+  to { box-shadow: inset 0 0 0 999px transparent; }
 }
 html body table:not([role="presentation"]) > tbody > tr:hover:not(.detail-virtual-spacer):not(.selected):not([aria-selected="true"]):not(.selected-image):not(.selected-folder-row) > td {
   animation: lumascope-table-hover-fade 200ms ease-out forwards !important;
