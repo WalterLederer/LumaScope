@@ -20,6 +20,9 @@ export class CaptureService implements DesktopCapture {
   readonly copyRectangleToClipboard = (playFeedback = false): Promise<CaptureResult> =>
     window.desktop.Capture.copyRectangleToClipboard(playFeedback);
 
+  readonly cancelRectangleSelection = (): Promise<void> =>
+    window.desktop.Capture.cancelRectangleSelection();
+
   readonly getGlobalShortcutStatus = (): Promise<GlobalShortcutStatus[]> =>
     window.desktop.Capture.getGlobalShortcutStatus();
 
