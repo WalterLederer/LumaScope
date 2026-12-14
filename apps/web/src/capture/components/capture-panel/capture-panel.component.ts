@@ -548,7 +548,7 @@ export class CapturePanelComponent {
     this.status.set('Capturing source preview…');
     try {
       const preview = await this.captureService.preview(target);
-      if (requestId !== this.previewRequestId) return;
+      if (requestId !== this.previewRequestId) return null;
       if (target.kind === 'rectangle') {
         console.info('[Capture Rectangle] preview roundtrip', {
           width: preview.width,
@@ -563,7 +563,7 @@ export class CapturePanelComponent {
       if (!targetOverride) this.saveSelectedSource();
       return preview;
     } catch (error) {
-      if (requestId !== this.previewRequestId) return;
+      if (requestId !== this.previewRequestId) return null;
       this.previewFrame.set(null);
       this.sourceDiagnostics.set('');
       this.status.set('');
