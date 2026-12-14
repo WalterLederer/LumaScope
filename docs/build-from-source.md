@@ -18,7 +18,7 @@ The production build combines several independently compiled components:
 | OsmAnd native SDK integration | Upstream OsmAnd Core sources in the separate local `OsmAnd-SDK` checkout, plus `tools/osmand_render_helper_native/` | CMake, Qt 6, MinGW | OBF tile renderer, persistent Atlas renderer and offline address-search helper |
 | Valhalla routing engine | Pinned `vendor/valhalla` submodule (maintained fork of `valhalla/valhalla`) | CMake, Visual Studio, vcpkg | Valhalla libraries and routing helper |
 | Mapsforge renderer | `tools/mapsforge-renderer/` | Maven, Java | Self-contained Java renderer JAR |
-| JPEG XR WIC encoder | `tools/jxr-wic-prototype/` | CMake, MSVC | Windows FP16-to-JPEG-XR encoder |
+| DXGI / WIC native module | `tools/dxgi-native/` | CMake, MSVC | Node-API addon for DXGI capture and asynchronous FP16 JPEG XR encoding through WIC |
 | Windows Shell context-menu helper | `tools/windows-shell-context-menu/` | CMake, Visual Studio 2022 C++ | Native Shell context-menu executable for files and folders |
 | OsmAnd map resources | Separate upstream data repository | No compilation | Rendering styles and other runtime resources |
 | Mapsforge map/theme files | External user-provided data | No compilation | Map data and XML rendering themes |
@@ -30,7 +30,7 @@ A normal production package is created with:
 npm run make:prod
 ```
 
-This command builds the JPEG XR encoder, Mapsforge JAR, Angular/Electron application, stages the minimized Mapsforge Java runtime plus the OsmAnd and Valhalla helpers, and packages the desktop application. It does **not** compile the upstream OsmAnd Core SDK or the complete Valhalla source tree from scratch. The Valhalla source is checked out through the `vendor/valhalla` submodule; its build prerequisites and CMake build directory must already be prepared.
+This command builds the native DXGI / WIC Node-API module, Mapsforge JAR, Angular/Electron application, stages the minimized Mapsforge Java runtime plus the OsmAnd and Valhalla helpers, and packages the desktop application. It does **not** compile the upstream OsmAnd Core SDK or the complete Valhalla source tree from scratch. The Valhalla source is checked out through the `vendor/valhalla` submodule; its build prerequisites and CMake build directory must already be prepared.
 
 For a build that follows the repository's more defensive cleanup and verification sequence, use the root `build.ps1` script:
 
@@ -295,39 +295,25 @@ java -jar tools/mapsforge-renderer/target/mapsforge-renderer.jar --worker
 
 See [Mapsforge renderer README](../tools/mapsforge-renderer/README.md) for the worker protocol, catalog command, tile-rendering examples and optional XML theme parameter.
 
-## 6. JPEG XR Windows Imaging Component encoder
+## 6. JPEG XR Windows Imaging Component encoding
 
-The JPEG XR encoder is a small native Windows executable in `tools/jxr-wic-prototype/`. It receives packed RGBA FP16 pixels and writes JPEG XR through the Windows Imaging Component (WIC). It is Windows-only and uses the Windows SDK's WIC interfaces rather than a separately built JPEG XR library.
+JPEG XR encoding runs in-process through the existing native Node-API module in `tools/dxgi-native/`. The desktop process passes its packed FP16 RGBA Node.js Buffer directly to `encodeJxr`; the addon copies the input before queueing asynchronous Node-API work and performs WIC encoding on a worker thread. There is no encoder executable, raw-pixel temporary file, child process, or stdout transport.
 
-### Requirements
+The encoder requests `GUID_WICPixelFormat64bppRGBAHalf` and verifies that WIC does not substitute another format. RGB half-float samples are preserved; desktop-capture alpha is forced to 1.0. The capture quality percentage maps to WIC `ImageQuality` (0.0–1.0), with 100 requesting lossless JPEG XR. The output is created exclusively, so an existing file is not overwritten.
 
-- Windows 10/11.
-- Visual Studio 2022 C++ build tools and Windows SDK.
-- CMake 3.24 or newer.
-- An x64 Visual Studio Developer PowerShell or Developer Command Prompt.
+### Requirements and build
 
-### Compile
-
-From the repository root:
+The native addon is Windows-only and uses the Windows SDK's WIC interfaces. It is built together with DXGI:
 
 ```powershell
-npm run build:jxr-wic-encoder
+npm run build:dxgi-native
 ```
 
-This runs `tools/jxr-wic-prototype/build.mjs`, which executes:
+CMake links the Windows Imaging Component and COM libraries (`windowscodecs`, `ole32`, `oleaut32`). The native smoke test also encodes a small FP16 RGBA image through the Node-API method:
 
 ```powershell
-cmake -S . -B build -A x64
-cmake --build build --config Release
+npm run test:dxgi-native
 ```
-
-The working directory for those commands is `tools/jxr-wic-prototype/`. The resulting executable is:
-
-```text
-tools/jxr-wic-prototype/build/Release/jxr-wic-encoder.exe
-```
-
-The production build invokes this npm script automatically. See [JPEG XR encoder README](../tools/jxr-wic-prototype/README.md) for the raw FP16 input layout and standalone encoding example.
 
 ## 7. Windows Shell context-menu helper
 
@@ -365,7 +351,6 @@ The renderer and desktop application are built through the Nx workspace. The roo
 - `npm run build:all` — Mapsforge renderer, Angular production build and Electron desktop production build.
 - `npm run build:mapsforge-renderer` — Maven build of the Mapsforge JAR.
 - `npm run stage:mapsforge-runtime` — creates the minimized Java runtime under `tools/mapsforge-renderer/stage/runtime/`.
-- `npm run build:jxr-wic-encoder` — CMake build of the WIC encoder.
 - `npm run build:windows-shell-context-menu` — CMake/Visual Studio build of the native Windows Shell context-menu helper.
 - `nx run desktop:make` — desktop packaging after the helper staging steps.
 - `npm run make:prod` — complete production sequence.
@@ -414,7 +399,7 @@ They are downloaded or prepared separately and selected in LumaScope's Offline F
 - **Valhalla helper does not link:** ensure the selected build directory was configured from the intended Valhalla source tree and has completed the required Valhalla library build for `RelWithDebInfo`.
 - **Mapsforge JAR missing:** install JDK/Maven, run the Maven command from the repository root and check `tools/mapsforge-renderer/target/`.
 - **Mapsforge runtime staging fails:** set `JAVA_HOME` to a full JDK 17+ installation (not a JRE), then run `npm run stage:mapsforge-runtime`.
-- **WIC encoder missing:** use an x64 Visual Studio developer environment and rerun `npm run build:jxr-wic-encoder`.
+- **JPEG XR encoding fails:** rebuild the native addon with `npm run build:dxgi-native` and run `npm run test:dxgi-native`; the WIC HRESULT is included in the native error.
 - **Windows Shell context-menu helper missing:** run `npm run build:windows-shell-context-menu` from PowerShell 7 and verify that `tools/windows-shell-context-menu/stage/lumascope_windows_shell_context_menu.exe` exists. The helper must be built before starting the desktop app in development.
 
 For component-specific implementation details, consult the README files next to each tool's source code. This document explains the repository build workflow; upstream projects remain authoritative for their own source acquisition, licensing and dependency setup.
