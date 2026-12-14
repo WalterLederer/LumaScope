@@ -177,6 +177,10 @@ struct CaptureWork {
     int left = 0, top = 0, width = 0, height = 0;
     std::vector<uint16_t> pixels;
     std::string error;
+    UINT sourceFormat = 0;
+    UINT rowPitch = 0;
+    int64_t lastPresentTime = 0;
+    int64_t lastMouseUpdateTime = 0;
 };
 
 uint16_t FloatToHalf(float value)
@@ -269,6 +273,9 @@ void ExecuteCapture(napi_env, void* data)
             if (FAILED(resource.As(&desktop))) throw std::runtime_error("Desktop frame is not a D3D11 texture.");
             D3D11_TEXTURE2D_DESC sourceDesc{};
             desktop->GetDesc(&sourceDesc);
+            task->sourceFormat = static_cast<UINT>(sourceDesc.Format);
+            task->lastPresentTime = frameInfo.LastPresentTime.QuadPart;
+            task->lastMouseUpdateTime = frameInfo.LastMouseUpdateTime.QuadPart;
             if (task->left < 0 || task->top < 0 || task->width < 1 || task->height < 1
                 || static_cast<uint64_t>(task->left) + task->width > sourceDesc.Width
                 || static_cast<uint64_t>(task->top) + task->height > sourceDesc.Height)
@@ -291,6 +298,7 @@ void ExecuteCapture(napi_env, void* data)
             hr = context->Map(staging.Get(), 0, D3D11_MAP_READ, 0, &mapped);
             if (FAILED(hr)) throw std::runtime_error("DXGI readback Map failed.");
 
+            task->rowPitch = mapped.RowPitch;
             task->pixels.resize(static_cast<size_t>(task->width) * task->height * 4);
             if (sourceDesc.Format == DXGI_FORMAT_R16G16B16A16_FLOAT) {
                 for (int y = 0; y < task->height; ++y)
@@ -338,7 +346,7 @@ void CompleteCapture(napi_env env, napi_status status, void* data)
         napi_create_error(env, nullptr, message, &error);
         napi_reject_deferred(env, task->deferred, error);
     } else {
-        napi_value result = nullptr, pixels = nullptr, width = nullptr, height = nullptr;
+        napi_value result = nullptr, pixels = nullptr, width = nullptr, height = nullptr, format = nullptr, rowPitch = nullptr, present = nullptr, mouse = nullptr;
         void* copied = nullptr;
         napi_create_object(env, &result);
         napi_create_buffer_copy(env, task->pixels.size() * sizeof(uint16_t), task->pixels.data(), &copied, &pixels);
@@ -347,6 +355,14 @@ void CompleteCapture(napi_env env, napi_status status, void* data)
         napi_set_named_property(env, result, "width", width);
         napi_set_named_property(env, result, "height", height);
         napi_set_named_property(env, result, "pixels", pixels);
+        napi_create_uint32(env, task->sourceFormat, &format);
+        napi_create_uint32(env, task->rowPitch, &rowPitch);
+        napi_create_int64(env, task->lastPresentTime, &present);
+        napi_create_int64(env, task->lastMouseUpdateTime, &mouse);
+        napi_set_named_property(env, result, "sourceFormat", format);
+        napi_set_named_property(env, result, "rowPitch", rowPitch);
+        napi_set_named_property(env, result, "lastPresentTime", present);
+        napi_set_named_property(env, result, "lastMouseUpdateTime", mouse);
         napi_resolve_deferred(env, task->deferred, result);
     }
     napi_delete_async_work(env, task->work);
