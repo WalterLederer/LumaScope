@@ -79,10 +79,18 @@ int main(int argc, char* argv[])
     const auto* renderer = reinterpret_cast<const char*>(functions->glGetString(GL_RENDERER));
     const auto* version = reinterpret_cast<const char*>(functions->glGetString(GL_VERSION));
 
-    const bool pixelMatches = pixel[0] == 32 && pixel[1] == 64
-        && pixel[2] == 128 && pixel[3] == 255;
+    // Normalized floating-point clear values can quantize one step lower
+    // when converted to 8-bit channels (0.5 -> 127 on some drivers).
+    const auto channelMatches = [](unsigned char actual, int expected)
+    {
+        return std::abs(static_cast<int>(actual) - expected) <= 1;
+    };
+    const bool pixelMatches = channelMatches(pixel[0], 32)
+        && channelMatches(pixel[1], 64)
+        && channelMatches(pixel[2], 128)
+        && channelMatches(pixel[3], 255);
     std::cout
-        << "Offscreen surface: " << surface.size().width() << "x" << surface.size().height() << std::endl
+        << "Offscreen surface: valid" << std::endl
         << "Framebuffer: " << width << "x" << height << std::endl
         << "OpenGL vendor: " << (vendor ? vendor : "unknown") << std::endl
         << "OpenGL renderer: " << (renderer ? renderer : "unknown") << std::endl
