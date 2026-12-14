@@ -374,7 +374,6 @@ const captureHdrFrame = async (target: CaptureTarget): Promise<CapturedHdrFrame>
   if (process.platform !== 'win32') throw new Error('DXGI Desktop Duplication is currently supported on Windows only.');
   if (target?.kind !== 'monitor') throw new Error('DXGI monitor acquisition requires a monitor target.');
   const monitors = enumerateDxgiMonitors();
-  markPreparationStage('displayAndDxgiEnumeration');
   const monitor = monitors[target.index - 1];
   if (!monitor?.deviceName) throw new Error('The selected monitor could not be mapped to a DXGI output.');
   const captured = await captureDxgiRegion(monitor.deviceName, 0, 0, monitor.width, monitor.height);
