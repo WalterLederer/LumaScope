@@ -633,6 +633,7 @@ export interface DesktopCapture {
   readonly capture: (target: CaptureTarget, folder: string, format?: CaptureFormat, gammaCorrection?: number, encoderQuality?: number, previewFrame?: CapturePreview) => Promise<CaptureResult>;
   readonly copyPreviewToClipboard: (pngData: Uint8Array, playFeedback?: boolean, rectangleSelectionFeedback?: boolean) => Promise<CaptureResult>;
   readonly copyRectangleToClipboard: (playFeedback?: boolean) => Promise<CaptureResult>;
+  readonly cancelRectangleSelection: () => Promise<void>;
   readonly getGlobalShortcutStatus: () => Promise<GlobalShortcutStatus[]>;
   readonly onGlobalShortcutStatusChanged: (callback: (statuses: GlobalShortcutStatus[]) => void) => () => void;
   readonly onTopWindowClipboardHotkey: (callback: () => void) => () => void;
