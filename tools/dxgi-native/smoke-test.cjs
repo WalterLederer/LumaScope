@@ -69,7 +69,7 @@ async function main() {
       if (typeof addon.captureLoupeRegionSdr !== 'function') {
         throw new Error('Native GPU SDR crop API is missing.');
       }
-      const sdrCrop = await addon.captureLoupeRegionSdr(0, 0, width, height, 1);
+      const sdrCrop = await addon.captureLoupeRegionSdr(0, 0, width, height);
       if (sdrCrop.width !== width || sdrCrop.height !== height
         || sdrCrop.format !== 'bgra8' || sdrCrop.pixels.byteLength !== width * height * 4) {
         throw new Error('Persistent GPU SDR crop returned an invalid RGBA8 frame.');
