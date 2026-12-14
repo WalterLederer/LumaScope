@@ -1384,20 +1384,15 @@ napi_value CaptureLoupeRegion(napi_env env, napi_callback_info info)
 
 napi_value CaptureLoupeRegionSdr(napi_env env, napi_callback_info info)
 {
-    size_t argc = 5; napi_value argv[5]{};
-    if (g_napi_get_cb_info(env, info, &argc, argv, nullptr, nullptr) != napi_ok || argc != 5) {
-        g_napi_throw_type_error(env, nullptr, "captureLoupeRegionSdr expects left, top, width, height and brightness."); return nullptr;
+    size_t argc = 4; napi_value argv[4]{};
+    if (g_napi_get_cb_info(env, info, &argc, argv, nullptr, nullptr) != napi_ok || argc != 4) {
+        g_napi_throw_type_error(env, nullptr, "captureLoupeRegionSdr expects left, top, width and height."); return nullptr;
     }
     int32_t values[4]{};
     for (size_t i = 0; i < 4; ++i) {
         if (g_napi_get_value_int32(env, argv[i], &values[i]) != napi_ok) {
             g_napi_throw_type_error(env, nullptr, "DXGI SDR crop coordinates must be integers."); return nullptr;
         }
-    }
-    double brightness = 1.0;
-    if (g_napi_get_value_double(env, argv[4], &brightness) != napi_ok || !std::isfinite(brightness)
-        || brightness < 0.0 || brightness > 16.0) {
-        g_napi_throw_range_error(env, nullptr, "DXGI SDR preview brightness must be between 0 and 16."); return nullptr;
     }
     if (values[0] < 0 || values[1] < 0 || values[2] < 1 || values[3] < 1
         || values[2] > 65535 || values[3] > 65535) {
@@ -1408,7 +1403,7 @@ napi_value CaptureLoupeRegionSdr(napi_env env, napi_callback_info info)
     task->request->left = values[0]; task->request->top = values[1];
     task->request->width = values[2]; task->request->height = values[3];
     task->request->sdrOutput = true;
-    task->request->previewBrightness = static_cast<float>(brightness);
+    task->request->previewBrightness = 1.0f;
     napi_value promise = nullptr, resourceName = nullptr;
     if (g_napi_create_promise(env, &task->deferred, &promise) != napi_ok) { delete task; return nullptr; }
     g_napi_create_string_utf8(env, "DXGI persistent loupe SDR crop", NAPI_AUTO_LENGTH, &resourceName);
