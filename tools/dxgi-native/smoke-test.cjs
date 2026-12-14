@@ -66,6 +66,16 @@ async function main() {
         throw new Error('Persistent DXGI loupe crop returned an invalid frame.');
       }
       console.log(`[DXGI Node-API] Persistent session crop: ${selectedCrop.width}x${selectedCrop.height}; bytes=${selectedCrop.pixels.byteLength}`);
+      if (typeof addon.captureLoupeRegionSdr !== 'function') {
+        throw new Error('Native GPU SDR crop API is missing.');
+      }
+      const sdrCrop = await addon.captureLoupeRegionSdr(0, 0, width, height, 1);
+      if (sdrCrop.width !== width || sdrCrop.height !== height
+        || sdrCrop.format !== 'rgba8' || sdrCrop.pixels.byteLength !== width * height * 4) {
+        throw new Error('Persistent GPU SDR crop returned an invalid RGBA8 frame.');
+      }
+      const nonZeroSdrBytes = sdrCrop.pixels.reduce((count, value) => count + (value !== 0 ? 1 : 0), 0);
+      console.log(`[DXGI Node-API] Persistent GPU SDR crop: ${sdrCrop.width}x${sdrCrop.height}; bytes=${sdrCrop.pixels.byteLength}; non-zero bytes=${nonZeroSdrBytes}/${sdrCrop.pixels.length}`);
     } finally {
       addon.stopLoupe();
     }
