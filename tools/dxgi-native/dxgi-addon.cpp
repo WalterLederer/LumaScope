@@ -43,6 +43,7 @@ decltype(&napi_create_uint32) g_napi_create_uint32 = nullptr;
 decltype(&napi_define_properties) g_napi_define_properties = nullptr;
 decltype(&napi_delete_async_work) g_napi_delete_async_work = nullptr;
 decltype(&napi_get_boolean) g_napi_get_boolean = nullptr;
+decltype(&napi_get_buffer_info) g_napi_get_buffer_info = nullptr;
 decltype(&napi_get_cb_info) g_napi_get_cb_info = nullptr;
 decltype(&napi_get_global) g_napi_get_global = nullptr;
 decltype(&napi_get_value_int32) g_napi_get_value_int32 = nullptr;
@@ -97,6 +98,8 @@ bool ResolveNodeApi()
     if (!g_napi_define_properties) { OutputDebugStringA("[LumaScope DXGI] Missing Node-API export: napi_define_properties\n"); return false; }
     g_napi_delete_async_work = reinterpret_cast<decltype(g_napi_delete_async_work)>(GetProcAddress(runtime, "napi_delete_async_work"));
     if (!g_napi_delete_async_work) { OutputDebugStringA("[LumaScope DXGI] Missing Node-API export: napi_delete_async_work\n"); return false; }
+    g_napi_get_buffer_info = reinterpret_cast<decltype(g_napi_get_buffer_info)>(GetProcAddress(runtime, "napi_get_buffer_info"));
+    if (!g_napi_get_buffer_info) { OutputDebugStringA("[LumaScope DXGI] Missing Node-API export: napi_get_buffer_info\\n"); return false; }
     g_napi_get_boolean = reinterpret_cast<decltype(g_napi_get_boolean)>(GetProcAddress(runtime, "napi_get_boolean"));
     if (!g_napi_get_boolean) { OutputDebugStringA("[LumaScope DXGI] Missing Node-API export: napi_get_boolean\n"); return false; }
     g_napi_get_cb_info = reinterpret_cast<decltype(g_napi_get_cb_info)>(GetProcAddress(runtime, "napi_get_cb_info"));
@@ -1476,6 +1479,213 @@ napi_value StopLoupe(napi_env env, napi_callback_info)
     napi_value stopped = nullptr; g_napi_get_boolean(env, true, &stopped); return stopped;
 }
 
+
+struct JxrEncodeWork {
+    napi_async_work work = nullptr;
+    napi_deferred deferred = nullptr;
+    std::vector<std::uint8_t> pixels;
+    std::wstring outputPath;
+    std::uint32_t width = 0;
+    std::uint32_t height = 0;
+    float quality = 1.0f;
+    std::string error;
+};
+
+std::string HResultMessage(const char* operation, HRESULT hr)
+{
+    char buffer[32]{};
+    sprintf_s(buffer, "0x%08lX", static_cast<unsigned long>(hr));
+    return std::string(operation) + " failed (HRESULT " + buffer + ").";
+}
+
+void ExecuteJxrEncode(napi_env, void* data)
+{
+    auto* task = static_cast<JxrEncodeWork*>(data);
+    bool comInitialized = false;
+    try {
+        const HRESULT comResult = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
+        if (FAILED(comResult)) throw std::runtime_error(HResultMessage("CoInitializeEx", comResult));
+        comInitialized = true;
+
+        ComPtr<IWICImagingFactory> factory;
+        HRESULT hr = CoCreateInstance(CLSID_WICImagingFactory, nullptr, CLSCTX_INPROC_SERVER,
+            IID_PPV_ARGS(&factory));
+        if (FAILED(hr)) throw std::runtime_error(HResultMessage("CoCreateInstance(WICImagingFactory)", hr));
+
+        // Reserve the destination atomically. WIC then opens the newly-created file;
+        // an existing capture is never silently overwritten.
+        HANDLE output = CreateFileW(task->outputPath.c_str(), GENERIC_WRITE, 0, nullptr,
+            CREATE_NEW, FILE_ATTRIBUTE_NORMAL, nullptr);
+        if (output == INVALID_HANDLE_VALUE) {
+            const DWORD error = GetLastError();
+            throw std::runtime_error("Could not create JPEG XR output file (Win32 error "
+                + std::to_string(error) + ").");
+        }
+        CloseHandle(output);
+
+        bool committed = false;
+        try {
+            ComPtr<IWICStream> stream;
+            hr = factory->CreateStream(&stream);
+            if (FAILED(hr)) throw std::runtime_error(HResultMessage("IWICImagingFactory::CreateStream", hr));
+            hr = stream->InitializeFromFilename(task->outputPath.c_str(), GENERIC_WRITE);
+            if (FAILED(hr)) throw std::runtime_error(HResultMessage("IWICStream::InitializeFromFilename", hr));
+
+            ComPtr<IWICBitmapEncoder> encoder;
+            hr = factory->CreateEncoder(GUID_ContainerFormatWmp, nullptr, &encoder);
+            if (FAILED(hr)) throw std::runtime_error(HResultMessage("CreateEncoder(JPEG XR)", hr));
+            hr = encoder->Initialize(stream.Get(), WICBitmapEncoderNoCache);
+            if (FAILED(hr)) throw std::runtime_error(HResultMessage("IWICBitmapEncoder::Initialize", hr));
+
+            ComPtr<IWICBitmapFrameEncode> frame;
+            ComPtr<IPropertyBag2> options;
+            hr = encoder->CreateNewFrame(&frame, &options);
+            if (FAILED(hr)) throw std::runtime_error(HResultMessage("CreateNewFrame", hr));
+
+            PROPBAG2 qualityProperty{};
+            qualityProperty.pstrName = const_cast<LPOLESTR>(L"ImageQuality");
+            VARIANT qualityValue;
+            VariantInit(&qualityValue);
+            qualityValue.vt = VT_R4;
+            qualityValue.fltVal = task->quality;
+            const HRESULT qualityResult = options->Write(1, &qualityProperty, &qualityValue);
+            VariantClear(&qualityValue);
+            if (FAILED(qualityResult)) throw std::runtime_error(HResultMessage("IPropertyBag2::Write(ImageQuality)", qualityResult));
+
+            hr = frame->Initialize(options.Get());
+            if (FAILED(hr)) throw std::runtime_error(HResultMessage("IWICBitmapFrameEncode::Initialize", hr));
+            hr = frame->SetSize(task->width, task->height);
+            if (FAILED(hr)) throw std::runtime_error(HResultMessage("IWICBitmapFrameEncode::SetSize", hr));
+
+            WICPixelFormatGUID pixelFormat = GUID_WICPixelFormat64bppRGBAHalf;
+            hr = frame->SetPixelFormat(&pixelFormat);
+            if (FAILED(hr)) throw std::runtime_error(HResultMessage("SetPixelFormat(64bppRGBAHalf)", hr));
+            if (!IsEqualGUID(pixelFormat, GUID_WICPixelFormat64bppRGBAHalf))
+                throw std::runtime_error("WIC substituted the requested 64bppRGBAHalf pixel format.");
+
+            const std::uint64_t stride = static_cast<std::uint64_t>(task->width) * 8u;
+            const std::uint64_t byteLength = stride * task->height;
+            hr = frame->WritePixels(task->height, static_cast<UINT>(stride),
+                static_cast<UINT>(byteLength), task->pixels.data());
+            if (FAILED(hr)) throw std::runtime_error(HResultMessage("IWICBitmapFrameEncode::WritePixels", hr));
+            hr = frame->Commit();
+            if (FAILED(hr)) throw std::runtime_error(HResultMessage("IWICBitmapFrameEncode::Commit", hr));
+            hr = encoder->Commit();
+            if (FAILED(hr)) throw std::runtime_error(HResultMessage("IWICBitmapEncoder::Commit", hr));
+            committed = true;
+        } catch (...) {
+            DeleteFileW(task->outputPath.c_str());
+            throw;
+        }
+        if (!committed) DeleteFileW(task->outputPath.c_str());
+    } catch (const std::exception& error) {
+        task->error = error.what();
+    } catch (...) {
+        task->error = "Unexpected native error while encoding JPEG XR.";
+    }
+    if (comInitialized) CoUninitialize();
+}
+
+void CompleteJxrEncode(napi_env env, napi_status status, void* data)
+{
+    auto* task = static_cast<JxrEncodeWork*>(data);
+    if (status != napi_ok || !task->error.empty()) {
+        const std::string messageText = task->error.empty()
+            ? "JPEG XR encoding was cancelled." : task->error;
+        napi_value message = nullptr, error = nullptr;
+        g_napi_create_string_utf8(env, messageText.c_str(), messageText.size(), &message);
+        g_napi_create_error(env, nullptr, message, &error);
+        g_napi_reject_deferred(env, task->deferred, error);
+    } else {
+        napi_value result = nullptr;
+        g_napi_get_boolean(env, true, &result);
+        g_napi_resolve_deferred(env, task->deferred, result);
+    }
+    g_napi_delete_async_work(env, task->work);
+    delete task;
+}
+
+napi_value EncodeJxr(napi_env env, napi_callback_info info)
+{
+    size_t argc = 5;
+    napi_value argv[5]{};
+    if (g_napi_get_cb_info(env, info, &argc, argv, nullptr, nullptr) != napi_ok || argc != 5) {
+        g_napi_throw_type_error(env, nullptr, "encodeJxr expects pixels, width, height, quality and outputPath.");
+        return nullptr;
+    }
+
+    void* bufferData = nullptr;
+    size_t bufferLength = 0;
+    if (g_napi_get_buffer_info(env, argv[0], &bufferData, &bufferLength) != napi_ok || !bufferData) {
+        g_napi_throw_type_error(env, nullptr, "encodeJxr pixels must be a Node.js Buffer.");
+        return nullptr;
+    }
+
+    std::int32_t values[3]{};
+    for (size_t i = 0; i < 3; ++i) {
+        if (g_napi_get_value_int32(env, argv[i + 1], &values[i]) != napi_ok) {
+            g_napi_throw_type_error(env, nullptr, "JPEG XR width, height and quality must be integers.");
+            return nullptr;
+        }
+    }
+    if (values[0] < 1 || values[1] < 1 || values[2] < 0 || values[2] > 100) {
+        g_napi_throw_range_error(env, nullptr, "JPEG XR dimensions must be positive and quality must be between 0 and 100.");
+        return nullptr;
+    }
+
+    const std::uint64_t expectedBytes = static_cast<std::uint64_t>(values[0])
+        * static_cast<std::uint64_t>(values[1]) * 8u;
+    const std::uint64_t stride = static_cast<std::uint64_t>(values[0]) * 8u;
+    if (expectedBytes > std::numeric_limits<UINT>::max() || stride > std::numeric_limits<UINT>::max()
+        || expectedBytes != bufferLength) {
+        g_napi_throw_range_error(env, nullptr, "JPEG XR buffer length must equal width * height * 8 and fit WIC limits.");
+        return nullptr;
+    }
+
+    size_t pathLength = 0;
+    if (g_napi_get_value_string_utf16(env, argv[4], nullptr, 0, &pathLength) != napi_ok || pathLength == 0) {
+        g_napi_throw_type_error(env, nullptr, "JPEG XR outputPath must be a non-empty string.");
+        return nullptr;
+    }
+    std::u16string pathUtf16(pathLength + 1, u'\0');
+    if (g_napi_get_value_string_utf16(env, argv[4],
+        reinterpret_cast<char16_t*>(pathUtf16.data()), pathUtf16.size(), &pathLength) != napi_ok) {
+        g_napi_throw_type_error(env, nullptr, "Could not read JPEG XR outputPath.");
+        return nullptr;
+    }
+
+    auto* task = new JxrEncodeWork();
+    task->pixels.resize(bufferLength);
+    std::memcpy(task->pixels.data(), bufferData, bufferLength);
+    task->width = static_cast<std::uint32_t>(values[0]);
+    task->height = static_cast<std::uint32_t>(values[1]);
+    task->quality = static_cast<float>(values[2]) / 100.0f;
+    task->outputPath.assign(reinterpret_cast<const wchar_t*>(pathUtf16.data()), pathLength);
+
+    // Desktop captures are opaque. Force alpha to 1.0 without modifying FP16 RGB.
+    auto* halfPixels = reinterpret_cast<std::uint16_t*>(task->pixels.data());
+    const std::uint64_t pixelCount = static_cast<std::uint64_t>(task->width) * task->height;
+    for (std::uint64_t pixel = 0; pixel < pixelCount; ++pixel)
+        halfPixels[pixel * 4u + 3u] = 0x3c00u;
+
+    napi_value promise = nullptr, resourceName = nullptr;
+    if (g_napi_create_promise(env, &task->deferred, &promise) != napi_ok) {
+        delete task;
+        g_napi_throw_error(env, nullptr, "Could not create JPEG XR encoding promise.");
+        return nullptr;
+    }
+    g_napi_create_string_utf8(env, "WIC JPEG XR encoding", NAPI_AUTO_LENGTH, &resourceName);
+    if (g_napi_create_async_work(env, nullptr, resourceName, ExecuteJxrEncode,
+        CompleteJxrEncode, task, &task->work) != napi_ok
+        || g_napi_queue_async_work(env, task->work) != napi_ok) {
+        if (task->work) g_napi_delete_async_work(env, task->work);
+        delete task;
+        g_napi_throw_error(env, nullptr, "Could not queue WIC JPEG XR encoding.");
+        return nullptr;
+    }
+    return promise;
+}
+
 napi_value GetApiVersion(napi_env env, napi_callback_info)
 {
     uint32_t version = 0;
@@ -1489,6 +1699,7 @@ napi_value Initialize(napi_env env, napi_value exports)
 {
     if (!ResolveNodeApi()) return nullptr;
     napi_property_descriptor properties[] = {
+        { "encodeJxr", nullptr, EncodeJxr, nullptr, nullptr, nullptr, napi_default, nullptr },
         { "getApiVersion", nullptr, GetApiVersion, nullptr, nullptr, nullptr, napi_default, nullptr },
         { "enumerateOutputs", nullptr, EnumerateOutputs, nullptr, nullptr, nullptr, napi_default, nullptr },
         { "captureRegion", nullptr, CaptureRegion, nullptr, nullptr, nullptr, napi_default, nullptr },
@@ -1497,7 +1708,7 @@ napi_value Initialize(napi_env env, napi_value exports)
         { "startLoupe", nullptr, StartLoupe, nullptr, nullptr, nullptr, napi_default, nullptr },
         { "stopLoupe", nullptr, StopLoupe, nullptr, nullptr, nullptr, napi_default, nullptr }
     };
-    if (g_napi_define_properties(env, exports, 7, properties) != napi_ok) return nullptr;
+    if (g_napi_define_properties(env, exports, 8, properties) != napi_ok) return nullptr;
     return exports;
 }
 
