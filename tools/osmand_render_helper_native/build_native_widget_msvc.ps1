@@ -5,7 +5,7 @@ param(
     [string]$QtHeadersRoot = "",
     [string]$VcVarsBat = "",
     [string]$CMakeExe = "",
-    [string]$GitBashExe = "C:\Program Files\Git\bin\bash.exe",
+    [string]$GitBashExe = "",
     [string]$WorkspaceDrive = "O:",
     [ValidateSet("Debug", "Release", "RelWithDebInfo", "MinSizeRel")]
     [string]$BuildType = "Release",
@@ -144,7 +144,6 @@ function Resolve-QtHeadersRoot {
     if ($env:QTDIR) {
         $candidates.Add((Join-Path $env:QTDIR 'include')) | Out-Null
     }
-    $candidates.Add('C:\Qt\6.10.1\mingw_64\include') | Out-Null
 
     if (Test-Path 'C:\Qt') {
         Get-ChildItem -Path 'C:\Qt' -Directory -ErrorAction SilentlyContinue |
@@ -371,6 +370,26 @@ if (-not $PythonVenv) {
 }
 if (-not $PySide6Root) {
     $PySide6Root = Join-Path $PythonVenv 'Lib\site-packages\PySide6'
+}
+
+if (-not $GitBashExe) {
+    $bashCommand = Get-Command bash.exe -ErrorAction SilentlyContinue
+    if ($bashCommand -and $bashCommand.Source -match '\\Git\\') {
+        $GitBashExe = $bashCommand.Source
+    }
+    else {
+        $gitCommand = Get-Command git.exe -ErrorAction SilentlyContinue
+        if ($gitCommand) {
+            $gitRoot = Split-Path -Parent (Split-Path -Parent $gitCommand.Source)
+            $gitBash = Join-Path $gitRoot 'bin\bash.exe'
+            if (Test-Path $gitBash) {
+                $GitBashExe = $gitBash
+            }
+        }
+    }
+    if (-not $GitBashExe) {
+        throw 'Git Bash was not found. Add Git for Windows to PATH or pass -GitBashExe.'
+    }
 }
 
 if (-not $VcVarsBat) {
