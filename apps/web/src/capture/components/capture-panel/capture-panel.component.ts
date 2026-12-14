@@ -659,11 +659,11 @@ export class CapturePanelComponent {
     this.previewContext = null;
   };
 
-  private readonly applySdrToneMapping = (imageData: ImageData, frame: CapturePreview, previewBrightness = 1): void => {
-    this.applyLegacySdrToneMapping(imageData, frame, previewBrightness);
+  private readonly applySdrToneMapping = (imageData: ImageData, frame: CapturePreview, previewBrightness = 1, collectDiagnostics = true): void => {
+    this.applyLegacySdrToneMapping(imageData, frame, previewBrightness, collectDiagnostics);
   };
 
-  private readonly applyLegacySdrToneMapping = (imageData: ImageData, frame: CapturePreview, previewBrightness = 1): void => {
+  private readonly applyLegacySdrToneMapping = (imageData: ImageData, frame: CapturePreview, previewBrightness = 1, collectDiagnostics = true): void => {
     const pixels = imageData.data;
     const source = frame.pixels;
     const pixelCount = frame.width * frame.height;
@@ -671,7 +671,7 @@ export class CapturePanelComponent {
     // Build a logarithmic luminance histogram from the captured linear-light
     // RGB values. Black remains exactly zero; no statistical black lift is used.
     const histogram = new Uint32Array(32768);
-    const diagnosticHistogram = new Uint32Array(65536);
+    const diagnosticHistogram = collectDiagnostics ? new Uint32Array(65536) : null;
     const diagnosticRange = 4;
     const logMin = Math.log(0.000001);
     const logMax = Math.log(65504);
@@ -699,25 +699,29 @@ export class CapturePanelComponent {
       const positiveR = Number.isFinite(r) ? Math.max(0, r) : r === Infinity ? 65504 : 0;
       const positiveG = Number.isFinite(g) ? Math.max(0, g) : g === Infinity ? 65504 : 0;
       const positiveB = Number.isFinite(b) ? Math.max(0, b) : b === Infinity ? 65504 : 0;
-      const peak = Math.max(positiveR, positiveG, positiveB);
-      maxR = Math.max(maxR, positiveR);
-      maxG = Math.max(maxG, positiveG);
-      maxB = Math.max(maxB, positiveB);
-      if (peak > 0.5) above05++;
-      if (peak > 1) above1++;
-      if (peak > 2) above2++;
-      if (peak > 4) above4++;
+      if (collectDiagnostics) {
+        const peak = Math.max(positiveR, positiveG, positiveB);
+        maxR = Math.max(maxR, positiveR);
+        maxG = Math.max(maxG, positiveG);
+        maxB = Math.max(maxB, positiveB);
+        if (peak > 0.5) above05++;
+        if (peak > 1) above1++;
+        if (peak > 2) above2++;
+        if (peak > 4) above4++;
+      }
 
       const luminance = positiveR * 0.2126 + positiveG * 0.7152 + positiveB * 0.0722;
       luminances[pixel] = luminance;
       maxLuminance = Math.max(maxLuminance, luminance);
-      if (luminance > 3) above3++;
-      if (luminance > 3.1) above31++;
-      if (luminance > 3.2) above32++;
-      if (luminance > 3.24) above324++;
-      const diagnosticBin = Math.min(diagnosticHistogram.length - 1,
-        Math.max(0, Math.floor(luminance / diagnosticRange * diagnosticHistogram.length)));
-      diagnosticHistogram[diagnosticBin]++;
+      if (collectDiagnostics) {
+        if (luminance > 3) above3++;
+        if (luminance > 3.1) above31++;
+        if (luminance > 3.2) above32++;
+        if (luminance > 3.24) above324++;
+        const diagnosticBin = Math.min(diagnosticHistogram!.length - 1,
+          Math.max(0, Math.floor(luminance / diagnosticRange * diagnosticHistogram!.length)));
+        diagnosticHistogram![diagnosticBin]++;
+      }
       if (luminance > 0) {
         const bin = Math.min(histogram.length - 1, Math.max(0,
           Math.floor((Math.log(Math.min(luminance, 65504)) - logMin) / logRange * histogram.length)));
@@ -740,25 +744,25 @@ export class CapturePanelComponent {
       return maxLuminance;
     };
 
-    const p95 = percentile(0.95);
-    const p99 = percentile(0.99);
+    const p95 = collectDiagnostics ? percentile(0.95) : 0;
+    const p99 = collectDiagnostics ? percentile(0.99) : 0;
     const p999 = percentile(0.999);
     const p9999 = percentile(0.9999);
     const diagnosticPercentile = (fraction: number): number => {
       const target = Math.max(1, Math.ceil(pixelCount * fraction));
       let cumulative = 0;
-      for (let bin = 0; bin < diagnosticHistogram.length; bin++) {
-        cumulative += diagnosticHistogram[bin];
+      for (let bin = 0; bin < diagnosticHistogram!.length; bin++) {
+        cumulative += diagnosticHistogram![bin];
         if (cumulative >= target) {
-          return (bin + 0.5) / diagnosticHistogram.length * diagnosticRange;
+          return (bin + 0.5) / diagnosticHistogram!.length * diagnosticRange;
         }
       }
       return maxLuminance;
     };
-    const diagnosticP95 = diagnosticPercentile(0.95);
-    const diagnosticP99 = diagnosticPercentile(0.99);
-    const diagnosticP999 = diagnosticPercentile(0.999);
-    const diagnosticP9999 = diagnosticPercentile(0.9999);
+    const diagnosticP95 = collectDiagnostics ? diagnosticPercentile(0.95) : 0;
+    const diagnosticP99 = collectDiagnostics ? diagnosticPercentile(0.99) : 0;
+    const diagnosticP999 = collectDiagnostics ? diagnosticPercentile(0.999) : 0;
+    const diagnosticP9999 = collectDiagnostics ? diagnosticPercentile(0.9999) : 0;
     const blackPoint = 0;
     const whitePoint = Math.max(0.000001, p999);
     const shoulderStart = whitePoint;
@@ -835,28 +839,31 @@ export class CapturePanelComponent {
       pixels[offset + 1] = Math.round(Math.min(1, Math.max(0, toSrgb(outputG))) * 255);
       pixels[offset + 2] = Math.round(Math.min(1, Math.max(0, toSrgb(outputB))) * 255);
       pixels[offset + 3] = 255;
-      if (pixels[offset] === 255 && pixels[offset + 1] === 255 && pixels[offset + 2] === 255) whitePixels++;
+      if (collectDiagnostics && pixels[offset] === 255 && pixels[offset + 1] === 255 && pixels[offset + 2] === 255) whitePixels++;
     }
 
-    this.sdrDiagnostics.set({
-      maxR, maxG, maxB, above05, above1, above2, above4, whitePixels,
-      brightnessFactor, captureRange, maxLuminance, p95, p99, p999, p9999,
-      diagnosticP95, diagnosticP99, diagnosticP999, diagnosticP9999,
-      above3, above31, above32, above324, pixelCount
-    });
+    if (collectDiagnostics) {
+      this.sdrDiagnostics.set({
+        maxR, maxG, maxB, above05, above1, above2, above4, whitePixels,
+        brightnessFactor, captureRange, maxLuminance, p95, p99, p999, p9999,
+        diagnosticP95, diagnosticP99, diagnosticP999, diagnosticP9999,
+        above3, above31, above32, above324, pixelCount
+      });
+    }
   };
 
   private readonly renderSdrImage = (
     canvas: HTMLCanvasElement,
     frame: CapturePreview,
-    previewBrightness = 1
+    previewBrightness = 1,
+    collectDiagnostics = true
   ): void => {
     canvas.width = frame.width;
     canvas.height = frame.height;
     const context = canvas.getContext('2d', { colorSpace: 'srgb', willReadFrequently: true });
     if (!context) throw new Error('Could not create the SDR image canvas.');
     const imageData = context.createImageData(frame.width, frame.height);
-    this.applySdrToneMapping(imageData, frame, previewBrightness);
+    this.applySdrToneMapping(imageData, frame, previewBrightness, collectDiagnostics);
     context.putImageData(imageData, 0, 0);
   };
 
@@ -881,7 +888,7 @@ export class CapturePanelComponent {
   ): Promise<Uint8Array> => {
     const started = performance.now();
     const canvas = document.createElement('canvas');
-    this.renderSdrImage(canvas, frame, brightness);
+    this.renderSdrImage(canvas, frame, brightness, false);
     const toneMappingMs = performance.now() - started;
     const encodeStarted = performance.now();
     const blob = await new Promise<Blob>((resolve, reject) => {
