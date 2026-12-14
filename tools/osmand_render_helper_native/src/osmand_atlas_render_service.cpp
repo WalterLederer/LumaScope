@@ -8,6 +8,8 @@
 #include <memory>
 
 #include <QCoreApplication>
+#include <QElapsedTimer>
+#include <QEventLoop>
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
@@ -208,7 +210,7 @@ bool OsmAndAtlasRenderService::initialize(
     }
 
     _impl->ownerThread = QThread::currentThread();
-    if (! _impl->gl.initialize(width, height, errorMessage)
+    if (!_impl->gl.initialize(width, height, errorMessage)
         || !_impl->gl.makeCurrent(errorMessage)
         || !_impl->gl.bindFramebuffer(errorMessage))
     {
