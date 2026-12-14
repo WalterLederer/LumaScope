@@ -148,7 +148,6 @@
 
 
 :host(.last-used-shortcut) {
-  background-color: color-mix(in srgb, var(--last-used-color, #b7791f) 18%, transparent);
   color: var(--last-used-color, #b7791f);
 }
 
