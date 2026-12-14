@@ -1400,7 +1400,7 @@ void OsmAndNativeMapWidget::syncRendererViewport(bool forcedUpdate)
         static int lastHeight = -1;
         static double lastScale = -1.0;
 
-        if (logicalWidth != lastWidth || logicalHeight != lastHeight || scale != lastScale)
+        if (width() != lastWidth || height() != lastHeight || devicePixelRatio != lastScale)
         {
             std::cerr
                 << "[OsmAnd Atlas][geometry] viewport"
@@ -1412,9 +1412,9 @@ void OsmAndNativeMapWidget::syncRendererViewport(bool forcedUpdate)
                 << " forced=" << forcedUpdate
                 << std::endl;
 
-            lastWidth = logicalWidth;
-            lastHeight = logicalHeight;
-            lastScale = scale;
+            lastWidth = width();
+            lastHeight = height();
+            lastScale = devicePixelRatio;
         }
     }
 
