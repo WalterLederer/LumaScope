@@ -5,7 +5,9 @@
 #include <atomic>
 #include <cmath>
 #include <iostream>
+#include <iomanip>
 #include <memory>
+#include <vector>
 
 #include <QDir>
 #include <QFile>
@@ -15,6 +17,7 @@
 #include <QElapsedTimer>
 #include <QEventLoop>
 #include <QOpenGLContext>
+#include <QOpenGLExtraFunctions>
 #include <QOpenGLFunctions>
 #include <QThread>
 #include <QXmlStreamReader>
@@ -278,6 +281,14 @@ int main(int argc, char* argv[])
     qint64 eventsTotalMs = 0;
     qint64 eventsMaxMs = 0;
     qint64 sleepTotalMs = 0;
+    constexpr int kMaxGpuQueries = 2048;
+    std::vector<GLuint> gpuQueries(kMaxGpuQueries, 0);
+    auto* extraFunctions = QOpenGLContext::currentContext()->extraFunctions();
+    const bool gpuTimerQueriesAvailable = extraFunctions
+        && extraFunctions->initializeOpenGLFunctions();
+    if (gpuTimerQueriesAvailable)
+        extraFunctions->glGenQueries(kMaxGpuQueries, gpuQueries.data());
+    int gpuQueryCount = 0;
     int frames = 0;
     int preparedFrames = 0;
     while (elapsed.elapsed() < 30000)
@@ -296,8 +307,17 @@ int main(int argc, char* argv[])
         if (framePrepared)
         {
             ++preparedFrames;
+            const bool measureGpu = gpuTimerQueriesAvailable && preparedFrames <= kMaxGpuQueries;
+            const GLuint gpuQuery = measureGpu ? gpuQueries[preparedFrames - 1] : 0;
+            if (measureGpu)
+            {
+                extraFunctions->glBeginQuery(GL_TIME_ELAPSED, gpuQuery);
+                ++gpuQueryCount;
+            }
             phaseTimer.restart();
             renderer->renderFrame();
+            if (measureGpu)
+                extraFunctions->glEndQuery(GL_TIME_ELAPSED);
             phaseMs = phaseTimer.elapsed();
             renderTotalMs += phaseMs;
             if (preparedFrames == 1)
@@ -329,6 +349,39 @@ int main(int argc, char* argv[])
     }
 
     const bool settled = renderer->isIdle() && !renderer->isFrameInvalidated();
+    qint64 gpuSyncWaitMs = 0;
+    double gpuTotalMs = 0.0;
+    double firstGpuMs = 0.0;
+    double firstTenGpuMs = 0.0;
+    double laterGpuMs = 0.0;
+    double gpuMaxMs = 0.0;
+    int gpuSlowestFrame = 0;
+    if (gpuTimerQueriesAvailable && gpuQueryCount > 0)
+    {
+        phaseTimer.restart();
+        functions->glFinish();
+        gpuSyncWaitMs = phaseTimer.elapsed();
+        for (int i = 0; i < gpuQueryCount; ++i)
+        {
+            GLuint64 elapsedNanoseconds = 0;
+            extraFunctions->glGetQueryObjectui64v(
+                gpuQueries[static_cast<size_t>(i)], GL_QUERY_RESULT, &elapsedNanoseconds);
+            const double gpuMs = static_cast<double>(elapsedNanoseconds) / 1000000.0;
+            gpuTotalMs += gpuMs;
+            if (i == 0)
+                firstGpuMs = gpuMs;
+            if (i < 10)
+                firstTenGpuMs += gpuMs;
+            else
+                laterGpuMs += gpuMs;
+            if (gpuMs > gpuMaxMs)
+            {
+                gpuMaxMs = gpuMs;
+                gpuSlowestFrame = i + 1;
+            }
+        }
+        extraFunctions->glDeleteQueries(kMaxGpuQueries, gpuQueries.data());
+    }
     QByteArray pixels;
     int outWidth = 0;
     int outHeight = 0;
@@ -362,6 +415,15 @@ int main(int argc, char* argv[])
               << " remaining_total=" << laterRenderMs
               << " calls_over_100ms=" << renderCallsOver100Ms
               << " slowest_frame=" << slowestRenderFrame << "\n"
+              << "GPU timer queries: " << (gpuTimerQueriesAvailable ? "available" : "unavailable")
+              << " measured_frames=" << gpuQueryCount
+              << " total_ms=" << std::fixed << std::setprecision(2) << gpuTotalMs
+              << " first_ms=" << firstGpuMs
+              << " first10_total_ms=" << firstTenGpuMs
+              << " remaining_total_ms=" << laterGpuMs
+              << " max_ms=" << gpuMaxMs
+              << " slowest_frame=" << gpuSlowestFrame
+              << " sync_wait_ms=" << gpuSyncWaitMs << "\n"
               << "events=" << eventsTotalMs << "/" << eventsMaxMs
               << " sleep=" << sleepTotalMs << "\n"
               << "Frame update callbacks: " << frameUpdateRequests.load(std::memory_order_relaxed) << "\n"
