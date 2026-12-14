@@ -37,7 +37,8 @@
     "build:jxr-wic-encoder": "node tools/jxr-wic-prototype/build.mjs",
     "build:mapsforge-renderer": "mvn -f tools/mapsforge-renderer/pom.xml clean package",
     "stage:mapsforge-runtime": "pwsh.exe -NoProfile -ExecutionPolicy Bypass -File tools/mapsforge-renderer/stage-runtime.ps1",
-    "build:garmin-img-renderer": "pwsh.exe -NoProfile -ExecutionPolicy Bypass -File tools/garmin-img-renderer/build.ps1"
+    "build:garmin-img-renderer": "pwsh.exe -NoProfile -ExecutionPolicy Bypass -File tools/garmin-img-renderer/build.ps1",
+    "build:dxgi-native": "pwsh.exe -NoProfile -ExecutionPolicy Bypass -File tools/dxgi-native/build.ps1"
   },
   "overrides": {},
   "dependencies": {
