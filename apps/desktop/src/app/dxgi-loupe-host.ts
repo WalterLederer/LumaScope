@@ -12,7 +12,7 @@ export class DxgiLoupeHost {
   private readyResolve: (() => void) | null = null;
   private readyReject: ((error: Error) => void) | null = null;
   private readyTimer: NodeJS.Timeout | null = null;
-  private onFrame: ((frame: DxgiLoupeFrame) => void) | null = null;
+  private onFrame: ((frame: DxgiLoupeFrame) => void | Promise<void>) | null = null;
   private onError: ((error: Error) => void) | null = null;
   private nativeStarted = false;
   private frameBusy = false;
@@ -20,7 +20,7 @@ export class DxgiLoupeHost {
 
   async start(
     deviceName: string,
-    onFrame: (frame: DxgiLoupeFrame) => void,
+    onFrame: (frame: DxgiLoupeFrame) => void | Promise<void>,
     onError: (error: Error) => void
   ): Promise<void> {
     if (process.platform !== 'win32') throw new Error('DXGI loupe capture is only available on Windows.');
