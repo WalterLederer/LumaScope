@@ -14,7 +14,7 @@ import App from '../app';
 import { IpcRegistry } from '../decorators/ipc-registry';
 import { captureLoupeFrame, releaseLoupeFrame, sampleLoupeRectangle, sampleLoupeRegion } from '../loupe-capture';
 import { DxgiLoupeHost } from '../dxgi-loupe-host';
-import { captureDxgiLoupeRegion, captureDxgiLoupeRegionSdr, captureDxgiRegion } from '../dxgi-capture-host';
+import { captureDxgiLoupeRegion, captureDxgiLoupeRegionSdr, captureDxgiRegion, encodeJxrCapture } from '../dxgi-capture-host';
 import { MapsforgeManager } from '../../mapsforge/mapsforge-manager';
 
 let exrInitPromise: Promise<void> | undefined;
@@ -2089,55 +2089,14 @@ ipcMain.handle(
             throw new Error('Packed RGBA16F buffer has an unexpected byte length.');
           }
 
-          const encoderPath = app.isPackaged
-            ? path.join(process.resourcesPath, 'jxr-wic-encoder.exe')
-            : path.join(process.cwd(), 'tools', 'jxr-wic-prototype', 'build', 'Release', 'jxr-wic-encoder.exe');
-          await fs.access(encoderPath).catch(() => {
-            throw new Error(
-              `The native WIC JPEG XR encoder was not found at "${encoderPath}". Build it with "npm run build:jxr-wic-encoder" and retry.`
-            );
-          });
-
           const temporaryDirectory = await fs.mkdtemp(path.join(os.tmpdir(), 'light-matter-jxr-'));
-          const inputPath = path.join(temporaryDirectory, 'capture.rgba16f');
           const encodedPath = path.join(temporaryDirectory, 'capture.jxr');
-          let retainTemporaryFiles = false;
           try {
-            await fs.writeFile(inputPath, rgba);
-            logPhase(`encode FP16 JPEG XR with WIC (quality ${encoderQuality}%)`);
-            try {
-              await runExternalProcess(
-                encoderPath,
-                [inputPath, encodedPath, String(frame.width), String(frame.height), String(encoderQuality)],
-                { windowsHide: true, timeout: 120000 }
-              );
-            } catch (error) {
-              retainTemporaryFiles = true;
-              const processError = error as NodeJS.ErrnoException & {
-                stderr?: Buffer | string;
-                stdout?: Buffer | string;
-                status?: number | null;
-                signal?: string | null;
-                code?: number | string;
-              };
-              const stderr = processError.stderr?.toString().trim() ?? '';
-              const stdout = processError.stdout?.toString().trim() ?? '';
-              throw new Error([
-                'The WIC JPEG XR encoder failed.',
-                `Executable: ${encoderPath}`,
-                `Exit code: ${processError.status ?? 'unknown'}`,
-                `Signal: ${processError.signal ?? 'none'}`,
-                `Error code: ${processError.code ?? 'none'}`,
-                stderr && `STDERR: ${stderr}`,
-                stdout && `STDOUT: ${stdout}`,
-                `Temporary files retained at: ${temporaryDirectory}`
-              ].filter(Boolean).join('\n'));
-            }
+            logPhase(`encode FP16 JPEG XR with native WIC Node-API (quality ${encoderQuality}%)`);
+            await encodeJxrCapture(rgba, frame.width, frame.height, encoderQuality, encodedPath);
             encoded = await fs.readFile(encodedPath);
           } finally {
-            if (!retainTemporaryFiles) {
-              await fs.rm(temporaryDirectory, { recursive: true, force: true });
-            }
+            await fs.rm(temporaryDirectory, { recursive: true, force: true });
           }
         } else {
           logPhase(
