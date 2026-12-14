@@ -4,6 +4,7 @@
 
 #include <windows.h>
 #include <d3d11.h>
+#include <d3dcompiler.h>
 #include <dxgi1_6.h>
 #include <wrl/client.h>
 
@@ -578,6 +579,134 @@ std::mutex g_loupeMutex;
 std::thread g_loupeThread;
 std::atomic<bool> g_loupeStop{false};
 std::atomic<bool> g_loupeRunning{false};
+
+
+struct SdrHistogramResult {
+    std::array<uint32_t, 32768> bins{};
+    uint32_t zeroPixels = 0;
+    float maxLuminance = 0;
+};
+
+bool BuildGpuSdrHistogram(ID3D11Device* device, ID3D11DeviceContext* context,
+    ID3D11Texture2D* desktop, const D3D11_TEXTURE2D_DESC& desktopDesc,
+    int left, int top, int width, int height, SdrHistogramResult& result)
+{
+    if (desktopDesc.Format != DXGI_FORMAT_R16G16B16A16_FLOAT) return false;
+    static constexpr char shaderSource[] = R"(
+Texture2D<float4> Source : register(t0);
+RWStructuredBuffer<uint> Statistics : register(u0);
+cbuffer Parameters : register(b0) {
+    uint Left; uint Top; uint Width; uint Height;
+    float LogMin; float LogRange; float2 Padding;
+};
+[numthreads(16, 16, 1)]
+void main(uint3 id : SV_DispatchThreadID) {
+    if (id.x >= Width || id.y >= Height) return;
+    float3 rgb = Source.Load(int3(Left + id.x, Top + id.y, 0)).rgb;
+    rgb = float3(
+        isfinite(rgb.r) ? max(0.0, rgb.r) : (rgb.r > 0.0 ? 65504.0 : 0.0),
+        isfinite(rgb.g) ? max(0.0, rgb.g) : (rgb.g > 0.0 ? 65504.0 : 0.0),
+        isfinite(rgb.b) ? max(0.0, rgb.b) : (rgb.b > 0.0 ? 65504.0 : 0.0));
+    float luminance = dot(rgb, float3(0.2126, 0.7152, 0.0722));
+    if (luminance > 0.0) {
+        uint bin = min(32767u, (uint)floor((log(min(luminance, 65504.0)) - LogMin) / LogRange * 32768.0));
+        InterlockedAdd(Statistics[bin + 1], 1);
+    } else {
+        InterlockedAdd(Statistics[0], 1);
+    }
+    InterlockedMax(Statistics[32769], asuint(luminance));
+})";
+    struct Parameters {
+        UINT left, top, width, height;
+        float logMin, logRange, padding[2];
+    } parameters{
+        static_cast<UINT>(left), static_cast<UINT>(top),
+        static_cast<UINT>(width), static_cast<UINT>(height),
+        std::log(0.000001f), std::log(65504.0f) - std::log(0.000001f), {0, 0}
+    };
+
+    ComPtr<ID3DBlob> bytecode, errors;
+    HRESULT hr = D3DCompile(shaderSource, sizeof(shaderSource) - 1, nullptr, nullptr, nullptr,
+        "main", "cs_5_0", D3DCOMPILE_OPTIMIZATION_LEVEL3, 0, &bytecode, &errors);
+    if (FAILED(hr)) throw std::runtime_error("Could not compile the native SDR histogram compute shader.");
+
+    D3D11_SHADER_RESOURCE_VIEW_DESC sourceViewDesc{};
+    sourceViewDesc.Format = DXGI_FORMAT_R16G16B16A16_FLOAT;
+    sourceViewDesc.ViewDimension = D3D11_SRV_DIMENSION_TEXTURE2D;
+    sourceViewDesc.Texture2D.MipLevels = 1;
+    ComPtr<ID3D11ShaderResourceView> sourceView;
+    if (FAILED(device->CreateShaderResourceView(desktop, &sourceViewDesc, &sourceView)))
+        throw std::runtime_error("Could not create the FP16 desktop shader view.");
+
+    D3D11_BUFFER_DESC statsDesc{};
+    statsDesc.ByteWidth = 32770u * sizeof(uint32_t);
+    statsDesc.Usage = D3D11_USAGE_DEFAULT;
+    statsDesc.BindFlags = D3D11_BIND_UNORDERED_ACCESS;
+    statsDesc.MiscFlags = D3D11_RESOURCE_MISC_BUFFER_STRUCTURED;
+    statsDesc.StructureByteStride = sizeof(uint32_t);
+    ComPtr<ID3D11Buffer> statsBuffer;
+    if (FAILED(device->CreateBuffer(&statsDesc, nullptr, &statsBuffer)))
+        throw std::runtime_error("Could not create the GPU SDR histogram buffer.");
+
+    D3D11_UNORDERED_ACCESS_VIEW_DESC statsViewDesc{};
+    statsViewDesc.Format = DXGI_FORMAT_UNKNOWN;
+    statsViewDesc.ViewDimension = D3D11_UAV_DIMENSION_BUFFER;
+    statsViewDesc.Buffer.NumElements = 32770;
+    ComPtr<ID3D11UnorderedAccessView> statsView;
+    if (FAILED(device->CreateUnorderedAccessView(statsBuffer.Get(), &statsViewDesc, &statsView)))
+        throw std::runtime_error("Could not create the GPU SDR histogram view.");
+
+    D3D11_BUFFER_DESC parameterDesc{};
+    parameterDesc.ByteWidth = sizeof(Parameters);
+    parameterDesc.Usage = D3D11_USAGE_DEFAULT;
+    parameterDesc.BindFlags = D3D11_BIND_CONSTANT_BUFFER;
+    ComPtr<ID3D11Buffer> parameterBuffer;
+    if (FAILED(device->CreateBuffer(&parameterDesc, nullptr, &parameterBuffer)))
+        throw std::runtime_error("Could not create the GPU SDR histogram parameters.");
+    context->UpdateSubresource(parameterBuffer.Get(), 0, nullptr, &parameters, 0, 0);
+
+    D3D11_BUFFER_DESC readbackDesc = statsDesc;
+    readbackDesc.Usage = D3D11_USAGE_STAGING;
+    readbackDesc.BindFlags = 0;
+    readbackDesc.CPUAccessFlags = D3D11_CPU_ACCESS_READ;
+    readbackDesc.MiscFlags = 0;
+    readbackDesc.StructureByteStride = 0;
+    ComPtr<ID3D11Buffer> readback;
+    if (FAILED(device->CreateBuffer(&readbackDesc, nullptr, &readback)))
+        throw std::runtime_error("Could not create the GPU SDR histogram readback buffer.");
+
+    const UINT zero = 0;
+    context->ClearUnorderedAccessViewUint(statsView.Get(), &zero);
+    ComPtr<ID3D11ComputeShader> shader;
+    if (FAILED(device->CreateComputeShader(bytecode->GetBufferPointer(), bytecode->GetBufferSize(), nullptr, &shader)))
+        throw std::runtime_error("Could not create the GPU SDR histogram shader.");
+
+    ID3D11ShaderResourceView* srvs[] = { sourceView.Get() };
+    ID3D11UnorderedAccessView* uavs[] = { statsView.Get() };
+    ID3D11Buffer* constants[] = { parameterBuffer.Get() };
+    context->CSSetShader(shader.Get(), nullptr, 0);
+    context->CSSetShaderResources(0, 1, srvs);
+    context->CSSetUnorderedAccessViews(0, 1, uavs, nullptr);
+    context->CSSetConstantBuffers(0, 1, constants);
+    context->Dispatch((static_cast<UINT>(width) + 15) / 16, (static_cast<UINT>(height) + 15) / 16, 1);
+    ID3D11ShaderResourceView* nullSrvs[] = { nullptr };
+    ID3D11UnorderedAccessView* nullUavs[] = { nullptr };
+    ID3D11Buffer* nullConstants[] = { nullptr };
+    context->CSSetShaderResources(0, 1, nullSrvs);
+    context->CSSetUnorderedAccessViews(0, 1, nullUavs, nullptr);
+    context->CSSetConstantBuffers(0, 1, nullConstants);
+    context->CSSetShader(nullptr, nullptr, 0);
+    context->CopyResource(readback.Get(), statsBuffer.Get());
+    D3D11_MAPPED_SUBRESOURCE mapped{};
+    if (FAILED(context->Map(readback.Get(), 0, D3D11_MAP_READ, 0, &mapped)))
+        throw std::runtime_error("Could not read back the GPU SDR histogram.");
+    const auto* values = static_cast<const uint32_t*>(mapped.pData);
+    result.zeroPixels = values[0];
+    std::copy(values + 1, values + 32769, result.bins.begin());
+    result.maxLuminance = *reinterpret_cast<const float*>(values + 32769);
+    context->Unmap(readback.Get(), 0);
+    return true;
+}
 
 void CompletePendingLoupeCapture(ID3D11Device* device, ID3D11DeviceContext* context,
     ID3D11Texture2D* latestDesktop, const D3D11_TEXTURE2D_DESC& desktopDesc)
