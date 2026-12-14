@@ -106,6 +106,7 @@ interface CapturedHdrFrame {
   buffer: Buffer;
   pixelFormat?: 'rgba16f' | 'bgra8';
   sourceDetails?: string;
+  selectionAction?: 'copy-sdr' | 'save-hdr';
 }
 
 let cachedHdrFrame: CapturedHdrFrame | null = null;
@@ -2117,8 +2118,13 @@ ipcMain.handle(
       if (cachedHdrFrame === frame) {
         cachedHdrFrame = null;
       }
+      if (target.kind === 'rectangle') showRectangleCaptureSuccessFeedback();
       return { path: outputPath, width: frame.width, height: frame.height };
     } catch (error) {
+      if (target.kind === 'rectangle') {
+        pendingRectangleFeedbackBounds = null;
+        pendingRectangleSelectionCleanup?.();
+      }
       const message = error instanceof Error ? error.message : String(error);
       throw new Error(`[HDR Capture] Failed during "${phase}": ${message}`);
     }
