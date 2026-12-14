@@ -496,6 +496,13 @@
       color: rgb(255 255 255 / 82%);
     }
 
+    .loupe-rgb-color-hex {
+      margin: 2px 0 4px 34px;
+      color: rgb(255 255 255 / 92%);
+      font: 600 12px/1.2 Consolas, "Courier New", monospace;
+      font-variant-numeric: tabular-nums;
+    }
+
     .loupe-hdr-hex {
       display: grid;
       grid-template-columns: repeat(3, minmax(0, 1fr));
