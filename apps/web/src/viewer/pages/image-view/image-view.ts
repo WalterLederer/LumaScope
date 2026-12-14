@@ -1297,9 +1297,27 @@ export class ImageView {
   protected readonly gallerySelectedPosition = signal(0);
 
   private lastGallerySelectionLocation: string | null = null;
+  private readonly persistedGallerySelectionPath = signal<string | null>(null);
 
-  // A folder switch clears only the transient row highlight. Last used is
-  // restored exclusively when its synthetic tree row is clicked.
+  // Restore one global last-marked file only when the startup folder already
+  // contains it. This does not navigate favorites or reintroduce per-folder
+  // selectedFilesByLocation state.
+  private readonly restoreGallerySelectionOnStartup = effect(() => {
+    const location = this.gallerySelectedLocation();
+    const savedPath = this.persistedGallerySelectionPath();
+    if (!location || !savedPath) return;
+    const normalize = (path: string): string =>
+      path.replace(/[\\/]+/g, '\\\\').replace(/\\+$/, '').toLocaleLowerCase();
+    const normalizedLocation = normalize(location);
+    const normalizedFile = normalize(savedPath);
+    if (!normalizedFile.startsWith(normalizedLocation + '\\\\')) return;
+    this.lastGallerySelectionLocation = location;
+    this.gallerySelectedFilePath.set(savedPath);
+    this.persistedGallerySelectionPath.set(null);
+  });
+
+  // A folder switch clears the transient row highlight. Startup restoration
+  // is handled separately and only for the already-restored startup folder.
   private readonly clearGallerySelectionOnLocationChange = effect(() => {
     const location = this.gallerySelectedLocation();
     if (!location || location === this.lastGallerySelectionLocation) return;
@@ -1372,10 +1390,11 @@ export class ImageView {
   });
 
   protected readonly onGallerySelectedFileChanged = (path: string | null): void => {
-    // Current row selection is transient UI state only. It is never persisted
-    // or restored when a favorite/folder is opened.
     if (this.gallerySelectedFilePath() === path) return;
     this.gallerySelectedFilePath.set(path);
+    // Persist only a real file selection. Clearing the transient highlight on
+    // folder navigation must not erase the last file selected at shutdown.
+    if (path) this.configuration.updateGalleryConfig({ selectedFilePath: path });
     const titlePath = path ?? this.selectedImageSignal()?.path ?? this.gallerySelectedLocation() ?? '';
     this.processManager.setWindowTitle(this.makeWindowTitle(titlePath)).catch(() => undefined);
   };
@@ -2963,6 +2982,7 @@ export class ImageView {
     this.configuration.config()
       .pipe(take(1), takeUntilDestroyed())
       .subscribe(config => {
+        this.persistedGallerySelectionPath.set(config.gallery.selectedFilePath ?? null);
         // General settings must never be restored as expanded at startup. Override
         // the saved value in memory and persist the collapsed state as well, so
         // older configuration files cannot keep reopening this section.
