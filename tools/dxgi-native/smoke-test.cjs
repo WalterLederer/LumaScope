@@ -35,11 +35,13 @@ async function main() {
       console.log(`[DXGI Node-API] ${output.deviceName} ${position.name}: ${capture.width}x${capture.height}; format=${capture.sourceFormat}; rowPitch=${capture.rowPitch}; present=${capture.lastPresentTime}; mouse=${capture.lastMouseUpdateTime}; non-zero bytes=${nonZeroBytes}/${capture.pixels.length}`);
     }
   }
-  if (typeof addon.startLoupe !== 'function' || typeof addon.stopLoupe !== 'function') {
+  if (typeof addon.startLoupe !== 'function' || typeof addon.stopLoupe !== 'function' || typeof addon.captureLoupeRegion !== 'function') {
     throw new Error('Native DXGI loupe session API is missing.');
   }
   if (outputs.length) {
     const output = outputs[0];
+    const width = Math.min(64, output.right - output.left);
+    const height = Math.min(64, output.bottom - output.top);
     let frame;
     try {
       frame = await new Promise((resolve, reject) => {
