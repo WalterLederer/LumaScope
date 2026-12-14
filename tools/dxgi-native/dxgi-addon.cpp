@@ -770,8 +770,129 @@ SdrToneMapParameters CalculateSdrToneMapParameters(const SdrHistogramResult& his
     result.exponentialDenominator = static_cast<float>(curvature > 0.0
         ? 1.0 - std::exp(-curvature) : 1.0);
     result.brightnessFactor = static_cast<float>(
-        (p9999 <= 5.0 ? 1.0 / linearHighlightFraction : 1.0) * previewBrightness);
+        (p9999 <= 5.0 ? 1.0 / linearHighlightFraction : 2.7) * previewBrightness);
     return result;
+}
+
+
+bool RenderGpuSdrToneMap(ID3D11Device* device, ID3D11DeviceContext* context,
+    ID3D11Texture2D* desktop, int left, int top, int width, int height,
+    const SdrToneMapParameters& tone, std::vector<uint8_t>& rgba)
+{
+    static constexpr char shaderSource[] = R"(
+Texture2D<float4> Source : register(t0);
+RWTexture2D<float4> Destination : register(u0);
+cbuffer Parameters : register(b0) {
+    uint Left; uint Top; uint Width; uint Height;
+    float WhitePoint; float MaxLuminance; float ShoulderRange; float Curvature;
+    float ExponentialDenominator; float BrightnessFactor; float2 Padding;
+};
+[numthreads(16, 16, 1)]
+void main(uint3 id : SV_DispatchThreadID) {
+    if (id.x >= Width || id.y >= Height) return;
+    float4 source = Source.Load(int3(Left + id.x, Top + id.y, 0));
+    float3 rgb = float3(
+        isfinite(source.r) ? max(0.0, source.r) : (source.r > 0.0 ? 65504.0 : 0.0),
+        isfinite(source.g) ? max(0.0, source.g) : (source.g > 0.0 ? 65504.0 : 0.0),
+        isfinite(source.b) ? max(0.0, source.b) : (source.b > 0.0 ? 65504.0 : 0.0));
+    float luminance = dot(rgb, float3(0.2126, 0.7152, 0.0722));
+    float mappedLuminance = 0.0;
+    if (luminance > 0.0 && WhitePoint > 0.0) {
+        if (luminance <= WhitePoint || ShoulderRange <= 0.0) {
+            mappedLuminance = 0.92 * luminance / WhitePoint;
+        } else {
+            float t = min(1.0, (luminance - WhitePoint) / ShoulderRange);
+            float shoulder = Curvature > 0.0
+                ? (1.0 - exp(-Curvature * t)) / ExponentialDenominator : t;
+            mappedLuminance = 0.92 + 0.08 * shoulder;
+        }
+    }
+    float scale = luminance > 0.0 ? mappedLuminance / luminance : 0.0;
+    float3 outputLinear = saturate(rgb * scale * BrightnessFactor);
+    float3 srgb = lerp(outputLinear * 12.92,
+        1.055 * pow(outputLinear, 1.0 / 2.4) - 0.055,
+        step(0.0031308, outputLinear));
+    Destination[id.xy] = float4(saturate(srgb), 1.0);
+})";
+    struct Parameters {
+        UINT left, top, width, height;
+        float whitePoint, maxLuminance, shoulderRange, curvature;
+        float exponentialDenominator, brightnessFactor, padding[2];
+    } parameters{
+        static_cast<UINT>(left), static_cast<UINT>(top), static_cast<UINT>(width), static_cast<UINT>(height),
+        tone.whitePoint, tone.maxLuminance, tone.shoulderRange, tone.curvature,
+        tone.exponentialDenominator, tone.brightnessFactor, {0, 0}
+    };
+
+    ComPtr<ID3DBlob> bytecode, errors;
+    HRESULT hr = D3DCompile(shaderSource, sizeof(shaderSource) - 1, nullptr, nullptr, nullptr,
+        "main", "cs_5_0", D3DCOMPILE_OPTIMIZATION_LEVEL3, 0, &bytecode, &errors);
+    if (FAILED(hr)) throw std::runtime_error("Could not compile the native SDR tone-map compute shader.");
+
+    D3D11_SHADER_RESOURCE_VIEW_DESC sourceViewDesc{};
+    sourceViewDesc.Format = DXGI_FORMAT_R16G16B16A16_FLOAT;
+    sourceViewDesc.ViewDimension = D3D11_SRV_DIMENSION_TEXTURE2D;
+    sourceViewDesc.Texture2D.MipLevels = 1;
+    ComPtr<ID3D11ShaderResourceView> sourceView;
+    if (FAILED(device->CreateShaderResourceView(desktop, &sourceViewDesc, &sourceView)))
+        throw std::runtime_error("Could not create the FP16 source view for SDR conversion.");
+
+    D3D11_TEXTURE2D_DESC outputDesc{};
+    outputDesc.Width = static_cast<UINT>(width); outputDesc.Height = static_cast<UINT>(height);
+    outputDesc.MipLevels = 1; outputDesc.ArraySize = 1; outputDesc.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
+    outputDesc.SampleDesc.Count = 1; outputDesc.Usage = D3D11_USAGE_DEFAULT;
+    outputDesc.BindFlags = D3D11_BIND_UNORDERED_ACCESS;
+    ComPtr<ID3D11Texture2D> outputTexture;
+    if (FAILED(device->CreateTexture2D(&outputDesc, nullptr, &outputTexture)))
+        throw std::runtime_error("Could not create the GPU SDR output texture.");
+    ComPtr<ID3D11UnorderedAccessView> outputView;
+    if (FAILED(device->CreateUnorderedAccessView(outputTexture.Get(), nullptr, &outputView)))
+        throw std::runtime_error("Could not create the GPU SDR output view.");
+
+    D3D11_BUFFER_DESC parameterDesc{};
+    parameterDesc.ByteWidth = sizeof(Parameters); parameterDesc.Usage = D3D11_USAGE_DEFAULT;
+    parameterDesc.BindFlags = D3D11_BIND_CONSTANT_BUFFER;
+    ComPtr<ID3D11Buffer> parameterBuffer;
+    if (FAILED(device->CreateBuffer(&parameterDesc, nullptr, &parameterBuffer)))
+        throw std::runtime_error("Could not create the SDR tone-map parameter buffer.");
+    context->UpdateSubresource(parameterBuffer.Get(), 0, nullptr, &parameters, 0, 0);
+
+    ComPtr<ID3D11ComputeShader> shader;
+    if (FAILED(device->CreateComputeShader(bytecode->GetBufferPointer(), bytecode->GetBufferSize(), nullptr, &shader)))
+        throw std::runtime_error("Could not create the GPU SDR tone-map shader.");
+    ID3D11ShaderResourceView* srvs[] = { sourceView.Get() };
+    ID3D11UnorderedAccessView* uavs[] = { outputView.Get() };
+    ID3D11Buffer* constants[] = { parameterBuffer.Get() };
+    context->CSSetShader(shader.Get(), nullptr, 0);
+    context->CSSetShaderResources(0, 1, srvs);
+    context->CSSetUnorderedAccessViews(0, 1, uavs, nullptr);
+    context->CSSetConstantBuffers(0, 1, constants);
+    context->Dispatch((static_cast<UINT>(width) + 15) / 16, (static_cast<UINT>(height) + 15) / 16, 1);
+    ID3D11ShaderResourceView* nullSrvs[] = { nullptr };
+    ID3D11UnorderedAccessView* nullUavs[] = { nullptr };
+    ID3D11Buffer* nullConstants[] = { nullptr };
+    context->CSSetShaderResources(0, 1, nullSrvs);
+    context->CSSetUnorderedAccessViews(0, 1, nullUavs, nullptr);
+    context->CSSetConstantBuffers(0, 1, nullConstants);
+    context->CSSetShader(nullptr, nullptr, 0);
+
+    D3D11_TEXTURE2D_DESC stagingDesc = outputDesc;
+    stagingDesc.Usage = D3D11_USAGE_STAGING; stagingDesc.BindFlags = 0;
+    stagingDesc.CPUAccessFlags = D3D11_CPU_ACCESS_READ;
+    ComPtr<ID3D11Texture2D> staging;
+    if (FAILED(device->CreateTexture2D(&stagingDesc, nullptr, &staging)))
+        throw std::runtime_error("Could not create the GPU SDR output readback texture.");
+    context->CopyResource(staging.Get(), outputTexture.Get());
+    D3D11_MAPPED_SUBRESOURCE mapped{};
+    if (FAILED(context->Map(staging.Get(), 0, D3D11_MAP_READ, 0, &mapped)))
+        throw std::runtime_error("Could not map the GPU SDR output.");
+    rgba.resize(static_cast<size_t>(width) * height * 4);
+    for (int y = 0; y < height; ++y)
+        std::memcpy(rgba.data() + static_cast<size_t>(y) * width * 4,
+            static_cast<const uint8_t*>(mapped.pData) + static_cast<size_t>(y) * mapped.RowPitch,
+            static_cast<size_t>(width) * 4);
+    context->Unmap(staging.Get(), 0);
+    return true;
 }
 
 void CompletePendingLoupeCapture(ID3D11Device* device, ID3D11DeviceContext* context,
