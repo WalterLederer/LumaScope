@@ -536,8 +536,6 @@ RemoveExecutableDirs
 Invoke-CheckedCommand "npm" @("run", "build:windows-shell-context-menu")
 Invoke-CheckedCommand "npm" @("run", "build:windows-preview-handler")
 Invoke-CheckedCommand "npm" @("run", "build:dxgi-native")
-Invoke-CheckedCommand "npm" @("run", "build:dxgi-loupe")
-
 
 # Produktions-Build
 # Nx-Daemon f�r das Packaging deaktivieren
@@ -583,6 +581,22 @@ if (-not (Test-Path -LiteralPath $previewHostPackagePath -PathType Leaf)) {
     throw "Windows preview host is missing from the packaged application: $previewHostPackagePath"
 }
 Write-Host "Windows preview host package copy verified" -ForegroundColor Green
+
+# Verify the native DXGI Node-API addon is included unchanged in the Windows package.
+$dxgiNativeStagePath = Join-Path $projectDir "tools\\dxgi-native\\stage\\lumascope_dxgi.node"
+$dxgiNativePackagePath = Join-Path $projectDir "dist\\executables\\win-unpacked\\resources\\hdr-capture\\lumascope_dxgi.node"
+if (-not (Test-Path -LiteralPath $dxgiNativeStagePath -PathType Leaf)) {
+    throw "DXGI Node-API addon was not built: $dxgiNativeStagePath"
+}
+if (-not (Test-Path -LiteralPath $dxgiNativePackagePath -PathType Leaf)) {
+    throw "DXGI Node-API addon is missing from the packaged application: $dxgiNativePackagePath"
+}
+$stagedDxgiNativeHash = (Get-FileHash -LiteralPath $dxgiNativeStagePath -Algorithm SHA256).Hash
+$packagedDxgiNativeHash = (Get-FileHash -LiteralPath $dxgiNativePackagePath -Algorithm SHA256).Hash
+if ($stagedDxgiNativeHash -ne $packagedDxgiNativeHash) {
+    throw "Packaged DXGI Node-API addon differs from the staged build (staged SHA256=$stagedDxgiNativeHash, packaged SHA256=$packagedDxgiNativeHash)."
+}
+Write-Host "DXGI Node-API addon package copy verified" -ForegroundColor Green
 
 
 # Verify that the packaged context-menu helper is the freshly compiled staged binary.
