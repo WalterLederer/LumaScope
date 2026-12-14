@@ -291,6 +291,7 @@ export class SettingsPanelComponent {
     { dll: 'kernel32.dll', api: 'DuplicateHandle', purpose: 'Keeps a dedicated copy of the Atlas helper’s original stdout handle for binary tile-frame output.' },
     { dll: 'kernel32.dll', api: 'SetStdHandle', purpose: 'Redirects the Atlas helper’s standard output to stderr so diagnostic text cannot corrupt the binary frame protocol.' },
     { dll: 'kernel32.dll', api: 'WriteFile', purpose: 'Writes the Atlas helper’s binary frame header and RGBA pixel payload to the preserved stdout handle.' },
+    { dll: 'kernel32.dll', api: 'CreateFileW / DeleteFileW', purpose: 'Creates the JPEG XR destination exclusively so existing captures are not overwritten, and removes incomplete output when WIC encoding fails.' },
     { dll: 'ole32.dll', api: 'CoInitializeEx / CoUninitialize', purpose: 'Initializes and releases the COM multithreaded apartment used by the native JPEG XR encoder.' },
     { dll: 'ole32.dll', api: 'CoCreateInstance', purpose: 'Creates the Windows Imaging Component (WIC) imaging factory used by the JPEG XR encoder.' },
     { dll: 'oleaut32.dll', api: 'VariantInit / VariantClear', purpose: 'Initializes and releases the VARIANT value used to pass JPEG XR encoder quality settings through WIC.' },
