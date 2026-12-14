@@ -735,8 +735,6 @@ const selectCaptureRectangle = async (ownerWindow?: Electron.BrowserWindow | nul
         .then(async () => {
           markPreparationStage('windowLoad');
           if (settled || window.isDestroyed()) return;
-          await window.webContents.executeJavaScript('window.prepareLoupe()', true);
-          markPreparationStage('webGpuPrepare');
           if (settled || window.isDestroyed()) return;
           readyCount++;
           if (readyCount !== 1 || preparingAndShowing) return;
@@ -757,6 +755,11 @@ const selectCaptureRectangle = async (ownerWindow?: Electron.BrowserWindow | nul
             if (!selectionWindow || settled || selectionWindow.isDestroyed()) return;
             const selectionDisplay = display;
             const initialPoint = { x: cursor.x - selectionDisplay.bounds.x, y: cursor.y - selectionDisplay.bounds.y };
+            // Start WebGPU initialization only after the overlay is visible, in parallel
+            // with native DXGI startup. The first frame callback waits for this promise.
+            const webGpuPrepare = selectionWindow.webContents.executeJavaScript('window.prepareLoupe()', true)
+              .then(() => { markPreparationStage('webGpuPrepare'); });
+            void webGpuPrepare.catch(() => undefined);
             let firstFrameResolve: (() => void) | null = null;
             let firstFrameReject: ((error: Error) => void) | null = null;
             let firstFrameTimeout: NodeJS.Timeout | null = null;
@@ -776,6 +779,8 @@ const selectCaptureRectangle = async (ownerWindow?: Electron.BrowserWindow | nul
               if (settled || selectionWindow.isDestroyed()) return;
               const frameInstallStartedAt = performance.now();
               try {
+                await webGpuPrepare;
+                if (settled || selectionWindow.isDestroyed()) return;
                 const frameBase64 = Buffer.from(frame.pixels.buffer, frame.pixels.byteOffset, frame.pixels.byteLength).toString('base64');
                 const installScript = '(async()=>{try{await window.installLoupeFrame(' + JSON.stringify(frameBase64) + ',268,268);return null;}catch(error){return {message:String(error),stack:error&&error.stack?String(error.stack):""};}})()';
                 const installError = await selectionWindow.webContents.executeJavaScript(installScript, true) as { message?: string; stack?: string } | null;
