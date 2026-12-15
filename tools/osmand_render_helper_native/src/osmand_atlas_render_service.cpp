@@ -257,7 +257,7 @@ bool OsmAndAtlasRenderService::initialize(
         return false;
     }
 
-    const auto configureRenderer = [this, width, height, &errorMessage](RendererState& state, bool labelsOnly) {
+    const auto configureRenderer = [this, width, height, mapStyle, &errorMessage](Impl::RendererState& state, bool labelsOnly) {
         state.environment = std::make_shared<OsmAnd::MapPresentationEnvironment>(mapStyle, 1.0f, 1.0f, 1.0f);
         state.environment->setLocaleLanguageId(QStringLiteral("de"));
         state.primitiviser = std::make_shared<OsmAnd::MapPrimitiviser>(state.environment);
