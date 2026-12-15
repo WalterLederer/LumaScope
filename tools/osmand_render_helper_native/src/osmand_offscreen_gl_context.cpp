@@ -197,6 +197,11 @@ bool OsmAndOffscreenGlContext::destroySurface(QString& errorMessage)
     return true;
 }
 
+bool OsmAndOffscreenGlContext::hasSurface() const
+{
+    return _impl && _impl->surface && _impl->surface->isValid();
+}
+
 bool OsmAndOffscreenGlContext::initialize(int width, int height, QString& errorMessage)
 {
     if (!createSurface(errorMessage))
