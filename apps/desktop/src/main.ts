@@ -128,10 +128,6 @@ if (process.env.LUMASCOPE_OSMAND_QT_PROBE === '1') {
             });
           };
 
-          const samples256 = await benchmarkBatch(256);
-          summarize(256, samples256);
-          const sequential256 = await benchmarkSequential(256);
-          summarizeSequential(256, sequential256);
           const samples1024 = await benchmarkBatch(1024);
           summarize(1024, samples1024);
           const sequential1024 = await benchmarkSequential(1024);
