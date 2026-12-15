@@ -447,25 +447,25 @@ bool resolveAtlasApi()
 {
     const auto runtime = GetModuleHandleW(nullptr);
     if (!runtime) return false;
-#define RESOLVE_NAPI(name) name = reinterpret_cast<decltype(name)>(GetProcAddress(runtime, #name))
-    RESOLVE_NAPI(g_getCbInfo);
-    RESOLVE_NAPI(g_getValueStringUtf16);
-    RESOLVE_NAPI(g_getValueInt32);
-    RESOLVE_NAPI(g_getValueDouble);
-    RESOLVE_NAPI(g_getArrayLength);
-    RESOLVE_NAPI(g_getElement);
-    RESOLVE_NAPI(g_createInt32);
-    RESOLVE_NAPI(g_createDouble);
-    RESOLVE_NAPI(g_createBufferCopy);
-    RESOLVE_NAPI(g_createError);
-    RESOLVE_NAPI(g_throwTypeError);
-    RESOLVE_NAPI(g_throwError);
-    RESOLVE_NAPI(g_createPromise);
-    RESOLVE_NAPI(g_resolveDeferred);
-    RESOLVE_NAPI(g_rejectDeferred);
-    RESOLVE_NAPI(g_createAsyncWork);
-    RESOLVE_NAPI(g_queueAsyncWork);
-    RESOLVE_NAPI(g_deleteAsyncWork);
+#define RESOLVE_NAPI(variable, symbol) variable = reinterpret_cast<decltype(variable)>(GetProcAddress(runtime, symbol))
+    RESOLVE_NAPI(g_getCbInfo, "napi_get_cb_info");
+    RESOLVE_NAPI(g_getValueStringUtf16, "napi_get_value_string_utf16");
+    RESOLVE_NAPI(g_getValueInt32, "napi_get_value_int32");
+    RESOLVE_NAPI(g_getValueDouble, "napi_get_value_double");
+    RESOLVE_NAPI(g_getArrayLength, "napi_get_array_length");
+    RESOLVE_NAPI(g_getElement, "napi_get_element");
+    RESOLVE_NAPI(g_createInt32, "napi_create_int32");
+    RESOLVE_NAPI(g_createDouble, "napi_create_double");
+    RESOLVE_NAPI(g_createBufferCopy, "napi_create_buffer_copy");
+    RESOLVE_NAPI(g_createError, "napi_create_error");
+    RESOLVE_NAPI(g_throwTypeError, "napi_throw_type_error");
+    RESOLVE_NAPI(g_throwError, "napi_throw_error");
+    RESOLVE_NAPI(g_createPromise, "napi_create_promise");
+    RESOLVE_NAPI(g_resolveDeferred, "napi_resolve_deferred");
+    RESOLVE_NAPI(g_rejectDeferred, "napi_reject_deferred");
+    RESOLVE_NAPI(g_createAsyncWork, "napi_create_async_work");
+    RESOLVE_NAPI(g_queueAsyncWork, "napi_queue_async_work");
+    RESOLVE_NAPI(g_deleteAsyncWork, "napi_delete_async_work");
 #undef RESOLVE_NAPI
     return g_getCbInfo && g_getValueStringUtf16 && g_getValueInt32
         && g_getValueDouble && g_getArrayLength && g_getElement
