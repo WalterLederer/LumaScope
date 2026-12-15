@@ -56,6 +56,8 @@ public:
     void shutdown();
     int shutdownStage() const;
     int serviceShutdownStage() const;
+    int runStage() const;
+    std::size_t queuedTaskCount() const;
 
 private:
     template <typename Result, typename Function>
@@ -84,4 +86,5 @@ private:
     bool _stopping = false;
     bool _started = false;
     std::atomic<int> _shutdownStage{0};
+    std::atomic<int> _runStage{0};
 };
