@@ -5,6 +5,7 @@
 #include "osmand_core_runtime.h"
 
 #include <exception>
+#include <cstdio>
 #include <functional>
 #include <stdexcept>
 #include <windows.h>
@@ -88,23 +89,23 @@ bool OsmAndAtlasWorker::initialize(
         errorMessage = QStringLiteral("OsmAnd Core is already acquired by this Atlas worker");
         return false;
     }
-    qInfo().noquote() << "[Atlas init] Core acquire starting";
+    std::fprintf(stderr, "[Atlas init] Core acquire starting\n"); std::fflush(stderr);
     const bool coreAcquired = OsmAndCoreRuntime::instance().acquire(resourcesRoot, errorMessage);
-    qInfo().noquote() << "[Atlas init] Core acquire returned" << coreAcquired << errorMessage;
+    std::fprintf(stderr, "[Atlas init] Core acquire returned=%d error=%s\n", coreAcquired ? 1 : 0, errorMessage.toUtf8().constData()); std::fflush(stderr);
     if (!coreAcquired)
         return false;
     _coreRuntimeAcquired = true;
 
     bool initialized = false;
     try {
-        qInfo().noquote() << "[Atlas init] dispatching service initialize to worker thread";
+        std::fprintf(stderr, "[Atlas init] dispatching service initialize to worker thread\n"); std::fflush(stderr);
         initialized = invoke<bool>([this, resourcesRoot, styleFile, obfFiles, width, height, &errorMessage]() {
-            qInfo().noquote() << "[Atlas init] service initialize entered on worker thread";
+            std::fprintf(stderr, "[Atlas init] service initialize entered on worker thread\n"); std::fflush(stderr);
             const bool result = _service->initialize(resourcesRoot, styleFile, obfFiles, width, height, errorMessage);
-            qInfo().noquote() << "[Atlas init] service initialize returned" << result << errorMessage;
+            std::fprintf(stderr, "[Atlas init] service initialize returned=%d error=%s\n", result ? 1 : 0, errorMessage.toUtf8().constData()); std::fflush(stderr);
             return result;
         });
-        qInfo().noquote() << "[Atlas init] worker invoke completed";
+        std::fprintf(stderr, "[Atlas init] worker invoke completed\n"); std::fflush(stderr);
     } catch (const std::exception& exception) {
         errorMessage = QString::fromUtf8(exception.what());
         try {
