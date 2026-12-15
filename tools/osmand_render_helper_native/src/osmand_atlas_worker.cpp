@@ -132,7 +132,7 @@ std::size_t OsmAndAtlasWorker::queuedTaskCount() const
     return _tasks.size();
 }
 
-int OsmAndAtlasWorker::nativeThreadWaitState() const
+int OsmAndAtlasWorker::nativeThreadWaitState()
 {
     if (!_thread.joinable())
         return -1;
