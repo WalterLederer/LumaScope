@@ -1,3 +1,4 @@
+#include <OsmAndCore/QtExtensions.h>
 #include "osmand_atlas_render_service.h"
 #include "osmand_offscreen_gl_context.h"
 
