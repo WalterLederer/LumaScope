@@ -356,6 +356,17 @@ bool OsmAndAtlasRenderService::setLabelsOnly(bool labelsOnly, QString& errorMess
     debugSettings->disableSkyStage = labelsOnly;
     debugSettings->disableMapLayersStage = labelsOnly;
     _impl->renderer->setDebugSettings(debugSettings);
+
+    // Match the QWidget labels-only configuration: it does not attach a
+    // raster map-layer provider at all. Disabling the map-layers stage alone
+    // is not sufficient to guarantee a transparent target in the offscreen
+    // renderer while that provider remains registered.
+    _impl->renderer->setMapLayerProvider(
+        0,
+        labelsOnly
+            ? std::shared_ptr<OsmAnd::MapRasterLayerProvider_Software>()
+            : _impl->rasterProvider,
+        true);
     _impl->renderer->resetMapTarget();
     _impl->labelsOnly = labelsOnly;
     return true;
