@@ -1881,7 +1881,7 @@ export class OsmAndAtlasManager {
 
     const cacheToken = cacheHit || (renderMode === 'normal' && uniformTile)
       ? undefined
-      : osmandTileCacheWriter.stage(cacheFile, tilePixels, tileSize, tileSize) ?? undefined;
+      : osmandTileCacheWriter.stage(cacheFile, tilePixels, tileSize, tileSize, forceRender) ?? undefined;
     return {
       width: tileSize, height: tileSize, stride: tileSize * 4,
       pixels: new Uint8Array(tilePixels), cacheHit,
