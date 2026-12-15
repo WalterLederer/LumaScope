@@ -57,8 +57,11 @@ public:
     int shutdownStage() const;
     int serviceShutdownStage() const;
     int runStage() const;
+    int entryStage() const;
     std::size_t queuedTaskCount() const;
     int nativeThreadWaitState();
+    unsigned long nativeThreadExitCode();
+    unsigned long nativeThreadId() const;
 
 private:
     template <typename Result, typename Function>
@@ -88,4 +91,5 @@ private:
     bool _started = false;
     std::atomic<int> _shutdownStage{0};
     std::atomic<int> _runStage{0};
+    std::atomic<int> _entryStage{0};
 };
