@@ -5,6 +5,7 @@
 #include <windows.h>
 
 #include <cstdint>
+#include <atomic>
 #include <memory>
 #include <cmath>
 #include <new>
@@ -28,6 +29,7 @@ namespace
 {
 std::unique_ptr<QGuiApplication> g_persistentProbeApplication;
 std::unique_ptr<QOffscreenSurface> g_persistentProbeSurface;
+std::atomic<int> g_atlasShutdownStage{0};
 
 decltype(&napi_get_version) g_getVersion = nullptr;
 decltype(&napi_create_uint32) g_createUint32 = nullptr;
@@ -84,6 +86,22 @@ napi_value getApiVersion(napi_env env, napi_callback_info)
 
     napi_value result = nullptr;
     if (g_createUint32(env, version, &result) != napi_ok)
+        return nullptr;
+    return result;
+}
+
+napi_value getAtlasShutdownStatus(napi_env env, napi_callback_info)
+{
+    static const char* const stages[] = {
+        "idle", "queued", "renderer-shutdown-started", "renderer-shutdown-complete",
+        "surface-destroy-started", "surface-destroy-complete", "worker-reset-complete",
+        "qt-application-reset-complete", "promise-resolved"
+    };
+    const auto stage = g_atlasShutdownStage.load(std::memory_order_acquire);
+    const char* value = stage >= 0 && stage < static_cast<int>(sizeof(stages) / sizeof(stages[0]))
+        ? stages[stage] : "unknown";
+    napi_value result = nullptr;
+    if (g_createStringUtf8(env, value, NAPI_AUTO_LENGTH, &result) != napi_ok)
         return nullptr;
     return result;
 }
@@ -608,6 +626,7 @@ void completeAtlasRender(napi_env env, napi_status status, void* data)
             && g_setNamedProperty(env, result, "height", height) == napi_ok
             && g_setNamedProperty(env, result, "stride", stride) == napi_ok) {
             g_resolveDeferred(env, task->deferred, result);
+        g_atlasShutdownStage.store(8, std::memory_order_release);
         } else {
             rejectAtlasPromise(env, task->deferred, QStringLiteral("Could not create the Atlas render result."));
         }
@@ -692,7 +711,9 @@ void executeAtlasShutdown(napi_env, void* data)
 {
     auto* task = static_cast<AtlasShutdownWork*>(data);
     if (g_atlasWorker) {
+        g_atlasShutdownStage.store(2, std::memory_order_release);
         g_atlasWorker->shutdownRenderer();
+        g_atlasShutdownStage.store(3, std::memory_order_release);
         task->success = true;
     } else {
         task->success = true;
@@ -703,15 +724,19 @@ void completeAtlasShutdown(napi_env env, napi_status status, void* data)
 {
     auto* task = static_cast<AtlasShutdownWork*>(data);
     if (status == napi_ok && task->success && g_atlasWorker) {
+        g_atlasShutdownStage.store(4, std::memory_order_release);
         if (!g_atlasWorker->destroySurface(task->errorMessage))
             task->success = false;
+        g_atlasShutdownStage.store(5, std::memory_order_release);
         g_atlasWorker.reset();
+        g_atlasShutdownStage.store(6, std::memory_order_release);
     }
     if (g_persistentProbeSurface) {
         g_persistentProbeSurface->destroy();
         g_persistentProbeSurface.reset();
     }
     g_persistentProbeApplication.reset();
+    g_atlasShutdownStage.store(7, std::memory_order_release);
 
     napi_value result = nullptr;
     if (status == napi_ok && task->success
@@ -757,6 +782,7 @@ napi_value shutdownAtlas(napi_env env, napi_callback_info)
         return nullptr;
     }
     task->deferred = deferred;
+    g_atlasShutdownStage.store(1, std::memory_order_release);
     g_atlasShutdownPending = true;
     if (g_queueAsyncWork(env, task->work) != napi_ok) {
         g_atlasShutdownPending = false;
@@ -781,12 +807,13 @@ napi_value initializeModule(napi_env env, napi_value exports)
         { "resize", nullptr, resizeAtlas, nullptr, nullptr, nullptr, napi_default, nullptr },
         { "shutdown", nullptr, shutdownAtlas, nullptr, nullptr, nullptr, napi_default, nullptr },
         { "getQtRuntimeInfo", nullptr, getQtRuntimeInfo, nullptr, nullptr, nullptr, napi_default, nullptr },
+        { "getAtlasShutdownStatus", nullptr, getAtlasShutdownStatus, nullptr, nullptr, nullptr, napi_default, nullptr },
         { "probeQtGuiApplication", nullptr, probeQtGuiApplication, nullptr, nullptr, nullptr, napi_default, nullptr },
         { "probeQtOpenGlWorkerContext", nullptr, probeQtOpenGlWorkerContext, nullptr, nullptr, nullptr, napi_default, nullptr },
         { "startQtPersistentRuntimeProbe", nullptr, startQtPersistentRuntimeProbe, nullptr, nullptr, nullptr, napi_default, nullptr },
         { "shutdownQtPersistentRuntimeProbe", nullptr, shutdownQtPersistentRuntimeProbe, nullptr, nullptr, nullptr, napi_default, nullptr }
     };
-    if (g_defineProperties(env, exports, 10, properties) != napi_ok)
+    if (g_defineProperties(env, exports, 11, properties) != napi_ok)
         return nullptr;
     return exports;
 }
