@@ -136,11 +136,11 @@ bool OsmAndAtlasWorker::resize(int width, int height, QString& errorMessage)
     }
 }
 
-bool OsmAndAtlasWorker::setLabelsOnly(bool labelsOnly, QString& errorMessage)
+bool OsmAndAtlasWorker::setRenderMode(OsmAndAtlasRenderMode mode, QString& errorMessage)
 {
     try {
-        return invoke<bool>([this, labelsOnly, &errorMessage]() {
-            return _service->setLabelsOnly(labelsOnly, errorMessage);
+        return invoke<bool>([this, mode, &errorMessage]() {
+            return _service->setRenderMode(mode, errorMessage);
         });
     } catch (const std::exception& exception) {
         errorMessage = QString::fromUtf8(exception.what());
