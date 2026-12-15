@@ -6,6 +6,18 @@ import ElectronEvents from './app/events/electron.events';
 import SquirrelEvents from './app/events/squirrel.events';
 import UpdateEvents from './app/events/update.events';
 
+// Opt-in native Qt/Electron compatibility probe. It only inspects the Qt
+// application state and does not create or modify any Qt application objects.
+if (process.env.LUMASCOPE_OSMAND_QT_PROBE === '1') {
+  try {
+    const addonPath = path.resolve(process.cwd(), 'tools/osmand_render_helper_native/dist-msvc/lumascope_osmand_atlas.node');
+    const addon = require(addonPath) as { getQtRuntimeInfo: () => Record<string, unknown> };
+    console.info('[OsmAnd Qt probe] Electron main process:', addon.getQtRuntimeInfo());
+  } catch (error) {
+    console.error('[OsmAnd Qt probe] Failed to load or query native addon:', error);
+  }
+}
+
 const isImageFileArgument = (value: string): boolean =>
   /\.(?:avif|bmp|gif|hdr|heic|heif|jpe?g|jxl|jxr|dng|rw2|raw|png|svg|tiff?|webp|exr)$/i.test(value);
 
