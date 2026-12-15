@@ -164,13 +164,33 @@ public:
         renderer.reset();
         shutdownStage.store(5, std::memory_order_release);
 
+        // Diagnose whether OsmAnd/Qt retains the OBF collection beyond the
+        // service-owned provider graph during worker-thread teardown.
+        const std::weak_ptr<OsmAnd::ObfsCollection> obfsLifetime = obfs;
+        const auto obfsUseCountBeforeProviderReset = obfs.use_count();
+        qInfo().noquote()
+            << "[OsmAnd Atlas shutdown] ObfsCollection before provider reset:"
+            << "use_count=" << obfsUseCountBeforeProviderReset
+            << "expired=" << obfsLifetime.expired();
+
         rasterProvider.reset();
         symbolsProvider.reset();
         primitivesProvider.reset();
         objectsProvider.reset();
         primitiviser.reset();
         environment.reset();
+
+        const auto obfsUseCountAfterProviderReset = obfs.use_count();
+        qInfo().noquote()
+            << "[OsmAnd Atlas shutdown] ObfsCollection after provider reset:"
+            << "use_count=" << obfsUseCountAfterProviderReset
+            << "expired=" << obfsLifetime.expired();
+
         obfs.reset();
+        qInfo().noquote()
+            << "[OsmAnd Atlas shutdown] ObfsCollection after service reset:"
+            << "expired=" << obfsLifetime.expired();
+
         styles.reset();
         shutdownStage.store(6, std::memory_order_release);
 
