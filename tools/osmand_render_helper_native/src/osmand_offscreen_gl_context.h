@@ -18,6 +18,7 @@ public:
     // The OpenGL context may then be created and used on its dedicated worker thread.
     bool createSurface(QString& errorMessage);
     bool initializeContext(int width, int height, QString& errorMessage);
+    bool destroyContext(QString& errorMessage);
     bool destroySurface(QString& errorMessage);
 
     // Convenience path for single-threaded callers and existing native test tools.
