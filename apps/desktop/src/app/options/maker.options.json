@@ -43,6 +43,10 @@
         "to": "osmand/helpers"
       },
       {
+        "from": "tools/osmand_render_helper_native/dist-msvc",
+        "to": "osmand/native"
+      },
+      {
         "from": "tools/mapsforge-renderer/target/mapsforge-renderer.jar",
         "to": "mapsforge/mapsforge-renderer.jar"
       },
