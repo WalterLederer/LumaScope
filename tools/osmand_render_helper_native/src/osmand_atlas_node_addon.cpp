@@ -13,6 +13,7 @@
 #include <string>
 
 #include <QDebug>
+#include <QDir>
 #include <QCoreApplication>
 #include <QFileInfo>
 #include <QGuiApplication>
@@ -33,6 +34,43 @@ std::unique_ptr<QGuiApplication> g_persistentProbeApplication;
 std::unique_ptr<QOffscreenSurface> g_persistentProbeSurface;
 std::unique_ptr<OsmAndAtlasWorker> g_atlasWorker;
 std::atomic<int> g_atlasShutdownStage{0};
+
+bool configureQtPlatformPluginPath(QString& errorMessage)
+{
+    HMODULE module = nullptr;
+    if (!GetModuleHandleExW(
+            GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+            reinterpret_cast<LPCWSTR>(&configureQtPlatformPluginPath),
+            &module))
+    {
+        errorMessage = QStringLiteral("Unable to locate the loaded Atlas addon module");
+        return false;
+    }
+
+    wchar_t modulePath[32768] = {};
+    const auto pathLength = GetModuleFileNameW(module, modulePath, static_cast<DWORD>(std::size(modulePath)));
+    if (pathLength == 0 || pathLength >= std::size(modulePath))
+    {
+        errorMessage = QStringLiteral("Unable to resolve the loaded Atlas addon path");
+        return false;
+    }
+
+    const auto addonDirectory = QFileInfo(QString::fromWCharArray(modulePath)).absolutePath();
+    const auto platformsDirectory = QDir(addonDirectory).filePath(QStringLiteral("platforms"));
+    const auto platformPlugin = QDir(platformsDirectory).filePath(QStringLiteral("qwindows.dll"));
+    if (!QFileInfo::exists(platformPlugin))
+    {
+        errorMessage = QStringLiteral("Qt Windows platform plugin is missing: %1").arg(platformPlugin);
+        return false;
+    }
+
+    // Use the Qt platform plugin built alongside the Qt DLLs shipped with this
+    // addon. Do not depend on a developer's PySide6 environment or inherited
+    // QT_* variables at application startup.
+    qputenv("QT_QPA_PLATFORM_PLUGIN_PATH", QDir::toNativeSeparators(platformsDirectory).toUtf8());
+    qputenv("QT_QPA_PLATFORM", "windows");
+    return true;
+}
 
 decltype(&napi_get_version) g_getVersion = nullptr;
 decltype(&napi_create_uint32) g_createUint32 = nullptr;
@@ -608,6 +646,12 @@ napi_value initializeAtlas(napi_env env, napi_callback_info info)
     if (g_getValueInt32(env, argv[3], &width) != napi_ok || g_getValueInt32(env, argv[4], &height) != napi_ok
         || width < 1 || height < 1 || width > 16384 || height > 16384) {
         g_throwTypeError(env, nullptr, "Atlas width and height must be integers between 1 and 16384.");
+        return nullptr;
+    }
+
+    QString platformError;
+    if (!configureQtPlatformPluginPath(platformError)) {
+        g_throwError(env, nullptr, platformError.toUtf8().constData());
         return nullptr;
     }
 
