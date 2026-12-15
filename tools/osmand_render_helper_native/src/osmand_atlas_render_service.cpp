@@ -1,5 +1,3 @@
-#include "osmand_core_runtime.h"
-
 #include "osmand_atlas_render_service.h"
 #include "osmand_offscreen_gl_context.h"
 
@@ -8,7 +6,6 @@
 #include <memory>
 
 #include <QCoreApplication>
-#include <QDebug>
 #include <QElapsedTimer>
 #include <QEventLoop>
 #include <QDir>
@@ -136,7 +133,6 @@ public:
     QThread* ownerThread = nullptr;
     int width = 0;
     int height = 0;
-    bool coreAcquired = false;
     bool configured = false;
 
     bool onOwnerThread(QString& error) const
@@ -165,15 +161,6 @@ public:
         renderer.reset();
         shutdownStage.store(5, std::memory_order_release);
 
-        // Diagnose whether OsmAnd/Qt retains the OBF collection beyond the
-        // service-owned provider graph during worker-thread teardown.
-        const std::weak_ptr<OsmAnd::ObfsCollection> obfsLifetime = obfs;
-        const auto obfsUseCountBeforeProviderReset = obfs.use_count();
-        qInfo().noquote()
-            << "[OsmAnd Atlas shutdown] ObfsCollection before provider reset:"
-            << "use_count=" << obfsUseCountBeforeProviderReset
-            << "expired=" << obfsLifetime.expired();
-
         rasterProvider.reset();
         symbolsProvider.reset();
         primitivesProvider.reset();
@@ -181,25 +168,11 @@ public:
         primitiviser.reset();
         environment.reset();
 
-        const auto obfsUseCountAfterProviderReset = obfs.use_count();
-        qInfo().noquote()
-            << "[OsmAnd Atlas shutdown] ObfsCollection after provider reset:"
-            << "use_count=" << obfsUseCountAfterProviderReset
-            << "expired=" << obfsLifetime.expired();
-
         obfs.reset();
-        qInfo().noquote()
-            << "[OsmAnd Atlas shutdown] ObfsCollection after service reset:"
-            << "expired=" << obfsLifetime.expired();
 
         styles.reset();
         shutdownStage.store(6, std::memory_order_release);
 
-        if (coreAcquired)
-        {
-            OsmAndCoreRuntime::instance().release();
-            coreAcquired = false;
-        }
         shutdownStage.store(7, std::memory_order_release);
 
         if (gl.isInitialized())
@@ -278,13 +251,6 @@ bool OsmAndAtlasRenderService::initialize(
         _impl->release();
         return false;
     }
-    if (!OsmAndCoreRuntime::instance().acquire(resourcesRoot, errorMessage))
-    {
-        _impl->release();
-        return false;
-    }
-    _impl->coreAcquired = true;
-
     _impl->styles = std::make_shared<OsmAnd::MapStylesCollection>();
     _impl->obfs = std::make_shared<OsmAnd::ObfsCollection>();
     if (!loadStyleChain(styleFile, resourcesRoot, _impl->styles, errorMessage))
