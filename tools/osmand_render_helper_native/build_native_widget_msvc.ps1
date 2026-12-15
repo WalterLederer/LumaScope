@@ -595,9 +595,9 @@ $qt5CoreShimCMake = To-CMakePath $qt5CoreShim
 $qt5NetworkShimCMake = To-CMakePath $qt5NetworkShim
 
 if (-not $BuildOnly) {
-    if (Test-Path $physicalBuildDir) {
-        Remove-Item -Recurse -Force $physicalBuildDir
-    }
+    # Preserve the CMake build tree so MSBuild can reuse existing objects and
+    # rebuild only targets affected by source or configuration changes.
+    New-Item -ItemType Directory -Force -Path $physicalBuildDir | Out-Null
 
     & $CMakeExe `
         -S $shortBuildRoot `
