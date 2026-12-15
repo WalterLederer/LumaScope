@@ -173,6 +173,7 @@ target_link_libraries(osmand_search_helper
         OsmAndCoreTools_shared
         Qt5::Core
         Qt5::Network
+        Qt6::Gui
         Qt6::Sql
 )
 
