@@ -976,8 +976,7 @@
                 <tr role="option" tabindex="0" [attr.aria-selected]="mapSource() === 'online'" (click)="selectMapSource('online')" (keydown.enter)="selectMapSource('online')" (keydown.space)="$event.preventDefault(); selectMapSource('online')"><td>Online map</td><td>—</td><td>Online</td></tr>
                 <tr class="map-source-mbtiles-row" role="option" tabindex="0" [attr.aria-selected]="mapSource() === 'offline'" (click)="selectMapSource('offline')" (keydown.enter)="selectMapSource('offline')" (keydown.space)="$event.preventDefault(); selectMapSource('offline')"><td>MBTiles</td><td>.mbtiles</td><td>-</td></tr>
                 <tr class="map-source-debug-only map-source-obf-row" role="option" tabindex="0" [attr.aria-selected]="mapSource() === 'osmand'" (click)="selectMapSource('osmand')" (keydown.enter)="selectMapSource('osmand')" (keydown.space)="$event.preventDefault(); selectMapSource('osmand')"><td>OsmAnd (no labels) <span class="map-source-debug-hint">(Debug only)</span></td><td>.obf</td><td>-</td></tr>
-                <tr class="map-source-debug-only map-source-obf-row" role="option" tabindex="0" [attr.aria-selected]="mapSource() === 'osmand-atlas'" (click)="selectMapSource('osmand-atlas')" (keydown.enter)="selectMapSource('osmand-atlas')" (keydown.space)="$event.preventDefault(); selectMapSource('osmand-atlas')"><td>OsmAnd Atlas (tile 256) <span class="map-source-debug-hint">(Debug only)</span></td><td>.obf</td><td>-</td></tr>
-                <tr class="map-source-obf-row" role="option" tabindex="0" [attr.aria-selected]="mapSource() === 'osmand-atlas-large'" (click)="selectMapSource('osmand-atlas-large')" (keydown.enter)="selectMapSource('osmand-atlas-large')" (keydown.space)="$event.preventDefault(); selectMapSource('osmand-atlas-large')"><td>OsmAnd Atlas (tile 1024)</td><td>.obf</td><td>-</td></tr>
+                <tr class="map-source-obf-row" role="option" tabindex="0" [attr.aria-selected]="mapSource() === 'osmand-atlas'" (click)="selectMapSource('osmand-atlas')" (keydown.enter)="selectMapSource('osmand-atlas')" (keydown.space)="$event.preventDefault(); selectMapSource('osmand-atlas')"><td>OsmAnd Atlas</td><td>.obf</td><td>-</td></tr>
                 <tr class="map-source-debug-only map-source-mapsforge-row" role="option" tabindex="0" [attr.aria-selected]="mapSource() === 'mapsforge'" (click)="selectMapSource('mapsforge')" (keydown.enter)="selectMapSource('mapsforge')" (keydown.space)="$event.preventDefault(); selectMapSource('mapsforge')"><td>MapsForge (tile 256) <span class="map-source-debug-hint">(Debug only)</span></td><td>.map</td><td>-</td></tr>
                 <tr class="map-source-mapsforge-row" role="option" tabindex="0" [attr.aria-selected]="mapSource() === 'mapsforge-large'" (click)="selectMapSource('mapsforge-large')" (keydown.enter)="selectMapSource('mapsforge-large')" (keydown.space)="$event.preventDefault(); selectMapSource('mapsforge-large')"><td>MapsForge (tile 1024)</td><td>.map</td><td>-</td></tr>
                 <tr class="map-source-debug-only map-source-garmin-row" role="option" tabindex="0" [attr.aria-selected]="mapSource() === 'garmin-img'" (click)="selectMapSource('garmin-img')" (keydown.enter)="selectMapSource('garmin-img')" (keydown.space)="$event.preventDefault(); selectMapSource('garmin-img')"><td>Garmin IMG (tile 256) <span class="map-source-debug-hint">(Debug only)</span></td><td>.img</td><td>-</td></tr>
@@ -1002,7 +1001,7 @@
     </div>
   </div>
   <div class="view-style-controls">
-    @if (mapSource() === 'osmand' || mapSource() === 'osmand-atlas' || mapSource() === 'osmand-atlas-large') {
+    @if (mapSource() === 'osmand' || mapSource() === 'osmand-atlas' || mapSource() === 'osmand-atlas') {
       <label class="offline-style-control"><span>OsmAnd Style</span>
         <select (change)="changeOsmAndStyle($any($event.target).value)" [disabled]="osmAndStyles().length === 0">
           @for (style of osmAndStyles(); track style.fileName) {
@@ -1089,16 +1088,16 @@
         <ui-slider id="map-label-opacity" class="opacity-slider" [min]="0" [max]="100" [step]="1" [value]="labelOpacity()" (valueChange)="changeLabelOpacity($event)" [color]="'#a78bfa'" [isDisabled]="!canShowMbtilesLabels() || !labelsVisible()" aria-label="MBTiles label opacity" />
         <span class="range-value percentage-value" [class.range-value-hidden]="labelOpacity() === 100">{{ labelOpacity() }}%</span>
       </div>
-      <div class="range-setting slider-setting-box osmand-label-opacity-setting lumascope-surface-box label-opacity-surface-box" [class.setting-unavailable]="configuredOsmandMapCount() === 0 || (mapSource() === 'osmand-atlas' || mapSource() === 'osmand-atlas-large')">
+      <div class="range-setting slider-setting-box osmand-label-opacity-setting lumascope-surface-box label-opacity-surface-box" [class.setting-unavailable]="configuredOsmandMapCount() === 0 || (mapSource() === 'osmand-atlas' || mapSource() === 'osmand-atlas')">
         <div class="opacity-row-label">
-          <label class="visibility-toggle">OsmAnd <svg class="text-layer-symbol" viewBox="0 0 20 20" aria-hidden="true" focusable="false"><path d="M3.5 2.5h8l4 4v10.8H3.5zM11.5 2.5v4h4M6 9h6M6 11.5h4" /><path d="m9.2 15.8 1-3.1 5.2-5.2a1.2 1.2 0 0 1 1.7 1.7l-5.2 5.2zM9.2 15.8l3.1-1" /></svg> <input type="checkbox" [checked]="osmAndLabelsVisible()" (change)="changeOsmAndLabelsVisibility($any($event.target).checked)" [disabled]="configuredOsmandMapCount() === 0 || (mapSource() === 'osmand-atlas' || mapSource() === 'osmand-atlas-large')" aria-label="Show OsmAnd Labels"></label>
+          <label class="visibility-toggle">OsmAnd <svg class="text-layer-symbol" viewBox="0 0 20 20" aria-hidden="true" focusable="false"><path d="M3.5 2.5h8l4 4v10.8H3.5zM11.5 2.5v4h4M6 9h6M6 11.5h4" /><path d="m9.2 15.8 1-3.1 5.2-5.2a1.2 1.2 0 0 1 1.7 1.7l-5.2 5.2zM9.2 15.8l3.1-1" /></svg> <input type="checkbox" [checked]="osmAndLabelsVisible()" (change)="changeOsmAndLabelsVisibility($any($event.target).checked)" [disabled]="configuredOsmandMapCount() === 0 || (mapSource() === 'osmand-atlas' || mapSource() === 'osmand-atlas')" aria-label="Show OsmAnd Labels"></label>
           <button type="button" class="routing-help-button opacity-fit-button osmand-label-rerender-button" (click)="rerenderVisibleOsmAndLabels()"
-            [disabled]="configuredOsmandMapCount() === 0 || (mapSource() === 'osmand-atlas' || mapSource() === 'osmand-atlas-large') || rerenderVisibleTilesBusy()"
+            [disabled]="configuredOsmandMapCount() === 0 || (mapSource() === 'osmand-atlas' || mapSource() === 'osmand-atlas') || rerenderVisibleTilesBusy()"
             title="Rerender tiles" aria-label="Rerender tiles">
             <span aria-hidden="true">↻</span>
           </button>
         </div>
-        <ui-slider id="osmand-labels-opacity" class="opacity-slider" [min]="0" [max]="100" [step]="1" [value]="osmAndLabelsOpacity()" (valueChange)="changeOsmAndLabelsOpacity($event)" [color]="'#a78bfa'" [isDisabled]="configuredOsmandMapCount() === 0 || (mapSource() === 'osmand-atlas' || mapSource() === 'osmand-atlas-large') || !osmAndLabelsVisible()" aria-label="OsmAnd Labels opacity" />
+        <ui-slider id="osmand-labels-opacity" class="opacity-slider" [min]="0" [max]="100" [step]="1" [value]="osmAndLabelsOpacity()" (valueChange)="changeOsmAndLabelsOpacity($event)" [color]="'#a78bfa'" [isDisabled]="configuredOsmandMapCount() === 0 || (mapSource() === 'osmand-atlas' || mapSource() === 'osmand-atlas') || !osmAndLabelsVisible()" aria-label="OsmAnd Labels opacity" />
         <span class="range-value percentage-value" [class.range-value-hidden]="osmAndLabelsOpacity() === 100">{{ osmAndLabelsOpacity() }}%</span>
         <span class="offline-map-status osmand-label-rerender-status" role="status" aria-live="polite">
           {{ rerenderOsmAndLabelsStatus() }}
@@ -1144,7 +1143,7 @@
                   aria-label="Map display density" />
                 <span class="range-value percentage-value">{{ displayDensityFactor() }}×</span>
               </div>
-              @if (mapSource() === 'osmand-atlas' || mapSource() === 'osmand-atlas-large') {
+              @if (mapSource() === 'osmand-atlas' || mapSource() === 'osmand-atlas') {
                 <div class="range-setting slider-setting-box lumascope-surface-box atlas-density-setting">
                   <div class="atlas-density-heading">
                     <label for="map-detail-zoom">Detail zoom</label>
@@ -1375,7 +1374,7 @@
             <input type="checkbox" [checked]="optimizedObfSelectionEnabled()" (change)="changeOptimizedObfSelectionEnabled($any($event.target).checked)" [disabled]="mapSource() !== 'osmand' && mapSource() !== 'osmand-atlas' && mapSource() !== 'osmand-atlas-large'">
             Optimize OBF selection by bounds
           </label>
-          @if (mapSource() === 'osmand' || mapSource() === 'osmand-atlas' || mapSource() === 'osmand-atlas-large') {
+          @if (mapSource() === 'osmand' || mapSource() === 'osmand-atlas' || mapSource() === 'osmand-atlas') {
             <div class="active-obf-list-box">
               <table class="active-obf-list" aria-live="polite">
                 <thead><tr><th colspan="2">Viewport OBF maps ({{ viewportObfMaps().length }})</th></tr></thead>
