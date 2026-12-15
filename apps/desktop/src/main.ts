@@ -21,6 +21,8 @@ if (process.env.LUMASCOPE_OSMAND_QT_PROBE === '1') {
       getQtRuntimeInfo: () => Record<string, unknown>;
       probeQtGuiApplication: () => Record<string, unknown>;
       probeQtOpenGlWorkerContext: () => Record<string, unknown>;
+      startQtPersistentRuntimeProbe: () => Record<string, unknown>;
+      shutdownQtPersistentRuntimeProbe: () => Record<string, unknown>;
     };
     console.info('[OsmAnd Qt probe] Electron main process:', addon.getQtRuntimeInfo());
     if (process.env.LUMASCOPE_OSMAND_QT_GUI_PROBE === '1') {
@@ -28,6 +30,15 @@ if (process.env.LUMASCOPE_OSMAND_QT_PROBE === '1') {
     }
     if (process.env.LUMASCOPE_OSMAND_QT_GL_WORKER_PROBE === '1') {
       console.info('[OsmAnd Qt GL worker probe] Result:', addon.probeQtOpenGlWorkerContext());
+    }
+    if (process.env.LUMASCOPE_OSMAND_QT_PERSISTENT_PROBE === '1') {
+      const probeResult = addon.startQtPersistentRuntimeProbe();
+      console.info('[OsmAnd Qt persistent runtime probe] Started:', probeResult);
+      if (probeResult.success === true) {
+        app.once('before-quit', () => {
+          console.info('[OsmAnd Qt persistent runtime probe] Shutdown:', addon.shutdownQtPersistentRuntimeProbe());
+        });
+      }
     }
   } catch (error) {
     console.error('[OsmAnd Qt probe] Failed to load or query native addon:', error);
