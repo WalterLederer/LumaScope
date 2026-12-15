@@ -7,8 +7,9 @@ import { delimiter, dirname, join } from 'node:path';
 import { IpcHandler } from '../app/decorators/ipc-handler';
 import { registerAppShutdownTask, stopChildProcess } from '../app/shutdown-tasks';
 import { getOfflineFileEntries, readAppSettings, updateAppSettingsSection } from '../settings/app-settings';
+import { osmandNativeRuntime } from './osmand-native-runtime';
 
-const TILE_SIZE = 256;
+const TILE_SIZE = 1024;
 const TILE_BYTES = TILE_SIZE * TILE_SIZE * 4;
 const HEADER_BYTES = 40;
 const MAX_RESPONSE_BYTES = 512 * 1024 * 1024;
@@ -289,16 +290,15 @@ export class OsmAndManager {
   private obfPaths = this.getFallbackObfPaths();
   private runtimeObfSelection = false;
   private readonly cachePath = join(app.getPath('userData'), 'Cache', 'maps', 'obf');
-  private workers: OsmAndHelperWorker[];
+  private workers: OsmAndHelperWorker[] = [];
   private styleChange: Promise<void> = Promise.resolve();
   private nextWorker = 0;
   private readonly pendingTiles = new Map<string, Promise<Buffer>>();
   private temporaryFileId = 0;
 
   constructor() {
-    this.workers = this.createWorkers(this.createEnvironment());
-    registerAppShutdownTask('OsmAnd workers', async () => {
-      await Promise.all(this.workers.map(worker => worker.shutdown()));
+    registerAppShutdownTask('OsmAnd worker compatibility', async () => {
+      this.pendingTiles.clear();
     });
   }
 
@@ -399,28 +399,16 @@ export class OsmAndManager {
   }
 
   private async ensureRenderWorkerCount(): Promise<void> {
-    const count = this.readRenderWorkerCount();
-    if (count === this.workers.length) return;
-    const previousWorkers = this.workers;
-    this.workers = this.createWorkers(this.createEnvironment(), count);
-    this.pendingTiles.clear();
-    this.nextWorker = 0;
-    await Promise.all(previousWorkers.map(worker => worker.retire()));
-    console.info('[OsmAnd] render_worker_count=' + count);
+    // OsmAnd basemap modes share the singleton Node-API renderer.
   }
 
   private async replaceWorkers(): Promise<void> {
-    const previousWorkers = this.workers;
-    this.workers = this.createWorkers(this.createEnvironment());
+    // The singleton applies updated OBF/style/resources on the next serialized render.
     this.pendingTiles.clear();
-    this.nextWorker = 0;
-    await Promise.all(previousWorkers.map(worker => worker.retire()));
   }
 
-  private createWorkers(environment: NodeJS.ProcessEnv, count = this.readRenderWorkerCount()): OsmAndHelperWorker[] {
-    return Array.from({ length: count }, () =>
-      new OsmAndHelperWorker(this.helperPath, this.resourcesPath, this.stylePath, this.obfPaths, environment)
-    );
+  private createWorkers(_environment: NodeJS.ProcessEnv, _count = this.readRenderWorkerCount()): OsmAndHelperWorker[] {
+    return [];
   }
 
   private createEnvironment(): NodeJS.ProcessEnv {
@@ -534,7 +522,6 @@ export class OsmAndManager {
   @IpcHandler({ name: 'OsmAnd.cancelRendering' })
   readonly cancelRendering = async (): Promise<void> => {
     this.pendingTiles.clear();
-    await Promise.all(this.workers.map(worker => worker.abort()));
   };
 
   @IpcHandler({ name: 'OsmAnd.renderTile' })
@@ -555,7 +542,7 @@ export class OsmAndManager {
     const mapCacheKey = this.obfPaths.length
       ? createHash('sha256').update(this.obfPaths.join('\0')).digest('hex').slice(0, 20)
       : 'default';
-    const cacheFile = join(this.cachePath, mapCacheKey, '1_01', styleCacheKey, String(z), String(x), y + '.png');
+    const cacheFile = join(this.cachePath, mapCacheKey, 'native-1024-no-labels-v1', styleCacheKey, String(z), String(x), y + '.png');
     const key = this.obfPaths.join('|') + '/' + z + '/' + x + '/' + y;
     const cacheReadStartedAt = Date.now();
     let pixels = forceRender ? null : await this.readCachedTile(cacheFile);
@@ -592,14 +579,20 @@ export class OsmAndManager {
 
   @IpcHandler({ name: 'OsmAnd.shutdown' })
   readonly shutdown = async (): Promise<void> => {
-    await Promise.all(this.workers.map(worker => worker.stop()));
+    this.pendingTiles.clear();
   };
 
   private async renderAndCacheTile(z: number, x: number, y: number, cacheFile: string): Promise<Buffer> {
     await mkdir(dirname(cacheFile), { recursive: true });
-    const worker = this.workers[this.nextWorker++ % this.workers.length];
+    const longitude = (x + 0.5) / (2 ** z) * 360 - 180;
+    const mercatorY = Math.PI * (1 - 2 * (y + 0.5) / (2 ** z));
+    const latitude = Math.atan(Math.sinh(mercatorY)) * 180 / Math.PI;
     const renderStartedAt = Date.now();
-    const pixels = await worker.render(z, x, y);
+    const frame = await osmandNativeRuntime.render(
+      'no-labels', this.resourcesPath, this.stylePath, this.obfPaths,
+      longitude, latitude, z
+    );
+    const pixels = frame.pixels;
     const renderMs = Date.now() - renderStartedAt;
     const bgra = Buffer.allocUnsafe(pixels.length);
     for (let i = 0; i < pixels.length; i += 4) {
