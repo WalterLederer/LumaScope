@@ -58,6 +58,7 @@ public:
     int serviceShutdownStage() const;
     int runStage() const;
     std::size_t queuedTaskCount() const;
+    int nativeThreadWaitState() const;
 
 private:
     template <typename Result, typename Function>
