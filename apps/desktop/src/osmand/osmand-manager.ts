@@ -303,7 +303,28 @@ export class OsmAndManager {
   }
 
   private readSavedResourcesPath(): string {
-    return getOfflineFileEntries(readAppSettings()).find(entry => entry.type === 'osmand-resources')?.path ?? '';
+    const settings = readAppSettings();
+    const osmand = settings.osmand as Record<string, unknown> | undefined;
+    const configuredPath = osmand?.resourcesPath;
+    return typeof configuredPath === 'string' && configuredPath.trim()
+      ? configuredPath.trim()
+      : getOfflineFileEntries(settings).find(entry => entry.type === 'osmand-resources')?.path ?? '';
+  }
+
+  private refreshSavedRenderConfiguration(): void {
+    const savedResourcesPath = this.readSavedResourcesPath();
+    if (savedResourcesPath && savedResourcesPath !== this.resourcesPath) {
+      this.resourcesPath = savedResourcesPath;
+    }
+    const savedStyle = this.readSavedStyleFileName();
+    const savedStylePath = this.resourcesPath ? join(this.resourcesPath, 'rendering_styles', savedStyle) : '';
+    if (savedStyle !== this.styleFileName && savedStylePath && existsSync(savedStylePath)) {
+      this.styleFileName = savedStyle;
+      this.stylePath = savedStylePath;
+      this.pendingTiles.clear();
+    } else if (this.resourcesPath) {
+      this.stylePath = savedStylePath;
+    }
   }
 
   private readSavedStyleFileName(): string {
@@ -529,6 +550,7 @@ export class OsmAndManager {
     const ipcStartedAt = Date.now();
     const preparationStartedAt = Date.now();
     await this.styleChange;
+    this.refreshSavedRenderConfiguration();
     await this.ensureRenderWorkerCount();
     await this.refreshSelectedObf();
     const preparationMs = Date.now() - preparationStartedAt;
