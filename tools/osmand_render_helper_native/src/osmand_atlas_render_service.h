@@ -35,6 +35,7 @@ public:
         int& height,
         int& stride,
         QString& errorMessage,
+        QString& alphaDiagnostics,
         int timeoutMs = 30000,
         double detailZoom = 0.0);
     void shutdown();
