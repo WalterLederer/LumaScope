@@ -20,7 +20,7 @@ The Location tab's **Fix location** feature reuses whichever map source is curre
 
 ### OsmAnd
 
-The standard **OsmAnd** renderer uses the native tile helper to render OBF vector-map tiles. The separate **OsmAnd Atlas** renderer keeps an OsmAnd Core Atlas instance alive in a dedicated helper process and returns RGBA frames for the current map viewport; its frame dimensions follow the map-window size rather than being limited to a fixed 256×256 tile. Both paths use the selected OBF files, external OsmAnd resources and rendering-style XML, and apply display-density scaling. Rendered map tiles/frames are cached for reuse.
+The standard **OsmAnd** renderer uses the native tile helper to render OBF vector-map tiles. The separate **OsmAnd Atlas** renderer keeps an OsmAnd Core Atlas instance alive in a dedicated helper process and renders fixed 1024×1024 XYZ tiles as RGBA pixels. Both paths use the selected OBF files, external OsmAnd resources and rendering-style XML, and apply display-density scaling. Atlas detail zoom is configurable independently of display density. Rendered map tiles/frames are cached for reuse.
 
 SQLite hillshade databases are a separate map overlay source and are not part of the OsmAnd Core OBF renderer.
 
