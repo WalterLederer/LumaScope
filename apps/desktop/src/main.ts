@@ -34,7 +34,7 @@ if (process.env.LUMASCOPE_OSMAND_QT_PROBE === '1') {
     if (process.env.LUMASCOPE_OSMAND_QT_PERSISTENT_PROBE === '1') {
       const probeResult = addon.startQtPersistentRuntimeProbe();
       console.info('[OsmAnd Qt persistent runtime probe] Started:', probeResult);
-      if (probeResult.success === true) {
+      if (probeResult.applicationRetained === true || probeResult.surfaceRetained === true) {
         app.once('before-quit', () => {
           console.info('[OsmAnd Qt persistent runtime probe] Shutdown:', addon.shutdownQtPersistentRuntimeProbe());
         });
