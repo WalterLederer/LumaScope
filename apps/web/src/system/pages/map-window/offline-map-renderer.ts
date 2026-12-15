@@ -352,7 +352,7 @@ export function registerOsmAndAtlasTileProtocol(desktop: Desktop, getDisplayScal
     const traceRequest = diagnosticRequestId <= 8;
     const requestStartedAt = performance.now();
     if (traceRequest) {
-      console.info('[AtlasLarge][protocol] request', {
+      console.info('[OsmAnd Atlas][protocol] request', {
         requestId: diagnosticRequestId, zoom, column, row, aborted: abortController.signal.aborted
       });
     }
@@ -364,7 +364,7 @@ export function registerOsmAndAtlasTileProtocol(desktop: Desktop, getDisplayScal
       });
       // The Atlas source uses native 1024px tiles.
       // The 1024px image covers the geographic extent of 16 standard 256px cells.
-      let tile: Awaited<ReturnType<Desktop['OsmAndAtlas']['renderLargeTile']>>;
+      let tile: Awaited<ReturnType<Desktop['OsmAndAtlas']['renderTile']>>;
       // The native Atlas render happens inside the IPC call. Publish its
       // progress state before awaiting it; a disk-cache hit below replaces
       // this state with "Loading cached tile …" as soon as the lookup returns.
@@ -383,7 +383,7 @@ export function registerOsmAndAtlasTileProtocol(desktop: Desktop, getDisplayScal
               requestId: diagnosticRequestId
             });
           }
-          const result = await desktop.OsmAndAtlas.renderLargeTile(zoom, column, row, displayScale, false, detailZoom);
+          const result = await desktop.OsmAndAtlas.renderTile(zoom, column, row, displayScale, false, detailZoom);
           if (traceRequest) {
             console.info('[AtlasLarge][protocol] native IPC completed', {
               requestId: diagnosticRequestId,
@@ -455,7 +455,7 @@ export function registerOsmAndAtlasTileProtocol(desktop: Desktop, getDisplayScal
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       const cancelled = abortController.signal.aborted || /\b(cancelled|canceled)\b/i.test(message);
-      console.error('[AtlasLarge][protocol] request failed', {
+      console.error('[OsmAnd Atlas][protocol] request failed', {
         requestId: diagnosticRequestId, zoom, column, row, cancelled,
         elapsedMs: Math.round((performance.now() - requestStartedAt) * 10) / 10,
         aborted: abortController.signal.aborted,
@@ -3921,7 +3921,7 @@ export class OfflineMapRenderer {
     if (!this.map.isStyleLoaded()) return false;
     const basemapSources = new Set([
       'online-basemap', 'shortbread', 'mapsforge', 'mapsforge-large',
-      'osmand-atlas', 'osmand-atlas', 'garmin-img', 'garmin-img-large'
+      'osmand-atlas', 'garmin-img', 'garmin-img-large'
     ]);
     for (const layer of [...this.map.getStyle().layers]) {
       if ('source' in layer && basemapSources.has(String(layer.source))) {
@@ -4095,15 +4095,15 @@ export class OfflineMapRenderer {
     onProgress?: (completed: number, total: number) => void,
     detailZoom = 0
   ): Promise<number> {
-    if (this.tileProtocol !== 'osmand' && this.tileProtocol !== 'osmand-atlas' && this.tileProtocol !== 'osmand-atlas') {
+    if (this.tileProtocol !== 'osmand' && this.tileProtocol !== 'osmand-atlas') {
       throw new Error('Visible tile rerendering is only available for OsmAnd renderers.');
     }
 
     // MapLibre raster sources use the integer zoom level below the current
     // fractional camera zoom. Calculate the complete viewport coverage in XYZ.
-    const largeAtlas = this.tileProtocol === 'osmand-atlas';
-    const zoom = Math.max(largeAtlas ? 1 : 2, Math.min(largeAtlas ? 20 : this.tileProtocol === 'osmand-atlas' ? 21 : 18,
-      Math.floor(this.map.getZoom()) - (largeAtlas ? 1 : 0)));
+    const atlas = this.tileProtocol === 'osmand-atlas';
+    const zoom = Math.max(atlas ? 1 : 2, Math.min(atlas ? 20 : 18,
+      Math.floor(this.map.getZoom()) - (atlas ? 1 : 0)));
     const tileCount = 2 ** zoom;
     const bounds = this.map.getBounds();
     const clampLatitude = (latitude: number): number =>
@@ -4231,7 +4231,7 @@ export class OfflineMapRenderer {
       zoom,
       count: visibleTiles.length,
       nativeTileCount: this.tileProtocol === 'osmand' ? visibleTiles.length * 4 : visibleTiles.length,
-      displayScale: this.tileProtocol === 'osmand-atlas' || this.tileProtocol === 'osmand-atlas' ? displayScale : undefined
+      displayScale: this.tileProtocol === 'osmand-atlas' ? displayScale : undefined
     });
     return visibleTiles.length;
   }
