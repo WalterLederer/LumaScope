@@ -24,7 +24,7 @@ import { TableColumnReorderDirective } from '../../../ui/directives/table-column
 import { TableColumnLockDirective } from '../../../ui/directives/table-column-lock.directive';
 import { TableHeightResizeDirective } from '../../../ui/directives/table-height-resize.directive';
 import { buildGpxSymbolTransform, GPX_SYMBOLS, GPX_VEHICLE_SYMBOLS, gpxAnimationDuration, normalizeGpxSymbolSettings } from './gpx-animation';
-import { OfflineMapRenderer, createOnlineMapStyle, createOsmAndMapStyle, createOsmAndAtlasMapStyle, createOsmAndAtlasLargeMapStyle, cacheHillshadeTile, createHillshadeTileCacheKey, getCachedHillshadeTile, registerOsmAndAtlasTileProtocol, registerOsmAndAtlasLargeTileProtocol, registerOsmAndLabelsTileProtocol, emitOsmAndLabelsTileStatus, registerOsmAndHillshadeTileProtocol, registerOsmAndTileProtocol, registerMapsforgeTileProtocol, setMapsforgeTileProtocolActive, createMapsforgeMapStyle, registerGarminImgTileProtocol, setGarminImgTileProtocolActive, createGarminImgMapStyle, setOfflineRenderConcurrency, runOfflineRenderTask, subscribeOfflineRenderStatus, type OfflineRenderTaskStatus, type OfflinePhotoMarker, type OfflineMapStyle } from './offline-map-renderer';
+import { OfflineMapRenderer, createOnlineMapStyle, createOsmAndMapStyle, createOsmAndAtlasMapStyle, cacheHillshadeTile, createHillshadeTileCacheKey, getCachedHillshadeTile, registerOsmAndAtlasTileProtocol, registerOsmAndLabelsTileProtocol, emitOsmAndLabelsTileStatus, registerOsmAndHillshadeTileProtocol, registerOsmAndTileProtocol, registerMapsforgeTileProtocol, setMapsforgeTileProtocolActive, createMapsforgeMapStyle, registerGarminImgTileProtocol, setGarminImgTileProtocolActive, createGarminImgMapStyle, setOfflineRenderConcurrency, runOfflineRenderTask, subscribeOfflineRenderStatus, type OfflineRenderTaskStatus, type OfflinePhotoMarker, type OfflineMapStyle } from './offline-map-renderer';
 
 interface MapPresetOption { id: string; name: string; osmAndRegex: string; mapsForgeRegex?: string; hillshadeRegex?: string; }
 type MapStyle = 'standard' | 'satellite' | 'cycling' | 'topographic' | 'humanitarian' | 'basemap-standard' | 'basemap-gray' | 'basemap-orthofoto';
@@ -32,7 +32,7 @@ type MapColor = 'original' | 'light' | 'extra-light' | 'ultra-light' | 'dark' | 
 type MarkerShape = 'double-circle' | 'hexagon' | 'circle' | 'square';
 type CurrentMarkerShape = 'pin' | 'circle' | 'square' | 'diamond';
 type BoundsMapKind = 'world' | 'europe';
-type MapSourceId = 'online' | 'offline' | 'osmand' | 'osmand-atlas' | 'osmand-atlas-large' | 'mapsforge' | 'mapsforge-large' | 'garmin-img' | 'garmin-img-large';
+type MapSourceId = 'online' | 'offline' | 'osmand' | 'osmand-atlas' | 'mapsforge' | 'mapsforge-large' | 'garmin-img' | 'garmin-img-large';
 type PoiSourceOpacities = { geonames: number; pocketnavigation: number; custom: number };
 interface BoundsMapView { x: number; y: number; width: number; height: number; }
 interface ObfBoundsPreview {
@@ -638,8 +638,8 @@ export class MapWindow implements OnInit, OnDestroy {
     this.renderTotalCount.set(0);
   }
 
-  private isOsmAndAtlasSource(source: string = this.mapSource()): source is 'osmand-atlas' | 'osmand-atlas-large' {
-    return source === 'osmand-atlas' || source === 'osmand-atlas-large';
+  private isOsmAndAtlasSource(source: string = this.mapSource()): source is 'osmand-atlas' {
+    return source === 'osmand-atlas';
   }
 
   private isMapsforgeSource(source: string = this.mapSource()): source is 'mapsforge' | 'mapsforge-large' {
@@ -652,12 +652,12 @@ export class MapWindow implements OnInit, OnDestroy {
 
   private readonly onOsmAndTileStatus = (event: Event): void => {
     const detail = (event as CustomEvent<{ protocol?: string; status?: string; error?: string; zoom?: number; column?: number; row?: number; totalDurationMs?: number; queueWaitMs?: number }>).detail;
-    const expectedProtocol = this.mapSource() === 'osmand-atlas-large' ? 'osmand-atlas-large' : this.isOsmAndAtlasSource() ? 'osmand-atlas' : this.mapSource() === 'osmand' ? 'osmand' : this.isMapsforgeSource() ? (this.mapSource() === 'mapsforge-large' ? 'mapsforge-large' : 'mapsforge') : this.isGarminImgSource() ? (this.mapSource() === 'garmin-img-large' ? 'garmin-img-large' : 'garmin-img') : null;
-    if (detail?.status === 'diagnostic' && (detail.protocol === 'osmand-atlas' || detail.protocol === 'osmand-atlas-large') && detail.error) {
+    const expectedProtocol = this.isOsmAndAtlasSource() ? 'osmand-atlas' : this.mapSource() === 'osmand' ? 'osmand' : this.isMapsforgeSource() ? (this.mapSource() === 'mapsforge-large' ? 'mapsforge-large' : 'mapsforge') : this.isGarminImgSource() ? (this.mapSource() === 'garmin-img-large' ? 'garmin-img-large' : 'garmin-img') : null;
+    if (detail?.status === 'diagnostic' && detail.protocol === 'osmand-atlas' && detail.error) {
       this.recordMapError('OsmAnd Atlas helper', detail.error);
       return;
     }
-    if (!detail || (detail.protocol !== 'osmand' && detail.protocol !== 'osmand-atlas' && detail.protocol !== 'osmand-atlas-large' && detail.protocol !== 'osmand-labels' && detail.protocol !== 'mapsforge' && detail.protocol !== 'mapsforge-large' && detail.protocol !== 'garmin-img' && detail.protocol !== 'garmin-img-large')) return;
+    if (!detail || (detail.protocol !== 'osmand' && detail.protocol !== 'osmand-atlas' && detail.protocol !== 'osmand-labels' && detail.protocol !== 'mapsforge' && detail.protocol !== 'mapsforge-large' && detail.protocol !== 'garmin-img' && detail.protocol !== 'garmin-img-large')) return;
     const key = `${detail.protocol}/${detail.zoom}/${detail.column}/${detail.row}`;
     if (detail.status === 'loading' || detail.status === 'rerendering') {
       this.clearRenderDisplayFallback();
@@ -694,7 +694,7 @@ export class MapWindow implements OnInit, OnDestroy {
     } else if (detail.status === 'error') {
       if (detail.protocol !== 'mapsforge' && detail.protocol !== 'mapsforge-large') {
         this.recordMapError(
-          detail.protocol === 'garmin-img' || detail.protocol === 'garmin-img-large' ? 'Garmin IMG tile' : (detail.protocol === 'osmand-atlas' || detail.protocol === 'osmand-atlas-large') ? 'OsmAnd Atlas tile' : 'OsmAnd tile',
+          detail.protocol === 'garmin-img' || detail.protocol === 'garmin-img-large' ? 'Garmin IMG tile' : detail.protocol === 'osmand-atlas' ? 'OsmAnd Atlas tile' : 'OsmAnd tile',
           (detail.error || 'Tile rendering failed') + ' [z=' + detail.zoom + ', x=' + detail.column + ', y=' + detail.row + ']'
         );
       }
@@ -813,8 +813,7 @@ export class MapWindow implements OnInit, OnDestroy {
     online: 'Online map',
     offline: 'MBTiles',
     osmand: 'OsmAnd (no labels)',
-    'osmand-atlas': 'OsmAnd Atlas (tile 256)',
-    'osmand-atlas-large': 'OsmAnd Atlas (tile 1024)',
+    'osmand-atlas': 'OsmAnd Atlas',
     mapsforge: 'MapsForge (tile 256)',
     'mapsforge-large': 'MapsForge (tile 1024)',
     'garmin-img': 'Garmin IMG (tile 256)',
@@ -827,7 +826,12 @@ export class MapWindow implements OnInit, OnDestroy {
   protected readonly alwaysOnTop = signal(this.readSetting('alwaysOnTop', 'false') === 'true');
   protected readonly mapStyle = signal<MapStyle>(this.readSetting('style', 'standard') as MapStyle);
   protected readonly onlineCenterTileUrl = signal('');
-  protected readonly mapSource = signal<MapSourceId>((['online', 'offline', 'osmand', 'osmand-atlas', 'osmand-atlas-large', 'mapsforge', 'mapsforge-large', 'garmin-img', 'garmin-img-large'] as string[]).includes(this.readSetting('source', 'online')) ? this.readSetting('source', 'online') as MapSourceId : 'online');
+  protected readonly mapSource = signal<MapSourceId>((() => {
+    const savedSource = this.readSetting('source', 'online');
+    const source = savedSource === 'osmand-atlas-large' ? 'osmand-atlas' : savedSource;
+    return (['online', 'offline', 'osmand', 'osmand-atlas', 'mapsforge', 'mapsforge-large', 'garmin-img', 'garmin-img-large'] as string[]).includes(source)
+      ? source as MapSourceId : 'online';
+  })());
   protected readonly offlineMapStyle = signal<OfflineMapStyle>(this.readSetting('offlineStyle', 'lumascope') as OfflineMapStyle);
   protected readonly osmAndStyle = signal('default.render.xml');
   protected readonly osmAndStyles = signal<import('internal-api').OsmAndRenderingStyle[]>([]);
@@ -936,7 +940,7 @@ export class MapWindow implements OnInit, OnDestroy {
   protected readonly activeOsmandMapCount = computed(() => this.viewportObfMapIds().length);
   protected readonly configuredOsmandMapCount = computed(() => this.offlineMaps().filter(map => map.type === 'obf' && map.enabled && map.available).length);
   protected readonly configuredMbtilesMapCount = computed(() => this.offlineMaps().filter(map => (map.type === 'mbtiles' || !map.type) && map.enabled && map.available).length);
-  protected readonly canShowMbtilesLabels = computed(() => ['offline', 'online', 'mapsforge', 'mapsforge-large', 'osmand', 'osmand-atlas', 'osmand-atlas-large'].includes(this.mapSource()) && this.configuredMbtilesMapCount() > 0);
+  protected readonly canShowMbtilesLabels = computed(() => ['offline', 'online', 'mapsforge', 'mapsforge-large', 'osmand', 'osmand-atlas'].includes(this.mapSource()) && this.configuredMbtilesMapCount() > 0);
   protected readonly inUseOfflineMapCount = computed(() => this.offlineMapStats().inUseIds.size);
   protected readonly filteredOffline = computed(() => {
     const maps = this.offlineMaps();
@@ -1143,9 +1147,8 @@ export class MapWindow implements OnInit, OnDestroy {
   private readonly mbtilesLabelsVisibleBySource = signal<Partial<Record<MapSourceId, boolean>>>({});
   protected readonly labelsVisible = signal(this.readSetting('labelsVisible', 'true') === 'true');
   private readonly legacyDisplayDensityFactor = this.readNumber('displayDensityFactor', this.readNumber('atlasDisplayDensityFactor', window.devicePixelRatio || 1, 1, 3), 1, 3);
-  private readonly displayDensityFactors = signal<Record<'osmand-atlas' | 'osmand-atlas-large' | 'mapsforge' | 'mapsforge-large' | 'garmin-img' | 'garmin-img-large', number>>({
-    'osmand-atlas': this.readNumber('displayDensityFactor.osmand-atlas', this.legacyDisplayDensityFactor, 1, 3),
-    'osmand-atlas-large': this.readNumber('displayDensityFactor.osmand-atlas-large', this.legacyDisplayDensityFactor, 1, 3),
+  private readonly displayDensityFactors = signal<Record<'osmand-atlas' | 'mapsforge' | 'mapsforge-large' | 'garmin-img' | 'garmin-img-large', number>>({
+    'osmand-atlas': this.readNumber('displayDensityFactor.osmand-atlas', this.readNumber('displayDensityFactor.osmand-atlas-large', this.legacyDisplayDensityFactor, 1, 3), 1, 3),
     'mapsforge': this.readNumber('displayDensityFactor.mapsforge', this.legacyDisplayDensityFactor, 1, 3),
     'mapsforge-large': this.readNumber('displayDensityFactor.mapsforge-large', this.legacyDisplayDensityFactor, 1, 3),
     'garmin-img': this.readNumber('displayDensityFactor.garmin-img', this.legacyDisplayDensityFactor, 1, 3),
@@ -1153,18 +1156,17 @@ export class MapWindow implements OnInit, OnDestroy {
   });
   protected readonly displayDensityFactor = computed(() => {
     const source = this.mapSource();
-    return source === 'osmand-atlas' || source === 'osmand-atlas-large' || source === 'mapsforge' || source === 'mapsforge-large' || source === 'garmin-img' || source === 'garmin-img-large'
+    return source === 'osmand-atlas' || source === 'mapsforge' || source === 'mapsforge-large' || source === 'garmin-img' || source === 'garmin-img-large'
       ? this.displayDensityFactors()[source]
       : this.legacyDisplayDensityFactor;
   });
-  private readonly atlasDetailZooms = signal<Record<'osmand-atlas' | 'osmand-atlas-large', number>>({
-    'osmand-atlas': Math.round(this.readNumber('detailZoom.osmand-atlas', 0, -0.5, 1) * 2) / 2,
-    'osmand-atlas-large': Math.round(this.readNumber('detailZoom.osmand-atlas-large', 0, -0.5, 1) * 2) / 2
+  private readonly atlasDetailZooms = signal<Record<'osmand-atlas', number>>({
+    'osmand-atlas': Math.round(this.readNumber('detailZoom.osmand-atlas', this.readNumber('detailZoom.osmand-atlas-large', 0, -0.5, 1), -0.5, 1) * 2) / 2
   });
   protected readonly atlasDetailZoom = computed(() => {
     const source = this.mapSource();
-    return source === 'osmand-atlas' || source === 'osmand-atlas-large'
-      ? this.atlasDetailZooms()[source]
+    return source === 'osmand-atlas'
+      ? this.atlasDetailZooms()['osmand-atlas']
       : 0;
   });
   protected readonly atlasDetailZoomPercent = computed(() =>
@@ -2804,12 +2806,12 @@ export class MapWindow implements OnInit, OnDestroy {
       const savedMbtilesLabels = saved?.['mbtilesLabelsVisibleBySource'];
       if (savedMbtilesLabels && typeof savedMbtilesLabels === 'object' && !Array.isArray(savedMbtilesLabels)) {
         this.mbtilesLabelsVisibleBySource.set(Object.fromEntries(Object.entries(savedMbtilesLabels).filter((entry): entry is [MapSourceId, boolean] =>
-          ['online', 'offline', 'osmand', 'osmand-atlas', 'osmand-atlas-large', 'mapsforge', 'mapsforge-large'].includes(entry[0]) && typeof entry[1] === 'boolean')));
+          ['online', 'offline', 'osmand', 'osmand-atlas', 'mapsforge', 'mapsforge-large'].includes(entry[0]) && typeof entry[1] === 'boolean')));
       }
       const savedOsmAndLabels = saved?.['osmAndLabelsVisibleBySource'];
       if (savedOsmAndLabels && typeof savedOsmAndLabels === 'object' && !Array.isArray(savedOsmAndLabels)) {
         this.osmAndLabelsVisibleBySource.set(Object.fromEntries(Object.entries(savedOsmAndLabels).filter((entry): entry is [MapSourceId, boolean] =>
-          ['online', 'offline', 'osmand', 'osmand-atlas', 'osmand-atlas-large', 'mapsforge', 'mapsforge-large'].includes(entry[0]) && typeof entry[1] === 'boolean')));
+          ['online', 'offline', 'osmand', 'osmand-atlas', 'mapsforge', 'mapsforge-large'].includes(entry[0]) && typeof entry[1] === 'boolean')));
       }
       this.restoreLabelVisibilityForMapSource(this.mapSource());
       const savedGpxTrackSettingsSections = saved?.['gpxTrackSettingsSections'];
@@ -3841,7 +3843,6 @@ export class MapWindow implements OnInit, OnDestroy {
       offline: 'MBTiles renderer',
       osmand: 'OsmAnd renderer',
       'osmand-atlas': 'OsmAnd Atlas renderer',
-      'osmand-atlas-large': 'OsmAnd Atlas large-tile renderer',
       mapsforge: 'Mapsforge renderer',
       'mapsforge-large': 'Mapsforge 1024px renderer',
       'garmin-img': 'Garmin IMG renderer',
@@ -4492,7 +4493,7 @@ export class MapWindow implements OnInit, OnDestroy {
     if (this.desktop) registerOsmAndLabelsTileProtocol(this.desktop, () => this.displayDensityFactor());
     this.beginMapLoading('offline');
     console.info('[OsmAnd Atlas][timing] creating MapLibre renderer', {
-      source: this.mapSource(), generation, tileSize: this.mapSource() === 'osmand-atlas-large' ? 1024 : 256
+      source: this.mapSource(), generation, tileSize: 1024
     });
     const renderer = new OfflineMapRenderer(
       this.mapElement().nativeElement,
@@ -4606,11 +4607,7 @@ export class MapWindow implements OnInit, OnDestroy {
       return;
     }
 
-    if (this.mapSource() === 'osmand-atlas-large') {
-      registerOsmAndAtlasLargeTileProtocol(this.desktop, () => this.displayDensityFactor(), () => this.atlasDetailZoom(), () => this.offlineRenderer?.map.getCenter().toArray() ?? null);
-    } else {
-      registerOsmAndAtlasTileProtocol(this.desktop, () => this.displayDensityFactor(), () => this.atlasDetailZoom(), () => this.offlineRenderer?.map.getCenter().toArray() ?? null);
-    }
+    registerOsmAndAtlasTileProtocol(this.desktop, () => this.displayDensityFactor(), () => this.atlasDetailZoom(), () => this.offlineRenderer?.map.getCenter().toArray() ?? null);
     registerOsmAndLabelsTileProtocol(this.desktop, () => this.displayDensityFactor());
     const renderer = new OfflineMapRenderer(
       this.mapElement().nativeElement,
@@ -4622,7 +4619,7 @@ export class MapWindow implements OnInit, OnDestroy {
         this.recordMapError('OsmAnd Atlas rendering', message);
         console.error('[OsmAnd Atlas] Tile rendering error:', message);
       },
-      'lumascope', '', 2, 22, undefined, 'shortbread', [], this.mapSource() === 'osmand-atlas-large' ? createOsmAndAtlasLargeMapStyle() : createOsmAndAtlasMapStyle()
+      'lumascope', '', 2, 22, undefined, 'shortbread', [], createOsmAndAtlasMapStyle()
     );
     this.offlineRenderer = renderer;
     this.applyGeoNamesPoiSettings(renderer);
@@ -4672,7 +4669,7 @@ export class MapWindow implements OnInit, OnDestroy {
     // moving the camera here would override the source-switch center.
     const obfUpdateStartedAt = performance.now();
     console.info('[OsmAnd Atlas][timing] updating active OBF maps', { generation });
-    await this.updateActiveObfMapsForViewport(renderer, this.mapSource() as 'osmand-atlas' | 'osmand-atlas-large');
+    await this.updateActiveObfMapsForViewport(renderer, this.mapSource() as 'osmand-atlas');
     console.info('[OsmAnd Atlas][timing] active OBF maps updated', {
       generation, durationMs: Math.round(performance.now() - obfUpdateStartedAt)
     });
@@ -4704,8 +4701,8 @@ export class MapWindow implements OnInit, OnDestroy {
         const cancel = cancelObsolete
           ? this.desktop?.OsmAndAtlas.cancelPendingRendering() ?? Promise.resolve()
           : Promise.resolve();
-        void cancel.then(() => this.updateActiveObfMapsForViewport(renderer, this.mapSource() as 'osmand-atlas' | 'osmand-atlas-large')).then(() => {
-          const sourceId = this.mapSource() === 'osmand-atlas-large' ? 'osmand-atlas-large' : 'osmand-atlas';
+        void cancel.then(() => this.updateActiveObfMapsForViewport(renderer, this.mapSource() as 'osmand-atlas')).then(() => {
+          const sourceId = 'osmand-atlas';
           const source = renderer.map.getSource(sourceId) as { setTiles?: (tiles: string[]) => unknown } | undefined;
           if (source?.setTiles) source.setTiles([sourceId + '://{z}/{x}/{y}?refresh=' + Date.now()]);
         }).catch((error: unknown) => console.warn('[OsmAnd Atlas] Could not refresh viewport OBF tiles:', error));
@@ -5093,7 +5090,7 @@ export class MapWindow implements OnInit, OnDestroy {
 
   private async updateOnlineMbtilesLabelSource(renderer: OfflineMapRenderer): Promise<void> {
     const request = ++this.onlineMbtilesLabelRequest;
-    if (!['online', 'mapsforge', 'mapsforge-large', 'osmand', 'osmand-atlas', 'osmand-atlas-large', 'garmin-img', 'garmin-img-large'].includes(this.mapSource()) || this.offlineRenderer !== renderer) return;
+    if (!['online', 'mapsforge', 'mapsforge-large', 'osmand', 'osmand-atlas', 'garmin-img', 'garmin-img-large'].includes(this.mapSource()) || this.offlineRenderer !== renderer) return;
     if (!this.labelsVisible()) {
       this.onlineMbtilesLabelMapId = null;
       renderer.setOnlineMbtilesLabelSource(null);
@@ -5113,7 +5110,7 @@ export class MapWindow implements OnInit, OnDestroy {
       console.warn('[OnlineMap] Could not select MBTiles label source:', error);
       return;
     }
-    if (request !== this.onlineMbtilesLabelRequest || !['online', 'mapsforge', 'mapsforge-large', 'osmand', 'osmand-atlas', 'osmand-atlas-large', 'garmin-img', 'garmin-img-large'].includes(this.mapSource()) || this.offlineRenderer !== renderer) return;
+    if (request !== this.onlineMbtilesLabelRequest || !['online', 'mapsforge', 'mapsforge-large', 'osmand', 'osmand-atlas', 'garmin-img', 'garmin-img-large'].includes(this.mapSource()) || this.offlineRenderer !== renderer) return;
     const nextId = selected?.id ?? null;
     console.info('[MBTiles Labels] Map source selection:', {
       mapSource: this.mapSource(),
@@ -5255,7 +5252,7 @@ export class MapWindow implements OnInit, OnDestroy {
   }
 
   protected readonly changeMapSource = (value: string): void => {
-    if (value !== 'online' && value !== 'offline' && value !== 'osmand' && value !== 'osmand-atlas' && value !== 'osmand-atlas-large' && value !== 'mapsforge' && value !== 'mapsforge-large' && value !== 'garmin-img' && value !== 'garmin-img-large') return;
+    if (value !== 'online' && value !== 'offline' && value !== 'osmand' && value !== 'osmand-atlas' && value !== 'mapsforge' && value !== 'mapsforge-large' && value !== 'garmin-img' && value !== 'garmin-img-large') return;
     // MBTiles selection is validated against enabled maps and geographic bounds during initialization.
     const nextSource = value;
     const previousSource = this.mapSource();
@@ -5282,8 +5279,7 @@ export class MapWindow implements OnInit, OnDestroy {
       online: 'Online map',
       offline: 'MBTiles',
       osmand: 'OsmAnd (no labels)',
-      'osmand-atlas': 'OsmAnd Atlas (tile 256)',
-      'osmand-atlas-large': 'OsmAnd Atlas (tile 1024)',
+      'osmand-atlas': 'OsmAnd Atlas',
       mapsforge: 'MapsForge (tile 256)',
       'mapsforge-large': 'MapsForge (tile 1024)',
       'garmin-img': 'Garmin IMG (tile 256)',
@@ -5296,47 +5292,6 @@ export class MapWindow implements OnInit, OnDestroy {
       clearTimeout(this.mapLoadingTimer);
       this.mapLoadingTimer = null;
     }
-    if (previousSource !== nextSource
-      && this.isOsmAndAtlasSource(previousSource)
-      && this.isOsmAndAtlasSource(nextSource)
-      && this.offlineRenderer && this.desktop) {
-      // The 256px and 1024px Atlas variants share the same MapLibre instance.
-      // Replace only the raster source so the WebGL context and all overlays survive.
-      const renderer = this.offlineRenderer;
-      const generation = ++this.mapSourceGeneration;
-      const desktop = this.desktop;
-      this.mapSource.set(nextSource);
-      this.saveSetting('source', nextSource);
-      this.restoreLabelVisibilityForMapSource(nextSource);
-      this.onlineCenterTileUrl.set('');
-      this.renderInitStatus.set('Switching to ' + nextSourceName[nextSource] + '…');
-      registerOsmAndAtlasTileProtocol(desktop, () => this.displayDensityFactor(), () => this.atlasDetailZoom(), () => this.offlineRenderer?.map.getCenter().toArray() ?? null);
-      registerOsmAndAtlasLargeTileProtocol(desktop, () => this.displayDensityFactor(), () => this.atlasDetailZoom(), () => this.offlineRenderer?.map.getCenter().toArray() ?? null);
-      registerOsmAndLabelsTileProtocol(desktop, () => this.displayDensityFactor());
-
-      this.rendererTransition = this.rendererTransition.then(async () => {
-        console.info('[MapSource][renderer-identity]', {
-          from: previousSource, to: nextSource,
-          rendererId: renderer.diagnosticInstanceId,
-          mapStyleLoaded: renderer.map.isStyleLoaded()
-        });
-        await desktop.OsmAndAtlas.cancelPendingRendering();
-        if (generation !== this.mapSourceGeneration || this.offlineRenderer !== renderer) return;
-        await this.updateActiveObfMapsForViewport(renderer, nextSource);
-        if (generation !== this.mapSourceGeneration || this.offlineRenderer !== renderer) return;
-        if (!renderer.switchOsmAndAtlasTileSize(nextSource === 'osmand-atlas-large')) {
-          throw new Error('The active MapLibre renderer is not using an OsmAnd Atlas tile source.');
-        }
-        renderer.refreshVisibleTiles();
-      }).catch(error => {
-        if (generation !== this.mapSourceGeneration) return;
-        this.renderInitStatus.set('');
-        this.recordMapError('OsmAnd Atlas source switch', error instanceof Error ? error.message : String(error));
-        console.error('[OsmAnd Atlas] Could not switch tile size:', error);
-      });
-      return;
-    }
-
     let rendererRetainedForTransition = false;
     if (previousSource !== nextSource) {
       // All supported basemaps share one MapLibre instance. Only the basemap
@@ -5464,13 +5419,12 @@ export class MapWindow implements OnInit, OnDestroy {
               ].filter(Boolean);
               if (missing.length) throw new Error('OsmAnd Atlas is not ready. Missing ' + missing.join('; ') + '.');
               registerOsmAndAtlasTileProtocol(desktop, () => this.displayDensityFactor(), () => this.atlasDetailZoom(), () => this.offlineRenderer?.map.getCenter().toArray() ?? null);
-              registerOsmAndAtlasLargeTileProtocol(desktop, () => this.displayDensityFactor(), () => this.atlasDetailZoom(), () => this.offlineRenderer?.map.getCenter().toArray() ?? null);
-              registerOsmAndLabelsTileProtocol(desktop, () => this.displayDensityFactor());
-              await this.updateActiveObfMapsForViewport(renderer, nextSource as 'osmand-atlas' | 'osmand-atlas-large');
+                            registerOsmAndLabelsTileProtocol(desktop, () => this.displayDensityFactor());
+              await this.updateActiveObfMapsForViewport(renderer, nextSource as 'osmand-atlas');
             }
 
             if (this.offlineRenderer !== renderer || this.mapSource() !== nextSource) return;
-            const protocol: 'mapsforge' | 'mapsforge-large' | 'osmand-atlas' | 'osmand-atlas-large' | 'garmin-img' | 'garmin-img-large' = nextSource as 'mapsforge' | 'mapsforge-large' | 'osmand-atlas' | 'osmand-atlas-large' | 'garmin-img' | 'garmin-img-large';
+            const protocol: 'mapsforge' | 'mapsforge-large' | 'osmand-atlas' | 'garmin-img' | 'garmin-img-large' = nextSource as 'mapsforge' | 'mapsforge-large' | 'osmand-atlas' | 'garmin-img' | 'garmin-img-large';
             if (!renderer.switchOfflineRasterBasemap(protocol)) {
               throw new Error('Could not replace the active raster basemap in the existing MapLibre style.');
             }
@@ -5711,7 +5665,7 @@ export class MapWindow implements OnInit, OnDestroy {
 
   private async updateActiveObfMapsForViewport(
     renderer: OfflineMapRenderer,
-    source: 'osmand' | 'osmand-atlas' | 'osmand-atlas-large'
+    source: 'osmand' | 'osmand-atlas'
   ): Promise<void> {
     const desktop = this.desktop;
     if (!desktop || this.offlineRenderer !== renderer || this.mapSource() !== source) return;
@@ -6471,9 +6425,7 @@ export class MapWindow implements OnInit, OnDestroy {
             capturedDetailZoom: detailZoom
           });
           return runOfflineRenderTask(
-            () => (source === 'osmand-atlas-large'
-              ? this.desktop!.OsmAndAtlas.renderLargeTile(z, x, y, displayScale, forceRender, requestedDetailZoom)
-              : this.desktop!.OsmAndAtlas.renderTile(z, x, y, displayScale, forceRender, requestedDetailZoom)),
+            () => this.desktop!.OsmAndAtlas.renderTile(z, x, y, displayScale, forceRender, requestedDetailZoom),
             'OsmAnd Atlas', `Rerender z${z}/${x}/${y}`
           );
         },
@@ -7250,7 +7202,7 @@ export class MapWindow implements OnInit, OnDestroy {
       opacity: this.labelOpacity()
     });
     const renderer = this.offlineRenderer;
-    if (renderer && ['online', 'mapsforge', 'mapsforge-large', 'osmand', 'osmand-atlas', 'osmand-atlas-large', 'garmin-img', 'garmin-img-large'].includes(this.mapSource())) {
+    if (renderer && ['online', 'mapsforge', 'mapsforge-large', 'osmand', 'osmand-atlas', 'garmin-img', 'garmin-img-large'].includes(this.mapSource())) {
       // Enabling attaches the selected MBTiles source; disabling removes it
       // entirely so MapLibre cannot continue requesting hidden vector tiles.
       void this.updateOnlineMbtilesLabelSource(renderer);
@@ -7268,7 +7220,7 @@ export class MapWindow implements OnInit, OnDestroy {
     const density = Number(value);
     if (!Number.isFinite(density)) return;
     const source = this.mapSource();
-    if (source !== 'osmand-atlas' && source !== 'osmand-atlas-large' && source !== 'mapsforge' && source !== 'mapsforge-large' && source !== 'garmin-img' && source !== 'garmin-img-large') return;
+    if (source !== 'osmand-atlas' && source !== 'mapsforge' && source !== 'mapsforge-large' && source !== 'garmin-img' && source !== 'garmin-img-large') return;
     const next = Math.round(Math.max(1, Math.min(3, density)) * 20) / 20;
     this.displayDensityFactors.update(values => ({ ...values, [source]: next }));
   };
@@ -7276,7 +7228,7 @@ export class MapWindow implements OnInit, OnDestroy {
     const density = Number(value);
     if (!Number.isFinite(density)) return;
     const source = this.mapSource();
-    if (source !== 'osmand-atlas' && source !== 'osmand-atlas-large' && source !== 'mapsforge' && source !== 'mapsforge-large' && source !== 'garmin-img' && source !== 'garmin-img-large') return;
+    if (source !== 'osmand-atlas' && source !== 'mapsforge' && source !== 'mapsforge-large' && source !== 'garmin-img' && source !== 'garmin-img-large') return;
     const next = Math.round(Math.max(1, Math.min(3, density)) * 20) / 20;
     this.displayDensityFactors.update(values => ({ ...values, [source]: next }));
     this.saveSetting('displayDensityFactor.' + source, next);
@@ -7294,21 +7246,21 @@ export class MapWindow implements OnInit, OnDestroy {
   protected readonly previewAtlasDetailZoom = (value: string | number): void => {
     const detailZoom = Number(value);
     const source = this.mapSource();
-    if (!Number.isFinite(detailZoom) || (source !== 'osmand-atlas' && source !== 'osmand-atlas-large')) return;
+    if (!Number.isFinite(detailZoom) || (source !== 'osmand-atlas')) return;
     const next = Math.round(Math.max(-0.5, Math.min(1, detailZoom)) * 2) / 2;
-    this.atlasDetailZooms.update(values => ({ ...values, [source]: next }));
+    this.atlasDetailZooms.update(() => ({ 'osmand-atlas': next }));
   };
   protected readonly changeAtlasDetailZoom = (value: string | number): void => {
     const detailZoom = Number(value);
     const source = this.mapSource();
-    if (!Number.isFinite(detailZoom) || (source !== 'osmand-atlas' && source !== 'osmand-atlas-large')) return;
+    if (!Number.isFinite(detailZoom) || (source !== 'osmand-atlas')) return;
     const next = Math.round(Math.max(-0.5, Math.min(1, detailZoom)) * 2) / 2;
     this.atlasDetailZooms.update(values => ({ ...values, [source]: next }));
     console.info('[AtlasDetailZoom][slider-change]', {
       source, inputValue: value, normalizedDetailZoom: next,
       percent: Math.round((1 + next) * 100)
     });
-    this.saveSetting('detailZoom.' + source, next);
+    this.saveSetting('detailZoom.osmand-atlas', next);
     // Refresh visible vector tiles in place. Reinitializing the map would
     // discard the already initialized OsmAnd helper and add another expensive
     // renderer startup to a simple detail-level change.
