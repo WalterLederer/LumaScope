@@ -8,6 +8,7 @@
 #include <memory>
 
 #include <QCoreApplication>
+#include <QDebug>
 #include <QElapsedTimer>
 #include <QEventLoop>
 #include <QDir>
