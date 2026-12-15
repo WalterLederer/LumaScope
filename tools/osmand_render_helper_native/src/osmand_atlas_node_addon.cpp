@@ -6,6 +6,9 @@
 
 #include <cstdint>
 #include <memory>
+#include <cmath>
+#include <new>
+#include <string>
 
 #include <QCoreApplication>
 #include <QFileInfo>
@@ -16,6 +19,8 @@
 #include <QOpenGLFunctions>
 #include <QSurfaceFormat>
 #include <QThread>
+
+#include "osmand_atlas_worker.h"
 
 #include <thread>
 
@@ -415,20 +420,294 @@ napi_value shutdownQtPersistentRuntimeProbe(napi_env env, napi_callback_info)
     return result;
 }
 
+
+
+std::unique_ptr<OsmAndAtlasWorker> g_atlasWorker;
+
+decltype(&napi_get_cb_info) g_getCbInfo = nullptr;
+decltype(&napi_get_value_string_utf16) g_getValueStringUtf16 = nullptr;
+decltype(&napi_get_value_int32) g_getValueInt32 = nullptr;
+decltype(&napi_get_value_double) g_getValueDouble = nullptr;
+decltype(&napi_get_array_length) g_getArrayLength = nullptr;
+decltype(&napi_get_element) g_getElement = nullptr;
+decltype(&napi_create_int32) g_createInt32 = nullptr;
+decltype(&napi_create_double) g_createDouble = nullptr;
+decltype(&napi_create_buffer_copy) g_createBufferCopy = nullptr;
+decltype(&napi_create_error) g_createError = nullptr;
+decltype(&napi_throw_type_error) g_throwTypeError = nullptr;
+decltype(&napi_throw_error) g_throwError = nullptr;
+decltype(&napi_create_promise) g_createPromise = nullptr;
+decltype(&napi_resolve_deferred) g_resolveDeferred = nullptr;
+decltype(&napi_reject_deferred) g_rejectDeferred = nullptr;
+decltype(&napi_create_async_work) g_createAsyncWork = nullptr;
+decltype(&napi_queue_async_work) g_queueAsyncWork = nullptr;
+decltype(&napi_delete_async_work) g_deleteAsyncWork = nullptr;
+
+bool resolveAtlasApi()
+{
+    const auto runtime = GetModuleHandleW(nullptr);
+    if (!runtime) return false;
+#define RESOLVE_NAPI(name) name = reinterpret_cast<decltype(name)>(GetProcAddress(runtime, #name))
+    RESOLVE_NAPI(g_getCbInfo);
+    RESOLVE_NAPI(g_getValueStringUtf16);
+    RESOLVE_NAPI(g_getValueInt32);
+    RESOLVE_NAPI(g_getValueDouble);
+    RESOLVE_NAPI(g_getArrayLength);
+    RESOLVE_NAPI(g_getElement);
+    RESOLVE_NAPI(g_createInt32);
+    RESOLVE_NAPI(g_createDouble);
+    RESOLVE_NAPI(g_createBufferCopy);
+    RESOLVE_NAPI(g_createError);
+    RESOLVE_NAPI(g_throwTypeError);
+    RESOLVE_NAPI(g_throwError);
+    RESOLVE_NAPI(g_createPromise);
+    RESOLVE_NAPI(g_resolveDeferred);
+    RESOLVE_NAPI(g_rejectDeferred);
+    RESOLVE_NAPI(g_createAsyncWork);
+    RESOLVE_NAPI(g_queueAsyncWork);
+    RESOLVE_NAPI(g_deleteAsyncWork);
+#undef RESOLVE_NAPI
+    return g_getCbInfo && g_getValueStringUtf16 && g_getValueInt32
+        && g_getValueDouble && g_getArrayLength && g_getElement
+        && g_createInt32 && g_createDouble && g_createBufferCopy
+        && g_createError && g_throwTypeError && g_throwError
+        && g_createPromise && g_resolveDeferred && g_rejectDeferred
+        && g_createAsyncWork && g_queueAsyncWork && g_deleteAsyncWork;
+}
+
+bool readUtf16(napi_env env, napi_value value, QString& output)
+{
+    size_t length = 0;
+    if (g_getValueStringUtf16(env, value, nullptr, 0, &length) != napi_ok)
+        return false;
+    std::u16string text(length + 1, u'\0');
+    if (g_getValueStringUtf16(env, value, reinterpret_cast<char16_t*>(text.data()),
+        text.size(), &length) != napi_ok)
+        return false;
+    output = QString::fromUtf16(reinterpret_cast<const char16_t*>(text.data()),
+        static_cast<qsizetype>(length));
+    return true;
+}
+
+void rejectAtlasPromise(napi_env env, napi_deferred deferred, const QString& message)
+{
+    const auto utf8 = message.toUtf8();
+    napi_value text = nullptr, error = nullptr;
+    if (g_createStringUtf8(env, utf8.constData(), static_cast<size_t>(utf8.size()), &text) == napi_ok
+        && g_createError(env, nullptr, text, &error) == napi_ok)
+        g_rejectDeferred(env, deferred, error);
+}
+
+napi_value initializeAtlas(napi_env env, napi_callback_info info)
+{
+    size_t argc = 5;
+    napi_value argv[5]{};
+    if (g_getCbInfo(env, info, &argc, argv, nullptr, nullptr) != napi_ok || argc != 5) {
+        g_throwTypeError(env, nullptr, "initialize expects resourcesRoot, styleFile, obfFiles, width and height.");
+        return nullptr;
+    }
+    if (g_atlasWorker || QCoreApplication::instance()) {
+        g_throwError(env, nullptr, "The OsmAnd Atlas runtime is already initialized.");
+        return nullptr;
+    }
+    QString resourcesRoot, styleFile;
+    if (!readUtf16(env, argv[0], resourcesRoot) || !readUtf16(env, argv[1], styleFile)) {
+        g_throwTypeError(env, nullptr, "resourcesRoot and styleFile must be strings.");
+        return nullptr;
+    }
+    std::uint32_t count = 0;
+    if (g_getArrayLength(env, argv[2], &count) != napi_ok || count == 0) {
+        g_throwTypeError(env, nullptr, "obfFiles must be a non-empty array of file paths.");
+        return nullptr;
+    }
+    QStringList obfFiles;
+    for (std::uint32_t i = 0; i < count; ++i) {
+        napi_value item = nullptr;
+        QString path;
+        if (g_getElement(env, argv[2], i, &item) != napi_ok || !readUtf16(env, item, path) || path.isEmpty()) {
+            g_throwTypeError(env, nullptr, "Every obfFiles entry must be a non-empty string.");
+            return nullptr;
+        }
+        obfFiles.append(path);
+    }
+    std::int32_t width = 0, height = 0;
+    if (g_getValueInt32(env, argv[3], &width) != napi_ok || g_getValueInt32(env, argv[4], &height) != napi_ok
+        || width < 1 || height < 1 || width > 16384 || height > 16384) {
+        g_throwTypeError(env, nullptr, "Atlas width and height must be integers between 1 and 16384.");
+        return nullptr;
+    }
+
+    char applicationName[] = "LumaScope";
+    char* arguments[] = { applicationName, nullptr };
+    int argumentCount = 1;
+    try {
+        g_persistentProbeApplication = std::make_unique<QGuiApplication>(argumentCount, arguments);
+        g_persistentProbeApplication->setQuitOnLastWindowClosed(false);
+        g_atlasWorker = std::make_unique<OsmAndAtlasWorker>();
+        QString error;
+        if (!g_atlasWorker->createSurface(error)
+            || !g_atlasWorker->initialize(resourcesRoot, styleFile, obfFiles, width, height, error)) {
+            g_atlasWorker->shutdown();
+            g_atlasWorker.reset();
+            g_persistentProbeApplication.reset();
+            g_throwError(env, nullptr, error.isEmpty() ? "Atlas initialization failed." : error.toUtf8().constData());
+            return nullptr;
+        }
+    } catch (const std::exception& exception) {
+        if (g_atlasWorker) { g_atlasWorker->shutdown(); g_atlasWorker.reset(); }
+        g_persistentProbeApplication.reset();
+        g_throwError(env, nullptr, exception.what());
+        return nullptr;
+    }
+    napi_value result = nullptr;
+    if (g_getBoolean(env, true, &result) != napi_ok) return nullptr;
+    return result;
+}
+
+struct AtlasRenderWork
+{
+    napi_async_work work = nullptr;
+    napi_deferred deferred = nullptr;
+    double longitude = 0;
+    double latitude = 0;
+    double zoom = 0;
+    OsmAndAtlasWorker::RenderResult result;
+};
+
+void executeAtlasRender(napi_env, void* data)
+{
+    auto* task = static_cast<AtlasRenderWork*>(data);
+    if (!g_atlasWorker) {
+        task->result.errorMessage = QStringLiteral("Atlas runtime is not initialized.");
+        return;
+    }
+    task->result = g_atlasWorker->render(task->longitude, task->latitude, task->zoom);
+}
+
+void completeAtlasRender(napi_env env, napi_status status, void* data)
+{
+    auto* task = static_cast<AtlasRenderWork*>(data);
+    if (status != napi_ok || !task->result.success) {
+        rejectAtlasPromise(env, task->deferred,
+            task->result.errorMessage.isEmpty() ? QStringLiteral("Atlas render was cancelled.") : task->result.errorMessage);
+    } else {
+        napi_value result = nullptr, pixels = nullptr, width = nullptr, height = nullptr, stride = nullptr;
+        void* copied = nullptr;
+        const auto size = static_cast<size_t>(task->result.rgba.size());
+        if (g_createObject(env, &result) == napi_ok
+            && g_createBufferCopy(env, size, task->result.rgba.constData(), &copied, &pixels) == napi_ok
+            && g_createInt32(env, task->result.width, &width) == napi_ok
+            && g_createInt32(env, task->result.height, &height) == napi_ok
+            && g_createInt32(env, task->result.stride, &stride) == napi_ok
+            && g_setNamedProperty(env, result, "pixels", pixels) == napi_ok
+            && g_setNamedProperty(env, result, "width", width) == napi_ok
+            && g_setNamedProperty(env, result, "height", height) == napi_ok
+            && g_setNamedProperty(env, result, "stride", stride) == napi_ok) {
+            g_resolveDeferred(env, task->deferred, result);
+        } else {
+            rejectAtlasPromise(env, task->deferred, QStringLiteral("Could not create the Atlas render result."));
+        }
+    }
+    g_deleteAsyncWork(env, task->work);
+    delete task;
+}
+
+napi_value renderAtlas(napi_env env, napi_callback_info info)
+{
+    size_t argc = 3;
+    napi_value argv[3]{};
+    if (g_getCbInfo(env, info, &argc, argv, nullptr, nullptr) != napi_ok || argc != 3) {
+        g_throwTypeError(env, nullptr, "render expects longitude, latitude and zoom.");
+        return nullptr;
+    }
+    if (!g_atlasWorker) {
+        g_throwError(env, nullptr, "Atlas runtime is not initialized.");
+        return nullptr;
+    }
+    auto* task = new (std::nothrow) AtlasRenderWork();
+    if (!task) { g_throwError(env, nullptr, "Could not allocate Atlas render task."); return nullptr; }
+    if (g_getValueDouble(env, argv[0], &task->longitude) != napi_ok
+        || g_getValueDouble(env, argv[1], &task->latitude) != napi_ok
+        || g_getValueDouble(env, argv[2], &task->zoom) != napi_ok
+        || !std::isfinite(task->longitude) || !std::isfinite(task->latitude) || !std::isfinite(task->zoom)
+        || task->longitude < -180.0 || task->longitude > 180.0
+        || task->latitude < -90.0 || task->latitude > 90.0 || task->zoom < 0.0 || task->zoom > 31.0) {
+        delete task;
+        g_throwTypeError(env, nullptr, "Atlas coordinates or zoom are outside valid ranges.");
+        return nullptr;
+    }
+    napi_value promise = nullptr, resourceName = nullptr;
+    if (g_createPromise(env, &task->deferred, &promise) != napi_ok
+        || g_createStringUtf8(env, "OsmAnd Atlas render", NAPI_AUTO_LENGTH, &resourceName) != napi_ok
+        || g_createAsyncWork(env, nullptr, resourceName, executeAtlasRender, completeAtlasRender, task, &task->work) != napi_ok
+        || g_queueAsyncWork(env, task->work) != napi_ok) {
+        if (task->work) g_deleteAsyncWork(env, task->work);
+        delete task;
+        g_throwError(env, nullptr, "Could not queue Atlas render.");
+        return nullptr;
+    }
+    return promise;
+}
+
+napi_value resizeAtlas(napi_env env, napi_callback_info info)
+{
+    size_t argc = 2; napi_value argv[2]{};
+    if (g_getCbInfo(env, info, &argc, argv, nullptr, nullptr) != napi_ok || argc != 2) {
+        g_throwTypeError(env, nullptr, "resize expects width and height.");
+        return nullptr;
+    }
+    if (!g_atlasWorker) { g_throwError(env, nullptr, "Atlas runtime is not initialized."); return nullptr; }
+    std::int32_t width = 0, height = 0;
+    if (g_getValueInt32(env, argv[0], &width) != napi_ok || g_getValueInt32(env, argv[1], &height) != napi_ok
+        || width < 1 || height < 1 || width > 16384 || height > 16384) {
+        g_throwTypeError(env, nullptr, "Atlas dimensions must be integers between 1 and 16384.");
+        return nullptr;
+    }
+    QString error;
+    if (!g_atlasWorker->resize(width, height, error)) {
+        g_throwError(env, nullptr, error.isEmpty() ? "Atlas resize failed." : error.toUtf8().constData());
+        return nullptr;
+    }
+    napi_value result = nullptr;
+    g_getBoolean(env, true, &result);
+    return result;
+}
+
+napi_value shutdownAtlas(napi_env env, napi_callback_info)
+{
+    if (g_atlasWorker) {
+        g_atlasWorker->shutdown();
+        g_atlasWorker.reset();
+    }
+    if (g_persistentProbeSurface) {
+        g_persistentProbeSurface->destroy();
+        g_persistentProbeSurface.reset();
+    }
+    g_persistentProbeApplication.reset();
+    napi_value result = nullptr;
+    g_getBoolean(env, QCoreApplication::instance() == nullptr, &result);
+    return result;
+}
+
+
 napi_value initializeModule(napi_env env, napi_value exports)
 {
-    if (!resolveNodeApi())
+    if (!resolveNodeApi() || !resolveAtlasApi())
         return nullptr;
 
     napi_property_descriptor properties[] = {
         { "getApiVersion", nullptr, getApiVersion, nullptr, nullptr, nullptr, napi_default, nullptr },
+        { "initialize", nullptr, initializeAtlas, nullptr, nullptr, nullptr, napi_default, nullptr },
+        { "render", nullptr, renderAtlas, nullptr, nullptr, nullptr, napi_default, nullptr },
+        { "resize", nullptr, resizeAtlas, nullptr, nullptr, nullptr, napi_default, nullptr },
+        { "shutdown", nullptr, shutdownAtlas, nullptr, nullptr, nullptr, napi_default, nullptr },
         { "getQtRuntimeInfo", nullptr, getQtRuntimeInfo, nullptr, nullptr, nullptr, napi_default, nullptr },
         { "probeQtGuiApplication", nullptr, probeQtGuiApplication, nullptr, nullptr, nullptr, napi_default, nullptr },
         { "probeQtOpenGlWorkerContext", nullptr, probeQtOpenGlWorkerContext, nullptr, nullptr, nullptr, napi_default, nullptr },
         { "startQtPersistentRuntimeProbe", nullptr, startQtPersistentRuntimeProbe, nullptr, nullptr, nullptr, napi_default, nullptr },
         { "shutdownQtPersistentRuntimeProbe", nullptr, shutdownQtPersistentRuntimeProbe, nullptr, nullptr, nullptr, napi_default, nullptr }
     };
-    if (g_defineProperties(env, exports, 6, properties) != napi_ok)
+    if (g_defineProperties(env, exports, 10, properties) != napi_ok)
         return nullptr;
     return exports;
 }
