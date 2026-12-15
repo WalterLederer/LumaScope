@@ -241,44 +241,21 @@ export function registerOsmAndTileProtocol(desktop: Desktop): void {
     const tileCoordinates = { protocol: 'osmand' as const, zoom, column, row };
     emitOsmAndTileStatus({ ...tileCoordinates, status: 'loading' });
     try {
-      // A displayed 512px MapLibre tile is assembled from four native 256px
-      // OsmAnd tiles at the next zoom level, preserving the intended detail.
-      const nativeZoom = zoom + 1;
-      const nativeColumn = column * 2;
-      const nativeRow = row * 2;
-      const coordinates = [
-        [nativeColumn, nativeRow], [nativeColumn + 1, nativeRow],
-        [nativeColumn, nativeRow + 1], [nativeColumn + 1, nativeRow + 1]
-      ] as const;
-      const tiles = await Promise.all(coordinates.map(([x, y]) => runOfflineRenderTask(() => desktop.OsmAnd.renderTile(nativeZoom, x, y), 'OsmAnd', `Tile z${nativeZoom}/${x}/${y}`)));
+      const tile = await runOfflineRenderTask(
+        () => desktop.OsmAndAtlas.renderNoLabelsTile(zoom, column, row),
+        'OsmAnd', `Tile z${zoom}/${column}/${row}`
+      );
       if (abortController.signal.aborted) throw new Error('OsmAnd tile request was cancelled.');
-      // A displayed 512px tile is a cache hit only when all four native
-      // 256px tiles came from disk; mixed cache/render tiles remain "Rendering".
-      if (tiles.every(tile => tile.cacheHit)) {
-        emitOsmAndTileStatus({ ...tileCoordinates, status: 'cache-loading' });
+      if (tile.width !== 1024 || tile.height !== 1024 || tile.stride !== 4096 || tile.pixels.byteLength !== 1024 * 1024 * 4) {
+        throw new Error('OsmAnd returned an invalid 1024x1024 RGBA8 tile.');
       }
-      const pixels = new Uint8ClampedArray(512 * 512 * 4);
-      for (let index = 0; index < tiles.length; index++) {
-        const tile = tiles[index];
-        if (tile.width !== 256 || tile.height !== 256 || tile.stride !== 1024 || tile.pixels.byteLength !== 256 * 256 * 4) {
-          throw new Error('OsmAnd returned an invalid RGBA8 tile.');
-        }
-        const source = new Uint8Array(tile.pixels);
-        const offsetX = (index % 2) * 256;
-        const offsetY = Math.floor(index / 2) * 256;
-        for (let y = 0; y < 256; y++) {
-          const sourceOffset = y * 1024;
-          const targetOffset = ((offsetY + y) * 512 + offsetX) * 4;
-          pixels.set(source.subarray(sourceOffset, sourceOffset + 1024), targetOffset);
-        }
-      }
-      const bitmap = await createImageBitmap(new ImageData(pixels, 512, 512));
+      if (tile.cacheHit) emitOsmAndTileStatus({ ...tileCoordinates, status: 'cache-loading' });
+      const pixels = new Uint8ClampedArray(tile.pixels);
+      const bitmap = await createImageBitmap(new ImageData(pixels, 1024, 1024));
       if (abortController.signal.aborted) {
         bitmap.close();
         throw new Error('OsmAnd tile request was cancelled.');
       }
-      // Uniform low-zoom tiles are valid (for example, open ocean). Do not
-      // infer missing World_basemap data from pixel uniformity alone.
       emitOsmAndTileStatus({ ...tileCoordinates, status: 'loaded' });
       return { data: bitmap };
     } catch (error) {
@@ -286,15 +263,14 @@ export function registerOsmAndTileProtocol(desktop: Desktop): void {
       const cancelled = abortController.signal.aborted || /\b(cancelled|canceled|aborted)\b/i.test(message);
       emitOsmAndTileStatus({ ...tileCoordinates, status: cancelled ? 'cancelled' : 'error', error: message });
       if (cancelled) {
-        const empty = new Uint8ClampedArray(512 * 512 * 4);
-        return { data: await createImageBitmap(new ImageData(empty, 512, 512)) };
+        const empty = new Uint8ClampedArray(1024 * 1024 * 4);
+        return { data: await createImageBitmap(new ImageData(empty, 1024, 1024)) };
       }
       throw error;
     }
   });
   osmAndProtocolRegistered = true;
 }
-
 
 /**
  * Atlas returns one native 256×256 RGBA tile for the requested XYZ coordinate.
