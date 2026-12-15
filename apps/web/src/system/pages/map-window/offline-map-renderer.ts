@@ -209,6 +209,19 @@ function emitOsmAndTileStatus(detail: OsmAndTileStatusEventDetail): void {
   window.dispatchEvent(new CustomEvent<OsmAndTileStatusEventDetail>('lumascope-osmand-tile-status', { detail }));
 }
 
+function scheduleOsmAndTileCacheWrite(
+  token: string | undefined,
+  commit: (cacheToken: string) => Promise<void>,
+  label: string
+): void {
+  if (!token) return;
+  // Let MapLibre receive the ImageBitmap and pass through a render frame
+  // before spending CPU on PNG encoding in the background worker.
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    void commit(token).catch(error => console.warn(label, error));
+  }));
+}
+
 export function emitOsmAndLabelsTileStatus(
   status: OsmAndTileStatus,
   zoom: number,
@@ -257,7 +270,7 @@ export function registerOsmAndTileProtocol(desktop: Desktop): void {
         throw new Error('OsmAnd tile request was cancelled.');
       }
       emitOsmAndTileStatus({ ...tileCoordinates, status: 'loaded' });
-      if (tile.cacheToken) void desktop.OsmAnd.cacheTile(tile.cacheToken).catch(error => console.warn('[OsmAnd tile cache] Could not queue background cache write:', error));
+      scheduleOsmAndTileCacheWrite(tile.cacheToken, token => desktop.OsmAnd.cacheTile(token), '[OsmAnd tile cache] Could not queue background cache write:');
       return { data: bitmap };
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
@@ -426,7 +439,7 @@ export function registerOsmAndAtlasTileProtocol(desktop: Desktop, getDisplayScal
         ...(totalDurationMs !== undefined ? { totalDurationMs } : {}),
         ...(typeof tile.queueWaitMs === 'number' ? { queueWaitMs: tile.queueWaitMs } : {})
       });
-      if (tile.cacheToken) void desktop.OsmAndAtlas.cacheTile(tile.cacheToken).catch(error => console.warn('[OsmAnd Atlas cache] Could not queue background cache write:', error));
+      scheduleOsmAndTileCacheWrite(tile.cacheToken, token => desktop.OsmAndAtlas.cacheTile(token), '[OsmAnd Atlas cache] Could not queue background cache write:');
       return { data: bitmap };
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
@@ -490,7 +503,7 @@ export function registerOsmAndLabelsTileProtocol(desktop: Desktop, getDisplaySca
       }
       emitOsmAndTileStatus({ ...tileCoordinates, status: 'loaded',
         ...(!tile.cacheHit ? { totalDurationMs: performance.now() - renderStartedAt } : {}) });
-      if (tile.cacheToken) void desktop.OsmAndAtlas.cacheTile(tile.cacheToken).catch(error => console.warn('[OsmAnd Labels cache] Could not queue background cache write:', error));
+      scheduleOsmAndTileCacheWrite(tile.cacheToken, token => desktop.OsmAndAtlas.cacheTile(token), '[OsmAnd Labels cache] Could not queue background cache write:');
       return { data: bitmap };
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
