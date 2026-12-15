@@ -543,13 +543,13 @@ bash --login "%~dp0build.sh" %*
 Ensure-SubstDrive -DriveName $WorkspaceDrive -TargetPath $workspaceRoot
 Import-VcVarsEnvironment -BatchFile $VcVarsBat
 
-$env:PATH = @(
+$pathEntries = @(
     (Join-Path $PythonVenv 'Scripts'),
     'C:\Program Files\Git\bin',
     'C:\Program Files\Git\usr\bin',
-    'C:\Program Files\Git\mingw64\bin',
-    $env:PATH
-) -join ';'
+    'C:\Program Files\Git\mingw64\bin'
+) + ($env:PATH -split ';' | Where-Object { $_ })
+$env:PATH = ($pathEntries | Select-Object -Unique) -join ';'
 $env:CMAKE_BUILD_PARALLEL_LEVEL = [string]$Jobs
 
 if (-not $SkipLegacyProtobuf) {
