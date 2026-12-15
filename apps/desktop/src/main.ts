@@ -91,7 +91,15 @@ if (process.env.LUMASCOPE_OSMAND_QT_PROBE === '1') {
             console.info('[OsmAnd Atlas Node-API probe] Native shutdown stage:', addon.getAtlasShutdownStatus());
           }, 1000);
           void atlasRenderPromise
-            .then(() => addon.shutdown())
+            .then(() => {
+              console.info('[OsmAnd Atlas Node-API probe] Calling addon.shutdown().');
+              const shutdownPromise = addon.shutdown();
+              console.info('[OsmAnd Atlas Node-API probe] addon.shutdown() returned:', {
+                promise: !!shutdownPromise && typeof shutdownPromise.then === 'function',
+                nativeStage: addon.getAtlasShutdownStatus()
+              });
+              return shutdownPromise;
+            })
             .then(result => {
               clearInterval(shutdownStatusTimer);
               console.info('[OsmAnd Atlas Node-API probe] Shutdown:', result);
