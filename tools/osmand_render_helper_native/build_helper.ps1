@@ -25,7 +25,8 @@ $gitBin = Split-Path -Parent $GitBashExe
 $gitUsrBin = Join-Path (Split-Path -Parent $gitBin) 'usr\bin'
 
 # Git Bash muss vor WindowsApps stehen.
-$env:PATH = "$gitBin;$gitUsrBin;$QtRoot\bin;$MinGWRoot\bin;$env:PATH"
+$pathEntries = @($gitBin, $gitUsrBin, "$QtRoot\bin", "$MinGWRoot\bin") + ($env:PATH -split ';' | Where-Object { $_ })
+$env:PATH = ($pathEntries | Select-Object -Unique) -join ';'
 
 $resolvedBash = (Get-Command bash.exe -ErrorAction Stop).Source
 
@@ -72,7 +73,6 @@ Assert-Exists $CMakeExe
 
 New-Item -ItemType Directory -Force -Path $buildRoot | Out-Null
 
-$env:PATH = "$($QtRoot)\bin;$($MinGWRoot)\bin;$env:PATH"
 
 & $CMakeExe `
     -S $projectRoot `
