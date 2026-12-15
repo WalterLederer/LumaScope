@@ -1259,7 +1259,7 @@ export class OfflineMapRenderer {
   private readonly onMapLibreTileLoading = (event: unknown): void => {
     const data = event as { sourceId?: string; sourceDataType?: string; coord?: { canonical?: { z: number; x: number; y: number } } };
     const canonical = data.coord?.canonical;
-    if (!canonical || data.sourceDataType !== 'content' || data.sourceId === 'osmand' || data.sourceId === 'osmand-atlas' || data.sourceId === 'osmand-atlas' || data.sourceId === 'mapsforge' || data.sourceId === 'mapsforge-large' || (data.sourceId === 'garmin-img' || data.sourceId === 'garmin-img-large') || data.sourceId === 'osmand-hillshade' || String(data.sourceId ?? '').startsWith('osmand-hillshade-')) return;
+    if (!canonical || data.sourceDataType !== 'content' || data.sourceId === 'osmand' || data.sourceId === 'osmand-atlas' || data.sourceId === 'mapsforge' || data.sourceId === 'mapsforge-large' || (data.sourceId === 'garmin-img' || data.sourceId === 'garmin-img-large') || data.sourceId === 'osmand-hillshade' || String(data.sourceId ?? '').startsWith('osmand-hillshade-')) return;
     this.setMapLibreTileStatus(data.sourceId ?? 'map', canonical.z, canonical.x, canonical.y, 'loading');
   };
   private readonly onMapLibreTileLoaded = (event: unknown): void => {
@@ -1272,7 +1272,7 @@ export class OfflineMapRenderer {
     // MapLibre's sourcedata/tile event is the final confirmation that the
     // raster tile was accepted and uploaded. Clear a stale native timeout
     // overlay as well, even if an older aborted request reported its error late.
-    if (sourceId === 'osmand' || sourceId === 'osmand-atlas' || sourceId === 'osmand-atlas') {
+    if (sourceId === 'osmand' || sourceId === 'osmand-atlas') {
       const key = `${sourceId}//${canonical.z}/${canonical.x}/${canonical.y}`;
       this.tileStatuses.delete(key);
       this.tileStatusElements.get(key)?.remove();
@@ -3964,7 +3964,7 @@ export class OfflineMapRenderer {
     const layerId = protocol + '-raster';
     const previousBasemaps = new Set([
       'online-basemap', 'shortbread', 'mapsforge', 'mapsforge-large',
-      'osmand-atlas', 'osmand-atlas', 'garmin-img', 'garmin-img-large'
+      'osmand-atlas', 'garmin-img', 'garmin-img-large'
     ]);
     for (const layer of [...this.map.getStyle().layers]) {
       if ('source' in layer && previousBasemaps.has(String(layer.source))) {
