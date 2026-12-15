@@ -7255,7 +7255,7 @@ export class MapWindow implements OnInit, OnDestroy {
     const source = this.mapSource();
     if (!Number.isFinite(detailZoom) || (source !== 'osmand-atlas')) return;
     const next = Math.round(Math.max(-0.5, Math.min(1, detailZoom)) * 2) / 2;
-    this.atlasDetailZooms.update(values => ({ ...values, [source]: next }));
+    this.atlasDetailZooms.update(() => ({ 'osmand-atlas': next }));
     console.info('[AtlasDetailZoom][slider-change]', {
       source, inputValue: value, normalizedDetailZoom: next,
       percent: Math.round((1 + next) * 100)
