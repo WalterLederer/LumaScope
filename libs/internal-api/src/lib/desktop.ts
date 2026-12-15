@@ -651,6 +651,7 @@ export interface OsmAndTileResult {
   stride: number;
   pixels: Uint8Array;
   cacheHit: boolean;
+  cacheToken?: string;
 }
 
 export interface OsmAndRuntimeStatus {
@@ -729,6 +730,7 @@ export interface DesktopOsmAnd {
   readonly setRenderingStyle: (fileName: string) => Promise<OsmAndRuntimeStatus>;
   readonly setResourcesPath: (resourcesPath: string) => Promise<OsmAndRuntimeStatus>;
   readonly renderTile: (z: number, x: number, y: number, forceRender?: boolean) => Promise<OsmAndTileResult>;
+  readonly cacheTile: (token: string) => Promise<void>;
   readonly setActiveObfMaps: (paths: string[]) => Promise<string[]>;
   readonly cancelRendering: () => Promise<void>;
   readonly shutdown: () => Promise<void>;
@@ -740,6 +742,7 @@ export interface OsmAndAtlasTileResult {
   stride: number;
   pixels: Uint8Array;
   cacheHit: boolean;
+  cacheToken?: string;
   queueWaitMs?: number;
   diagnostics?: {
     helperPath: string;
@@ -840,6 +843,7 @@ export interface DesktopOsmAndAtlas {
   readonly setResourcesPath: (resourcesPath: string) => Promise<OsmAndAtlasRuntimeStatus>;
   readonly renderTile: (z: number, x: number, y: number, displayScale?: number, forceRender?: boolean, detailZoom?: number) => Promise<OsmAndAtlasTileResult>;
   readonly renderLabelsTile: (z: number, x: number, y: number, displayScale?: number, forceRender?: boolean) => Promise<OsmAndAtlasTileResult>;
+  readonly cacheTile: (token: string) => Promise<void>;
   readonly setActiveObfMaps: (paths: string[]) => Promise<string[]>;
   readonly cancelPendingRendering: () => Promise<void>;
   readonly cancelRendering: () => Promise<void>;
