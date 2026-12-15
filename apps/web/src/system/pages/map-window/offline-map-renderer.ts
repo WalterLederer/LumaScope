@@ -250,13 +250,14 @@ export function registerOsmAndTileProtocol(desktop: Desktop): void {
         throw new Error('OsmAnd returned an invalid 1024x1024 RGBA8 tile.');
       }
       if (tile.cacheHit) emitOsmAndTileStatus({ ...tileCoordinates, status: 'cache-loading' });
-      const pixels = new Uint8ClampedArray(tile.pixels);
+      const pixels = new Uint8ClampedArray(tile.pixels.buffer, tile.pixels.byteOffset, tile.pixels.byteLength);
       const bitmap = await createImageBitmap(new ImageData(pixels, 1024, 1024));
       if (abortController.signal.aborted) {
         bitmap.close();
         throw new Error('OsmAnd tile request was cancelled.');
       }
       emitOsmAndTileStatus({ ...tileCoordinates, status: 'loaded' });
+      if (tile.cacheToken) void desktop.OsmAnd.cacheTile(tile.cacheToken).catch(error => console.warn('[OsmAnd tile cache] Could not queue background cache write:', error));
       return { data: bitmap };
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
@@ -402,8 +403,7 @@ export function registerOsmAndAtlasTileProtocol(desktop: Desktop, getDisplayScal
         throw new Error('OsmAnd Atlas returned an invalid RGBA8 frame.');
       }
       const bitmapStartedAt = performance.now();
-      const pixels = new Uint8ClampedArray(tile.pixels.byteLength);
-      pixels.set(tile.pixels);
+      const pixels = new Uint8ClampedArray(tile.pixels.buffer, tile.pixels.byteOffset, tile.pixels.byteLength);
       const bitmap = await createImageBitmap(new ImageData(pixels, tile.width, tile.height));
       if (traceRequest) {
         console.info('[OsmAnd Atlas][protocol] bitmap ready', {
@@ -426,6 +426,7 @@ export function registerOsmAndAtlasTileProtocol(desktop: Desktop, getDisplayScal
         ...(totalDurationMs !== undefined ? { totalDurationMs } : {}),
         ...(typeof tile.queueWaitMs === 'number' ? { queueWaitMs: tile.queueWaitMs } : {})
       });
+      if (tile.cacheToken) void desktop.OsmAndAtlas.cacheTile(tile.cacheToken).catch(error => console.warn('[OsmAnd Atlas cache] Could not queue background cache write:', error));
       return { data: bitmap };
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
@@ -481,8 +482,7 @@ export function registerOsmAndLabelsTileProtocol(desktop: Desktop, getDisplaySca
         throw new Error('OsmAnd Labels returned an invalid 1024px RGBA8 frame.');
       }
       if (tile.cacheHit) emitOsmAndTileStatus({ ...tileCoordinates, status: 'cache-loading' });
-      const pixels = new Uint8ClampedArray(tile.pixels.byteLength);
-      pixels.set(tile.pixels);
+      const pixels = new Uint8ClampedArray(tile.pixels.buffer, tile.pixels.byteOffset, tile.pixels.byteLength);
       const bitmap = await createImageBitmap(new ImageData(pixels, 1024, 1024));
       if (abortController.signal.aborted) {
         bitmap.close();
@@ -490,6 +490,7 @@ export function registerOsmAndLabelsTileProtocol(desktop: Desktop, getDisplaySca
       }
       emitOsmAndTileStatus({ ...tileCoordinates, status: 'loaded',
         ...(!tile.cacheHit ? { totalDurationMs: performance.now() - renderStartedAt } : {}) });
+      if (tile.cacheToken) void desktop.OsmAndAtlas.cacheTile(tile.cacheToken).catch(error => console.warn('[OsmAnd Labels cache] Could not queue background cache write:', error));
       return { data: bitmap };
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
