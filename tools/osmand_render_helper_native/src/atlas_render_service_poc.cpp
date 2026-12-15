@@ -1,6 +1,9 @@
 #include "osmand_atlas_render_service.h"
+#include "osmand_core_runtime.h"
 
+#include <QCoreApplication>
 #include <QElapsedTimer>
+#include <QEvent>
 #include <QGuiApplication>
 #include <QImage>
 #include <QTextStream>
@@ -38,8 +41,22 @@ int main(int argc, char** argv)
     const double longitude2 = QString::fromLocal8Bit(argv[8]).toDouble();
     const double latitude2 = QString::fromLocal8Bit(argv[9]).toDouble();
 
-    OsmAndAtlasRenderService service;
     QString error;
+    if (!OsmAndCoreRuntime::instance().acquire(resourcesRoot, error))
+    {
+        err << "OsmAnd Core initialization failed: " << error << "\n";
+        return 1;
+    }
+    struct CoreRuntimeGuard
+    {
+        ~CoreRuntimeGuard()
+        {
+            QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
+            OsmAndCoreRuntime::instance().release();
+        }
+    } coreRuntimeGuard;
+
+    OsmAndAtlasRenderService service;
     QElapsedTimer totalTimer;
     totalTimer.start();
     QElapsedTimer phaseTimer;
