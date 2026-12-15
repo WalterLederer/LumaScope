@@ -93,7 +93,6 @@ if (process.env.LUMASCOPE_OSMAND_QT_PROBE === '1') {
           const result = await shutdownPromise;
           console.info('[OsmAnd Atlas Node-API probe] Shutdown:', result);
         });
-        });
       } catch (error) {
         console.error('[OsmAnd Atlas Node-API probe] Initialization failed:', error);
         try {
