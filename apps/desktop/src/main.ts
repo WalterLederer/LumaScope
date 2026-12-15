@@ -20,10 +20,14 @@ if (process.env.LUMASCOPE_OSMAND_QT_PROBE === '1') {
     const addon = nativeRequire(addonPath) as {
       getQtRuntimeInfo: () => Record<string, unknown>;
       probeQtGuiApplication: () => Record<string, unknown>;
+      probeQtOpenGlWorkerContext: () => Record<string, unknown>;
     };
     console.info('[OsmAnd Qt probe] Electron main process:', addon.getQtRuntimeInfo());
     if (process.env.LUMASCOPE_OSMAND_QT_GUI_PROBE === '1') {
       console.info('[OsmAnd Qt GUI probe] Result:', addon.probeQtGuiApplication());
+    }
+    if (process.env.LUMASCOPE_OSMAND_QT_GL_WORKER_PROBE === '1') {
+      console.info('[OsmAnd Qt GL worker probe] Result:', addon.probeQtOpenGlWorkerContext());
     }
   } catch (error) {
     console.error('[OsmAnd Qt probe] Failed to load or query native addon:', error);
