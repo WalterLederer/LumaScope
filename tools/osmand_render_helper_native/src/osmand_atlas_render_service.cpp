@@ -424,9 +424,10 @@ void OsmAndAtlasRenderService::shutdown()
     if (!_impl)
         return;
 
+    // Renderer and OpenGL context belong to the dedicated worker thread.
+    // The QOffscreenSurface belongs to the QGuiApplication thread and must
+    // be destroyed separately there via destroySurface().
     _impl->release();
-    QString ignored;
-    _impl->gl.destroySurface(ignored);
 }
 
 bool OsmAndAtlasRenderService::isInitialized() const
