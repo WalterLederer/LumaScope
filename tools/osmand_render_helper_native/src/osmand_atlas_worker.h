@@ -61,7 +61,7 @@ public:
     std::size_t queuedTaskCount() const;
     int nativeThreadWaitState();
     unsigned long nativeThreadExitCode();
-    unsigned long nativeThreadId() const;
+    unsigned long nativeThreadId();
 
 private:
     template <typename Result, typename Function>
