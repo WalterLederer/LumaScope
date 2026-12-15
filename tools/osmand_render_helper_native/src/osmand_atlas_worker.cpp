@@ -120,6 +120,17 @@ int OsmAndAtlasWorker::serviceShutdownStage() const
     return _service ? _service->shutdownStage() : -1;
 }
 
+int OsmAndAtlasWorker::runStage() const
+{
+    return _runStage.load(std::memory_order_acquire);
+}
+
+std::size_t OsmAndAtlasWorker::queuedTaskCount() const
+{
+    std::lock_guard<std::mutex> lock(const_cast<std::mutex&>(_queueMutex));
+    return _tasks.size();
+}
+
 void OsmAndAtlasWorker::shutdown()
 {
     if (!_service)
@@ -132,16 +143,22 @@ void OsmAndAtlasWorker::shutdown()
 
 void OsmAndAtlasWorker::run()
 {
+    _runStage.store(1, std::memory_order_release);
     for (;;) {
         std::function<void()> task;
         {
             std::unique_lock<std::mutex> lock(_queueMutex);
+            _runStage.store(2, std::memory_order_release);
             _queueCondition.wait(lock, [this]() { return _stopping || !_tasks.empty(); });
-            if (_tasks.empty() && _stopping)
+            if (_tasks.empty() && _stopping) {
+                _runStage.store(6, std::memory_order_release);
                 return;
+            }
             task = std::move(_tasks.front());
             _tasks.pop();
+            _runStage.store(3, std::memory_order_release);
         }
         task();
+        _runStage.store(4, std::memory_order_release);
     }
 }
