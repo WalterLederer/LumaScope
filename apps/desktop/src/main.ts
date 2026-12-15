@@ -152,8 +152,9 @@ if (process.env.LUMASCOPE_OSMAND_QT_PROBE === '1') {
             size: labelsFrame.width + 'x' + labelsFrame.height,
             alpha: labelsAlpha
           });
-          if (labelsAlpha.transparent === 0 || labelsAlpha.opaque === labelsFrame.width * labelsFrame.height) {
-            throw new Error('Labels-only frame did not preserve a transparent background');
+          const visibleLabelPixels = labelsAlpha.opaque + labelsAlpha.translucent;
+          if (labelsAlpha.transparent === 0 || visibleLabelPixels === 0) {
+            throw new Error('Labels-only frame must contain both transparent background and visible label pixels');
           }
           if (!addon.setLabelsOnly(false)) throw new Error('Could not restore Atlas normal mode');
           const normalFrame = await addon.render(16.3738, 48.2082, 12);
