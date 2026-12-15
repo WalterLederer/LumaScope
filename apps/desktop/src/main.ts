@@ -10,8 +10,11 @@ import UpdateEvents from './app/events/update.events';
 // application state and does not create or modify any Qt application objects.
 if (process.env.LUMASCOPE_OSMAND_QT_PROBE === '1') {
   try {
+    // Use webpack's Node.js require escape hatch so the absolute .node path is
+    // resolved by Electron at runtime instead of webpack's empty context.
+    const nativeRequire = __non_webpack_require__;
     const addonPath = path.resolve(process.cwd(), 'tools/osmand_render_helper_native/dist-msvc/lumascope_osmand_atlas.node');
-    const addon = require(addonPath) as { getQtRuntimeInfo: () => Record<string, unknown> };
+    const addon = nativeRequire(addonPath) as { getQtRuntimeInfo: () => Record<string, unknown> };
     console.info('[OsmAnd Qt probe] Electron main process:', addon.getQtRuntimeInfo());
   } catch (error) {
     console.error('[OsmAnd Qt probe] Failed to load or query native addon:', error);
