@@ -248,19 +248,21 @@ napi_value probeQtOpenGlWorkerContext(napi_env env, napi_callback_info)
                     glVersion = QByteArray(reinterpret_cast<const char*>(
                         context.functions()->glGetString(GL_VERSION)));
 
-                    QOpenGLFramebufferObjectFormat framebufferFormat;
-                    framebufferFormat.setAttachment(QOpenGLFramebufferObject::CombinedDepthStencil);
-                    framebufferFormat.setInternalTextureFormat(GL_RGBA8);
-                    QOpenGLFramebufferObject framebuffer(64, 64, framebufferFormat);
-                    framebufferValid = framebuffer.isValid() && framebuffer.bind();
-                    if (framebufferValid) {
-                        auto* functions = context.functions();
-                        functions->glViewport(0, 0, 64, 64);
-                        functions->glClearColor(0.125f, 0.25f, 0.5f, 1.0f);
-                        functions->glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
-                        functions->glFinish();
-                        renderCompleted = functions->glGetError() == GL_NO_ERROR;
-                        framebuffer.release();
+                    {
+                        QOpenGLFramebufferObjectFormat framebufferFormat;
+                        framebufferFormat.setAttachment(QOpenGLFramebufferObject::CombinedDepthStencil);
+                        framebufferFormat.setInternalTextureFormat(GL_RGBA8);
+                        QOpenGLFramebufferObject framebuffer(64, 64, framebufferFormat);
+                        framebufferValid = framebuffer.isValid() && framebuffer.bind();
+                        if (framebufferValid) {
+                            auto* functions = context.functions();
+                            functions->glViewport(0, 0, 64, 64);
+                            functions->glClearColor(0.125f, 0.25f, 0.5f, 1.0f);
+                            functions->glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+                            functions->glFinish();
+                            renderCompleted = functions->glGetError() == GL_NO_ERROR;
+                            framebuffer.release();
+                        }
                     }
                     context.doneCurrent();
                 });
