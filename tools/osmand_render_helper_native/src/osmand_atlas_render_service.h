@@ -6,6 +6,13 @@
 #include <QString>
 #include <QStringList>
 
+enum class OsmAndAtlasRenderMode
+{
+    Normal,
+    NoLabels,
+    LabelsOnly
+};
+
 class OsmAndAtlasRenderService final
 {
 public:
@@ -25,7 +32,7 @@ public:
         int height,
         QString& errorMessage);
     bool resize(int width, int height, QString& errorMessage);
-    bool setLabelsOnly(bool labelsOnly, QString& errorMessage);
+    bool setRenderMode(OsmAndAtlasRenderMode mode, QString& errorMessage);
     bool render(
         double longitude,
         double latitude,
