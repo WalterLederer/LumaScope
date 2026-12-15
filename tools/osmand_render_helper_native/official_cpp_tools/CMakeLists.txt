@@ -134,6 +134,17 @@ set_target_properties(osmand_atlas_native PROPERTIES
     OUTPUT_NAME "lumascope_osmand_atlas"
 )
 
+# Keep optimized Release behavior while emitting symbols for native shutdown
+# stack analysis in Visual Studio.
+if(MSVC)
+    target_compile_options(osmand_atlas_native PRIVATE /Zi)
+    target_link_options(osmand_atlas_native PRIVATE /DEBUG:FULL)
+    set_target_properties(osmand_atlas_native PROPERTIES
+        PDB_NAME "lumascope_osmand_atlas"
+        COMPILE_PDB_NAME "lumascope_osmand_atlas"
+    )
+endif()
+
 target_include_directories(osmand_render_helper
     PRIVATE
         "${_helper_src_dir}"
