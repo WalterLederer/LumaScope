@@ -1,6 +1,7 @@
 #include <OsmAndCore/QtExtensions.h>
 #include "osmand_atlas_render_service.h"
 #include "osmand_offscreen_gl_context.h"
+#include "osmand_detail_zoom_map_raster_layer_provider.h"
 
 #include <algorithm>
 #include <atomic>
@@ -35,32 +36,6 @@ namespace
 {
 constexpr int kTileSize = 256;
 constexpr int kReadLimit = 0;
-
-class OffscreenAtlasRasterLayerProvider final : public OsmAnd::MapRasterLayerProvider_Software
-{
-public:
-    explicit OffscreenAtlasRasterLayerProvider(
-        const std::shared_ptr<OsmAnd::MapPrimitivesProvider>& primitivesProvider)
-        : OsmAnd::MapRasterLayerProvider_Software(primitivesProvider, true, true, true)
-    {
-    }
-
-    bool obtainData(
-        const OsmAnd::IMapDataProvider::Request& request,
-        std::shared_ptr<OsmAnd::IMapDataProvider::Data>& outData,
-        std::shared_ptr<OsmAnd::Metric>* const pOutMetric = nullptr) override
-    {
-        return OsmAnd::MapRasterLayerProvider_Software::obtainData(request, outData, pOutMetric);
-    }
-
-    void obtainDataAsync(
-        const OsmAnd::IMapDataProvider::Request& request,
-        const OsmAnd::IMapDataProvider::ObtainDataAsyncCallback callback,
-        const bool collectMetric = false) override
-    {
-        OsmAnd::MapRasterLayerProvider_Software::obtainDataAsync(request, callback, collectMetric);
-    }
-};
 
 bool loadStyleChain(
     const QString& selectedPath,
@@ -282,7 +257,7 @@ bool OsmAndAtlasRenderService::initialize(
         _impl->objectsProvider, _impl->primitiviser, kTileSize);
     _impl->symbolsProvider = std::make_shared<OsmAnd::MapObjectsSymbolsProvider>(
         _impl->primitivesProvider, kTileSize, std::shared_ptr<const OsmAnd::SymbolRasterizer>(), true);
-    _impl->rasterProvider = std::make_shared<OffscreenAtlasRasterLayerProvider>(_impl->primitivesProvider);
+    _impl->rasterProvider = std::make_shared<DetailZoomMapRasterLayerProvider>(_impl->primitivesProvider);
 
     _impl->renderer = OsmAnd::createMapRenderer(OsmAnd::MapRendererClass::AtlasMapRenderer_OpenGL2plus);
     if (!_impl->renderer)
