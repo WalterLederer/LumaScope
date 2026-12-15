@@ -98,10 +98,35 @@ napi_value getAtlasShutdownStatus(napi_env env, napi_callback_info)
         "qt-application-reset-complete", "promise-resolved"
     };
     const auto stage = g_atlasShutdownStage.load(std::memory_order_acquire);
-    const char* value = stage >= 0 && stage < static_cast<int>(sizeof(stages) / sizeof(stages[0]))
+    std::string value = stage >= 0 && stage < static_cast<int>(sizeof(stages) / sizeof(stages[0]))
         ? stages[stage] : "unknown";
+
+    if (stage == 2 && g_atlasWorker) {
+        const auto workerStage = g_atlasWorker->shutdownStage();
+        const auto serviceStage = g_atlasWorker->serviceShutdownStage();
+        static const char* const workerStages[] = {
+            "idle", "waiting-for-worker-task", "service-shutdown-running",
+            "service-shutdown-returned", "worker-stop-signaled", "worker-joined"
+        };
+        static const char* const serviceStages[] = {
+            "not-started", "make-current-started", "make-current-complete",
+            "release-rendering-started", "release-rendering-complete",
+            "renderer-reset", "providers-reset", "core-released",
+            "framebuffer-released", "context-destroy-started", "context-destroy-complete"
+        };
+        const auto workerText = workerStage >= 0 && workerStage < 6
+            ? workerStages[workerStage] : "worker-stage-unknown";
+        const auto serviceText = serviceStage >= 0 && serviceStage < 11
+            ? serviceStages[serviceStage] : "service-stage-unknown";
+        value += " [worker=";
+        value += workerText;
+        value += ", service=";
+        value += serviceText;
+        value += "]";
+    }
+
     napi_value result = nullptr;
-    if (g_createStringUtf8(env, value, NAPI_AUTO_LENGTH, &result) != napi_ok)
+    if (g_createStringUtf8(env, value.c_str(), value.size(), &result) != napi_ok)
         return nullptr;
     return result;
 }
