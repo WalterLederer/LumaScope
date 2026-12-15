@@ -1,5 +1,6 @@
 #pragma once
 
+#include <atomic>
 #include <condition_variable>
 #include <cstdint>
 #include <future>
@@ -53,6 +54,8 @@ public:
     RenderResult render(double longitude, double latitude, double zoom, int timeoutMs = 30000);
     void shutdownRenderer();
     void shutdown();
+    int shutdownStage() const;
+    int serviceShutdownStage() const;
 
 private:
     template <typename Result, typename Function>
@@ -80,4 +83,5 @@ private:
     std::thread _thread;
     bool _stopping = false;
     bool _started = false;
+    std::atomic<int> _shutdownStage{0};
 };
