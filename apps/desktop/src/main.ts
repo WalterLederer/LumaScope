@@ -9,12 +9,9 @@ import UpdateEvents from './app/events/update.events';
 // Provided by webpack's Node.js target for loading native modules at runtime.
 declare const __non_webpack_require__: NodeRequire;
 
-// Opt-in native Qt/Electron compatibility probe. It only inspects the Qt
-// application state and does not create or modify any Qt application objects.
+// Opt-in native Qt/Electron compatibility and Atlas rendering probes.
 if (process.env.LUMASCOPE_OSMAND_QT_PROBE === '1') {
   try {
-    // Use webpack's Node.js require escape hatch so the absolute .node path is
-    // resolved by Electron at runtime instead of webpack's empty context.
     const nativeRequire = __non_webpack_require__;
     const addonPath = path.resolve(process.cwd(), 'tools/osmand_render_helper_native/dist-msvc/lumascope_osmand_atlas.node');
     const addon = nativeRequire(addonPath) as {
@@ -23,6 +20,14 @@ if (process.env.LUMASCOPE_OSMAND_QT_PROBE === '1') {
       probeQtOpenGlWorkerContext: () => Record<string, unknown>;
       startQtPersistentRuntimeProbe: () => Record<string, unknown>;
       shutdownQtPersistentRuntimeProbe: () => Record<string, unknown>;
+      initialize: (resourcesRoot: string, styleFile: string, obfFiles: string[], width: number, height: number) => boolean;
+      render: (longitude: number, latitude: number, zoom: number) => Promise<{
+        pixels: Buffer;
+        width: number;
+        height: number;
+        stride: number;
+      }>;
+      shutdown: () => boolean;
     };
     console.info('[OsmAnd Qt probe] Electron main process:', addon.getQtRuntimeInfo());
     if (process.env.LUMASCOPE_OSMAND_QT_GUI_PROBE === '1') {
@@ -40,13 +45,56 @@ if (process.env.LUMASCOPE_OSMAND_QT_PROBE === '1') {
         });
       }
     }
+    if (process.env.LUMASCOPE_OSMAND_ATLAS_RENDER_PROBE === '1') {
+      const resourcesRoot = 'D:\\Maps\\Maps.Austria\\OsmAnd\\resources\\OsmAnd-resources-master';
+      const styleFile = path.join(resourcesRoot, 'rendering_styles', 'default.render.xml');
+      const obfFile = 'D:\\Maps\\Maps.Austria\\OsmAnd\\net.osmand.plus\\files\\Austria_wien_europe.obf';
+      try {
+        console.info('[OsmAnd Atlas Node-API probe] Initializing:', { resourcesRoot, styleFile, obfFile });
+        addon.initialize(resourcesRoot, styleFile, [obfFile], 1024, 768);
+        console.info('[OsmAnd Atlas Node-API probe] Initialized.');
+        void addon.render(16.3738, 48.2082, 12).then(frame => {
+          let nonTransparentPixels = 0;
+          let nonBlackPixels = 0;
+          for (let offset = 0; offset + 3 < frame.pixels.length; offset += 4) {
+            if (frame.pixels[offset + 3] !== 0) nonTransparentPixels++;
+            if (frame.pixels[offset] !== 0 || frame.pixels[offset + 1] !== 0 || frame.pixels[offset + 2] !== 0) {
+              nonBlackPixels++;
+            }
+          }
+          console.info('[OsmAnd Atlas Node-API probe] Render completed:', {
+            width: frame.width,
+            height: frame.height,
+            stride: frame.stride,
+            byteLength: frame.pixels.length,
+            nonTransparentPixels,
+            nonBlackPixels
+          });
+        }).catch(error => {
+          console.error('[OsmAnd Atlas Node-API probe] Render failed:', error);
+        }).finally(() => {
+          try {
+            console.info('[OsmAnd Atlas Node-API probe] Shutdown:', addon.shutdown());
+          } catch (error) {
+            console.error('[OsmAnd Atlas Node-API probe] Shutdown failed:', error);
+          }
+        });
+      } catch (error) {
+        console.error('[OsmAnd Atlas Node-API probe] Initialization failed:', error);
+        try {
+          console.info('[OsmAnd Atlas Node-API probe] Shutdown after initialization failure:', addon.shutdown());
+        } catch (shutdownError) {
+          console.error('[OsmAnd Atlas Node-API probe] Cleanup failed:', shutdownError);
+        }
+      }
+    }
   } catch (error) {
     console.error('[OsmAnd Qt probe] Failed to load or query native addon:', error);
   }
 }
 
 const isImageFileArgument = (value: string): boolean =>
-  /\.(?:avif|bmp|gif|hdr|heic|heif|jpe?g|jxl|jxr|dng|rw2|raw|png|svg|tiff?|webp|exr)$/i.test(value);
+  /\\.(?:avif|bmp|gif|hdr|heic|heif|jpe?g|jxl|jxr|dng|rw2|raw|png|svg|tiff?|webp|exr)$/i.test(value);
 
 export default class Main {
   static initialize(): boolean {
