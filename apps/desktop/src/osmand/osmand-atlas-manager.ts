@@ -1813,7 +1813,7 @@ export class OsmAndAtlasManager {
       .replace(/[^a-zA-Z0-9_-]/g, '_')
       .toLowerCase();
     const cacheFile = join(
-      this.cachePath, labelsOnly ? 'labels-xyz-1024-v2' : 'xyz-1024-v2', mapCacheKey, densityCacheKey,
+      this.cachePath, labelsOnly ? 'labels-xyz-1024-v1' : 'xyz-1024-v1', mapCacheKey, densityCacheKey,
       ...(labelsOnly ? [] : ['detail-' + detailZoomCacheKey]), styleCacheKey,
       String(z), String(tileX), tileY + '.png'
     );
