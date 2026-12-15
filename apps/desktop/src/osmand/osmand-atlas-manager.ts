@@ -913,7 +913,29 @@ export class OsmAndAtlasManager {
   }
 
   private readSavedResourcesPath(): string {
-    return getOfflineFileEntries(readAppSettings()).find(entry => entry.type === 'osmand-resources')?.path ?? '';
+    const settings = readAppSettings();
+    const osmand = settings.osmand as Record<string, unknown> | undefined;
+    const configuredPath = osmand?.resourcesPath;
+    return typeof configuredPath === 'string' && configuredPath.trim()
+      ? configuredPath.trim()
+      : getOfflineFileEntries(settings).find(entry => entry.type === 'osmand-resources')?.path ?? '';
+  }
+
+  private refreshSavedRenderConfiguration(): void {
+    const savedResourcesPath = this.readSavedResourcesPath();
+    if (savedResourcesPath && savedResourcesPath !== this.resourcesPath) {
+      this.resourcesPath = savedResourcesPath;
+      this.geoNamesPoiIconCatalogCache = null;
+    }
+    const savedStyle = this.readSavedStyleFileName();
+    const savedStylePath = this.resourcesPath ? join(this.resourcesPath, 'rendering_styles', savedStyle) : '';
+    if (savedStyle !== this.styleFileName && savedStylePath && existsSync(savedStylePath)) {
+      this.styleFileName = savedStyle;
+      this.stylePath = savedStylePath;
+      this.pendingTiles.clear();
+    } else if (this.resourcesPath) {
+      this.stylePath = savedStylePath;
+    }
   }
 
   private readSavedStyleFileName(): string {
@@ -1726,9 +1748,10 @@ export class OsmAndAtlasManager {
     requestedDisplayScale?: number, forceRender = false, labelsOnly = false, tileSize = ATLAS_TILE_SIZE, requestedDetailZoom = 0,
     renderMode: OsmAndNativeRenderMode = labelsOnly ? 'labels-only' : 'normal'
   ): Promise<OsmAndAtlasTileResult> => {
+    await this.styleChange;
+    this.refreshSavedRenderConfiguration();
     await this.refreshSelectedObf();
     await this.ensureRenderWorkerPools();
-    await this.styleChange;
     // OBF selection is refreshed by getRuntimeStatus() during map initialization.
     // Do not reread settings and stat every selected OBF for every tile request.
     const minimumZoom = 1;
