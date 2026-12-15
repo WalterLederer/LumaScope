@@ -1730,7 +1730,7 @@ export class OsmAndAtlasManager {
     requestedDisplayScale?: number, forceRender = false, labelsOnly = false, tileSize = ATLAS_TILE_SIZE, requestedDetailZoom = 0,
     renderMode: OsmAndNativeRenderMode = labelsOnly ? 'labels-only' : 'normal'
   ): Promise<OsmAndAtlasTileResult> => {
-    if (labelsOnly) await this.refreshSelectedObf();
+    await this.refreshSelectedObf();
     await this.ensureRenderWorkerPools();
     await this.styleChange;
     // OBF selection is refreshed by getRuntimeStatus() during map initialization.
@@ -1787,7 +1787,7 @@ export class OsmAndAtlasManager {
       String(z), String(tileX), tileY + '.png'
     );
 
-    let tilePixels = forceRender ? null : await this.readCachedTile(cacheFile, labelsOnly, tileSize);
+    let tilePixels = forceRender ? null : await this.readCachedTile(cacheFile, labelsOnly || renderMode === 'no-labels', tileSize);
     let geometryMessages: string[] = [];
     let queueWaitMs: number | undefined;
     const cacheHit = tilePixels !== null;
@@ -1916,7 +1916,7 @@ export class OsmAndAtlasManager {
           rgbMin: pixelDiagnostics.rgbMin, rgbMax: pixelDiagnostics.rgbMax
         });
       }
-      return rendered;
+      return { pixels, geometryMessages: [], queueWaitMs: Date.now() - queuedAt };
     }
 
     await mkdir(dirname(cacheFile), { recursive: true });
