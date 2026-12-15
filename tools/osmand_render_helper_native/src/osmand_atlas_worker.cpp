@@ -33,7 +33,10 @@ bool OsmAndAtlasWorker::destroySurface(QString& errorMessage)
         errorMessage.clear();
         return true;
     }
-    return _service->destroySurface(errorMessage);
+    if (!_service->destroySurface(errorMessage))
+        return false;
+    _service.reset();
+    return true;
 }
 
 bool OsmAndAtlasWorker::initialize(
@@ -81,27 +84,31 @@ OsmAndAtlasWorker::RenderResult OsmAndAtlasWorker::render(
     return result;
 }
 
+void OsmAndAtlasWorker::shutdownRenderer()
+{
+    if (!_service || !_started || !_thread.joinable())
+        return;
+
+    try {
+        invoke<void>([this]() { _service->shutdown(); });
+    } catch (...) {
+    }
+    {
+        std::lock_guard<std::mutex> lock(_queueMutex);
+        _stopping = true;
+    }
+    _queueCondition.notify_one();
+    _thread.join();
+    _started = false;
+}
+
 void OsmAndAtlasWorker::shutdown()
 {
     if (!_service)
         return;
-
-    if (_started && _thread.joinable()) {
-        try {
-            invoke<void>([this]() { _service->shutdown(); });
-        } catch (...) {
-        }
-        {
-            std::lock_guard<std::mutex> lock(_queueMutex);
-            _stopping = true;
-        }
-        _queueCondition.notify_one();
-        _thread.join();
-        _started = false;
-    }
-
+    shutdownRenderer();
     QString ignored;
-    _service->destroySurface(ignored);
+    destroySurface(ignored);
     _service.reset();
 }
 
