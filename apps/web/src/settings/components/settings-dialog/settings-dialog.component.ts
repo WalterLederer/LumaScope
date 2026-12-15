@@ -314,7 +314,7 @@ export class SettingsPanelComponent {
     }
 
     if (program === 'osmand_atlas_render_helper.exe') {
-      return 'C++ OsmAnd Atlas vector-map renderer (OsmAnd Core / Qt): reads .obf maps, OsmAnd resources and rendering-style XML; produces variable-size RGBA XYZ tiles (256px and 1024px modes) with display-density scaling and disk caching';
+      return 'C++ OsmAnd Atlas vector-map renderer (OsmAnd Core / Qt): reads .obf maps, OsmAnd resources and rendering-style XML; produces 1024px RGBA XYZ tiles with display-density scaling and disk caching';
     }
 
     if (program === 'osmand_render_helper.exe') {
