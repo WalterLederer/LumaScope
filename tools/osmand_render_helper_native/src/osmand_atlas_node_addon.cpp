@@ -29,6 +29,7 @@ namespace
 {
 std::unique_ptr<QGuiApplication> g_persistentProbeApplication;
 std::unique_ptr<QOffscreenSurface> g_persistentProbeSurface;
+std::unique_ptr<OsmAndAtlasWorker> g_atlasWorker;
 std::atomic<int> g_atlasShutdownStage{0};
 
 decltype(&napi_get_version) g_getVersion = nullptr;
@@ -465,7 +466,6 @@ napi_value shutdownQtPersistentRuntimeProbe(napi_env env, napi_callback_info)
 
 
 
-std::unique_ptr<OsmAndAtlasWorker> g_atlasWorker;
 bool g_atlasShutdownPending = false;
 std::size_t g_pendingAtlasRenders = 0;
 
