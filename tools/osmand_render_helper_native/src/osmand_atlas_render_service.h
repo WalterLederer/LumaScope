@@ -25,6 +25,7 @@ public:
         int height,
         QString& errorMessage);
     bool resize(int width, int height, QString& errorMessage);
+    bool setLabelsOnly(bool labelsOnly, QString& errorMessage);
     bool render(
         double longitude,
         double latitude,
