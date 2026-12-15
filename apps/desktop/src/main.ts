@@ -27,7 +27,7 @@ if (process.env.LUMASCOPE_OSMAND_QT_PROBE === '1') {
         height: number;
         stride: number;
       }>;
-      shutdown: () => boolean;
+      shutdown: () => Promise<boolean>;
     };
     const atlasRenderProbeEnabled = process.env.LUMASCOPE_OSMAND_ATLAS_RENDER_PROBE === '1';
     console.info('[OsmAnd Qt probe] Electron main process:', addon.getQtRuntimeInfo());
@@ -75,9 +75,9 @@ if (process.env.LUMASCOPE_OSMAND_QT_PROBE === '1') {
           });
         }).catch(error => {
           console.error('[OsmAnd Atlas Node-API probe] Render failed:', error);
-        }).finally(() => {
+        }).finally(async () => {
           try {
-            console.info('[OsmAnd Atlas Node-API probe] Shutdown:', addon.shutdown());
+            console.info('[OsmAnd Atlas Node-API probe] Shutdown:', await addon.shutdown());
           } catch (error) {
             console.error('[OsmAnd Atlas Node-API probe] Shutdown failed:', error);
           }
