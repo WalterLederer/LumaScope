@@ -79,7 +79,7 @@ private:
     void run();
 
     std::unique_ptr<OsmAndAtlasRenderService> _service;
-    std::mutex _queueMutex;
+    mutable std::mutex _queueMutex;
     std::condition_variable _queueCondition;
     std::queue<std::function<void()>> _tasks;
     std::thread _thread;
