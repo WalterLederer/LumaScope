@@ -79,12 +79,22 @@ class OsmAndTileCacheWriter {
   private worker: Worker | null = null;
   private nextId = 0;
   private readonly staged = new Map<string, PendingCacheTile>();
+  private readonly stagedByPath = new Map<string, string>();
   private readonly pendingWrites = new Map<number, string>();
 
   stage(path: string, pixels: Uint8Array, width: number, height: number): string | null {
-    if (this.staged.size >= MAX_STAGED_TILES) return null;
+    const existing = this.stagedByPath.get(path);
+    if (existing) return existing;
+    while (this.staged.size >= MAX_STAGED_TILES) {
+      const oldest = this.staged.keys().next().value as string | undefined;
+      if (!oldest) return null;
+      const removed = this.staged.get(oldest);
+      this.staged.delete(oldest);
+      if (removed) this.stagedByPath.delete(removed.path);
+    }
     const token = (++this.nextId).toString(36);
     this.staged.set(token, { path, pixels, width, height });
+    this.stagedByPath.set(path, token);
     return token;
   }
 
@@ -92,6 +102,7 @@ class OsmAndTileCacheWriter {
     const tile = this.staged.get(token);
     if (!tile) return;
     this.staged.delete(token);
+    this.stagedByPath.delete(tile.path);
     try {
       const worker = this.getWorker();
       const id = ++this.nextId;
@@ -108,7 +119,9 @@ class OsmAndTileCacheWriter {
   }
 
   discard(token: string): void {
+    const tile = this.staged.get(token);
     this.staged.delete(token);
+    if (tile) this.stagedByPath.delete(tile.path);
   }
 
   private getWorker(): Worker {
