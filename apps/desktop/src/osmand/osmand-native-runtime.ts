@@ -1,6 +1,6 @@
 import { app } from 'electron';
 import { existsSync } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
+import { delimiter, dirname, join, resolve } from 'node:path';
 
 declare const __non_webpack_require__: NodeRequire;
 
@@ -101,7 +101,10 @@ class OsmAndNativeRuntime {
       throw new Error('OsmAnd MSVC Node-API addon not found: ' + addonPath);
     }
     const runtimeDirectory = dirname(addonPath);
-    process.env.PATH = [runtimeDirectory, process.env.PATH || ''].filter(Boolean).join(';');
+    const pathEntries = (process.env.PATH || '').split(delimiter).filter(Boolean);
+    if (!pathEntries.some(entry => entry.toLowerCase() === runtimeDirectory.toLowerCase())) {
+      process.env.PATH = [runtimeDirectory, ...pathEntries].join(delimiter);
+    }
     if (!process.env.QT_QPA_PLATFORM_PLUGIN_PATH && existsSync(join(runtimeDirectory, 'platforms', 'qwindows.dll'))) {
       process.env.QT_QPA_PLATFORM_PLUGIN_PATH = join(runtimeDirectory, 'platforms');
     }
