@@ -108,9 +108,10 @@ class OsmAndTileCacheWriter {
     this.staged.delete(token);
     this.stagedByPath.delete(tile.path);
     if (this.pendingWrites.size >= MAX_PENDING_WRITES) return;
+    let id: number | undefined;
     try {
       const worker = this.getWorker();
-      const id = ++this.nextId;
+      id = ++this.nextId;
       // The copy happens only after MapLibre has created its bitmap. Transfer
       // the dedicated ArrayBuffer so PNG encoding never blocks the main thread.
       const pixels = Uint8Array.from(tile.pixels);
@@ -119,6 +120,7 @@ class OsmAndTileCacheWriter {
         id, path: tile.path, width: tile.width, height: tile.height, pixels
       }, [pixels.buffer as ArrayBuffer]);
     } catch (error) {
+      if (id !== undefined) this.pendingWrites.delete(id);
       console.warn('[OsmAnd tile cache] Background cache write could not be queued:', error);
     }
   }
