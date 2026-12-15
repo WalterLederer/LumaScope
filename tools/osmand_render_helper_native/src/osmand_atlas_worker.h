@@ -89,6 +89,7 @@ private:
     std::thread _thread;
     bool _stopping = false;
     bool _started = false;
+    bool _coreRuntimeAcquired = false;
     std::atomic<int> _shutdownStage{0};
     std::atomic<int> _runStage{0};
     std::atomic<int> _entryStage{0};
