@@ -167,7 +167,7 @@ unsigned long OsmAndAtlasWorker::nativeThreadExitCode()
     return exitCode;
 }
 
-unsigned long OsmAndAtlasWorker::nativeThreadId() const
+unsigned long OsmAndAtlasWorker::nativeThreadId()
 {
     return _thread.joinable() ? static_cast<unsigned long>(_thread.get_id() == std::thread::id{} ? 0 : GetThreadId(_thread.native_handle())) : 0;
 }
