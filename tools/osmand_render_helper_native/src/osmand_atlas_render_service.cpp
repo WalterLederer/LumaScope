@@ -338,6 +338,15 @@ bool OsmAndAtlasRenderService::setLabelsOnly(bool labelsOnly, QString& errorMess
     if (!_impl->gl.makeCurrent(errorMessage) || !_impl->gl.bindFramebuffer(errorMessage))
         return false;
 
+    // OsmAnd's QWidget renderer applies these stage settings before
+    // initializeRendering(). Changing them on an already initialized Atlas
+    // renderer does not reliably rebuild its rendering stages, so release only
+    // the renderer's GL resources here. Keep the renderer, providers, Core
+    // runtime, worker thread and GL context alive; render() will initialize
+    // rendering again after applying the next camera.
+    if (_impl->renderer->isRenderingInitialized())
+        _impl->renderer->releaseRendering(false);
+
     auto debugSettings = _impl->renderer->getDebugSettings();
     if (!debugSettings)
     {
@@ -347,8 +356,7 @@ bool OsmAndAtlasRenderService::setLabelsOnly(bool labelsOnly, QString& errorMess
     debugSettings->disableSkyStage = labelsOnly;
     debugSettings->disableMapLayersStage = labelsOnly;
     _impl->renderer->setDebugSettings(debugSettings);
-    if (labelsOnly)
-        _impl->renderer->resetMapTarget();
+    _impl->renderer->resetMapTarget();
     _impl->labelsOnly = labelsOnly;
     return true;
 }
