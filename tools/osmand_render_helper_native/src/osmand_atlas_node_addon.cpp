@@ -1,6 +1,7 @@
 #define NAPI_VERSION 8
 #define NAPI_EXTERN
 #include <node_api.h>
+#include <cstdio>
 
 #include <windows.h>
 
@@ -614,20 +615,20 @@ napi_value initializeAtlas(napi_env env, napi_callback_info info)
     char* arguments[] = { applicationName, nullptr };
     int argumentCount = 1;
     try {
-        qInfo().noquote() << "[Atlas init] creating QGuiApplication";
+        std::fprintf(stderr, "[Atlas init] creating QGuiApplication\n"); std::fflush(stderr);
         g_persistentProbeApplication = std::make_unique<QGuiApplication>(argumentCount, arguments);
-        qInfo().noquote() << "[Atlas init] QGuiApplication created";
+        std::fprintf(stderr, "[Atlas init] QGuiApplication created\n"); std::fflush(stderr);
         g_persistentProbeApplication->setQuitOnLastWindowClosed(false);
-        qInfo().noquote() << "[Atlas init] creating worker";
+        std::fprintf(stderr, "[Atlas init] creating worker\n"); std::fflush(stderr);
         g_atlasWorker = std::make_unique<OsmAndAtlasWorker>();
-        qInfo().noquote() << "[Atlas init] worker created; creating offscreen surface";
+        std::fprintf(stderr, "[Atlas init] worker created; creating offscreen surface\n"); std::fflush(stderr);
         QString error;
         const bool surfaceCreated = g_atlasWorker->createSurface(error);
-        qInfo().noquote() << "[Atlas init] createSurface returned" << surfaceCreated << error;
-        qInfo().noquote() << "[Atlas init] entering worker initialize";
+        std::fprintf(stderr, "[Atlas init] createSurface returned=%d error=%s\n", surfaceCreated ? 1 : 0, error.toUtf8().constData()); std::fflush(stderr);
+        std::fprintf(stderr, "[Atlas init] entering worker initialize\n"); std::fflush(stderr);
         const bool atlasInitialized = surfaceCreated
             && g_atlasWorker->initialize(resourcesRoot, styleFile, obfFiles, width, height, error);
-        qInfo().noquote() << "[Atlas init] worker initialize returned" << atlasInitialized << error;
+        std::fprintf(stderr, "[Atlas init] worker initialize returned=%d error=%s\n", atlasInitialized ? 1 : 0, error.toUtf8().constData()); std::fflush(stderr);
         if (!atlasInitialized) {
             g_atlasWorker->shutdown();
             g_atlasWorker.reset();
