@@ -43,18 +43,20 @@ bool OsmAndAtlasWorker::createSurface(QString& errorMessage)
 
 bool OsmAndAtlasWorker::destroySurface(QString& errorMessage)
 {
-    if (_service && !_service->destroySurface(errorMessage))
-        return false;
-
-    _service.reset();
-
     if (_coreRuntimeAcquired) {
         auto* const application = QCoreApplication::instance();
         if (!application || QThread::currentThread() != application->thread()) {
             errorMessage = QStringLiteral("OsmAnd Core must be released on the Qt application thread");
             return false;
         }
+    }
 
+    if (_service && !_service->destroySurface(errorMessage))
+        return false;
+
+    _service.reset();
+
+    if (_coreRuntimeAcquired) {
         // ObfsCollection_P schedules its QFileSystemWatcher for deferred
         // deletion on OsmAnd's gMainThread. Drain those deletions before
         // ReleaseCore tears down the application-thread host.
@@ -95,6 +97,10 @@ bool OsmAndAtlasWorker::initialize(
         });
     } catch (const std::exception& exception) {
         errorMessage = QString::fromUtf8(exception.what());
+        try {
+            invoke<void>([this]() { _service->shutdown(); });
+        } catch (...) {
+        }
     }
 
     if (!initialized) {
