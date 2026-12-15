@@ -389,11 +389,19 @@ bool OsmAndAtlasRenderService::render(
 
     QElapsedTimer elapsed;
     elapsed.start();
+    unsigned int frameCount = 0;
+    unsigned int preparedFrameCount = 0;
+    bool lastFramePrepared = false;
     while (elapsed.elapsed() < timeoutMs)
     {
         _impl->renderer->update();
-        if (_impl->renderer->prepareFrame())
+        lastFramePrepared = _impl->renderer->prepareFrame();
+        if (lastFramePrepared)
+        {
+            ++preparedFrameCount;
             _impl->renderer->renderFrame();
+        }
+        ++frameCount;
         QCoreApplication::processEvents(QEventLoop::AllEvents, 5);
         if (_impl->renderer->isIdle() && !_impl->renderer->isFrameInvalidated())
             break;
@@ -401,10 +409,19 @@ bool OsmAndAtlasRenderService::render(
     }
     if (!_impl->renderer->isIdle() || _impl->renderer->isFrameInvalidated())
     {
-        errorMessage = QStringLiteral("Atlas rendering did not settle within %1 ms (%2 active requests: %3)")
+        errorMessage = QStringLiteral(
+            "Atlas rendering did not settle within %1 ms "
+            "(activeRequests=%2, reason=%3, frames=%4, preparedFrames=%5, "
+            "lastFramePrepared=%6, frameUpdateCallbacks=%7, idle=%8, invalidated=%9)")
             .arg(timeoutMs)
             .arg(_impl->renderer->getActiveResourceRequestsCount())
-            .arg(_impl->renderer->getNotIdleReason());
+            .arg(_impl->renderer->getNotIdleReason())
+            .arg(frameCount)
+            .arg(preparedFrameCount)
+            .arg(lastFramePrepared ? QStringLiteral("true") : QStringLiteral("false"))
+            .arg(_impl->frameUpdateRequests.load(std::memory_order_relaxed))
+            .arg(_impl->renderer->isIdle() ? QStringLiteral("true") : QStringLiteral("false"))
+            .arg(_impl->renderer->isFrameInvalidated() ? QStringLiteral("true") : QStringLiteral("false"));
         return false;
     }
 
