@@ -9,6 +9,7 @@ import { IpcHandler } from '../app/decorators/ipc-handler';
 import { registerAppShutdownTask, stopChildProcess } from '../app/shutdown-tasks';
 import { getOfflineFileEntries, readAppSettings, updateAppSettingsSection } from '../settings/app-settings';
 import { osmandNativeRuntime, type OsmAndNativeRenderMode } from './osmand-native-runtime';
+import { osmandTileCacheWriter } from './osmand-tile-cache-writer';
 
 interface HillshadeDatabaseInfo { id: string; path: string; enabled: boolean; available: boolean; lastModified: number | null; sizeBytes: number | null; }
 
