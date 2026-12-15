@@ -37,6 +37,7 @@ public:
         int timeoutMs = 30000);
     void shutdown();
     bool isInitialized() const;
+    int shutdownStage() const;
 
 private:
     class Impl;
