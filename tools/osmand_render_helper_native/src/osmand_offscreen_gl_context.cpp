@@ -42,13 +42,8 @@ OsmAndOffscreenGlContext::~OsmAndOffscreenGlContext()
 
     if (_impl->context && QThread::currentThread() == _impl->ownerThread)
     {
-        const bool wasCurrent = QOpenGLContext::currentContext() == _impl->context.get();
-        if (!wasCurrent && _impl->surface)
-            _impl->context->makeCurrent(_impl->surface);
-        _impl->framebuffer.reset();
-        if (QOpenGLContext::currentContext() == _impl->context.get())
-            _impl->context->doneCurrent();
-        _impl->context.reset();
+        QString ignored;
+        destroyContext(ignored);
     }
 
     if (_impl->surface)
@@ -150,6 +145,33 @@ bool OsmAndOffscreenGlContext::initializeContext(int width, int height, QString&
         _impl->ownerThread = nullptr;
         return false;
     }
+    return true;
+}
+
+bool OsmAndOffscreenGlContext::destroyContext(QString& errorMessage)
+{
+    if (!_impl->context)
+    {
+        _impl->ownerThread = nullptr;
+        return true;
+    }
+    if (!_impl->onOwnerThread(errorMessage))
+        return false;
+
+    if (QOpenGLContext::currentContext() != _impl->context.get())
+    {
+        if (!_impl->surface || !_impl->context->makeCurrent(_impl->surface))
+        {
+            errorMessage = QStringLiteral("Failed to make offscreen OpenGL context current for destruction");
+            return false;
+        }
+    }
+
+    _impl->framebuffer.reset();
+    if (QOpenGLContext::currentContext() == _impl->context.get())
+        _impl->context->doneCurrent();
+    _impl->context.reset();
+    _impl->ownerThread = nullptr;
     return true;
 }
 
