@@ -537,6 +537,9 @@ export class OsmAndManager {
     if (!Number.isInteger(x) || !Number.isInteger(y) || x < 0 || y < 0 || x >= tileCount || y >= tileCount) {
       throw new Error('Invalid XYZ tile coordinates.');
     }
+    if (!this.obfPaths.length) {
+      return { width: TILE_SIZE, height: TILE_SIZE, stride: TILE_SIZE * 4, pixels: new Uint8Array(TILE_BYTES), cacheHit: false };
+    }
 
     const styleCacheKey = this.styleFileName.replace(/\.render\.xml$/i, '').replace(/[^a-zA-Z0-9_-]/g, '_').toLowerCase();
     const mapCacheKey = this.obfPaths.length
