@@ -89,17 +89,35 @@ void OsmAndAtlasWorker::shutdownRenderer()
     if (!_service || !_started || !_thread.joinable())
         return;
 
+    _shutdownStage.store(1, std::memory_order_release);
     try {
-        invoke<void>([this]() { _service->shutdown(); });
+        invoke<void>([this]() {
+            _shutdownStage.store(2, std::memory_order_release);
+            _service->shutdown();
+            _shutdownStage.store(3, std::memory_order_release);
+        });
     } catch (...) {
+        _shutdownStage.store(-1, std::memory_order_release);
     }
     {
         std::lock_guard<std::mutex> lock(_queueMutex);
         _stopping = true;
     }
+    _shutdownStage.store(4, std::memory_order_release);
     _queueCondition.notify_one();
     _thread.join();
     _started = false;
+    _shutdownStage.store(5, std::memory_order_release);
+}
+
+int OsmAndAtlasWorker::shutdownStage() const
+{
+    return _shutdownStage.load(std::memory_order_acquire);
+}
+
+int OsmAndAtlasWorker::serviceShutdownStage() const
+{
+    return _service ? _service->shutdownStage() : -1;
 }
 
 void OsmAndAtlasWorker::shutdown()
