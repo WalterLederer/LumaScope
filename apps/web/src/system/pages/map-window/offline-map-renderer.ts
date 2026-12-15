@@ -242,7 +242,7 @@ export function registerOsmAndTileProtocol(desktop: Desktop): void {
     emitOsmAndTileStatus({ ...tileCoordinates, status: 'loading' });
     try {
       const tile = await runOfflineRenderTask(
-        () => desktop.OsmAndAtlas.renderNoLabelsTile(zoom, column, row),
+        () => desktop.OsmAnd.renderTile(zoom, column, row),
         'OsmAnd', `Tile z${zoom}/${column}/${row}`
       );
       if (abortController.signal.aborted) throw new Error('OsmAnd tile request was cancelled.');
