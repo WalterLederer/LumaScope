@@ -131,6 +131,7 @@ public:
     std::shared_ptr<OsmAnd::MapRasterLayerProvider_Software> rasterProvider;
     std::shared_ptr<OsmAnd::IMapRenderer> renderer;
     std::atomic<unsigned int> frameUpdateRequests{0};
+    std::atomic<int> shutdownStage{0};
     QThread* ownerThread = nullptr;
     int width = 0;
     int height = 0;
@@ -147,12 +148,21 @@ public:
 
     void release()
     {
+        shutdownStage.store(0, std::memory_order_release);
         QString ignored;
         if (gl.isInitialized() && onOwnerThread(ignored))
             gl.makeCurrent(ignored);
+        shutdownStage.store(2, std::memory_order_release);
+
         if (renderer && renderer->isRenderingInitialized())
+        {
+            shutdownStage.store(3, std::memory_order_release);
             renderer->releaseRendering(false);
+        }
+        shutdownStage.store(4, std::memory_order_release);
         renderer.reset();
+        shutdownStage.store(5, std::memory_order_release);
+
         rasterProvider.reset();
         symbolsProvider.reset();
         primitivesProvider.reset();
@@ -161,18 +171,25 @@ public:
         environment.reset();
         obfs.reset();
         styles.reset();
+        shutdownStage.store(6, std::memory_order_release);
+
         if (coreAcquired)
         {
             OsmAndCoreRuntime::instance().release();
             coreAcquired = false;
         }
+        shutdownStage.store(7, std::memory_order_release);
+
         if (gl.isInitialized())
         {
             gl.releaseFramebuffer();
             gl.doneCurrent();
         }
+        shutdownStage.store(8, std::memory_order_release);
         QString contextError;
+        shutdownStage.store(9, std::memory_order_release);
         gl.destroyContext(contextError);
+        shutdownStage.store(10, std::memory_order_release);
         width = height = 0;
         configured = false;
         ownerThread = nullptr;
@@ -450,4 +467,9 @@ void OsmAndAtlasRenderService::shutdown()
 bool OsmAndAtlasRenderService::isInitialized() const
 {
     return _impl && _impl->configured && _impl->renderer && _impl->gl.isInitialized();
+}
+
+int OsmAndAtlasRenderService::shutdownStage() const
+{
+    return _impl ? _impl->shutdownStage.load(std::memory_order_acquire) : -1;
 }
