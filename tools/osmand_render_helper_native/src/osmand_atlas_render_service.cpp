@@ -171,6 +171,8 @@ public:
             gl.releaseFramebuffer();
             gl.doneCurrent();
         }
+        QString contextError;
+        gl.destroyContext(contextError);
         width = height = 0;
         configured = false;
         ownerThread = nullptr;
@@ -185,6 +187,21 @@ OsmAndAtlasRenderService::OsmAndAtlasRenderService()
 OsmAndAtlasRenderService::~OsmAndAtlasRenderService()
 {
     shutdown();
+}
+
+bool OsmAndAtlasRenderService::createSurface(QString& errorMessage)
+{
+    if (isInitialized())
+    {
+        errorMessage = QStringLiteral("Atlas service is already initialized");
+        return false;
+    }
+    return _impl->gl.createSurface(errorMessage);
+}
+
+bool OsmAndAtlasRenderService::destroySurface(QString& errorMessage)
+{
+    return _impl->gl.destroySurface(errorMessage);
 }
 
 bool OsmAndAtlasRenderService::initialize(
@@ -211,8 +228,11 @@ bool OsmAndAtlasRenderService::initialize(
         return false;
     }
 
+    if (!_impl->gl.hasSurface() && !_impl->gl.createSurface(errorMessage))
+        return false;
+
     _impl->ownerThread = QThread::currentThread();
-    if (!_impl->gl.initialize(width, height, errorMessage)
+    if (!_impl->gl.initializeContext(width, height, errorMessage)
         || !_impl->gl.makeCurrent(errorMessage)
         || !_impl->gl.bindFramebuffer(errorMessage))
     {
@@ -401,8 +421,12 @@ bool OsmAndAtlasRenderService::render(
 
 void OsmAndAtlasRenderService::shutdown()
 {
-    if (_impl)
-        _impl->release();
+    if (!_impl)
+        return;
+
+    _impl->release();
+    QString ignored;
+    _impl->gl.destroySurface(ignored);
 }
 
 bool OsmAndAtlasRenderService::isInitialized() const
