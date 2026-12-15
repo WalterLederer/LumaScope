@@ -12,7 +12,8 @@ const MAX_STAGED_TILES = 24;
 const workerSource = String.raw`
 const { parentPort } = require('node:worker_threads');
 const { deflateSync } = require('node:zlib');
-const { writeFile, rename, unlink } = require('node:fs/promises');
+const { mkdir, writeFile, rename, unlink } = require('node:fs/promises');
+const { dirname } = require('node:path');
 
 const crcTable = new Uint32Array(256);
 for (let n = 0; n < 256; n++) {
@@ -59,6 +60,7 @@ async function writeTile(message) {
     chunk('IEND', Buffer.alloc(0))
   ]);
   const temporary = path + '.' + process.pid + '.' + id + '.tmp';
+  await mkdir(dirname(path), { recursive: true });
   try {
     await writeFile(temporary, png);
     await rename(temporary, path);
