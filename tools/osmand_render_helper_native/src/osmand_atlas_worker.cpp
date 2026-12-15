@@ -1,3 +1,4 @@
+#include <OsmAndCore/QtExtensions.h>
 #include "osmand_atlas_worker.h"
 
 #include "osmand_atlas_render_service.h"
