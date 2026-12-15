@@ -7,6 +7,7 @@
 #include <cstdint>
 
 #include <QCoreApplication>
+#include <QFileInfo>
 #include <QGuiApplication>
 #include <QOffscreenSurface>
 #include <QThread>
