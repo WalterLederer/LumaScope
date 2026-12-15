@@ -150,6 +150,7 @@ public:
     {
         shutdownStage.store(0, std::memory_order_release);
         QString ignored;
+        shutdownStage.store(1, std::memory_order_release);
         if (gl.isInitialized() && onOwnerThread(ignored))
             gl.makeCurrent(ignored);
         shutdownStage.store(2, std::memory_order_release);
