@@ -1,11 +1,16 @@
 #include "osmand_atlas_worker.h"
 
 #include "osmand_atlas_render_service.h"
+#include "osmand_core_runtime.h"
 
 #include <exception>
 #include <functional>
 #include <stdexcept>
 #include <windows.h>
+
+#include <QCoreApplication>
+#include <QEvent>
+#include <QThread>
 
 OsmAndAtlasWorker::OsmAndAtlasWorker()
     : _service(std::make_unique<OsmAndAtlasRenderService>())
@@ -38,13 +43,27 @@ bool OsmAndAtlasWorker::createSurface(QString& errorMessage)
 
 bool OsmAndAtlasWorker::destroySurface(QString& errorMessage)
 {
-    if (!_service) {
-        errorMessage.clear();
-        return true;
-    }
-    if (!_service->destroySurface(errorMessage))
+    if (_service && !_service->destroySurface(errorMessage))
         return false;
+
     _service.reset();
+
+    if (_coreRuntimeAcquired) {
+        auto* const application = QCoreApplication::instance();
+        if (!application || QThread::currentThread() != application->thread()) {
+            errorMessage = QStringLiteral("OsmAnd Core must be released on the Qt application thread");
+            return false;
+        }
+
+        // ObfsCollection_P schedules its QFileSystemWatcher for deferred
+        // deletion on OsmAnd's gMainThread. Drain those deletions before
+        // ReleaseCore tears down the application-thread host.
+        QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
+        OsmAndCoreRuntime::instance().release();
+        _coreRuntimeAcquired = false;
+    }
+
+    errorMessage.clear();
     return true;
 }
 
@@ -56,14 +75,36 @@ bool OsmAndAtlasWorker::initialize(
     int height,
     QString& errorMessage)
 {
+    auto* const application = QCoreApplication::instance();
+    if (!application || QThread::currentThread() != application->thread()) {
+        errorMessage = QStringLiteral("OsmAnd Core must be initialized on the Qt application thread");
+        return false;
+    }
+    if (_coreRuntimeAcquired) {
+        errorMessage = QStringLiteral("OsmAnd Core is already acquired by this Atlas worker");
+        return false;
+    }
+    if (!OsmAndCoreRuntime::instance().acquire(resourcesRoot, errorMessage))
+        return false;
+    _coreRuntimeAcquired = true;
+
+    bool initialized = false;
     try {
-        return invoke<bool>([this, resourcesRoot, styleFile, obfFiles, width, height, &errorMessage]() {
+        initialized = invoke<bool>([this, resourcesRoot, styleFile, obfFiles, width, height, &errorMessage]() {
             return _service->initialize(resourcesRoot, styleFile, obfFiles, width, height, errorMessage);
         });
     } catch (const std::exception& exception) {
         errorMessage = QString::fromUtf8(exception.what());
-        return false;
     }
+
+    if (!initialized) {
+        // Any ObfsCollection created by a partially completed initialization
+        // posts its watcher deletion to the real Qt application thread.
+        QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
+        OsmAndCoreRuntime::instance().release();
+        _coreRuntimeAcquired = false;
+    }
+    return initialized;
 }
 
 bool OsmAndAtlasWorker::resize(int width, int height, QString& errorMessage)
@@ -174,9 +215,10 @@ unsigned long OsmAndAtlasWorker::nativeThreadId()
 
 void OsmAndAtlasWorker::shutdown()
 {
-    if (!_service)
+    if (!_service && !_coreRuntimeAcquired)
         return;
-    shutdownRenderer();
+    if (_service && _started && _thread.joinable())
+        shutdownRenderer();
     QString ignored;
     destroySurface(ignored);
     _service.reset();
