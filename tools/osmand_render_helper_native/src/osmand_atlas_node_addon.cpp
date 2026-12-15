@@ -641,6 +641,7 @@ struct AtlasRenderWork
     double longitude = 0;
     double latitude = 0;
     double zoom = 0;
+    double detailZoom = 0;
     OsmAndAtlasWorker::RenderResult result;
 };
 
@@ -651,7 +652,7 @@ void executeAtlasRender(napi_env, void* data)
         task->result.errorMessage = QStringLiteral("Atlas runtime is not initialized.");
         return;
     }
-    task->result = g_atlasWorker->render(task->longitude, task->latitude, task->zoom);
+    task->result = g_atlasWorker->render(task->longitude, task->latitude, task->zoom, 30000, task->detailZoom);
 }
 
 void completeAtlasRender(napi_env env, napi_status status, void* data)
@@ -687,10 +688,10 @@ void completeAtlasRender(napi_env env, napi_status status, void* data)
 
 napi_value renderAtlas(napi_env env, napi_callback_info info)
 {
-    size_t argc = 3;
-    napi_value argv[3]{};
-    if (g_getCbInfo(env, info, &argc, argv, nullptr, nullptr) != napi_ok || argc != 3) {
-        g_throwTypeError(env, nullptr, "render expects longitude, latitude and zoom.");
+    size_t argc = 4;
+    napi_value argv[4]{};
+    if (g_getCbInfo(env, info, &argc, argv, nullptr, nullptr) != napi_ok || (argc != 3 && argc != 4)) {
+        g_throwTypeError(env, nullptr, "render expects longitude, latitude, zoom and optional detailZoom.");
         return nullptr;
     }
     if (!g_atlasWorker || g_atlasShutdownPending) {
@@ -704,6 +705,8 @@ napi_value renderAtlas(napi_env env, napi_callback_info info)
     if (g_getValueDouble(env, argv[0], &task->longitude) != napi_ok
         || g_getValueDouble(env, argv[1], &task->latitude) != napi_ok
         || g_getValueDouble(env, argv[2], &task->zoom) != napi_ok
+        || (argc == 4 && g_getValueDouble(env, argv[3], &task->detailZoom) != napi_ok)
+        || !std::isfinite(task->detailZoom) || task->detailZoom < -0.5 || task->detailZoom > 1.0
         || !std::isfinite(task->longitude) || !std::isfinite(task->latitude) || !std::isfinite(task->zoom)
         || task->longitude < -180.0 || task->longitude > 180.0
         || task->latitude < -90.0 || task->latitude > 90.0 || task->zoom < 0.0 || task->zoom > 31.0) {
