@@ -4,7 +4,9 @@
 
 #include <mutex>
 
+#include <QCoreApplication>
 #include <QDir>
+#include <QThread>
 #include <QFile>
 
 #include <OsmAndCore.h>
@@ -34,6 +36,15 @@ OsmAndCoreRuntime& OsmAndCoreRuntime::instance()
 
 bool OsmAndCoreRuntime::acquire(const QString& resourcesRoot, QString& errorMessage)
 {
+    // InitializeCore assumes its caller is the Qt application thread whenever
+    // a QCoreApplication already exists. Enforce that contract centrally.
+    if (auto* const application = QCoreApplication::instance();
+        application && QThread::currentThread() != application->thread())
+    {
+        errorMessage = QStringLiteral("OsmAnd Core must be initialized on the Qt application thread");
+        return false;
+    }
+
     auto& state = runtimeState();
     std::lock_guard<std::mutex> lock(state.mutex);
 
