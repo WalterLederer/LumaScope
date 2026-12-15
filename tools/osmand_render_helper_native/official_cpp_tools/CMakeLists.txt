@@ -100,6 +100,8 @@ add_library(osmand_atlas_native MODULE
     "${_helper_src_dir}/osmand_offscreen_gl_context.h"
     "${_helper_src_dir}/osmand_atlas_render_service.cpp"
     "${_helper_src_dir}/osmand_atlas_render_service.h"
+    "${_helper_src_dir}/osmand_atlas_worker.cpp"
+    "${_helper_src_dir}/osmand_atlas_worker.h"
     "${_helper_src_dir}/osmand_atlas_node_addon.cpp"
 )
 
