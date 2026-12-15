@@ -1879,7 +1879,7 @@ export class OsmAndAtlasManager {
       );
     }
 
-    const cacheToken = cacheHit || uniformTile
+    const cacheToken = cacheHit || (renderMode === 'normal' && uniformTile)
       ? undefined
       : osmandTileCacheWriter.stage(cacheFile, tilePixels, tileSize, tileSize) ?? undefined;
     return {
