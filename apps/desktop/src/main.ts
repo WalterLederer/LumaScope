@@ -6,6 +6,9 @@ import ElectronEvents from './app/events/electron.events';
 import SquirrelEvents from './app/events/squirrel.events';
 import UpdateEvents from './app/events/update.events';
 
+// Provided by webpack's Node.js target for loading native modules at runtime.
+declare const __non_webpack_require__: NodeRequire;
+
 // Opt-in native Qt/Electron compatibility probe. It only inspects the Qt
 // application state and does not create or modify any Qt application objects.
 if (process.env.LUMASCOPE_OSMAND_QT_PROBE === '1') {
