@@ -1918,7 +1918,7 @@ export class OsmAndAtlasManager {
     await Promise.all(this.hillshadeWorkers.map(worker => worker.shutdown()));
   };
 
-  private async renderAndCacheTile(z: number, tileX: number, tileY: number, cacheFile: string, labelsOnly = false, tileSize = ATLAS_TILE_SIZE, detailZoom = 0, renderMode: OsmAndNativeRenderMode = labelsOnly ? 'labels-only' : 'normal'): Promise<{ pixels: Buffer; geometryMessages: string[]; queueWaitMs: number }> {
+  private async renderAndCacheTile(z: number, tileX: number, tileY: number, _cacheFile: string, labelsOnly = false, tileSize = ATLAS_TILE_SIZE, detailZoom = 0, renderMode: OsmAndNativeRenderMode = labelsOnly ? 'labels-only' : 'normal'): Promise<{ pixels: Buffer; geometryMessages: string[]; queueWaitMs: number }> {
     // Render the exact XYZ tile directly at native 1024x1024 resolution.
     const longitude = (tileX + 0.5) / (2 ** z) * 360 - 180;
     const mercatorY = Math.PI * (1 - 2 * (tileY + 0.5) / (2 ** z));
