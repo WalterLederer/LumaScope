@@ -1,6 +1,8 @@
 import './user-data-path';
 import { app, BrowserWindow } from 'electron';
 import * as path from 'node:path';
+import * as fs from 'node:fs';
+import { createHash } from 'node:crypto';
 import App from './app/app';
 import ElectronEvents from './app/events/electron.events';
 import SquirrelEvents from './app/events/squirrel.events';
@@ -15,6 +17,17 @@ if (process.env.LUMASCOPE_OSMAND_QT_PROBE === '1') {
   try {
     const nativeRequire = __non_webpack_require__;
     const addonPath = path.resolve(process.cwd(), 'tools/osmand_render_helper_native/dist-msvc/lumascope_osmand_atlas.node');
+    const addonExists = fs.existsSync(addonPath);
+    const addonSha256 = addonExists
+      ? createHash('sha256').update(fs.readFileSync(addonPath)).digest('hex')
+      : null;
+    console.info('[OsmAnd Atlas addon] Runtime paths:', {
+      cwd: process.cwd(),
+      appPath: app.getAppPath(),
+      addonPath,
+      addonExists,
+      addonSha256
+    });
     const addon = nativeRequire(addonPath) as {
       getQtRuntimeInfo: () => Record<string, unknown>;
       probeQtGuiApplication: () => Record<string, unknown>;
