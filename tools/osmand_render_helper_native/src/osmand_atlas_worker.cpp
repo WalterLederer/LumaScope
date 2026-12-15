@@ -126,6 +126,18 @@ bool OsmAndAtlasWorker::resize(int width, int height, QString& errorMessage)
     }
 }
 
+bool OsmAndAtlasWorker::setLabelsOnly(bool labelsOnly, QString& errorMessage)
+{
+    try {
+        return invoke<bool>([this, labelsOnly, &errorMessage]() {
+            return _service->setLabelsOnly(labelsOnly, errorMessage);
+        });
+    } catch (const std::exception& exception) {
+        errorMessage = QString::fromUtf8(exception.what());
+        return false;
+    }
+}
+
 OsmAndAtlasWorker::RenderResult OsmAndAtlasWorker::render(
     double longitude, double latitude, double zoom, int timeoutMs, double detailZoom)
 {
