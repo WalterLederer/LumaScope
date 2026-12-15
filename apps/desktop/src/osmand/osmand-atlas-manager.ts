@@ -1879,9 +1879,13 @@ export class OsmAndAtlasManager {
       );
     }
 
+    const cacheToken = cacheHit || uniformTile
+      ? undefined
+      : osmandTileCacheWriter.stage(cacheFile, tilePixels, tileSize, tileSize) ?? undefined;
     return {
       width: tileSize, height: tileSize, stride: tileSize * 4,
       pixels: new Uint8Array(tilePixels), cacheHit,
+      ...(cacheToken ? { cacheToken } : {}),
       ...(queueWaitMs !== undefined ? { queueWaitMs } : {}),
       diagnostics: {
         helperPath: this.helperPath,
@@ -1891,6 +1895,11 @@ export class OsmAndAtlasManager {
         geometryMessages
       }
     };
+  };
+
+  @IpcHandler({ name: 'OsmAndAtlas.cacheTile' })
+  readonly cacheTile = async (_event: Electron.IpcMainInvokeEvent, token: string): Promise<void> => {
+    if (typeof token === 'string') osmandTileCacheWriter.commit(token);
   };
 
   @IpcHandler({ name: 'OsmAndAtlas.cancelPendingRendering' })
@@ -1938,27 +1947,6 @@ export class OsmAndAtlasManager {
       return { pixels, geometryMessages: [], queueWaitMs: Date.now() - queuedAt };
     }
 
-    await mkdir(dirname(cacheFile), { recursive: true });
-    const bgra = Buffer.allocUnsafe(pixels.length);
-    for (let i = 0; i < pixels.length; i += 4) {
-      bgra[i] = pixels[i + 2];
-      bgra[i + 1] = pixels[i + 1];
-      bgra[i + 2] = pixels[i];
-      bgra[i + 3] = pixels[i + 3];
-    }
-    const png = nativeImage.createFromBitmap(bgra, {
-      width: tileSize,
-      height: tileSize,
-      scaleFactor: 1
-    }).toPNG();
-    const temporaryPath = cacheFile + '.' + process.pid + '.' + (++this.temporaryFileId) + '.tmp';
-    try {
-      await writeFile(temporaryPath, png);
-      await rename(temporaryPath, cacheFile);
-    } catch (error) {
-      await unlink(temporaryPath).catch(() => undefined);
-      throw error;
-    }
     return { pixels, geometryMessages: [], queueWaitMs: Date.now() - queuedAt };
   }
 
