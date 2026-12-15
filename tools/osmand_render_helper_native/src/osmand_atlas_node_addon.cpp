@@ -787,11 +787,11 @@ napi_value renderAtlas(napi_env env, napi_callback_info info)
     return promise;
 }
 
-napi_value setAtlasLabelsOnly(napi_env env, napi_callback_info info)
+napi_value setAtlasRenderMode(napi_env env, napi_callback_info info)
 {
     size_t argc = 1; napi_value argv[1]{};
     if (g_getCbInfo(env, info, &argc, argv, nullptr, nullptr) != napi_ok || argc != 1) {
-        g_throwTypeError(env, nullptr, "setLabelsOnly expects one boolean argument.");
+        g_throwTypeError(env, nullptr, "setRenderMode expects one mode string: normal, no-labels, or labels-only.");
         return nullptr;
     }
     if (!g_atlasWorker || g_atlasShutdownPending) {
@@ -804,13 +804,21 @@ napi_value setAtlasLabelsOnly(napi_env env, napi_callback_info info)
         g_throwError(env, nullptr, "Wait for all Atlas render promises before changing render mode.");
         return nullptr;
     }
-    bool labelsOnly = false;
-    if (g_getValueBool(env, argv[0], &labelsOnly) != napi_ok) {
-        g_throwTypeError(env, nullptr, "setLabelsOnly expects a boolean argument.");
+    QString modeName;
+    if (!readUtf16(env, argv[0], modeName)) {
+        g_throwTypeError(env, nullptr, "setRenderMode expects a mode string.");
+        return nullptr;
+    }
+    OsmAndAtlasRenderMode mode;
+    if (modeName == QStringLiteral("normal")) mode = OsmAndAtlasRenderMode::Normal;
+    else if (modeName == QStringLiteral("no-labels")) mode = OsmAndAtlasRenderMode::NoLabels;
+    else if (modeName == QStringLiteral("labels-only")) mode = OsmAndAtlasRenderMode::LabelsOnly;
+    else {
+        g_throwTypeError(env, nullptr, "Unsupported Atlas render mode. Expected normal, no-labels, or labels-only.");
         return nullptr;
     }
     QString error;
-    if (!g_atlasWorker->setLabelsOnly(labelsOnly, error)) {
+    if (!g_atlasWorker->setRenderMode(mode, error)) {
         g_throwError(env, nullptr, error.isEmpty() ? "Atlas render mode change failed." : error.toUtf8().constData());
         return nullptr;
     }
@@ -949,7 +957,7 @@ napi_value initializeModule(napi_env env, napi_value exports)
         { "initialize", nullptr, initializeAtlas, nullptr, nullptr, nullptr, napi_default, nullptr },
         { "render", nullptr, renderAtlas, nullptr, nullptr, nullptr, napi_default, nullptr },
         { "resize", nullptr, resizeAtlas, nullptr, nullptr, nullptr, napi_default, nullptr },
-        { "setLabelsOnly", nullptr, setAtlasLabelsOnly, nullptr, nullptr, nullptr, napi_default, nullptr },
+        { "setRenderMode", nullptr, setAtlasRenderMode, nullptr, nullptr, nullptr, napi_default, nullptr },
         { "shutdown", nullptr, shutdownAtlas, nullptr, nullptr, nullptr, napi_default, nullptr },
         { "getQtRuntimeInfo", nullptr, getQtRuntimeInfo, nullptr, nullptr, nullptr, napi_default, nullptr },
         { "getAtlasShutdownStatus", nullptr, getAtlasShutdownStatus, nullptr, nullptr, nullptr, napi_default, nullptr },
