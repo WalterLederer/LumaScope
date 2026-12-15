@@ -8,6 +8,7 @@ import { IpcHandler } from '../app/decorators/ipc-handler';
 import { registerAppShutdownTask, stopChildProcess } from '../app/shutdown-tasks';
 import { getOfflineFileEntries, readAppSettings, updateAppSettingsSection } from '../settings/app-settings';
 import { osmandNativeRuntime } from './osmand-native-runtime';
+import { osmandTileCacheWriter } from './osmand-tile-cache-writer';
 
 const TILE_SIZE = 1024;
 const TILE_BYTES = TILE_SIZE * TILE_SIZE * 4;
@@ -21,6 +22,7 @@ export interface OsmAndTileResult {
   stride: number;
   pixels: Uint8Array;
   cacheHit: boolean;
+  cacheToken?: string;
 }
 
 export interface OsmAndRenderingStyle { fileName: string; label: string; selected: boolean; }
@@ -594,12 +596,22 @@ export class OsmAndManager {
       }
       pixels = await pending;
     }
+    const cacheToken = cacheHit ? undefined : osmandTileCacheWriter.stage(cacheFile, pixels, TILE_SIZE, TILE_SIZE) ?? undefined;
     const totalMs = Date.now() - cacheReadStartedAt;
     console.info('[OsmAnd][timing] tile pipeline complete', {
       z, x, y, cacheHit, preparationMs, pipelineMs: totalMs,
       ipcTotalMs: Date.now() - ipcStartedAt
     });
-    return { width: TILE_SIZE, height: TILE_SIZE, stride: TILE_SIZE * 4, pixels: new Uint8Array(pixels), cacheHit };
+    return {
+      width: TILE_SIZE, height: TILE_SIZE, stride: TILE_SIZE * 4,
+      pixels: new Uint8Array(pixels), cacheHit,
+      ...(cacheToken ? { cacheToken } : {})
+    };
+  };
+
+  @IpcHandler({ name: 'OsmAnd.cacheTile' })
+  readonly cacheTile = async (_event: Electron.IpcMainInvokeEvent, token: string): Promise<void> => {
+    if (typeof token === 'string') osmandTileCacheWriter.commit(token);
   };
 
   @IpcHandler({ name: 'OsmAnd.shutdown' })
@@ -607,36 +619,15 @@ export class OsmAndManager {
     this.pendingTiles.clear();
   };
 
-  private async renderAndCacheTile(z: number, x: number, y: number, cacheFile: string): Promise<Buffer> {
-    await mkdir(dirname(cacheFile), { recursive: true });
+  private async renderAndCacheTile(z: number, x: number, y: number, _cacheFile: string): Promise<Buffer> {
     const longitude = (x + 0.5) / (2 ** z) * 360 - 180;
     const mercatorY = Math.PI * (1 - 2 * (y + 0.5) / (2 ** z));
     const latitude = Math.atan(Math.sinh(mercatorY)) * 180 / Math.PI;
-    const renderStartedAt = Date.now();
     const frame = await osmandNativeRuntime.render(
       'no-labels', this.resourcesPath, this.stylePath, this.obfPaths,
       longitude, latitude, z
     );
-    const pixels = frame.pixels;
-    const renderMs = Date.now() - renderStartedAt;
-    const bgra = Buffer.allocUnsafe(pixels.length);
-    for (let i = 0; i < pixels.length; i += 4) {
-      bgra[i] = pixels[i + 2];
-      bgra[i + 1] = pixels[i + 1];
-      bgra[i + 2] = pixels[i];
-      bgra[i + 3] = pixels[i + 3];
-    }
-    const png = nativeImage.createFromBitmap(bgra, { width: TILE_SIZE, height: TILE_SIZE, scaleFactor: 1 }).toPNG();
-    const temporaryPath = cacheFile + '.' + process.pid + '.' + (++this.temporaryFileId) + '.tmp';
-    try {
-      await writeFile(temporaryPath, png);
-      await rename(temporaryPath, cacheFile);
-      console.info('[OsmAnd][timing] tile cache write', { z, x, y, renderMs, cacheWriteMs: Date.now() - renderStartedAt - renderMs, totalMs: Date.now() - renderStartedAt });
-    } catch (error) {
-      await unlink(temporaryPath).catch(() => undefined);
-      throw error;
-    }
-    return pixels;
+    return frame.pixels;
   }
 
   private async readCachedTile(path: string): Promise<Buffer | null> {
