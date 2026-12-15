@@ -15,7 +15,7 @@
 #include <QHash>
 #include <QPoint>
 #include <QPointF>
-#include <QPolygon>
+#include <QtGui/qpolygon.h>
 #include <QSet>
 #include <QJsonArray>
 #include <QJsonDocument>
