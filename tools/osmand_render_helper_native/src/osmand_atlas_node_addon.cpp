@@ -105,6 +105,8 @@ napi_value getAtlasShutdownStatus(napi_env env, napi_callback_info)
     if (stage == 2 && g_atlasWorker) {
         const auto workerStage = g_atlasWorker->shutdownStage();
         const auto serviceStage = g_atlasWorker->serviceShutdownStage();
+        const auto runStage = g_atlasWorker->runStage();
+        const auto queuedTasks = g_atlasWorker->queuedTaskCount();
         static const char* const workerStages[] = {
             "idle", "waiting-for-worker-task", "service-shutdown-running",
             "service-shutdown-returned", "worker-stop-signaled", "worker-joined"
@@ -115,6 +117,10 @@ napi_value getAtlasShutdownStatus(napi_env env, napi_callback_info)
             "renderer-reset", "providers-reset", "core-released",
             "framebuffer-released", "context-destroy-started", "context-destroy-complete"
         };
+        static const char* const runStages[] = {
+            "not-started", "thread-started", "waiting-for-task",
+            "task-running", "task-completed", "reserved", "thread-exited"
+        };
         const auto workerText = workerStage >= 0 && workerStage < 6
             ? workerStages[workerStage] : "worker-stage-unknown";
         const auto serviceText = serviceStage >= 0 && serviceStage < 11
@@ -123,6 +129,10 @@ napi_value getAtlasShutdownStatus(napi_env env, napi_callback_info)
         value += workerText;
         value += ", service=";
         value += serviceText;
+        value += ", run=";
+        value += (runStage >= 0 && runStage < 7) ? runStages[runStage] : "run-stage-unknown";
+        value += ", queued=";
+        value += std::to_string(queuedTasks);
         value += "]";
     }
 
