@@ -86,9 +86,12 @@ class OsmAndTileCacheWriter {
   private readonly stagedByPath = new Map<string, string>();
   private readonly pendingWrites = new Map<number, string>();
 
-  stage(path: string, pixels: Uint8Array, width: number, height: number): string | null {
+  stage(path: string, pixels: Uint8Array, width: number, height: number, replace = false): string | null {
     const existing = this.stagedByPath.get(path);
-    if (existing) return existing;
+    if (existing) {
+      if (replace) this.staged.set(existing, { path, pixels, width, height });
+      return existing;
+    }
     while (this.staged.size >= MAX_STAGED_TILES) {
       const oldest = this.staged.keys().next().value as string | undefined;
       if (!oldest) return null;
