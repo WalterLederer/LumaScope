@@ -2,7 +2,7 @@ import { app, BrowserWindow, dialog, nativeImage, screen } from 'electron';
 import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
-import { mkdir, readFile, readdir, rename, unlink, writeFile } from 'node:fs/promises';
+import { readFile, readdir, unlink } from 'node:fs/promises';
 import { delimiter, dirname, join, resolve } from 'node:path';
 import { tmpdir } from 'node:os';
 import { IpcHandler } from '../app/decorators/ipc-handler';
@@ -700,7 +700,6 @@ export class OsmAndAtlasManager {
   private nextLabelWorker = 0;
   private readonly pendingTiles = new Map<string, Promise<{ pixels: Buffer; geometryMessages: string[]; queueWaitMs: number }>>();
   private readonly diagnosedTiles = new Set<string>();
-  private temporaryFileId = 0;
 
   constructor() {
     this.hillshadeWorkers = this.createHillshadeWorkers();
