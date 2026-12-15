@@ -529,6 +529,16 @@ bool OsmAndAtlasRenderService::render(
     const QImage source(reinterpret_cast<const uchar*>(bottomUp.constData()),
         width, height, stride, QImage::Format_RGBA8888);
     const auto topDown = source.mirrored(false, true);
+    if (_impl->activeLabelsOnly) {
+        const auto diagnosticPath = qEnvironmentVariable("LUMASCOPE_OSMAND_LABELS_ONLY_PNG");
+        if (!diagnosticPath.isEmpty()) {
+            const QFileInfo outputInfo(diagnosticPath);
+            QDir().mkpath(outputInfo.absolutePath());
+            const bool saved = topDown.save(diagnosticPath, "PNG");
+            alphaDiagnostics += QStringLiteral(";labelsPng=%1;labelsPngSaved=%2")
+                .arg(diagnosticPath, saved ? QStringLiteral("true") : QStringLiteral("false"));
+        }
+    }
     rgba = QByteArray(reinterpret_cast<const char*>(topDown.constBits()),
         static_cast<qsizetype>(topDown.sizeInBytes()));
     return !rgba.isEmpty();
