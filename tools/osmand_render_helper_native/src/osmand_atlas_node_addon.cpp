@@ -25,6 +25,7 @@
 #include <QThread>
 
 #include "osmand_atlas_worker.h"
+#include "osmand_atlas_render_service.h"
 
 #include <thread>
 
