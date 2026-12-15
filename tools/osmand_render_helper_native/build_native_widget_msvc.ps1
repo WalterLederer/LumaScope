@@ -670,6 +670,12 @@ if (-not $ConfigureOnly) {
     $atlasAddonDistPath = Join-Path $localDistDir 'lumascope_osmand_atlas.node'
     Copy-Item -Path $atlasAddonOutput.FullName -Destination $atlasAddonDistPath -Force
     Assert-Exists $atlasAddonDistPath
+
+    $atlasAddonPdbOutput = Join-Path $atlasAddonOutput.Directory.FullName 'lumascope_osmand_atlas.pdb'
+    if (-not (Test-Path $atlasAddonPdbOutput -PathType Leaf)) {
+        throw "OsmAnd Atlas Node-API PDB was not produced: $atlasAddonPdbOutput"
+    }
+    Copy-Item -Path $atlasAddonPdbOutput -Destination (Join-Path $localDistDir 'lumascope_osmand_atlas.pdb') -Force
 }
 
 Write-Host "MSVC native widget output root: $msvcOutputRoot"
