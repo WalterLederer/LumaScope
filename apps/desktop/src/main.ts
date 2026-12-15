@@ -29,6 +29,7 @@ if (process.env.LUMASCOPE_OSMAND_QT_PROBE === '1') {
       }>;
       shutdown: () => boolean;
     };
+    const atlasRenderProbeEnabled = process.env.LUMASCOPE_OSMAND_ATLAS_RENDER_PROBE === '1';
     console.info('[OsmAnd Qt probe] Electron main process:', addon.getQtRuntimeInfo());
     if (process.env.LUMASCOPE_OSMAND_QT_GUI_PROBE === '1') {
       console.info('[OsmAnd Qt GUI probe] Result:', addon.probeQtGuiApplication());
@@ -36,7 +37,9 @@ if (process.env.LUMASCOPE_OSMAND_QT_PROBE === '1') {
     if (process.env.LUMASCOPE_OSMAND_QT_GL_WORKER_PROBE === '1') {
       console.info('[OsmAnd Qt GL worker probe] Result:', addon.probeQtOpenGlWorkerContext());
     }
-    if (process.env.LUMASCOPE_OSMAND_QT_PERSISTENT_PROBE === '1') {
+    // The persistent-runtime diagnostic deliberately retains a QGuiApplication.
+    // The real Atlas probe creates its own application, so the two are exclusive.
+    if (!atlasRenderProbeEnabled && process.env.LUMASCOPE_OSMAND_QT_PERSISTENT_PROBE === '1') {
       const probeResult = addon.startQtPersistentRuntimeProbe();
       console.info('[OsmAnd Qt persistent runtime probe] Started:', probeResult);
       if (probeResult.applicationRetained === true || probeResult.surfaceRetained === true) {
@@ -45,7 +48,7 @@ if (process.env.LUMASCOPE_OSMAND_QT_PROBE === '1') {
         });
       }
     }
-    if (process.env.LUMASCOPE_OSMAND_ATLAS_RENDER_PROBE === '1') {
+    if (atlasRenderProbeEnabled) {
       const resourcesRoot = 'D:\\Maps\\Maps.Austria\\OsmAnd\\resources\\OsmAnd-resources-master';
       const styleFile = path.join(resourcesRoot, 'rendering_styles', 'default.render.xml');
       const obfFile = 'D:\\Maps\\Maps.Austria\\OsmAnd\\net.osmand.plus\\files\\Austria_wien_europe.obf';
