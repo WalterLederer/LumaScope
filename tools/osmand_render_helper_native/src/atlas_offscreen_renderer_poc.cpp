@@ -16,6 +16,8 @@
 #include <QImage>
 #include <QElapsedTimer>
 #include <QEventLoop>
+#include <QCoreApplication>
+#include <QEvent>
 #include <QOpenGLContext>
 #include <QOpenGLExtraFunctions>
 #include <QOpenGLFunctions>
@@ -194,6 +196,7 @@ int main(int argc, char* argv[])
         environment.reset();
         obfs.reset();
         styles.reset();
+        QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
         OsmAndCoreRuntime::instance().release();
     };
 
