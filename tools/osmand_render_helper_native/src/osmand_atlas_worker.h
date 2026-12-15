@@ -29,6 +29,7 @@ public:
         int width = 0;
         int height = 0;
         int stride = 0;
+        QString alphaDiagnostics;
         QString errorMessage;
     };
 
