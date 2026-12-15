@@ -423,6 +423,8 @@ napi_value shutdownQtPersistentRuntimeProbe(napi_env env, napi_callback_info)
 
 
 std::unique_ptr<OsmAndAtlasWorker> g_atlasWorker;
+bool g_atlasShutdownPending = false;
+std::size_t g_pendingAtlasRenders = 0;
 
 decltype(&napi_get_cb_info) g_getCbInfo = nullptr;
 decltype(&napi_get_value_string_utf16) g_getValueStringUtf16 = nullptr;
@@ -587,6 +589,8 @@ void executeAtlasRender(napi_env, void* data)
 void completeAtlasRender(napi_env env, napi_status status, void* data)
 {
     auto* task = static_cast<AtlasRenderWork*>(data);
+    if (g_pendingAtlasRenders > 0)
+        --g_pendingAtlasRenders;
     if (status != napi_ok || !task->result.success) {
         rejectAtlasPromise(env, task->deferred,
             task->result.errorMessage.isEmpty() ? QStringLiteral("Atlas render was cancelled.") : task->result.errorMessage);
@@ -620,8 +624,10 @@ napi_value renderAtlas(napi_env env, napi_callback_info info)
         g_throwTypeError(env, nullptr, "render expects longitude, latitude and zoom.");
         return nullptr;
     }
-    if (!g_atlasWorker) {
-        g_throwError(env, nullptr, "Atlas runtime is not initialized.");
+    if (!g_atlasWorker || g_atlasShutdownPending) {
+        g_throwError(env, nullptr, g_atlasShutdownPending
+            ? "Atlas runtime is shutting down."
+            : "Atlas runtime is not initialized.");
         return nullptr;
     }
     auto* task = new (std::nothrow) AtlasRenderWork();
@@ -646,6 +652,7 @@ napi_value renderAtlas(napi_env env, napi_callback_info info)
         g_throwError(env, nullptr, "Could not queue Atlas render.");
         return nullptr;
     }
+    ++g_pendingAtlasRenders;
     return promise;
 }
 
@@ -673,10 +680,31 @@ napi_value resizeAtlas(napi_env env, napi_callback_info info)
     return result;
 }
 
-napi_value shutdownAtlas(napi_env env, napi_callback_info)
+struct AtlasShutdownWork
 {
+    napi_async_work work = nullptr;
+    napi_deferred deferred = nullptr;
+    bool success = false;
+    QString errorMessage;
+};
+
+void executeAtlasShutdown(napi_env, void* data)
+{
+    auto* task = static_cast<AtlasShutdownWork*>(data);
     if (g_atlasWorker) {
-        g_atlasWorker->shutdown();
+        g_atlasWorker->shutdownRenderer();
+        task->success = true;
+    } else {
+        task->success = true;
+    }
+}
+
+void completeAtlasShutdown(napi_env env, napi_status status, void* data)
+{
+    auto* task = static_cast<AtlasShutdownWork*>(data);
+    if (status == napi_ok && task->success && g_atlasWorker) {
+        if (!g_atlasWorker->destroySurface(task->errorMessage))
+            task->success = false;
         g_atlasWorker.reset();
     }
     if (g_persistentProbeSurface) {
@@ -684,9 +712,60 @@ napi_value shutdownAtlas(napi_env env, napi_callback_info)
         g_persistentProbeSurface.reset();
     }
     g_persistentProbeApplication.reset();
+
     napi_value result = nullptr;
-    g_getBoolean(env, QCoreApplication::instance() == nullptr, &result);
-    return result;
+    if (status == napi_ok && task->success
+        && QCoreApplication::instance() == nullptr
+        && g_getBoolean(env, true, &result) == napi_ok) {
+        g_resolveDeferred(env, task->deferred, result);
+    } else {
+        const auto message = task->errorMessage.isEmpty()
+            ? QStringLiteral("Atlas shutdown failed.")
+            : task->errorMessage;
+        rejectAtlasPromise(env, task->deferred, message);
+    }
+    g_atlasShutdownPending = false;
+    g_deleteAsyncWork(env, task->work);
+    delete task;
+}
+
+napi_value shutdownAtlas(napi_env env, napi_callback_info)
+{
+    if (g_atlasShutdownPending) {
+        g_throwError(env, nullptr, "Atlas shutdown is already pending.");
+        return nullptr;
+    }
+    if (g_pendingAtlasRenders != 0) {
+        g_throwError(env, nullptr, "Wait for all Atlas render promises before shutdown.");
+        return nullptr;
+    }
+
+    napi_value promise = nullptr;
+    napi_deferred deferred = nullptr;
+    napi_value resourceName = nullptr;
+    auto* task = new (std::nothrow) AtlasShutdownWork();
+    if (!task) {
+        g_throwError(env, nullptr, "Could not allocate Atlas shutdown task.");
+        return nullptr;
+    }
+    if (g_createPromise(env, &deferred, &promise) != napi_ok
+        || g_createStringUtf8(env, "OsmAnd Atlas shutdown", NAPI_AUTO_LENGTH, &resourceName) != napi_ok
+        || g_createAsyncWork(env, nullptr, resourceName, executeAtlasShutdown,
+            completeAtlasShutdown, task, &task->work) != napi_ok) {
+        delete task;
+        g_throwError(env, nullptr, "Could not create Atlas shutdown task.");
+        return nullptr;
+    }
+    task->deferred = deferred;
+    g_atlasShutdownPending = true;
+    if (g_queueAsyncWork(env, task->work) != napi_ok) {
+        g_atlasShutdownPending = false;
+        g_deleteAsyncWork(env, task->work);
+        delete task;
+        g_throwError(env, nullptr, "Could not queue Atlas shutdown.");
+        return nullptr;
+    }
+    return promise;
 }
 
 
