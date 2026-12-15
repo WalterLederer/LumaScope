@@ -24,7 +24,6 @@ export type OfflineMapStyle = 'lumascope' | 'versatiles-colorful' | 'versatiles-
 
 let osmAndProtocolRegistered = false;
 let osmAndAtlasProtocolRegistered = false;
-let osmAndAtlasProtocolRegistered = false;
 let osmAndAtlasProtocolDiagnosticRequestId = 0;
 let osmAndAtlasDisplayScaleProvider: (() => number) | null = null;
 let osmAndAtlasDetailZoomProvider: (() => number) | null = null;
