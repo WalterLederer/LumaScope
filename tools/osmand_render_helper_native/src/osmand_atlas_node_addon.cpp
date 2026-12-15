@@ -11,6 +11,7 @@
 #include <new>
 #include <string>
 
+#include <QDebug>
 #include <QCoreApplication>
 #include <QFileInfo>
 #include <QGuiApplication>
@@ -613,12 +614,21 @@ napi_value initializeAtlas(napi_env env, napi_callback_info info)
     char* arguments[] = { applicationName, nullptr };
     int argumentCount = 1;
     try {
+        qInfo().noquote() << "[Atlas init] creating QGuiApplication";
         g_persistentProbeApplication = std::make_unique<QGuiApplication>(argumentCount, arguments);
+        qInfo().noquote() << "[Atlas init] QGuiApplication created";
         g_persistentProbeApplication->setQuitOnLastWindowClosed(false);
+        qInfo().noquote() << "[Atlas init] creating worker";
         g_atlasWorker = std::make_unique<OsmAndAtlasWorker>();
+        qInfo().noquote() << "[Atlas init] worker created; creating offscreen surface";
         QString error;
-        if (!g_atlasWorker->createSurface(error)
-            || !g_atlasWorker->initialize(resourcesRoot, styleFile, obfFiles, width, height, error)) {
+        const bool surfaceCreated = g_atlasWorker->createSurface(error);
+        qInfo().noquote() << "[Atlas init] createSurface returned" << surfaceCreated << error;
+        qInfo().noquote() << "[Atlas init] entering worker initialize";
+        const bool atlasInitialized = surfaceCreated
+            && g_atlasWorker->initialize(resourcesRoot, styleFile, obfFiles, width, height, error);
+        qInfo().noquote() << "[Atlas init] worker initialize returned" << atlasInitialized << error;
+        if (!atlasInitialized) {
             g_atlasWorker->shutdown();
             g_atlasWorker.reset();
             g_persistentProbeApplication.reset();
