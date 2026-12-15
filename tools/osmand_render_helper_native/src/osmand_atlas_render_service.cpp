@@ -27,6 +27,7 @@
 #include <OsmAndCore/Map/IMapRenderer.h>
 #include <OsmAndCore/Map/MapObjectsSymbolsProvider.h>
 #include <OsmAndCore/Map/MapPresentationEnvironment.h>
+#include <OsmAndCore/Map/MapRendererDebugSettings.h>
 #include <OsmAndCore/Map/MapPrimitivesProvider.h>
 #include <OsmAndCore/Map/MapPrimitiviser.h>
 #include <OsmAndCore/Map/MapRasterLayerProvider_Software.h>
@@ -112,6 +113,7 @@ public:
     int width = 0;
     int height = 0;
     bool configured = false;
+    bool labelsOnly = false;
 
     bool onOwnerThread(QString& error) const
     {
@@ -326,6 +328,30 @@ bool OsmAndAtlasRenderService::resize(int width, int height, QString& errorMessa
     return true;
 }
 
+bool OsmAndAtlasRenderService::setLabelsOnly(bool labelsOnly, QString& errorMessage)
+{
+    if (!isInitialized() || !_impl->onOwnerThread(errorMessage))
+        return false;
+    if (_impl->labelsOnly == labelsOnly)
+        return true;
+    if (!_impl->gl.makeCurrent(errorMessage) || !_impl->gl.bindFramebuffer(errorMessage))
+        return false;
+
+    auto debugSettings = _impl->renderer->getDebugSettings();
+    if (!debugSettings)
+    {
+        errorMessage = QStringLiteral("Atlas renderer debug settings are unavailable");
+        return false;
+    }
+    debugSettings->disableSkyStage = labelsOnly;
+    debugSettings->disableMapLayersStage = labelsOnly;
+    _impl->renderer->setDebugSettings(debugSettings);
+    if (labelsOnly)
+        _impl->renderer->resetMapTarget();
+    _impl->labelsOnly = labelsOnly;
+    return true;
+}
+
 bool OsmAndAtlasRenderService::render(
     double longitude,
     double latitude,
@@ -379,11 +405,23 @@ bool OsmAndAtlasRenderService::render(
             errorMessage = QStringLiteral("Atlas initializeRendering failed");
             return false;
         }
-        auto* functions = QOpenGLContext::currentContext()->functions();
-        functions->glDisable(GL_SCISSOR_TEST);
-        functions->glClearColor(0.53f, 0.65f, 0.76f, 1.0f);
-        functions->glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
     }
+
+    // Match the QWidget renderer's paintGL clear on every frame. Labels-only
+    // frames must start transparent so the symbol stage preserves alpha.
+    auto* functions = QOpenGLContext::currentContext()->functions();
+    const auto scissorEnabled = functions->glIsEnabled(GL_SCISSOR_TEST) == GL_TRUE;
+    if (scissorEnabled)
+        functions->glDisable(GL_SCISSOR_TEST);
+    const auto clearValue = _impl->labelsOnly ? 0.0f : 1.0f;
+    functions->glClearColor(
+        _impl->labelsOnly ? 0.0f : 0.53f,
+        _impl->labelsOnly ? 0.0f : 0.65f,
+        _impl->labelsOnly ? 0.0f : 0.76f,
+        clearValue);
+    functions->glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+    if (scissorEnabled)
+        functions->glEnable(GL_SCISSOR_TEST);
 
     QElapsedTimer elapsed;
     elapsed.start();
