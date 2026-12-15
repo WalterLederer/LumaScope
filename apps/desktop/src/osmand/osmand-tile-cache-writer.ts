@@ -7,7 +7,8 @@ interface PendingCacheTile {
   height: number;
 }
 
-const MAX_STAGED_TILES = 24;
+const MAX_STAGED_TILES = 12;
+const MAX_PENDING_WRITES = 6;
 
 const workerSource = String.raw`
 const { parentPort } = require('node:worker_threads');
@@ -106,6 +107,7 @@ class OsmAndTileCacheWriter {
     if (!tile) return;
     this.staged.delete(token);
     this.stagedByPath.delete(tile.path);
+    if (this.pendingWrites.size >= MAX_PENDING_WRITES) return;
     try {
       const worker = this.getWorker();
       const id = ++this.nextId;
