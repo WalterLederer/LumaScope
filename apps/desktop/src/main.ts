@@ -56,7 +56,7 @@ if (process.env.LUMASCOPE_OSMAND_QT_PROBE === '1') {
         console.info('[OsmAnd Atlas Node-API probe] Initializing:', { resourcesRoot, styleFile, obfFile });
         addon.initialize(resourcesRoot, styleFile, [obfFile], 1024, 768);
         console.info('[OsmAnd Atlas Node-API probe] Initialized.');
-        void addon.render(16.3738, 48.2082, 12).then(frame => {
+        const atlasRenderPromise = addon.render(16.3738, 48.2082, 12).then(frame => {
           let nonTransparentPixels = 0;
           let nonBlackPixels = 0;
           for (let offset = 0; offset + 3 < frame.pixels.length; offset += 4) {
@@ -75,12 +75,27 @@ if (process.env.LUMASCOPE_OSMAND_QT_PROBE === '1') {
           });
         }).catch(error => {
           console.error('[OsmAnd Atlas Node-API probe] Render failed:', error);
-        }).finally(async () => {
-          try {
-            console.info('[OsmAnd Atlas Node-API probe] Shutdown:', await addon.shutdown());
-          } catch (error) {
-            console.error('[OsmAnd Atlas Node-API probe] Shutdown failed:', error);
-          }
+        });
+
+        // Keep the Qt application, offscreen surface and Atlas worker alive for
+        // the lifetime of the Electron process. Tearing them down immediately
+        // after a single probe render interferes with the Electron GUI loop.
+        let atlasShutdownStarted = false;
+        app.on('before-quit', event => {
+          if (atlasShutdownStarted) return;
+          event.preventDefault();
+          atlasShutdownStarted = true;
+          console.info('[OsmAnd Atlas Node-API probe] Shutdown starting.');
+          void atlasRenderPromise
+            .then(() => addon.shutdown())
+            .then(result => {
+              console.info('[OsmAnd Atlas Node-API probe] Shutdown:', result);
+              app.quit();
+            })
+            .catch(error => {
+              console.error('[OsmAnd Atlas Node-API probe] Shutdown failed:', error);
+              app.quit();
+            });
         });
       } catch (error) {
         console.error('[OsmAnd Atlas Node-API probe] Initialization failed:', error);
