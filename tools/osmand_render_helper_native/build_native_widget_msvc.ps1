@@ -676,6 +676,12 @@ if (-not $ConfigureOnly) {
         throw "OsmAnd Atlas Node-API PDB was not produced: $atlasAddonPdbOutput"
     }
     Copy-Item -Path $atlasAddonPdbOutput -Destination (Join-Path $localDistDir 'lumascope_osmand_atlas.pdb') -Force
+
+    $qtPlatformPluginSource = Join-Path $PySide6Root 'plugins\platforms\qwindows.dll'
+    Assert-Exists $qtPlatformPluginSource
+    $qtPlatformPluginDir = Join-Path $localDistDir 'platforms'
+    New-Item -ItemType Directory -Force -Path $qtPlatformPluginDir | Out-Null
+    Copy-Item -Path $qtPlatformPluginSource -Destination (Join-Path $qtPlatformPluginDir 'qwindows.dll') -Force
 }
 
 Write-Host "MSVC native widget output root: $msvcOutputRoot"
