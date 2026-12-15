@@ -5,6 +5,7 @@
 
 #include <algorithm>
 #include <atomic>
+#include <cmath>
 #include <memory>
 
 #include <QCoreApplication>
@@ -106,6 +107,7 @@ public:
     std::shared_ptr<OsmAnd::IMapRenderer> renderer;
     std::atomic<unsigned int> frameUpdateRequests{0};
     std::atomic<int> shutdownStage{0};
+    int detailZoomOffset = 0;
     QThread* ownerThread = nullptr;
     int width = 0;
     int height = 0;
@@ -333,7 +335,8 @@ bool OsmAndAtlasRenderService::render(
     int& height,
     int& stride,
     QString& errorMessage,
-    int timeoutMs)
+    int timeoutMs,
+    double detailZoom)
 {
     rgba.clear();
     width = height = stride = 0;
@@ -344,8 +347,22 @@ bool OsmAndAtlasRenderService::render(
         errorMessage = QStringLiteral("Render timeout must be positive");
         return false;
     }
+    if (!std::isfinite(detailZoom) || detailZoom < -0.5 || detailZoom > 1.0)
+    {
+        errorMessage = QStringLiteral("Atlas detail zoom must be between -0.5 and 1.0");
+        return false;
+    }
     if (!_impl->gl.makeCurrent(errorMessage) || !_impl->gl.bindFramebuffer(errorMessage))
         return false;
+
+    const auto requestedDetailZoomOffset = static_cast<int>(std::lround(detailZoom * 2.0));
+    if (requestedDetailZoomOffset != _impl->detailZoomOffset)
+    {
+        _impl->rasterProvider = std::make_shared<DetailZoomMapRasterLayerProvider>(
+            _impl->primitivesProvider, requestedDetailZoomOffset);
+        _impl->renderer->setMapLayerProvider(0, _impl->rasterProvider, true);
+        _impl->detailZoomOffset = requestedDetailZoomOffset;
+    }
 
     const auto target = OsmAnd::Utilities::convertLatLonTo31(OsmAnd::LatLon(latitude, longitude));
     _impl->renderer->setTarget(target, true);
