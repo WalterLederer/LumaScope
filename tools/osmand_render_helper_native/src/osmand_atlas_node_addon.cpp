@@ -106,8 +106,11 @@ napi_value getAtlasShutdownStatus(napi_env env, napi_callback_info)
         const auto workerStage = g_atlasWorker->shutdownStage();
         const auto serviceStage = g_atlasWorker->serviceShutdownStage();
         const auto runStage = g_atlasWorker->runStage();
+        const auto entryStage = g_atlasWorker->entryStage();
         const auto queuedTasks = g_atlasWorker->queuedTaskCount();
         const auto nativeThreadState = g_atlasWorker->nativeThreadWaitState();
+        const auto nativeThreadExitCode = g_atlasWorker->nativeThreadExitCode();
+        const auto nativeThreadId = g_atlasWorker->nativeThreadId();
         static const char* const workerStages[] = {
             "idle", "waiting-for-worker-task", "service-shutdown-running",
             "service-shutdown-returned", "worker-stop-signaled", "worker-joined"
@@ -122,6 +125,9 @@ napi_value getAtlasShutdownStatus(napi_env env, napi_callback_info)
             "not-started", "thread-started", "waiting-for-task",
             "task-running", "task-completed", "reserved", "thread-exited"
         };
+        static const char* const entryStages[] = {
+            "not-started", "entry-started", "run-returned", "run-threw"
+        };
         const auto workerText = workerStage >= 0 && workerStage < 6
             ? workerStages[workerStage] : "worker-stage-unknown";
         const auto serviceText = serviceStage >= 0 && serviceStage < 11
@@ -132,10 +138,16 @@ napi_value getAtlasShutdownStatus(napi_env env, napi_callback_info)
         value += serviceText;
         value += ", run=";
         value += (runStage >= 0 && runStage < 7) ? runStages[runStage] : "run-stage-unknown";
+        value += ", entry=";
+        value += (entryStage >= 0 && entryStage < 4) ? entryStages[entryStage] : "entry-stage-unknown";
         value += ", queued=";
         value += std::to_string(queuedTasks);
         value += ", osThread=";
         value += nativeThreadState == 0 ? "exited" : nativeThreadState == 1 ? "running" : nativeThreadState == 2 ? "wait-failed" : "not-joinable";
+        value += ", threadId=";
+        value += std::to_string(nativeThreadId);
+        value += ", exitCode=";
+        value += std::to_string(nativeThreadExitCode);
         value += "]";
     }
 
