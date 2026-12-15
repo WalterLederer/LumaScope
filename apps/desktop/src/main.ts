@@ -5,6 +5,7 @@ import App from './app/app';
 import ElectronEvents from './app/events/electron.events';
 import SquirrelEvents from './app/events/squirrel.events';
 import UpdateEvents from './app/events/update.events';
+import { registerAppShutdownTask } from './app/shutdown-tasks';
 
 // Provided by webpack's Node.js target for loading native modules at runtime.
 declare const __non_webpack_require__: NodeRequire;
@@ -78,38 +79,20 @@ if (process.env.LUMASCOPE_OSMAND_QT_PROBE === '1') {
           console.error('[OsmAnd Atlas Node-API probe] Render failed:', error);
         });
 
-        // Keep the Qt application, offscreen surface and Atlas worker alive for
-        // the lifetime of the Electron process. Tearing them down immediately
-        // after a single probe render interferes with the Electron GUI loop.
-        let atlasShutdownStarted = false;
-        app.on('before-quit', event => {
-          if (atlasShutdownStarted) return;
-          event.preventDefault();
-          atlasShutdownStarted = true;
-          console.info('[OsmAnd Atlas Node-API probe] Shutdown starting.');
-          const shutdownStatusTimer = setInterval(() => {
-            console.info('[OsmAnd Atlas Node-API probe] Native shutdown stage:', addon.getAtlasShutdownStatus());
-          }, 1000);
-          void atlasRenderPromise
-            .then(() => {
-              console.info('[OsmAnd Atlas Node-API probe] Calling addon.shutdown().');
-              const shutdownPromise = addon.shutdown();
-              console.info('[OsmAnd Atlas Node-API probe] addon.shutdown() returned:', {
-                promise: !!shutdownPromise && typeof shutdownPromise.then === 'function',
-                nativeStage: addon.getAtlasShutdownStatus()
-              });
-              return shutdownPromise;
-            })
-            .then(result => {
-              clearInterval(shutdownStatusTimer);
-              console.info('[OsmAnd Atlas Node-API probe] Shutdown:', result);
-              app.quit();
-            })
-            .catch(error => {
-              clearInterval(shutdownStatusTimer);
-              console.error('[OsmAnd Atlas Node-API probe] Shutdown failed:', error);
-              app.quit();
-            });
+        // The central application shutdown awaits registered tasks before its final app.quit().
+        // Register Atlas teardown there so Electron cannot stop its event loop while Node-API
+        // shutdown work or its completion callback is still pending.
+        registerAppShutdownTask('OsmAnd Atlas native runtime', async () => {
+          await atlasRenderPromise;
+          console.info('[OsmAnd Atlas Node-API probe] Calling addon.shutdown().');
+          const shutdownPromise = addon.shutdown();
+          console.info('[OsmAnd Atlas Node-API probe] addon.shutdown() returned:', {
+            promise: !!shutdownPromise && typeof shutdownPromise.then === 'function',
+            nativeStage: addon.getAtlasShutdownStatus()
+          });
+          const result = await shutdownPromise;
+          console.info('[OsmAnd Atlas Node-API probe] Shutdown:', result);
+        });
         });
       } catch (error) {
         console.error('[OsmAnd Atlas Node-API probe] Initialization failed:', error);
