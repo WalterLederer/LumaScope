@@ -34,7 +34,8 @@ public:
         int& height,
         int& stride,
         QString& errorMessage,
-        int timeoutMs = 30000);
+        int timeoutMs = 30000,
+        double detailZoom = 0.0);
     void shutdown();
     bool isInitialized() const;
     int shutdownStage() const;
