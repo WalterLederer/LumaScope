@@ -537,6 +537,22 @@ Invoke-CheckedCommand "npm" @("run", "build:windows-shell-context-menu")
 Invoke-CheckedCommand "npm" @("run", "build:windows-preview-handler")
 Invoke-CheckedCommand "npm" @("run", "build:dxgi-native")
 
+# Build the OsmAnd Atlas Node-API addon with MSVC before Electron packaging.
+# The script defaults to Release; keep the configuration explicit here.
+Invoke-CheckedCommand "pwsh" @(
+    "-NoProfile",
+    "-ExecutionPolicy", "Bypass",
+    "-File", (Join-Path $projectDir "tools/osmand_render_helper_native/build_native_widget_msvc.ps1"),
+    "-BuildType", "Release",
+    "-SkipLegacyProtobuf"
+)
+
+$osmandAtlasAddonStagePath = Join-Path $projectDir "tools/osmand_render_helper_native/dist-msvc/lumascope_osmand_atlas.node"
+if (-not (Test-Path -LiteralPath $osmandAtlasAddonStagePath -PathType Leaf)) {
+    throw "OsmAnd Atlas MSVC Node-API addon was not built: $osmandAtlasAddonStagePath"
+}
+Write-Host "OsmAnd Atlas MSVC Node-API addon build verified" -ForegroundColor Green
+
 # Produktions-Build
 # Nx-Daemon f�r das Packaging deaktivieren
 $env:NX_DAEMON = "false"
