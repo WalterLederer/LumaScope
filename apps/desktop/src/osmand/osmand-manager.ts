@@ -2,7 +2,7 @@ import { app, nativeImage, type IpcMainInvokeEvent } from 'electron';
 import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
-import { mkdir, readFile, readdir, rename, unlink, writeFile } from 'node:fs/promises';
+import { readFile, readdir, unlink } from 'node:fs/promises';
 import { delimiter, dirname, join } from 'node:path';
 import { IpcHandler } from '../app/decorators/ipc-handler';
 import { registerAppShutdownTask, stopChildProcess } from '../app/shutdown-tasks';
@@ -296,7 +296,6 @@ export class OsmAndManager {
   private styleChange: Promise<void> = Promise.resolve();
   private nextWorker = 0;
   private readonly pendingTiles = new Map<string, Promise<Buffer>>();
-  private temporaryFileId = 0;
 
   constructor() {
     registerAppShutdownTask('OsmAnd worker compatibility', async () => {
