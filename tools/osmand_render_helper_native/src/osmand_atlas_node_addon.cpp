@@ -666,7 +666,7 @@ void completeAtlasRender(napi_env env, napi_status status, void* data)
         rejectAtlasPromise(env, task->deferred,
             task->result.errorMessage.isEmpty() ? QStringLiteral("Atlas render was cancelled.") : task->result.errorMessage);
     } else {
-        napi_value result = nullptr, pixels = nullptr, width = nullptr, height = nullptr, stride = nullptr;
+        napi_value result = nullptr, pixels = nullptr, width = nullptr, height = nullptr, stride = nullptr, alphaDiagnostics = nullptr;
         void* copied = nullptr;
         const auto size = static_cast<size_t>(task->result.rgba.size());
         if (g_createObject(env, &result) == napi_ok
@@ -674,10 +674,12 @@ void completeAtlasRender(napi_env env, napi_status status, void* data)
             && g_createInt32(env, task->result.width, &width) == napi_ok
             && g_createInt32(env, task->result.height, &height) == napi_ok
             && g_createInt32(env, task->result.stride, &stride) == napi_ok
+            && g_createStringUtf8(env, task->result.alphaDiagnostics.toUtf8().constData(), NAPI_AUTO_LENGTH, &alphaDiagnostics) == napi_ok
             && g_setNamedProperty(env, result, "pixels", pixels) == napi_ok
             && g_setNamedProperty(env, result, "width", width) == napi_ok
             && g_setNamedProperty(env, result, "height", height) == napi_ok
-            && g_setNamedProperty(env, result, "stride", stride) == napi_ok) {
+            && g_setNamedProperty(env, result, "stride", stride) == napi_ok
+            && g_setNamedProperty(env, result, "alphaDiagnostics", alphaDiagnostics) == napi_ok) {
             g_resolveDeferred(env, task->deferred, result);
         g_atlasShutdownStage.store(8, std::memory_order_release);
         } else {
