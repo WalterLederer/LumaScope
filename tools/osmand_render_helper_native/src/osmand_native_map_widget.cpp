@@ -2,6 +2,7 @@
 
 #include "file_system_core_resources_provider.h"
 #include "osmand_core_runtime.h"
+#include "osmand_detail_zoom_map_raster_layer_provider.h"
 
 #include <algorithm>
 #include <atomic>
@@ -58,82 +59,6 @@
 #include <OsmAndCore/Map/MapStylesCollection.h>
 #include <OsmAndCore/Map/ObfMapObjectsProvider.h>
 
-class DetailZoomMapRasterLayerProvider final : public OsmAnd::MapRasterLayerProvider_Software
-{
-public:
-    explicit DetailZoomMapRasterLayerProvider(
-        const std::shared_ptr<OsmAnd::MapPrimitivesProvider>& primitivesProvider,
-        int detailZoomOffset = 0)
-        : OsmAnd::MapRasterLayerProvider_Software(primitivesProvider, true, true, true)
-        , _detailZoomOffset(std::clamp(detailZoomOffset, -2, 2))
-    {
-    }
-
-    int detailZoomOffset() const
-    {
-        return _detailZoomOffset;
-    }
-
-    bool obtainData(
-        const OsmAnd::IMapDataProvider::Request& request,
-        std::shared_ptr<OsmAnd::IMapDataProvider::Data>& outData,
-        std::shared_ptr<OsmAnd::Metric>* const pOutMetric = nullptr) override
-    {
-        OsmAnd::IMapTiledDataProvider::Request detailedRequest(request);
-        if (detailedRequest.zoom != OsmAnd::InvalidZoomLevel)
-        {
-            const auto requestedDetailZoom = static_cast<int>(detailedRequest.zoom)
-                + _detailZoomOffset;
-            const auto clampedDetailZoom = std::clamp(
-                requestedDetailZoom,
-                static_cast<int>(OsmAnd::ZoomLevel::MinZoomLevel),
-                static_cast<int>(OsmAnd::ZoomLevel::MaxZoomLevel));
-            detailedRequest.detailedZoom = static_cast<OsmAnd::ZoomLevel>(clampedDetailZoom);
-        }
-
-        return OsmAnd::MapRasterLayerProvider_Software::obtainData(
-            detailedRequest, outData, pOutMetric);
-    }
-
-    void obtainDataAsync(
-        const OsmAnd::IMapDataProvider::Request& request,
-        const OsmAnd::IMapDataProvider::ObtainDataAsyncCallback callback,
-        const bool collectMetric = false) override
-    {
-        // AtlasMapRenderer normally requests raster tiles asynchronously.
-        // Apply the same detailedZoom override here as in obtainData(); otherwise
-        // the detail-zoom setting is silently bypassed by the active render path.
-        OsmAnd::IMapTiledDataProvider::Request detailedRequest(request);
-        if (detailedRequest.zoom != OsmAnd::InvalidZoomLevel)
-        {
-            const auto requestedDetailZoom = static_cast<int>(detailedRequest.zoom)
-                + _detailZoomOffset;
-            const auto clampedDetailZoom = std::clamp(
-                requestedDetailZoom,
-                static_cast<int>(OsmAnd::ZoomLevel::MinZoomLevel),
-                static_cast<int>(OsmAnd::ZoomLevel::MaxZoomLevel));
-            detailedRequest.detailedZoom = static_cast<OsmAnd::ZoomLevel>(clampedDetailZoom);
-        }
-
-        static std::atomic<bool> firstAsyncRequestLogged{false};
-        if (!firstAsyncRequestLogged.exchange(true))
-        {
-            std::cerr << "[Atlas][detail-zoom-provider]"
-                      << " offset=" << _detailZoomOffset
-                      << " request_zoom=" << static_cast<int>(detailedRequest.zoom)
-                      << " incoming_detailed_zoom=" << static_cast<int>(
-                             static_cast<const OsmAnd::IMapTiledDataProvider::Request&>(request).detailedZoom)
-                      << " forwarded_detailed_zoom=" << static_cast<int>(detailedRequest.detailedZoom)
-                      << std::endl;
-        }
-
-        OsmAnd::MapRasterLayerProvider_Software::obtainDataAsync(
-            detailedRequest, callback, collectMetric);
-    }
-
-private:
-    const int _detailZoomOffset;
-};
 
 namespace
 {
