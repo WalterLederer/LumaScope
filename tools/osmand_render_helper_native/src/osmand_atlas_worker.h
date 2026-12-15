@@ -3,9 +3,11 @@
 #include <condition_variable>
 #include <cstdint>
 #include <future>
+#include <functional>
 #include <memory>
 #include <mutex>
 #include <queue>
+#include <stdexcept>
 #include <thread>
 #include <type_traits>
 #include <utility>
