@@ -595,7 +595,7 @@ export class OsmAndManager {
       }
       pixels = await pending;
     }
-    const cacheToken = cacheHit ? undefined : osmandTileCacheWriter.stage(cacheFile, pixels, TILE_SIZE, TILE_SIZE) ?? undefined;
+    const cacheToken = cacheHit ? undefined : osmandTileCacheWriter.stage(cacheFile, pixels, TILE_SIZE, TILE_SIZE, forceRender) ?? undefined;
     const totalMs = Date.now() - cacheReadStartedAt;
     console.info('[OsmAnd][timing] tile pipeline complete', {
       z, x, y, cacheHit, preparationMs, pipelineMs: totalMs,
