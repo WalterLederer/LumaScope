@@ -28,6 +28,7 @@ if (process.env.LUMASCOPE_OSMAND_QT_PROBE === '1') {
         stride: number;
       }>;
       shutdown: () => Promise<boolean>;
+      getAtlasShutdownStatus: () => string;
     };
     const atlasRenderProbeEnabled = process.env.LUMASCOPE_OSMAND_ATLAS_RENDER_PROBE === '1';
     console.info('[OsmAnd Qt probe] Electron main process:', addon.getQtRuntimeInfo());
@@ -86,13 +87,18 @@ if (process.env.LUMASCOPE_OSMAND_QT_PROBE === '1') {
           event.preventDefault();
           atlasShutdownStarted = true;
           console.info('[OsmAnd Atlas Node-API probe] Shutdown starting.');
+          const shutdownStatusTimer = setInterval(() => {
+            console.info('[OsmAnd Atlas Node-API probe] Native shutdown stage:', addon.getAtlasShutdownStatus());
+          }, 1000);
           void atlasRenderPromise
             .then(() => addon.shutdown())
             .then(result => {
+              clearInterval(shutdownStatusTimer);
               console.info('[OsmAnd Atlas Node-API probe] Shutdown:', result);
               app.quit();
             })
             .catch(error => {
+              clearInterval(shutdownStatusTimer);
               console.error('[OsmAnd Atlas Node-API probe] Shutdown failed:', error);
               app.quit();
             });
