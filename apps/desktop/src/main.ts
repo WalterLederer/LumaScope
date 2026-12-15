@@ -29,6 +29,7 @@ if (process.env.LUMASCOPE_OSMAND_QT_PROBE === '1') {
         width: number;
         height: number;
         stride: number;
+        alphaDiagnostics: string;
       }>;
       shutdown: () => Promise<boolean>;
       getAtlasShutdownStatus: () => string;
@@ -150,7 +151,8 @@ if (process.env.LUMASCOPE_OSMAND_QT_PROBE === '1') {
           const labelsAlpha = countAlpha(labelsFrame.pixels);
           console.info('[OsmAnd Atlas Node-API mode-switch] Labels-only frame:', {
             size: labelsFrame.width + 'x' + labelsFrame.height,
-            alpha: labelsAlpha
+            alpha: labelsAlpha,
+            alphaStages: labelsFrame.alphaDiagnostics
           });
           const visibleLabelPixels = labelsAlpha.opaque + labelsAlpha.translucent;
           if (labelsAlpha.transparent === 0 || visibleLabelPixels === 0) {
