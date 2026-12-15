@@ -9,6 +9,7 @@
 #include <memory>
 #include <iostream>
 
+#include <QDebug>
 #include <QCoreApplication>
 #include <QElapsedTimer>
 #include <QEventLoop>
@@ -225,10 +226,13 @@ bool OsmAndAtlasRenderService::initialize(
         return false;
     }
 
+    qInfo().noquote() << "[Atlas init] service: checking offscreen surface";
     if (!_impl->gl.hasSurface() && !_impl->gl.createSurface(errorMessage))
         return false;
+    qInfo().noquote() << "[Atlas init] service: offscreen surface ready";
 
     _impl->ownerThread = QThread::currentThread();
+    qInfo().noquote() << "[Atlas init] service: initializing OpenGL context";
     if (!_impl->gl.initializeContext(width, height, errorMessage)
         || !_impl->gl.makeCurrent(errorMessage)
         || !_impl->gl.bindFramebuffer(errorMessage))
@@ -236,19 +240,27 @@ bool OsmAndAtlasRenderService::initialize(
         _impl->release();
         return false;
     }
+    qInfo().noquote() << "[Atlas init] service: OpenGL context ready";
     _impl->styles = std::make_shared<OsmAnd::MapStylesCollection>();
     _impl->obfs = std::make_shared<OsmAnd::ObfsCollection>();
+    qInfo().noquote() << "[Atlas init] service: style and OBF collections created";
+    qInfo().noquote() << "[Atlas init] service: loading style chain" << styleFile;
     if (!loadStyleChain(styleFile, resourcesRoot, _impl->styles, errorMessage))
     {
         _impl->release();
         return false;
     }
-    for (const auto& path : obfFiles)
+    qInfo().noquote() << "[Atlas init] service: style chain loaded";
+    for (const auto& path : obfFiles) {
+        qInfo().noquote() << "[Atlas init] service: adding OBF" << path;
         _impl->obfs->addFile(path);
+        qInfo().noquote() << "[Atlas init] service: OBF added" << path;
+    }
 
     auto styleName = QFileInfo(styleFile).fileName();
     if (styleName.endsWith(QStringLiteral(".render.xml"), Qt::CaseInsensitive))
         styleName.chop(QStringLiteral(".render.xml").size());
+    qInfo().noquote() << "[Atlas init] service: resolving style" << styleName;
     const auto mapStyle = _impl->styles->getResolvedStyleByName(styleName);
     if (!mapStyle)
     {
@@ -257,7 +269,9 @@ bool OsmAndAtlasRenderService::initialize(
         return false;
     }
 
+    qInfo().noquote() << "[Atlas init] service: style resolved; configuring renderers";
     const auto configureRenderer = [this, width, height, mapStyle, &errorMessage](Impl::RendererState& state, bool labelsOnly) {
+        qInfo().noquote() << "[Atlas init] service: configuring" << (labelsOnly ? "labels-only" : "normal") << "renderer";
         state.environment = std::make_shared<OsmAnd::MapPresentationEnvironment>(mapStyle, 1.0f, 1.0f, 1.0f);
         state.environment->setLocaleLanguageId(QStringLiteral("de"));
         state.primitiviser = std::make_shared<OsmAnd::MapPrimitiviser>(state.environment);
@@ -314,6 +328,7 @@ bool OsmAndAtlasRenderService::initialize(
         state.renderer->setViewport(OsmAnd::AreaI(0, 0, height, width), true);
         state.renderer->setViewportScale(1.0f, true);
         state.renderer->setViewportShift(width / 2, height / 2, true);
+        qInfo().noquote() << "[Atlas init] service: configured" << (labelsOnly ? "labels-only" : "normal") << "renderer";
         return true;
     };
     _impl->width = width;
@@ -326,6 +341,7 @@ bool OsmAndAtlasRenderService::initialize(
         return false;
     }
     _impl->configured = true;
+    qInfo().noquote() << "[Atlas init] service: initialization complete";
     return true;
 }
 
