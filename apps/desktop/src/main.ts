@@ -23,6 +23,7 @@ if (process.env.LUMASCOPE_OSMAND_QT_PROBE === '1') {
       shutdownQtPersistentRuntimeProbe: () => Record<string, unknown>;
       initialize: (resourcesRoot: string, styleFile: string, obfFiles: string[], width: number, height: number) => boolean;
       resize: (width: number, height: number) => boolean;
+      setLabelsOnly: (labelsOnly: boolean) => boolean;
       render: (longitude: number, latitude: number, zoom: number, detailZoom?: number) => Promise<{
         pixels: Buffer;
         width: number;
@@ -135,6 +136,39 @@ if (process.env.LUMASCOPE_OSMAND_QT_PROBE === '1') {
           summarize(1024, samples1024);
           const sequential1024 = await benchmarkSequential(1024);
           summarizeSequential(1024, sequential1024);
+
+          const countAlpha = (pixels: Buffer): { transparent: number; translucent: number; opaque: number } => {
+            let transparent = 0;
+            let translucent = 0;
+            let opaque = 0;
+            for (let offset = 3; offset < pixels.length; offset += 4) {
+              const alpha = pixels[offset];
+              if (alpha === 0) transparent++;
+              else if (alpha === 255) opaque++;
+              else translucent++;
+            }
+            return { transparent, translucent, opaque };
+          };
+          if (!addon.setLabelsOnly(true)) throw new Error('Could not enable Atlas labels-only mode');
+          const labelsFrame = await addon.render(16.3738, 48.2082, 12);
+          const labelsAlpha = countAlpha(labelsFrame.pixels);
+          console.info('[OsmAnd Atlas Node-API mode-switch] Labels-only frame:', {
+            size: labelsFrame.width + 'x' + labelsFrame.height,
+            alpha: labelsAlpha
+          });
+          if (labelsAlpha.transparent === 0 || labelsAlpha.opaque === labelsFrame.width * labelsFrame.height) {
+            throw new Error('Labels-only frame did not preserve a transparent background');
+          }
+          if (!addon.setLabelsOnly(false)) throw new Error('Could not restore Atlas normal mode');
+          const normalFrame = await addon.render(16.3738, 48.2082, 12);
+          const normalAlpha = countAlpha(normalFrame.pixels);
+          console.info('[OsmAnd Atlas Node-API mode-switch] Normal frame restored:', {
+            size: normalFrame.width + 'x' + normalFrame.height,
+            alpha: normalAlpha
+          });
+          if (normalAlpha.opaque !== normalFrame.width * normalFrame.height) {
+            throw new Error('Normal Atlas frame did not restore its opaque background');
+          }
         })().catch(error => {
           console.error('[OsmAnd Atlas Node-API benchmark] Failed:', error);
         });
