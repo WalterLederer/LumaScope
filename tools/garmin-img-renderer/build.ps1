@@ -56,7 +56,8 @@ Write-Host "Verified LumaScope Garmin integration in the pinned GPXSee fork."
 Assert-Exists $QtRoot
 Assert-Exists (Join-Path $MinGWRoot "bin\g++.exe")
 Assert-Exists $CMakeExe
-$env:PATH = "$QtRoot\bin;$MinGWRoot\bin;$env:PATH"
+$pathEntries = @("$QtRoot\bin", "$MinGWRoot\bin") + ($env:PATH -split ';' | Where-Object { $_ })
+$env:PATH = ($pathEntries | Select-Object -Unique) -join ';'
 
 # Find the zlib development files shipped with the MinGW toolchain.
 # ZLIB_ROOT must point at the target sysroot (not the MinGW installation root):
