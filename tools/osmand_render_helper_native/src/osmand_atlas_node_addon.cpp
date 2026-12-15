@@ -8,6 +8,7 @@
 
 #include <QCoreApplication>
 #include <QGuiApplication>
+#include <QOffscreenSurface>
 #include <QThread>
 
 namespace
@@ -45,6 +46,20 @@ bool resolveNodeApi()
         && g_createObject && g_createStringUtf8 && g_getBoolean && g_setNamedProperty;
 }
 
+bool setBoolean(napi_env env, napi_value target, const char* name, bool value)
+{
+    napi_value property = nullptr;
+    return g_getBoolean(env, value, &property) == napi_ok
+        && g_setNamedProperty(env, target, name, property) == napi_ok;
+}
+
+bool setString(napi_env env, napi_value target, const char* name, const char* value)
+{
+    napi_value property = nullptr;
+    return g_createStringUtf8(env, value, NAPI_AUTO_LENGTH, &property) == napi_ok
+        && g_setNamedProperty(env, target, name, property) == napi_ok;
+}
+
 napi_value getApiVersion(napi_env env, napi_callback_info)
 {
     std::uint32_t version = 0;
@@ -68,27 +83,88 @@ napi_value getQtRuntimeInfo(napi_env env, napi_callback_info)
     const bool hasGuiApplication = qobject_cast<QGuiApplication*>(application) != nullptr;
     const bool onGuiThread = hasGuiApplication && QThread::currentThread() == application->thread();
 
-    napi_value core = nullptr;
-    napi_value gui = nullptr;
-    napi_value guiThread = nullptr;
     napi_value qtVersion = nullptr;
-    if (g_getBoolean(env, hasCoreApplication, &core) != napi_ok
-        || g_getBoolean(env, hasGuiApplication, &gui) != napi_ok
-        || g_getBoolean(env, onGuiThread, &guiThread) != napi_ok
+    if (!setBoolean(env, result, "hasCoreApplication", hasCoreApplication)
+        || !setBoolean(env, result, "hasGuiApplication", hasGuiApplication)
+        || !setBoolean(env, result, "onGuiThread", onGuiThread)
         || g_createStringUtf8(env, qVersion(), NAPI_AUTO_LENGTH, &qtVersion) != napi_ok
-        || g_setNamedProperty(env, result, "hasCoreApplication", core) != napi_ok
-        || g_setNamedProperty(env, result, "hasGuiApplication", gui) != napi_ok
-        || g_setNamedProperty(env, result, "onGuiThread", guiThread) != napi_ok
         || g_setNamedProperty(env, result, "qtVersion", qtVersion) != napi_ok)
         return nullptr;
 
     if (hasGuiApplication) {
-        napi_value platform = nullptr;
         const auto platformName = QGuiApplication::platformName().toUtf8();
-        if (g_createStringUtf8(env, platformName.constData(),
-                static_cast<size_t>(platformName.size()), &platform) != napi_ok
-            || g_setNamedProperty(env, result, "platformName", platform) != napi_ok)
+        if (!setString(env, result, "platformName", platformName.constData()))
             return nullptr;
+    }
+    return result;
+}
+
+// Diagnostic only: construct Qt's GUI application and an offscreen surface on
+// the calling (Electron main) thread, then tear both down before returning.
+// No Qt event loop is started and no application object is retained.
+napi_value probeQtGuiApplication(napi_env env, napi_callback_info)
+{
+    napi_value result = nullptr;
+    if (g_createObject(env, &result) != napi_ok)
+        return nullptr;
+
+    if (QCoreApplication::instance()) {
+        setBoolean(env, result, "success", false);
+        setString(env, result, "error", "A Qt application already exists in this process");
+        return result;
+    }
+
+    const auto platformPluginPath = qEnvironmentVariable("QT_QPA_PLATFORM_PLUGIN_PATH");
+    if (platformPluginPath.isEmpty()) {
+        setBoolean(env, result, "success", false);
+        setString(env, result, "error",
+            "QT_QPA_PLATFORM_PLUGIN_PATH must point to the Qt platforms plugin directory");
+        return result;
+    }
+
+    const auto platformPlugin = platformPluginPath + QStringLiteral("/qwindows.dll");
+    if (!QFileInfo::exists(platformPlugin)) {
+        const auto message = QStringLiteral("Qt Windows platform plugin not found: %1")
+            .arg(platformPlugin).toUtf8();
+        setBoolean(env, result, "success", false);
+        setString(env, result, "error", message.constData());
+        return result;
+    }
+
+    bool applicationCreated = false;
+    bool surfaceValid = false;
+    QByteArray platformName;
+    {
+        char applicationName[] = "LumaScope";
+        char* arguments[] = { applicationName, nullptr };
+        int argumentCount = 1;
+        QGuiApplication application(argumentCount, arguments);
+        application.setQuitOnLastWindowClosed(false);
+        applicationCreated = QCoreApplication::instance() == &application
+            && QThread::currentThread() == application.thread();
+        platformName = QGuiApplication::platformName().toUtf8();
+
+        if (applicationCreated) {
+            QOffscreenSurface surface;
+            surface.create();
+            surfaceValid = surface.isValid();
+            if (surfaceValid)
+                surface.destroy();
+        }
+    }
+
+    const bool applicationReleased = QCoreApplication::instance() == nullptr;
+    const bool success = applicationCreated && surfaceValid && applicationReleased;
+    if (!setBoolean(env, result, "success", success)
+        || !setBoolean(env, result, "applicationCreatedOnCallingThread", applicationCreated)
+        || !setBoolean(env, result, "offscreenSurfaceValid", surfaceValid)
+        || !setBoolean(env, result, "applicationReleased", applicationReleased)
+        || !setString(env, result, "platformName", platformName.constData()))
+        return nullptr;
+
+    if (!success) {
+        setString(env, result, "error",
+            "Qt GUI application or offscreen surface initialization/cleanup failed");
     }
     return result;
 }
@@ -100,9 +176,10 @@ napi_value initializeModule(napi_env env, napi_value exports)
 
     napi_property_descriptor properties[] = {
         { "getApiVersion", nullptr, getApiVersion, nullptr, nullptr, nullptr, napi_default, nullptr },
-        { "getQtRuntimeInfo", nullptr, getQtRuntimeInfo, nullptr, nullptr, nullptr, napi_default, nullptr }
+        { "getQtRuntimeInfo", nullptr, getQtRuntimeInfo, nullptr, nullptr, nullptr, napi_default, nullptr },
+        { "probeQtGuiApplication", nullptr, probeQtGuiApplication, nullptr, nullptr, nullptr, napi_default, nullptr }
     };
-    if (g_defineProperties(env, exports, 2, properties) != napi_ok)
+    if (g_defineProperties(env, exports, 3, properties) != napi_ok)
         return nullptr;
     return exports;
 }
