@@ -15,6 +15,8 @@ public:
     OsmAndAtlasRenderService(const OsmAndAtlasRenderService&) = delete;
     OsmAndAtlasRenderService& operator=(const OsmAndAtlasRenderService&) = delete;
 
+    bool createSurface(QString& errorMessage);
+    bool destroySurface(QString& errorMessage);
     bool initialize(
         const QString& resourcesRoot,
         const QString& styleFile,
