@@ -118,7 +118,7 @@ napi_value getAtlasShutdownStatus(napi_env env, napi_callback_info)
         static const char* const serviceStages[] = {
             "not-started", "make-current-started", "make-current-complete",
             "release-rendering-started", "release-rendering-complete",
-            "renderer-reset", "providers-reset", "core-released",
+            "renderer-reset", "providers-reset", "core-release-deferred-to-application-thread",
             "framebuffer-released", "context-destroy-started", "context-destroy-complete"
         };
         static const char* const runStages[] = {
