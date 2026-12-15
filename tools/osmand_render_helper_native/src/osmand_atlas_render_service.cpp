@@ -426,7 +426,7 @@ bool OsmAndAtlasRenderService::render(
     // Match the QWidget renderer's paintGL clear on every frame. Labels-only
     // frames must start transparent so the symbol stage preserves alpha.
     auto* functions = QOpenGLContext::currentContext()->functions();
-    const auto debugAlpha = qEnvironmentVariableIsSet("OSMAND_ATLAS_DEBUG_ALPHA");
+    constexpr bool debugAlpha = true; // Keep the two alpha-stage probes enabled until labels-only transparency is resolved.
     const auto readAlphaStage = [functions](const char* stage)
     {
         GLint alphaBits = -1;
