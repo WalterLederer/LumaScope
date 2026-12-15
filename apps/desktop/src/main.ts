@@ -36,7 +36,7 @@ if (process.env.LUMASCOPE_OSMAND_QT_PROBE === '1') {
       shutdownQtPersistentRuntimeProbe: () => Record<string, unknown>;
       initialize: (resourcesRoot: string, styleFile: string, obfFiles: string[], width: number, height: number) => boolean;
       resize: (width: number, height: number) => boolean;
-      setLabelsOnly: (labelsOnly: boolean) => boolean;
+      setRenderMode: (mode: 'normal' | 'no-labels' | 'labels-only') => boolean;
       render: (longitude: number, latitude: number, zoom: number, detailZoom?: number) => Promise<{
         pixels: Buffer;
         width: number;
@@ -159,7 +159,7 @@ if (process.env.LUMASCOPE_OSMAND_QT_PROBE === '1') {
             }
             return { transparent, translucent, opaque };
           };
-          if (!addon.setLabelsOnly(true)) throw new Error('Could not enable Atlas labels-only mode');
+          if (!addon.setRenderMode('labels-only')) throw new Error('Could not enable Atlas labels-only mode');
           const labelsFrame = await addon.render(16.3738, 48.2082, 12);
           const labelsAlpha = countAlpha(labelsFrame.pixels);
           console.info('[OsmAnd Atlas Node-API mode-switch] Labels-only frame:', {
@@ -171,7 +171,17 @@ if (process.env.LUMASCOPE_OSMAND_QT_PROBE === '1') {
           if (labelsAlpha.transparent === 0 || visibleLabelPixels === 0) {
             throw new Error('Labels-only frame must contain both transparent background and visible label pixels');
           }
-          if (!addon.setLabelsOnly(false)) throw new Error('Could not restore Atlas normal mode');
+          if (!addon.setRenderMode('no-labels')) throw new Error('Could not enable Atlas no-labels mode');
+          const noLabelsFrame = await addon.render(16.3738, 48.2082, 12);
+          const noLabelsAlpha = countAlpha(noLabelsFrame.pixels);
+          console.info('[OsmAnd Atlas Node-API mode-switch] No-labels frame:', {
+            size: noLabelsFrame.width + 'x' + noLabelsFrame.height,
+            alpha: noLabelsAlpha
+          });
+          if (noLabelsAlpha.opaque !== noLabelsFrame.width * noLabelsFrame.height) {
+            throw new Error('No-labels Atlas frame did not preserve its opaque map background');
+          }
+          if (!addon.setRenderMode('normal')) throw new Error('Could not restore Atlas normal mode');
           const normalFrame = await addon.render(16.3738, 48.2082, 12);
           const normalAlpha = countAlpha(normalFrame.pixels);
           console.info('[OsmAnd Atlas Node-API mode-switch] Normal frame restored:', {
