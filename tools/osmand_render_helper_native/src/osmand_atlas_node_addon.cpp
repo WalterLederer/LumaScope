@@ -497,6 +497,7 @@ std::size_t g_pendingAtlasRenders = 0;
 decltype(&napi_get_cb_info) g_getCbInfo = nullptr;
 decltype(&napi_get_value_string_utf16) g_getValueStringUtf16 = nullptr;
 decltype(&napi_get_value_int32) g_getValueInt32 = nullptr;
+decltype(&napi_get_value_bool) g_getValueBool = nullptr;
 decltype(&napi_get_value_double) g_getValueDouble = nullptr;
 decltype(&napi_get_array_length) g_getArrayLength = nullptr;
 decltype(&napi_get_element) g_getElement = nullptr;
@@ -521,6 +522,7 @@ bool resolveAtlasApi()
     RESOLVE_NAPI(g_getCbInfo, "napi_get_cb_info");
     RESOLVE_NAPI(g_getValueStringUtf16, "napi_get_value_string_utf16");
     RESOLVE_NAPI(g_getValueInt32, "napi_get_value_int32");
+    RESOLVE_NAPI(g_getValueBool, "napi_get_value_bool");
     RESOLVE_NAPI(g_getValueDouble, "napi_get_value_double");
     RESOLVE_NAPI(g_getArrayLength, "napi_get_array_length");
     RESOLVE_NAPI(g_getElement, "napi_get_element");
@@ -537,7 +539,7 @@ bool resolveAtlasApi()
     RESOLVE_NAPI(g_queueAsyncWork, "napi_queue_async_work");
     RESOLVE_NAPI(g_deleteAsyncWork, "napi_delete_async_work");
 #undef RESOLVE_NAPI
-    return g_getCbInfo && g_getValueStringUtf16 && g_getValueInt32
+    return g_getCbInfo && g_getValueStringUtf16 && g_getValueInt32 && g_getValueBool
         && g_getValueDouble && g_getArrayLength && g_getElement
         && g_createInt32 && g_createDouble && g_createBufferCopy
         && g_createError && g_throwTypeError && g_throwError
@@ -728,6 +730,38 @@ napi_value renderAtlas(napi_env env, napi_callback_info info)
     return promise;
 }
 
+napi_value setAtlasLabelsOnly(napi_env env, napi_callback_info info)
+{
+    size_t argc = 1; napi_value argv[1]{};
+    if (g_getCbInfo(env, info, &argc, argv, nullptr, nullptr) != napi_ok || argc != 1) {
+        g_throwTypeError(env, nullptr, "setLabelsOnly expects one boolean argument.");
+        return nullptr;
+    }
+    if (!g_atlasWorker || g_atlasShutdownPending) {
+        g_throwError(env, nullptr, g_atlasShutdownPending
+            ? "Atlas runtime is shutting down."
+            : "Atlas runtime is not initialized.");
+        return nullptr;
+    }
+    if (g_pendingAtlasRenders != 0) {
+        g_throwError(env, nullptr, "Wait for all Atlas render promises before changing render mode.");
+        return nullptr;
+    }
+    bool labelsOnly = false;
+    if (g_getValueBool(env, argv[0], &labelsOnly) != napi_ok) {
+        g_throwTypeError(env, nullptr, "setLabelsOnly expects a boolean argument.");
+        return nullptr;
+    }
+    QString error;
+    if (!g_atlasWorker->setLabelsOnly(labelsOnly, error)) {
+        g_throwError(env, nullptr, error.isEmpty() ? "Atlas render mode change failed." : error.toUtf8().constData());
+        return nullptr;
+    }
+    napi_value result = nullptr;
+    g_getBoolean(env, true, &result);
+    return result;
+}
+
 napi_value resizeAtlas(napi_env env, napi_callback_info info)
 {
     size_t argc = 2; napi_value argv[2]{};
@@ -858,6 +892,7 @@ napi_value initializeModule(napi_env env, napi_value exports)
         { "initialize", nullptr, initializeAtlas, nullptr, nullptr, nullptr, napi_default, nullptr },
         { "render", nullptr, renderAtlas, nullptr, nullptr, nullptr, napi_default, nullptr },
         { "resize", nullptr, resizeAtlas, nullptr, nullptr, nullptr, napi_default, nullptr },
+        { "setLabelsOnly", nullptr, setAtlasLabelsOnly, nullptr, nullptr, nullptr, napi_default, nullptr },
         { "shutdown", nullptr, shutdownAtlas, nullptr, nullptr, nullptr, napi_default, nullptr },
         { "getQtRuntimeInfo", nullptr, getQtRuntimeInfo, nullptr, nullptr, nullptr, napi_default, nullptr },
         { "getAtlasShutdownStatus", nullptr, getAtlasShutdownStatus, nullptr, nullptr, nullptr, napi_default, nullptr },
@@ -866,7 +901,7 @@ napi_value initializeModule(napi_env env, napi_value exports)
         { "startQtPersistentRuntimeProbe", nullptr, startQtPersistentRuntimeProbe, nullptr, nullptr, nullptr, napi_default, nullptr },
         { "shutdownQtPersistentRuntimeProbe", nullptr, shutdownQtPersistentRuntimeProbe, nullptr, nullptr, nullptr, napi_default, nullptr }
     };
-    if (g_defineProperties(env, exports, 11, properties) != napi_ok)
+    if (g_defineProperties(env, exports, 12, properties) != napi_ok)
         return nullptr;
     return exports;
 }
