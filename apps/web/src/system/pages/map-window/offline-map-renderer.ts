@@ -371,7 +371,7 @@ export function registerOsmAndAtlasTileProtocol(desktop: Desktop, getDisplayScal
       emitOsmAndTileStatus({ ...tileCoordinates, status: 'rendering' });
       const renderStartedAt = performance.now();
       if (traceRequest) {
-        console.info('[AtlasLarge][protocol] render task submitted', {
+        console.info('[OsmAnd Atlas][protocol] render task submitted', {
           requestId: diagnosticRequestId, zoom, column, row, displayScale
         });
       }
@@ -379,13 +379,13 @@ export function registerOsmAndAtlasTileProtocol(desktop: Desktop, getDisplayScal
         async () => {
           const nativeStartedAt = performance.now();
           if (traceRequest) {
-            console.info('[AtlasLarge][protocol] native IPC started', {
+            console.info('[OsmAnd Atlas][protocol] native IPC started', {
               requestId: diagnosticRequestId
             });
           }
           const result = await desktop.OsmAndAtlas.renderTile(zoom, column, row, displayScale, false, detailZoom);
           if (traceRequest) {
-            console.info('[AtlasLarge][protocol] native IPC completed', {
+            console.info('[OsmAnd Atlas][protocol] native IPC completed', {
               requestId: diagnosticRequestId,
               durationMs: Math.round((performance.now() - nativeStartedAt) * 10) / 10,
               cacheHit: result.cacheHit
@@ -399,7 +399,7 @@ export function registerOsmAndAtlasTileProtocol(desktop: Desktop, getDisplayScal
         getAtlasTileRenderPriority(zoom, column, row)
       );
       if (traceRequest) {
-        console.info('[AtlasLarge][protocol] render task completed', {
+        console.info('[OsmAnd Atlas][protocol] render task completed', {
           requestId: diagnosticRequestId,
           elapsedMs: Math.round((performance.now() - renderStartedAt) * 10) / 10,
           cacheHit: tile.cacheHit,
@@ -431,7 +431,7 @@ export function registerOsmAndAtlasTileProtocol(desktop: Desktop, getDisplayScal
       pixels.set(tile.pixels);
       const bitmap = await createImageBitmap(new ImageData(pixels, tile.width, tile.height));
       if (traceRequest) {
-        console.info('[AtlasLarge][protocol] bitmap ready', {
+        console.info('[OsmAnd Atlas][protocol] bitmap ready', {
           requestId: diagnosticRequestId,
           bitmapDurationMs: Math.round((performance.now() - bitmapStartedAt) * 10) / 10,
           totalDurationMs: Math.round((performance.now() - requestStartedAt) * 10) / 10,
