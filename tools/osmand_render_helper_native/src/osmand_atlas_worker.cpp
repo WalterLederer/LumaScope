@@ -10,7 +10,15 @@
 OsmAndAtlasWorker::OsmAndAtlasWorker()
     : _service(std::make_unique<OsmAndAtlasRenderService>())
 {
-    _thread = std::thread([this]() { run(); });
+    _thread = std::thread([this]() {
+        _entryStage.store(1, std::memory_order_release);
+        try {
+            run();
+            _entryStage.store(2, std::memory_order_release);
+        } catch (...) {
+            _entryStage.store(3, std::memory_order_release);
+        }
+    });
     _started = true;
 }
 
@@ -126,6 +134,11 @@ int OsmAndAtlasWorker::runStage() const
     return _runStage.load(std::memory_order_acquire);
 }
 
+int OsmAndAtlasWorker::entryStage() const
+{
+    return _entryStage.load(std::memory_order_acquire);
+}
+
 std::size_t OsmAndAtlasWorker::queuedTaskCount() const
 {
     std::lock_guard<std::mutex> lock(_queueMutex);
@@ -142,6 +155,21 @@ int OsmAndAtlasWorker::nativeThreadWaitState()
     if (result == WAIT_TIMEOUT)
         return 1;
     return 2;
+}
+
+unsigned long OsmAndAtlasWorker::nativeThreadExitCode()
+{
+    if (!_thread.joinable())
+        return 0;
+    DWORD exitCode = STILL_ACTIVE;
+    if (!GetExitCodeThread(_thread.native_handle(), &exitCode))
+        return GetLastError();
+    return exitCode;
+}
+
+unsigned long OsmAndAtlasWorker::nativeThreadId() const
+{
+    return _thread.joinable() ? static_cast<unsigned long>(_thread.get_id() == std::thread::id{} ? 0 : GetThreadId(_thread.native_handle())) : 0;
 }
 
 void OsmAndAtlasWorker::shutdown()
