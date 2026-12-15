@@ -127,13 +127,13 @@ bool OsmAndAtlasWorker::resize(int width, int height, QString& errorMessage)
 }
 
 OsmAndAtlasWorker::RenderResult OsmAndAtlasWorker::render(
-    double longitude, double latitude, double zoom, int timeoutMs)
+    double longitude, double latitude, double zoom, int timeoutMs, double detailZoom)
 {
     RenderResult result;
     try {
-        result.success = invoke<bool>([this, &result, longitude, latitude, zoom, timeoutMs]() {
+        result.success = invoke<bool>([this, &result, longitude, latitude, zoom, timeoutMs, detailZoom]() {
             return _service->render(longitude, latitude, zoom, result.rgba,
-                result.width, result.height, result.stride, result.errorMessage, timeoutMs);
+                result.width, result.height, result.stride, result.errorMessage, timeoutMs, detailZoom);
         });
     } catch (const std::exception& exception) {
         result.errorMessage = QString::fromUtf8(exception.what());
