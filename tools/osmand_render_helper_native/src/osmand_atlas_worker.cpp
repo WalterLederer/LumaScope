@@ -5,6 +5,7 @@
 #include <exception>
 #include <functional>
 #include <stdexcept>
+#include <windows.h>
 
 OsmAndAtlasWorker::OsmAndAtlasWorker()
     : _service(std::make_unique<OsmAndAtlasRenderService>())
@@ -127,8 +128,20 @@ int OsmAndAtlasWorker::runStage() const
 
 std::size_t OsmAndAtlasWorker::queuedTaskCount() const
 {
-    std::lock_guard<std::mutex> lock(const_cast<std::mutex&>(_queueMutex));
+    std::lock_guard<std::mutex> lock(_queueMutex);
     return _tasks.size();
+}
+
+int OsmAndAtlasWorker::nativeThreadWaitState() const
+{
+    if (!_thread.joinable())
+        return -1;
+    const auto result = WaitForSingleObject(_thread.native_handle(), 0);
+    if (result == WAIT_OBJECT_0)
+        return 0;
+    if (result == WAIT_TIMEOUT)
+        return 1;
+    return 2;
 }
 
 void OsmAndAtlasWorker::shutdown()
