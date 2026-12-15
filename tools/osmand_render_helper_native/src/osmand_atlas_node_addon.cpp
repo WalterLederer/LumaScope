@@ -5,6 +5,7 @@
 #include <windows.h>
 
 #include <cstdint>
+#include <memory>
 
 #include <QCoreApplication>
 #include <QFileInfo>
@@ -20,6 +21,9 @@
 
 namespace
 {
+std::unique_ptr<QGuiApplication> g_persistentProbeApplication;
+std::unique_ptr<QOffscreenSurface> g_persistentProbeSurface;
+
 decltype(&napi_get_version) g_getVersion = nullptr;
 decltype(&napi_create_uint32) g_createUint32 = nullptr;
 decltype(&napi_define_properties) g_defineProperties = nullptr;
@@ -295,6 +299,122 @@ napi_value probeQtOpenGlWorkerContext(napi_env env, napi_callback_info)
     return result;
 }
 
+
+napi_value startQtPersistentRuntimeProbe(napi_env env, napi_callback_info)
+{
+    napi_value result = nullptr;
+    if (g_createObject(env, &result) != napi_ok)
+        return nullptr;
+    if (g_persistentProbeApplication || g_persistentProbeSurface || QCoreApplication::instance()) {
+        setBoolean(env, result, "success", false);
+        setString(env, result, "error", "A Qt application or persistent probe already exists");
+        return result;
+    }
+
+    char applicationName[] = "LumaScope";
+    char* arguments[] = { applicationName, nullptr };
+    int argumentCount = 1;
+    g_persistentProbeApplication = std::make_unique<QGuiApplication>(argumentCount, arguments);
+    g_persistentProbeApplication->setQuitOnLastWindowClosed(false);
+
+    auto surface = std::make_unique<QOffscreenSurface>();
+    auto format = QSurfaceFormat::defaultFormat();
+    format.setRenderableType(QSurfaceFormat::OpenGL);
+    if (format.majorVersion() < 3) {
+        format.setVersion(3, 3);
+        format.setProfile(QSurfaceFormat::CoreProfile);
+    }
+    surface->setFormat(format);
+    surface->create();
+    if (!surface->isValid()) {
+        surface->destroy();
+        surface.reset();
+        g_persistentProbeApplication.reset();
+        setBoolean(env, result, "success", false);
+        setString(env, result, "error", "Persistent QOffscreenSurface creation failed");
+        return result;
+    }
+    g_persistentProbeSurface = std::move(surface);
+
+    bool contextCreated = false;
+    bool contextMadeCurrent = false;
+    bool framebufferValid = false;
+    bool renderCompleted = false;
+    QByteArray workerError;
+    auto* const workerSurface = g_persistentProbeSurface.get();
+    std::thread worker([&]() {
+        QOpenGLContext context;
+        context.setFormat(workerSurface->format());
+        contextCreated = context.create();
+        if (!contextCreated) {
+            workerError = "QOpenGLContext::create failed on worker";
+            return;
+        }
+        contextMadeCurrent = context.makeCurrent(workerSurface);
+        if (!contextMadeCurrent) {
+            workerError = "QOpenGLContext::makeCurrent failed on worker";
+            return;
+        }
+        {
+            QOpenGLFramebufferObjectFormat framebufferFormat;
+            framebufferFormat.setAttachment(QOpenGLFramebufferObject::CombinedDepthStencil);
+            framebufferFormat.setInternalTextureFormat(GL_RGBA8);
+            QOpenGLFramebufferObject framebuffer(64, 64, framebufferFormat);
+            framebufferValid = framebuffer.isValid() && framebuffer.bind();
+            if (framebufferValid) {
+                auto* functions = context.functions();
+                functions->glViewport(0, 0, 64, 64);
+                functions->glClearColor(0.125f, 0.25f, 0.5f, 1.0f);
+                functions->glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+                functions->glFinish();
+                renderCompleted = functions->glGetError() == GL_NO_ERROR;
+                framebuffer.release();
+            }
+        }
+        context.doneCurrent();
+    });
+    worker.join();
+
+    const bool appRetained = QCoreApplication::instance() == g_persistentProbeApplication.get();
+    const bool retainedSurfaceValid = g_persistentProbeSurface && g_persistentProbeSurface->isValid();
+    const bool success = contextCreated && contextMadeCurrent && framebufferValid
+        && renderCompleted && appRetained && retainedSurfaceValid;
+    setBoolean(env, result, "success", success);
+    setBoolean(env, result, "applicationRetained", appRetained);
+    setBoolean(env, result, "surfaceRetained", retainedSurfaceValid);
+    setBoolean(env, result, "workerContextCreated", contextCreated);
+    setBoolean(env, result, "workerContextMadeCurrent", contextMadeCurrent);
+    setBoolean(env, result, "framebufferValid", framebufferValid);
+    setBoolean(env, result, "renderCompleted", renderCompleted);
+    setString(env, result, "workerError", workerError.constData());
+    if (!success)
+        setString(env, result, "error", "Persistent Qt runtime probe failed");
+    return result;
+}
+
+napi_value shutdownQtPersistentRuntimeProbe(napi_env env, napi_callback_info)
+{
+    napi_value result = nullptr;
+    if (g_createObject(env, &result) != napi_ok)
+        return nullptr;
+    if (g_persistentProbeApplication
+        && QThread::currentThread() != g_persistentProbeApplication->thread()) {
+        setBoolean(env, result, "success", false);
+        setString(env, result, "error", "Shutdown must run on the Qt GUI thread");
+        return result;
+    }
+    if (g_persistentProbeSurface) {
+        g_persistentProbeSurface->destroy();
+        g_persistentProbeSurface.reset();
+    }
+    g_persistentProbeApplication.reset();
+    const bool released = QCoreApplication::instance() == nullptr;
+    setBoolean(env, result, "success", released);
+    setBoolean(env, result, "applicationReleased", released);
+    setBoolean(env, result, "surfaceReleased", !g_persistentProbeSurface);
+    return result;
+}
+
 napi_value initializeModule(napi_env env, napi_value exports)
 {
     if (!resolveNodeApi())
@@ -304,9 +424,11 @@ napi_value initializeModule(napi_env env, napi_value exports)
         { "getApiVersion", nullptr, getApiVersion, nullptr, nullptr, nullptr, napi_default, nullptr },
         { "getQtRuntimeInfo", nullptr, getQtRuntimeInfo, nullptr, nullptr, nullptr, napi_default, nullptr },
         { "probeQtGuiApplication", nullptr, probeQtGuiApplication, nullptr, nullptr, nullptr, napi_default, nullptr },
-        { "probeQtOpenGlWorkerContext", nullptr, probeQtOpenGlWorkerContext, nullptr, nullptr, nullptr, napi_default, nullptr }
+        { "probeQtOpenGlWorkerContext", nullptr, probeQtOpenGlWorkerContext, nullptr, nullptr, nullptr, napi_default, nullptr },
+        { "startQtPersistentRuntimeProbe", nullptr, startQtPersistentRuntimeProbe, nullptr, nullptr, nullptr, napi_default, nullptr },
+        { "shutdownQtPersistentRuntimeProbe", nullptr, shutdownQtPersistentRuntimeProbe, nullptr, nullptr, nullptr, napi_default, nullptr }
     };
-    if (g_defineProperties(env, exports, 4, properties) != napi_ok)
+    if (g_defineProperties(env, exports, 6, properties) != napi_ok)
         return nullptr;
     return exports;
 }
