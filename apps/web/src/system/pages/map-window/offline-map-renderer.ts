@@ -273,7 +273,7 @@ export function registerOsmAndTileProtocol(desktop: Desktop): void {
 }
 
 /**
- * Atlas returns one native 256×256 RGBA tile for the requested XYZ coordinate.
+ * OsmAnd Atlas and the no-label basemap both return one native 1024×1024 RGBA tile per XYZ coordinate.
  */
 function getAtlasTileRenderPriority(zoom: number, x: number, y: number): number {
   const center = osmAndAtlasMapCenterProvider?.();
@@ -999,7 +999,7 @@ export function createOsmAndMapStyle(): StyleSpecification {
       osmand: {
         type: 'raster',
         tiles: ['osmand://{z}/{x}/{y}'],
-        tileSize: 512,
+        tileSize: 1024,
         minzoom: 2,
         maxzoom: 19,
         attribution: '© OpenStreetMap contributors'
