@@ -20,6 +20,7 @@ public:
     bool initializeContext(int width, int height, QString& errorMessage);
     bool destroyContext(QString& errorMessage);
     bool destroySurface(QString& errorMessage);
+    bool hasSurface() const;
 
     // Convenience path for single-threaded callers and existing native test tools.
     bool initialize(int width, int height, QString& errorMessage);
