@@ -48,8 +48,8 @@ bool configureQtPlatformPluginPath(QString& errorMessage)
     }
 
     wchar_t modulePath[32768] = {};
-    const auto pathLength = GetModuleFileNameW(module, modulePath, static_cast<DWORD>(std::size(modulePath)));
-    if (pathLength == 0 || pathLength >= std::size(modulePath))
+    const auto pathLength = GetModuleFileNameW(module, modulePath, static_cast<DWORD>(sizeof(modulePath) / sizeof(modulePath[0])));
+    if (pathLength == 0 || pathLength >= (sizeof(modulePath) / sizeof(modulePath[0])))
     {
         errorMessage = QStringLiteral("Unable to resolve the loaded Atlas addon path");
         return false;
