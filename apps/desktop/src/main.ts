@@ -22,7 +22,8 @@ if (process.env.LUMASCOPE_OSMAND_QT_PROBE === '1') {
       startQtPersistentRuntimeProbe: () => Record<string, unknown>;
       shutdownQtPersistentRuntimeProbe: () => Record<string, unknown>;
       initialize: (resourcesRoot: string, styleFile: string, obfFiles: string[], width: number, height: number) => boolean;
-      render: (longitude: number, latitude: number, zoom: number) => Promise<{
+      resize: (width: number, height: number) => boolean;
+      render: (longitude: number, latitude: number, zoom: number, detailZoom?: number) => Promise<{
         pixels: Buffer;
         width: number;
         height: number;
@@ -58,25 +59,46 @@ if (process.env.LUMASCOPE_OSMAND_QT_PROBE === '1') {
         console.info('[OsmAnd Atlas Node-API probe] Initializing:', { resourcesRoot, styleFile, obfFile });
         addon.initialize(resourcesRoot, styleFile, [obfFile], 1024, 768);
         console.info('[OsmAnd Atlas Node-API probe] Initialized.');
-        const atlasRenderPromise = addon.render(16.3738, 48.2082, 12).then(frame => {
-          let nonTransparentPixels = 0;
-          let nonBlackPixels = 0;
-          for (let offset = 0; offset + 3 < frame.pixels.length; offset += 4) {
-            if (frame.pixels[offset + 3] !== 0) nonTransparentPixels++;
-            if (frame.pixels[offset] !== 0 || frame.pixels[offset + 1] !== 0 || frame.pixels[offset + 2] !== 0) {
-              nonBlackPixels++;
-            }
-          }
-          console.info('[OsmAnd Atlas Node-API probe] Render completed:', {
-            width: frame.width,
-            height: frame.height,
-            stride: frame.stride,
-            byteLength: frame.pixels.length,
-            nonTransparentPixels,
-            nonBlackPixels
-          });
-        }).catch(error => {
-          console.error('[OsmAnd Atlas Node-API probe] Render failed:', error);
+        const atlasRenderPromise = (async () => {
+          const benchmarkBatch = async (size: number): Promise<number[]> => {
+            if (!addon.resize(size, size)) throw new Error('Atlas resize failed: ' + size);
+            // Warm up the renderer after a size change; do not include this frame
+            // in the throughput measurements.
+            await addon.render(16.3738, 48.2082, 12);
+            const startedAt = Date.now();
+            const completedAt: number[] = [];
+            await Promise.all(Array.from({ length: 8 }, async (_, index) => {
+              const longitude = 16.3738 + ((index % 4) - 1.5) * 0.008;
+              const latitude = 48.2082 + (Math.floor(index / 4) - 0.5) * 0.008;
+              const frame = await addon.render(longitude, latitude, 12);
+              if (frame.width !== size || frame.height !== size || frame.pixels.length !== size * size * 4) {
+                throw new Error('Unexpected Atlas frame dimensions: ' + frame.width + 'x' + frame.height);
+              }
+              completedAt[index] = Date.now() - startedAt;
+            }));
+            return completedAt;
+          };
+          const summarize = (size: number, samples: number[]): void => {
+            const sorted = [...samples].sort((a, b) => a - b);
+            const totalMs = Math.max(...samples);
+            const percentile = (fraction: number): number => sorted[Math.min(sorted.length - 1, Math.ceil(sorted.length * fraction) - 1)];
+            console.info('[OsmAnd Atlas Node-API benchmark]', {
+              workerInstances: 1,
+              tileSize: size,
+              concurrentRequests: samples.length,
+              totalMs,
+              tilesPerSecond: Number((samples.length * 1000 / totalMs).toFixed(2)),
+              completionP50Ms: percentile(0.5),
+              completionP95Ms: percentile(0.95),
+              completionTimesMs: samples
+            });
+          };
+          const samples256 = await benchmarkBatch(256);
+          summarize(256, samples256);
+          const samples1024 = await benchmarkBatch(1024);
+          summarize(1024, samples1024);
+        })().catch(error => {
+          console.error('[OsmAnd Atlas Node-API benchmark] Failed:', error);
         });
 
         // The central application shutdown awaits registered tasks before its final app.quit().
