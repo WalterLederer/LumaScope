@@ -42,7 +42,8 @@ public:
     bool createSurface(QString& errorMessage);
     bool destroySurface(QString& errorMessage);
 
-    // All renderer/Core/OpenGL operations are serialized on one persistent thread.
+    // OsmAnd Core runtime lifetime is managed on the Qt application thread.
+    // Renderer objects and OpenGL operations are serialized on one persistent worker thread.
     bool initialize(
         const QString& resourcesRoot,
         const QString& styleFile,
