@@ -1721,10 +1721,6 @@ export class OsmAndAtlasManager {
   readonly renderLabelsTile = async (event: Electron.IpcMainInvokeEvent, z: number, x: number, y: number, requestedDisplayScale?: number, forceRender = false): Promise<OsmAndAtlasTileResult> =>
     this.renderTileInternal(event, z, x, y, requestedDisplayScale, forceRender, true, ATLAS_TILE_SIZE);
 
-  @IpcHandler({ name: 'OsmAndAtlas.renderNoLabelsTile' })
-  readonly renderNoLabelsTile = async (event: Electron.IpcMainInvokeEvent, z: number, x: number, y: number, forceRender = false): Promise<OsmAndAtlasTileResult> =>
-    this.renderTileInternal(event, z, x, y, undefined, forceRender, false, ATLAS_TILE_SIZE, 0, 'no-labels');
-
   private renderTileInternal = async (
     event: Electron.IpcMainInvokeEvent, z: number, x: number, y: number,
     requestedDisplayScale?: number, forceRender = false, labelsOnly = false, tileSize = ATLAS_TILE_SIZE, requestedDetailZoom = 0,
