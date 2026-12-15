@@ -24,8 +24,8 @@ export type OfflineMapStyle = 'lumascope' | 'versatiles-colorful' | 'versatiles-
 
 let osmAndProtocolRegistered = false;
 let osmAndAtlasProtocolRegistered = false;
-let osmAndAtlasLargeProtocolRegistered = false;
-let osmAndAtlasLargeProtocolDiagnosticRequestId = 0;
+let osmAndAtlasProtocolRegistered = false;
+let osmAndAtlasProtocolDiagnosticRequestId = 0;
 let osmAndAtlasDisplayScaleProvider: (() => number) | null = null;
 let osmAndAtlasDetailZoomProvider: (() => number) | null = null;
 let osmAndAtlasMapCenterProvider: (() => readonly [number, number] | null) | null = null;
@@ -192,7 +192,7 @@ export function cacheHillshadeTile(key: string, png: Uint8Array): void {
   hillshadePngCacheBytes += stored.byteLength;
 }
 
-type OsmAndTileProtocol = 'osmand' | 'osmand-atlas' | 'osmand-atlas-large' | 'osmand-labels' | 'maplibre' | 'mapsforge' | 'mapsforge-large' | 'garmin-img' | 'garmin-img-large';
+type OsmAndTileProtocol = 'osmand' | 'osmand-atlas' | 'osmand-labels' | 'maplibre' | 'mapsforge' | 'mapsforge-large' | 'garmin-img' | 'garmin-img-large';
 type OsmAndTileStatus = 'loading' | 'cache-loading' | 'rendering' | 'rerendering' | 'loaded' | 'warning' | 'error' | 'cancelled' | 'diagnostic';
 interface OsmAndTileStatusEventDetail {
   protocol: OsmAndTileProtocol;
@@ -313,106 +313,9 @@ function getAtlasTileRenderPriority(zoom: number, x: number, y: number): number 
   return deltaX * deltaX + deltaY * deltaY;
 }
 
-export function registerOsmAndAtlasTileProtocol(desktop: Desktop, getDisplayScale: () => number, getDetailZoom: () => number = () => 0, getMapCenter: () => readonly [number, number] | null = () => null): void {
-  // The protocol is global, but the map window component can be recreated.
-  // Always refresh the provider before the one-time protocol registration so
-  // requests never keep reading a destroyed component's stale density value.
-  osmAndAtlasDisplayScaleProvider = getDisplayScale;
-  osmAndAtlasDetailZoomProvider = getDetailZoom;
-  osmAndAtlasMapCenterProvider = getMapCenter;
-  if (osmAndAtlasProtocolRegistered) return;
-  addProtocol('osmand-atlas', async (request, abortController) => {
-    const match = /^osmand-atlas:\/\/(\d+)\/(\d+)\/(\d+)(?:\?refresh=\d+)?$/.exec(request.url);
-    if (!match) throw new Error('Invalid OsmAnd Atlas XYZ tile URL: ' + request.url);
-    const [, zoomText, columnText, rowText] = match;
-    const zoom = Number(zoomText);
-    const requestedColumn = Number(columnText);
-    const row = Number(rowText);
-    if (!Number.isInteger(zoom) || zoom < 2 || zoom > 21
-      || !Number.isInteger(requestedColumn) || !Number.isInteger(row)) {
-      throw new Error('Invalid OsmAnd Atlas tile coordinates.');
-    }
-    const tileCount = 2 ** zoom;
-    // MapLibre can request wrapped world copies with x outside [0, 2^z).
-    // XYZ columns wrap horizontally; they are not invalid tile coordinates.
-    const column = ((requestedColumn % tileCount) + tileCount) % tileCount;
-    const tileCoordinates = { protocol: 'osmand-atlas' as const, zoom, column, row };
-    if (row < 0 || row >= tileCount) {
-      const empty = new Uint8ClampedArray(256 * 256 * 4);
-      return { data: await createImageBitmap(new ImageData(empty, 256, 256)) };
-    }
-    emitOsmAndTileStatus({ ...tileCoordinates, status: 'loading' });
-    try {
-      const displayScale = osmAndAtlasDisplayScaleProvider?.() ?? window.devicePixelRatio ?? 1;
-      const detailZoom = osmAndAtlasDetailZoomProvider?.() ?? 0;
-      console.info('[AtlasDetailZoom][protocol-256]', {
-        zoom, column, row, detailZoom, percent: Math.round((1 + detailZoom) * 100)
-      });
-      // The Atlas source uses native 256px tiles.
-      // Render the exact 256px XYZ cell at its requested zoom.
-      let tile: Awaited<ReturnType<Desktop['OsmAndAtlas']['renderTile']>>;
-      // The native Atlas render happens inside the IPC call. Publish its
-      // progress state before awaiting it; a disk-cache hit below replaces
-      // this state with "Loading cached tile …" as soon as the lookup returns.
-      emitOsmAndTileStatus({ ...tileCoordinates, status: 'rendering' });
-      const renderStartedAt = performance.now();
-      tile = await runOfflineRenderTask(
-        () => desktop.OsmAndAtlas.renderTile(zoom, column, row, displayScale, false, detailZoom),
-        'OsmAnd Atlas',
-        `Tile z${zoom}/${column}/${row}`,
-        abortController.signal,
-        getAtlasTileRenderPriority(zoom, column, row)
-      );
-      if (abortController.signal.aborted) throw new Error('Atlas tile request was cancelled.');
-      // Only explicit helper warnings/errors belong in the Error tab.
-      // Geometry traces and ordinary helper lifecycle messages are diagnostics,
-      // not application errors; keep them in the console only.
-      for (const diagnostic of tile.diagnostics?.geometryMessages ?? []) {
-        if (!/^(ERROR|WARNING):/i.test(diagnostic.trim())) continue;
-        emitOsmAndTileStatus({ ...tileCoordinates, status: 'diagnostic', error: diagnostic });
-      }
-      if (tile.cacheHit) emitOsmAndTileStatus({ ...tileCoordinates, status: 'cache-loading' });
-      // Atlas returns one native 256px frame at the same geographic extent as this
-      // MapLibre tile, avoiding the previous 2x2 metatile framebuffer.
-      if (tile.width !== 256
-        || tile.height !== tile.width
-        || tile.stride !== tile.width * 4
-        || tile.pixels.byteLength !== tile.width * tile.height * 4) {
-        throw new Error('OsmAnd Atlas returned an invalid RGBA8 frame.');
-      }
-      const pixels = new Uint8ClampedArray(tile.pixels.byteLength);
-      pixels.set(tile.pixels);
-      const bitmap = await createImageBitmap(new ImageData(pixels, tile.width, tile.height));
-      if (abortController.signal.aborted) {
-        bitmap.close();
-        throw new Error('OsmAnd Atlas tile request was cancelled.');
-      }
-      const totalDurationMs = tile.cacheHit ? undefined : performance.now() - renderStartedAt;
-      // A uniform tile at low zoom can be a legitimate ocean tile. Keep
-      // pixel diagnostics in the Atlas manager log, but never treat this
-      // visual pattern alone as evidence that World_basemap.obf is missing.
-      emitOsmAndTileStatus({ ...tileCoordinates,
-        status: 'loaded',
-        ...(totalDurationMs !== undefined ? { totalDurationMs } : {}),
-        ...(typeof tile.queueWaitMs === 'number' ? { queueWaitMs: tile.queueWaitMs } : {})
-      });
-      return { data: bitmap };
-    } catch (error) {
-      const message = error instanceof Error ? error.message : String(error);
-      const cancelled = abortController.signal.aborted || /\b(cancelled|canceled)\b/i.test(message);
-      emitOsmAndTileStatus({ ...tileCoordinates, status: cancelled ? 'cancelled' : 'error', error: message });
-      throw error;
-    }
-  });
-  osmAndAtlasProtocolRegistered = true;
-}
-
-
-
-
 /** Transparent OBF symbol tiles, independent of the active base-map source. */
 
-export function registerOsmAndAtlasLargeTileProtocol(desktop: Desktop, getDisplayScale: () => number, getDetailZoom: () => number = () => 0, getMapCenter: () => readonly [number, number] | null = () => null): void {
+export function registerOsmAndAtlasTileProtocol(desktop: Desktop, getDisplayScale: () => number, getDetailZoom: () => number = () => 0, getMapCenter: () => readonly [number, number] | null = () => null): void {
   // The protocol is global, but the map window component can be recreated.
   // Always refresh the provider before the one-time protocol registration so
   // requests never keep reading a destroyed component's stale density value.
@@ -422,10 +325,10 @@ export function registerOsmAndAtlasLargeTileProtocol(desktop: Desktop, getDispla
   // The protocol remains registered across map-window source switches.
   // Restart the bounded trace for each activation so the first viewport
   // after returning from Mapsforge is captured as well.
-  osmAndAtlasLargeProtocolDiagnosticRequestId = 0;
-  if (osmAndAtlasLargeProtocolRegistered) return;
-  addProtocol('osmand-atlas-large', async (request, abortController) => {
-    const match = /^osmand-atlas-large:\/\/(\d+)\/(\d+)\/(\d+)(?:\?refresh=\d+)?$/.exec(request.url);
+  osmAndAtlasProtocolDiagnosticRequestId = 0;
+  if (osmAndAtlasProtocolRegistered) return;
+  addProtocol('osmand-atlas', async (request, abortController) => {
+    const match = /^osmand-atlas:\/\/(\d+)\/(\d+)\/(\d+)(?:\?refresh=\d+)?$/.exec(request.url);
     if (!match) throw new Error('Invalid OsmAnd Atlas XYZ tile URL: ' + request.url);
     const [, zoomText, columnText, rowText] = match;
     const zoom = Number(zoomText);
@@ -439,13 +342,13 @@ export function registerOsmAndAtlasLargeTileProtocol(desktop: Desktop, getDispla
     // MapLibre can request wrapped world copies with x outside [0, 2^z).
     // XYZ columns wrap horizontally; they are not invalid tile coordinates.
     const column = ((requestedColumn % tileCount) + tileCount) % tileCount;
-    const tileCoordinates = { protocol: 'osmand-atlas-large' as const, zoom, column, row };
+    const tileCoordinates = { protocol: 'osmand-atlas' as const, zoom, column, row };
     if (row < 0 || row >= tileCount) {
       const empty = new Uint8ClampedArray(1024 * 1024 * 4);
       return { data: await createImageBitmap(new ImageData(empty, 1024, 1024)) };
     }
     emitOsmAndTileStatus({ ...tileCoordinates, status: 'loading' });
-    const diagnosticRequestId = ++osmAndAtlasLargeProtocolDiagnosticRequestId;
+    const diagnosticRequestId = ++osmAndAtlasProtocolDiagnosticRequestId;
     const traceRequest = diagnosticRequestId <= 8;
     const requestStartedAt = performance.now();
     if (traceRequest) {
@@ -562,7 +465,7 @@ export function registerOsmAndAtlasLargeTileProtocol(desktop: Desktop, getDispla
       throw error;
     }
   });
-  osmAndAtlasLargeProtocolRegistered = true;
+  osmAndAtlasProtocolRegistered = true;
 }
 
 
@@ -887,28 +790,6 @@ export function createOsmAndAtlasMapStyle(): StyleSpecification {
       'osmand-atlas': {
         type: 'raster',
         tiles: ['osmand-atlas://{z}/{x}/{y}'],
-        tileSize: 256,
-        minzoom: 2,
-        maxzoom: 21,
-        attribution: '© OpenStreetMap contributors'
-      }
-    },
-    layers: [
-      { id: 'background', type: 'background', paint: { 'background-color': '#d9e1e5' } },
-      { id: 'osmand-atlas-raster', type: 'raster', source: 'osmand-atlas', paint: { 'raster-fade-duration': 0 } }
-    ]
-  };
-}
-
-
-export function createOsmAndAtlasLargeMapStyle(): StyleSpecification {
-  return {
-    version: 8,
-    name: 'LumaScope OsmAnd Atlas Large Tiles',
-    sources: {
-      'osmand-atlas-large': {
-        type: 'raster',
-        tiles: ['osmand-atlas-large://{z}/{x}/{y}'],
         tileSize: 1024,
         minzoom: 1,
         maxzoom: 20,
@@ -917,7 +798,7 @@ export function createOsmAndAtlasLargeMapStyle(): StyleSpecification {
     },
     layers: [
       { id: 'background', type: 'background', paint: { 'background-color': '#d9e1e5' } },
-      { id: 'osmand-atlas-large-raster', type: 'raster', source: 'osmand-atlas-large', paint: { 'raster-fade-duration': 0 } }
+      { id: 'osmand-atlas-raster', type: 'raster', source: 'osmand-atlas', paint: { 'raster-fade-duration': 0 } }
     ]
   };
 }
@@ -1378,7 +1259,7 @@ export class OfflineMapRenderer {
   private readonly onMapLibreTileLoading = (event: unknown): void => {
     const data = event as { sourceId?: string; sourceDataType?: string; coord?: { canonical?: { z: number; x: number; y: number } } };
     const canonical = data.coord?.canonical;
-    if (!canonical || data.sourceDataType !== 'content' || data.sourceId === 'osmand' || data.sourceId === 'osmand-atlas' || data.sourceId === 'osmand-atlas-large' || data.sourceId === 'mapsforge' || data.sourceId === 'mapsforge-large' || (data.sourceId === 'garmin-img' || data.sourceId === 'garmin-img-large') || data.sourceId === 'osmand-hillshade' || String(data.sourceId ?? '').startsWith('osmand-hillshade-')) return;
+    if (!canonical || data.sourceDataType !== 'content' || data.sourceId === 'osmand' || data.sourceId === 'osmand-atlas' || data.sourceId === 'osmand-atlas' || data.sourceId === 'mapsforge' || data.sourceId === 'mapsforge-large' || (data.sourceId === 'garmin-img' || data.sourceId === 'garmin-img-large') || data.sourceId === 'osmand-hillshade' || String(data.sourceId ?? '').startsWith('osmand-hillshade-')) return;
     this.setMapLibreTileStatus(data.sourceId ?? 'map', canonical.z, canonical.x, canonical.y, 'loading');
   };
   private readonly onMapLibreTileLoaded = (event: unknown): void => {
@@ -1391,7 +1272,7 @@ export class OfflineMapRenderer {
     // MapLibre's sourcedata/tile event is the final confirmation that the
     // raster tile was accepted and uploaded. Clear a stale native timeout
     // overlay as well, even if an older aborted request reported its error late.
-    if (sourceId === 'osmand' || sourceId === 'osmand-atlas' || sourceId === 'osmand-atlas-large') {
+    if (sourceId === 'osmand' || sourceId === 'osmand-atlas' || sourceId === 'osmand-atlas') {
       const key = `${sourceId}//${canonical.z}/${canonical.x}/${canonical.y}`;
       this.tileStatuses.delete(key);
       this.tileStatusElements.get(key)?.remove();
@@ -1401,7 +1282,7 @@ export class OfflineMapRenderer {
   };
   private readonly onMapLibreTileError = (event: unknown): void => {
     const data = event as { sourceId?: string; coord?: { canonical?: { z: number; x: number; y: number } }; error?: unknown };
-    if (data.sourceId === 'osmand' || data.sourceId === 'osmand-atlas' || data.sourceId === 'osmand-atlas-large' || data.sourceId === 'mapsforge' || data.sourceId === 'mapsforge-large' || (data.sourceId === 'garmin-img' || data.sourceId === 'garmin-img-large') || data.sourceId === 'osmand-hillshade' || String(data.sourceId ?? '').startsWith('osmand-hillshade-')) return;
+    if (data.sourceId === 'osmand' || data.sourceId === 'osmand-atlas' || data.sourceId === 'osmand-atlas' || data.sourceId === 'mapsforge' || data.sourceId === 'mapsforge-large' || (data.sourceId === 'garmin-img' || data.sourceId === 'garmin-img-large') || data.sourceId === 'osmand-hillshade' || String(data.sourceId ?? '').startsWith('osmand-hillshade-')) return;
     const message = data.error instanceof Error ? data.error.message : String(data.error ?? 'Unknown tile loading error');
     const canonical = data.coord?.canonical;
     if (canonical) {
@@ -1720,11 +1601,9 @@ export class OfflineMapRenderer {
       scaleControl.style.boxShadow = 'none';
       this.map.getContainer().appendChild(scaleControl);
     }
-    this.tileProtocol = styleOverride?.name === 'LumaScope OsmAnd Atlas Large Tiles'
-      ? 'osmand-atlas-large'
-      : styleOverride?.name === 'LumaScope OsmAnd Atlas'
-        ? 'osmand-atlas'
-        : styleOverride?.name === 'LumaScope OsmAnd OBF' ? 'osmand'
+    this.tileProtocol = styleOverride?.name === 'LumaScope OsmAnd Atlas'
+      ? 'osmand-atlas'
+      : styleOverride?.name === 'LumaScope OsmAnd OBF' ? 'osmand'
         : styleOverride?.name === 'LumaScope Mapsforge' ? 'mapsforge'
           : styleOverride?.name === 'LumaScope Mapsforge Large' ? 'mapsforge-large'
             : styleOverride?.name === 'LumaScope Garmin IMG' ? 'garmin-img' : styleOverride?.name === 'LumaScope Garmin IMG Large' ? 'garmin-img-large' : null;
@@ -4000,7 +3879,7 @@ export class OfflineMapRenderer {
 
     const basemapSources = new Set([
       'online-basemap', 'shortbread', 'mapsforge', 'mapsforge-large',
-      'osmand-atlas', 'osmand-atlas-large', 'garmin-img', 'garmin-img-large'
+      'osmand-atlas', 'garmin-img', 'garmin-img-large'
     ]);
     for (const layer of [...this.map.getStyle().layers]) {
       if ('source' in layer && basemapSources.has(String(layer.source))) {
@@ -4042,7 +3921,7 @@ export class OfflineMapRenderer {
     if (!this.map.isStyleLoaded()) return false;
     const basemapSources = new Set([
       'online-basemap', 'shortbread', 'mapsforge', 'mapsforge-large',
-      'osmand-atlas', 'osmand-atlas-large', 'garmin-img', 'garmin-img-large'
+      'osmand-atlas', 'osmand-atlas', 'garmin-img', 'garmin-img-large'
     ]);
     for (const layer of [...this.map.getStyle().layers]) {
       if ('source' in layer && basemapSources.has(String(layer.source))) {
@@ -4079,13 +3958,13 @@ export class OfflineMapRenderer {
     return true;
   }
 
-  switchOfflineRasterBasemap(protocol: 'mapsforge' | 'mapsforge-large' | 'osmand-atlas' | 'osmand-atlas-large' | 'garmin-img' | 'garmin-img-large'): boolean {
+  switchOfflineRasterBasemap(protocol: 'mapsforge' | 'mapsforge-large' | 'osmand-atlas' | 'garmin-img' | 'garmin-img-large'): boolean {
     if (!this.map.isStyleLoaded()) return false;
     const sourceId = protocol;
     const layerId = protocol + '-raster';
     const previousBasemaps = new Set([
       'online-basemap', 'shortbread', 'mapsforge', 'mapsforge-large',
-      'osmand-atlas', 'osmand-atlas-large', 'garmin-img', 'garmin-img-large'
+      'osmand-atlas', 'osmand-atlas', 'garmin-img', 'garmin-img-large'
     ]);
     for (const layer of [...this.map.getStyle().layers]) {
       if ('source' in layer && previousBasemaps.has(String(layer.source))) {
@@ -4097,9 +3976,9 @@ export class OfflineMapRenderer {
       if (this.map.getSource(previous)) this.map.removeSource(previous);
     }
 
-    const tileSize = protocol === 'osmand-atlas-large' || protocol === 'mapsforge-large' || protocol === 'garmin-img-large' ? 1024 : 256;
-    const minzoom = protocol === 'osmand-atlas-large' ? 1 : protocol === 'mapsforge' || protocol === 'mapsforge-large' || protocol === 'garmin-img' || protocol === 'garmin-img-large' ? 0 : 2;
-    const maxzoom = protocol === 'mapsforge' || protocol === 'mapsforge-large' || protocol === 'garmin-img' || protocol === 'garmin-img-large' ? 22 : protocol === 'osmand-atlas-large' ? 20 : 21;
+    const tileSize = protocol === 'osmand-atlas' || protocol === 'mapsforge-large' || protocol === 'garmin-img-large' ? 1024 : 256;
+    const minzoom = protocol === 'osmand-atlas' ? 1 : protocol === 'mapsforge' || protocol === 'mapsforge-large' || protocol === 'garmin-img' || protocol === 'garmin-img-large' ? 0 : 2;
+    const maxzoom = protocol === 'mapsforge' || protocol === 'mapsforge-large' || protocol === 'garmin-img' || protocol === 'garmin-img-large' ? 22 : protocol === 'osmand-atlas' ? 20 : 21;
     const refresh = Date.now();
     this.map.addSource(sourceId, {
       type: 'raster',
@@ -4133,45 +4012,8 @@ export class OfflineMapRenderer {
     return true;
   }
 
-  switchOsmAndAtlasTileSize(useLargeTiles: boolean): boolean {
-    const nextProtocol: OsmAndTileProtocol = useLargeTiles ? 'osmand-atlas-large' : 'osmand-atlas';
-    if (this.tileProtocol !== 'osmand-atlas' && this.tileProtocol !== 'osmand-atlas-large') return false;
-    if (this.tileProtocol === nextProtocol) return true;
-
-    const previousLayerId = this.tileProtocol === 'osmand-atlas-large'
-      ? 'osmand-atlas-large-raster' : 'osmand-atlas-raster';
-    const previousSourceId = this.tileProtocol;
-    if (this.map.getLayer(previousLayerId)) this.map.removeLayer(previousLayerId);
-    if (this.map.getSource(previousSourceId)) this.map.removeSource(previousSourceId);
-
-    this.map.addSource(nextProtocol, {
-      type: 'raster',
-      tiles: [`${nextProtocol}://{z}/{x}/{y}?refresh=${Date.now()}`],
-      tileSize: useLargeTiles ? 1024 : 256,
-      minzoom: useLargeTiles ? 1 : 2,
-      maxzoom: useLargeTiles ? 20 : 21,
-      attribution: '© OpenStreetMap contributors'
-    });
-
-    const layers = this.map.getStyle().layers ?? [];
-    const firstOverlayLayer = layers.find(layer => layer.id !== 'background')?.id;
-    this.map.addLayer({
-      id: useLargeTiles ? 'osmand-atlas-large-raster' : 'osmand-atlas-raster',
-      type: 'raster',
-      source: nextProtocol,
-      paint: { 'raster-fade-duration': 0 }
-    }, firstOverlayLayer);
-
-    this.tileProtocol = nextProtocol;
-    this.map.triggerRepaint();
-    console.info('[OsmAnd Atlas] Switched raster source without recreating MapLibre', {
-      tileSize: useLargeTiles ? 1024 : 256
-    });
-    return true;
-  }
-
   refreshVisibleTiles(): void {
-    if (this.tileProtocol !== 'osmand' && this.tileProtocol !== 'osmand-atlas' && this.tileProtocol !== 'osmand-atlas-large'
+    if (this.tileProtocol !== 'osmand' && this.tileProtocol !== 'osmand-atlas'
       && this.tileProtocol !== 'garmin-img' && this.tileProtocol !== 'garmin-img-large') {
       throw new Error('Visible tile refresh is not available for this renderer.');
     }
@@ -4253,13 +4095,13 @@ export class OfflineMapRenderer {
     onProgress?: (completed: number, total: number) => void,
     detailZoom = 0
   ): Promise<number> {
-    if (this.tileProtocol !== 'osmand' && this.tileProtocol !== 'osmand-atlas' && this.tileProtocol !== 'osmand-atlas-large') {
+    if (this.tileProtocol !== 'osmand' && this.tileProtocol !== 'osmand-atlas' && this.tileProtocol !== 'osmand-atlas') {
       throw new Error('Visible tile rerendering is only available for OsmAnd renderers.');
     }
 
     // MapLibre raster sources use the integer zoom level below the current
     // fractional camera zoom. Calculate the complete viewport coverage in XYZ.
-    const largeAtlas = this.tileProtocol === 'osmand-atlas-large';
+    const largeAtlas = this.tileProtocol === 'osmand-atlas';
     const zoom = Math.max(largeAtlas ? 1 : 2, Math.min(largeAtlas ? 20 : this.tileProtocol === 'osmand-atlas' ? 21 : 18,
       Math.floor(this.map.getZoom()) - (largeAtlas ? 1 : 0)));
     const tileCount = 2 ** zoom;
@@ -4287,12 +4129,12 @@ export class OfflineMapRenderer {
     }
     if (!visibleTiles.length) return 0;
 
-    if (this.tileProtocol === 'osmand-atlas' || this.tileProtocol === 'osmand-atlas-large') {
+    if (this.tileProtocol === 'osmand-atlas') {
       // Each MapLibre Atlas tile maps to one native image at the same geographic extent.
       onProgress?.(0, visibleTiles.length);
       let completed = 0;
       const forcedResults = await Promise.all(visibleTiles.map(async ({ x, y }) => {
-        const tileCoordinates = { protocol: this.tileProtocol as 'osmand-atlas' | 'osmand-atlas-large', zoom, column: x, row: y };
+        const tileCoordinates = { protocol: this.tileProtocol as 'osmand-atlas', zoom, column: x, row: y };
         emitOsmAndTileStatus({ ...tileCoordinates, status: 'rerendering' });
         try {
           const result = await renderAtlasTile(zoom, x, y, displayScale, true, detailZoom);
@@ -4354,7 +4196,7 @@ export class OfflineMapRenderer {
       }));
     }
 
-    const sourceId = this.tileProtocol === 'osmand-atlas-large' ? 'osmand-atlas-large' : this.tileProtocol === 'osmand-atlas' ? 'osmand-atlas' : 'osmand';
+    const sourceId = this.tileProtocol === 'osmand-atlas' ? 'osmand-atlas' : 'osmand';
     const protocol = this.tileProtocol;
     const style = this.map.getStyle();
     const sourceSpec = style.sources[sourceId];
@@ -4389,7 +4231,7 @@ export class OfflineMapRenderer {
       zoom,
       count: visibleTiles.length,
       nativeTileCount: this.tileProtocol === 'osmand' ? visibleTiles.length * 4 : visibleTiles.length,
-      displayScale: this.tileProtocol === 'osmand-atlas' || this.tileProtocol === 'osmand-atlas-large' ? displayScale : undefined
+      displayScale: this.tileProtocol === 'osmand-atlas' || this.tileProtocol === 'osmand-atlas' ? displayScale : undefined
     });
     return visibleTiles.length;
   }
