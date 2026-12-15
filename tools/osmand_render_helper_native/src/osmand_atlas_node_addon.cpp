@@ -10,7 +10,13 @@
 #include <QFileInfo>
 #include <QGuiApplication>
 #include <QOffscreenSurface>
+#include <QOpenGLContext>
+#include <QOpenGLFramebufferObject>
+#include <QOpenGLFunctions>
+#include <QSurfaceFormat>
 #include <QThread>
+
+#include <thread>
 
 namespace
 {
@@ -170,6 +176,123 @@ napi_value probeQtGuiApplication(napi_env env, napi_callback_info)
     return result;
 }
 
+// Diagnostic only: create the GUI application and offscreen surface on the
+// Electron main thread, then create/use/destroy the OpenGL context on a worker.
+// This validates the thread split required by the persistent Atlas service.
+napi_value probeQtOpenGlWorkerContext(napi_env env, napi_callback_info)
+{
+    napi_value result = nullptr;
+    if (g_createObject(env, &result) != napi_ok)
+        return nullptr;
+
+    if (QCoreApplication::instance()) {
+        setBoolean(env, result, "success", false);
+        setString(env, result, "error", "A Qt application already exists in this process");
+        return result;
+    }
+
+    bool applicationCreated = false;
+    bool surfaceValid = false;
+    bool contextCreated = false;
+    bool contextMadeCurrent = false;
+    bool framebufferValid = false;
+    bool renderCompleted = false;
+    QByteArray platformName;
+    QByteArray glVendor;
+    QByteArray glRenderer;
+    QByteArray glVersion;
+    QByteArray workerError;
+
+    {
+        char applicationName[] = "LumaScope";
+        char* arguments[] = { applicationName, nullptr };
+        int argumentCount = 1;
+        QGuiApplication application(argumentCount, arguments);
+        application.setQuitOnLastWindowClosed(false);
+        applicationCreated = QCoreApplication::instance() == &application
+            && QThread::currentThread() == application.thread();
+        platformName = QGuiApplication::platformName().toUtf8();
+
+        if (applicationCreated) {
+            QOffscreenSurface surface;
+            auto surfaceFormat = QSurfaceFormat::defaultFormat();
+            surfaceFormat.setRenderableType(QSurfaceFormat::OpenGL);
+            if (surfaceFormat.majorVersion() < 3) {
+                surfaceFormat.setVersion(3, 3);
+                surfaceFormat.setProfile(QSurfaceFormat::CoreProfile);
+            }
+            surface.setFormat(surfaceFormat);
+            surface.create();
+            surfaceValid = surface.isValid();
+
+            if (surfaceValid) {
+                std::thread worker([&]() {
+                    QOpenGLContext context;
+                    context.setFormat(surface.format());
+                    contextCreated = context.create();
+                    if (!contextCreated) {
+                        workerError = "QOpenGLContext::create failed on worker thread";
+                        return;
+                    }
+
+                    contextMadeCurrent = context.makeCurrent(&surface);
+                    if (!contextMadeCurrent) {
+                        workerError = "QOpenGLContext::makeCurrent failed on worker thread";
+                        return;
+                    }
+
+                    glVendor = QByteArray(reinterpret_cast<const char*>(
+                        context.functions()->glGetString(GL_VENDOR)));
+                    glRenderer = QByteArray(reinterpret_cast<const char*>(
+                        context.functions()->glGetString(GL_RENDERER)));
+                    glVersion = QByteArray(reinterpret_cast<const char*>(
+                        context.functions()->glGetString(GL_VERSION)));
+
+                    QOpenGLFramebufferObjectFormat framebufferFormat;
+                    framebufferFormat.setAttachment(QOpenGLFramebufferObject::CombinedDepthStencil);
+                    framebufferFormat.setInternalTextureFormat(GL_RGBA8);
+                    QOpenGLFramebufferObject framebuffer(64, 64, framebufferFormat);
+                    framebufferValid = framebuffer.isValid() && framebuffer.bind();
+                    if (framebufferValid) {
+                        auto* functions = context.functions();
+                        functions->glViewport(0, 0, 64, 64);
+                        functions->glClearColor(0.125f, 0.25f, 0.5f, 1.0f);
+                        functions->glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+                        functions->glFinish();
+                        renderCompleted = functions->glGetError() == GL_NO_ERROR;
+                        framebuffer.release();
+                    }
+                    context.doneCurrent();
+                });
+                worker.join();
+                surface.destroy();
+            }
+        }
+    }
+
+    const bool applicationReleased = QCoreApplication::instance() == nullptr;
+    const bool success = applicationCreated && surfaceValid && contextCreated
+        && contextMadeCurrent && framebufferValid && renderCompleted && applicationReleased;
+    if (!setBoolean(env, result, "success", success)
+        || !setBoolean(env, result, "applicationCreatedOnCallingThread", applicationCreated)
+        || !setBoolean(env, result, "offscreenSurfaceValid", surfaceValid)
+        || !setBoolean(env, result, "workerContextCreated", contextCreated)
+        || !setBoolean(env, result, "workerContextMadeCurrent", contextMadeCurrent)
+        || !setBoolean(env, result, "framebufferValid", framebufferValid)
+        || !setBoolean(env, result, "renderCompleted", renderCompleted)
+        || !setBoolean(env, result, "applicationReleased", applicationReleased)
+        || !setString(env, result, "platformName", platformName.constData())
+        || !setString(env, result, "glVendor", glVendor.constData())
+        || !setString(env, result, "glRenderer", glRenderer.constData())
+        || !setString(env, result, "glVersion", glVersion.constData())
+        || !setString(env, result, "workerError", workerError.constData()))
+        return nullptr;
+
+    if (!success)
+        setString(env, result, "error", "Qt worker-thread OpenGL initialization or cleanup failed");
+    return result;
+}
+
 napi_value initializeModule(napi_env env, napi_value exports)
 {
     if (!resolveNodeApi())
@@ -178,9 +301,10 @@ napi_value initializeModule(napi_env env, napi_value exports)
     napi_property_descriptor properties[] = {
         { "getApiVersion", nullptr, getApiVersion, nullptr, nullptr, nullptr, napi_default, nullptr },
         { "getQtRuntimeInfo", nullptr, getQtRuntimeInfo, nullptr, nullptr, nullptr, napi_default, nullptr },
-        { "probeQtGuiApplication", nullptr, probeQtGuiApplication, nullptr, nullptr, nullptr, napi_default, nullptr }
+        { "probeQtGuiApplication", nullptr, probeQtGuiApplication, nullptr, nullptr, nullptr, napi_default, nullptr },
+        { "probeQtOpenGlWorkerContext", nullptr, probeQtOpenGlWorkerContext, nullptr, nullptr, nullptr, napi_default, nullptr }
     };
-    if (g_defineProperties(env, exports, 3, properties) != napi_ok)
+    if (g_defineProperties(env, exports, 4, properties) != napi_ok)
         return nullptr;
     return exports;
 }
