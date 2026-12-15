@@ -69,8 +69,9 @@ async function writeTile(message) {
     throw error;
   }
 }
+let writeQueue = Promise.resolve();
 parentPort.on('message', message => {
-  writeTile(message).then(
+  writeQueue = writeQueue.then(() => writeTile(message)).then(
     () => parentPort.postMessage({ id: message.id, ok: true }),
     error => parentPort.postMessage({ id: message.id, ok: false, error: String(error && error.message || error) })
   );
@@ -114,7 +115,7 @@ class OsmAndTileCacheWriter {
       this.pendingWrites.set(id, tile.path);
       worker.postMessage({
         id, path: tile.path, width: tile.width, height: tile.height, pixels
-      }, [pixels.buffer]);
+      }, [pixels.buffer as ArrayBuffer]);
     } catch (error) {
       console.warn('[OsmAnd tile cache] Background cache write could not be queued:', error);
     }
