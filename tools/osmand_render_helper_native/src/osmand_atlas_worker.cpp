@@ -9,6 +9,7 @@
 #include <stdexcept>
 #include <windows.h>
 
+#include <QDebug>
 #include <QCoreApplication>
 #include <QEvent>
 #include <QThread>
@@ -87,15 +88,23 @@ bool OsmAndAtlasWorker::initialize(
         errorMessage = QStringLiteral("OsmAnd Core is already acquired by this Atlas worker");
         return false;
     }
-    if (!OsmAndCoreRuntime::instance().acquire(resourcesRoot, errorMessage))
+    qInfo().noquote() << "[Atlas init] Core acquire starting";
+    const bool coreAcquired = OsmAndCoreRuntime::instance().acquire(resourcesRoot, errorMessage);
+    qInfo().noquote() << "[Atlas init] Core acquire returned" << coreAcquired << errorMessage;
+    if (!coreAcquired)
         return false;
     _coreRuntimeAcquired = true;
 
     bool initialized = false;
     try {
+        qInfo().noquote() << "[Atlas init] dispatching service initialize to worker thread";
         initialized = invoke<bool>([this, resourcesRoot, styleFile, obfFiles, width, height, &errorMessage]() {
-            return _service->initialize(resourcesRoot, styleFile, obfFiles, width, height, errorMessage);
+            qInfo().noquote() << "[Atlas init] service initialize entered on worker thread";
+            const bool result = _service->initialize(resourcesRoot, styleFile, obfFiles, width, height, errorMessage);
+            qInfo().noquote() << "[Atlas init] service initialize returned" << result << errorMessage;
+            return result;
         });
+        qInfo().noquote() << "[Atlas init] worker invoke completed";
     } catch (const std::exception& exception) {
         errorMessage = QString::fromUtf8(exception.what());
         try {
