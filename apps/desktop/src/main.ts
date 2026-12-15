@@ -93,10 +93,48 @@ if (process.env.LUMASCOPE_OSMAND_QT_PROBE === '1') {
               completionTimesMs: samples
             });
           };
+          const benchmarkSequential = async (size: number): Promise<number[]> => {
+            if (!addon.resize(size, size)) throw new Error('Atlas resize failed: ' + size);
+            // Warm-up is excluded, as in the concurrent test.
+            await addon.render(16.3738, 48.2082, 12);
+            const durations: number[] = [];
+            for (let index = 0; index < 8; index++) {
+              const longitude = 16.3738 + ((index % 4) - 1.5) * 0.008;
+              const latitude = 48.2082 + (Math.floor(index / 4) - 0.5) * 0.008;
+              const startedAt = process.hrtime.bigint();
+              const frame = await addon.render(longitude, latitude, 12);
+              const elapsedMs = Number(process.hrtime.bigint() - startedAt) / 1_000_000;
+              if (frame.width !== size || frame.height !== size || frame.pixels.length !== size * size * 4) {
+                throw new Error('Unexpected Atlas frame dimensions: ' + frame.width + 'x' + frame.height);
+              }
+              durations.push(Number(elapsedMs.toFixed(2)));
+            }
+            return durations;
+          };
+          const summarizeSequential = (size: number, samples: number[]): void => {
+            const totalMs = samples.reduce((sum, duration) => sum + duration, 0);
+            const sorted = [...samples].sort((a, b) => a - b);
+            const percentile = (fraction: number): number => sorted[Math.min(sorted.length - 1, Math.ceil(sorted.length * fraction) - 1)];
+            console.info('[OsmAnd Atlas Node-API sequential benchmark]', {
+              workerInstances: 1,
+              tileSize: size,
+              sequentialRequests: samples.length,
+              totalMs: Number(totalMs.toFixed(2)),
+              tilesPerSecond: Number((samples.length * 1000 / totalMs).toFixed(2)),
+              renderP50Ms: percentile(0.5),
+              renderP95Ms: percentile(0.95),
+              renderTimesMs: samples
+            });
+          };
+
           const samples256 = await benchmarkBatch(256);
           summarize(256, samples256);
+          const sequential256 = await benchmarkSequential(256);
+          summarizeSequential(256, sequential256);
           const samples1024 = await benchmarkBatch(1024);
           summarize(1024, samples1024);
+          const sequential1024 = await benchmarkSequential(1024);
+          summarizeSequential(1024, sequential1024);
         })().catch(error => {
           console.error('[OsmAnd Atlas Node-API benchmark] Failed:', error);
         });
