@@ -8,6 +8,7 @@ import { tmpdir } from 'node:os';
 import { IpcHandler } from '../app/decorators/ipc-handler';
 import { registerAppShutdownTask, stopChildProcess } from '../app/shutdown-tasks';
 import { getOfflineFileEntries, readAppSettings, updateAppSettingsSection } from '../settings/app-settings';
+import { osmandNativeRuntime, type OsmAndNativeRenderMode } from './osmand-native-runtime';
 
 interface HillshadeDatabaseInfo { id: string; path: string; enabled: boolean; available: boolean; lastModified: number | null; sizeBytes: number | null; }
 
@@ -692,9 +693,10 @@ export class OsmAndAtlasManager {
   private searchWorkerReadyTimeout: ReturnType<typeof setTimeout> | null = null;
   private displayScale = 1.0;
   private scaleChange: Promise<void> = Promise.resolve();
-  private workers = this.createWorkers();
+  // Basemap rendering is handled by one process-wide MSVC Node-API runtime.
+  private workers: OsmAndAtlasWorker[] = [];
   private nextWorker = 0;
-  private labelWorkers = this.createWorkers(this.readRenderWorkerCount(), true, this.displayScale);
+  private labelWorkers: OsmAndAtlasWorker[] = [];
   private nextLabelWorker = 0;
   private readonly pendingTiles = new Map<string, Promise<{ pixels: Buffer; geometryMessages: string[]; queueWaitMs: number }>>();
   private readonly diagnosedTiles = new Set<string>();
@@ -704,8 +706,7 @@ export class OsmAndAtlasManager {
     this.hillshadeWorkers = this.createHillshadeWorkers();
     registerAppShutdownTask('OsmAnd Atlas workers', async () => {
       await Promise.all([
-        ...this.workers.map(worker => worker.shutdown()),
-        ...this.labelWorkers.map(worker => worker.shutdown()),
+        osmandNativeRuntime.shutdown(),
         ...this.hillshadeWorkers.map(worker => worker.shutdown())
       ]);
       const searchWorker = this.searchWorker;
@@ -874,30 +875,14 @@ export class OsmAndAtlasManager {
   }
 
   private async ensureRenderWorkerPools(): Promise<void> {
+    // renderWorkerCount controls only independent hillshade database readers.
     const count = this.readRenderWorkerCount();
-    const previousWorkers = this.workers.length === count ? null : this.workers;
-    const previousLabelWorkers = this.labelWorkers.length === count ? null : this.labelWorkers;
-    const previousHillshadeWorkers = this.hillshadeWorkers.length === count ? null : this.hillshadeWorkers;
-    if (!previousWorkers && !previousLabelWorkers && !previousHillshadeWorkers) return;
-    if (previousWorkers) {
-      this.workers = this.createWorkers(count, false, this.displayScale);
-      this.nextWorker = 0;
-      this.pendingTiles.clear();
-    }
-    if (previousLabelWorkers) {
-      this.labelWorkers = this.createWorkers(count, true, this.displayScale);
-      this.nextLabelWorker = 0;
-    }
-    if (previousHillshadeWorkers) {
-      this.hillshadeWorkers = this.createHillshadeWorkers(count);
-      this.nextHillshadeWorker = 0;
-    }
-    await Promise.all([
-      ...(previousWorkers ?? []).map(worker => worker.retire()),
-      ...(previousLabelWorkers ?? []).map(worker => worker.retire()),
-      ...(previousHillshadeWorkers ?? []).map(worker => worker.shutdown())
-    ]);
-    console.info('[OsmAnd Atlas] render_worker_count=' + count);
+    if (this.hillshadeWorkers.length === count) return;
+    const previousHillshadeWorkers = this.hillshadeWorkers;
+    this.hillshadeWorkers = this.createHillshadeWorkers(count);
+    this.nextHillshadeWorker = 0;
+    await Promise.all(previousHillshadeWorkers.map(worker => worker.shutdown()));
+    console.info('[OsmAnd Atlas] hillshade_worker_count=' + count);
   }
 
   private createHillshadeWorkers(count = this.readRenderWorkerCount()): OsmAndHillshadeWorker[] {
@@ -993,25 +978,16 @@ export class OsmAndAtlasManager {
   }
 
   private async retireWorkers(): Promise<void> {
-    const previousWorkers = this.workers;
-    const previousLabelWorkers = this.labelWorkers;
     this.workers = [];
-    this.nextWorker = 0;
     this.labelWorkers = [];
+    this.nextWorker = 0;
     this.nextLabelWorker = 0;
-    await Promise.all([...previousWorkers, ...previousLabelWorkers].map(worker => worker.retire()));
+    this.pendingTiles.clear();
   }
 
   private async replaceWorkers(): Promise<void> {
-    const previousWorkers = this.workers;
-    const previousLabelWorkers = this.labelWorkers;
-    // Replace both render modes when their shared native configuration changes.
-    this.workers = this.createWorkers(this.readRenderWorkerCount(), false, this.displayScale);
-    this.nextWorker = 0;
-    this.labelWorkers = this.createWorkers(this.readRenderWorkerCount(), true, this.displayScale);
-    this.nextLabelWorker = 0;
+    // Runtime configuration is compared and reapplied atomically on next render.
     this.pendingTiles.clear();
-    await Promise.all([...previousWorkers, ...previousLabelWorkers].map(worker => worker.retire()));
   }
 
   private async refreshSelectedObf(): Promise<void> {
@@ -1046,25 +1022,15 @@ export class OsmAndAtlasManager {
     return update;
   }
 
-  private createWorkers(count = this.readRenderWorkerCount(), labelsOnly = false, displayScale = this.displayScale): OsmAndAtlasWorker[] {
-    return Array.from({ length: count }, () =>
-      new OsmAndAtlasWorker(
-        this.helperPath, this.obfPaths, this.resourcesPath, this.stylePath, this.environment, displayScale, labelsOnly
-      )
-    );
+  private createWorkers(_count = this.readRenderWorkerCount(), _labelsOnly = false, _displayScale = this.displayScale): OsmAndAtlasWorker[] {
+    // No Atlas helper process is created; all modes use osmandNativeRuntime.
+    return [];
   }
 
   private ensureDisplayScale(displayScale: number): Promise<void> {
     const update = this.scaleChange.then(async () => {
       if (Math.abs(this.displayScale - displayScale) < 0.001) return;
-      const previousWorkers = this.workers;
-      const previousLabels = this.labelWorkers;
       this.displayScale = displayScale;
-      this.workers = this.createWorkers(this.readRenderWorkerCount(), false, displayScale);
-      this.nextWorker = 0;
-      this.labelWorkers = this.createWorkers(this.readRenderWorkerCount(), true, displayScale);
-      this.nextLabelWorker = 0;
-      await Promise.all([...previousWorkers, ...previousLabels].map(worker => worker.retire()));
       this.pendingTiles.clear();
       console.info('[OsmAnd Atlas]', 'display_scale=' + displayScale);
     });
@@ -1755,9 +1721,14 @@ export class OsmAndAtlasManager {
   readonly renderLabelsTile = async (event: Electron.IpcMainInvokeEvent, z: number, x: number, y: number, requestedDisplayScale?: number, forceRender = false): Promise<OsmAndAtlasTileResult> =>
     this.renderTileInternal(event, z, x, y, requestedDisplayScale, forceRender, true, ATLAS_TILE_SIZE);
 
+  @IpcHandler({ name: 'OsmAndAtlas.renderNoLabelsTile' })
+  readonly renderNoLabelsTile = async (event: Electron.IpcMainInvokeEvent, z: number, x: number, y: number, forceRender = false): Promise<OsmAndAtlasTileResult> =>
+    this.renderTileInternal(event, z, x, y, undefined, forceRender, false, ATLAS_TILE_SIZE, 0, 'no-labels');
+
   private renderTileInternal = async (
     event: Electron.IpcMainInvokeEvent, z: number, x: number, y: number,
-    requestedDisplayScale?: number, forceRender = false, labelsOnly = false, tileSize = ATLAS_TILE_SIZE, requestedDetailZoom = 0
+    requestedDisplayScale?: number, forceRender = false, labelsOnly = false, tileSize = ATLAS_TILE_SIZE, requestedDetailZoom = 0,
+    renderMode: OsmAndNativeRenderMode = labelsOnly ? 'labels-only' : 'normal'
   ): Promise<OsmAndAtlasTileResult> => {
     if (labelsOnly) await this.refreshSelectedObf();
     await this.ensureRenderWorkerPools();
@@ -1800,8 +1771,6 @@ export class OsmAndAtlasManager {
 
     const tileX = x;
     const tileY = y;
-    const renderWorkers = labelsOnly ? this.labelWorkers : this.workers;
-    if (!renderWorkers.length) throw new Error(labelsOnly ? 'OsmAnd Labels worker pool is not initialized.' : 'OsmAnd Atlas worker pool is not initialized.');
 
     const mapCacheKey = this.obfPaths.length
       ? createHash('sha256').update(this.obfPaths.join('\0')).digest('hex').slice(0, 20)
@@ -1813,7 +1782,7 @@ export class OsmAndAtlasManager {
       .replace(/[^a-zA-Z0-9_-]/g, '_')
       .toLowerCase();
     const cacheFile = join(
-      this.cachePath, labelsOnly ? 'labels-xyz-1024-v1' : 'xyz-1024-v1', mapCacheKey, densityCacheKey,
+      this.cachePath, labelsOnly ? 'labels-xyz-1024-v2' : renderMode === 'no-labels' ? 'no-labels-xyz-1024-v1' : 'xyz-1024-v2', mapCacheKey, densityCacheKey,
       ...(labelsOnly ? [] : ['detail-' + detailZoomCacheKey]), styleCacheKey,
       String(z), String(tileX), tileY + '.png'
     );
@@ -1827,7 +1796,7 @@ export class OsmAndAtlasManager {
       // entry, otherwise an in-flight render could overwrite the forced result.
       const previousRender = this.pendingTiles.get(cacheFile);
       if (previousRender) await previousRender.catch(() => undefined);
-      const forcedRender = this.renderAndCacheTile(z, tileX, tileY, cacheFile, labelsOnly, tileSize, detailZoom);
+      const forcedRender = this.renderAndCacheTile(z, tileX, tileY, cacheFile, labelsOnly, tileSize, detailZoom, renderMode);
       this.pendingTiles.set(cacheFile, forcedRender);
       try {
         const rendered = await forcedRender;
@@ -1840,7 +1809,7 @@ export class OsmAndAtlasManager {
     } else if (!tilePixels) {
       let pending = this.pendingTiles.get(cacheFile);
       if (!pending) {
-        pending = this.renderAndCacheTile(z, tileX, tileY, cacheFile, labelsOnly, tileSize, detailZoom);
+        pending = this.renderAndCacheTile(z, tileX, tileY, cacheFile, labelsOnly, tileSize, detailZoom, renderMode);
         this.pendingTiles.set(cacheFile, pending);
         void pending.finally(() => {
           if (this.pendingTiles.get(cacheFile) === pending) this.pendingTiles.delete(cacheFile);
@@ -1907,45 +1876,33 @@ export class OsmAndAtlasManager {
 
   @IpcHandler({ name: 'OsmAndAtlas.cancelPendingRendering' })
   readonly cancelPendingRendering = async (): Promise<void> => {
-    console.info('[OsmAnd Atlas] cancel_pending_rendering_requested', {
-      renderWorkers: this.workers.length,
-      labelWorkers: this.labelWorkers.length
-    });
     this.pendingTiles.clear();
-    await Promise.all([...this.workers, ...this.labelWorkers].map(worker => worker.cancelPending()));
   };
 
   @IpcHandler({ name: 'OsmAndAtlas.cancelRendering' })
   readonly cancelRendering = async (): Promise<void> => {
-    console.info('[OsmAnd Atlas] cancel_rendering_requested', {
-      renderWorkers: this.workers.length,
-      labelWorkers: this.labelWorkers.length
-    });
     this.pendingTiles.clear();
-    await Promise.all([...this.workers, ...this.labelWorkers].map(worker => worker.abort()));
+    await osmandNativeRuntime.shutdown();
   };
 
   @IpcHandler({ name: 'OsmAndAtlas.shutdown' })
   readonly shutdown = async (): Promise<void> => {
-    // Stop helper processes only after active/queued frames have completed.
-    // Worker objects remain reusable; ensureStarted() lazily restarts them.
-    await Promise.all([...this.workers, ...this.labelWorkers].map(worker => worker.stop()));
+    await osmandNativeRuntime.shutdown();
     await Promise.all(this.hillshadeWorkers.map(worker => worker.shutdown()));
   };
 
-  private async renderAndCacheTile(z: number, tileX: number, tileY: number, cacheFile: string, labelsOnly = false, tileSize = ATLAS_TILE_SIZE, detailZoom = 0): Promise<{ pixels: Buffer; geometryMessages: string[]; queueWaitMs: number }> {
-    // Render the centre of this exact XYZ tile; no 2x2 grouping or zoom shift.
+  private async renderAndCacheTile(z: number, tileX: number, tileY: number, cacheFile: string, labelsOnly = false, tileSize = ATLAS_TILE_SIZE, detailZoom = 0, renderMode: OsmAndNativeRenderMode = labelsOnly ? 'labels-only' : 'normal'): Promise<{ pixels: Buffer; geometryMessages: string[]; queueWaitMs: number }> {
+    // Render the exact XYZ tile directly at native 1024x1024 resolution.
     const longitude = (tileX + 0.5) / (2 ** z) * 360 - 180;
     const mercatorY = Math.PI * (1 - 2 * (tileY + 0.5) / (2 ** z));
     const latitude = Math.atan(Math.sinh(mercatorY)) * 180 / Math.PI;
-    const renderWorkers = labelsOnly ? this.labelWorkers : this.workers;
-    const workerIndex = labelsOnly ? this.nextLabelWorker++ : this.nextWorker++;
-    if (!renderWorkers.length) throw new Error(labelsOnly ? 'OsmAnd Labels worker pool is not initialized.' : 'OsmAnd Atlas worker pool is not initialized.');
-    const worker = renderWorkers[workerIndex % renderWorkers.length];
-    // The native helper uses outputSize to derive the pixel zoom compensation.
-    const rendered = await worker.render(longitude, latitude, z, tileSize, detailZoom);
+    const queuedAt = Date.now();
+    const rendered = await osmandNativeRuntime.render(
+      renderMode, this.resourcesPath, this.stylePath, this.obfPaths,
+      longitude, latitude, z, detailZoom
+    );
     const pixels = rendered.pixels;
-    if (!labelsOnly && isUniformAtlasTile(pixels)) {
+    if (renderMode === 'normal' && isUniformAtlasTile(pixels)) {
       if (ATLAS_PIXEL_DIAGNOSTICS_ENABLED) {
         const pixelDiagnostics = getAtlasPixelDiagnostics(pixels, tileSize);
         console.info('[OsmAnd Atlas] Uniform tile not cached', {
@@ -1983,7 +1940,7 @@ export class OsmAndAtlasManager {
       await unlink(temporaryPath).catch(() => undefined);
       throw error;
     }
-    return rendered;
+    return { pixels, geometryMessages: [], queueWaitMs: Date.now() - queuedAt };
   }
 
   private async readCachedTile(path: string, allowUniform = false, tileSize = ATLAS_TILE_SIZE): Promise<Buffer | null> {
