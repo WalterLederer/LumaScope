@@ -51,6 +51,7 @@ public:
         QString& errorMessage);
     bool resize(int width, int height, QString& errorMessage);
     RenderResult render(double longitude, double latitude, double zoom, int timeoutMs = 30000);
+    void shutdownRenderer();
     void shutdown();
 
 private:
