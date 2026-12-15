@@ -371,10 +371,12 @@ bool OsmAndAtlasRenderService::render(
     int& height,
     int& stride,
     QString& errorMessage,
+    QString& alphaDiagnostics,
     int timeoutMs,
     double detailZoom)
 {
     rgba.clear();
+    alphaDiagnostics.clear();
     width = height = stride = 0;
     if (!isInitialized() || !_impl->onOwnerThread(errorMessage))
         return false;
@@ -425,7 +427,7 @@ bool OsmAndAtlasRenderService::render(
     // frames must start transparent so the symbol stage preserves alpha.
     auto* functions = QOpenGLContext::currentContext()->functions();
     const auto debugAlpha = qEnvironmentVariableIsSet("OSMAND_ATLAS_DEBUG_ALPHA");
-    const auto reportAlphaStage = [functions](const char* stage)
+    const auto readAlphaStage = [functions](const char* stage)
     {
         GLint alphaBits = -1;
         GLboolean colorMask[4] = { GL_FALSE, GL_FALSE, GL_FALSE, GL_FALSE };
@@ -433,18 +435,16 @@ bool OsmAndAtlasRenderService::render(
         functions->glGetIntegerv(GL_ALPHA_BITS, &alphaBits);
         functions->glGetBooleanv(GL_COLOR_WRITEMASK, colorMask);
         functions->glReadPixels(0, 0, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, pixel);
-        std::cerr << "[OsmAnd Atlas Node-API][alpha]"
-                  << " stage=" << stage
-                  << " alphaBits=" << alphaBits
-                  << " colorMask=" << static_cast<int>(colorMask[0])
-                  << static_cast<int>(colorMask[1])
-                  << static_cast<int>(colorMask[2])
-                  << static_cast<int>(colorMask[3])
-                  << " pixel=" << static_cast<int>(pixel[0]) << ","
-                  << static_cast<int>(pixel[1]) << ","
-                  << static_cast<int>(pixel[2]) << ","
-                  << static_cast<int>(pixel[3])
-                  << std::endl;
+        const auto glError = functions->glGetError();
+        return QStringLiteral("%1{alphaBits=%2,colorMask=%3%4%5%6,pixel=%7/%8/%9/%10,glError=0x%11}")
+            .arg(QString::fromLatin1(stage))
+            .arg(alphaBits)
+            .arg(colorMask[0] == GL_TRUE ? 1 : 0)
+            .arg(colorMask[1] == GL_TRUE ? 1 : 0)
+            .arg(colorMask[2] == GL_TRUE ? 1 : 0)
+            .arg(colorMask[3] == GL_TRUE ? 1 : 0)
+            .arg(pixel[0]).arg(pixel[1]).arg(pixel[2]).arg(pixel[3])
+            .arg(glError, 0, 16);
     };
     const auto scissorEnabled = functions->glIsEnabled(GL_SCISSOR_TEST) == GL_TRUE;
     if (scissorEnabled)
@@ -461,7 +461,7 @@ bool OsmAndAtlasRenderService::render(
         clearValue);
     functions->glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
     if (debugAlpha)
-        reportAlphaStage("after_clear");
+        alphaDiagnostics = readAlphaStage("after_clear");
     if (scissorEnabled)
         functions->glEnable(GL_SCISSOR_TEST);
 
@@ -504,7 +504,7 @@ bool OsmAndAtlasRenderService::render(
     }
 
     if (debugAlpha)
-        reportAlphaStage("after_osmand_render");
+        alphaDiagnostics += QStringLiteral(";") + readAlphaStage("after_osmand_render");
 
     QByteArray bottomUp;
     if (!_impl->gl.readRgba(bottomUp, width, height, stride, errorMessage))
