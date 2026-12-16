@@ -7,6 +7,7 @@
 
 #include <algorithm>
 #include <cstdio>
+#include <cstring>
 #include <atomic>
 #include <cmath>
 #include <memory>
@@ -106,9 +107,24 @@ class AtlasStderrLogSink final : public OsmAnd::ILogSink
 public:
     void log(const OsmAnd::LogSeverityLevel, const char* format, va_list args) override
     {
-        std::fputs("[AtlasCore][resource-dump] ", stderr);
-        std::vfprintf(stderr, format, args);
-        std::fputc('\n', stderr);
+        char message[16384] = {};
+        va_list copy;
+        va_copy(copy, args);
+        std::vsnprintf(message, sizeof(message), format, copy);
+        va_end(copy);
+
+        if (std::strstr(message, "Failed to upload tiled resource") != nullptr ||
+            std::strstr(message, "Failed to upload resource") != nullptr)
+        {
+            std::fprintf(stderr, "[AtlasCore][upload-failure] %s\n", message);
+        }
+        else if (std::strncmp(message, "Resources:", 10) == 0)
+        {
+            std::fprintf(stderr, "[AtlasCore][resource-dump]\n%s", message);
+            const auto length = std::strlen(message);
+            if (length == 0 || message[length - 1] != '\n')
+                std::fputc('\n', stderr);
+        }
     }
 
     void flush() override
@@ -120,29 +136,29 @@ public:
 class ScopedAtlasResourceLogCapture final
 {
 public:
-    ScopedAtlasResourceLogCapture()
+    explicit ScopedAtlasResourceLogCapture(const OsmAnd::LogSeverityLevel threshold)
         : logger(OsmAnd::Logger::get())
         , previousThreshold(logger->getSeverityLevelThreshold())
-        , previousSinks(logger->getCurrentLogSinks())
         , sink(std::make_shared<AtlasStderrLogSink>())
     {
-        logger->removeAllLogSinks();
         logger->addLogSink(sink);
-        logger->setSeverityLevelThreshold(OsmAnd::LogSeverityLevel::Debug);
+        logger->setSeverityLevelThreshold(threshold);
     }
 
     ~ScopedAtlasResourceLogCapture()
     {
         logger->setSeverityLevelThreshold(previousThreshold);
-        logger->removeAllLogSinks();
-        for (const auto& previousSink : previousSinks)
-            logger->addLogSink(previousSink);
+        logger->removeLogSink(sink);
+    }
+
+    void setThreshold(const OsmAnd::LogSeverityLevel threshold)
+    {
+        logger->setSeverityLevelThreshold(threshold);
     }
 
 private:
     std::shared_ptr<OsmAnd::Logger> logger;
     OsmAnd::LogSeverityLevel previousThreshold;
-    QSet<std::shared_ptr<OsmAnd::ILogSink>> previousSinks;
     std::shared_ptr<AtlasStderrLogSink> sink;
 };
 }
@@ -627,6 +643,10 @@ bool OsmAndAtlasRenderService::render(
     if (scissorEnabled)
         functions->glEnable(GL_SCISSOR_TEST);
 
+    // Capture only Core GPU upload failures during this render. The helper uses
+    // Node-API, so this is independent of the legacy executable's stdio protocol.
+    ScopedAtlasResourceLogCapture coreLogCapture(OsmAnd::LogSeverityLevel::Error);
+
     QElapsedTimer elapsed;
     elapsed.start();
     unsigned int frameCount = 0;
@@ -706,11 +726,10 @@ bool OsmAndAtlasRenderService::render(
     QString notIdleReason;
     if (!renderIdle)
     {
-        // getNotIdleReason() calls MapRendererResourcesManager::dumpResourcesInfo()
-        // when any retained resource is neither Uploaded nor Unavailable. Its
-        // normal Debug output is suppressed by the helper's binary-IPC logging
-        // configuration, so route this failure-only snapshot to stderr.
-        ScopedAtlasResourceLogCapture capture;
+        // getNotIdleReason() emits the resource snapshot at Debug severity.
+        // Temporarily lower the Core threshold; the sink filters out everything
+        // except the resource dump and GPU upload failures.
+        coreLogCapture.setThreshold(OsmAnd::LogSeverityLevel::Debug);
         notIdleReason = renderer->getNotIdleReason();
     }
     else
