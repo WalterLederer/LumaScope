@@ -1,4 +1,6 @@
 #include <OsmAndCore/QtExtensions.h>
+#include <OsmAndCore/ILogSink.h>
+#include <OsmAndCore/Logging.h>
 #include "osmand_atlas_render_service.h"
 #include "osmand_offscreen_gl_context.h"
 #include "osmand_detail_zoom_map_raster_layer_provider.h"
@@ -95,6 +97,54 @@ bool loadStyleChain(
     }
     return true;
 }
+
+// Core resource dumps are emitted at Debug severity. The helper's stdout is a
+// binary IPC channel, so capture this one diagnostic on stderr without letting
+// Core's default stdout sink corrupt the protocol stream.
+class AtlasStderrLogSink final : public OsmAnd::ILogSink
+{
+public:
+    void log(const OsmAnd::LogSeverityLevel, const char* format, va_list args) override
+    {
+        std::fputs("[AtlasCore][resource-dump] ", stderr);
+        std::vfprintf(stderr, format, args);
+        std::fputc('\\n', stderr);
+    }
+
+    void flush() override
+    {
+        std::fflush(stderr);
+    }
+};
+
+class ScopedAtlasResourceLogCapture final
+{
+public:
+    ScopedAtlasResourceLogCapture()
+        : logger(OsmAnd::Logger::get())
+        , previousThreshold(logger->getSeverityLevelThreshold())
+        , previousSinks(logger->getCurrentLogSinks())
+        , sink(std::make_shared<AtlasStderrLogSink>())
+    {
+        logger->removeAllLogSinks();
+        logger->addLogSink(sink);
+        logger->setSeverityLevelThreshold(OsmAnd::LogSeverityLevel::Debug);
+    }
+
+    ~ScopedAtlasResourceLogCapture()
+    {
+        logger->setSeverityLevelThreshold(previousThreshold);
+        logger->removeAllLogSinks();
+        for (const auto& previousSink : previousSinks)
+            logger->addLogSink(previousSink);
+    }
+
+private:
+    std::shared_ptr<OsmAnd::Logger> logger;
+    OsmAnd::LogSeverityLevel previousThreshold;
+    QSet<std::shared_ptr<OsmAnd::ILogSink>> previousSinks;
+    std::shared_ptr<AtlasStderrLogSink> sink;
+};
 }
 
 class OsmAndAtlasRenderService::Impl
@@ -651,10 +701,21 @@ bool OsmAndAtlasRenderService::render(
         sleepMaxNs = std::max(sleepMaxNs, phaseNs);
     }
     const auto activeRequestsAtEnd = renderer->getActiveResourceRequestsCount();
-    const auto notIdleReason = renderer->getNotIdleReason();
-    const auto reasonUtf8 = notIdleReason.toUtf8();
     const bool renderIdle = renderer->isIdle();
     const bool frameInvalidated = renderer->isFrameInvalidated();
+    QString notIdleReason;
+    if (!renderIdle && !frameInvalidated)
+    {
+        // getNotIdleReason() calls MapRendererResourcesManager::dumpResourcesInfo()
+        // when any retained resource is neither Uploaded nor Unavailable. Its
+        // normal Debug output is suppressed by the helper's binary-IPC logging
+        // configuration, so route this failure-only snapshot to stderr.
+        ScopedAtlasResourceLogCapture capture;
+        notIdleReason = renderer->getNotIdleReason();
+    }
+    else
+        notIdleReason = renderer->getNotIdleReason();
+    const auto reasonUtf8 = notIdleReason.toUtf8();
     const auto callbacksDuringRender =
         _impl->frameUpdateRequests.load(std::memory_order_relaxed) - callbacksBefore;
     std::fprintf(stderr,
