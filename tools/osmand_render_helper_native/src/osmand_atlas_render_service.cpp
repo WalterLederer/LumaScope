@@ -110,6 +110,7 @@ public:
         std::shared_ptr<OsmAnd::MapRasterLayerProvider_Software> rasterProvider;
         std::shared_ptr<OsmAnd::IMapRenderer> renderer;
         int appliedDetailZoomOffset = 0;
+        bool firstRenderCompleted = false;
     };
     OsmAndOffscreenGlContext gl;
     std::shared_ptr<OsmAnd::MapStylesCollection> styles;
@@ -139,6 +140,7 @@ public:
         state.primitiviser.reset();
         state.environment.reset();
         state.appliedDetailZoomOffset = 0;
+        state.firstRenderCompleted = false;
     }
 
     bool ensureRenderer(OsmAndAtlasRenderMode mode, QString& error)
@@ -335,9 +337,11 @@ bool OsmAndAtlasRenderService::initialize(
         state.symbolsProvider = std::make_shared<OsmAnd::MapObjectsSymbolsProvider>(
             state.primitivesProvider, kTileSize, std::shared_ptr<const OsmAnd::SymbolRasterizer>(), true);
         if (!labelsOnly)
+        {
             state.rasterProvider = std::make_shared<DetailZoomMapRasterLayerProvider>(
                 state.primitivesProvider, _impl->detailZoomOffset);
             state.appliedDetailZoomOffset = _impl->detailZoomOffset;
+        }
         state.renderer = OsmAnd::createMapRenderer(OsmAnd::MapRendererClass::AtlasMapRenderer_OpenGL2plus);
         if (!state.renderer)
         {
@@ -474,6 +478,8 @@ bool OsmAndAtlasRenderService::render(
         errorMessage = QStringLiteral("Atlas detail zoom must be between -0.5 and 1.0");
         return false;
     }
+    QElapsedTimer firstRenderTimer;
+    firstRenderTimer.start();
     if (!_impl->gl.makeCurrent(errorMessage) || !_impl->gl.bindFramebuffer(errorMessage))
         return false;
     const auto requestedDetailZoomOffset = static_cast<int>(std::lround(detailZoom * 2.0));
@@ -619,6 +625,15 @@ bool OsmAndAtlasRenderService::render(
     }
     rgba = QByteArray(reinterpret_cast<const char*>(topDown.constBits()),
         static_cast<qsizetype>(topDown.sizeInBytes()));
+    if (!rgba.isEmpty() && !state.firstRenderCompleted)
+    {
+        const auto modeName = labelsOnly ? "labels-only" :
+            (_impl->activeMode == OsmAndAtlasRenderMode::NoLabels ? "no-labels" : "normal");
+        std::fprintf(stderr, "[Atlas timing] renderer.firstRender mode=%s totalMs=%lld frames=%u preparedFrames=%u\n",
+            modeName, static_cast<long long>(firstRenderTimer.elapsed()), frameCount, preparedFrameCount);
+        std::fflush(stderr);
+        state.firstRenderCompleted = true;
+    }
     return !rgba.isEmpty();
 }
 
