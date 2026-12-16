@@ -62,7 +62,7 @@ async function writeTile(message) {
   const encodeStartedAt = Date.now();
   const compressed = deflateSync(scanlines);
   const png = Buffer.concat([
-    Buffer.from([137,80,78,13,10,26,10]),
+    Buffer.from([137,80,78,71,13,10,26,10]),
     chunk('IHDR', ihdr),
     chunk('IDAT', compressed),
     chunk('IEND', Buffer.alloc(0))
