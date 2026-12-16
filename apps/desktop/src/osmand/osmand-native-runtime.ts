@@ -20,6 +20,7 @@ export interface OsmAndNativeFrame {
 interface OsmAndAtlasAddon {
   initialize(resourcesRoot: string, styleFile: string, obfFiles: string[], width: number, height: number): boolean;
   setRenderMode(mode: OsmAndNativeRenderMode): boolean;
+  resize(width: number, height: number): boolean;
   render(
     longitude: number, latitude: number, zoom: number,
     detailZoom?: number, outputWidth?: number, outputHeight?: number
@@ -31,7 +32,8 @@ const TILE_SIZE = 1024;
 // Match the legacy Atlas helpers and the Node-API probe: retain label-placement
 // context around the requested XYZ tile, then return only the centred tile.
 const LABEL_OVERSCAN_PIXELS = 192;
-const FRAMEBUFFER_SIZE = TILE_SIZE + LABEL_OVERSCAN_PIXELS * 2;
+const FRAMEBUFFER_WIDTH = TILE_SIZE + LABEL_OVERSCAN_PIXELS * 2;
+const MAX_FRAMEBUFFER_HEIGHT = TILE_SIZE + LABEL_OVERSCAN_PIXELS * 2;
 
 class OsmAndNativeRuntime {
   private addon: OsmAndAtlasAddon | null = null;
@@ -39,6 +41,8 @@ class OsmAndNativeRuntime {
   private activeMode: OsmAndNativeRenderMode | null = null;
   private queue: Promise<void> = Promise.resolve();
   private renderGeneration = 0;
+  private framebufferWidth = 0;
+  private framebufferHeight = 0;
 
   render(
     mode: OsmAndNativeRenderMode,
@@ -72,10 +76,21 @@ class OsmAndNativeRuntime {
         this.activeMode = mode;
       }
       const modeChangeMs = performance.now() - modeStartedAt;
+      const verticalOverscan = this.getSafeVerticalOverscan(latitude, zoom);
+      const targetFramebufferHeight = TILE_SIZE + verticalOverscan * 2;
+      if (this.framebufferWidth !== FRAMEBUFFER_WIDTH
+        || this.framebufferHeight !== targetFramebufferHeight) {
+        if (!addon.resize(FRAMEBUFFER_WIDTH, targetFramebufferHeight)) {
+          throw new Error(`Could not resize OsmAnd framebuffer to ${FRAMEBUFFER_WIDTH}x${targetFramebufferHeight}.`);
+        }
+        this.framebufferWidth = FRAMEBUFFER_WIDTH;
+        this.framebufferHeight = targetFramebufferHeight;
+      }
       const addonStartedAt = performance.now();
-      // The framebuffer is larger than the requested tile. Passing the output
-      // dimensions keeps native zoom compensation based on 1024px, while the
-      // native service crops the centred 1024x1024 area after rendering.
+      // The framebuffer includes the full horizontal label margin and only
+      // the vertically safe margin. Passing output dimensions keeps native
+      // zoom compensation based on the requested 1024px XYZ tile; native code
+      // crops the centred output rectangle after rendering.
       const frame = await addon.render(
         longitude, latitude, zoom, detailZoom, TILE_SIZE, TILE_SIZE
       );
@@ -164,13 +179,30 @@ class OsmAndNativeRuntime {
     }
     this.configurationKey = key;
     this.activeMode = 'normal';
+    this.framebufferWidth = FRAMEBUFFER_WIDTH;
+    this.framebufferHeight = MAX_FRAMEBUFFER_HEIGHT;
     console.info('[OsmAnd native renderer] initialized', {
       addonPath,
       tileSize: TILE_SIZE,
       overscanPixels: LABEL_OVERSCAN_PIXELS,
-      framebufferSize: FRAMEBUFFER_SIZE,
+      framebufferSize: `${FRAMEBUFFER_WIDTH}x${MAX_FRAMEBUFFER_HEIGHT}`,
       obfCount: obfFiles.length
     });
+  }
+
+  private getSafeVerticalOverscan(latitude: number, zoom: number): number {
+    // Match the legacy helper: keep the complete horizontal label margin,
+    // but prevent the vertical framebuffer from crossing the Mercator world.
+    const clampedLatitude = Math.max(-85.05112878, Math.min(85.05112878, latitude));
+    const sinLatitude = Math.sin(clampedLatitude * Math.PI / 180);
+    const centerY = 0.5 - Math.log((1 + sinLatitude) / (1 - sinLatitude)) / (4 * Math.PI);
+    const zoomCompensation = Math.log2(TILE_SIZE / 256);
+    const worldPixelSize = 256 * Math.pow(2, zoom + zoomCompensation);
+    const halfOutputHeight = TILE_SIZE / 2;
+    const safeTop = Math.max(0, centerY * worldPixelSize - halfOutputHeight);
+    const safeBottom = Math.max(0, (1 - centerY) * worldPixelSize - halfOutputHeight);
+    const safeVerticalOverscan = Math.floor(Math.min(safeTop, safeBottom));
+    return Math.max(0, Math.min(LABEL_OVERSCAN_PIXELS, safeVerticalOverscan));
   }
 
   private resolveAddonPath(): string {
