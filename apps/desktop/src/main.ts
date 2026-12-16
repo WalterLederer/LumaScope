@@ -83,6 +83,9 @@ if (process.env.LUMASCOPE_OSMAND_QT_PROBE === '1' || process.argv.includes('--os
       // can turn the benchmark into repeated cache hits.
       const probeWidth = 1024;
       const probeHeight = 1024;
+      const probeOverscanPixels = 192;
+      const framebufferWidth = probeWidth + probeOverscanPixels * 2;
+      const framebufferHeight = probeHeight + probeOverscanPixels * 2;
       const probeZoom = 12;
       const renderLocations = [
         { name: 'Wien-01', longitude: 16.3000, latitude: 48.1700 },
@@ -106,10 +109,13 @@ if (process.env.LUMASCOPE_OSMAND_QT_PROBE === '1' || process.argv.includes('--os
           obfFiles,
           width: probeWidth,
           height: probeHeight,
+          overscanPixels: probeOverscanPixels,
+          framebufferWidth,
+          framebufferHeight,
           zoom: probeZoom,
           renderLocations
         });
-        if (!addon.initialize(resourcesRoot, styleFile, obfFiles, probeWidth, probeHeight)) {
+        if (!addon.initialize(resourcesRoot, styleFile, obfFiles, framebufferWidth, framebufferHeight)) {
           throw new Error('Atlas native initialization returned false');
         }
         console.info('[OsmAnd Atlas Node-API probe] Initialized with Vienna OBF only.');
@@ -144,7 +150,8 @@ if (process.env.LUMASCOPE_OSMAND_QT_PROBE === '1' || process.argv.includes('--os
               effectiveDetailScale: 2
             });
             try {
-              const frame = await addon.render(location.longitude, location.latitude, probeZoom, 1);
+              const frame = await addon.render(
+                location.longitude, location.latitude, probeZoom, 1, probeWidth, probeHeight);
               const elapsedMs = Number(process.hrtime.bigint() - startedAt) / 1_000_000;
               if (
                 frame.width !== probeWidth ||
