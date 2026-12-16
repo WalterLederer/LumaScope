@@ -652,6 +652,7 @@ export interface OsmAndTileResult {
   pixels: Uint8Array;
   cacheHit: boolean;
   cacheToken?: string;
+  mainTotalMs?: number;
 }
 
 export interface OsmAndRuntimeStatus {
@@ -743,6 +744,7 @@ export interface OsmAndAtlasTileResult {
   pixels: Uint8Array;
   cacheHit: boolean;
   cacheToken?: string;
+  mainTotalMs?: number;
   queueWaitMs?: number;
   diagnostics?: {
     helperPath: string;
