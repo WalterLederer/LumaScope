@@ -301,7 +301,6 @@ export function registerOsmAndTileProtocol(desktop: Desktop): void {
       console.info('[OsmAnd][tile-trace][maplibre-protocol-handoff]', {
         traceId, source: tile.cacheHit ? 'disk-cache' : 'native',
         pixelViewMs: +pixelViewMs.toFixed(3),
-        pixelViewMs: +pixelViewMs.toFixed(3),
         imageDataMs: +imageDataMs.toFixed(2), bitmapMs: +bitmapMs.toFixed(2),
         protocolTotalMs: +(performance.now() - requestStartedAt).toFixed(2),
         handoffAt: 'return ImageBitmap to MapLibre'
