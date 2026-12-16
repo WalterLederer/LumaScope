@@ -121,6 +121,14 @@ void appendAtlasResourceLog(const QString& path, const QString& context, const Q
     const QFileInfo info(path);
     if (!QDir().mkpath(info.absolutePath()))
         return;
+    // Keep the active trace file small and retain only one previous generation.
+    constexpr qint64 maxResourceLogBytes = 1024 * 1024;
+    if (info.exists() && info.size() >= maxResourceLogBytes)
+    {
+        const auto previousPath = path + QStringLiteral(".previous");
+        QFile::remove(previousPath);
+        QFile::rename(path, previousPath);
+    }
     QFile file(path);
     if (!file.open(QIODevice::WriteOnly | QIODevice::Append | QIODevice::Text))
         return;
@@ -243,8 +251,23 @@ void appendAtlasProviderTrace(
             .arg(elapsedMs)
             .arg(success ? 1 : 0)
             .arg(dataAvailable ? 1 : 0);
-    appendAtlasResourceLog(atlasResourceLogPath(),
-        QStringLiteral("[provider=%1]%2").arg(provider, tile), message);
+    // MapLibre can issue thousands of provider callbacks during a stalled
+    // viewport. Keep a bounded sample rather than duplicating every callback
+    // into the resource snapshot file.
+    static std::atomic<int> loggedProviderTraceEvents{0};
+    constexpr int maxProviderTraceEvents = 3000;
+    const int index = loggedProviderTraceEvents.fetch_add(1, std::memory_order_acq_rel);
+    if (index < maxProviderTraceEvents)
+    {
+        appendAtlasResourceLog(atlasResourceLogPath(),
+            QStringLiteral("[provider=%1]%2").arg(provider, tile), message);
+    }
+    else if (index == maxProviderTraceEvents)
+    {
+        appendAtlasResourceLog(atlasResourceLogPath(), QStringLiteral("[provider-trace]"),
+            QStringLiteral("Provider trace limit reached (%1 events); further provider events are suppressed.")
+                .arg(maxProviderTraceEvents));
+    }
 }
 
 class TracedDetailZoomMapRasterLayerProvider final : public DetailZoomMapRasterLayerProvider
