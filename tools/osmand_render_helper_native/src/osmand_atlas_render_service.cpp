@@ -16,11 +16,14 @@
 
 #include <QDebug>
 #include <QCoreApplication>
+#include <QDateTime>
 #include <QElapsedTimer>
 #include <QEventLoop>
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
+#include <QMutex>
+#include <QMutexLocker>
 #include <QGuiApplication>
 #include <QImage>
 #include <QOpenGLContext>
@@ -99,47 +102,73 @@ bool loadStyleChain(
     return true;
 }
 
-// Core resource dumps are emitted at Debug severity. The helper's stdout is a
-// binary IPC channel, so capture this one diagnostic on stderr without letting
-// Core's default stdout sink corrupt the protocol stream.
-class AtlasStderrLogSink final : public OsmAnd::ILogSink
+// Persist the resource snapshot from the Node-API addon. Native stderr is not
+// reliably connected to Electron's console on packaged Windows builds.
+QString atlasResourceLogPath()
+{
+    auto appData = qEnvironmentVariable("APPDATA");
+    if (appData.isEmpty())
+        appData = QDir::home().filePath(QStringLiteral("AppData/Roaming"));
+    return QDir(appData).filePath(QStringLiteral("LumaScope/logs/osmand-atlas-resource-dump.log"));
+}
+
+void appendAtlasResourceLog(const QString& path, const QString& context, const QString& message)
+{
+    static QMutex mutex;
+    QMutexLocker locker(&mutex);
+    const QFileInfo info(path);
+    if (!QDir().mkpath(info.absolutePath()))
+        return;
+    QFile file(path);
+    if (!file.open(QIODevice::WriteOnly | QIODevice::Append | QIODevice::Text))
+        return;
+    const auto line = QStringLiteral("[%1] %2 %3\\n")
+        .arg(QDateTime::currentDateTime().toString(Qt::ISODateWithMs), context, message);
+    file.write(line.toUtf8());
+    file.flush();
+}
+
+// Core resource dumps are emitted at Debug severity. Capture the dump in a
+// dedicated file so it remains available regardless of Electron stdio routing.
+class AtlasFileLogSink final : public OsmAnd::ILogSink
 {
 public:
+    AtlasFileLogSink(QString path, QString context)
+        : path(std::move(path)), context(std::move(context))
+    {
+    }
+
     void log(const OsmAnd::LogSeverityLevel, const char* format, va_list args) override
     {
-        char message[16384] = {};
+        char message[65536] = {};
         va_list copy;
         va_copy(copy, args);
         std::vsnprintf(message, sizeof(message), format, copy);
         va_end(copy);
-
-        if (std::strstr(message, "Failed to upload tiled resource") != nullptr ||
-            std::strstr(message, "Failed to upload resource") != nullptr)
-        {
-            std::fprintf(stderr, "[AtlasCore][upload-failure] %s\n", message);
-        }
-        else if (std::strncmp(message, "Resources:", 10) == 0)
-        {
-            std::fprintf(stderr, "[AtlasCore][resource-dump]\n%s", message);
-            const auto length = std::strlen(message);
-            if (length == 0 || message[length - 1] != '\n')
-                std::fputc('\n', stderr);
-        }
+        const auto text = QString::fromUtf8(message);
+        if (text.contains(QStringLiteral("Failed to upload tiled resource")) ||
+            text.contains(QStringLiteral("Failed to upload resource")))
+            appendAtlasResourceLog(path, context + QStringLiteral("[upload-failure]"), text);
+        else if (text.startsWith(QStringLiteral("Resources:")))
+            appendAtlasResourceLog(path, context + QStringLiteral("[resource-dump]"), text);
     }
 
     void flush() override
     {
-        std::fflush(stderr);
     }
+
+private:
+    QString path;
+    QString context;
 };
 
 class ScopedAtlasResourceLogCapture final
 {
 public:
-    explicit ScopedAtlasResourceLogCapture(const OsmAnd::LogSeverityLevel threshold)
+    ScopedAtlasResourceLogCapture(const OsmAnd::LogSeverityLevel threshold, const QString& context)
         : logger(OsmAnd::Logger::get())
         , previousThreshold(logger->getSeverityLevelThreshold())
-        , sink(std::make_shared<AtlasStderrLogSink>())
+        , sink(std::make_shared<AtlasFileLogSink>(atlasResourceLogPath(), context))
     {
         logger->addLogSink(sink);
         logger->setSeverityLevelThreshold(threshold);
@@ -159,7 +188,7 @@ public:
 private:
     std::shared_ptr<OsmAnd::Logger> logger;
     OsmAnd::LogSeverityLevel previousThreshold;
-    std::shared_ptr<AtlasStderrLogSink> sink;
+    std::shared_ptr<AtlasFileLogSink> sink;
 };
 }
 
@@ -652,7 +681,14 @@ bool OsmAndAtlasRenderService::render(
 
     // Capture only Core GPU upload failures during this render. The helper uses
     // Node-API, so this is independent of the legacy executable's stdio protocol.
-    ScopedAtlasResourceLogCapture coreLogCapture(OsmAnd::LogSeverityLevel::Error);
+    const auto modeName = labelsOnly ? QStringLiteral("labels-only") :
+        (_impl->activeMode == OsmAndAtlasRenderMode::NoLabels ? QStringLiteral("no-labels") : QStringLiteral("normal"));
+    const auto resourceContext = QStringLiteral("[mode=%1][zoom=%2][lon=%3][lat=%4]")
+        .arg(modeName)
+        .arg(zoom, 0, 'f', 3)
+        .arg(longitude, 0, 'f', 7)
+        .arg(latitude, 0, 'f', 7);
+    ScopedAtlasResourceLogCapture coreLogCapture(OsmAnd::LogSeverityLevel::Error, resourceContext);
 
     QElapsedTimer elapsed;
     elapsed.start();
@@ -737,7 +773,11 @@ bool OsmAndAtlasRenderService::render(
         // Temporarily lower the Core threshold; the sink filters out everything
         // except the resource dump and GPU upload failures.
         coreLogCapture.setThreshold(OsmAnd::LogSeverityLevel::Debug);
+        appendAtlasResourceLog(atlasResourceLogPath(), resourceContext,
+            QStringLiteral("resource-dump-request: renderer is not idle; collecting Core resource snapshot."));
         notIdleReason = renderer->getNotIdleReason();
+        appendAtlasResourceLog(atlasResourceLogPath(), resourceContext,
+            QStringLiteral("getNotIdleReason returned: %1").arg(notIdleReason));
     }
     else
         notIdleReason = renderer->getNotIdleReason();
