@@ -47,7 +47,10 @@ if (process.env.LUMASCOPE_OSMAND_QT_PROBE === '1') {
       shutdown: () => Promise<boolean>;
       getAtlasShutdownStatus: () => string;
     };
-    const atlasRenderProbeEnabled = process.env.LUMASCOPE_OSMAND_ATLAS_RENDER_PROBE === '1';
+    // Require a separate explicit opt-in so a previously configured Qt probe cannot
+    // start a second native Atlas runtime during ordinary application launches.
+    const atlasRenderProbeEnabled = process.env.LUMASCOPE_OSMAND_ATLAS_RENDER_PROBE === '1'
+      && process.env.LUMASCOPE_OSMAND_ATLAS_RENDER_PROBE_RUN === '1';
     console.info('[OsmAnd Qt probe] Electron main process:', addon.getQtRuntimeInfo());
     if (process.env.LUMASCOPE_OSMAND_QT_GUI_PROBE === '1') {
       console.info('[OsmAnd Qt GUI probe] Result:', addon.probeQtGuiApplication());
