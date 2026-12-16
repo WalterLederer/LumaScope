@@ -415,7 +415,14 @@ bool OsmAndAtlasRenderService::initialize(
             return false;
         }
         OsmAnd::MapRendererSetupOptions setup;
-        setup.gpuWorkerThreadEnabled = false;
+        setup.gpuWorkerThreadEnabled = true;
+        std::fprintf(stderr,
+            "[Atlas OpenGL] vendor=%s renderer=%s version=%s gpuWorkerThreadEnabled=%d\\n",
+            _impl->gl.openGlVendor().toUtf8().constData(),
+            _impl->gl.openGlRenderer().toUtf8().constData(),
+            _impl->gl.openGlVersion().toUtf8().constData(),
+            setup.gpuWorkerThreadEnabled ? 1 : 0);
+        std::fflush(stderr);
         setup.frameUpdateRequestCallback = [impl = _impl](const OsmAnd::IMapRenderer*) {
             impl->frameUpdateRequests.fetch_add(1, std::memory_order_relaxed);
         };
