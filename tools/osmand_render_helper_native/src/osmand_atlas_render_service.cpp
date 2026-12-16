@@ -1056,12 +1056,22 @@ bool OsmAndAtlasRenderService::render(
     if (debugAlpha)
         alphaDiagnostics += QStringLiteral(";") + readAlphaStage("after_osmand_render");
 
+    QElapsedTimer readbackTimer;
+    readbackTimer.start();
     QByteArray bottomUp;
     if (!_impl->gl.readRgba(bottomUp, width, height, stride, errorMessage))
         return false;
+    const auto readbackMs = static_cast<double>(readbackTimer.nsecsElapsed()) / 1000000.0;
+
+    QElapsedTimer flipTimer;
+    flipTimer.start();
     const QImage source(reinterpret_cast<const uchar*>(bottomUp.constData()),
         width, height, stride, QImage::Format_RGBA8888);
     const auto fullTopDown = source.mirrored(false, true);
+    const auto flipMs = static_cast<double>(flipTimer.nsecsElapsed()) / 1000000.0;
+
+    QElapsedTimer cropTimer;
+    cropTimer.start();
     QImage topDown = fullTopDown;
     if (requestedOutputWidth != framebufferWidth || requestedOutputHeight != framebufferHeight)
     {
@@ -1069,6 +1079,7 @@ bool OsmAndAtlasRenderService::render(
         const int cropY = (framebufferHeight - requestedOutputHeight) / 2;
         topDown = fullTopDown.copy(cropX, cropY, requestedOutputWidth, requestedOutputHeight);
     }
+    const auto cropMs = static_cast<double>(cropTimer.nsecsElapsed()) / 1000000.0;
     width = topDown.width();
     height = topDown.height();
     stride = static_cast<int>(topDown.bytesPerLine());
@@ -1082,8 +1093,18 @@ bool OsmAndAtlasRenderService::render(
                 .arg(diagnosticPath, saved ? QStringLiteral("true") : QStringLiteral("false"));
         }
     }
+    QElapsedTimer outputCopyTimer;
+    outputCopyTimer.start();
     rgba = QByteArray(reinterpret_cast<const char*>(topDown.constBits()),
         static_cast<qsizetype>(topDown.sizeInBytes()));
+    const auto outputCopyMs = static_cast<double>(outputCopyTimer.nsecsElapsed()) / 1000000.0;
+    std::fprintf(stderr,
+        "[Atlas timing] render.postprocess framebuffer=%dx%d output=%dx%d "
+        "readbackMs=%.3f flipMs=%.3f cropMs=%.3f outputCopyMs=%.3f outputBytes=%lld\\n",
+        framebufferWidth, framebufferHeight, width, height,
+        readbackMs, flipMs, cropMs, outputCopyMs,
+        static_cast<long long>(rgba.size()));
+    std::fflush(stderr);
     if (!rgba.isEmpty() && !state.firstRenderCompleted)
     {
         const auto modeName = labelsOnly ? "labels-only" :
