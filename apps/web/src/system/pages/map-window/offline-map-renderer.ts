@@ -499,7 +499,7 @@ export function registerOsmAndAtlasTileProtocol(desktop: Desktop, getDisplayScal
       const message = error instanceof Error ? error.message : String(error);
       const cancelled = abortController.signal.aborted || /\b(cancelled|canceled)\b/i.test(message);
       console.error('[OsmAnd Atlas][protocol] request failed', {
-        requestId: diagnosticRequestId, zoom, column, row, cancelled,
+        requestId: diagnosticRequestId, traceId, zoom, column, row, cancelled,
         elapsedMs: Math.round((performance.now() - requestStartedAt) * 10) / 10,
         aborted: abortController.signal.aborted,
         error: message
@@ -591,6 +591,10 @@ export function registerOsmAndLabelsTileProtocol(desktop: Desktop, getDisplaySca
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       const cancelled = abortController.signal.aborted || /cancelled|canceled/i.test(message);
+      console.error('[OsmAnd Labels][tile-trace][protocol-error]', {
+        traceId, zoom, column, row, cancelled,
+        elapsedMs: +(performance.now() - requestStartedAt).toFixed(2), error: message
+      });
       emitOsmAndTileStatus({ ...tileCoordinates, status: cancelled ? 'cancelled' : 'error', error: message });
       throw error;
     }
