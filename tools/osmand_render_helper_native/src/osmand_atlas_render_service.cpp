@@ -511,7 +511,7 @@ bool OsmAndAtlasRenderService::render(
     renderer->setZoom(static_cast<float>(renderZoom), true);
     std::fprintf(stderr,
         "[Atlas tile geometry] xyzZoom=%.3f output=%dx%d referenceTile=%d "
-        "zoomCompensation=%.3f renderZoom=%.3f centerLon=%.9f centerLat=%.9f\\n",
+        "zoomCompensation=%.3f renderZoom=%.3f centerLon=%.9f centerLat=%.9f\n",
         zoom, _impl->width, _impl->height, kTileSize,
         zoomCompensation, renderZoom, longitude, latitude);
     std::fflush(stderr);
