@@ -81,8 +81,8 @@ if (process.env.LUMASCOPE_OSMAND_QT_PROBE === '1' || process.argv.includes('--os
       // Reproduce the original Vienna-only probe dimensions and zoom, but use
       // distinct coordinates for every render so no identical-request fast path
       // can turn the benchmark into repeated cache hits.
-      const probeWidth = 1012;
-      const probeHeight = 768;
+      const probeWidth = 1024;
+      const probeHeight = 1024;
       const probeZoom = 12;
       const renderLocations = [
         { name: 'Wien-01', longitude: 16.3000, latitude: 48.1700 },
