@@ -1188,27 +1188,24 @@
   <div class="settings-tab-content render-tab-content">
   <div class="view-rerender-section render-tab-section" [class.is-rendering]="renderActiveCount() > 0 || hillshadeActiveCount() > 0 || rerenderVisibleTilesBusy() || renderDisplayPending() || !!renderInitStatus()">
     <div class="map-cache-progress render-progress-always" [class.is-inactive]="renderActiveCount() === 0 && hillshadeActiveCount() === 0 && !rerenderVisibleTilesBusy() && !renderDisplayPending() && !renderInitStatus()" [attr.aria-disabled]="renderActiveCount() === 0 && hillshadeActiveCount() === 0 && !rerenderVisibleTilesBusy() && !renderDisplayPending() && !renderInitStatus()">
-        @if (renderActiveCount() > 0 || rerenderVisibleTilesBusy() || renderDisplayPending() || !!renderInitStatus()) {
-          <progress [value]="renderProgressValue()" [max]="renderProgressMaximum()" aria-label="Map tile rendering progress"></progress>
-        }
+      <progress [style.visibility]="renderActiveCount() > 0 || rerenderVisibleTilesBusy() || renderDisplayPending() || !!renderInitStatus() ? 'visible' : 'hidden'" [value]="renderProgressValue()" [max]="renderProgressMaximum()" aria-label="Map tile rendering progress"></progress>
+      <span>
         @if (renderActiveCount() === 0 && hillshadeActiveCount() === 0 && !rerenderVisibleTilesBusy() && !renderDisplayPending() && !renderInitStatus()) {
-          <span>Rendering inactive (Last: {{ lastRenderTileCounts().rendered }} rendered, {{ lastRenderTileCounts().cached }} from cache)</span>
+          Rendering inactive (Session: {{ totalRenderTileCounts().rendered }} rendered, {{ totalRenderTileCounts().cached }} from cache)
         } @else {
-          <span>
-            @if (renderInitStatus()) { {{ renderInitStatus() }} }
-            @if (renderActiveCount() > 0) { @if (renderInitStatus()) { · } Map tiles: {{ renderActiveCount() }} active }
-            @if (hillshadeActiveCount() > 0 || hillshadeDisplayPending()) {
-              @if (renderActiveCount() > 0) { · }
-              @if (hillshadeActiveCount() > 0) { Hillshade: {{ hillshadeCompletedCount() }}/{{ hillshadeTotalCount() }} tiles · {{ hillshadeActiveCount() }} active }
-              @else { Hillshade: Display }
-              <progress class="hillshade-active-progress" [value]="hillshadeProgressValue()" [max]="hillshadeProgressMaximum()" aria-label="Hillshade rendering progress"></progress>
-            }
-            @if (renderDisplayPending() && renderActiveCount() === 0 && hillshadeActiveCount() === 0 && !renderInitStatus()) { Display }
-            @else if (rerenderVisibleTilesBusy()) { · Rerendering visible tiles }
-          </span>
+          @if (renderInitStatus()) { {{ renderInitStatus() }} }
+          @if (renderActiveCount() > 0) { @if (renderInitStatus()) { · } Map tiles: {{ renderActiveCount() }} active }
+          @if (hillshadeActiveCount() > 0 || hillshadeDisplayPending()) {
+            @if (renderActiveCount() > 0) { · }
+            @if (hillshadeActiveCount() > 0) { Hillshade: {{ hillshadeCompletedCount() }}/{{ hillshadeTotalCount() }} tiles · {{ hillshadeActiveCount() }} active }
+            @else { Hillshade: Display }
+            <progress class="hillshade-active-progress" [value]="hillshadeProgressValue()" [max]="hillshadeProgressMaximum()" aria-label="Hillshade rendering progress"></progress>
+          }
+          @if (renderDisplayPending() && renderActiveCount() === 0 && hillshadeActiveCount() === 0 && !renderInitStatus()) { Display }
+          @else if (rerenderVisibleTilesBusy()) { · Rerendering visible tiles }
         }
+      </span>
     </div>
-    <div class="view-rerender-layout">
       <div class="map-cache-actions view-rerender-actions">
         <div style="display: flex; align-items: center; gap: 6px;">
           <button type="button" (click)="refreshVisibleTiles()" title="Reloads the visible tiles from the existing disk cache without forcing a new native render." [disabled]="(mapSource() !== 'osmand-atlas' && mapSource() !== 'osmand') || rerenderVisibleTilesBusy()">
