@@ -13,7 +13,7 @@ import { registerAppShutdownTask } from './app/shutdown-tasks';
 declare const __non_webpack_require__: NodeRequire;
 
 // Opt-in native Qt/Electron compatibility and Atlas rendering probes.
-if (process.env.LUMASCOPE_OSMAND_QT_PROBE === '1') {
+if (process.env.LUMASCOPE_OSMAND_QT_PROBE === '1' || process.argv.includes('--osmand-atlas-render-probe')) {
   try {
     const nativeRequire = __non_webpack_require__;
     const addonPath = path.resolve(process.cwd(), 'tools/osmand_render_helper_native/dist-msvc/lumascope_osmand_atlas.node');
@@ -52,8 +52,7 @@ if (process.env.LUMASCOPE_OSMAND_QT_PROBE === '1') {
     };
     // Require a separate explicit opt-in so a previously configured Qt probe cannot
     // start a second native Atlas runtime during ordinary application launches.
-    const atlasRenderProbeEnabled = process.env.LUMASCOPE_OSMAND_ATLAS_RENDER_PROBE === '1'
-      && process.env.LUMASCOPE_OSMAND_ATLAS_RENDER_PROBE_RUN === '1';
+    const atlasRenderProbeEnabled = process.argv.includes('--osmand-atlas-render-probe');
     console.info('[OsmAnd Qt probe] Electron main process:', addon.getQtRuntimeInfo());
     if (process.env.LUMASCOPE_OSMAND_QT_GUI_PROBE === '1') {
       console.info('[OsmAnd Qt GUI probe] Result:', addon.probeQtGuiApplication());
