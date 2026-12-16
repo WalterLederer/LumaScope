@@ -571,36 +571,103 @@ bool OsmAndAtlasRenderService::render(
     unsigned int frameCount = 0;
     unsigned int preparedFrameCount = 0;
     bool lastFramePrepared = false;
+    qint64 updateTotalNs = 0;
+    qint64 prepareTotalNs = 0;
+    qint64 renderTotalNs = 0;
+    qint64 eventTotalNs = 0;
+    qint64 sleepTotalNs = 0;
+    qint64 updateMaxNs = 0;
+    qint64 prepareMaxNs = 0;
+    qint64 renderMaxNs = 0;
+    qint64 eventMaxNs = 0;
+    qint64 sleepMaxNs = 0;
+    int peakActiveRequests = 0;
+    const auto callbacksBefore = _impl->frameUpdateRequests.load(std::memory_order_relaxed);
+    QElapsedTimer phaseTimer;
     while (elapsed.elapsed() < timeoutMs)
     {
+        phaseTimer.start();
         renderer->update();
+        auto phaseNs = phaseTimer.nsecsElapsed();
+        updateTotalNs += phaseNs;
+        updateMaxNs = std::max(updateMaxNs, phaseNs);
+
+        phaseTimer.start();
         lastFramePrepared = renderer->prepareFrame();
+        phaseNs = phaseTimer.nsecsElapsed();
+        prepareTotalNs += phaseNs;
+        prepareMaxNs = std::max(prepareMaxNs, phaseNs);
         if (lastFramePrepared)
         {
             ++preparedFrameCount;
+            phaseTimer.start();
             renderer->renderFrame();
+            phaseNs = phaseTimer.nsecsElapsed();
+            renderTotalNs += phaseNs;
+            renderMaxNs = std::max(renderMaxNs, phaseNs);
         }
         ++frameCount;
+        peakActiveRequests = std::max(peakActiveRequests, renderer->getActiveResourceRequestsCount());
+
+        phaseTimer.start();
         QCoreApplication::processEvents(QEventLoop::AllEvents, 5);
+        phaseNs = phaseTimer.nsecsElapsed();
+        eventTotalNs += phaseNs;
+        eventMaxNs = std::max(eventMaxNs, phaseNs);
         if (renderer->isIdle() && !renderer->isFrameInvalidated())
             break;
+
+        phaseTimer.start();
         QThread::msleep(16);
+        phaseNs = phaseTimer.nsecsElapsed();
+        sleepTotalNs += phaseNs;
+        sleepMaxNs = std::max(sleepMaxNs, phaseNs);
     }
-    if (!renderer->isIdle() || renderer->isFrameInvalidated())
+    const auto activeRequestsAtEnd = renderer->getActiveResourceRequestsCount();
+    const auto notIdleReason = renderer->getNotIdleReason();
+    const auto reasonUtf8 = notIdleReason.toUtf8();
+    const bool renderIdle = renderer->isIdle();
+    const bool frameInvalidated = renderer->isFrameInvalidated();
+    const auto callbacksDuringRender =
+        _impl->frameUpdateRequests.load(std::memory_order_relaxed) - callbacksBefore;
+    std::fprintf(stderr,
+        "[Atlas timing] render.loop mode=%s totalMs=%.3f frames=%u prepared=%u "
+        "updateMs=%.3f/updateMaxMs=%.3f prepareMs=%.3f/prepareMaxMs=%.3f "
+        "renderMs=%.3f/renderMaxMs=%.3f eventsMs=%.3f/eventsMaxMs=%.3f "
+        "sleepMs=%.3f/sleepMaxMs=%.3f activeReqPeak=%d activeReqEnd=%d "
+        "callbacks=%u idle=%d invalidated=%d reason=%s\\n",
+        labelsOnly ? "labels-only" :
+            (_impl->activeMode == OsmAndAtlasRenderMode::NoLabels ? "no-labels" : "normal"),
+        static_cast<double>(elapsed.nsecsElapsed()) / 1000000.0,
+        frameCount, preparedFrameCount,
+        static_cast<double>(updateTotalNs) / 1000000.0,
+        static_cast<double>(updateMaxNs) / 1000000.0,
+        static_cast<double>(prepareTotalNs) / 1000000.0,
+        static_cast<double>(prepareMaxNs) / 1000000.0,
+        static_cast<double>(renderTotalNs) / 1000000.0,
+        static_cast<double>(renderMaxNs) / 1000000.0,
+        static_cast<double>(eventTotalNs) / 1000000.0,
+        static_cast<double>(eventMaxNs) / 1000000.0,
+        static_cast<double>(sleepTotalNs) / 1000000.0,
+        static_cast<double>(sleepMaxNs) / 1000000.0,
+        peakActiveRequests, activeRequestsAtEnd, callbacksDuringRender,
+        renderIdle ? 1 : 0, frameInvalidated ? 1 : 0, reasonUtf8.constData());
+    std::fflush(stderr);
+    if (!renderIdle || frameInvalidated)
     {
         errorMessage = QStringLiteral(
             "Atlas rendering did not settle within %1 ms "
             "(activeRequests=%2, reason=%3, frames=%4, preparedFrames=%5, "
             "lastFramePrepared=%6, frameUpdateCallbacks=%7, idle=%8, invalidated=%9)")
             .arg(timeoutMs)
-            .arg(renderer->getActiveResourceRequestsCount())
-            .arg(renderer->getNotIdleReason())
+            .arg(activeRequestsAtEnd)
+            .arg(notIdleReason)
             .arg(frameCount)
             .arg(preparedFrameCount)
             .arg(lastFramePrepared ? QStringLiteral("true") : QStringLiteral("false"))
             .arg(_impl->frameUpdateRequests.load(std::memory_order_relaxed))
-            .arg(renderer->isIdle() ? QStringLiteral("true") : QStringLiteral("false"))
-            .arg(renderer->isFrameInvalidated() ? QStringLiteral("true") : QStringLiteral("false"));
+            .arg(renderIdle ? QStringLiteral("true") : QStringLiteral("false"))
+            .arg(frameInvalidated ? QStringLiteral("true") : QStringLiteral("false"));
         return false;
     }
 
