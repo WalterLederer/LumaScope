@@ -283,9 +283,12 @@ export function registerOsmAndTileProtocol(desktop: Desktop): void {
         throw new Error('OsmAnd returned an invalid 1024x1024 RGBA8 tile.');
       }
       if (tile.cacheHit) emitOsmAndTileStatus({ ...tileCoordinates, status: 'cache-loading' });
-      const bitmapStartedAt = performance.now();
       const pixels = new Uint8ClampedArray(tile.pixels.buffer, tile.pixels.byteOffset, tile.pixels.byteLength);
-      const bitmap = await createImageBitmap(new ImageData(pixels, 1024, 1024));
+      const imageDataStartedAt = performance.now();
+      const imageData = new ImageData(pixels, 1024, 1024);
+      const imageDataMs = performance.now() - imageDataStartedAt;
+      const bitmapStartedAt = performance.now();
+      const bitmap = await createImageBitmap(imageData);
       const bitmapMs = performance.now() - bitmapStartedAt;
       if (abortController.signal.aborted) {
         bitmap.close();
@@ -295,7 +298,7 @@ export function registerOsmAndTileProtocol(desktop: Desktop): void {
       scheduleOsmAndTileCacheWrite(tile.cacheToken, token => desktop.OsmAnd.cacheTile(token), '[OsmAnd tile cache] Could not queue background cache write:');
       console.info('[OsmAnd][tile-trace][maplibre-protocol-handoff]', {
         traceId, source: tile.cacheHit ? 'disk-cache' : 'native',
-        bitmapMs: +bitmapMs.toFixed(2),
+        imageDataMs: +imageDataMs.toFixed(2), bitmapMs: +bitmapMs.toFixed(2),
         protocolTotalMs: +(performance.now() - requestStartedAt).toFixed(2),
         handoffAt: 'return ImageBitmap to MapLibre'
       });
@@ -448,12 +451,16 @@ export function registerOsmAndAtlasTileProtocol(desktop: Desktop, getDisplayScal
         || tile.pixels.byteLength !== tile.width * tile.height * 4) {
         throw new Error('OsmAnd Atlas returned an invalid RGBA8 frame.');
       }
-      const bitmapStartedAt = performance.now();
       const pixels = new Uint8ClampedArray(tile.pixels.buffer, tile.pixels.byteOffset, tile.pixels.byteLength);
-      const bitmap = await createImageBitmap(new ImageData(pixels, tile.width, tile.height));
+      const imageDataStartedAt = performance.now();
+      const imageData = new ImageData(pixels, tile.width, tile.height);
+      const imageDataMs = performance.now() - imageDataStartedAt;
+      const bitmapStartedAt = performance.now();
+      const bitmap = await createImageBitmap(imageData);
       if (traceRequest) {
         console.info('[OsmAnd Atlas][protocol] bitmap ready', {
           requestId: diagnosticRequestId, traceId,
+          imageDataMs: Math.round(imageDataMs * 10) / 10,
           bitmapDurationMs: Math.round((performance.now() - bitmapStartedAt) * 10) / 10,
           totalDurationMs: Math.round((performance.now() - requestStartedAt) * 10) / 10,
           aborted: abortController.signal.aborted
@@ -475,6 +482,7 @@ export function registerOsmAndAtlasTileProtocol(desktop: Desktop, getDisplayScal
       scheduleOsmAndTileCacheWrite(tile.cacheToken, token => desktop.OsmAndAtlas.cacheTile(token), '[OsmAnd Atlas cache] Could not queue background cache write:');
       if (traceRequest) console.info('[OsmAnd Atlas][tile-trace][maplibre-protocol-handoff]', {
         traceId, source: tile.cacheHit ? 'disk-cache' : 'native',
+        imageDataMs: Math.round(imageDataMs * 10) / 10,
         bitmapMs: Math.round((performance.now() - bitmapStartedAt) * 10) / 10,
         protocolTotalMs: Math.round((performance.now() - requestStartedAt) * 10) / 10,
         handoffAt: 'return ImageBitmap to MapLibre'
@@ -549,9 +557,12 @@ export function registerOsmAndLabelsTileProtocol(desktop: Desktop, getDisplaySca
         throw new Error('OsmAnd Labels returned an invalid 1024px RGBA8 frame.');
       }
       if (tile.cacheHit) emitOsmAndTileStatus({ ...tileCoordinates, status: 'cache-loading' });
-      const bitmapStartedAt = performance.now();
       const pixels = new Uint8ClampedArray(tile.pixels.buffer, tile.pixels.byteOffset, tile.pixels.byteLength);
-      const bitmap = await createImageBitmap(new ImageData(pixels, 1024, 1024));
+      const imageDataStartedAt = performance.now();
+      const imageData = new ImageData(pixels, 1024, 1024);
+      const imageDataMs = performance.now() - imageDataStartedAt;
+      const bitmapStartedAt = performance.now();
+      const bitmap = await createImageBitmap(imageData);
       const bitmapMs = performance.now() - bitmapStartedAt;
       if (abortController.signal.aborted) {
         bitmap.close();
@@ -562,7 +573,7 @@ export function registerOsmAndLabelsTileProtocol(desktop: Desktop, getDisplaySca
       scheduleOsmAndTileCacheWrite(tile.cacheToken, token => desktop.OsmAndAtlas.cacheTile(token), '[OsmAnd Labels cache] Could not queue background cache write:');
       console.info('[OsmAnd Labels][tile-trace][maplibre-protocol-handoff]', {
         traceId, source: tile.cacheHit ? 'disk-cache' : 'native',
-        bitmapMs: +bitmapMs.toFixed(2),
+        imageDataMs: +imageDataMs.toFixed(2), bitmapMs: +bitmapMs.toFixed(2),
         protocolTotalMs: +(performance.now() - requestStartedAt).toFixed(2),
         handoffAt: 'return ImageBitmap to MapLibre'
       });
