@@ -1935,6 +1935,7 @@ export class OfflineMapRenderer {
     // MapLibre emits 'drag' after its drag-pan handler has updated the camera.
     // Pair this with the window-level pointer samples to compare input and output.
     this.map.on('dragstart', this.onDiagnosticMapDragStart);
+    this.map.on('drag', this.onDiagnosticMapDrag);
     this.map.on('dragend', this.onDiagnosticMapDragEnd);
     // Log the exact layout transition when the settings panel changes the map viewport.
     // This helps distinguish stale canvas dimensions from incorrect drag coordinate mapping.
@@ -4534,6 +4535,7 @@ export class OfflineMapRenderer {
     window.removeEventListener('pointercancel', this.onDiagnosticPointerEnd, true);
     this.map.off('move', this.onDiagnosticMapMove);
     this.map.off('dragstart', this.onDiagnosticMapDragStart);
+    this.map.off('drag', this.onDiagnosticMapDrag);
     this.map.off('dragend', this.onDiagnosticMapDragEnd);
     this.map.off('render', this.updateOverlayPositions);
     this.clearPhotoPreview();
