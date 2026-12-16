@@ -122,7 +122,7 @@ void appendAtlasResourceLog(const QString& path, const QString& context, const Q
     QFile file(path);
     if (!file.open(QIODevice::WriteOnly | QIODevice::Append | QIODevice::Text))
         return;
-    const auto line = QStringLiteral("[%1] %2 %3\\n")
+    const auto line = QStringLiteral("[%1] %2 %3\n")
         .arg(QDateTime::currentDateTime().toString(Qt::ISODateWithMs), context, message);
     file.write(line.toUtf8());
     file.flush();
