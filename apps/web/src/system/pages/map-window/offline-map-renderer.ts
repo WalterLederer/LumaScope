@@ -28,6 +28,7 @@ let osmAndAtlasProtocolDiagnosticRequestId = 0;
 let osmAndAtlasDisplayScaleProvider: (() => number) | null = null;
 let osmAndAtlasDetailZoomProvider: (() => number) | null = null;
 let osmAndAtlasMapCenterProvider: (() => readonly [number, number] | null) | null = null;
+let osmAndAtlasTileCacheEnabledProvider: (() => boolean) | null = null;
 let osmAndHillshadeDatabasesProvider: (() => OsmAndHillshadeDatabase[]) | null = null;
 let osmAndHillshadeProtocolRegistered = false;
 let osmAndHillshadeDiagnosticCount = 0;
@@ -342,13 +343,14 @@ function getAtlasTileRenderPriority(zoom: number, x: number, y: number): number 
 
 /** Transparent OBF symbol tiles, independent of the active base-map source. */
 
-export function registerOsmAndAtlasTileProtocol(desktop: Desktop, getDisplayScale: () => number, getDetailZoom: () => number = () => 0, getMapCenter: () => readonly [number, number] | null = () => null): void {
+export function registerOsmAndAtlasTileProtocol(desktop: Desktop, getDisplayScale: () => number, getDetailZoom: () => number = () => 0, getMapCenter: () => readonly [number, number] | null = () => null, getTileCacheEnabled: () => boolean = () => true): void {
   // The protocol is global, but the map window component can be recreated.
   // Always refresh the provider before the one-time protocol registration so
   // requests never keep reading a destroyed component's stale density value.
   osmAndAtlasDisplayScaleProvider = getDisplayScale;
   osmAndAtlasDetailZoomProvider = getDetailZoom;
   osmAndAtlasMapCenterProvider = getMapCenter;
+  osmAndAtlasTileCacheEnabledProvider = getTileCacheEnabled;
   // The protocol remains registered across map-window source switches.
   // Restart the bounded trace for each activation so the first viewport
   // after returning from Mapsforge is captured as well.
@@ -412,7 +414,7 @@ export function registerOsmAndAtlasTileProtocol(desktop: Desktop, getDisplayScal
               requestId: diagnosticRequestId, traceId
             });
           }
-          const result = await desktop.OsmAndAtlas.renderTile(zoom, column, row, displayScale, false, detailZoom, traceId);
+          const result = await desktop.OsmAndAtlas.renderTile(zoom, column, row, displayScale, false, detailZoom, traceId, osmAndAtlasTileCacheEnabledProvider?.() ?? true);
           if (traceRequest) {
             console.info('[OsmAnd Atlas][protocol] native IPC completed', {
               requestId: diagnosticRequestId, traceId,
@@ -550,7 +552,7 @@ export function registerOsmAndLabelsTileProtocol(desktop: Desktop, getDisplaySca
       const tile = await runOfflineRenderTask(
         async () => {
           const ipcStartedAt = performance.now();
-          const result = await desktop.OsmAndAtlas.renderLabelsTile(zoom, column, row, displayScale, false, traceId);
+          const result = await desktop.OsmAndAtlas.renderLabelsTile(zoom, column, row, displayScale, false, traceId, osmAndAtlasTileCacheEnabledProvider?.() ?? true);
           const ipcMs = performance.now() - ipcStartedAt;
           console.info('[OsmAnd Labels][tile-trace][renderer-ipc-return]', {
             traceId, ipcMs: +ipcMs.toFixed(2), mainTotalMs: result.mainTotalMs,
