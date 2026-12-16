@@ -173,7 +173,7 @@ class OsmAndNativeRuntime {
     if (!this.addon) {
       this.addon = __non_webpack_require__(addonPath) as OsmAndAtlasAddon;
     }
-    if (!this.addon.initialize(resourcesRoot, styleFile, obfFiles, FRAMEBUFFER_SIZE, FRAMEBUFFER_SIZE)) {
+    if (!this.addon.initialize(resourcesRoot, styleFile, obfFiles, FRAMEBUFFER_WIDTH, MAX_FRAMEBUFFER_HEIGHT)) {
       this.addon = null;
       throw new Error('OsmAnd MSVC Node-API renderer initialization failed.');
     }
