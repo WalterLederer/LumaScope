@@ -701,6 +701,8 @@ struct AtlasRenderWork
     double latitude = 0;
     double zoom = 0;
     double detailZoom = 0;
+    int outputWidth = 0;
+    int outputHeight = 0;
     std::chrono::steady_clock::time_point queuedAt;
     double nativeQueueWaitMs = 0;
     double nativeRenderMs = 0;
@@ -717,7 +719,8 @@ void executeAtlasRender(napi_env, void* data)
     }
     const auto renderStartedAt = std::chrono::steady_clock::now();
     task->nativeQueueWaitMs = std::chrono::duration<double, std::milli>(renderStartedAt - task->queuedAt).count();
-    task->result = g_atlasWorker->render(task->longitude, task->latitude, task->zoom, 30000, task->detailZoom);
+    task->result = g_atlasWorker->render(task->longitude, task->latitude, task->zoom, 30000,
+        task->detailZoom, task->outputWidth, task->outputHeight);
     task->nativeRenderMs = std::chrono::duration<double, std::milli>(
         std::chrono::steady_clock::now() - renderStartedAt).count();
 }
@@ -768,10 +771,12 @@ void completeAtlasRender(napi_env env, napi_status status, void* data)
 
 napi_value renderAtlas(napi_env env, napi_callback_info info)
 {
-    size_t argc = 4;
-    napi_value argv[4]{};
-    if (g_getCbInfo(env, info, &argc, argv, nullptr, nullptr) != napi_ok || (argc != 3 && argc != 4)) {
-        g_throwTypeError(env, nullptr, "render expects longitude, latitude, zoom and optional detailZoom.");
+    size_t argc = 6;
+    napi_value argv[6]{};
+    if (g_getCbInfo(env, info, &argc, argv, nullptr, nullptr) != napi_ok
+        || (argc != 3 && argc != 4 && argc != 6)) {
+        g_throwTypeError(env, nullptr,
+            "render expects longitude, latitude, zoom, optional detailZoom, and optional outputWidth/outputHeight.");
         return nullptr;
     }
     if (!g_atlasWorker || g_atlasShutdownPending) {
@@ -785,7 +790,10 @@ napi_value renderAtlas(napi_env env, napi_callback_info info)
     if (g_getValueDouble(env, argv[0], &task->longitude) != napi_ok
         || g_getValueDouble(env, argv[1], &task->latitude) != napi_ok
         || g_getValueDouble(env, argv[2], &task->zoom) != napi_ok
-        || (argc == 4 && g_getValueDouble(env, argv[3], &task->detailZoom) != napi_ok)
+        || (argc >= 4 && g_getValueDouble(env, argv[3], &task->detailZoom) != napi_ok)
+        || (argc == 6 && (g_getValueInt32(env, argv[4], &task->outputWidth) != napi_ok
+            || g_getValueInt32(env, argv[5], &task->outputHeight) != napi_ok
+            || task->outputWidth < 1 || task->outputHeight < 1))
         || !std::isfinite(task->detailZoom) || task->detailZoom < -0.5 || task->detailZoom > 1.0
         || !std::isfinite(task->longitude) || !std::isfinite(task->latitude) || !std::isfinite(task->zoom)
         || task->longitude < -180.0 || task->longitude > 180.0
