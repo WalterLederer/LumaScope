@@ -2075,3 +2075,16 @@ app-map-window .location-reverse-geocoding .fix-location-position-table tr.fix-l
   white-space: nowrap;
   overflow-wrap: normal;
 }
+
+
+/* Keep the Render section and its tab visibly active for the full render
+   lifecycle, including first-tile initialization and MapLibre display handoff. */
+.map-window .render-tab-section.is-rendering {
+  background: color-mix(in srgb, var(--color-surface-default-low, #fff) 86%, #dc4141 14%);
+  border: 1px solid color-mix(in srgb, var(--color-content-default-low, #666) 72%, #dc4141 28%);
+  border-radius: 6px;
+}
+.map-window .settings-tab.is-rendering {
+  background: color-mix(in srgb, var(--color-surface-default-low, #fff) 86%, #dc4141 14%);
+  border-color: color-mix(in srgb, var(--color-content-default-low, #666) 72%, #dc4141 28%);
+}
