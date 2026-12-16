@@ -139,10 +139,12 @@ export class GalleryPage {
     if (event.repeat || event.shiftKey || event.ctrlKey || event.altKey || event.metaKey) return;
     if (event.code !== 'KeyL' && event.code !== 'KeyS') return;
     if (this.keyboard.isTextInputTarget(event)) return;
-    // The Image View component remains mounted while its Gallery tab is hidden.
-    // Use the explicit visibility input so Browse shortcuts remain available
-    // whenever this Gallery instance is the active view.
-    if (!this.previewVisibilityActive()) return;
+    // The main Gallery instance owns the L shortcut even while another
+    // Image View sidebar tab is active. The compact tree-only Gallery instance
+    // must not register the same shortcut.
+    if (event.code === 'KeyL' && !this.showImageGrid()) return;
+    // Capture shortcut S remains limited to the visible Gallery view.
+    if (event.code === 'KeyS' && !this.previewVisibilityActive()) return;
     event.preventDefault();
     if (event.code === 'KeyL') {
       const api = this.desktopApi?.MapWindow;
