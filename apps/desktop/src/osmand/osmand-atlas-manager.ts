@@ -133,6 +133,8 @@ export interface OsmAndAtlasTileResult {
   stride: number;
   pixels: Uint8Array;
   cacheHit: boolean;
+  cacheToken?: string;
+  mainTotalMs?: number;
   queueWaitMs?: number;
   diagnostics?: { helperPath: string; geometryEnabled: boolean; nativeRender: boolean; forceRender: boolean; geometryMessages: string[] };
 }
