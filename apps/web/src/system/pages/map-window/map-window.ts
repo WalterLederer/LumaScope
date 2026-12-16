@@ -406,7 +406,7 @@ export class MapWindow implements OnInit, OnDestroy {
   };
   protected readonly settingsOpen = signal(false);
   protected readonly activeSettingsTab = signal<'location' | 'fix' | 'track' | 'routing' | 'poi' | 'timeSlider' | 'marker' | 'view' | 'render' | 'offlineMaps' | 'cache' | 'memory' | 'download' | 'errors'>('location');
-  protected readonly renderVisualsEnabled = signal(this.readSetting('renderVisualsEnabled', 'true') === 'true');
+  protected readonly renderVisualsEnabled = signal(this.readSetting('renderVisualsEnabled', 'false') === 'true');
   protected readonly renderTileCacheEnabled = signal(true);
   protected readonly renderWorkerCount = signal(this.readNumber('renderWorkerCount', 1, 1, 4));
   protected readonly photoPreviewSize = signal(this.readNumber('photoPreviewSize', 120, 60, 240));
