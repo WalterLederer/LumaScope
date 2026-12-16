@@ -1224,6 +1224,10 @@
             {{ osmAndTileCacheBusy() ? 'Deleting…' : 'Delete tile cache' }}
           </button>
         </div>
+        <label class="visibility-toggle render-tile-cache-toggle" title="When disabled, OsmAnd Atlas tiles are rendered natively for every request and are neither read from nor written to the disk tile cache.">
+          <input type="checkbox" [checked]="renderTileCacheEnabled()" (change)="changeRenderTileCacheEnabled($any($event.target).checked)" aria-label="Enable OsmAnd Atlas tile cache">
+          Use tile cache
+        </label>
         @if (rerenderVisibleTilesStatus()) {
           <span class="offline-map-status" role="status">{{ rerenderVisibleTilesStatus() }}</span>
         }
