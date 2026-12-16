@@ -122,111 +122,144 @@ if (process.env.LUMASCOPE_OSMAND_QT_PROBE === '1' || process.argv.includes('--os
 
         const atlasRenderPromise = (async () => {
           const renderCount = renderLocations.length;
-          const results: Array<{
-            index: number;
-            location: string;
-            longitude: number;
-            latitude: number;
-            elapsedMs: number;
-            nativeRenderMs: number | null;
-            nativeQueueWaitMs: number | null;
-            sha256: string | null;
-            nonTransparentPixels: number;
-            nonBlackPixels: number;
-            ok: boolean;
-          }> = [];
+          const comparisons: Array<Record<string, string | number | boolean | null>> = [];
+          const comparisonDirectory = path.join(app.getPath('userData'), 'logs', 'atlas-overscan-comparison');
+          fs.mkdirSync(comparisonDirectory, { recursive: true });
+
+          const writeBmp = (filePath: string, rgba: Buffer): void => {
+            const imageBytes = probeWidth * probeHeight * 4;
+            const header = Buffer.alloc(54);
+            header.write('BM', 0, 2, 'ascii');
+            header.writeUInt32LE(54 + imageBytes, 2);
+            header.writeUInt32LE(54, 10);
+            header.writeUInt32LE(40, 14);
+            header.writeInt32LE(probeWidth, 18);
+            header.writeInt32LE(probeHeight, 22);
+            header.writeUInt16LE(1, 26);
+            header.writeUInt16LE(32, 28);
+            header.writeUInt32LE(0, 30);
+            header.writeUInt32LE(imageBytes, 34);
+            const bgra = Buffer.alloc(imageBytes);
+            for (let y = 0; y < probeHeight; y++) {
+              for (let x = 0; x < probeWidth; x++) {
+                const source = (y * probeWidth + x) * 4;
+                const target = ((probeHeight - 1 - y) * probeWidth + x) * 4;
+                bgra[target] = rgba[source + 2];
+                bgra[target + 1] = rgba[source + 1];
+                bgra[target + 2] = rgba[source];
+                bgra[target + 3] = 255;
+              }
+            }
+            fs.writeFileSync(filePath, Buffer.concat([header, bgra]));
+          };
+
           for (let index = 0; index < renderCount; index++) {
             const location = renderLocations[index];
-            const startedAt = process.hrtime.bigint();
-            console.info('[OsmAnd Atlas Node-API probe] Render started:', {
-              requestId: 'vienna-unique-' + String(index + 1).padStart(2, '0'),
-              index: index + 1,
-              total: renderCount,
-              location: location.name,
-              longitude: location.longitude,
-              latitude: location.latitude,
-              zoom: probeZoom,
-              detailZoom: 1,
-              effectiveDetailScale: 2
-            });
             try {
-              const frame = await addon.render(
-                location.longitude, location.latitude, probeZoom, 1, probeWidth, probeHeight);
-              const elapsedMs = Number(process.hrtime.bigint() - startedAt) / 1_000_000;
-              if (
-                frame.width !== probeWidth ||
-                frame.height !== probeHeight ||
-                frame.pixels.length !== probeWidth * probeHeight * 4
-              ) {
-                throw new Error(
-                  'Unexpected Atlas frame dimensions or buffer length: ' +
-                  frame.width + 'x' + frame.height + ', bytes=' + frame.pixels.length
-                );
+              if (!addon.resize(probeWidth, probeHeight)) {
+                throw new Error('Could not resize Atlas framebuffer to the no-overscan output size.');
               }
-              let nonTransparentPixels = 0;
-              let nonBlackPixels = 0;
-              for (let offset = 0; offset + 3 < frame.pixels.length; offset += 4) {
-                if (frame.pixels[offset + 3] !== 0) nonTransparentPixels++;
-                if (frame.pixels[offset] !== 0 || frame.pixels[offset + 1] !== 0 || frame.pixels[offset + 2] !== 0) {
-                  nonBlackPixels++;
+              const baseline = await addon.render(location.longitude, location.latitude, probeZoom, 1);
+              if (
+                baseline.width !== probeWidth ||
+                baseline.height !== probeHeight ||
+                baseline.pixels.length !== probeWidth * probeHeight * 4
+              ) {
+                throw new Error('Invalid no-overscan frame dimensions or buffer length.');
+              }
+
+              if (!addon.resize(framebufferWidth, framebufferHeight)) {
+                throw new Error('Could not resize Atlas framebuffer to the overscan dimensions.');
+              }
+              const overscan = await addon.render(
+                location.longitude, location.latitude, probeZoom, 1, probeWidth, probeHeight);
+              if (
+                overscan.width !== probeWidth ||
+                overscan.height !== probeHeight ||
+                overscan.pixels.length !== probeWidth * probeHeight * 4
+              ) {
+                throw new Error('Invalid overscan-cropped frame dimensions or buffer length.');
+              }
+
+              let changedPixelsOver8 = 0;
+              let changedPixelsOver32 = 0;
+              let totalAbsoluteDifference = 0;
+              let edgeAbsoluteDifference = 0;
+              let edgeChannelCount = 0;
+              let centerAbsoluteDifference = 0;
+              let centerChannelCount = 0;
+              const differenceImage = Buffer.alloc(probeWidth * probeHeight * 4);
+              for (let y = 0; y < probeHeight; y++) {
+                for (let x = 0; x < probeWidth; x++) {
+                  const offset = (y * probeWidth + x) * 4;
+                  const dr = Math.abs(baseline.pixels[offset] - overscan.pixels[offset]);
+                  const dg = Math.abs(baseline.pixels[offset + 1] - overscan.pixels[offset + 1]);
+                  const db = Math.abs(baseline.pixels[offset + 2] - overscan.pixels[offset + 2]);
+                  const maximumDifference = Math.max(dr, dg, db);
+                  totalAbsoluteDifference += dr + dg + db;
+                  if (maximumDifference > 8) changedPixelsOver8++;
+                  if (maximumDifference > 32) changedPixelsOver32++;
+                  const edgeBand = x < 192 || x >= probeWidth - 192 || y < 192 || y >= probeHeight - 192;
+                  if (edgeBand) {
+                    edgeAbsoluteDifference += dr + dg + db;
+                    edgeChannelCount += 3;
+                  } else {
+                    centerAbsoluteDifference += dr + dg + db;
+                    centerChannelCount += 3;
+                  }
+                  differenceImage[offset] = Math.min(255, dr * 4);
+                  differenceImage[offset + 1] = Math.min(255, dg * 4);
+                  differenceImage[offset + 2] = Math.min(255, db * 4);
+                  differenceImage[offset + 3] = 255;
                 }
               }
-              const sha256 = createHash('sha256').update(frame.pixels).digest('hex');
-              const result = {
+
+              const comparison = {
                 index: index + 1,
                 location: location.name,
                 longitude: location.longitude,
                 latitude: location.latitude,
-                elapsedMs: Number(elapsedMs.toFixed(2)),
-                nativeRenderMs: Number(frame.nativeRenderMs.toFixed(2)),
-                nativeQueueWaitMs: Number(frame.nativeQueueWaitMs.toFixed(2)),
-                sha256,
-                nonTransparentPixels,
-                nonBlackPixels,
+                noOverscanSha256: createHash('sha256').update(baseline.pixels).digest('hex'),
+                overscanSha256: createHash('sha256').update(overscan.pixels).digest('hex'),
+                changedPixelsOver8,
+                changedPixelsOver32,
+                meanAbsoluteRgbDifference: Number((totalAbsoluteDifference / (probeWidth * probeHeight * 3)).toFixed(3)),
+                edgeBandMeanAbsoluteRgbDifference: Number((edgeAbsoluteDifference / edgeChannelCount).toFixed(3)),
+                centerMeanAbsoluteRgbDifference: Number((centerAbsoluteDifference / centerChannelCount).toFixed(3)),
+                noOverscanNativeMs: Number(baseline.nativeRenderMs.toFixed(2)),
+                overscanNativeMs: Number(overscan.nativeRenderMs.toFixed(2)),
                 ok: true
               };
-              results.push(result);
-              console.info('[OsmAnd Atlas Node-API probe] Render completed:', {
-                ...result,
-                width: frame.width,
-                height: frame.height,
-                stride: frame.stride,
-                bytes: frame.pixels.length,
-                alphaDiagnostics: frame.alphaDiagnostics
-              });
+              comparisons.push(comparison);
+              console.info('[OsmAnd Atlas Node-API probe] Overscan image comparison:', comparison);
+
+              // Keep two representative pairs and their amplified difference maps for visual inspection.
+              if (index === 4 || index === 8) {
+                const stem = location.name.toLowerCase();
+                writeBmp(path.join(comparisonDirectory, stem + '-no-overscan.bmp'), baseline.pixels);
+                writeBmp(path.join(comparisonDirectory, stem + '-overscan.bmp'), overscan.pixels);
+                writeBmp(path.join(comparisonDirectory, stem + '-difference-x4.bmp'), differenceImage);
+              }
             } catch (error) {
-              const elapsedMs = Number(process.hrtime.bigint() - startedAt) / 1_000_000;
-              results.push({
+              const failure = {
                 index: index + 1,
                 location: location.name,
                 longitude: location.longitude,
                 latitude: location.latitude,
-                elapsedMs: Number(elapsedMs.toFixed(2)),
-                nativeRenderMs: null,
-                nativeQueueWaitMs: null,
-                sha256: null,
-                nonTransparentPixels: 0,
-                nonBlackPixels: 0,
-                ok: false
-              });
-              console.error('[OsmAnd Atlas Node-API probe] Render failed:', {
-                index: index + 1,
-                location: location.name,
-                longitude: location.longitude,
-                latitude: location.latitude,
-                zoom: probeZoom,
-                elapsedMs: Number(elapsedMs.toFixed(2)),
-                error
-              });
+                ok: false,
+                error: error instanceof Error ? error.message : String(error)
+              };
+              comparisons.push(failure);
+              console.error('[OsmAnd Atlas Node-API probe] Overscan comparison failed:', failure);
             }
           }
-          console.info('[OsmAnd Atlas Node-API probe] Sequence summary:', {
-            renderCount,
-            uniqueCoordinateCount: new Set(renderLocations.map(point => point.longitude + ',' + point.latitude)).size,
-            successCount: results.filter(result => result.ok).length,
-            failureCount: results.filter(result => !result.ok).length,
-            uniqueImageCount: new Set(results.filter(result => result.sha256).map(result => result.sha256)).size,
-            results
+
+          console.info('[OsmAnd Atlas Node-API probe] Overscan comparison summary:', {
+            renderPairCount: renderCount,
+            successCount: comparisons.filter(result => result.ok === true).length,
+            failureCount: comparisons.filter(result => result.ok === false).length,
+            comparisonDirectory,
+            comparisons
           });
         })().catch(error => {
           console.error('[OsmAnd Atlas Node-API probe] Sequence failed:', error);
