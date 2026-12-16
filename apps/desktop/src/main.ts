@@ -43,6 +43,9 @@ if (process.env.LUMASCOPE_OSMAND_QT_PROBE === '1') {
         height: number;
         stride: number;
         alphaDiagnostics: string;
+        nativeQueueWaitMs: number;
+        nativeRenderMs: number;
+        nodeBufferCopyMs: number;
       }>;
       shutdown: () => Promise<boolean>;
       getAtlasShutdownStatus: () => string;
