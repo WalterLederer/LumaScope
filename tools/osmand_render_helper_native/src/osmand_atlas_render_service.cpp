@@ -350,7 +350,7 @@ bool OsmAndAtlasRenderService::initialize(
         }
         OsmAnd::MapRendererSetupOptions setup;
         setup.gpuWorkerThreadEnabled = false;
-        setup.frameUpdateRequestCallback = [impl = _impl.get()](const OsmAnd::IMapRenderer*) {
+        setup.frameUpdateRequestCallback = [impl = _impl](const OsmAnd::IMapRenderer*) {
             impl->frameUpdateRequests.fetch_add(1, std::memory_order_relaxed);
         };
         setup.displayDensityFactor = 1.0f;
