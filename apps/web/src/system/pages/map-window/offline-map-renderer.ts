@@ -1401,6 +1401,7 @@ export class OfflineMapRenderer {
   readonly map: MapLibreMap;
   private trackHoverHandler: ((path: string, latitude: number, longitude: number, segmentIndex?: number) => void) | null = null;
   readonly ready: Promise<void>;
+  private styleInitialized = false;
   private currentMarkerElement: HTMLElement | null = null;
   private currentPhotoPreview: { path: string; fileName: string } | null = null;
   private hillshadeDatabases: OsmAndHillshadeDatabase[] = [];
@@ -1972,7 +1973,15 @@ export class OfflineMapRenderer {
         onError?.(this.lastMapError);
       }
     });
+    this.map.on('webglcontextlost', () => {
+      this.styleInitialized = false;
+    });
     this.map.on('style.load', () => {
+      // style.load marks the style structure as ready for source/layer changes.
+      // isStyleLoaded() is stricter: it also waits for every source tile manager
+      // to settle, which must not block switching away from a source that is
+      // repeatedly requesting tiles.
+      this.styleInitialized = true;
       // Style reloads recreate paint properties. Reapply the current user values
       // after every load, not only when the opacity controls are interacted with.
       const stage = (name: string, action: () => void): void => {
@@ -4099,7 +4108,7 @@ export class OfflineMapRenderer {
     schema: 'shortbread' | 'openmaptiles',
     vectorLayers: string[]
   ): boolean {
-    if (!this.map.isStyleLoaded()) return false;
+    if (!this.styleInitialized) return false;
     const style = createOfflineMapStyle(styleName, mapId, minZoom, maxZoom, bounds, schema, vectorLayers);
     const vectorSource = style.sources?.['shortbread'];
     if (!vectorSource || vectorSource.type !== 'vector') return false;
@@ -4145,7 +4154,7 @@ export class OfflineMapRenderer {
   }
 
   switchOnlineRasterBasemap(tileUrl: string, attribution: string, maxNativeZoom: number): boolean {
-    if (!this.map.isStyleLoaded()) return false;
+    if (!this.styleInitialized) return false;
     const basemapSources = new Set([
       'online-basemap', 'shortbread', 'mapsforge', 'mapsforge-large',
       'osmand-atlas', 'garmin-img', 'garmin-img-large'
@@ -4186,7 +4195,7 @@ export class OfflineMapRenderer {
   }
 
   switchOfflineRasterBasemap(protocol: 'mapsforge' | 'mapsforge-large' | 'osmand-atlas' | 'garmin-img' | 'garmin-img-large'): boolean {
-    if (!this.map.isStyleLoaded()) return false;
+    if (!this.styleInitialized) return false;
     const sourceId = protocol;
     const layerId = protocol + '-raster';
     const previousBasemaps = new Set([
