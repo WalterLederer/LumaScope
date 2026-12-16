@@ -32,6 +32,7 @@ interface AtlasTileLifecycle {
   aborts: number;
   handoffs: number;
   sourceLoadingEvents: number;
+  sourceDataEvents: number;
   sourceContentEvents: number;
   lastRequestAt: number;
   lastHandoffAt: number | null;
@@ -48,7 +49,7 @@ function getAtlasTileLifecycle(zoom: number, column: number, row: number): Atlas
   if (!state) {
     state = {
       requests: 0, active: 0, aborts: 0, handoffs: 0,
-      sourceLoadingEvents: 0, sourceContentEvents: 0,
+      sourceLoadingEvents: 0, sourceDataEvents: 0, sourceContentEvents: 0,
       lastRequestAt: 0, lastHandoffAt: null
     };
     atlasTileLifecycle.set(key, state);
@@ -61,7 +62,7 @@ function getAtlasTileLifecycle(zoom: number, column: number, row: number): Atlas
 }
 
 function logAtlasTileLifecycle(
-  event: 'request-start' | 'request-abort' | 'handoff' | 'source-loading' | 'source-content',
+  event: 'request-start' | 'request-abort' | 'handoff' | 'source-loading' | 'source-data' | 'source-content',
   zoom: number, column: number, row: number, requestId?: number
 ): void {
   const state = getAtlasTileLifecycle(zoom, column, row);
@@ -78,15 +79,17 @@ function logAtlasTileLifecycle(
     state.lastHandoffAt = performance.now();
   } else if (event === 'source-loading') {
     state.sourceLoadingEvents++;
-  } else {
+  } else if (event === 'source-content') {
     state.sourceContentEvents++;
+  } else {
+    state.sourceDataEvents++;
   }
   if (++atlasLifecycleLogCount > 320) return;
   console.info('[OsmAnd Atlas][tile-lifecycle]', {
     event, requestId, tile: `${zoom}/${column}/${row}`,
     requests: state.requests, active: state.active, aborts: state.aborts,
     handoffs: state.handoffs, sourceLoadingEvents: state.sourceLoadingEvents,
-    sourceContentEvents: state.sourceContentEvents,
+    sourceDataEvents: state.sourceDataEvents, sourceContentEvents: state.sourceContentEvents,
     msSinceLastHandoff: state.lastHandoffAt === null
       ? null : Math.round((performance.now() - state.lastHandoffAt) * 10) / 10
   });
@@ -1811,10 +1814,10 @@ export class OfflineMapRenderer {
       if (atlasSourceEventCount > 160) return;
       const canonical = data.coord?.canonical;
       if (canonical && Number.isInteger(canonical.z) && Number.isInteger(canonical.x) && Number.isInteger(canonical.y)) {
-        logAtlasTileLifecycle(
-          eventName === 'sourcedataloading' ? 'source-loading' : 'source-content',
-          canonical.z, canonical.x, canonical.y
-        );
+        const lifecycleEvent = eventName === 'sourcedataloading'
+          ? 'source-loading'
+          : data.sourceDataType === 'content' ? 'source-content' : 'source-data';
+        logAtlasTileLifecycle(lifecycleEvent, canonical.z, canonical.x, canonical.y);
       }
       console.info('[OsmAnd Atlas][maplibre-source-trace]', {
         event: eventName,
