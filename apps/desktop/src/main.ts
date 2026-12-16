@@ -139,10 +139,12 @@ if (process.env.LUMASCOPE_OSMAND_QT_PROBE === '1' || process.argv.includes('--os
               location: location.name,
               longitude: location.longitude,
               latitude: location.latitude,
-              zoom: probeZoom
+              zoom: probeZoom,
+              detailZoom: 1,
+              effectiveDetailScale: 2
             });
             try {
-              const frame = await addon.render(location.longitude, location.latitude, probeZoom);
+              const frame = await addon.render(location.longitude, location.latitude, probeZoom, 1);
               const elapsedMs = Number(process.hrtime.bigint() - startedAt) / 1_000_000;
               if (
                 frame.width !== probeWidth ||
