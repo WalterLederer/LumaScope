@@ -23,6 +23,7 @@ export interface OsmAndTileResult {
   pixels: Uint8Array;
   cacheHit: boolean;
   cacheToken?: string;
+  mainTotalMs?: number;
 }
 
 export interface OsmAndRenderingStyle { fileName: string; label: string; selected: boolean; }
