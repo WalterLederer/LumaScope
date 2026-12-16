@@ -8,7 +8,7 @@
 #include <OsmAndCore/Map/MapRasterLayerProvider_Software.h>
 #include <OsmAndCore/Map/MapPrimitivesProvider.h>
 
-class DetailZoomMapRasterLayerProvider final : public OsmAnd::MapRasterLayerProvider_Software
+class DetailZoomMapRasterLayerProvider : public OsmAnd::MapRasterLayerProvider_Software
 {
 public:
     explicit DetailZoomMapRasterLayerProvider(
