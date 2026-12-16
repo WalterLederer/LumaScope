@@ -12,6 +12,9 @@ export interface OsmAndNativeFrame {
   height: number;
   stride: number;
   alphaDiagnostics: string;
+  nativeQueueWaitMs?: number;
+  nativeRenderMs?: number;
+  nodeBufferCopyMs?: number;
 }
 
 interface OsmAndAtlasAddon {
@@ -37,25 +40,40 @@ class OsmAndNativeRuntime {
     longitude: number,
     latitude: number,
     zoom: number,
-    detailZoom = 0
+    detailZoom = 0,
+    traceId = 'untraced'
   ): Promise<OsmAndNativeFrame> {
-    const queuedAt = Date.now();
+    const queuedAt = performance.now();
     const operation = this.queue.then(async () => {
-      const queueWaitMs = Date.now() - queuedAt;
+      const queueWaitMs = performance.now() - queuedAt;
+      const initializationStartedAt = performance.now();
       await this.ensureInitialized(resourcesRoot, styleFile, obfFiles);
+      const initializationMs = performance.now() - initializationStartedAt;
       const addon = this.addon;
       if (!addon) throw new Error('OsmAnd native renderer is not initialized.');
+      const modeStartedAt = performance.now();
       if (this.activeMode !== mode) {
         if (!addon.setRenderMode(mode)) throw new Error('Could not activate OsmAnd render mode: ' + mode);
         this.activeMode = mode;
       }
+      const modeChangeMs = performance.now() - modeStartedAt;
+      const addonStartedAt = performance.now();
       const frame = await addon.render(longitude, latitude, zoom, detailZoom);
+      const addonCallMs = performance.now() - addonStartedAt;
+      console.info('[OsmAnd][tile-trace][native]', {
+        traceId, mode, zoom,
+        runtimeQueueWaitMs: +queueWaitMs.toFixed(2),
+        initializationMs: +initializationMs.toFixed(2),
+        modeChangeMs: +modeChangeMs.toFixed(2),
+        addonCallMs: +addonCallMs.toFixed(2),
+        nativeQueueWaitMs: frame.nativeQueueWaitMs,
+        nativeRenderMs: frame.nativeRenderMs,
+        nodeBufferCopyMs: frame.nodeBufferCopyMs,
+        bytes: frame.pixels.byteLength
+      });
       if (frame.width !== TILE_SIZE || frame.height !== TILE_SIZE
         || frame.stride !== TILE_SIZE * 4 || frame.pixels.length !== TILE_SIZE * TILE_SIZE * 4) {
         throw new Error('OsmAnd native renderer returned an invalid 1024x1024 RGBA8 tile.');
-      }
-      if (queueWaitMs >= 50) {
-        console.info('[OsmAnd native renderer] queue_wait_ms=' + queueWaitMs, { mode, zoom });
       }
       return frame;
     });
