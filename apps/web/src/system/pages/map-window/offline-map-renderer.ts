@@ -309,6 +309,10 @@ export function registerOsmAndTileProtocol(desktop: Desktop): void {
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       const cancelled = abortController.signal.aborted || /\b(cancelled|canceled|aborted)\b/i.test(message);
+      console.error('[OsmAnd][tile-trace][protocol-error]', {
+        traceId, zoom, column, row, cancelled,
+        elapsedMs: +(performance.now() - requestStartedAt).toFixed(2), error: message
+      });
       emitOsmAndTileStatus({ ...tileCoordinates, status: cancelled ? 'cancelled' : 'error', error: message });
       if (cancelled) {
         const empty = new Uint8ClampedArray(1024 * 1024 * 4);
