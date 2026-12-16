@@ -503,7 +503,18 @@ bool OsmAndAtlasRenderService::render(
     }
     const auto target = OsmAnd::Utilities::convertLatLonTo31(OsmAnd::LatLon(latitude, longitude));
     renderer->setTarget(target, true);
-    renderer->setZoom(static_cast<float>(zoom), true);
+    // MapLibre requests a 1024px image for one XYZ tile. OsmAnd's renderer
+    // uses 256px as its reference tile size, so compensate the native zoom by
+    // log2(outputWidth / referenceTileSize) to keep the XYZ geographic extent.
+    const auto zoomCompensation = std::log2(static_cast<double>(_impl->width) / kTileSize);
+    const auto renderZoom = zoom + zoomCompensation;
+    renderer->setZoom(static_cast<float>(renderZoom), true);
+    std::fprintf(stderr,
+        "[Atlas tile geometry] xyzZoom=%.3f output=%dx%d referenceTile=%d "
+        "zoomCompensation=%.3f renderZoom=%.3f centerLon=%.9f centerLat=%.9f\\n",
+        zoom, _impl->width, _impl->height, kTileSize,
+        zoomCompensation, renderZoom, longitude, latitude);
+    std::fflush(stderr);
     renderer->setAzimuth(0.0f, true);
     renderer->setElevationAngle(90.0f, true);
     renderer->setDetailedDistance(0.5f, true);
