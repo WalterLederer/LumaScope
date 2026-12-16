@@ -1498,6 +1498,9 @@ export class OfflineMapRenderer {
     this.updateOsmAndTileStatusPositions();
   };
   private setMapLibreTileStatus(sourceId: string, zoom: number, column: number, row: number, status: OsmAndTileStatus, error?: string): void {
+    // Diagnostic overlays are optional UI. Do not mutate the map DOM while
+    // MapLibre is processing an active pointer gesture.
+    if (this.dragDiagnostic) return;
     const detail: OsmAndTileStatusEventDetail = { protocol: 'maplibre', sourceId, zoom, column, row, status, ...(error ? { error } : {}) };
     const key = `maplibre/${sourceId}/${zoom}/${column}/${row}`;
     if (status === 'loaded' || status === 'cancelled') {
@@ -1524,7 +1527,7 @@ export class OfflineMapRenderer {
     this.updateOsmAndTileStatusPositions();
   };
   private readonly onOsmAndTileStatus = (event: Event): void => {
-    if (!this.tileProtocol) return;
+    if (!this.tileProtocol || this.dragDiagnostic) return;
     const detail = (event as CustomEvent<OsmAndTileStatusEventDetail>).detail;
     if (!this.tileVisualsEnabled || !detail || detail.protocol !== this.tileProtocol) return;
     const key = `${detail.protocol}/${detail.sourceId ?? ''}/${detail.zoom}/${detail.column}/${detail.row}`;
