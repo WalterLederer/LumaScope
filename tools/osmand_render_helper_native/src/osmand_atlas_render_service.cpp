@@ -761,7 +761,9 @@ bool OsmAndAtlasRenderService::render(
     QString& errorMessage,
     QString& alphaDiagnostics,
     int timeoutMs,
-    double detailZoom)
+    double detailZoom,
+    int outputWidth,
+    int outputHeight)
 {
     rgba.clear();
     alphaDiagnostics.clear();
@@ -778,6 +780,15 @@ bool OsmAndAtlasRenderService::render(
         errorMessage = QStringLiteral("Atlas detail zoom must be between -0.5 and 1.0");
         return false;
     }
+    const int requestedOutputWidth = outputWidth > 0 ? outputWidth : _impl->width;
+    const int requestedOutputHeight = outputHeight > 0 ? outputHeight : _impl->height;
+    if (requestedOutputWidth > _impl->width || requestedOutputHeight > _impl->height)
+    {
+        errorMessage = QStringLiteral("Atlas output dimensions cannot exceed the framebuffer dimensions");
+        return false;
+    }
+    const int framebufferWidth = _impl->width;
+    const int framebufferHeight = _impl->height;
     QElapsedTimer firstRenderTimer;
     firstRenderTimer.start();
     if (!_impl->gl.makeCurrent(errorMessage) || !_impl->gl.bindFramebuffer(errorMessage))
@@ -806,13 +817,13 @@ bool OsmAndAtlasRenderService::render(
     // MapLibre requests a 1024px image for one XYZ tile. OsmAnd's renderer
     // uses 256px as its reference tile size, so compensate the native zoom by
     // log2(outputWidth / referenceTileSize) to keep the XYZ geographic extent.
-    const auto zoomCompensation = std::log2(static_cast<double>(_impl->width) / kTileSize);
+    const auto zoomCompensation = std::log2(static_cast<double>(requestedOutputWidth) / kTileSize);
     const auto renderZoom = zoom + zoomCompensation;
     renderer->setZoom(static_cast<float>(renderZoom), true);
     std::fprintf(stderr,
-        "[Atlas tile geometry] xyzZoom=%.3f output=%dx%d referenceTile=%d "
+        "[Atlas tile geometry] xyzZoom=%.3f output=%dx%d framebuffer=%dx%d referenceTile=%d "
         "zoomCompensation=%.3f renderZoom=%.3f centerLon=%.9f centerLat=%.9f\n",
-        zoom, _impl->width, _impl->height, kTileSize,
+        zoom, requestedOutputWidth, requestedOutputHeight, framebufferWidth, framebufferHeight, kTileSize,
         zoomCompensation, renderZoom, longitude, latitude);
     std::fflush(stderr);
     renderer->setAzimuth(0.0f, true);
@@ -1050,7 +1061,17 @@ bool OsmAndAtlasRenderService::render(
         return false;
     const QImage source(reinterpret_cast<const uchar*>(bottomUp.constData()),
         width, height, stride, QImage::Format_RGBA8888);
-    const auto topDown = source.mirrored(false, true);
+    const auto fullTopDown = source.mirrored(false, true);
+    QImage topDown = fullTopDown;
+    if (requestedOutputWidth != framebufferWidth || requestedOutputHeight != framebufferHeight)
+    {
+        const int cropX = (framebufferWidth - requestedOutputWidth) / 2;
+        const int cropY = (framebufferHeight - requestedOutputHeight) / 2;
+        topDown = fullTopDown.copy(cropX, cropY, requestedOutputWidth, requestedOutputHeight);
+    }
+    width = topDown.width();
+    height = topDown.height();
+    stride = static_cast<int>(topDown.bytesPerLine());
     if (labelsOnly) {
         const auto diagnosticPath = qEnvironmentVariable("LUMASCOPE_OSMAND_LABELS_ONLY_PNG");
         if (!diagnosticPath.isEmpty()) {
