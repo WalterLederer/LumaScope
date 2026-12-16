@@ -1889,17 +1889,18 @@ export class OsmAndAtlasManager {
     const cacheToken = cacheHit || (renderMode === 'normal' && uniformTile)
       ? undefined
       : osmandTileCacheWriter.stage(cacheFile, tilePixels, tileSize, tileSize, forceRender, traceId) ?? undefined;
+    const mainTotalMs = performance.now() - ipcStartedAt;
     console.info('[OsmAnd Atlas][tile-trace][main-result]', {
       traceId, mode: renderMode, zoom: z, x: tileX, y: tileY,
       source: cacheHit ? 'disk-cache' : 'native',
       preparationMs: +preparationMs.toFixed(2),
       cacheLookupAndRenderMs: +cacheLookupAndRenderMs.toFixed(2),
-      mainTotalMs: +(performance.now() - ipcStartedAt).toFixed(2),
+      mainTotalMs: +mainTotalMs.toFixed(2),
       pixelBytes: tilePixels.byteLength, queueWaitMs
     });
     return {
       width: tileSize, height: tileSize, stride: tileSize * 4,
-      pixels: tilePixels, cacheHit,
+      pixels: tilePixels, cacheHit, mainTotalMs,
       ...(cacheToken ? { cacheToken } : {}),
       ...(queueWaitMs !== undefined ? { queueWaitMs } : {}),
       diagnostics: {
