@@ -149,14 +149,15 @@ bool OsmAndAtlasWorker::setRenderMode(OsmAndAtlasRenderMode mode, QString& error
 }
 
 OsmAndAtlasWorker::RenderResult OsmAndAtlasWorker::render(
-    double longitude, double latitude, double zoom, int timeoutMs, double detailZoom)
+    double longitude, double latitude, double zoom, int timeoutMs, double detailZoom,
+    int outputWidth, int outputHeight)
 {
     RenderResult result;
     try {
-        result.success = invoke<bool>([this, &result, longitude, latitude, zoom, timeoutMs, detailZoom]() {
+        result.success = invoke<bool>([this, &result, longitude, latitude, zoom, timeoutMs, detailZoom, outputWidth, outputHeight]() {
             return _service->render(longitude, latitude, zoom, result.rgba,
                 result.width, result.height, result.stride, result.errorMessage,
-                result.alphaDiagnostics, timeoutMs, detailZoom);
+                result.alphaDiagnostics, timeoutMs, detailZoom, outputWidth, outputHeight);
         });
     } catch (const std::exception& exception) {
         result.errorMessage = QString::fromUtf8(exception.what());
