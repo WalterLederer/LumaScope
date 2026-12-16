@@ -1100,7 +1100,7 @@ bool OsmAndAtlasRenderService::render(
     const auto outputCopyMs = static_cast<double>(outputCopyTimer.nsecsElapsed()) / 1000000.0;
     std::fprintf(stderr,
         "[Atlas timing] render.postprocess framebuffer=%dx%d output=%dx%d "
-        "readbackMs=%.3f flipMs=%.3f cropMs=%.3f outputCopyMs=%.3f outputBytes=%lld\\n",
+        "readbackMs=%.3f flipMs=%.3f cropMs=%.3f outputCopyMs=%.3f outputBytes=%lld\n",
         framebufferWidth, framebufferHeight, width, height,
         readbackMs, flipMs, cropMs, outputCopyMs,
         static_cast<long long>(rgba.size()));
