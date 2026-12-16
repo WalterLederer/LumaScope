@@ -31,6 +31,7 @@ class OsmAndNativeRuntime {
   private configurationKey = '';
   private activeMode: OsmAndNativeRenderMode | null = null;
   private queue: Promise<void> = Promise.resolve();
+  private renderGeneration = 0;
 
   render(
     mode: OsmAndNativeRenderMode,
@@ -44,11 +45,18 @@ class OsmAndNativeRuntime {
     traceId = 'untraced'
   ): Promise<OsmAndNativeFrame> {
     const queuedAt = performance.now();
+    const generation = this.renderGeneration;
     const operation = this.queue.then(async () => {
       const queueWaitMs = performance.now() - queuedAt;
+      if (generation !== this.renderGeneration) {
+        throw new Error('OsmAnd native render was cancelled because its basemap became inactive.');
+      }
       const initializationStartedAt = performance.now();
       await this.ensureInitialized(resourcesRoot, styleFile, obfFiles);
       const initializationMs = performance.now() - initializationStartedAt;
+      if (generation !== this.renderGeneration) {
+        throw new Error('OsmAnd native render was cancelled because its basemap became inactive.');
+      }
       const addon = this.addon;
       if (!addon) throw new Error('OsmAnd native renderer is not initialized.');
       const modeStartedAt = performance.now();
@@ -60,6 +68,9 @@ class OsmAndNativeRuntime {
       const addonStartedAt = performance.now();
       const frame = await addon.render(longitude, latitude, zoom, detailZoom);
       const addonCallMs = performance.now() - addonStartedAt;
+      if (generation !== this.renderGeneration) {
+        throw new Error('OsmAnd native render was cancelled because its basemap became inactive.');
+      }
       console.info('[OsmAnd][tile-trace][native]', {
         traceId, mode, zoom,
         runtimeQueueWaitMs: +queueWaitMs.toFixed(2),
@@ -79,6 +90,12 @@ class OsmAndNativeRuntime {
     });
     this.queue = operation.then(() => undefined, () => undefined);
     return operation;
+  }
+
+  cancelPending(): void {
+    // Drop queued work and discard the result of the one active native frame.
+    // Keep the initialized Node-API renderer and its loaded OBF databases alive.
+    this.renderGeneration++;
   }
 
   shutdown(): Promise<void> {
