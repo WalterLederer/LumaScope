@@ -1206,6 +1206,7 @@
         }
       </span>
     </div>
+    <div class="view-rerender-layout">
       <div class="map-cache-actions view-rerender-actions">
         <div style="display: flex; align-items: center; gap: 6px;">
           <button type="button" (click)="refreshVisibleTiles()" title="Reloads the visible tiles from the existing disk cache without forcing a new native render." [disabled]="(mapSource() !== 'osmand-atlas' && mapSource() !== 'osmand') || rerenderVisibleTilesBusy()">
