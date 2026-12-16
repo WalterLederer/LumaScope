@@ -11,6 +11,7 @@
 #include <cmath>
 #include <new>
 #include <string>
+#include <chrono>
 
 #include <QDebug>
 #include <QDir>
@@ -700,6 +701,10 @@ struct AtlasRenderWork
     double latitude = 0;
     double zoom = 0;
     double detailZoom = 0;
+    std::chrono::steady_clock::time_point queuedAt;
+    double nativeQueueWaitMs = 0;
+    double nativeRenderMs = 0;
+    double nodeBufferCopyMs = 0;
     OsmAndAtlasWorker::RenderResult result;
 };
 
@@ -710,7 +715,11 @@ void executeAtlasRender(napi_env, void* data)
         task->result.errorMessage = QStringLiteral("Atlas runtime is not initialized.");
         return;
     }
+    const auto renderStartedAt = std::chrono::steady_clock::now();
+    task->nativeQueueWaitMs = std::chrono::duration<double, std::milli>(renderStartedAt - task->queuedAt).count();
     task->result = g_atlasWorker->render(task->longitude, task->latitude, task->zoom, 30000, task->detailZoom);
+    task->nativeRenderMs = std::chrono::duration<double, std::milli>(
+        std::chrono::steady_clock::now() - renderStartedAt).count();
 }
 
 void completeAtlasRender(napi_env env, napi_status status, void* data)
@@ -723,19 +732,30 @@ void completeAtlasRender(napi_env env, napi_status status, void* data)
             task->result.errorMessage.isEmpty() ? QStringLiteral("Atlas render was cancelled.") : task->result.errorMessage);
     } else {
         napi_value result = nullptr, pixels = nullptr, width = nullptr, height = nullptr, stride = nullptr, alphaDiagnostics = nullptr;
+        napi_value nativeQueueWaitMs = nullptr, nativeRenderMs = nullptr, nodeBufferCopyMs = nullptr;
         void* copied = nullptr;
         const auto size = static_cast<size_t>(task->result.rgba.size());
+        const auto bufferCopyStartedAt = std::chrono::steady_clock::now();
+        const auto bufferCopyStatus = g_createBufferCopy(env, size, task->result.rgba.constData(), &copied, &pixels);
+        task->nodeBufferCopyMs = std::chrono::duration<double, std::milli>(
+            std::chrono::steady_clock::now() - bufferCopyStartedAt).count();
         if (g_createObject(env, &result) == napi_ok
-            && g_createBufferCopy(env, size, task->result.rgba.constData(), &copied, &pixels) == napi_ok
+            && bufferCopyStatus == napi_ok
             && g_createInt32(env, task->result.width, &width) == napi_ok
             && g_createInt32(env, task->result.height, &height) == napi_ok
             && g_createInt32(env, task->result.stride, &stride) == napi_ok
             && g_createStringUtf8(env, task->result.alphaDiagnostics.toUtf8().constData(), NAPI_AUTO_LENGTH, &alphaDiagnostics) == napi_ok
+            && g_createDouble(env, task->nativeQueueWaitMs, &nativeQueueWaitMs) == napi_ok
+            && g_createDouble(env, task->nativeRenderMs, &nativeRenderMs) == napi_ok
+            && g_createDouble(env, task->nodeBufferCopyMs, &nodeBufferCopyMs) == napi_ok
             && g_setNamedProperty(env, result, "pixels", pixels) == napi_ok
             && g_setNamedProperty(env, result, "width", width) == napi_ok
             && g_setNamedProperty(env, result, "height", height) == napi_ok
             && g_setNamedProperty(env, result, "stride", stride) == napi_ok
-            && g_setNamedProperty(env, result, "alphaDiagnostics", alphaDiagnostics) == napi_ok) {
+            && g_setNamedProperty(env, result, "alphaDiagnostics", alphaDiagnostics) == napi_ok
+            && g_setNamedProperty(env, result, "nativeQueueWaitMs", nativeQueueWaitMs) == napi_ok
+            && g_setNamedProperty(env, result, "nativeRenderMs", nativeRenderMs) == napi_ok
+            && g_setNamedProperty(env, result, "nodeBufferCopyMs", nodeBufferCopyMs) == napi_ok) {
             g_resolveDeferred(env, task->deferred, result);
         g_atlasShutdownStage.store(8, std::memory_order_release);
         } else {
@@ -774,6 +794,7 @@ napi_value renderAtlas(napi_env env, napi_callback_info info)
         g_throwTypeError(env, nullptr, "Atlas coordinates or zoom are outside valid ranges.");
         return nullptr;
     }
+    task->queuedAt = std::chrono::steady_clock::now();
     napi_value promise = nullptr, resourceName = nullptr;
     if (g_createPromise(env, &task->deferred, &promise) != napi_ok
         || g_createStringUtf8(env, "OsmAnd Atlas render", NAPI_AUTO_LENGTH, &resourceName) != napi_ok
