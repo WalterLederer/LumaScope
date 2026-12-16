@@ -5472,8 +5472,9 @@ export class MapWindow implements OnInit, OnDestroy {
           if (this.isOsmAndAtlasSource(nextSource)) {
             await this.desktop?.OsmAndAtlas.cancelPendingRendering();
           } else {
-            await this.desktop?.OsmAndAtlas.cancelRendering();
-            await this.desktop?.OsmAndAtlas.shutdown();
+            // Keep the initialized native Atlas renderer and loaded OBF databases
+            // warm while another basemap is active. Only invalidate obsolete work.
+            await this.desktop?.OsmAndAtlas.cancelPendingRendering();
           }
         }
         if (previousSource === 'osmand' && nextSource !== 'osmand') {
