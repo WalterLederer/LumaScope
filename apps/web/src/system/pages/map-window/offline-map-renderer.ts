@@ -383,8 +383,17 @@ export function registerOsmAndAtlasTileProtocol(desktop: Desktop, getDisplayScal
     const requestStartedAt = performance.now();
     if (traceRequest) {
       console.info('[OsmAnd Atlas][protocol] request', {
-        requestId: diagnosticRequestId, traceId, zoom, column, row, aborted: abortController.signal.aborted
+        requestId: diagnosticRequestId, traceId, url: request.url,
+        zoom, requestedColumn, column, row, aborted: abortController.signal.aborted
       });
+    }
+    if (traceRequest) {
+      abortController.signal.addEventListener('abort', () => {
+        console.warn('[OsmAnd Atlas][protocol] request aborted', {
+          requestId: diagnosticRequestId, traceId, url: request.url,
+          elapsedMs: +(performance.now() - requestStartedAt).toFixed(2)
+        });
+      }, { once: true });
     }
     try {
       const displayScale = osmAndAtlasDisplayScaleProvider?.() ?? window.devicePixelRatio ?? 1;
@@ -1701,6 +1710,46 @@ export class OfflineMapRenderer {
     this.map.on('sourcedataloading', this.onMapLibreTileLoading);
     this.map.on('sourcedata', this.onMapLibreTileLoaded);
     this.map.on('error', this.onMapLibreTileError);
+    // Atlas repeat-request diagnosis: correlate MapLibre source/tile lifecycle
+    // with protocol requests and camera changes. Keep this bounded.
+    let atlasSourceEventCount = 0;
+    const logAtlasSourceEvent = (eventName: string, event: unknown): void => {
+      const data = event as {
+        sourceId?: string; sourceDataType?: string; isSourceLoaded?: boolean;
+        coord?: { canonical?: { z: number; x: number; y: number }; overscaledZ?: number; wrap?: number };
+      };
+      if (data.sourceId !== 'osmand-atlas') return;
+      atlasSourceEventCount++;
+      if (atlasSourceEventCount > 160) return;
+      console.info('[OsmAnd Atlas][maplibre-source-trace]', {
+        event: eventName,
+        eventCount: atlasSourceEventCount,
+        sourceDataType: data.sourceDataType,
+        isSourceLoaded: data.isSourceLoaded,
+        canonical: data.coord?.canonical ?? null,
+        overscaledZ: data.coord?.overscaledZ ?? null,
+        wrap: data.coord?.wrap ?? null,
+        zoom: +this.map.getZoom().toFixed(4),
+        center: this.map.getCenter().toArray().map(value => +value.toFixed(7)),
+        canvasSize: [this.map.getCanvas().width, this.map.getCanvas().height]
+      });
+    };
+    this.map.on('sourcedataloading', event => logAtlasSourceEvent('sourcedataloading', event));
+    this.map.on('sourcedata', event => logAtlasSourceEvent('sourcedata', event));
+    let atlasCameraEventCount = 0;
+    for (const eventName of ['movestart', 'moveend', 'zoomstart', 'zoomend', 'resize'] as const) {
+      this.map.on(eventName, () => {
+        if (this.tileProtocol !== 'osmand-atlas' || ++atlasCameraEventCount > 80) return;
+        console.info('[OsmAnd Atlas][maplibre-camera-trace]', {
+          event: eventName,
+          eventCount: atlasCameraEventCount,
+          zoom: +this.map.getZoom().toFixed(4),
+          center: this.map.getCenter().toArray().map(value => +value.toFixed(7)),
+          bounds: this.map.getBounds().toArray().map(point => point.map(value => +value.toFixed(7))),
+          canvasSize: [this.map.getCanvas().width, this.map.getCanvas().height]
+        });
+      });
+    }
     // Trace the MapLibre display pipeline after raster bitmaps have been returned.
     // Keep render logging bounded: a frozen renderer must not be overwhelmed by diagnostics.
     let displayRenderEventCount = 0;
