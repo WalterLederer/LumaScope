@@ -24,6 +24,11 @@ export type OfflineMapStyle = 'lumascope' | 'versatiles-colorful' | 'versatiles-
 
 let osmAndProtocolRegistered = false;
 let osmAndAtlasProtocolRegistered = false;
+let osmAndAtlasProtocolActive = false;
+
+export function setOsmAndAtlasTileProtocolActive(active: boolean): void {
+  osmAndAtlasProtocolActive = active;
+}
 let osmAndAtlasProtocolDiagnosticRequestId = 0;
 
 interface AtlasTileLifecycle {
@@ -418,6 +423,7 @@ export function registerOsmAndAtlasTileProtocol(desktop: Desktop, getDisplayScal
   osmAndAtlasDetailZoomProvider = getDetailZoom;
   osmAndAtlasMapCenterProvider = getMapCenter;
   osmAndAtlasTileCacheEnabledProvider = getTileCacheEnabled;
+  osmAndAtlasProtocolActive = true;
   // The protocol remains registered across map-window source switches.
   // Restart the bounded trace for each activation so the first viewport
   // after returning from Mapsforge is captured as well.
@@ -426,6 +432,9 @@ export function registerOsmAndAtlasTileProtocol(desktop: Desktop, getDisplayScal
   addProtocol('osmand-atlas', async (request, abortController) => {
     const match = /^osmand-atlas:\/\/(\d+)\/(\d+)\/(\d+)(?:\?refresh=\d+)?$/.exec(request.url);
     if (!match) throw new Error('Invalid OsmAnd Atlas XYZ tile URL: ' + request.url);
+    if (!osmAndAtlasProtocolActive || abortController.signal.aborted) {
+      throw new Error('OsmAnd Atlas tile request was cancelled because its basemap is inactive.');
+    }
     const [, zoomText, columnText, rowText] = match;
     const zoom = Number(zoomText);
     const requestedColumn = Number(columnText);
@@ -533,7 +542,9 @@ export function registerOsmAndAtlasTileProtocol(desktop: Desktop, getDisplayScal
           queueWaitMs: tile.queueWaitMs
         });
       }
-      if (abortController.signal.aborted) throw new Error('Atlas tile request was cancelled.');
+      if (!osmAndAtlasProtocolActive || abortController.signal.aborted) {
+        throw new Error('Atlas tile request was cancelled because its basemap is inactive.');
+      }
       // Only explicit helper warnings/errors belong in the Error tab.
       // Geometry traces and ordinary helper lifecycle messages are diagnostics,
       // not application errors; keep them in the console only.
@@ -568,9 +579,9 @@ export function registerOsmAndAtlasTileProtocol(desktop: Desktop, getDisplayScal
           aborted: abortController.signal.aborted
         });
       }
-      if (abortController.signal.aborted) {
+      if (!osmAndAtlasProtocolActive || abortController.signal.aborted) {
         bitmap.close();
-        throw new Error('OsmAnd Atlas tile request was cancelled.');
+        throw new Error('OsmAnd Atlas tile request was cancelled because its basemap is inactive.');
       }
       const totalDurationMs = tile.cacheHit ? undefined : performance.now() - renderStartedAt;
       // A uniform tile at low zoom can be a legitimate ocean tile. Keep
