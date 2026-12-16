@@ -30,6 +30,7 @@
 #include <QOpenGLContext>
 #include <QOpenGLFunctions>
 #include <QThread>
+#include <QThreadPool>
 #include <QXmlStreamReader>
 
 #include <OsmAndCore/ObfsCollection.h>
@@ -174,6 +175,178 @@ private:
     QString path;
     QString context;
     std::atomic<bool> captureDebugMessages{false};
+};
+
+struct AtlasProviderTraceCounters
+{
+    std::atomic<int> pending{0};
+    std::atomic<int> running{0};
+};
+
+AtlasProviderTraceCounters& atlasMapLayerTraceCounters()
+{
+    static AtlasProviderTraceCounters counters;
+    return counters;
+}
+
+AtlasProviderTraceCounters& atlasSymbolsTraceCounters()
+{
+    static AtlasProviderTraceCounters counters;
+    return counters;
+}
+
+QString atlasProviderRequestLabel(const OsmAnd::IMapDataProvider::Request& request)
+{
+    const auto tiledRequest = dynamic_cast<const OsmAnd::IMapTiledDataProvider::Request*>(&request);
+    if (!tiledRequest)
+        return QStringLiteral("[tile=unknown]");
+    return QStringLiteral("[tile=%1x%2@%3]")
+        .arg(tiledRequest->tileId.x)
+        .arg(tiledRequest->tileId.y)
+        .arg(static_cast<int>(tiledRequest->zoom));
+}
+
+void appendAtlasProviderTrace(
+    const QString& provider,
+    const QString& event,
+    const QString& tile,
+    const AtlasProviderTraceCounters& counters,
+    const qint64 elapsedMs = -1,
+    const bool success = false,
+    const bool dataAvailable = false)
+{
+    const auto pool = QThreadPool::globalInstance();
+    const auto threadId = reinterpret_cast<quintptr>(QThread::currentThreadId());
+    auto message = QStringLiteral("%1 pending=%2 running=%3 poolActive=%4 poolMax=%5 thread=0x%6")
+        .arg(event)
+        .arg(counters.pending.load(std::memory_order_acquire))
+        .arg(counters.running.load(std::memory_order_acquire))
+        .arg(pool->activeThreadCount())
+        .arg(pool->maxThreadCount())
+        .arg(threadId, 0, 16);
+    if (elapsedMs >= 0)
+        message += QStringLiteral(" elapsedMs=%1 success=%2 dataAvailable=%3")
+            .arg(elapsedMs)
+            .arg(success ? 1 : 0)
+            .arg(dataAvailable ? 1 : 0);
+    appendAtlasResourceLog(atlasResourceLogPath(),
+        QStringLiteral("[provider=%1]%2").arg(provider, tile), message);
+}
+
+class TracedDetailZoomMapRasterLayerProvider final : public DetailZoomMapRasterLayerProvider
+{
+public:
+    using DetailZoomMapRasterLayerProvider::DetailZoomMapRasterLayerProvider;
+
+    bool obtainData(
+        const OsmAnd::IMapDataProvider::Request& request,
+        std::shared_ptr<OsmAnd::IMapDataProvider::Data>& outData,
+        std::shared_ptr<OsmAnd::Metric>* const pOutMetric = nullptr) override
+    {
+        auto& counters = atlasMapLayerTraceCounters();
+        const auto tile = atlasProviderRequestLabel(request);
+        counters.running.fetch_add(1, std::memory_order_acq_rel);
+        appendAtlasProviderTrace(QStringLiteral("map-layer"), QStringLiteral("obtain-start"),
+            tile, counters);
+        QElapsedTimer timer;
+        timer.start();
+        try
+        {
+            const auto success = DetailZoomMapRasterLayerProvider::obtainData(request, outData, pOutMetric);
+            counters.running.fetch_sub(1, std::memory_order_acq_rel);
+            appendAtlasProviderTrace(QStringLiteral("map-layer"), QStringLiteral("obtain-finish"),
+                tile, counters, timer.elapsed(), success, success && static_cast<bool>(outData));
+            return success;
+        }
+        catch (...)
+        {
+            counters.running.fetch_sub(1, std::memory_order_acq_rel);
+            appendAtlasProviderTrace(QStringLiteral("map-layer"), QStringLiteral("obtain-exception"),
+                tile, counters, timer.elapsed());
+            throw;
+        }
+    }
+
+    void obtainDataAsync(
+        const OsmAnd::IMapDataProvider::Request& request,
+        const OsmAnd::IMapDataProvider::ObtainDataAsyncCallback callback,
+        const bool collectMetric = false) override
+    {
+        auto& counters = atlasMapLayerTraceCounters();
+        const auto tile = atlasProviderRequestLabel(request);
+        counters.pending.fetch_add(1, std::memory_order_acq_rel);
+        appendAtlasProviderTrace(QStringLiteral("map-layer"), QStringLiteral("async-queued"),
+            tile, counters);
+        DetailZoomMapRasterLayerProvider::obtainDataAsync(request,
+            [tile, callback](const OsmAnd::IMapDataProvider* provider, const bool success,
+                const std::shared_ptr<OsmAnd::IMapDataProvider::Data>& data,
+                const std::shared_ptr<OsmAnd::Metric>& metric)
+            {
+                auto& counters = atlasMapLayerTraceCounters();
+                counters.pending.fetch_sub(1, std::memory_order_acq_rel);
+                appendAtlasProviderTrace(QStringLiteral("map-layer"), QStringLiteral("async-callback"),
+                    tile, counters, -1, success, success && static_cast<bool>(data));
+                callback(provider, success, data, metric);
+            }, collectMetric);
+    }
+};
+
+class TracedMapObjectsSymbolsProvider final : public OsmAnd::MapObjectsSymbolsProvider
+{
+public:
+    using OsmAnd::MapObjectsSymbolsProvider::MapObjectsSymbolsProvider;
+
+    bool obtainData(
+        const OsmAnd::IMapDataProvider::Request& request,
+        std::shared_ptr<OsmAnd::IMapDataProvider::Data>& outData,
+        std::shared_ptr<OsmAnd::Metric>* const pOutMetric = nullptr) override
+    {
+        auto& counters = atlasSymbolsTraceCounters();
+        const auto tile = atlasProviderRequestLabel(request);
+        counters.running.fetch_add(1, std::memory_order_acq_rel);
+        appendAtlasProviderTrace(QStringLiteral("symbols"), QStringLiteral("obtain-start"),
+            tile, counters);
+        QElapsedTimer timer;
+        timer.start();
+        try
+        {
+            const auto success = OsmAnd::MapObjectsSymbolsProvider::obtainData(request, outData, pOutMetric);
+            counters.running.fetch_sub(1, std::memory_order_acq_rel);
+            appendAtlasProviderTrace(QStringLiteral("symbols"), QStringLiteral("obtain-finish"),
+                tile, counters, timer.elapsed(), success, success && static_cast<bool>(outData));
+            return success;
+        }
+        catch (...)
+        {
+            counters.running.fetch_sub(1, std::memory_order_acq_rel);
+            appendAtlasProviderTrace(QStringLiteral("symbols"), QStringLiteral("obtain-exception"),
+                tile, counters, timer.elapsed());
+            throw;
+        }
+    }
+
+    void obtainDataAsync(
+        const OsmAnd::IMapDataProvider::Request& request,
+        const OsmAnd::IMapDataProvider::ObtainDataAsyncCallback callback,
+        const bool collectMetric = false) override
+    {
+        auto& counters = atlasSymbolsTraceCounters();
+        const auto tile = atlasProviderRequestLabel(request);
+        counters.pending.fetch_add(1, std::memory_order_acq_rel);
+        appendAtlasProviderTrace(QStringLiteral("symbols"), QStringLiteral("async-queued"),
+            tile, counters);
+        OsmAnd::MapObjectsSymbolsProvider::obtainDataAsync(request,
+            [tile, callback](const OsmAnd::IMapDataProvider* provider, const bool success,
+                const std::shared_ptr<OsmAnd::IMapDataProvider::Data>& data,
+                const std::shared_ptr<OsmAnd::Metric>& metric)
+            {
+                auto& counters = atlasSymbolsTraceCounters();
+                counters.pending.fetch_sub(1, std::memory_order_acq_rel);
+                appendAtlasProviderTrace(QStringLiteral("symbols"), QStringLiteral("async-callback"),
+                    tile, counters, -1, success, success && static_cast<bool>(data));
+                callback(provider, success, data, metric);
+            }, collectMetric);
+    }
 };
 
 class ScopedAtlasResourceLogCapture final
@@ -454,11 +627,11 @@ bool OsmAndAtlasRenderService::initialize(
             _impl->obfs, OsmAnd::ObfMapObjectsProvider::Mode::OnlyBinaryMapObjects, kReadLimit);
         state.primitivesProvider = std::make_shared<OsmAnd::MapPrimitivesProvider>(
             state.objectsProvider, state.primitiviser, kTileSize);
-        state.symbolsProvider = std::make_shared<OsmAnd::MapObjectsSymbolsProvider>(
+        state.symbolsProvider = std::make_shared<TracedMapObjectsSymbolsProvider>(
             state.primitivesProvider, kTileSize, std::shared_ptr<const OsmAnd::SymbolRasterizer>(), true);
         if (!labelsOnly)
         {
-            state.rasterProvider = std::make_shared<DetailZoomMapRasterLayerProvider>(
+            state.rasterProvider = std::make_shared<TracedDetailZoomMapRasterLayerProvider>(
                 state.primitivesProvider, _impl->detailZoomOffset);
             state.appliedDetailZoomOffset = _impl->detailZoomOffset;
         }
@@ -623,7 +796,7 @@ bool OsmAndAtlasRenderService::render(
     }
     if (!labelsOnly && requestedDetailZoomOffset != state.appliedDetailZoomOffset)
     {
-        state.rasterProvider = std::make_shared<DetailZoomMapRasterLayerProvider>(
+        state.rasterProvider = std::make_shared<TracedDetailZoomMapRasterLayerProvider>(
             state.primitivesProvider, requestedDetailZoomOffset);
         renderer->setMapLayerProvider(0, state.rasterProvider, true);
         state.appliedDetailZoomOffset = requestedDetailZoomOffset;
@@ -810,6 +983,14 @@ bool OsmAndAtlasRenderService::render(
         coreLogCapture.beginDebugCapture();
         appendAtlasResourceLog(atlasResourceLogPath(), resourceContext,
             QStringLiteral("resource-dump-request: renderer is not idle; collecting Core resource snapshot."));
+        appendAtlasResourceLog(atlasResourceLogPath(), resourceContext,
+            QStringLiteral("provider-summary: mapLayer pending=%1 running=%2; symbols pending=%3 running=%4; globalPool active=%5 max=%6")
+                .arg(atlasMapLayerTraceCounters().pending.load(std::memory_order_acquire))
+                .arg(atlasMapLayerTraceCounters().running.load(std::memory_order_acquire))
+                .arg(atlasSymbolsTraceCounters().pending.load(std::memory_order_acquire))
+                .arg(atlasSymbolsTraceCounters().running.load(std::memory_order_acquire))
+                .arg(QThreadPool::globalInstance()->activeThreadCount())
+                .arg(QThreadPool::globalInstance()->maxThreadCount()));
         coreLogCapture.writeLoggerSelfTest();
         notIdleReason = renderer->getNotIdleReason();
         appendAtlasResourceLog(atlasResourceLogPath(), resourceContext,
