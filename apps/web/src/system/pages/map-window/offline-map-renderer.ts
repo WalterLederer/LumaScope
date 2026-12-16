@@ -34,7 +34,6 @@ interface AtlasTileLifecycle {
   sourceLoadingEvents: number;
   sourceDataEvents: number;
   sourceContentEvents: number;
-  lastRequestAt: number;
   lastHandoffAt: number | null;
 }
 
@@ -50,7 +49,7 @@ function getAtlasTileLifecycle(zoom: number, column: number, row: number): Atlas
     state = {
       requests: 0, active: 0, aborts: 0, handoffs: 0,
       sourceLoadingEvents: 0, sourceDataEvents: 0, sourceContentEvents: 0,
-      lastRequestAt: 0, lastHandoffAt: null
+      lastHandoffAt: null
     };
     atlasTileLifecycle.set(key, state);
     if (atlasTileLifecycle.size > 512) {
@@ -69,7 +68,6 @@ function logAtlasTileLifecycle(
   if (event === 'request-start') {
     state.requests++;
     state.active++;
-    state.lastRequestAt = performance.now();
   } else if (event === 'request-abort') {
     state.aborts++;
     state.active = Math.max(0, state.active - 1);
