@@ -466,7 +466,6 @@ export function registerOsmAndAtlasTileProtocol(desktop: Desktop, getDisplayScal
         console.info('[OsmAnd Atlas][protocol] bitmap ready', {
           requestId: diagnosticRequestId, traceId,
           pixelViewMs: Math.round(pixelViewMs * 1000) / 1000,
-        pixelViewMs: Math.round(pixelViewMs * 1000) / 1000,
         imageDataMs: Math.round(imageDataMs * 10) / 10,
           bitmapDurationMs: Math.round((performance.now() - bitmapStartedAt) * 10) / 10,
           totalDurationMs: Math.round((performance.now() - requestStartedAt) * 10) / 10,
