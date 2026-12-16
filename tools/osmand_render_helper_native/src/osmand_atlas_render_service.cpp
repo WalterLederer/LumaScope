@@ -625,7 +625,23 @@ bool OsmAndAtlasRenderService::render(
         phaseNs = phaseTimer.nsecsElapsed();
         eventTotalNs += phaseNs;
         eventMaxNs = std::max(eventMaxNs, phaseNs);
-        if (renderer->isIdle() && !renderer->isFrameInvalidated())
+
+        const bool frameIdle = renderer->isIdle();
+        const bool frameInvalidated = renderer->isFrameInvalidated();
+        const auto frameActiveRequests = renderer->getActiveResourceRequestsCount();
+        if (frameCount <= 3 || frameCount % 10 == 0 || (frameIdle && !frameInvalidated))
+        {
+            const auto frameReason = renderer->getNotIdleReason().toUtf8();
+            std::fprintf(stderr,
+                "[Atlas state] frame=%u elapsedMs=%lld idle=%d invalidated=%d "
+                "activeRequests=%u prepared=%d reason=%s\\n",
+                frameCount, static_cast<long long>(elapsed.elapsed()),
+                frameIdle ? 1 : 0, frameInvalidated ? 1 : 0,
+                frameActiveRequests, lastFramePrepared ? 1 : 0,
+                frameReason.constData());
+            std::fflush(stderr);
+        }
+        if (frameIdle && !frameInvalidated)
             break;
 
         phaseTimer.start();
@@ -676,7 +692,7 @@ bool OsmAndAtlasRenderService::render(
             .arg(frameCount)
             .arg(preparedFrameCount)
             .arg(lastFramePrepared ? QStringLiteral("true") : QStringLiteral("false"))
-            .arg(_impl->frameUpdateRequests.load(std::memory_order_relaxed))
+            .arg(callbacksDuringRender)
             .arg(renderIdle ? QStringLiteral("true") : QStringLiteral("false"))
             .arg(frameInvalidated ? QStringLiteral("true") : QStringLiteral("false"));
         return false;
