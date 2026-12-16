@@ -547,14 +547,15 @@ export class OsmAndManager {
   };
 
   @IpcHandler({ name: 'OsmAnd.renderTile' })
-  readonly renderTile = async (_event: IpcMainInvokeEvent, z: number, x: number, y: number, forceRender = false): Promise<OsmAndTileResult> => {
-    const ipcStartedAt = Date.now();
-    const preparationStartedAt = Date.now();
+  readonly renderTile = async (_event: IpcMainInvokeEvent, z: number, x: number, y: number, forceRender = false, suppliedTraceId?: string): Promise<OsmAndTileResult> => {
+    const traceId = suppliedTraceId || 'osmand-' + z + '-' + x + '-' + y + '-' + Math.round(performance.now());
+    const ipcStartedAt = performance.now();
+    const preparationStartedAt = performance.now();
     await this.styleChange;
     this.refreshSavedRenderConfiguration();
     await this.ensureRenderWorkerCount();
     await this.refreshSelectedObf();
-    const preparationMs = Date.now() - preparationStartedAt;
+    const preparationMs = performance.now() - preparationStartedAt;
     if (!Number.isInteger(z) || z < 2 || z > 19) throw new Error('OsmAnd zoom must be an integer between 2 and 19.');
     const tileCount = 2 ** z;
     if (!Number.isInteger(x) || !Number.isInteger(y) || x < 0 || y < 0 || x >= tileCount || y >= tileCount) {
@@ -570,16 +571,16 @@ export class OsmAndManager {
       : 'default';
     const cacheFile = join(this.cachePath, mapCacheKey, 'native-1024-no-labels-v1', styleCacheKey, String(z), String(x), y + '.png');
     const key = this.obfPaths.join('|') + '/' + z + '/' + x + '/' + y;
-    const cacheReadStartedAt = Date.now();
-    let pixels = forceRender ? null : await this.readCachedTile(cacheFile);
-    const cacheReadMs = Date.now() - cacheReadStartedAt;
+    const cacheReadStartedAt = performance.now();
+    let pixels = forceRender ? null : await this.readCachedTile(cacheFile, traceId);
+    const cacheReadMs = performance.now() - cacheReadStartedAt;
     const cacheHit = pixels !== null;
-    console.info('[OsmAnd][timing] tile cache lookup', { z, x, y, cacheHit, cacheReadMs });
+    console.info('[OsmAnd][tile-trace][main-cache-lookup]', { traceId, z, x, y, cacheHit, cacheReadMs: +cacheReadMs.toFixed(2), forceRender });
     if (forceRender) {
       // Replace the cached tile only after any earlier render for this tile ends.
       const previousRender = this.pendingTiles.get(key);
       if (previousRender) await previousRender.catch(() => undefined);
-      const forcedRender = this.renderAndCacheTile(z, x, y, cacheFile);
+      const forcedRender = this.renderAndCacheTile(z, x, y, cacheFile, traceId);
       this.pendingTiles.set(key, forcedRender);
       try {
         pixels = await forcedRender;
@@ -589,21 +590,24 @@ export class OsmAndManager {
     } else if (!pixels) {
       let pending = this.pendingTiles.get(key);
       if (!pending) {
-        pending = this.renderAndCacheTile(z, x, y, cacheFile);
+        pending = this.renderAndCacheTile(z, x, y, cacheFile, traceId);
         this.pendingTiles.set(key, pending);
         void pending.finally(() => { if (this.pendingTiles.get(key) === pending) this.pendingTiles.delete(key); }).catch(() => undefined);
       }
       pixels = await pending;
     }
-    const cacheToken = cacheHit ? undefined : osmandTileCacheWriter.stage(cacheFile, pixels, TILE_SIZE, TILE_SIZE, forceRender) ?? undefined;
-    const totalMs = Date.now() - cacheReadStartedAt;
-    console.info('[OsmAnd][timing] tile pipeline complete', {
-      z, x, y, cacheHit, preparationMs, pipelineMs: totalMs,
-      ipcTotalMs: Date.now() - ipcStartedAt
+    const cacheToken = cacheHit ? undefined : osmandTileCacheWriter.stage(cacheFile, pixels, TILE_SIZE, TILE_SIZE, forceRender, traceId) ?? undefined;
+    const totalMs = performance.now() - cacheReadStartedAt;
+    console.info('[OsmAnd][tile-trace][main-result]', {
+      traceId, z, x, y, source: cacheHit ? 'disk-cache' : 'native',
+      preparationMs: +preparationMs.toFixed(2),
+      cacheLookupAndDecodeMs: +totalMs.toFixed(2),
+      mainTotalMs: +(performance.now() - ipcStartedAt).toFixed(2),
+      pixelBytes: pixels.byteLength
     });
     return {
       width: TILE_SIZE, height: TILE_SIZE, stride: TILE_SIZE * 4,
-      pixels: new Uint8Array(pixels), cacheHit,
+      pixels, cacheHit,
       ...(cacheToken ? { cacheToken } : {})
     };
   };
@@ -618,25 +622,41 @@ export class OsmAndManager {
     this.pendingTiles.clear();
   };
 
-  private async renderAndCacheTile(z: number, x: number, y: number, _cacheFile: string): Promise<Buffer> {
+  private async renderAndCacheTile(z: number, x: number, y: number, _cacheFile: string, traceId: string): Promise<Buffer> {
     const longitude = (x + 0.5) / (2 ** z) * 360 - 180;
     const mercatorY = Math.PI * (1 - 2 * (y + 0.5) / (2 ** z));
     const latitude = Math.atan(Math.sinh(mercatorY)) * 180 / Math.PI;
     const frame = await osmandNativeRuntime.render(
       'no-labels', this.resourcesPath, this.stylePath, this.obfPaths,
-      longitude, latitude, z
+      longitude, latitude, z, 0, traceId
     );
+    console.info('[OsmAnd][tile-trace][native-frame-ready]', {
+      traceId, width: frame.width, height: frame.height, bytes: frame.pixels.byteLength,
+      nativeRenderMs: frame.nativeRenderMs, nodeBufferCopyMs: frame.nodeBufferCopyMs
+    });
     return frame.pixels;
   }
 
-  private async readCachedTile(path: string): Promise<Buffer | null> {
-    if (!existsSync(path)) return null;
+  private async readCachedTile(path: string, traceId: string): Promise<Buffer | null> {
+    const lookupStartedAt = performance.now();
+    if (!existsSync(path)) {
+      console.info('[OsmAnd][tile-trace][cache-miss]', { traceId, existsCheckMs: +(performance.now() - lookupStartedAt).toFixed(2) });
+      return null;
+    }
     try {
-      const image = nativeImage.createFromBuffer(await readFile(path));
+      const fileReadStartedAt = performance.now();
+      const png = await readFile(path);
+      const fileReadMs = performance.now() - fileReadStartedAt;
+      const decodeStartedAt = performance.now();
+      const image = nativeImage.createFromBuffer(png);
+      const pngDecodeMs = performance.now() - decodeStartedAt;
       const size = image.getSize();
       if (size.width !== TILE_SIZE || size.height !== TILE_SIZE) throw new Error('Cached tile dimensions are invalid.');
+      const bitmapStartedAt = performance.now();
       const bgra = image.toBitmap();
+      const bitmapMs = performance.now() - bitmapStartedAt;
       if (bgra.length !== TILE_BYTES) throw new Error('Cached tile pixel data is invalid.');
+      const convertStartedAt = performance.now();
       const rgba = Buffer.allocUnsafe(TILE_BYTES);
       for (let i = 0; i < bgra.length; i += 4) {
         rgba[i] = bgra[i + 2];
@@ -644,6 +664,12 @@ export class OsmAndManager {
         rgba[i + 2] = bgra[i];
         rgba[i + 3] = bgra[i + 3];
       }
+      console.info('[OsmAnd][tile-trace][cache-load]', {
+        traceId, pngBytes: png.byteLength, fileReadMs: +fileReadMs.toFixed(2),
+        pngDecodeMs: +pngDecodeMs.toFixed(2), nativeImageToBitmapMs: +bitmapMs.toFixed(2),
+        bgraToRgbaMs: +(performance.now() - convertStartedAt).toFixed(2),
+        totalMs: +(performance.now() - lookupStartedAt).toFixed(2)
+      });
       return rgba;
     } catch {
       await unlink(path).catch(() => undefined);
