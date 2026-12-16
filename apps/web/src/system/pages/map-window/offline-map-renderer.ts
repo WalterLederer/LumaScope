@@ -209,6 +209,11 @@ function emitOsmAndTileStatus(detail: OsmAndTileStatusEventDetail): void {
   window.dispatchEvent(new CustomEvent<OsmAndTileStatusEventDetail>('lumascope-osmand-tile-status', { detail }));
 }
 
+let osmAndTileTraceSequence = 0;
+function createOsmAndTileTraceId(protocol: string, zoom: number, column: number, row: number): string {
+  return protocol + '-' + zoom + '-' + column + '-' + row + '-' + (++osmAndTileTraceSequence);
+}
+
 function scheduleOsmAndTileCacheWrite(
   token: string | undefined,
   commit: (cacheToken: string) => Promise<void>,
@@ -252,10 +257,23 @@ export function registerOsmAndTileProtocol(desktop: Desktop): void {
     const column = Number(columnText);
     const row = Number(rowText);
     const tileCoordinates = { protocol: 'osmand' as const, zoom, column, row };
+    const traceId = createOsmAndTileTraceId('osmand', zoom, column, row);
+    const requestStartedAt = performance.now();
     emitOsmAndTileStatus({ ...tileCoordinates, status: 'loading' });
+    console.info('[OsmAnd][tile-trace][protocol-start]', { traceId, zoom, column, row });
     try {
+      const taskSubmittedAt = performance.now();
       const tile = await runOfflineRenderTask(
-        () => desktop.OsmAnd.renderTile(zoom, column, row),
+        async () => {
+          const ipcStartedAt = performance.now();
+          const result = await desktop.OsmAnd.renderTile(zoom, column, row, false, traceId);
+          console.info('[OsmAnd][tile-trace][renderer-ipc-return]', {
+            traceId, ipcMs: +(performance.now() - ipcStartedAt).toFixed(2),
+            schedulerWaitMs: +(ipcStartedAt - taskSubmittedAt).toFixed(2),
+            cacheHit: result.cacheHit, pixelBytes: result.pixels.byteLength
+          });
+          return result;
+        },
         'OsmAnd', `Tile z${zoom}/${column}/${row}`
       );
       if (abortController.signal.aborted) throw new Error('OsmAnd tile request was cancelled.');
@@ -263,14 +281,22 @@ export function registerOsmAndTileProtocol(desktop: Desktop): void {
         throw new Error('OsmAnd returned an invalid 1024x1024 RGBA8 tile.');
       }
       if (tile.cacheHit) emitOsmAndTileStatus({ ...tileCoordinates, status: 'cache-loading' });
+      const bitmapStartedAt = performance.now();
       const pixels = new Uint8ClampedArray(tile.pixels.buffer, tile.pixels.byteOffset, tile.pixels.byteLength);
       const bitmap = await createImageBitmap(new ImageData(pixels, 1024, 1024));
+      const bitmapMs = performance.now() - bitmapStartedAt;
       if (abortController.signal.aborted) {
         bitmap.close();
         throw new Error('OsmAnd tile request was cancelled.');
       }
       emitOsmAndTileStatus({ ...tileCoordinates, status: 'loaded' });
       scheduleOsmAndTileCacheWrite(tile.cacheToken, token => desktop.OsmAnd.cacheTile(token), '[OsmAnd tile cache] Could not queue background cache write:');
+      console.info('[OsmAnd][tile-trace][maplibre-protocol-handoff]', {
+        traceId, source: tile.cacheHit ? 'disk-cache' : 'native',
+        bitmapMs: +bitmapMs.toFixed(2),
+        protocolTotalMs: +(performance.now() - requestStartedAt).toFixed(2),
+        handoffAt: 'return ImageBitmap to MapLibre'
+      });
       return { data: bitmap };
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
@@ -338,11 +364,12 @@ export function registerOsmAndAtlasTileProtocol(desktop: Desktop, getDisplayScal
     }
     emitOsmAndTileStatus({ ...tileCoordinates, status: 'loading' });
     const diagnosticRequestId = ++osmAndAtlasProtocolDiagnosticRequestId;
-    const traceRequest = diagnosticRequestId <= 8;
+    const traceRequest = diagnosticRequestId <= 24;
+    const traceId = createOsmAndTileTraceId('atlas', zoom, column, row);
     const requestStartedAt = performance.now();
     if (traceRequest) {
       console.info('[OsmAnd Atlas][protocol] request', {
-        requestId: diagnosticRequestId, zoom, column, row, aborted: abortController.signal.aborted
+        requestId: diagnosticRequestId, traceId, zoom, column, row, aborted: abortController.signal.aborted
       });
     }
     try {
@@ -361,7 +388,7 @@ export function registerOsmAndAtlasTileProtocol(desktop: Desktop, getDisplayScal
       const renderStartedAt = performance.now();
       if (traceRequest) {
         console.info('[OsmAnd Atlas][protocol] render task submitted', {
-          requestId: diagnosticRequestId, zoom, column, row, displayScale
+          requestId: diagnosticRequestId, traceId, zoom, column, row, displayScale
         });
       }
       tile = await runOfflineRenderTask(
@@ -369,14 +396,14 @@ export function registerOsmAndAtlasTileProtocol(desktop: Desktop, getDisplayScal
           const nativeStartedAt = performance.now();
           if (traceRequest) {
             console.info('[OsmAnd Atlas][protocol] native IPC started', {
-              requestId: diagnosticRequestId
+              requestId: diagnosticRequestId, traceId
             });
           }
-          const result = await desktop.OsmAndAtlas.renderTile(zoom, column, row, displayScale, false, detailZoom);
+          const result = await desktop.OsmAndAtlas.renderTile(zoom, column, row, displayScale, false, detailZoom, traceId);
           if (traceRequest) {
             console.info('[OsmAnd Atlas][protocol] native IPC completed', {
-              requestId: diagnosticRequestId,
-              durationMs: Math.round((performance.now() - nativeStartedAt) * 10) / 10,
+              requestId: diagnosticRequestId, traceId,
+              ipcMs: Math.round((performance.now() - nativeStartedAt) * 10) / 10,
               cacheHit: result.cacheHit
             });
           }
@@ -389,7 +416,7 @@ export function registerOsmAndAtlasTileProtocol(desktop: Desktop, getDisplayScal
       );
       if (traceRequest) {
         console.info('[OsmAnd Atlas][protocol] render task completed', {
-          requestId: diagnosticRequestId,
+          requestId: diagnosticRequestId, traceId,
           elapsedMs: Math.round((performance.now() - renderStartedAt) * 10) / 10,
           cacheHit: tile.cacheHit,
           width: tile.width,
@@ -420,7 +447,7 @@ export function registerOsmAndAtlasTileProtocol(desktop: Desktop, getDisplayScal
       const bitmap = await createImageBitmap(new ImageData(pixels, tile.width, tile.height));
       if (traceRequest) {
         console.info('[OsmAnd Atlas][protocol] bitmap ready', {
-          requestId: diagnosticRequestId,
+          requestId: diagnosticRequestId, traceId,
           bitmapDurationMs: Math.round((performance.now() - bitmapStartedAt) * 10) / 10,
           totalDurationMs: Math.round((performance.now() - requestStartedAt) * 10) / 10,
           aborted: abortController.signal.aborted
@@ -440,6 +467,12 @@ export function registerOsmAndAtlasTileProtocol(desktop: Desktop, getDisplayScal
         ...(typeof tile.queueWaitMs === 'number' ? { queueWaitMs: tile.queueWaitMs } : {})
       });
       scheduleOsmAndTileCacheWrite(tile.cacheToken, token => desktop.OsmAndAtlas.cacheTile(token), '[OsmAnd Atlas cache] Could not queue background cache write:');
+      if (traceRequest) console.info('[OsmAnd Atlas][tile-trace][maplibre-protocol-handoff]', {
+        traceId, source: tile.cacheHit ? 'disk-cache' : 'native',
+        bitmapMs: Math.round((performance.now() - bitmapStartedAt) * 10) / 10,
+        protocolTotalMs: Math.round((performance.now() - requestStartedAt) * 10) / 10,
+        handoffAt: 'return ImageBitmap to MapLibre'
+      });
       return { data: bitmap };
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
@@ -480,13 +513,16 @@ export function registerOsmAndLabelsTileProtocol(desktop: Desktop, getDisplaySca
       return { data: await createImageBitmap(new ImageData(new Uint8ClampedArray(1024 * 1024 * 4), 1024, 1024)) };
     }
     const tileCoordinates = { protocol: 'osmand-labels' as const, zoom, column, row };
+    const traceId = createOsmAndTileTraceId('labels', zoom, column, row);
+    const requestStartedAt = performance.now();
     emitOsmAndTileStatus({ ...tileCoordinates, status: 'loading' });
     const displayScale = osmAndAtlasDisplayScaleProvider?.() ?? window.devicePixelRatio ?? 1;
+    console.info('[OsmAnd Labels][tile-trace][protocol-start]', { traceId, zoom, column, row });
     const renderStartedAt = performance.now();
     try {
       emitOsmAndTileStatus({ ...tileCoordinates, status: 'rendering' });
       const tile = await runOfflineRenderTask(
-        () => desktop.OsmAndAtlas.renderLabelsTile(zoom, column, row, displayScale),
+        () => desktop.OsmAndAtlas.renderLabelsTile(zoom, column, row, displayScale, false, traceId),
         'OsmAnd Labels', `Tile z${zoom}/${column}/${row}`
       );
       if (abortController.signal.aborted) throw new Error('OsmAnd Labels tile request was cancelled.');
@@ -504,6 +540,12 @@ export function registerOsmAndLabelsTileProtocol(desktop: Desktop, getDisplaySca
       emitOsmAndTileStatus({ ...tileCoordinates, status: 'loaded',
         ...(!tile.cacheHit ? { totalDurationMs: performance.now() - renderStartedAt } : {}) });
       scheduleOsmAndTileCacheWrite(tile.cacheToken, token => desktop.OsmAndAtlas.cacheTile(token), '[OsmAnd Labels cache] Could not queue background cache write:');
+      console.info('[OsmAnd Labels][tile-trace][maplibre-protocol-handoff]', {
+        traceId, source: tile.cacheHit ? 'disk-cache' : 'native',
+        bitmapMs: +(performance.now() - bitmapStartedAt).toFixed(2),
+        protocolTotalMs: +(performance.now() - requestStartedAt).toFixed(2),
+        handoffAt: 'return ImageBitmap to MapLibre'
+      });
       return { data: bitmap };
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
