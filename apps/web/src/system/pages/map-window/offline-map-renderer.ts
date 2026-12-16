@@ -410,6 +410,9 @@ export function registerOsmAndAtlasTileProtocol(desktop: Desktop, getDisplayScal
       emitOsmAndTileStatus({ ...tileCoordinates, status: 'rendering' });
       const renderStartedAt = performance.now();
       const taskSubmittedAt = performance.now();
+      let schedulerWaitMs = 0;
+      let ipcMs = 0;
+      let mainTotalMs: number | undefined;
       if (traceRequest) {
         console.info('[OsmAnd Atlas][protocol] render task submitted', {
           requestId: diagnosticRequestId, traceId, zoom, column, row, displayScale
@@ -418,12 +421,15 @@ export function registerOsmAndAtlasTileProtocol(desktop: Desktop, getDisplayScal
       tile = await runOfflineRenderTask(
         async () => {
           const nativeStartedAt = performance.now();
+          schedulerWaitMs = nativeStartedAt - taskSubmittedAt;
           if (traceRequest) {
             console.info('[OsmAnd Atlas][protocol] native IPC started', {
               requestId: diagnosticRequestId, traceId
             });
           }
           const result = await desktop.OsmAndAtlas.renderTile(zoom, column, row, displayScale, false, detailZoom, traceId, osmAndAtlasTileCacheEnabledProvider?.() ?? true);
+          ipcMs = performance.now() - nativeStartedAt;
+          mainTotalMs = result.mainTotalMs;
           if (traceRequest) {
             console.info('[OsmAnd Atlas][protocol] native IPC completed', {
               requestId: diagnosticRequestId, traceId,
@@ -501,8 +507,15 @@ export function registerOsmAndAtlasTileProtocol(desktop: Desktop, getDisplayScal
         ...(typeof tile.queueWaitMs === 'number' ? { queueWaitMs: tile.queueWaitMs } : {})
       });
       scheduleOsmAndTileCacheWrite(tile.cacheToken, token => desktop.OsmAndAtlas.cacheTile(token), '[OsmAnd Atlas cache] Could not queue background cache write:');
-      if (traceRequest) console.info('[OsmAnd Atlas][tile-trace][maplibre-protocol-handoff]', {
-        traceId, source: tile.cacheHit ? 'disk-cache' : 'native',
+      console.info('[OsmAnd Atlas][tile-trace][maplibre-protocol-handoff]', {
+        traceId, zoom, column, row,
+        source: tile.cacheHit ? 'disk-cache' : 'native',
+        schedulerWaitMs: Math.round(schedulerWaitMs * 10) / 10,
+        ipcMs: Math.round(ipcMs * 10) / 10,
+        mainTotalMs,
+        ipcOutsideMainMs: mainTotalMs === undefined ? undefined : Math.round((ipcMs - mainTotalMs) * 10) / 10,
+        nativeQueueWaitMs: tile.queueWaitMs,
+        renderTaskMs: Math.round((performance.now() - renderStartedAt) * 10) / 10,
         pixelViewMs: Math.round(pixelViewMs * 1000) / 1000,
         imageDataMs: Math.round(imageDataMs * 10) / 10,
         bitmapMs: Math.round((performance.now() - bitmapStartedAt) * 10) / 10,
