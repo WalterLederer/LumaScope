@@ -73,18 +73,28 @@ if (process.env.LUMASCOPE_OSMAND_QT_PROBE === '1') {
       const resourcesRoot = 'D:\\Maps\\Maps.Austria\\OsmAnd\\resources\\OsmAnd-resources-master';
       const styleFile = path.join(resourcesRoot, 'rendering_styles', 'default.render.xml');
       const obfDirectory = 'D:\\Maps\\Maps.Austria\\OsmAnd\\net.osmand.plus\\files';
-      // Restrict this comparison run to the two OBFs covering the test locations.
-      // Keep the renderer, output size, zoom, coordinates and sequential render count unchanged.
       const obfFiles = [
-        'Austria_wien_europe.obf',
-        'Austria_lower-austria_europe.obf'
-      ].map(fileName => path.join(obfDirectory, fileName));
-      const probeWidth = 1024;
-      const probeHeight = 1024;
-      const probeZoom = 15;
+        path.join(obfDirectory, 'Austria_wien_europe.obf')
+      ];
+      // Reproduce the original Vienna-only probe dimensions and zoom, but use
+      // distinct coordinates for every render so no identical-request fast path
+      // can turn the benchmark into repeated cache hits.
+      const probeWidth = 1012;
+      const probeHeight = 768;
+      const probeZoom = 12;
       const renderLocations = [
-        { name: 'Wien', longitude: 16.3738, latitude: 48.2082 },
-        { name: 'Niederösterreich (St. Pölten)', longitude: 15.625, latitude: 48.2 }
+        { name: 'Wien-01', longitude: 16.3000, latitude: 48.1700 },
+        { name: 'Wien-02', longitude: 16.3600, latitude: 48.1700 },
+        { name: 'Wien-03', longitude: 16.4200, latitude: 48.1700 },
+        { name: 'Wien-04', longitude: 16.4800, latitude: 48.1700 },
+        { name: 'Wien-05', longitude: 16.3000, latitude: 48.2100 },
+        { name: 'Wien-06', longitude: 16.3600, latitude: 48.2100 },
+        { name: 'Wien-07', longitude: 16.4200, latitude: 48.2100 },
+        { name: 'Wien-08', longitude: 16.4800, latitude: 48.2100 },
+        { name: 'Wien-09', longitude: 16.3000, latitude: 48.2500 },
+        { name: 'Wien-10', longitude: 16.3600, latitude: 48.2500 },
+        { name: 'Wien-11', longitude: 16.4200, latitude: 48.2500 },
+        { name: 'Wien-12', longitude: 16.4800, latitude: 48.2500 }
       ];
       try {
         console.info('[OsmAnd Atlas Node-API probe] Initializing:', {
@@ -100,15 +110,28 @@ if (process.env.LUMASCOPE_OSMAND_QT_PROBE === '1') {
         if (!addon.initialize(resourcesRoot, styleFile, obfFiles, probeWidth, probeHeight)) {
           throw new Error('Atlas native initialization returned false');
         }
-        console.info('[OsmAnd Atlas Node-API probe] Initialized with Wien and Niederösterreich OBFs.');
+        console.info('[OsmAnd Atlas Node-API probe] Initialized with Vienna OBF only.');
 
         const atlasRenderPromise = (async () => {
-          const renderCount = 20;
-          const results: Array<{ index: number; location: string; elapsedMs: number; ok: boolean }> = [];
+          const renderCount = renderLocations.length;
+          const results: Array<{
+            index: number;
+            location: string;
+            longitude: number;
+            latitude: number;
+            elapsedMs: number;
+            nativeRenderMs: number | null;
+            nativeQueueWaitMs: number | null;
+            sha256: string | null;
+            nonTransparentPixels: number;
+            nonBlackPixels: number;
+            ok: boolean;
+          }> = [];
           for (let index = 0; index < renderCount; index++) {
-            const location = renderLocations[index % renderLocations.length];
+            const location = renderLocations[index];
             const startedAt = process.hrtime.bigint();
             console.info('[OsmAnd Atlas Node-API probe] Render started:', {
+              requestId: 'vienna-unique-' + String(index + 1).padStart(2, '0'),
               index: index + 1,
               total: renderCount,
               location: location.name,
@@ -129,20 +152,52 @@ if (process.env.LUMASCOPE_OSMAND_QT_PROBE === '1') {
                   frame.width + 'x' + frame.height + ', bytes=' + frame.pixels.length
                 );
               }
-              results.push({ index: index + 1, location: location.name, elapsedMs, ok: true });
-              console.info('[OsmAnd Atlas Node-API probe] Render completed:', {
+              let nonTransparentPixels = 0;
+              let nonBlackPixels = 0;
+              for (let offset = 0; offset + 3 < frame.pixels.length; offset += 4) {
+                if (frame.pixels[offset + 3] !== 0) nonTransparentPixels++;
+                if (frame.pixels[offset] !== 0 || frame.pixels[offset + 1] !== 0 || frame.pixels[offset + 2] !== 0) {
+                  nonBlackPixels++;
+                }
+              }
+              const sha256 = createHash('sha256').update(frame.pixels).digest('hex');
+              const result = {
                 index: index + 1,
                 location: location.name,
-                zoom: probeZoom,
+                longitude: location.longitude,
+                latitude: location.latitude,
                 elapsedMs: Number(elapsedMs.toFixed(2)),
+                nativeRenderMs: Number(frame.nativeRenderMs.toFixed(2)),
+                nativeQueueWaitMs: Number(frame.nativeQueueWaitMs.toFixed(2)),
+                sha256,
+                nonTransparentPixels,
+                nonBlackPixels,
+                ok: true
+              };
+              results.push(result);
+              console.info('[OsmAnd Atlas Node-API probe] Render completed:', {
+                ...result,
                 width: frame.width,
                 height: frame.height,
+                stride: frame.stride,
                 bytes: frame.pixels.length,
                 alphaDiagnostics: frame.alphaDiagnostics
               });
             } catch (error) {
               const elapsedMs = Number(process.hrtime.bigint() - startedAt) / 1_000_000;
-              results.push({ index: index + 1, location: location.name, elapsedMs, ok: false });
+              results.push({
+                index: index + 1,
+                location: location.name,
+                longitude: location.longitude,
+                latitude: location.latitude,
+                elapsedMs: Number(elapsedMs.toFixed(2)),
+                nativeRenderMs: null,
+                nativeQueueWaitMs: null,
+                sha256: null,
+                nonTransparentPixels: 0,
+                nonBlackPixels: 0,
+                ok: false
+              });
               console.error('[OsmAnd Atlas Node-API probe] Render failed:', {
                 index: index + 1,
                 location: location.name,
@@ -156,8 +211,10 @@ if (process.env.LUMASCOPE_OSMAND_QT_PROBE === '1') {
           }
           console.info('[OsmAnd Atlas Node-API probe] Sequence summary:', {
             renderCount,
+            uniqueCoordinateCount: new Set(renderLocations.map(point => point.longitude + ',' + point.latitude)).size,
             successCount: results.filter(result => result.ok).length,
             failureCount: results.filter(result => !result.ok).length,
+            uniqueImageCount: new Set(results.filter(result => result.sha256).map(result => result.sha256)).size,
             results
           });
         })().catch(error => {
