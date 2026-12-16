@@ -8,6 +8,7 @@
 #include <atomic>
 #include <cmath>
 #include <memory>
+#include <functional>
 #include <iostream>
 
 #include <QDebug>
@@ -108,6 +109,7 @@ public:
         std::shared_ptr<OsmAnd::MapObjectsSymbolsProvider> symbolsProvider;
         std::shared_ptr<OsmAnd::MapRasterLayerProvider_Software> rasterProvider;
         std::shared_ptr<OsmAnd::IMapRenderer> renderer;
+        int appliedDetailZoomOffset = 0;
     };
     OsmAndOffscreenGlContext gl;
     std::shared_ptr<OsmAnd::MapStylesCollection> styles;
@@ -123,6 +125,45 @@ public:
     int height = 0;
     bool configured = false;
     OsmAndAtlasRenderMode activeMode = OsmAndAtlasRenderMode::Normal;
+    std::function<bool(RendererState&, OsmAndAtlasRenderMode, QString&)> configureRenderer;
+
+    void releaseRenderer(RendererState& state)
+    {
+        if (state.renderer && state.renderer->isRenderingInitialized())
+            state.renderer->releaseRendering(false);
+        state.renderer.reset();
+        state.rasterProvider.reset();
+        state.symbolsProvider.reset();
+        state.primitivesProvider.reset();
+        state.objectsProvider.reset();
+        state.primitiviser.reset();
+        state.environment.reset();
+        state.appliedDetailZoomOffset = 0;
+    }
+
+    bool ensureRenderer(OsmAndAtlasRenderMode mode, QString& error)
+    {
+        RendererState* state = nullptr;
+        switch (mode)
+        {
+        case OsmAndAtlasRenderMode::Normal: state = &normal; break;
+        case OsmAndAtlasRenderMode::NoLabels: state = &noLabels; break;
+        case OsmAndAtlasRenderMode::LabelsOnly: state = &labels; break;
+        }
+        if (!state)
+        {
+            error = QStringLiteral("Unsupported Atlas render mode");
+            return false;
+        }
+        if (state->renderer)
+            return true;
+        if (!configureRenderer || !configureRenderer(*state, mode, error))
+        {
+            releaseRenderer(*state);
+            return false;
+        }
+        return true;
+    }
 
     bool onOwnerThread(QString& error) const
     {
@@ -141,21 +182,11 @@ public:
             gl.makeCurrent(ignored);
         shutdownStage.store(2, std::memory_order_release);
 
-        const auto releaseRenderer = [](RendererState& state) {
-            if (state.renderer && state.renderer->isRenderingInitialized())
-                state.renderer->releaseRendering(false);
-            state.renderer.reset();
-            state.rasterProvider.reset();
-            state.symbolsProvider.reset();
-            state.primitivesProvider.reset();
-            state.objectsProvider.reset();
-            state.primitiviser.reset();
-            state.environment.reset();
-        };
         shutdownStage.store(3, std::memory_order_release);
         releaseRenderer(labels);
         releaseRenderer(noLabels);
         releaseRenderer(normal);
+        configureRenderer = {};
         shutdownStage.store(4, std::memory_order_release);
         obfs.reset();
 
@@ -254,11 +285,22 @@ bool OsmAndAtlasRenderService::initialize(
         return false;
     }
     std::fprintf(stderr, "[Atlas init] service: style chain loaded\n"); std::fflush(stderr);
+    QElapsedTimer obfTotalTimer;
+    obfTotalTimer.start();
     for (const auto& path : obfFiles) {
-        std::fprintf(stderr, "[Atlas init] service: adding OBF\n"); std::fflush(stderr);
+        QElapsedTimer obfTimer;
+        obfTimer.start();
+        std::fprintf(stderr, "[Atlas init] service: adding OBF: %s\n",
+            path.toUtf8().constData()); std::fflush(stderr);
         _impl->obfs->addFile(path);
-        std::fprintf(stderr, "[Atlas init] service: OBF added\n"); std::fflush(stderr);
+        std::fprintf(stderr, "[Atlas timing] obf.addFile ms=%lld path=%s\n",
+            static_cast<long long>(obfTimer.elapsed()), path.toUtf8().constData());
+        std::fflush(stderr);
     }
+    std::fprintf(stderr, "[Atlas timing] obf.addFile.total ms=%lld count=%lld\n",
+        static_cast<long long>(obfTotalTimer.elapsed()),
+        static_cast<long long>(obfFiles.size()));
+    std::fflush(stderr);
 
     auto styleName = QFileInfo(styleFile).fileName();
     if (styleName.endsWith(QStringLiteral(".render.xml"), Qt::CaseInsensitive))
@@ -272,8 +314,13 @@ bool OsmAndAtlasRenderService::initialize(
         return false;
     }
 
-    std::fprintf(stderr, "[Atlas init] service: style resolved; configuring renderers\n"); std::fflush(stderr);
-    const auto configureRenderer = [this, width, height, mapStyle, &errorMessage](Impl::RendererState& state, OsmAndAtlasRenderMode mode) {
+    std::fprintf(stderr, "[Atlas init] service: style resolved; preparing lazy renderer configuration\n"); std::fflush(stderr);
+    _impl->width = width;
+    _impl->height = height;
+    _impl->configureRenderer = [_impl = _impl.get(), mapStyle](
+        Impl::RendererState& state, OsmAndAtlasRenderMode mode, QString& rendererError) {
+        QElapsedTimer configureTimer;
+        configureTimer.start();
         const bool labelsOnly = mode == OsmAndAtlasRenderMode::LabelsOnly;
         const bool noLabels = mode == OsmAndAtlasRenderMode::NoLabels;
         const char* modeName = labelsOnly ? "labels-only" : (noLabels ? "no-labels" : "normal");
@@ -288,11 +335,13 @@ bool OsmAndAtlasRenderService::initialize(
         state.symbolsProvider = std::make_shared<OsmAnd::MapObjectsSymbolsProvider>(
             state.primitivesProvider, kTileSize, std::shared_ptr<const OsmAnd::SymbolRasterizer>(), true);
         if (!labelsOnly)
-            state.rasterProvider = std::make_shared<DetailZoomMapRasterLayerProvider>(state.primitivesProvider);
+            state.rasterProvider = std::make_shared<DetailZoomMapRasterLayerProvider>(
+                state.primitivesProvider, _impl->detailZoomOffset);
+            state.appliedDetailZoomOffset = _impl->detailZoomOffset;
         state.renderer = OsmAnd::createMapRenderer(OsmAnd::MapRendererClass::AtlasMapRenderer_OpenGL2plus);
         if (!state.renderer)
         {
-            errorMessage = QStringLiteral("No supported Atlas renderer found");
+            rendererError = QStringLiteral("No supported Atlas renderer found");
             return false;
         }
         OsmAnd::MapRendererSetupOptions setup;
@@ -303,7 +352,7 @@ bool OsmAndAtlasRenderService::initialize(
         setup.displayDensityFactor = 1.0f;
         if (!state.renderer->setup(setup))
         {
-            errorMessage = QStringLiteral("Atlas renderer setup failed");
+            rendererError = QStringLiteral("Atlas renderer setup failed");
             return false;
         }
         auto configuration = std::static_pointer_cast<OsmAnd::AtlasMapRendererConfiguration>(
@@ -317,7 +366,7 @@ bool OsmAndAtlasRenderService::initialize(
             auto debugSettings = state.renderer->getDebugSettings();
             if (!debugSettings)
             {
-                errorMessage = QStringLiteral("Atlas renderer debug settings are unavailable");
+                rendererError = QStringLiteral("Atlas renderer debug settings are unavailable");
                 return false;
             }
             debugSettings->disableSkyStage = true;
@@ -331,20 +380,17 @@ bool OsmAndAtlasRenderService::initialize(
             state.renderer->addSymbolsProvider(state.symbolsProvider);
         state.renderer->setResourceWorkerThreadsLimit(
             static_cast<unsigned int>(std::clamp(QThread::idealThreadCount(), 4, 8)));
-        state.renderer->setWindowSize(OsmAnd::PointI(width, height), true);
-        state.renderer->setViewport(OsmAnd::AreaI(0, 0, height, width), true);
+        state.renderer->setWindowSize(OsmAnd::PointI(_impl->width, _impl->height), true);
+        state.renderer->setViewport(OsmAnd::AreaI(0, 0, _impl->height, _impl->width), true);
         state.renderer->setViewportScale(1.0f, true);
-        state.renderer->setViewportShift(width / 2, height / 2, true);
-        std::fprintf(stderr, "[Atlas init] service: configured %s renderer\n", modeName); std::fflush(stderr);
+        state.renderer->setViewportShift(_impl->width / 2, _impl->height / 2, true);
+        std::fprintf(stderr, "[Atlas timing] renderer.configure mode=%s ms=%lld\n",
+            modeName, static_cast<long long>(configureTimer.elapsed()));
+        std::fflush(stderr);
         return true;
     };
-    _impl->width = width;
-    _impl->height = height;
-    // Independent provider graphs prevent mode-specific state from leaking.
-    // Styles and the read-only OBF collection remain shared.
-    if (!configureRenderer(_impl->normal, OsmAndAtlasRenderMode::Normal)
-        || !configureRenderer(_impl->noLabels, OsmAndAtlasRenderMode::NoLabels)
-        || !configureRenderer(_impl->labels, OsmAndAtlasRenderMode::LabelsOnly))
+    // Only the normal renderer is created at startup. Other modes are lazy and retained.
+    if (!_impl->ensureRenderer(OsmAndAtlasRenderMode::Normal, errorMessage))
     {
         _impl->release();
         return false;
@@ -372,6 +418,8 @@ bool OsmAndAtlasRenderService::resize(int width, int height, QString& errorMessa
     _impl->height = height;
     for (auto* state : { &_impl->normal, &_impl->noLabels, &_impl->labels })
     {
+        if (!state->renderer)
+            continue;
         state->renderer->setWindowSize(OsmAnd::PointI(width, height), true);
         state->renderer->setViewport(OsmAnd::AreaI(0, 0, height, width), true);
         state->renderer->setViewportShift(width / 2, height / 2, true);
@@ -388,6 +436,9 @@ bool OsmAndAtlasRenderService::setRenderMode(OsmAndAtlasRenderMode mode, QString
     case OsmAndAtlasRenderMode::Normal:
     case OsmAndAtlasRenderMode::NoLabels:
     case OsmAndAtlasRenderMode::LabelsOnly:
+        if (!_impl->gl.makeCurrent(errorMessage) ||
+            !_impl->ensureRenderer(mode, errorMessage))
+            return false;
         _impl->activeMode = mode;
         return true;
     }
@@ -425,6 +476,8 @@ bool OsmAndAtlasRenderService::render(
     }
     if (!_impl->gl.makeCurrent(errorMessage) || !_impl->gl.bindFramebuffer(errorMessage))
         return false;
+    const auto requestedDetailZoomOffset = static_cast<int>(std::lround(detailZoom * 2.0));
+    _impl->detailZoomOffset = requestedDetailZoomOffset;
     const bool labelsOnly = _impl->activeMode == OsmAndAtlasRenderMode::LabelsOnly;
     auto& state = _impl->activeMode == OsmAndAtlasRenderMode::LabelsOnly
         ? _impl->labels
@@ -435,16 +488,12 @@ bool OsmAndAtlasRenderService::render(
         errorMessage = QStringLiteral("Selected Atlas renderer is unavailable");
         return false;
     }
-    if (!labelsOnly)
+    if (!labelsOnly && requestedDetailZoomOffset != state.appliedDetailZoomOffset)
     {
-        const auto requestedDetailZoomOffset = static_cast<int>(std::lround(detailZoom * 2.0));
-        if (requestedDetailZoomOffset != _impl->detailZoomOffset)
-        {
-            state.rasterProvider = std::make_shared<DetailZoomMapRasterLayerProvider>(
-                state.primitivesProvider, requestedDetailZoomOffset);
-            renderer->setMapLayerProvider(0, state.rasterProvider, true);
-            _impl->detailZoomOffset = requestedDetailZoomOffset;
-        }
+        state.rasterProvider = std::make_shared<DetailZoomMapRasterLayerProvider>(
+            state.primitivesProvider, requestedDetailZoomOffset);
+        renderer->setMapLayerProvider(0, state.rasterProvider, true);
+        state.appliedDetailZoomOffset = requestedDetailZoomOffset;
     }
     const auto target = OsmAnd::Utilities::convertLatLonTo31(OsmAnd::LatLon(latitude, longitude));
     renderer->setTarget(target, true);
@@ -453,10 +502,20 @@ bool OsmAndAtlasRenderService::render(
     renderer->setElevationAngle(90.0f, true);
     renderer->setDetailedDistance(0.5f, true);
     renderer->setSymbolsOpacity(1.0f, true);
-    if (!renderer->isRenderingInitialized() && !renderer->initializeRendering(true))
+    if (!renderer->isRenderingInitialized())
     {
-        errorMessage = QStringLiteral("Atlas initializeRendering failed");
-        return false;
+        QElapsedTimer initializeTimer;
+        initializeTimer.start();
+        if (!renderer->initializeRendering(true))
+        {
+            errorMessage = QStringLiteral("Atlas initializeRendering failed");
+            return false;
+        }
+        const auto modeName = labelsOnly ? "labels-only" :
+            (_impl->activeMode == OsmAndAtlasRenderMode::NoLabels ? "no-labels" : "normal");
+        std::fprintf(stderr, "[Atlas timing] renderer.initializeRendering mode=%s ms=%lld\n",
+            modeName, static_cast<long long>(initializeTimer.elapsed()));
+        std::fflush(stderr);
     }
 
     // Match the QWidget renderer's paintGL clear on every frame. Labels-only
@@ -576,8 +635,7 @@ void OsmAndAtlasRenderService::shutdown()
 
 bool OsmAndAtlasRenderService::isInitialized() const
 {
-    return _impl && _impl->configured && _impl->normal.renderer && _impl->noLabels.renderer
-        && _impl->labels.renderer && _impl->gl.isInitialized();
+    return _impl && _impl->configured && _impl->normal.renderer && _impl->gl.isInitialized();
 }
 
 int OsmAndAtlasRenderService::shutdownStage() const
