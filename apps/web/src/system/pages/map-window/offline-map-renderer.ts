@@ -1584,6 +1584,7 @@ export class OfflineMapRenderer {
     dragSamples: Array<Record<string, unknown>>;
     cameraSamples: Array<Record<string, unknown>>;
   } | null = null;
+  private pendingMapResizeAfterPointer = false;
   private readonly onDiagnosticPointerDown = (event: PointerEvent): void => {
     if (event.button !== 0) return;
     const container = this.map.getContainer();
@@ -1735,6 +1736,16 @@ export class OfflineMapRenderer {
       cameraSamples: start.cameraSamples,
       pointerSamples: start.pointerSamples
     });
+    if (this.pendingMapResizeAfterPointer) {
+      this.pendingMapResizeAfterPointer = false;
+      this.map.resize();
+      console.info('[OfflineMap][ResizeAfterPointer]', {
+        timeMs: performance.now(),
+        containerSize: [container.clientWidth, container.clientHeight],
+        center: this.map.getCenter().toArray(),
+        zoom: this.map.getZoom()
+      });
+    }
   };
 
   constructor(container: HTMLElement, center: [number, number], zoom: number, private readonly onError?: (message: string) => void, private readonly styleName: OfflineMapStyle = 'lumascope', private readonly mapId = '', private readonly minZoom = 0, private readonly maxZoom = 14, private readonly bounds?: [number, number, number, number], private schema: 'shortbread' | 'openmaptiles' = 'shortbread', private readonly vectorLayers: string[] = [], styleOverride?: StyleSpecification) {
@@ -1929,6 +1940,18 @@ export class OfflineMapRenderer {
 
       const previousSize = previousObservedSize;
       previousObservedSize = observedSize;
+      if (this.dragDiagnostic) {
+        // A resize during an active pointer gesture can interrupt MapLibre's
+        // drag-pan interaction. Apply the latest container size after pointerup.
+        this.pendingMapResizeAfterPointer = true;
+        console.info('[OfflineMap][ResizeDeferredDuringPointer]', {
+          timeMs: performance.now(),
+          pointerId: this.dragDiagnostic.pointerId,
+          previousContainerSize: previousSize,
+          observedContainerSize: observedSize
+        });
+        return;
+      }
       const canvas = this.map.getCanvas();
       console.info('[OfflineMap][ResizeObserver]', {
         timeMs: performance.now(),
