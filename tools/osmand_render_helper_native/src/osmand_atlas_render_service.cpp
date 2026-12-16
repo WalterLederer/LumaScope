@@ -706,6 +706,8 @@ bool OsmAndAtlasRenderService::initialize(
 
 bool OsmAndAtlasRenderService::resize(int width, int height, QString& errorMessage)
 {
+    QElapsedTimer resizeTimer;
+    resizeTimer.start();
     if (!isInitialized() || !_impl->onOwnerThread(errorMessage))
         return false;
     if (width < 1 || height < 1)
@@ -713,6 +715,8 @@ bool OsmAndAtlasRenderService::resize(int width, int height, QString& errorMessa
         errorMessage = QStringLiteral("Framebuffer dimensions must be positive");
         return false;
     }
+    const auto previousWidth = _impl->width;
+    const auto previousHeight = _impl->height;
     if (!_impl->gl.makeCurrent(errorMessage))
         return false;
     if (!_impl->gl.resizeFramebuffer(width, height, errorMessage)
@@ -728,6 +732,11 @@ bool OsmAndAtlasRenderService::resize(int width, int height, QString& errorMessa
         state->renderer->setViewport(OsmAnd::AreaI(0, 0, height, width), true);
         state->renderer->setViewportShift(width / 2, height / 2, true);
     }
+    std::fprintf(stderr,
+        "[Atlas timing] framebuffer.resize from=%dx%d to=%dx%d totalMs=%.3f\\n",
+        previousWidth, previousHeight, width, height,
+        static_cast<double>(resizeTimer.nsecsElapsed()) / 1000000.0);
+    std::fflush(stderr);
     return true;
 }
 
