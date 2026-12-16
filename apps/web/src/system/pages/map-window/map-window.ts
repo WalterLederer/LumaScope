@@ -407,6 +407,7 @@ export class MapWindow implements OnInit, OnDestroy {
   protected readonly settingsOpen = signal(false);
   protected readonly activeSettingsTab = signal<'location' | 'fix' | 'track' | 'routing' | 'poi' | 'timeSlider' | 'marker' | 'view' | 'render' | 'offlineMaps' | 'cache' | 'memory' | 'download' | 'errors'>('location');
   protected readonly renderVisualsEnabled = signal(this.readSetting('renderVisualsEnabled', 'true') === 'true');
+  protected readonly renderTileCacheEnabled = signal(true);
   protected readonly renderWorkerCount = signal(this.readNumber('renderWorkerCount', 1, 1, 4));
   protected readonly photoPreviewSize = signal(this.readNumber('photoPreviewSize', 120, 60, 240));
   protected readonly offlineRenderTasks = signal<OfflineRenderTaskStatus[]>([]);
@@ -597,6 +598,10 @@ export class MapWindow implements OnInit, OnDestroy {
     this.saveSetting('renderVisualsEnabled', enabled);
     window.dispatchEvent(new CustomEvent('lumascope-osmand-tile-visuals', { detail: { enabled } }));
     this.persistLocationUiState({ renderVisualsEnabled: enabled });
+  };
+  protected readonly changeRenderTileCacheEnabled = (enabled: boolean): void => {
+    this.renderTileCacheEnabled.set(enabled);
+    this.persistLocationUiState({ renderTileCacheEnabled: enabled });
   };
   protected readonly onLocationDetailsToggle = (event: Event): void => {
     const section = event.currentTarget;
@@ -2909,6 +2914,9 @@ export class MapWindow implements OnInit, OnDestroy {
         this.renderVisualsEnabled.set(saved['renderVisualsEnabled']);
         window.dispatchEvent(new CustomEvent('lumascope-osmand-tile-visuals', { detail: { enabled: saved['renderVisualsEnabled'] } }));
       }
+      if (typeof saved['renderTileCacheEnabled'] === 'boolean') {
+        this.renderTileCacheEnabled.set(saved['renderTileCacheEnabled']);
+      }
       if (typeof saved['scaleVisible'] === 'boolean') {
         this.scaleVisible.set(saved['scaleVisible']);
       }
@@ -4607,7 +4615,7 @@ export class MapWindow implements OnInit, OnDestroy {
       return;
     }
 
-    registerOsmAndAtlasTileProtocol(this.desktop, () => this.displayDensityFactor(), () => this.atlasDetailZoom(), () => this.offlineRenderer?.map.getCenter().toArray() ?? null);
+    registerOsmAndAtlasTileProtocol(this.desktop, () => this.displayDensityFactor(), () => this.atlasDetailZoom(), () => this.offlineRenderer?.map.getCenter().toArray() ?? null, () => this.renderTileCacheEnabled());
     registerOsmAndLabelsTileProtocol(this.desktop, () => this.displayDensityFactor());
     const renderer = new OfflineMapRenderer(
       this.mapElement().nativeElement,
@@ -5418,7 +5426,7 @@ export class MapWindow implements OnInit, OnDestroy {
                 !runtime.styleAvailable ? 'rendering style' : ''
               ].filter(Boolean);
               if (missing.length) throw new Error('OsmAnd Atlas is not ready. Missing ' + missing.join('; ') + '.');
-              registerOsmAndAtlasTileProtocol(desktop, () => this.displayDensityFactor(), () => this.atlasDetailZoom(), () => this.offlineRenderer?.map.getCenter().toArray() ?? null);
+              registerOsmAndAtlasTileProtocol(desktop, () => this.displayDensityFactor(), () => this.atlasDetailZoom(), () => this.offlineRenderer?.map.getCenter().toArray() ?? null, () => this.renderTileCacheEnabled());
                             registerOsmAndLabelsTileProtocol(desktop, () => this.displayDensityFactor());
               await this.updateActiveObfMapsForViewport(renderer, nextSource as 'osmand-atlas');
             }
