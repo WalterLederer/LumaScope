@@ -635,7 +635,7 @@ bool OsmAndAtlasRenderService::render(
         "updateMs=%.3f/updateMaxMs=%.3f prepareMs=%.3f/prepareMaxMs=%.3f "
         "renderMs=%.3f/renderMaxMs=%.3f eventsMs=%.3f/eventsMaxMs=%.3f "
         "sleepMs=%.3f/sleepMaxMs=%.3f activeReqPeak=%d activeReqEnd=%d "
-        "callbacks=%u idle=%d invalidated=%d reason=%s\\n",
+        "callbacks=%u idle=%d invalidated=%d reason=%s\n",
         labelsOnly ? "labels-only" :
             (_impl->activeMode == OsmAndAtlasRenderMode::NoLabels ? "no-labels" : "normal"),
         static_cast<double>(elapsed.nsecsElapsed()) / 1000000.0,
