@@ -13,6 +13,7 @@
 #include <memory>
 #include <functional>
 #include <iostream>
+#include <utility>
 
 #include <QDebug>
 #include <QCoreApplication>
@@ -683,8 +684,18 @@ bool OsmAndAtlasRenderService::render(
     // Node-API, so this is independent of the legacy executable's stdio protocol.
     const auto modeName = labelsOnly ? QStringLiteral("labels-only") :
         (_impl->activeMode == OsmAndAtlasRenderMode::NoLabels ? QStringLiteral("no-labels") : QStringLiteral("normal"));
-    const auto resourceContext = QStringLiteral("[mode=%1][zoom=%2][lon=%3][lat=%4]")
+    const auto tileZoom = static_cast<int>(std::floor(zoom));
+    const auto tileCount = std::ldexp(1.0, tileZoom);
+    const auto latitudeRadians = std::atan(std::sinh(std::clamp(latitude, -85.05112878, 85.05112878)
+        * 3.14159265358979323846 / 180.0));
+    const auto tileX = static_cast<long long>(std::floor((longitude + 180.0) / 360.0 * tileCount));
+    const auto tileY = static_cast<long long>(std::floor(
+        (1.0 - std::asinh(std::tan(latitudeRadians)) / 3.14159265358979323846) * 0.5 * tileCount));
+    const auto resourceContext = QStringLiteral("[mode=%1][tile=z%2/x%3/y%4][zoom=%5][lon=%6][lat=%7]")
         .arg(modeName)
+        .arg(tileZoom)
+        .arg(tileX)
+        .arg(tileY)
         .arg(zoom, 0, 'f', 3)
         .arg(longitude, 0, 'f', 7)
         .arg(latitude, 0, 'f', 7);
