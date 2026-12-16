@@ -37,7 +37,7 @@ if (process.env.LUMASCOPE_OSMAND_QT_PROBE === '1' || process.argv.includes('--os
       initialize: (resourcesRoot: string, styleFile: string, obfFiles: string[], width: number, height: number) => boolean;
       resize: (width: number, height: number) => boolean;
       setRenderMode: (mode: 'normal' | 'no-labels' | 'labels-only') => boolean;
-      render: (longitude: number, latitude: number, zoom: number, detailZoom?: number) => Promise<{
+      render: (longitude: number, latitude: number, zoom: number, detailZoom?: number, outputWidth?: number, outputHeight?: number) => Promise<{
         pixels: Buffer;
         width: number;
         height: number;
