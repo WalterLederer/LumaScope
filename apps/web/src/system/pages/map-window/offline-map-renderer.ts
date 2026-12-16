@@ -531,8 +531,10 @@ export function registerOsmAndLabelsTileProtocol(desktop: Desktop, getDisplaySca
         throw new Error('OsmAnd Labels returned an invalid 1024px RGBA8 frame.');
       }
       if (tile.cacheHit) emitOsmAndTileStatus({ ...tileCoordinates, status: 'cache-loading' });
+      const bitmapStartedAt = performance.now();
       const pixels = new Uint8ClampedArray(tile.pixels.buffer, tile.pixels.byteOffset, tile.pixels.byteLength);
       const bitmap = await createImageBitmap(new ImageData(pixels, 1024, 1024));
+      const bitmapMs = performance.now() - bitmapStartedAt;
       if (abortController.signal.aborted) {
         bitmap.close();
         throw new Error('OsmAnd Labels tile request was cancelled.');
@@ -542,7 +544,7 @@ export function registerOsmAndLabelsTileProtocol(desktop: Desktop, getDisplaySca
       scheduleOsmAndTileCacheWrite(tile.cacheToken, token => desktop.OsmAndAtlas.cacheTile(token), '[OsmAnd Labels cache] Could not queue background cache write:');
       console.info('[OsmAnd Labels][tile-trace][maplibre-protocol-handoff]', {
         traceId, source: tile.cacheHit ? 'disk-cache' : 'native',
-        bitmapMs: +(performance.now() - bitmapStartedAt).toFixed(2),
+        bitmapMs: +bitmapMs.toFixed(2),
         protocolTotalMs: +(performance.now() - requestStartedAt).toFixed(2),
         handoffAt: 'return ImageBitmap to MapLibre'
       });
