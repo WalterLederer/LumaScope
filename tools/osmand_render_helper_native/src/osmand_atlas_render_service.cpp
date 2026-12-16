@@ -686,8 +686,8 @@ bool OsmAndAtlasRenderService::render(
         (_impl->activeMode == OsmAndAtlasRenderMode::NoLabels ? QStringLiteral("no-labels") : QStringLiteral("normal"));
     const auto tileZoom = static_cast<int>(std::floor(zoom));
     const auto tileCount = std::ldexp(1.0, tileZoom);
-    const auto latitudeRadians = std::atan(std::sinh(std::clamp(latitude, -85.05112878, 85.05112878)
-        * 3.14159265358979323846 / 180.0));
+    const auto latitudeRadians = std::clamp(latitude, -85.05112878, 85.05112878)
+        * 3.14159265358979323846 / 180.0;
     const auto tileX = static_cast<long long>(std::floor((longitude + 180.0) / 360.0 * tileCount));
     const auto tileY = static_cast<long long>(std::floor(
         (1.0 - std::asinh(std::tan(latitudeRadians)) / 3.14159265358979323846) * 0.5 * tileCount));
