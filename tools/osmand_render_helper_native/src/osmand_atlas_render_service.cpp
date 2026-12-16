@@ -733,7 +733,7 @@ bool OsmAndAtlasRenderService::resize(int width, int height, QString& errorMessa
         state->renderer->setViewportShift(width / 2, height / 2, true);
     }
     std::fprintf(stderr,
-        "[Atlas timing] framebuffer.resize from=%dx%d to=%dx%d totalMs=%.3f\\n",
+        "[Atlas timing] framebuffer.resize from=%dx%d to=%dx%d totalMs=%.3f\n",
         previousWidth, previousHeight, width, height,
         static_cast<double>(resizeTimer.nsecsElapsed()) / 1000000.0);
     std::fflush(stderr);
