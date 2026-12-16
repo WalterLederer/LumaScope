@@ -269,6 +269,8 @@ export function registerOsmAndTileProtocol(desktop: Desktop): void {
           const result = await desktop.OsmAnd.renderTile(zoom, column, row, false, traceId);
           console.info('[OsmAnd][tile-trace][renderer-ipc-return]', {
             traceId, ipcMs: +(performance.now() - ipcStartedAt).toFixed(2),
+            mainTotalMs: result.mainTotalMs,
+            ipcOutsideMainMs: result.mainTotalMs === undefined ? undefined : +(performance.now() - ipcStartedAt - result.mainTotalMs).toFixed(2),
             schedulerWaitMs: +(ipcStartedAt - taskSubmittedAt).toFixed(2),
             cacheHit: result.cacheHit, pixelBytes: result.pixels.byteLength
           });
@@ -386,6 +388,7 @@ export function registerOsmAndAtlasTileProtocol(desktop: Desktop, getDisplayScal
       // this state with "Loading cached tile …" as soon as the lookup returns.
       emitOsmAndTileStatus({ ...tileCoordinates, status: 'rendering' });
       const renderStartedAt = performance.now();
+      const taskSubmittedAt = performance.now();
       if (traceRequest) {
         console.info('[OsmAnd Atlas][protocol] render task submitted', {
           requestId: diagnosticRequestId, traceId, zoom, column, row, displayScale
@@ -404,6 +407,9 @@ export function registerOsmAndAtlasTileProtocol(desktop: Desktop, getDisplayScal
             console.info('[OsmAnd Atlas][protocol] native IPC completed', {
               requestId: diagnosticRequestId, traceId,
               ipcMs: Math.round((performance.now() - nativeStartedAt) * 10) / 10,
+              mainTotalMs: result.mainTotalMs,
+              ipcOutsideMainMs: result.mainTotalMs === undefined ? undefined : Math.round((performance.now() - nativeStartedAt - result.mainTotalMs) * 10) / 10,
+              schedulerWaitMs: Math.round((nativeStartedAt - taskSubmittedAt) * 10) / 10,
               cacheHit: result.cacheHit
             });
           }
@@ -521,8 +527,20 @@ export function registerOsmAndLabelsTileProtocol(desktop: Desktop, getDisplaySca
     const renderStartedAt = performance.now();
     try {
       emitOsmAndTileStatus({ ...tileCoordinates, status: 'rendering' });
+      const taskSubmittedAt = performance.now();
       const tile = await runOfflineRenderTask(
-        () => desktop.OsmAndAtlas.renderLabelsTile(zoom, column, row, displayScale, false, traceId),
+        async () => {
+          const ipcStartedAt = performance.now();
+          const result = await desktop.OsmAndAtlas.renderLabelsTile(zoom, column, row, displayScale, false, traceId);
+          const ipcMs = performance.now() - ipcStartedAt;
+          console.info('[OsmAnd Labels][tile-trace][renderer-ipc-return]', {
+            traceId, ipcMs: +ipcMs.toFixed(2), mainTotalMs: result.mainTotalMs,
+            ipcOutsideMainMs: result.mainTotalMs === undefined ? undefined : +(ipcMs - result.mainTotalMs).toFixed(2),
+            schedulerWaitMs: +(ipcStartedAt - taskSubmittedAt).toFixed(2),
+            cacheHit: result.cacheHit, pixelBytes: result.pixels.byteLength
+          });
+          return result;
+        },
         'OsmAnd Labels', `Tile z${zoom}/${column}/${row}`
       );
       if (abortController.signal.aborted) throw new Error('OsmAnd Labels tile request was cancelled.');
