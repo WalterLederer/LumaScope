@@ -151,9 +151,23 @@ public:
         if (captureDebugMessages.load(std::memory_order_acquire) &&
             severity >= OsmAnd::LogSeverityLevel::Debug)
         {
-            appendAtlasResourceLog(path,
-                context + QStringLiteral("[core-log severity=%1]").arg(static_cast<int>(severity)),
-                text);
+            // Resource snapshots can produce thousands of Core debug messages.
+            // Keep the diagnostic file bounded across the entire helper lifetime.
+            static std::atomic<int> capturedDebugMessages{0};
+            constexpr int maxCapturedDebugMessages = 2000;
+            const int index = capturedDebugMessages.fetch_add(1, std::memory_order_acq_rel);
+            if (index < maxCapturedDebugMessages)
+            {
+                appendAtlasResourceLog(path,
+                    context + QStringLiteral("[core-log severity=%1]").arg(static_cast<int>(severity)),
+                    text);
+            }
+            else if (index == maxCapturedDebugMessages)
+            {
+                appendAtlasResourceLog(path, context + QStringLiteral("[core-log]"),
+                    QStringLiteral("Core debug capture limit reached (%1 messages); further debug messages are suppressed.")
+                        .arg(maxCapturedDebugMessages));
+            }
         }
         else if (text.contains(QStringLiteral("Failed to upload tiled resource")) ||
             text.contains(QStringLiteral("Failed to upload resource")))
@@ -1048,10 +1062,18 @@ bool OsmAndAtlasRenderService::render(
     {
         errorMessage = QStringLiteral(
             "Atlas rendering did not settle within %1 ms "
-            "(activeRequests=%2, reason=%3, frames=%4, preparedFrames=%5, "
-            "lastFramePrepared=%6, frameUpdateCallbacks=%7, idle=%8, invalidated=%9)")
+            "(elapsedMs=%2, activeRequestsEnd=%3, activeRequestsPeak=%4, "
+            "mapLayerPending=%5, mapLayerRunning=%6, symbolsPending=%7, symbolsRunning=%8, "
+            "reason=%9, frames=%10, preparedFrames=%11, lastFramePrepared=%12, "
+            "frameUpdateCallbacks=%13, idle=%14, invalidated=%15)")
             .arg(timeoutMs)
+            .arg(elapsed.elapsed())
             .arg(activeRequestsAtEnd)
+            .arg(peakActiveRequests)
+            .arg(atlasMapLayerTraceCounters().pending.load(std::memory_order_acquire))
+            .arg(atlasMapLayerTraceCounters().running.load(std::memory_order_acquire))
+            .arg(atlasSymbolsTraceCounters().pending.load(std::memory_order_acquire))
+            .arg(atlasSymbolsTraceCounters().running.load(std::memory_order_acquire))
             .arg(notIdleReason)
             .arg(frameCount)
             .arg(preparedFrameCount)
