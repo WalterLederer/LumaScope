@@ -1216,7 +1216,8 @@ export class OsmAndAtlasManager {
     if (selectedPaths.length === this.obfPaths.length
       && selectedPaths.every((path, index) => path === this.obfPaths[index])) return [...this.obfPaths];
     this.stopSearchWorker();
-    await this.cancelRendering();
+    this.pendingTiles.clear();
+    osmandNativeRuntime.cancelPending();
     this.obfPaths = selectedPaths;
     await this.replaceWorkers();
     console.info('[OsmAnd Atlas] viewport_obf_selection', { count: selectedPaths.length, paths: selectedPaths });
@@ -1925,6 +1926,7 @@ export class OsmAndAtlasManager {
   @IpcHandler({ name: 'OsmAndAtlas.cancelPendingRendering' })
   readonly cancelPendingRendering = async (): Promise<void> => {
     this.pendingTiles.clear();
+    osmandNativeRuntime.cancelPending();
   };
 
   @IpcHandler({ name: 'OsmAndAtlas.cancelRendering' })
