@@ -139,19 +139,31 @@ public:
     {
     }
 
-    void log(const OsmAnd::LogSeverityLevel, const char* format, va_list args) override
+    void log(const OsmAnd::LogSeverityLevel severity, const char* format, va_list args) override
     {
-        char message[65536] = {};
+        char message[262144] = {};
         va_list copy;
         va_copy(copy, args);
         std::vsnprintf(message, sizeof(message), format, copy);
         va_end(copy);
         const auto text = QString::fromUtf8(message);
-        if (text.contains(QStringLiteral("Failed to upload tiled resource")) ||
+        if (captureDebugMessages.load(std::memory_order_acquire) &&
+            severity >= OsmAnd::LogSeverityLevel::Debug)
+        {
+            appendAtlasResourceLog(path,
+                context + QStringLiteral("[core-log severity=%1]").arg(static_cast<int>(severity)),
+                text);
+        }
+        else if (text.contains(QStringLiteral("Failed to upload tiled resource")) ||
             text.contains(QStringLiteral("Failed to upload resource")))
+        {
             appendAtlasResourceLog(path, context + QStringLiteral("[upload-failure]"), text);
-        else if (text.startsWith(QStringLiteral("Resources:")))
-            appendAtlasResourceLog(path, context + QStringLiteral("[resource-dump]"), text);
+        }
+    }
+
+    void beginDebugCapture()
+    {
+        captureDebugMessages.store(true, std::memory_order_release);
     }
 
     void flush() override
@@ -161,6 +173,7 @@ public:
 private:
     QString path;
     QString context;
+    std::atomic<bool> captureDebugMessages{false};
 };
 
 class ScopedAtlasResourceLogCapture final
@@ -181,9 +194,20 @@ public:
         logger->removeLogSink(sink);
     }
 
+    void beginDebugCapture()
+    {
+        sink->beginDebugCapture();
+    }
+
     void setThreshold(const OsmAnd::LogSeverityLevel threshold)
     {
         logger->setSeverityLevelThreshold(threshold);
+    }
+
+    void writeLoggerSelfTest()
+    {
+        logger->log(OsmAnd::LogSeverityLevel::Debug,
+            "Atlas resource logger self-test: direct Logger::log call reached.");
     }
 
 private:
@@ -780,12 +804,13 @@ bool OsmAndAtlasRenderService::render(
     QString notIdleReason;
     if (!renderIdle)
     {
-        // getNotIdleReason() emits the resource snapshot at Debug severity.
-        // Temporarily lower the Core threshold; the sink filters out everything
-        // except the resource dump and GPU upload failures.
+        // Capture every Core Debug message only during this snapshot call.
+        // First emit a marker through the exact Logger instance with our sink attached.
         coreLogCapture.setThreshold(OsmAnd::LogSeverityLevel::Debug);
+        coreLogCapture.beginDebugCapture();
         appendAtlasResourceLog(atlasResourceLogPath(), resourceContext,
             QStringLiteral("resource-dump-request: renderer is not idle; collecting Core resource snapshot."));
+        coreLogCapture.writeLoggerSelfTest();
         notIdleReason = renderer->getNotIdleReason();
         appendAtlasResourceLog(atlasResourceLogPath(), resourceContext,
             QStringLiteral("getNotIdleReason returned: %1").arg(notIdleReason));
