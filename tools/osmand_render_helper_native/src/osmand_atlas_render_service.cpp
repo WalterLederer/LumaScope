@@ -415,7 +415,7 @@ bool OsmAndAtlasRenderService::initialize(
             return false;
         }
         OsmAnd::MapRendererSetupOptions setup;
-        setup.gpuWorkerThreadEnabled = true;
+        setup.gpuWorkerThreadEnabled = false;
         std::fprintf(stderr,
             "[Atlas OpenGL] vendor=%s renderer=%s version=%s gpuWorkerThreadEnabled=%d\\n",
             _impl->gl.openGlVendor().toUtf8().constData(),
