@@ -25,8 +25,10 @@ export type OfflineMapStyle = 'lumascope' | 'versatiles-colorful' | 'versatiles-
 let osmAndProtocolRegistered = false;
 let osmAndAtlasProtocolRegistered = false;
 let osmAndAtlasProtocolActive = false;
+let osmAndAtlasProtocolGeneration = 0;
 
 export function setOsmAndAtlasTileProtocolActive(active: boolean): void {
+  if (osmAndAtlasProtocolActive && !active) osmAndAtlasProtocolGeneration++;
   osmAndAtlasProtocolActive = active;
 }
 let osmAndAtlasProtocolDiagnosticRequestId = 0;
@@ -432,7 +434,12 @@ export function registerOsmAndAtlasTileProtocol(desktop: Desktop, getDisplayScal
   addProtocol('osmand-atlas', async (request, abortController) => {
     const match = /^osmand-atlas:\/\/(\d+)\/(\d+)\/(\d+)(?:\?refresh=\d+)?$/.exec(request.url);
     if (!match) throw new Error('Invalid OsmAnd Atlas XYZ tile URL: ' + request.url);
-    if (!osmAndAtlasProtocolActive || abortController.signal.aborted) {
+    const protocolGeneration = osmAndAtlasProtocolGeneration;
+    const isCurrentRequest = (): boolean =>
+      osmAndAtlasProtocolActive
+      && protocolGeneration === osmAndAtlasProtocolGeneration
+      && !abortController.signal.aborted;
+    if (!isCurrentRequest()) {
       throw new Error('OsmAnd Atlas tile request was cancelled because its basemap is inactive.');
     }
     const [, zoomText, columnText, rowText] = match;
@@ -542,7 +549,7 @@ export function registerOsmAndAtlasTileProtocol(desktop: Desktop, getDisplayScal
           queueWaitMs: tile.queueWaitMs
         });
       }
-      if (!osmAndAtlasProtocolActive || abortController.signal.aborted) {
+      if (!isCurrentRequest()) {
         throw new Error('Atlas tile request was cancelled because its basemap is inactive.');
       }
       // Only explicit helper warnings/errors belong in the Error tab.
@@ -579,7 +586,7 @@ export function registerOsmAndAtlasTileProtocol(desktop: Desktop, getDisplayScal
           aborted: abortController.signal.aborted
         });
       }
-      if (!osmAndAtlasProtocolActive || abortController.signal.aborted) {
+      if (!isCurrentRequest()) {
         bitmap.close();
         throw new Error('OsmAnd Atlas tile request was cancelled because its basemap is inactive.');
       }
