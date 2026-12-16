@@ -843,8 +843,8 @@ export interface DesktopOsmAndAtlas {
   readonly getRenderingStyles: () => Promise<OsmAndRenderingStyle[]>;
   readonly setRenderingStyle: (fileName: string) => Promise<OsmAndAtlasRuntimeStatus>;
   readonly setResourcesPath: (resourcesPath: string) => Promise<OsmAndAtlasRuntimeStatus>;
-  readonly renderTile: (z: number, x: number, y: number, displayScale?: number, forceRender?: boolean, detailZoom?: number, traceId?: string) => Promise<OsmAndAtlasTileResult>;
-  readonly renderLabelsTile: (z: number, x: number, y: number, displayScale?: number, forceRender?: boolean, traceId?: string) => Promise<OsmAndAtlasTileResult>;
+  readonly renderTile: (z: number, x: number, y: number, displayScale?: number, forceRender?: boolean, detailZoom?: number, traceId?: string, useTileCache?: boolean) => Promise<OsmAndAtlasTileResult>;
+  readonly renderLabelsTile: (z: number, x: number, y: number, displayScale?: number, forceRender?: boolean, traceId?: string, useTileCache?: boolean) => Promise<OsmAndAtlasTileResult>;
   readonly cacheTile: (token: string) => Promise<void>;
   readonly setActiveObfMaps: (paths: string[]) => Promise<string[]>;
   readonly cancelPendingRendering: () => Promise<void>;
