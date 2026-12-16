@@ -118,7 +118,7 @@ export interface OfflineRenderTaskStatus {
   queuedAt: number;
 }
 
-let offlineRenderConcurrency = 2;
+let offlineRenderConcurrency = 1;
 let offlineRenderActive = 0;
 let offlineRenderTaskId = 0;
 const offlineRenderQueue: Array<{ id: number; helper: OfflineRenderHelper; description: string; queuedAt: number; priority: number; start: () => void }> = [];
