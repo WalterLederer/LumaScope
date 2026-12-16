@@ -592,7 +592,7 @@ bool OsmAndAtlasRenderService::render(
     qint64 renderMaxNs = 0;
     qint64 eventMaxNs = 0;
     qint64 sleepMaxNs = 0;
-    int peakActiveRequests = 0;
+    unsigned int peakActiveRequests = 0;
     const auto callbacksBefore = _impl->frameUpdateRequests.load(std::memory_order_relaxed);
     QElapsedTimer phaseTimer;
     while (elapsed.elapsed() < timeoutMs)
@@ -645,7 +645,7 @@ bool OsmAndAtlasRenderService::render(
         "[Atlas timing] render.loop mode=%s totalMs=%.3f frames=%u prepared=%u "
         "updateMs=%.3f/updateMaxMs=%.3f prepareMs=%.3f/prepareMaxMs=%.3f "
         "renderMs=%.3f/renderMaxMs=%.3f eventsMs=%.3f/eventsMaxMs=%.3f "
-        "sleepMs=%.3f/sleepMaxMs=%.3f activeReqPeak=%d activeReqEnd=%d "
+        "sleepMs=%.3f/sleepMaxMs=%.3f activeReqPeak=%u activeReqEnd=%u "
         "callbacks=%u idle=%d invalidated=%d reason=%s\n",
         labelsOnly ? "labels-only" :
             (_impl->activeMode == OsmAndAtlasRenderMode::NoLabels ? "no-labels" : "normal"),
