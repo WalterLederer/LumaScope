@@ -44,7 +44,9 @@ public:
         QString& errorMessage,
         QString& alphaDiagnostics,
         int timeoutMs = 30000,
-        double detailZoom = 0.0);
+        double detailZoom = 0.0,
+        int outputWidth = 0,
+        int outputHeight = 0);
     void shutdown();
     bool isInitialized() const;
     int shutdownStage() const;
