@@ -70,19 +70,11 @@ if (process.env.LUMASCOPE_OSMAND_QT_PROBE === '1') {
       const resourcesRoot = 'D:\\Maps\\Maps.Austria\\OsmAnd\\resources\\OsmAnd-resources-master';
       const styleFile = path.join(resourcesRoot, 'rendering_styles', 'default.render.xml');
       const obfDirectory = 'D:\\Maps\\Maps.Austria\\OsmAnd\\net.osmand.plus\\files';
-      // Keep the same ten viewport OBFs used by the application. The order mirrors
-      // the viewport map list; OsmAnd receives all files in one persistent renderer.
+      // Restrict this comparison run to the two OBFs covering the test locations.
+      // Keep the renderer, output size, zoom, coordinates and sequential render count unchanged.
       const obfFiles = [
-        'Austria_burgenland_europe.obf',
-        'Austria_carinthia_europe.obf',
-        'Austria_lower-austria_europe.obf',
-        'Austria_salzburg_europe.obf',
-        'Austria_styria_europe.obf',
-        'Austria_tyrol_europe.obf',
-        'Austria_upper-austria_europe.obf',
-        'Austria_vorarlberg_europe.obf',
         'Austria_wien_europe.obf',
-        'World_basemap.obf'
+        'Austria_lower-austria_europe.obf'
       ].map(fileName => path.join(obfDirectory, fileName));
       const probeWidth = 1024;
       const probeHeight = 1024;
@@ -105,7 +97,7 @@ if (process.env.LUMASCOPE_OSMAND_QT_PROBE === '1') {
         if (!addon.initialize(resourcesRoot, styleFile, obfFiles, probeWidth, probeHeight)) {
           throw new Error('Atlas native initialization returned false');
         }
-        console.info('[OsmAnd Atlas Node-API probe] Initialized with all viewport OBFs.');
+        console.info('[OsmAnd Atlas Node-API probe] Initialized with Wien and Niederösterreich OBFs.');
 
         const atlasRenderPromise = (async () => {
           const renderCount = 20;
