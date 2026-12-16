@@ -69,135 +69,107 @@ if (process.env.LUMASCOPE_OSMAND_QT_PROBE === '1') {
     if (atlasRenderProbeEnabled) {
       const resourcesRoot = 'D:\\Maps\\Maps.Austria\\OsmAnd\\resources\\OsmAnd-resources-master';
       const styleFile = path.join(resourcesRoot, 'rendering_styles', 'default.render.xml');
-      const obfFile = 'D:\\Maps\\Maps.Austria\\OsmAnd\\net.osmand.plus\\files\\Austria_wien_europe.obf';
+      const obfDirectory = 'D:\\Maps\\Maps.Austria\\OsmAnd\\net.osmand.plus\\files';
+      // Keep the same ten viewport OBFs used by the application. The order mirrors
+      // the viewport map list; OsmAnd receives all files in one persistent renderer.
+      const obfFiles = [
+        'Austria_burgenland_europe.obf',
+        'Austria_carinthia_europe.obf',
+        'Austria_lower-austria_europe.obf',
+        'Austria_salzburg_europe.obf',
+        'Austria_styria_europe.obf',
+        'Austria_tyrol_europe.obf',
+        'Austria_upper-austria_europe.obf',
+        'Austria_vorarlberg_europe.obf',
+        'Austria_wien_europe.obf',
+        'World_basemap.obf'
+      ].map(fileName => path.join(obfDirectory, fileName));
+      const probeWidth = 1024;
+      const probeHeight = 1024;
+      const probeZoom = 15;
+      const renderLocations = [
+        { name: 'Wien', longitude: 16.3738, latitude: 48.2082 },
+        { name: 'Niederösterreich (St. Pölten)', longitude: 15.625, latitude: 48.2 }
+      ];
       try {
-        console.info('[OsmAnd Atlas Node-API probe] Initializing:', { resourcesRoot, styleFile, obfFile });
-        addon.initialize(resourcesRoot, styleFile, [obfFile], 1024, 768);
-        console.info('[OsmAnd Atlas Node-API probe] Initialized.');
+        console.info('[OsmAnd Atlas Node-API probe] Initializing:', {
+          resourcesRoot,
+          styleFile,
+          obfCount: obfFiles.length,
+          obfFiles,
+          width: probeWidth,
+          height: probeHeight,
+          zoom: probeZoom,
+          renderLocations
+        });
+        if (!addon.initialize(resourcesRoot, styleFile, obfFiles, probeWidth, probeHeight)) {
+          throw new Error('Atlas native initialization returned false');
+        }
+        console.info('[OsmAnd Atlas Node-API probe] Initialized with all viewport OBFs.');
+
         const atlasRenderPromise = (async () => {
-          const benchmarkBatch = async (size: number): Promise<number[]> => {
-            if (!addon.resize(size, size)) throw new Error('Atlas resize failed: ' + size);
-            // Warm up the renderer after a size change; do not include this frame
-            // in the throughput measurements.
-            await addon.render(16.3738, 48.2082, 12);
-            const startedAt = Date.now();
-            const completedAt: number[] = [];
-            await Promise.all(Array.from({ length: 8 }, async (_, index) => {
-              const longitude = 16.3738 + ((index % 4) - 1.5) * 0.008;
-              const latitude = 48.2082 + (Math.floor(index / 4) - 0.5) * 0.008;
-              const frame = await addon.render(longitude, latitude, 12);
-              if (frame.width !== size || frame.height !== size || frame.pixels.length !== size * size * 4) {
-                throw new Error('Unexpected Atlas frame dimensions: ' + frame.width + 'x' + frame.height);
-              }
-              completedAt[index] = Date.now() - startedAt;
-            }));
-            return completedAt;
-          };
-          const summarize = (size: number, samples: number[]): void => {
-            const sorted = [...samples].sort((a, b) => a - b);
-            const totalMs = Math.max(...samples);
-            const percentile = (fraction: number): number => sorted[Math.min(sorted.length - 1, Math.ceil(sorted.length * fraction) - 1)];
-            console.info('[OsmAnd Atlas Node-API benchmark]', {
-              workerInstances: 1,
-              tileSize: size,
-              concurrentRequests: samples.length,
-              totalMs,
-              tilesPerSecond: Number((samples.length * 1000 / totalMs).toFixed(2)),
-              completionP50Ms: percentile(0.5),
-              completionP95Ms: percentile(0.95),
-              completionTimesMs: samples
+          const renderCount = 20;
+          const results: Array<{ index: number; location: string; elapsedMs: number; ok: boolean }> = [];
+          for (let index = 0; index < renderCount; index++) {
+            const location = renderLocations[index % renderLocations.length];
+            const startedAt = process.hrtime.bigint();
+            console.info('[OsmAnd Atlas Node-API probe] Render started:', {
+              index: index + 1,
+              total: renderCount,
+              location: location.name,
+              longitude: location.longitude,
+              latitude: location.latitude,
+              zoom: probeZoom
             });
-          };
-          const benchmarkSequential = async (size: number): Promise<number[]> => {
-            if (!addon.resize(size, size)) throw new Error('Atlas resize failed: ' + size);
-            // Warm-up is excluded, as in the concurrent test.
-            await addon.render(16.3738, 48.2082, 12);
-            const durations: number[] = [];
-            for (let index = 0; index < 8; index++) {
-              const longitude = 16.3738 + ((index % 4) - 1.5) * 0.008;
-              const latitude = 48.2082 + (Math.floor(index / 4) - 0.5) * 0.008;
-              const startedAt = process.hrtime.bigint();
-              const frame = await addon.render(longitude, latitude, 12);
+            try {
+              const frame = await addon.render(location.longitude, location.latitude, probeZoom);
               const elapsedMs = Number(process.hrtime.bigint() - startedAt) / 1_000_000;
-              if (frame.width !== size || frame.height !== size || frame.pixels.length !== size * size * 4) {
-                throw new Error('Unexpected Atlas frame dimensions: ' + frame.width + 'x' + frame.height);
+              if (
+                frame.width !== probeWidth ||
+                frame.height !== probeHeight ||
+                frame.pixels.length !== probeWidth * probeHeight * 4
+              ) {
+                throw new Error(
+                  'Unexpected Atlas frame dimensions or buffer length: ' +
+                  frame.width + 'x' + frame.height + ', bytes=' + frame.pixels.length
+                );
               }
-              durations.push(Number(elapsedMs.toFixed(2)));
+              results.push({ index: index + 1, location: location.name, elapsedMs, ok: true });
+              console.info('[OsmAnd Atlas Node-API probe] Render completed:', {
+                index: index + 1,
+                location: location.name,
+                zoom: probeZoom,
+                elapsedMs: Number(elapsedMs.toFixed(2)),
+                width: frame.width,
+                height: frame.height,
+                bytes: frame.pixels.length,
+                alphaDiagnostics: frame.alphaDiagnostics
+              });
+            } catch (error) {
+              const elapsedMs = Number(process.hrtime.bigint() - startedAt) / 1_000_000;
+              results.push({ index: index + 1, location: location.name, elapsedMs, ok: false });
+              console.error('[OsmAnd Atlas Node-API probe] Render failed:', {
+                index: index + 1,
+                location: location.name,
+                longitude: location.longitude,
+                latitude: location.latitude,
+                zoom: probeZoom,
+                elapsedMs: Number(elapsedMs.toFixed(2)),
+                error
+              });
             }
-            return durations;
-          };
-          const summarizeSequential = (size: number, samples: number[]): void => {
-            const totalMs = samples.reduce((sum, duration) => sum + duration, 0);
-            const sorted = [...samples].sort((a, b) => a - b);
-            const percentile = (fraction: number): number => sorted[Math.min(sorted.length - 1, Math.ceil(sorted.length * fraction) - 1)];
-            console.info('[OsmAnd Atlas Node-API sequential benchmark]', {
-              workerInstances: 1,
-              tileSize: size,
-              sequentialRequests: samples.length,
-              totalMs: Number(totalMs.toFixed(2)),
-              tilesPerSecond: Number((samples.length * 1000 / totalMs).toFixed(2)),
-              renderP50Ms: percentile(0.5),
-              renderP95Ms: percentile(0.95),
-              renderTimesMs: samples
-            });
-          };
-
-          const samples1024 = await benchmarkBatch(1024);
-          summarize(1024, samples1024);
-          const sequential1024 = await benchmarkSequential(1024);
-          summarizeSequential(1024, sequential1024);
-
-          const countAlpha = (pixels: Buffer): { transparent: number; translucent: number; opaque: number } => {
-            let transparent = 0;
-            let translucent = 0;
-            let opaque = 0;
-            for (let offset = 3; offset < pixels.length; offset += 4) {
-              const alpha = pixels[offset];
-              if (alpha === 0) transparent++;
-              else if (alpha === 255) opaque++;
-              else translucent++;
-            }
-            return { transparent, translucent, opaque };
-          };
-          if (!addon.setRenderMode('labels-only')) throw new Error('Could not enable Atlas labels-only mode');
-          const labelsFrame = await addon.render(16.3738, 48.2082, 12);
-          const labelsAlpha = countAlpha(labelsFrame.pixels);
-          console.info('[OsmAnd Atlas Node-API mode-switch] Labels-only frame:', {
-            size: labelsFrame.width + 'x' + labelsFrame.height,
-            alpha: labelsAlpha,
-            alphaStages: labelsFrame.alphaDiagnostics
-          });
-          const visibleLabelPixels = labelsAlpha.opaque + labelsAlpha.translucent;
-          if (labelsAlpha.transparent === 0 || visibleLabelPixels === 0) {
-            throw new Error('Labels-only frame must contain both transparent background and visible label pixels');
           }
-          if (!addon.setRenderMode('no-labels')) throw new Error('Could not enable Atlas no-labels mode');
-          const noLabelsFrame = await addon.render(16.3738, 48.2082, 12);
-          const noLabelsAlpha = countAlpha(noLabelsFrame.pixels);
-          console.info('[OsmAnd Atlas Node-API mode-switch] No-labels frame:', {
-            size: noLabelsFrame.width + 'x' + noLabelsFrame.height,
-            alpha: noLabelsAlpha
+          console.info('[OsmAnd Atlas Node-API probe] Sequence summary:', {
+            renderCount,
+            successCount: results.filter(result => result.ok).length,
+            failureCount: results.filter(result => !result.ok).length,
+            results
           });
-          if (noLabelsAlpha.opaque !== noLabelsFrame.width * noLabelsFrame.height) {
-            throw new Error('No-labels Atlas frame did not preserve its opaque map background');
-          }
-          if (!addon.setRenderMode('normal')) throw new Error('Could not restore Atlas normal mode');
-          const normalFrame = await addon.render(16.3738, 48.2082, 12);
-          const normalAlpha = countAlpha(normalFrame.pixels);
-          console.info('[OsmAnd Atlas Node-API mode-switch] Normal frame restored:', {
-            size: normalFrame.width + 'x' + normalFrame.height,
-            alpha: normalAlpha
-          });
-          if (normalAlpha.opaque !== normalFrame.width * normalFrame.height) {
-            throw new Error('Normal Atlas frame did not restore its opaque background');
-          }
         })().catch(error => {
-          console.error('[OsmAnd Atlas Node-API benchmark] Failed:', error);
+          console.error('[OsmAnd Atlas Node-API probe] Sequence failed:', error);
         });
 
-        // The central application shutdown awaits registered tasks before its final app.quit().
-        // Register Atlas teardown there so Electron cannot stop its event loop while Node-API
-        // shutdown work or its completion callback is still pending.
+        // Keep the native runtime alive until all sequential probe renders have settled.
         registerAppShutdownTask('OsmAnd Atlas native runtime', async () => {
           await atlasRenderPromise;
           console.info('[OsmAnd Atlas Node-API probe] Calling addon.shutdown().');
@@ -216,6 +188,7 @@ if (process.env.LUMASCOPE_OSMAND_QT_PROBE === '1') {
             clearInterval(statusTimer);
           }
         });
+
       } catch (error) {
         console.error('[OsmAnd Atlas Node-API probe] Initialization failed:', error);
         try {
