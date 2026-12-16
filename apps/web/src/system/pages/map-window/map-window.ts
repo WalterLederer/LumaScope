@@ -629,20 +629,20 @@ export class MapWindow implements OnInit, OnDestroy {
   };
 
   private resetLastRenderCountsForViewport(): void {
-    this.activeRenderTiles.clear();
+    // Start a new viewport statistics window without pretending that requests
+    // already in flight have stopped. Their completion events still belong to
+    // the active request sets and must keep the Render status accurate.
     this.seenRenderTiles.clear();
-    this.currentTileRequestResults.clear();
     this.lastRenderTileCounts.set({ rendered: 0, cached: 0, failed: 0 });
     this.lastRenderDurationSamples.set([]);
     this.lastRenderQueueSamples.set([]);
     this.lastHillshadeTileCounts.set({ rendered: 0, failed: 0 });
     this.hillshadeTotalCount.set(0);
     this.hillshadeCompletedCount.set(0);
-    this.activeHillshadeTiles.clear();
     this.seenHillshadeTiles.clear();
     this.completedHillshadeTiles.clear();
-    this.hillshadeActiveCount.set(0);
-    this.renderActiveCount.set(0);
+    this.hillshadeActiveCount.set(this.activeHillshadeTiles.size);
+    this.renderActiveCount.set(this.activeRenderTiles.size);
     this.renderTotalCount.set(0);
   }
 
