@@ -602,6 +602,9 @@ export class MapWindow implements OnInit, OnDestroy {
   protected readonly changeRenderTileCacheEnabled = (enabled: boolean): void => {
     this.renderTileCacheEnabled.set(enabled);
     this.persistLocationUiState({ renderTileCacheEnabled: enabled });
+    // Change the URL identity so MapLibre requests the visible Atlas tiles again
+    // using the newly selected disk-cache mode.
+    if (this.mapSource() === 'osmand-atlas') this.offlineRenderer?.refreshVisibleTiles();
   };
   protected readonly onLocationDetailsToggle = (event: Event): void => {
     const section = event.currentTarget;
