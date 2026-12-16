@@ -598,16 +598,17 @@ export class OsmAndManager {
     }
     const cacheToken = cacheHit ? undefined : osmandTileCacheWriter.stage(cacheFile, pixels, TILE_SIZE, TILE_SIZE, forceRender, traceId) ?? undefined;
     const totalMs = performance.now() - cacheReadStartedAt;
+    const mainTotalMs = performance.now() - ipcStartedAt;
     console.info('[OsmAnd][tile-trace][main-result]', {
       traceId, z, x, y, source: cacheHit ? 'disk-cache' : 'native',
       preparationMs: +preparationMs.toFixed(2),
       cacheLookupAndDecodeMs: +totalMs.toFixed(2),
-      mainTotalMs: +(performance.now() - ipcStartedAt).toFixed(2),
+      mainTotalMs: +mainTotalMs.toFixed(2),
       pixelBytes: pixels.byteLength
     });
     return {
       width: TILE_SIZE, height: TILE_SIZE, stride: TILE_SIZE * 4,
-      pixels, cacheHit,
+      pixels, cacheHit, mainTotalMs,
       ...(cacheToken ? { cacheToken } : {})
     };
   };
