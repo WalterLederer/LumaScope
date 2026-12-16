@@ -25,6 +25,72 @@ export type OfflineMapStyle = 'lumascope' | 'versatiles-colorful' | 'versatiles-
 let osmAndProtocolRegistered = false;
 let osmAndAtlasProtocolRegistered = false;
 let osmAndAtlasProtocolDiagnosticRequestId = 0;
+
+interface AtlasTileLifecycle {
+  requests: number;
+  active: number;
+  aborts: number;
+  handoffs: number;
+  sourceLoadingEvents: number;
+  sourceContentEvents: number;
+  lastRequestAt: number;
+  lastHandoffAt: number | null;
+}
+
+const atlasTileLifecycle = new Map<string, AtlasTileLifecycle>();
+let atlasLifecycleLogCount = 0;
+
+function getAtlasTileLifecycle(zoom: number, column: number, row: number): AtlasTileLifecycle {
+  const count = 2 ** zoom;
+  const normalizedColumn = ((column % count) + count) % count;
+  const key = `${zoom}/${normalizedColumn}/${row}`;
+  let state = atlasTileLifecycle.get(key);
+  if (!state) {
+    state = {
+      requests: 0, active: 0, aborts: 0, handoffs: 0,
+      sourceLoadingEvents: 0, sourceContentEvents: 0,
+      lastRequestAt: 0, lastHandoffAt: null
+    };
+    atlasTileLifecycle.set(key, state);
+    if (atlasTileLifecycle.size > 512) {
+      const oldest = atlasTileLifecycle.keys().next().value;
+      if (oldest !== undefined && oldest !== key) atlasTileLifecycle.delete(oldest);
+    }
+  }
+  return state;
+}
+
+function logAtlasTileLifecycle(
+  event: 'request-start' | 'request-abort' | 'handoff' | 'source-loading' | 'source-content',
+  zoom: number, column: number, row: number, requestId?: number
+): void {
+  const state = getAtlasTileLifecycle(zoom, column, row);
+  if (event === 'request-start') {
+    state.requests++;
+    state.active++;
+    state.lastRequestAt = performance.now();
+  } else if (event === 'request-abort') {
+    state.aborts++;
+    state.active = Math.max(0, state.active - 1);
+  } else if (event === 'handoff') {
+    state.handoffs++;
+    state.active = Math.max(0, state.active - 1);
+    state.lastHandoffAt = performance.now();
+  } else if (event === 'source-loading') {
+    state.sourceLoadingEvents++;
+  } else {
+    state.sourceContentEvents++;
+  }
+  if (++atlasLifecycleLogCount > 320) return;
+  console.info('[OsmAnd Atlas][tile-lifecycle]', {
+    event, requestId, tile: `${zoom}/${column}/${row}`,
+    requests: state.requests, active: state.active, aborts: state.aborts,
+    handoffs: state.handoffs, sourceLoadingEvents: state.sourceLoadingEvents,
+    sourceContentEvents: state.sourceContentEvents,
+    msSinceLastHandoff: state.lastHandoffAt === null
+      ? null : Math.round((performance.now() - state.lastHandoffAt) * 10) / 10
+  });
+}
 let osmAndAtlasDisplayScaleProvider: (() => number) | null = null;
 let osmAndAtlasDetailZoomProvider: (() => number) | null = null;
 let osmAndAtlasMapCenterProvider: (() => readonly [number, number] | null) | null = null;
@@ -381,6 +447,14 @@ export function registerOsmAndAtlasTileProtocol(desktop: Desktop, getDisplayScal
     const traceRequest = diagnosticRequestId <= 24;
     const traceId = createOsmAndTileTraceId('atlas', zoom, column, row);
     const requestStartedAt = performance.now();
+    logAtlasTileLifecycle('request-start', zoom, column, row, diagnosticRequestId);
+    let lifecycleFinished = false;
+    const finishLifecycle = (event: 'request-abort' | 'handoff'): void => {
+      if (lifecycleFinished) return;
+      lifecycleFinished = true;
+      logAtlasTileLifecycle(event, zoom, column, row, diagnosticRequestId);
+    };
+    abortController.signal.addEventListener('abort', () => finishLifecycle('request-abort'), { once: true });
     if (traceRequest) {
       console.info('[OsmAnd Atlas][protocol] request', {
         requestId: diagnosticRequestId, traceId, url: request.url,
@@ -507,6 +581,7 @@ export function registerOsmAndAtlasTileProtocol(desktop: Desktop, getDisplayScal
         ...(typeof tile.queueWaitMs === 'number' ? { queueWaitMs: tile.queueWaitMs } : {})
       });
       scheduleOsmAndTileCacheWrite(tile.cacheToken, token => desktop.OsmAndAtlas.cacheTile(token), '[OsmAnd Atlas cache] Could not queue background cache write:');
+      finishLifecycle('handoff');
       console.info('[OsmAnd Atlas][tile-trace][maplibre-protocol-handoff]', {
         traceId, zoom, column, row,
         source: tile.cacheHit ? 'disk-cache' : 'native',
@@ -1734,6 +1809,13 @@ export class OfflineMapRenderer {
       if (data.sourceId !== 'osmand-atlas') return;
       atlasSourceEventCount++;
       if (atlasSourceEventCount > 160) return;
+      const canonical = data.coord?.canonical;
+      if (canonical && Number.isInteger(canonical.z) && Number.isInteger(canonical.x) && Number.isInteger(canonical.y)) {
+        logAtlasTileLifecycle(
+          eventName === 'sourcedataloading' ? 'source-loading' : 'source-content',
+          canonical.z, canonical.x, canonical.y
+        );
+      }
       console.info('[OsmAnd Atlas][maplibre-source-trace]', {
         event: eventName,
         eventCount: atlasSourceEventCount,
