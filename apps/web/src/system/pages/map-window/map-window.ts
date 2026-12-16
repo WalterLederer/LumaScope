@@ -24,7 +24,7 @@ import { TableColumnReorderDirective } from '../../../ui/directives/table-column
 import { TableColumnLockDirective } from '../../../ui/directives/table-column-lock.directive';
 import { TableHeightResizeDirective } from '../../../ui/directives/table-height-resize.directive';
 import { buildGpxSymbolTransform, GPX_SYMBOLS, GPX_VEHICLE_SYMBOLS, gpxAnimationDuration, normalizeGpxSymbolSettings } from './gpx-animation';
-import { OfflineMapRenderer, createOnlineMapStyle, createOsmAndMapStyle, createOsmAndAtlasMapStyle, cacheHillshadeTile, createHillshadeTileCacheKey, getCachedHillshadeTile, registerOsmAndAtlasTileProtocol, registerOsmAndLabelsTileProtocol, emitOsmAndLabelsTileStatus, registerOsmAndHillshadeTileProtocol, registerOsmAndTileProtocol, registerMapsforgeTileProtocol, setMapsforgeTileProtocolActive, createMapsforgeMapStyle, registerGarminImgTileProtocol, setGarminImgTileProtocolActive, createGarminImgMapStyle, setOfflineRenderConcurrency, runOfflineRenderTask, subscribeOfflineRenderStatus, type OfflineRenderTaskStatus, type OfflinePhotoMarker, type OfflineMapStyle } from './offline-map-renderer';
+import { OfflineMapRenderer, createOnlineMapStyle, createOsmAndMapStyle, createOsmAndAtlasMapStyle, cacheHillshadeTile, createHillshadeTileCacheKey, getCachedHillshadeTile, registerOsmAndAtlasTileProtocol, setOsmAndAtlasTileProtocolActive, registerOsmAndLabelsTileProtocol, emitOsmAndLabelsTileStatus, registerOsmAndHillshadeTileProtocol, registerOsmAndTileProtocol, registerMapsforgeTileProtocol, setMapsforgeTileProtocolActive, createMapsforgeMapStyle, registerGarminImgTileProtocol, setGarminImgTileProtocolActive, createGarminImgMapStyle, setOfflineRenderConcurrency, runOfflineRenderTask, subscribeOfflineRenderStatus, type OfflineRenderTaskStatus, type OfflinePhotoMarker, type OfflineMapStyle } from './offline-map-renderer';
 
 interface MapPresetOption { id: string; name: string; osmAndRegex: string; mapsForgeRegex?: string; hillshadeRegex?: string; }
 type MapStyle = 'standard' | 'satellite' | 'cycling' | 'topographic' | 'humanitarian' | 'basemap-standard' | 'basemap-gray' | 'basemap-orthofoto';
@@ -3233,6 +3233,7 @@ export class MapWindow implements OnInit, OnDestroy {
     });
     this.mapSourceGeneration++;
     this.mapInitialization = null;
+    setOsmAndAtlasTileProtocolActive(false);
     setMapsforgeTileProtocolActive(false);
     setGarminImgTileProtocolActive(false);
     if (this.garminImgWorkerOpened) {
@@ -5281,6 +5282,7 @@ export class MapWindow implements OnInit, OnDestroy {
       this.persistZoom(this.validZoom(visibleMapZoom));
     }
     // Stop late requests from a map instance that is being replaced.
+    setOsmAndAtlasTileProtocolActive(false);
     setMapsforgeTileProtocolActive(false);
     setGarminImgTileProtocolActive(false);
     if (nextSource !== 'offline') this.mapDisplayNotice.set('');
