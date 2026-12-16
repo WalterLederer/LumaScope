@@ -20,11 +20,18 @@ export interface OsmAndNativeFrame {
 interface OsmAndAtlasAddon {
   initialize(resourcesRoot: string, styleFile: string, obfFiles: string[], width: number, height: number): boolean;
   setRenderMode(mode: OsmAndNativeRenderMode): boolean;
-  render(longitude: number, latitude: number, zoom: number, detailZoom?: number): Promise<OsmAndNativeFrame>;
+  render(
+    longitude: number, latitude: number, zoom: number,
+    detailZoom?: number, outputWidth?: number, outputHeight?: number
+  ): Promise<OsmAndNativeFrame>;
   shutdown(): Promise<boolean>;
 }
 
 const TILE_SIZE = 1024;
+// Match the legacy Atlas helpers and the Node-API probe: retain label-placement
+// context around the requested XYZ tile, then return only the centred tile.
+const LABEL_OVERSCAN_PIXELS = 192;
+const FRAMEBUFFER_SIZE = TILE_SIZE + LABEL_OVERSCAN_PIXELS * 2;
 
 class OsmAndNativeRuntime {
   private addon: OsmAndAtlasAddon | null = null;
@@ -66,7 +73,12 @@ class OsmAndNativeRuntime {
       }
       const modeChangeMs = performance.now() - modeStartedAt;
       const addonStartedAt = performance.now();
-      const frame = await addon.render(longitude, latitude, zoom, detailZoom);
+      // The framebuffer is larger than the requested tile. Passing the output
+      // dimensions keeps native zoom compensation based on 1024px, while the
+      // native service crops the centred 1024x1024 area after rendering.
+      const frame = await addon.render(
+        longitude, latitude, zoom, detailZoom, TILE_SIZE, TILE_SIZE
+      );
       const addonCallMs = performance.now() - addonStartedAt;
       if (generation !== this.renderGeneration) {
         throw new Error('OsmAnd native render was cancelled because its basemap became inactive.');
@@ -146,14 +158,18 @@ class OsmAndNativeRuntime {
     if (!this.addon) {
       this.addon = __non_webpack_require__(addonPath) as OsmAndAtlasAddon;
     }
-    if (!this.addon.initialize(resourcesRoot, styleFile, obfFiles, TILE_SIZE, TILE_SIZE)) {
+    if (!this.addon.initialize(resourcesRoot, styleFile, obfFiles, FRAMEBUFFER_SIZE, FRAMEBUFFER_SIZE)) {
       this.addon = null;
       throw new Error('OsmAnd MSVC Node-API renderer initialization failed.');
     }
     this.configurationKey = key;
     this.activeMode = 'normal';
     console.info('[OsmAnd native renderer] initialized', {
-      addonPath, tileSize: TILE_SIZE, obfCount: obfFiles.length
+      addonPath,
+      tileSize: TILE_SIZE,
+      overscanPixels: LABEL_OVERSCAN_PIXELS,
+      framebufferSize: FRAMEBUFFER_SIZE,
+      obfCount: obfFiles.length
     });
   }
 
