@@ -69,7 +69,9 @@ async function writeTile(message) {
   ]);
   const pngEncodeMs = Date.now() - encodeStartedAt;
   const temporary = path + '.' + process.pid + '.' + id + '.tmp';
+  const directoryStartedAt = Date.now();
   await mkdir(dirname(path), { recursive: true });
+  const directoryCreateMs = Date.now() - directoryStartedAt;
   const writeStartedAt = Date.now();
   try {
     await writeFile(temporary, png);
@@ -78,7 +80,7 @@ async function writeTile(message) {
     parentPort.postMessage({
       id, ok: true, traceId, pngBytes: png.byteLength,
       workerQueueWaitMs: workerStartedAt - queuedAt,
-      scanlineCopyMs, pngEncodeMs, fileWriteMs,
+      scanlineCopyMs, pngEncodeMs, directoryCreateMs, fileWriteMs,
       workerTotalMs: Date.now() - workerStartedAt
     });
   } catch (error) {
@@ -169,7 +171,7 @@ class OsmAndTileCacheWriter {
     worker.on('message', (message: {
       id: number; ok: boolean; traceId?: string; error?: string; pngBytes?: number;
       workerQueueWaitMs?: number; scanlineCopyMs?: number; pngEncodeMs?: number;
-      fileWriteMs?: number; workerTotalMs?: number;
+      directoryCreateMs?: number; fileWriteMs?: number; workerTotalMs?: number;
     }) => {
       const path = this.pendingWrites.get(message.id);
       this.pendingWrites.delete(message.id);
@@ -181,6 +183,7 @@ class OsmAndTileCacheWriter {
         traceId: message.traceId, pngBytes: message.pngBytes,
         workerQueueWaitMs: message.workerQueueWaitMs,
         scanlineCopyMs: message.scanlineCopyMs, pngEncodeMs: message.pngEncodeMs,
+        directoryCreateMs: message.directoryCreateMs,
         fileWriteMs: message.fileWriteMs, workerTotalMs: message.workerTotalMs
       });
     });
