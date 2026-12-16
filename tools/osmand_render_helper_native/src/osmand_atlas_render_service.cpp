@@ -108,7 +108,7 @@ public:
     {
         std::fputs("[AtlasCore][resource-dump] ", stderr);
         std::vfprintf(stderr, format, args);
-        std::fputc('\\n', stderr);
+        std::fputc('\n', stderr);
     }
 
     void flush() override
@@ -704,7 +704,7 @@ bool OsmAndAtlasRenderService::render(
     const bool renderIdle = renderer->isIdle();
     const bool frameInvalidated = renderer->isFrameInvalidated();
     QString notIdleReason;
-    if (!renderIdle && !frameInvalidated)
+    if (!renderIdle)
     {
         // getNotIdleReason() calls MapRendererResourcesManager::dumpResourcesInfo()
         // when any retained resource is neither Uploaded nor Unavailable. Its
