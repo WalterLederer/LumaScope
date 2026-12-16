@@ -284,7 +284,7 @@ export function registerOsmAndTileProtocol(desktop: Desktop): void {
       }
       if (tile.cacheHit) emitOsmAndTileStatus({ ...tileCoordinates, status: 'cache-loading' });
       const pixelViewStartedAt = performance.now();
-      const pixels = new Uint8ClampedArray(tile.pixels.buffer, tile.pixels.byteOffset, tile.pixels.byteLength);
+      const pixels = new Uint8ClampedArray(tile.pixels.buffer as ArrayBuffer, tile.pixels.byteOffset, tile.pixels.byteLength);
       const pixelViewMs = performance.now() - pixelViewStartedAt;
       const imageDataStartedAt = performance.now();
       const imageData = new ImageData(pixels, 1024, 1024);
@@ -459,7 +459,7 @@ export function registerOsmAndAtlasTileProtocol(desktop: Desktop, getDisplayScal
         throw new Error('OsmAnd Atlas returned an invalid RGBA8 frame.');
       }
       const pixelViewStartedAt = performance.now();
-      const pixels = new Uint8ClampedArray(tile.pixels.buffer, tile.pixels.byteOffset, tile.pixels.byteLength);
+      const pixels = new Uint8ClampedArray(tile.pixels.buffer as ArrayBuffer, tile.pixels.byteOffset, tile.pixels.byteLength);
       const pixelViewMs = performance.now() - pixelViewStartedAt;
       const imageDataStartedAt = performance.now();
       const imageData = new ImageData(pixels, tile.width, tile.height);
@@ -569,7 +569,7 @@ export function registerOsmAndLabelsTileProtocol(desktop: Desktop, getDisplaySca
       }
       if (tile.cacheHit) emitOsmAndTileStatus({ ...tileCoordinates, status: 'cache-loading' });
       const pixelViewStartedAt = performance.now();
-      const pixels = new Uint8ClampedArray(tile.pixels.buffer, tile.pixels.byteOffset, tile.pixels.byteLength);
+      const pixels = new Uint8ClampedArray(tile.pixels.buffer as ArrayBuffer, tile.pixels.byteOffset, tile.pixels.byteLength);
       const pixelViewMs = performance.now() - pixelViewStartedAt;
       const imageDataStartedAt = performance.now();
       const imageData = new ImageData(pixels, 1024, 1024);
