@@ -163,11 +163,11 @@ async function inspectObfMetadata(obfPaths: string[], resourcesRoot: string): Pr
       let output = '';
       let errors = '';
       let settled = false;
-      let timeout: ReturnType<typeof setTimeout>;
+      let timeout: ReturnType<typeof setTimeout> | undefined;
       const finish = (error?: Error): void => {
         if (settled) return;
         settled = true;
-        clearTimeout(timeout);
+        if (timeout) clearTimeout(timeout);
         if (error) reject(error);
         else resolve(output);
       };
@@ -430,6 +430,9 @@ async function runObfSelectionProbe(addon: AtlasAddon): Promise<void> {
     let switchMs = 0;
     let primaryRenderMs = 0;
     let verificationRenderMs = 0;
+    let primaryNativeRenderMs = 0;
+    let primaryQueueWaitMs = 0;
+    let verificationNativeRenderMs = 0;
     let primaryMonochrome = true;
     let verifiedBy = 'none';
     let selectedFrame: AtlasFrame | null = null;
@@ -448,6 +451,8 @@ async function runObfSelectionProbe(addon: AtlasAddon): Promise<void> {
       const primaryStartedAt = performance.now();
       const primaryFrame = await renderTile(tile);
       primaryRenderMs = performance.now() - primaryStartedAt;
+      primaryNativeRenderMs = primaryFrame.nativeRenderMs;
+      primaryQueueWaitMs = primaryFrame.nativeQueueWaitMs;
       primaryMonochrome = isMonochrome(primaryFrame.pixels);
       if (!primaryMonochrome) {
         selectedFrame = primaryFrame;
@@ -463,6 +468,7 @@ async function runObfSelectionProbe(addon: AtlasAddon): Promise<void> {
           const verificationStartedAt = performance.now();
           const frame = await renderTile(verificationTile);
           verificationRenderMs += performance.now() - verificationStartedAt;
+          verificationNativeRenderMs += frame.nativeRenderMs;
           if (!isMonochrome(frame.pixels)) {
             selectedFrame = frame;
             selectedTile = verificationTile;
@@ -480,7 +486,10 @@ async function runObfSelectionProbe(addon: AtlasAddon): Promise<void> {
       file: path.basename(candidate.path),
       switchMs: Number(switchMs.toFixed(2)),
       primaryRenderMs: Number(primaryRenderMs.toFixed(2)),
+      primaryNativeRenderMs: Number(primaryNativeRenderMs.toFixed(2)),
+      primaryQueueWaitMs: Number(primaryQueueWaitMs.toFixed(2)),
       verificationRenderMs: Number(verificationRenderMs.toFixed(2)),
+      verificationNativeRenderMs: Number(verificationNativeRenderMs.toFixed(2)),
       primaryMonochrome,
       verifiedBy,
       elapsedMs: Number((performance.now() - attemptStartedAt).toFixed(2)),
@@ -552,7 +561,10 @@ export function runObfSelectionProbe(): void {
     });
 
     const addon = nativeRequire(addonPath) as AtlasAddon;
-    const atlasSelectionProbeEnabled = process.argv.includes('--osmand-atlas-render-probe');
+      const atlasSelectionProbeEnabled = process.argv.includes('--osmand-atlas-render-probe');
+    if (atlasSelectionProbeEnabled && typeof addon.setActiveObfMap !== 'function') {
+      throw new Error('The native Atlas addon is outdated; rebuild it to expose setActiveObfMap.');
+    }
     console.info('[OsmAnd Qt probe] Electron main process:', addon.getQtRuntimeInfo());
 
     if (process.env.LUMASCOPE_OSMAND_QT_GUI_PROBE === '1') {
