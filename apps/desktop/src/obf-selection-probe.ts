@@ -520,7 +520,8 @@ async function executeObfSelectionProbe(addon: AtlasAddon): Promise<void> {
     rank: number,
     frame: AtlasFrame,
     phase: string,
-    emptyColorPixelCount: number
+    emptyColorPixelCount: number,
+    isEmptyTile: boolean
   ): void => {
     const totalPixelCount = frame.width * frame.height;
     const emptyPercentage = emptyColorPixelCount * 100 / totalPixelCount;
@@ -539,9 +540,10 @@ async function executeObfSelectionProbe(addon: AtlasAddon): Promise<void> {
     const outputDirectory = path.join(app.getPath('userData'), 'logs', 'obf-selection-probe');
     fs.mkdirSync(outputDirectory, { recursive: true });
     const safeCandidateName = path.basename(candidate.path).replace(/[^a-zA-Z0-9._-]/g, '_');
+    const tileStatus = isEmptyTile ? 'rejected' : 'accepted';
     const outputPath = path.join(
       outputDirectory,
-      'sparse-' + phase + '-z' + target.z + '-x' + target.x + '-y' + target.y
+      'sparse-' + tileStatus + '-' + phase + '-z' + target.z + '-x' + target.x + '-y' + target.y
         + '-rank' + rank + '-' + safeCandidateName + '.bmp'
     );
     writeBmp(outputPath, frame.pixels, frame.width, frame.height);
@@ -597,7 +599,8 @@ async function executeObfSelectionProbe(addon: AtlasAddon): Promise<void> {
       isMonochrome: pixelAnalysis.isMonochrome
     });
     saveSparseTileSample(
-      target, candidate, rank, frame, phase, pixelAnalysis.emptyColorPixelCount
+      target, candidate, rank, frame, phase,
+      pixelAnalysis.emptyColorPixelCount, pixelAnalysis.isEmptyTile
     );
 
     // The very first render establishes the cold-start baseline. Every later
