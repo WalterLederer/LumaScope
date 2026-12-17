@@ -551,8 +551,7 @@ async function executeObfSelectionProbe(addon: AtlasAddon): Promise<void> {
     const emptyPercentage = emptyColorPixelCount * 100 / totalPixelCount;
     const outputDirectory = path.join(app.getPath('userData'), 'logs', 'obf-selection-probe');
     fs.mkdirSync(outputDirectory, { recursive: true });
-    const safeCandidateName = (allObfsComparison ? '(' + candidates.length + 'obf)-' : '')
-      + path.basename(candidate.path).replace(/[^a-zA-Z0-9._-]/g, '_');
+    const safeCandidateName = path.basename(candidate.path).replace(/[^a-zA-Z0-9._-]/g, '_');
     const outputPath = path.join(
       outputDirectory,
       phase + '-z' + target.z + '-x' + target.x + '-y' + target.y
@@ -563,7 +562,7 @@ async function executeObfSelectionProbe(addon: AtlasAddon): Promise<void> {
     console.info('[OsmAnd OBF selection probe] nonempty_tile_bmp_saved', {
       tile: target,
       rank,
-      file: allObfsComparison ? '(' + candidates.length + 'obf)' : path.basename(candidate.path),
+      file: path.basename(candidate.path),
       phase,
       rendererZoom,
       emptyColorRgba: EMPTY_TILE_RGBA,
