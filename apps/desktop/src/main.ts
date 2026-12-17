@@ -105,8 +105,8 @@ if (process.env.LUMASCOPE_OSMAND_QT_PROBE === '1' || process.argv.includes('--os
       } catch {
         // Keep the same configured fallback OBF map used by OsmAndAtlasManager.
       }
-      // Keep the existing Vienna test grid and dimensions; the probe now loads
-      // the same enabled Offline Files OBF set as the Atlas manager.
+      // Cover Lower Austria while retaining the same render dimensions,
+      // zoom level and 12-point comparison grid for repeatable OBF tests.
       const probeWidth = 1024;
       const probeHeight = 1024;
       const probeOverscanPixels = 192;
@@ -114,18 +114,18 @@ if (process.env.LUMASCOPE_OSMAND_QT_PROBE === '1' || process.argv.includes('--os
       const framebufferHeight = probeHeight + probeOverscanPixels * 2;
       const probeZoom = 12;
       const renderLocations = [
-        { name: 'Wien-01', longitude: 16.3000, latitude: 48.1700 },
-        { name: 'Wien-02', longitude: 16.3600, latitude: 48.1700 },
-        { name: 'Wien-03', longitude: 16.4200, latitude: 48.1700 },
-        { name: 'Wien-04', longitude: 16.4800, latitude: 48.1700 },
-        { name: 'Wien-05', longitude: 16.3000, latitude: 48.2100 },
-        { name: 'Wien-06', longitude: 16.3600, latitude: 48.2100 },
-        { name: 'Wien-07', longitude: 16.4200, latitude: 48.2100 },
-        { name: 'Wien-08', longitude: 16.4800, latitude: 48.2100 },
-        { name: 'Wien-09', longitude: 16.3000, latitude: 48.2500 },
-        { name: 'Wien-10', longitude: 16.3600, latitude: 48.2500 },
-        { name: 'Wien-11', longitude: 16.4200, latitude: 48.2500 },
-        { name: 'Wien-12', longitude: 16.4800, latitude: 48.2500 }
+        { name: 'NOE-01', longitude: 15.1, latitude: 48.0 },
+        { name: 'NOE-02', longitude: 15.4, latitude: 48.0 },
+        { name: 'NOE-03', longitude: 15.7, latitude: 48.0 },
+        { name: 'NOE-04', longitude: 16.0, latitude: 48.0 },
+        { name: 'NOE-05', longitude: 15.1, latitude: 48.2 },
+        { name: 'NOE-06', longitude: 15.4, latitude: 48.2 },
+        { name: 'NOE-07', longitude: 15.7, latitude: 48.2 },
+        { name: 'NOE-08', longitude: 16.0, latitude: 48.2 },
+        { name: 'NOE-09', longitude: 15.1, latitude: 48.4 },
+        { name: 'NOE-10', longitude: 15.4, latitude: 48.4 },
+        { name: 'NOE-11', longitude: 15.7, latitude: 48.4 },
+        { name: 'NOE-12', longitude: 16.0, latitude: 48.4 }
       ];
       try {
         console.info('[OsmAnd Atlas Node-API probe] Initializing:', {
@@ -182,7 +182,7 @@ if (process.env.LUMASCOPE_OSMAND_QT_PROBE === '1' || process.argv.includes('--os
           // Render one concrete XYZ tile through the same Node-API path used by
           // OsmAndNativeRuntime. Convert the XYZ tile center to the geographic
           // target expected by the existing addon.render(longitude, latitude, zoom).
-          const xyzTile = { z: 11, x: 1117, y: 710 };
+          const xyzTile = { z: 11, x: 1112, y: 710 };
           const worldTileCount = 2 ** xyzTile.z;
           const xyzLongitude = (xyzTile.x + 0.5) / worldTileCount * 360 - 180;
           const mercatorY = Math.PI * (1 - 2 * (xyzTile.y + 0.5) / worldTileCount);
