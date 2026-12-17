@@ -445,6 +445,8 @@ public:
     OsmAndOffscreenGlContext gl;
     std::shared_ptr<OsmAnd::MapStylesCollection> styles;
     std::shared_ptr<OsmAnd::ObfsCollection> obfs;
+    QList<OsmAnd::ObfsCollection::SourceOriginId> obfSourceIds;
+    QStringList activeObfPaths;
     RendererState normal;
     RendererState noLabels;
     RendererState labels;
@@ -521,6 +523,8 @@ public:
         configureRenderer = {};
         shutdownStage.store(4, std::memory_order_release);
         obfs.reset();
+        obfSourceIds.clear();
+        activeObfPaths.clear();
 
         styles.reset();
         shutdownStage.store(6, std::memory_order_release);
@@ -624,7 +628,9 @@ bool OsmAndAtlasRenderService::initialize(
         obfTimer.start();
         std::fprintf(stderr, "[Atlas init] service: adding OBF: %s\n",
             path.toUtf8().constData()); std::fflush(stderr);
-        _impl->obfs->addFile(path);
+        const auto sourceId = _impl->obfs->addFile(path);
+        _impl->obfSourceIds.append(sourceId);
+        _impl->activeObfPaths.append(path);
         std::fprintf(stderr, "[Atlas timing] obf.addFile ms=%lld path=%s\n",
             static_cast<long long>(obfTimer.elapsed()), path.toUtf8().constData());
         std::fflush(stderr);
@@ -774,6 +780,72 @@ bool OsmAndAtlasRenderService::resize(int width, int height, QString& errorMessa
         previousWidth, previousHeight, width, height,
         static_cast<double>(resizeTimer.nsecsElapsed()) / 1000000.0);
     std::fflush(stderr);
+    return true;
+}
+
+
+bool OsmAndAtlasRenderService::setActiveObfMap(const QString& obfFile, QString& errorMessage)
+{
+    if (!isInitialized() || !_impl->onOwnerThread(errorMessage))
+        return false;
+    const QFileInfo requestedInfo(obfFile);
+    const auto requestedPath = requestedInfo.canonicalFilePath().isEmpty()
+        ? requestedInfo.absoluteFilePath()
+        : requestedInfo.canonicalFilePath();
+    if (requestedPath.isEmpty() || !QFileInfo::exists(requestedPath)) {
+        errorMessage = QStringLiteral("Selected OBF file does not exist: %1").arg(obfFile);
+        return false;
+    }
+    if (_impl->activeObfPaths.size() == 1) {
+        const QFileInfo currentInfo(_impl->activeObfPaths.first());
+        const auto currentPath = currentInfo.canonicalFilePath().isEmpty()
+            ? currentInfo.absoluteFilePath() : currentInfo.canonicalFilePath();
+        if (currentPath.compare(requestedPath, Qt::CaseInsensitive) == 0)
+            return true;
+    }
+
+    // Add and validate the replacement before removing the current source.
+    // The collection and its ObfMapObjectsProvider stay alive throughout every
+    // candidate switch; only the collection's source registration changes.
+    const auto newSourceId = _impl->obfs->addFile(requestedPath);
+    bool replacementFound = false;
+    for (const auto& file : _impl->obfs->getObfFiles()) {
+        if (!file)
+            continue;
+        const QFileInfo fileInfo(file->filePath);
+        const auto filePath = fileInfo.canonicalFilePath().isEmpty()
+            ? fileInfo.absoluteFilePath() : fileInfo.canonicalFilePath();
+        if (filePath.compare(requestedPath, Qt::CaseInsensitive) == 0) {
+            replacementFound = true;
+            break;
+        }
+    }
+    if (!replacementFound) {
+        _impl->obfs->remove(newSourceId);
+        errorMessage = QStringLiteral("OsmAnd Core could not register OBF file: %1").arg(requestedPath);
+        return false;
+    }
+
+    for (const auto sourceId : _impl->obfSourceIds) {
+        if (!_impl->obfs->remove(sourceId)) {
+            _impl->obfs->remove(newSourceId);
+            errorMessage = QStringLiteral("Could not remove the previous OBF source registration.");
+            return false;
+        }
+    }
+    _impl->obfSourceIds = { newSourceId };
+    _impl->activeObfPaths = { requestedPath };
+
+    // Invalidate renderer-side tile resources without replacing the collection,
+    // ObfMapObjectsProvider, or any of the renderer instances.
+    for (auto* state : { &_impl->normal, &_impl->noLabels, &_impl->labels }) {
+        if (!state->renderer)
+            continue;
+        state->renderer->reloadEverything();
+        if (state->rasterProvider)
+            state->renderer->setMapLayerProvider(0, state->rasterProvider, true);
+        state->renderer->forcedFrameInvalidate();
+    }
     return true;
 }
 
