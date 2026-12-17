@@ -497,7 +497,6 @@ async function executeObfSelectionProbe(addon: AtlasAddon): Promise<void> {
     collectionCount: 1,
     providerCount: 1
   });
-
   const count = 2 ** tile.z;
   const neighborOffsets = [
     { dx: -1, dy: 0, name: 'west' },
@@ -997,8 +996,7 @@ async function executeObfSelectionProbe(addon: AtlasAddon): Promise<void> {
 
     try {
       if (!ranked.length) {
-        zoomAttempt.skipped = 'no-metadata-candidate';
-      } else {
+        zoomAttempt.skipped = 'no-metadata-candidate';      } else {
         const tried: Array<Record<string, unknown>> = [];
         for (let index = 0; index < ranked.length; index++) {
           const candidate = ranked[index];
@@ -1173,6 +1171,8 @@ async function executeObfSelectionProbe(addon: AtlasAddon): Promise<void> {
     regionalBoundaryTests,
     zoomTestCount: zoomTests.length,
     zoomTests,
+    regionalZoomTestCount: regionalZoomTests.length,
+    regionalZoomTests,
     metadataMs: Number(metadataElapsedMs.toFixed(2)),
     rankingMs: Number(rankingElapsedMs.toFixed(2)),
     initializationMs: Number(initializationMs.toFixed(2)),
