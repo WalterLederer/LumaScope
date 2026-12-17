@@ -1,14 +1,10 @@
 import './user-data-path';
 import { app, BrowserWindow } from 'electron';
 import * as path from 'node:path';
-import * as fs from 'node:fs';
-import { createHash } from 'node:crypto';
 import App from './app/app';
 import ElectronEvents from './app/events/electron.events';
 import SquirrelEvents from './app/events/squirrel.events';
 import UpdateEvents from './app/events/update.events';
-import { registerAppShutdownTask } from './app/shutdown-tasks';
-import { readAppSettings } from './settings/app-settings';
 
 import { runObfSelectionProbe } from './obf-selection-probe';
 
