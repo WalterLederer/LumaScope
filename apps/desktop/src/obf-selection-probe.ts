@@ -86,6 +86,24 @@ const DISTINCT_FOLLOW_UP_TILES_FOR_SELECTED_CANDIDATE = 4;
 const MAX_BOUNDARY_TILES_TO_TEST = 4;
 const BOUNDARY_TILE_SEARCH_RADIUS = 16;
 
+// Fixed regional samples around Austrian state borders. Coordinates are XYZ z=11
+// tiles chosen near the named border corridors; the renderer, not the label or
+// metadata, determines which OBF actually contains map objects.
+const AUSTRIAN_BOUNDARY_REGION_TILES: Array<{ region: string; tile: ProbeTile }> = [
+  { region: 'Vienna / Lower Austria west', tile: { z: 11, x: 1116, y: 709 } },
+  { region: 'Vienna / Lower Austria north', tile: { z: 11, x: 1117, y: 709 } },
+  { region: 'Vienna / Lower Austria east', tile: { z: 11, x: 1118, y: 710 } },
+  { region: 'Vienna / Lower Austria south', tile: { z: 11, x: 1117, y: 710 } },
+  { region: 'Lower Austria / Burgenland', tile: { z: 11, x: 1120, y: 715 } },
+  { region: 'Burgenland / Styria', tile: { z: 11, x: 1115, y: 717 } },
+  { region: 'Upper Austria / Salzburg', tile: { z: 11, x: 1099, y: 713 } },
+  { region: 'Upper Austria / Styria', tile: { z: 11, x: 1105, y: 714 } },
+  { region: 'Salzburg / Tyrol', tile: { z: 11, x: 1095, y: 716 } },
+  { region: 'Tyrol / Vorarlberg', tile: { z: 11, x: 1082, y: 719 } },
+  { region: 'Carinthia / Styria', tile: { z: 11, x: 1106, y: 719 } },
+  { region: 'Carinthia / Salzburg', tile: { z: 11, x: 1101, y: 719 } }
+];
+
 const encodePathArgument = (value: string): string =>
   'utf8hex:' + Buffer.from(value, 'utf8').toString('hex');
 
@@ -746,6 +764,84 @@ async function executeObfSelectionProbe(addon: AtlasAddon): Promise<void> {
     boundaryTests.push(boundaryAttempt);
     console.info('[OsmAnd OBF selection probe] boundary_test', boundaryAttempt);
   }
+  // Also probe fixed samples in geographically separate Austrian state-border
+  // corridors. These samples are independent of the originally selected tile:
+  // each ranks its own metadata candidates and stops at the first non-empty render.
+  const regionalBoundaryTests: Array<Record<string, unknown>> = [];
+  for (const regionSample of AUSTRIAN_BOUNDARY_REGION_TILES) {
+    const regionTile = regionSample.tile;
+    const key = tileKey(regionTile);
+    if (renderedCoordinateKeys.has(key)) {
+      regionalBoundaryTests.push({
+        region: regionSample.region,
+        tile: regionTile,
+        skipped: 'tile-already-rendered'
+      });
+      continue;
+    }
+
+    const ranked = rankObfCandidates(obfPaths, metadata, regionTile);
+    if (ranked.length < 2) {
+      regionalBoundaryTests.push({
+        region: regionSample.region,
+        tile: regionTile,
+        skipped: 'fewer-than-two-metadata-candidates',
+        rankedCandidates: ranked.map(candidate => path.basename(candidate.path))
+      });
+      continue;
+    }
+
+    const tried: Array<Record<string, unknown>> = [];
+    const regionalAttempt: Record<string, unknown> = {
+      region: regionSample.region,
+      tile: regionTile,
+      rankedCandidates: ranked.map((candidate, index) => ({
+        rank: index + 1,
+        file: path.basename(candidate.path),
+        coverageArea: Number(candidate.coverageArea.toFixed(6))
+      })),
+      hasMapContent: false,
+      selectedObf: null
+    };
+    try {
+      for (let index = 0; index < ranked.length; index++) {
+        const candidate = ranked[index];
+        let switchMs = 0;
+        if (activeObfPath !== candidate.path) {
+          const switchStartedAt = performance.now();
+          if (!addon.setActiveObfMap(candidate.path)) {
+            throw new Error('Native renderer rejected regional-boundary OBF change.');
+          }
+          switchMs = performance.now() - switchStartedAt;
+          activeObfPath = candidate.path;
+        }
+        const result = await renderTile(regionTile, candidate, index + 1, 'boundary');
+        const monochrome = isMonochrome(result.frame.pixels);
+        tried.push({
+          rank: index + 1,
+          file: path.basename(candidate.path),
+          switchMs: Number(switchMs.toFixed(2)),
+          wallMs: Number(result.wallMs.toFixed(2)),
+          nativeRenderMs: Number(result.frame.nativeRenderMs.toFixed(2)),
+          queueWaitMs: Number(result.frame.nativeQueueWaitMs.toFixed(2)),
+          monochrome
+        });
+        if (!monochrome) {
+          regionalAttempt.hasMapContent = true;
+          regionalAttempt.selectedObf = path.basename(candidate.path);
+          regionalAttempt.verifiedBy = index === 0 ? 'metadata-winner' : 'fallback-candidate';
+          break;
+        }
+      }
+    } catch (regionalError) {
+      regionalAttempt.error = regionalError instanceof Error
+        ? regionalError.message : String(regionalError);
+    }
+    regionalAttempt.tried = tried;
+    regionalBoundaryTests.push(regionalAttempt);
+    console.info('[OsmAnd OBF selection probe] regional_boundary_test', regionalAttempt);
+  }
+
   if (activeObfPath !== selectedPath && !addon.setActiveObfMap(selectedPath)) {
     throw new Error('Native renderer could not restore the selected OBF after boundary tests.');
   }
@@ -771,6 +867,8 @@ async function executeObfSelectionProbe(addon: AtlasAddon): Promise<void> {
     slowRenderErrors,
     boundaryTestCount: boundaryTests.length,
     boundaryTests,
+    regionalBoundaryTestCount: regionalBoundaryTests.length,
+    regionalBoundaryTests,
     metadataMs: Number(metadataElapsedMs.toFixed(2)),
     rankingMs: Number(rankingElapsedMs.toFixed(2)),
     initializationMs: Number(initializationMs.toFixed(2)),
