@@ -349,42 +349,52 @@ function getDistinctBenchmarkTiles(
   return result;
 }
 
-function isMonochrome(pixels: Uint8Array): boolean {
-  if (pixels.length < 4 || pixels.length % 4 !== 0) return true;
-  const red = pixels[0];
-  const green = pixels[1];
-  const blue = pixels[2];
-  const alpha = pixels[3];
-  for (let offset = 4; offset < pixels.length; offset += 4) {
-    if (pixels[offset] !== red || pixels[offset + 1] !== green
-      || pixels[offset + 2] !== blue || pixels[offset + 3] !== alpha) return false;
-  }
-  return true;
-}
-
 type RgbaColor = [number, number, number, number];
 
 const EMPTY_TILE_RGBA: RgbaColor = [235, 231, 228, 255];
 
-function countExactColorPixels(pixels: Uint8Array, color: RgbaColor): number {
-  let count = 0;
-  for (let offset = 0; offset + 3 < pixels.length; offset += 4) {
-    if (pixels[offset] === color[0] && pixels[offset + 1] === color[1]
-      && pixels[offset + 2] === color[2] && pixels[offset + 3] === color[3]) {
-      count++;
-    }
-  }
-  return count;
+interface PixelAnalysis {
+  isMonochrome: boolean;
+  isEmptyTile: boolean;
+  uniformColor: RgbaColor | null;
+  emptyColorPixelCount: number;
 }
 
-function getUniformRgbaColor(pixels: Uint8Array): RgbaColor | null {
-  if (pixels.length < 4 || pixels.length % 4 !== 0) return null;
-  const color: RgbaColor = [pixels[0], pixels[1], pixels[2], pixels[3]];
-  for (let offset = 4; offset < pixels.length; offset += 4) {
-    if (pixels[offset] !== color[0] || pixels[offset + 1] !== color[1]
-      || pixels[offset + 2] !== color[2] || pixels[offset + 3] !== color[3]) return null;
+function analyzeRgbaPixels(pixels: Uint8Array): PixelAnalysis {
+  if (pixels.length < 4 || pixels.length % 4 !== 0) {
+    throw new Error('Invalid RGBA pixel buffer length.');
   }
-  return color;
+
+  const firstColor: RgbaColor = [pixels[0], pixels[1], pixels[2], pixels[3]];
+  let isMonochrome = true;
+  let isEmptyTile = true;
+  let emptyColorPixelCount = 0;
+
+  for (let offset = 0; offset < pixels.length; offset += 4) {
+    const red = pixels[offset];
+    const green = pixels[offset + 1];
+    const blue = pixels[offset + 2];
+    const alpha = pixels[offset + 3];
+
+    if (red === EMPTY_TILE_RGBA[0] && green === EMPTY_TILE_RGBA[1]
+      && blue === EMPTY_TILE_RGBA[2] && alpha === EMPTY_TILE_RGBA[3]) {
+      emptyColorPixelCount++;
+    } else {
+      isEmptyTile = false;
+    }
+
+    if (red !== firstColor[0] || green !== firstColor[1]
+      || blue !== firstColor[2] || alpha !== firstColor[3]) {
+      isMonochrome = false;
+    }
+  }
+
+  return {
+    isMonochrome,
+    isEmptyTile,
+    uniformColor: isMonochrome ? firstColor : null,
+    emptyColorPixelCount
+  };
 }
 
 function writeBmp(filePath: string, rgba: Buffer, width: number, height: number): void {
@@ -507,9 +517,9 @@ async function executeObfSelectionProbe(addon: AtlasAddon): Promise<void> {
     candidate: ObfCandidate,
     rank: number,
     frame: AtlasFrame,
-    phase: string
+    phase: string,
+    color: RgbaColor | null
   ): void => {
-    const color = getUniformRgbaColor(frame.pixels);
     if (!color || uniformTileSamplePath) return;
 
     const outputDirectory = path.join(app.getPath('userData'), 'logs', 'obf-selection-probe');
@@ -537,7 +547,7 @@ async function executeObfSelectionProbe(addon: AtlasAddon): Promise<void> {
     candidate: ObfCandidate,
     rank: number,
     phase: 'primary' | 'verification' | 'follow-up' | 'boundary'
-  ): Promise<{ frame: AtlasFrame; wallMs: number }> => {
+  ): Promise<{ frame: AtlasFrame; wallMs: number; pixelAnalysis: PixelAnalysis }> => {
     const bounds = tileBounds(target);
     const longitude = (bounds.west + bounds.east) / 2;
     const latitude = (bounds.south + bounds.north) / 2;
@@ -553,16 +563,18 @@ async function executeObfSelectionProbe(addon: AtlasAddon): Promise<void> {
       throw new Error('Invalid Atlas frame dimensions or RGBA buffer length.');
     }
 
-    const emptyColorPixelCount = countExactColorPixels(frame.pixels, EMPTY_TILE_RGBA);
+    const pixelAnalysis = analyzeRgbaPixels(frame.pixels);
     console.info('[OsmAnd OBF selection probe] empty_color_pixels', {
       tile: target,
       rank,
       file: path.basename(candidate.path),
       phase,
       rgba: EMPTY_TILE_RGBA,
-      pixelCount: emptyColorPixelCount,
+      pixelCount: pixelAnalysis.emptyColorPixelCount,
       totalPixelCount: probeWidth * probeHeight,
-      percentage: Number((emptyColorPixelCount * 100 / (probeWidth * probeHeight)).toFixed(2))
+      percentage: Number((pixelAnalysis.emptyColorPixelCount * 100 / (probeWidth * probeHeight)).toFixed(2)),
+      isEmptyTile: pixelAnalysis.isEmptyTile,
+      isMonochrome: pixelAnalysis.isMonochrome
     });
 
     // The very first render establishes the cold-start baseline. Every later
@@ -582,7 +594,7 @@ async function executeObfSelectionProbe(addon: AtlasAddon): Promise<void> {
       slowRenderErrors.push(diagnostic);
       console.error('[OsmAnd OBF selection probe] slow_render_error', diagnostic);
     }
-    return { frame, wallMs };
+    return { frame, wallMs, pixelAnalysis };
   };
 
   for (let index = 0; index < candidates.length; index++) {
@@ -631,11 +643,11 @@ async function executeObfSelectionProbe(addon: AtlasAddon): Promise<void> {
       // Only a monochrome result triggers neighboring-tile verification.
       const primaryResult = await renderTile(tile, candidate, index + 1, 'primary');
       const primaryFrame = primaryResult.frame;
-      saveUniformTileSample(tile, candidate, index + 1, primaryFrame, 'primary');
+      saveUniformTileSample(tile, candidate, index + 1, primaryFrame, 'primary', primaryResult.pixelAnalysis.uniformColor);
       primaryRenderMs = primaryResult.wallMs;
       primaryNativeRenderMs = primaryFrame.nativeRenderMs;
       primaryQueueWaitMs = primaryFrame.nativeQueueWaitMs;
-      primaryMonochrome = isMonochrome(primaryFrame.pixels);
+      primaryMonochrome = primaryResult.pixelAnalysis.isEmptyTile;
       renderSamples.push({
         wallMs: Number(primaryRenderMs.toFixed(2)),
         nativeRenderMs: Number(primaryNativeRenderMs.toFixed(2)),
@@ -660,11 +672,11 @@ async function executeObfSelectionProbe(addon: AtlasAddon): Promise<void> {
             verificationTile, candidate, index + 1, 'verification'
           );
           const frame = verificationResult.frame;
-          saveUniformTileSample(verificationTile, candidate, index + 1, frame, 'verification');
+          saveUniformTileSample(verificationTile, candidate, index + 1, frame, 'verification', verificationResult.pixelAnalysis.uniformColor);
           verificationRenderMs += verificationResult.wallMs;
           verificationNativeRenderMs += frame.nativeRenderMs;
           verificationRenderCount++;
-          if (!isMonochrome(frame.pixels)) {
+          if (!verificationResult.pixelAnalysis.isEmptyTile) {
             selectedFrame = frame;
             selectedTile = verificationTile;
             verifiedBy = offset.name;
@@ -694,7 +706,7 @@ async function executeObfSelectionProbe(addon: AtlasAddon): Promise<void> {
             nativeRenderMs: Number(frame.nativeRenderMs.toFixed(2)),
             queueWaitMs: Number(frame.nativeQueueWaitMs.toFixed(2)),
             nodeBufferCopyMs: Number(frame.nodeBufferCopyMs.toFixed(2)),
-            monochrome: isMonochrome(frame.pixels)
+            monochrome: benchmarkResult.pixelAnalysis.isEmptyTile
           });
         }
       }
@@ -809,8 +821,8 @@ async function executeObfSelectionProbe(addon: AtlasAddon): Promise<void> {
           activeObfPath = candidate.path;
         }
         const result = await renderTile(boundary.tile, candidate, index + 1, 'boundary');
-        saveUniformTileSample(boundary.tile, candidate, index + 1, result.frame, 'boundary');
-        const monochrome = isMonochrome(result.frame.pixels);
+        saveUniformTileSample(boundary.tile, candidate, index + 1, result.frame, 'boundary', result.pixelAnalysis.uniformColor);
+        const monochrome = result.pixelAnalysis.isEmptyTile;
         tried.push({
           rank: index + 1,
           file: path.basename(candidate.path),
@@ -887,8 +899,8 @@ async function executeObfSelectionProbe(addon: AtlasAddon): Promise<void> {
           activeObfPath = candidate.path;
         }
         const result = await renderTile(regionTile, candidate, index + 1, 'boundary');
-        saveUniformTileSample(regionTile, candidate, index + 1, result.frame, 'regional-boundary');
-        const monochrome = isMonochrome(result.frame.pixels);
+        saveUniformTileSample(regionTile, candidate, index + 1, result.frame, 'regional-boundary', result.pixelAnalysis.uniformColor);
+        const monochrome = result.pixelAnalysis.isEmptyTile;
         tried.push({
           rank: index + 1,
           file: path.basename(candidate.path),
