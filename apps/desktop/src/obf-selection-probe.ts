@@ -81,8 +81,7 @@ const TILE_SIZE = 1024;
 const RENDERER_ZOOM_OFFSET = Math.log2(TILE_SIZE / 256);
 const DEFAULT_PROBE_TILE: ProbeTile = { z: 11, x: 1112, y: 710 };
 const WORLD_MAP_MAX_ZOOM = 6;
-const SPARSE_TILE_BMP_THRESHOLD_PERCENT = 50;
-const MAX_SPARSE_TILE_BMPS = 32;
+const MAX_NONEMPTY_TILE_BMPS = 32;
 const METADATA_TIMEOUT_MS = 180000;
 const DISTINCT_FOLLOW_UP_TILES_FOR_SELECTED_CANDIDATE = 4;
 const MAX_BOUNDARY_TILES_TO_TEST = 4;
@@ -512,9 +511,9 @@ async function executeObfSelectionProbe(addon: AtlasAddon): Promise<void> {
   let selected: { candidate: ObfCandidate; frame: AtlasFrame; tile: ProbeTile; verifiedBy: string } | null = null;
 
   let totalRenderRequestCount = 0;
-  const sparseTileBmpPaths: string[] = [];
+  const nonemptyTileBmpPaths: string[] = [];
   const slowRenderErrors: Array<Record<string, unknown>> = [];
-  const saveSparseTileSample = (
+  const saveNonemptyTileSample = (
     target: ProbeTile,
     candidate: ObfCandidate,
     rank: number,
@@ -523,13 +522,13 @@ async function executeObfSelectionProbe(addon: AtlasAddon): Promise<void> {
     emptyColorPixelCount: number,
     isEmptyTile: boolean
   ): void => {
+    if (isEmptyTile) return;
     const rendererZoom = target.z + RENDERER_ZOOM_OFFSET;
     const totalPixelCount = frame.width * frame.height;
     const emptyPercentage = emptyColorPixelCount * 100 / totalPixelCount;
-    if (emptyPercentage < SPARSE_TILE_BMP_THRESHOLD_PERCENT) return;
-    if (sparseTileBmpPaths.length >= MAX_SPARSE_TILE_BMPS) {
-      console.warn('[OsmAnd OBF selection probe] sparse_tile_bmp_limit_reached', {
-        maximum: MAX_SPARSE_TILE_BMPS,
+    if (nonemptyTileBmpPaths.length >= MAX_NONEMPTY_TILE_BMPS) {
+      console.warn('[OsmAnd OBF selection probe] nonempty_tile_bmp_limit_reached', {
+        maximum: MAX_NONEMPTY_TILE_BMPS,
         tile: target,
         rank,
         phase,
@@ -541,15 +540,14 @@ async function executeObfSelectionProbe(addon: AtlasAddon): Promise<void> {
     const outputDirectory = path.join(app.getPath('userData'), 'logs', 'obf-selection-probe');
     fs.mkdirSync(outputDirectory, { recursive: true });
     const safeCandidateName = path.basename(candidate.path).replace(/[^a-zA-Z0-9._-]/g, '_');
-    const tileStatus = isEmptyTile ? 'empty' : 'nonempty';
     const outputPath = path.join(
       outputDirectory,
-      'sparse-' + tileStatus + '-' + phase + '-z' + target.z + '-x' + target.x + '-y' + target.y
+      'nonempty-' + phase + '-z' + target.z + '-x' + target.x + '-y' + target.y
         + '-rz' + rendererZoom + '-rank' + rank + '-' + safeCandidateName + '.bmp'
     );
     writeBmp(outputPath, frame.pixels, frame.width, frame.height);
-    sparseTileBmpPaths.push(outputPath);
-    console.info('[OsmAnd OBF selection probe] sparse_tile_bmp_saved', {
+    nonemptyTileBmpPaths.push(outputPath);
+    console.info('[OsmAnd OBF selection probe] nonempty_tile_bmp_saved', {
       tile: target,
       rank,
       file: path.basename(candidate.path),
@@ -602,7 +600,7 @@ async function executeObfSelectionProbe(addon: AtlasAddon): Promise<void> {
       isEmptyTile: pixelAnalysis.isEmptyTile,
       isMonochrome: pixelAnalysis.isMonochrome
     });
-    saveSparseTileSample(
+    saveNonemptyTileSample(
       target, candidate, rank, frame, phase,
       pixelAnalysis.emptyColorPixelCount, pixelAnalysis.isEmptyTile
     );
@@ -1192,10 +1190,9 @@ async function executeObfSelectionProbe(addon: AtlasAddon): Promise<void> {
     candidateSwitchCount: Math.max(0, attempts.length - 1),
     candidatesProbed: attempts.length,
     renderRequests: totalRenderRequestCount,
-    sparseTileBmpCount: sparseTileBmpPaths.length,
-    sparseTileBmpPaths,
-    sparseTileBmpThresholdPercent: SPARSE_TILE_BMP_THRESHOLD_PERCENT,
-    maxSparseTileBmps: MAX_SPARSE_TILE_BMPS,
+    nonemptyTileBmpCount: nonemptyTileBmpPaths.length,
+    nonemptyTileBmpPaths,
+    maxNonemptyTileBmps: MAX_NONEMPTY_TILE_BMPS,
     slowRenderErrorCount: slowRenderErrors.length,
     slowRenderErrors,
     boundaryTestCount: boundaryTests.length,
