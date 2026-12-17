@@ -454,6 +454,7 @@ async function executeObfSelectionProbe(addon: AtlasAddon): Promise<void> {
     let benchmarkError: string | null = null;
     let verificationRenderMs = 0;
     let verificationNativeRenderMs = 0;
+    let verificationRenderCount = 0;
     const renderSamples: Array<{
       wallMs: number;
       nativeRenderMs: number;
@@ -509,6 +510,7 @@ async function executeObfSelectionProbe(addon: AtlasAddon): Promise<void> {
           const frame = await renderTile(verificationTile);
           verificationRenderMs += performance.now() - verificationStartedAt;
           verificationNativeRenderMs += frame.nativeRenderMs;
+          verificationRenderCount++;
           if (!isMonochrome(frame.pixels)) {
             selectedFrame = frame;
             selectedTile = verificationTile;
@@ -559,6 +561,7 @@ async function executeObfSelectionProbe(addon: AtlasAddon): Promise<void> {
       steadyStateMaxMs: steadySamples.length ? steadySamples[steadySamples.length - 1] : null,
       verificationRenderMs: Number(verificationRenderMs.toFixed(2)),
       verificationNativeRenderMs: Number(verificationNativeRenderMs.toFixed(2)),
+      verificationRenderCount,
       primaryMonochrome,
       verifiedBy,
       elapsedMs: Number((performance.now() - attemptStartedAt).toFixed(2)),
