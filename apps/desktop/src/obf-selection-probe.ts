@@ -487,11 +487,13 @@ async function executeObfSelectionProbe(addon: AtlasAddon): Promise<void> {
     const bounds = tileBounds(target);
     const longitude = (bounds.west + bounds.east) / 2;
     const latitude = (bounds.south + bounds.north) / 2;
+    // Reserve the XYZ coordinate before dispatch so even a failed native
+    // request is never submitted a second time during this probe run.
+    renderedCoordinateKeys.add(tileKey(target));
     const startedAt = performance.now();
     const frame = await addon.render(longitude, latitude, target.z, 0, probeWidth, probeHeight);
     const wallMs = performance.now() - startedAt;
     totalRenderRequestCount++;
-    renderedCoordinateKeys.add(tileKey(target));
     if (frame.width !== probeWidth || frame.height !== probeHeight
       || frame.pixels.length !== probeWidth * probeHeight * 4) {
       throw new Error('Invalid Atlas frame dimensions or RGBA buffer length.');
