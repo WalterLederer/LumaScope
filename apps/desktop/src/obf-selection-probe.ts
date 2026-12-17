@@ -451,6 +451,9 @@ async function executeObfSelectionProbe(addon: AtlasAddon): Promise<void> {
     let selectedFrame: AtlasFrame | null = null;
     let selectedTile = tile;
     let error: string | null = null;
+    let benchmarkError: string | null = null;
+    let verificationRenderMs = 0;
+    let verificationNativeRenderMs = 0;
     const renderSamples: Array<{
       wallMs: number;
       nativeRenderMs: number;
@@ -458,8 +461,13 @@ async function executeObfSelectionProbe(addon: AtlasAddon): Promise<void> {
       nodeBufferCopyMs: number;
       monochrome: boolean;
     }> = [];
-    let verificationRenderMs = 0;
-    let verificationNativeRenderMs = 0;
+    const steadyStateSamples: Array<{
+      wallMs: number;
+      nativeRenderMs: number;
+      queueWaitMs: number;
+      nodeBufferCopyMs: number;
+      monochrome: boolean;
+    }> = [];
 
     try {
       if (index > 0) {
@@ -470,36 +478,28 @@ async function executeObfSelectionProbe(addon: AtlasAddon): Promise<void> {
         switchMs = performance.now() - switchStartedAt;
       }
 
-      // Keep the first render as a separate cold/warm-up measurement. The
-      // following requests show steady-state throughput for this same OBF.
-      for (let repetition = 0; repetition < RENDER_REPETITIONS_PER_CANDIDATE; repetition++) {
-        const renderStartedAt = performance.now();
-        const frame = await renderTile(tile);
-        const wallMs = performance.now() - renderStartedAt;
-        const monochrome = isMonochrome(frame.pixels);
-        renderSamples.push({
-          wallMs: Number(wallMs.toFixed(2)),
-          nativeRenderMs: Number(frame.nativeRenderMs.toFixed(2)),
-          queueWaitMs: Number(frame.nativeQueueWaitMs.toFixed(2)),
-          nodeBufferCopyMs: Number(frame.nodeBufferCopyMs.toFixed(2)),
-          monochrome
-        });
-        if (repetition === 0) {
-          primaryRenderMs = wallMs;
-          primaryNativeRenderMs = frame.nativeRenderMs;
-          primaryQueueWaitMs = frame.nativeQueueWaitMs;
-          primaryMonochrome = monochrome;
-        }
-        // Keep a useful output frame, but continue rendering every configured
-        // candidate so the benchmark is not biased by the first successful map.
-        if (!monochrome && !selectedFrame) {
-          selectedFrame = frame;
-          verifiedBy = 'primary-tile';
-        }
-      }
+      // Selection is deliberately short: one primary tile per candidate.
+      // Only a monochrome result triggers neighboring-tile verification.
+      const primaryStartedAt = performance.now();
+      const primaryFrame = await renderTile(tile);
+      primaryRenderMs = performance.now() - primaryStartedAt;
+      primaryNativeRenderMs = primaryFrame.nativeRenderMs;
+      primaryQueueWaitMs = primaryFrame.nativeQueueWaitMs;
+      primaryMonochrome = isMonochrome(primaryFrame.pixels);
+      renderSamples.push({
+        wallMs: Number(primaryRenderMs.toFixed(2)),
+        nativeRenderMs: Number(primaryNativeRenderMs.toFixed(2)),
+        queueWaitMs: Number(primaryQueueWaitMs.toFixed(2)),
+        nodeBufferCopyMs: Number(primaryFrame.nodeBufferCopyMs.toFixed(2)),
+        monochrome: primaryMonochrome
+      });
 
-      if (primaryMonochrome) {
-        // Only monochrome primary tiles justify neighboring-tile checks.
+      if (!primaryMonochrome) {
+        selectedFrame = primaryFrame;
+        verifiedBy = 'primary-tile';
+      } else {
+        // A single XYZ tile can be empty by chance. Probe adjacent tiles only
+        // in this ambiguous case, stopping as soon as one contains map data.
         for (const offset of neighborOffsets) {
           const x = tile.x + offset.dx;
           const y = tile.y + offset.dy;
@@ -510,20 +510,38 @@ async function executeObfSelectionProbe(addon: AtlasAddon): Promise<void> {
           verificationRenderMs += performance.now() - verificationStartedAt;
           verificationNativeRenderMs += frame.nativeRenderMs;
           if (!isMonochrome(frame.pixels)) {
-            if (!selectedFrame) {
-              selectedFrame = frame;
-              selectedTile = verificationTile;
-              verifiedBy = offset.name;
-            }
+            selectedFrame = frame;
+            selectedTile = verificationTile;
+            verifiedBy = offset.name;
             break;
           }
         }
       }
+
+      // Repeated requests measure steady-state throughput only for the first
+      // candidate that actually produces map content. They are not selection
+      // work and must never be spent on candidates already ruled out.
+      if (selectedFrame) {
+        for (let repetition = 1; repetition < RENDER_REPETITIONS_PER_CANDIDATE; repetition++) {
+          const renderStartedAt = performance.now();
+          const frame = await renderTile(selectedTile);
+          const wallMs = performance.now() - renderStartedAt;
+          steadyStateSamples.push({
+            wallMs: Number(wallMs.toFixed(2)),
+            nativeRenderMs: Number(frame.nativeRenderMs.toFixed(2)),
+            queueWaitMs: Number(frame.nativeQueueWaitMs.toFixed(2)),
+            nodeBufferCopyMs: Number(frame.nodeBufferCopyMs.toFixed(2)),
+            monochrome: isMonochrome(frame.pixels)
+          });
+        }
+      }
     } catch (probeError) {
-      error = probeError instanceof Error ? probeError.message : String(probeError);
+      const message = probeError instanceof Error ? probeError.message : String(probeError);
+      if (selectedFrame) benchmarkError = message;
+      else error = message;
     }
 
-    const steadySamples = renderSamples.slice(1).map(sample => sample.wallMs).sort((a, b) => a - b);
+    const steadySamples = steadyStateSamples.map(sample => sample.wallMs).sort((a, b) => a - b);
     const median = steadySamples.length
       ? steadySamples[Math.floor(steadySamples.length / 2)]
       : null;
@@ -535,6 +553,7 @@ async function executeObfSelectionProbe(addon: AtlasAddon): Promise<void> {
       primaryNativeRenderMs: Number(primaryNativeRenderMs.toFixed(2)),
       primaryQueueWaitMs: Number(primaryQueueWaitMs.toFixed(2)),
       renderSamples,
+      steadyStateSamples,
       steadyStateMedianMs: median,
       steadyStateMinMs: steadySamples.length ? steadySamples[0] : null,
       steadyStateMaxMs: steadySamples.length ? steadySamples[steadySamples.length - 1] : null,
@@ -544,13 +563,17 @@ async function executeObfSelectionProbe(addon: AtlasAddon): Promise<void> {
       verifiedBy,
       elapsedMs: Number((performance.now() - attemptStartedAt).toFixed(2)),
       hasMapContent: selectedFrame !== null,
-      error
+      error,
+      benchmarkError
     };
     attempts.push(attempt);
     console.info('[OsmAnd OBF selection probe] candidate_result', attempt);
 
-    if (selectedFrame && !selected) {
+    if (selectedFrame) {
       selected = { candidate, frame: selectedFrame, tile: selectedTile, verifiedBy };
+      // The first successful candidate is the selected candidate. Do not
+      // render any lower-ranked OBF files.
+      break;
     }
   }
 
