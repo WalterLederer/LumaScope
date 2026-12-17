@@ -82,6 +82,7 @@ const RENDERER_ZOOM_OFFSET = Math.log2(TILE_SIZE / 256);
 const DEFAULT_PROBE_TILE: ProbeTile = { z: 11, x: 1112, y: 710 };
 const WORLD_MAP_MAX_ZOOM = 6;
 const METADATA_TIMEOUT_MS = 180000;
+const RENDER_REPETITIONS_PER_CANDIDATE = 5;
 
 const encodePathArgument = (value: string): string =>
   'utf8hex:' + Buffer.from(value, 'utf8').toString('hex');
@@ -89,7 +90,7 @@ const encodePathArgument = (value: string): string =>
 const canonicalPathKey = (value: string): string =>
   path.resolve(value).replace(/\\/g, '/').toLocaleLowerCase('en-US');
 
-function readConfiguredObfFiles(): string[] {
+function readAllConfiguredObfFiles(): string[] {
   const settings = readAppSettings() as Record<string, unknown>;
   const offline = settings.offline && typeof settings.offline === 'object'
     ? settings.offline as { paths?: unknown }
@@ -98,7 +99,9 @@ function readConfiguredObfFiles(): string[] {
   const paths = entries.flatMap(entry => {
     if (!entry || typeof entry !== 'object') return [];
     const item = entry as { type?: unknown; enabled?: unknown; path?: unknown };
-    if (item.type !== 'obf' || item.enabled !== true || typeof item.path !== 'string') return [];
+    // The probe deliberately includes disabled OBF entries too: it benchmarks
+    // every configured map without changing the user's activation settings.
+    if (item.type !== 'obf' || typeof item.path !== 'string') return [];
     const resolved = path.resolve(item.path);
     return fs.existsSync(resolved) && fs.statSync(resolved).isFile() ? [resolved] : [];
   });
@@ -367,8 +370,8 @@ async function executeObfSelectionProbe(addon: AtlasAddon): Promise<void> {
   const styleFile = readStyleFile(resourcesRoot);
   if (!fs.existsSync(styleFile)) throw new Error('OsmAnd rendering style not found: ' + styleFile);
 
-  const obfPaths = readConfiguredObfFiles();
-  if (!obfPaths.length) throw new Error('No enabled, existing OBF files are configured in Offline Files.');
+  const obfPaths = readAllConfiguredObfFiles();
+  if (!obfPaths.length) throw new Error('No existing OBF files are configured in offline.paths.');
 
   const tile = readProbeTileFromEnvironment();
   const metadataStartedAt = performance.now();
@@ -384,6 +387,7 @@ async function executeObfSelectionProbe(addon: AtlasAddon): Promise<void> {
     xyzZoom: tile.z,
     rendererZoom: tile.z + RENDERER_ZOOM_OFFSET,
     configuredCount: obfPaths.length,
+    renderRepetitionsPerCandidate: RENDER_REPETITIONS_PER_CANDIDATE,
     rankedCount: candidates.length,
     candidates: candidates.map((candidate, index) => ({
       rank: index + 1,
@@ -440,15 +444,22 @@ async function executeObfSelectionProbe(addon: AtlasAddon): Promise<void> {
     const attemptStartedAt = performance.now();
     let switchMs = 0;
     let primaryRenderMs = 0;
-    let verificationRenderMs = 0;
     let primaryNativeRenderMs = 0;
     let primaryQueueWaitMs = 0;
-    let verificationNativeRenderMs = 0;
     let primaryMonochrome = true;
     let verifiedBy = 'none';
     let selectedFrame: AtlasFrame | null = null;
     let selectedTile = tile;
     let error: string | null = null;
+    const renderSamples: Array<{
+      wallMs: number;
+      nativeRenderMs: number;
+      queueWaitMs: number;
+      nodeBufferCopyMs: number;
+      monochrome: boolean;
+    }> = [];
+    let verificationRenderMs = 0;
+    let verificationNativeRenderMs = 0;
 
     try {
       if (index > 0) {
@@ -459,18 +470,36 @@ async function executeObfSelectionProbe(addon: AtlasAddon): Promise<void> {
         switchMs = performance.now() - switchStartedAt;
       }
 
-      const primaryStartedAt = performance.now();
-      const primaryFrame = await renderTile(tile);
-      primaryRenderMs = performance.now() - primaryStartedAt;
-      primaryNativeRenderMs = primaryFrame.nativeRenderMs;
-      primaryQueueWaitMs = primaryFrame.nativeQueueWaitMs;
-      primaryMonochrome = isMonochrome(primaryFrame.pixels);
-      if (!primaryMonochrome) {
-        selectedFrame = primaryFrame;
-        verifiedBy = 'primary-tile';
-      } else {
-        // A single XYZ tile may be empty by chance. Only in that case inspect
-        // four adjacent visible-area tiles; stop at the first tile with content.
+      // Keep the first render as a separate cold/warm-up measurement. The
+      // following requests show steady-state throughput for this same OBF.
+      for (let repetition = 0; repetition < RENDER_REPETITIONS_PER_CANDIDATE; repetition++) {
+        const renderStartedAt = performance.now();
+        const frame = await renderTile(tile);
+        const wallMs = performance.now() - renderStartedAt;
+        const monochrome = isMonochrome(frame.pixels);
+        renderSamples.push({
+          wallMs: Number(wallMs.toFixed(2)),
+          nativeRenderMs: Number(frame.nativeRenderMs.toFixed(2)),
+          queueWaitMs: Number(frame.nativeQueueWaitMs.toFixed(2)),
+          nodeBufferCopyMs: Number(frame.nodeBufferCopyMs.toFixed(2)),
+          monochrome
+        });
+        if (repetition === 0) {
+          primaryRenderMs = wallMs;
+          primaryNativeRenderMs = frame.nativeRenderMs;
+          primaryQueueWaitMs = frame.nativeQueueWaitMs;
+          primaryMonochrome = monochrome;
+        }
+        // Keep a useful output frame, but continue rendering every configured
+        // candidate so the benchmark is not biased by the first successful map.
+        if (!monochrome && !selectedFrame) {
+          selectedFrame = frame;
+          verifiedBy = 'primary-tile';
+        }
+      }
+
+      if (primaryMonochrome) {
+        // Only monochrome primary tiles justify neighboring-tile checks.
         for (const offset of neighborOffsets) {
           const x = tile.x + offset.dx;
           const y = tile.y + offset.dy;
@@ -481,9 +510,11 @@ async function executeObfSelectionProbe(addon: AtlasAddon): Promise<void> {
           verificationRenderMs += performance.now() - verificationStartedAt;
           verificationNativeRenderMs += frame.nativeRenderMs;
           if (!isMonochrome(frame.pixels)) {
-            selectedFrame = frame;
-            selectedTile = verificationTile;
-            verifiedBy = offset.name;
+            if (!selectedFrame) {
+              selectedFrame = frame;
+              selectedTile = verificationTile;
+              verifiedBy = offset.name;
+            }
             break;
           }
         }
@@ -492,6 +523,10 @@ async function executeObfSelectionProbe(addon: AtlasAddon): Promise<void> {
       error = probeError instanceof Error ? probeError.message : String(probeError);
     }
 
+    const steadySamples = renderSamples.slice(1).map(sample => sample.wallMs).sort((a, b) => a - b);
+    const median = steadySamples.length
+      ? steadySamples[Math.floor(steadySamples.length / 2)]
+      : null;
     const attempt = {
       rank: index + 1,
       file: path.basename(candidate.path),
@@ -499,20 +534,23 @@ async function executeObfSelectionProbe(addon: AtlasAddon): Promise<void> {
       primaryRenderMs: Number(primaryRenderMs.toFixed(2)),
       primaryNativeRenderMs: Number(primaryNativeRenderMs.toFixed(2)),
       primaryQueueWaitMs: Number(primaryQueueWaitMs.toFixed(2)),
+      renderSamples,
+      steadyStateMedianMs: median,
+      steadyStateMinMs: steadySamples.length ? steadySamples[0] : null,
+      steadyStateMaxMs: steadySamples.length ? steadySamples[steadySamples.length - 1] : null,
       verificationRenderMs: Number(verificationRenderMs.toFixed(2)),
       verificationNativeRenderMs: Number(verificationNativeRenderMs.toFixed(2)),
       primaryMonochrome,
       verifiedBy,
       elapsedMs: Number((performance.now() - attemptStartedAt).toFixed(2)),
-      accepted: selectedFrame !== null,
+      hasMapContent: selectedFrame !== null,
       error
     };
     attempts.push(attempt);
     console.info('[OsmAnd OBF selection probe] candidate_result', attempt);
 
-    if (selectedFrame) {
+    if (selectedFrame && !selected) {
       selected = { candidate, frame: selectedFrame, tile: selectedTile, verifiedBy };
-      break;
     }
   }
 
@@ -520,7 +558,7 @@ async function executeObfSelectionProbe(addon: AtlasAddon): Promise<void> {
     console.error('[OsmAnd OBF selection probe] no_candidate_produced_map_content', {
       tile, attempts
     });
-    throw new Error('Every ranked OBF candidate produced an empty or monochrome probe area.');
+    throw new Error('No configured OBF candidate produced map content in the probe area.');
   }
 
   const outputDirectory = path.join(app.getPath('userData'), 'logs', 'obf-selection-probe');
@@ -538,6 +576,8 @@ async function executeObfSelectionProbe(addon: AtlasAddon): Promise<void> {
     verifiedBy: selected.verifiedBy,
     candidatesTried: attempts.length,
     candidateSwitchCount: Math.max(0, attempts.length - 1),
+    candidatesBenchmarked: attempts.length,
+    renderRequests: attempts.reduce((sum, attempt) => sum + (Array.isArray(attempt.renderSamples) ? attempt.renderSamples.length : 0), 0),
     metadataMs: Number(metadataElapsedMs.toFixed(2)),
     rankingMs: Number(rankingElapsedMs.toFixed(2)),
     initializationMs: Number(initializationMs.toFixed(2)),
