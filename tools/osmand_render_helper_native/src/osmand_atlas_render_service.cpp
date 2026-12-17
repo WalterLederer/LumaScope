@@ -805,6 +805,10 @@ bool OsmAndAtlasRenderService::setActiveObfMap(const QString& obfFile, QString& 
         if (currentPath.compare(requestedPath, Qt::CaseInsensitive) == 0)
             return true;
     }
+    if (_impl->obfSourceIds.size() != 1) {
+        errorMessage = QStringLiteral("In-place OBF switching requires exactly one active source.");
+        return false;
+    }
 
     // Add and validate the replacement before removing the current source.
     // The collection and its ObfMapObjectsProvider stay alive throughout every
