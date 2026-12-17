@@ -145,212 +145,61 @@ set(ENV{OSMAND_SYSTEM_QT} "1")
 # Include Qt configuration (will skip embedded Qt due to OSMAND_SYSTEM_QT)
 include("${OSMAND_VENDOR_ROOT}/build/qt.cmake")
 
-# OsmAndCore clears the Atlas framebuffer with an opaque alpha value, even when
-# only vector symbols are rendered. Make that alpha configurable per helper
-# process so labels-only tiles can retain the transparent QOpenGLWidget clear,
-# without changing normal OsmAnd Atlas rendering.
+# Verify that the selected OsmAnd SDK already contains all LumaScope
+# modifications. CMake must never modify vendored SDK source files.
+
 set(OSMAND_ATLAS_RENDERER_OPENGL_SOURCE
     "${OSMAND_VENDOR_ROOT}/core/src/Map/OpenGL/AtlasMapRenderer_OpenGL.cpp")
-if(NOT EXISTS "${OSMAND_ATLAS_RENDERER_OPENGL_SOURCE}")
-    message(FATAL_ERROR "Missing OsmAnd Atlas renderer source: ${OSMAND_ATLAS_RENDERER_OPENGL_SOURCE}")
-endif()
-
-file(READ "${OSMAND_ATLAS_RENDERER_OPENGL_SOURCE}" _osmand_atlas_renderer_source)
-set(_osmand_opaque_clear
-    "glClearColor(currentState.backgroundColor.r, currentState.backgroundColor.g, currentState.backgroundColor.b, 1.0f);")
-set(_osmand_configurable_clear
-    "glClearColor(currentState.backgroundColor.r, currentState.backgroundColor.g, currentState.backgroundColor.b, qEnvironmentVariableIntValue(\"OSMAND_ATLAS_TRANSPARENT_BACKGROUND\") > 0 ? 0.0f : 1.0f);")
-string(FIND "${_osmand_atlas_renderer_source}" "${_osmand_opaque_clear}" _osmand_opaque_clear_index)
-if(NOT _osmand_opaque_clear_index EQUAL -1)
-    string(REPLACE "${_osmand_opaque_clear}" "${_osmand_configurable_clear}"
-        _osmand_atlas_renderer_source "${_osmand_atlas_renderer_source}")
-    file(WRITE "${OSMAND_ATLAS_RENDERER_OPENGL_SOURCE}" "${_osmand_atlas_renderer_source}")
-else()
-    string(FIND "${_osmand_atlas_renderer_source}" "${_osmand_configurable_clear}" _osmand_configurable_clear_index)
-    if(_osmand_configurable_clear_index EQUAL -1)
-        message(FATAL_ERROR "Could not locate the expected OsmAnd Atlas framebuffer clear call; review the OsmAndCore source version before building.")
-    endif()
-endif()
-
-# OsmAnd's standard detailedZoom currently affects line-style evaluation, but
-# ObfMapObjectsProvider still selects OBF map sections and filters map objects
-# with request.zoom. Use detailedZoom for those data-selection decisions while
-# keeping tileBBox31 based on request.zoom, so the geographic tile extent and
-# the renderer's camera remain unchanged.
 set(OSMAND_OBF_MAP_OBJECTS_PROVIDER_SOURCE
     "${OSMAND_VENDOR_ROOT}/core/src/Map/ObfMapObjectsProvider_P.cpp")
-if(NOT EXISTS "${OSMAND_OBF_MAP_OBJECTS_PROVIDER_SOURCE}")
-    message(FATAL_ERROR "Missing OsmAnd OBF map objects provider source: ${OSMAND_OBF_MAP_OBJECTS_PROVIDER_SOURCE}")
-endif()
-
-file(READ "${OSMAND_OBF_MAP_OBJECTS_PROVIDER_SOURCE}" _osmand_obf_map_objects_source)
-set(_osmand_detail_zoom_patch_marker
-    "// LumaScope: select OBF map objects using detailedZoom without changing tileBBox31.")
-string(FIND "${_osmand_obf_map_objects_source}" "${_osmand_detail_zoom_patch_marker}" _osmand_detail_zoom_patch_index)
-if(_osmand_detail_zoom_patch_index EQUAL -1)
-    set(_osmand_zoom_declaration_anchor
-        "    const auto zoom = request.zoom;\n    const auto tileBBox31")
-    set(_osmand_zoom_declaration_replacement
-        "    const auto zoom = request.zoom;\n    ${_osmand_detail_zoom_patch_marker}\n    const auto detailedZoom = request.detailedZoom != InvalidZoomLevel ? request.detailedZoom : request.zoom;\n    const auto tileBBox31")
-    string(FIND "${_osmand_obf_map_objects_source}" "${_osmand_zoom_declaration_anchor}" _osmand_zoom_declaration_index)
-    if(_osmand_zoom_declaration_index EQUAL -1)
-        message(FATAL_ERROR "Could not locate the expected OBF tile zoom declaration; review the OsmAndCore source version.")
-    endif()
-    string(REPLACE "${_osmand_zoom_declaration_anchor}" "${_osmand_zoom_declaration_replacement}"
-        _osmand_obf_map_objects_source "${_osmand_obf_map_objects_source}")
-
-    set(_osmand_data_interface_zoom_anchor
-        "&tileBBox31,\n        request.zoom,\n        request.zoom,\n        requiredDataTypes);")
-    set(_osmand_data_interface_zoom_replacement
-        "&tileBBox31,\n        detailedZoom,\n        detailedZoom,\n        requiredDataTypes);")
-    string(FIND "${_osmand_obf_map_objects_source}" "${_osmand_data_interface_zoom_anchor}" _osmand_data_interface_zoom_index)
-    if(_osmand_data_interface_zoom_index EQUAL -1)
-        message(FATAL_ERROR "Could not locate the expected OBF data-interface zoom arguments.")
-    endif()
-    string(REPLACE "${_osmand_data_interface_zoom_anchor}" "${_osmand_data_interface_zoom_replacement}"
-        _osmand_obf_map_objects_source "${_osmand_obf_map_objects_source}")
-
-    set(_osmand_map_object_load_zoom_anchor
-        "owner->environment,\n            request.zoom,\n            &tileBBox31,")
-    set(_osmand_map_object_load_zoom_replacement
-        "owner->environment,\n            detailedZoom,\n            &tileBBox31,")
-    string(FIND "${_osmand_obf_map_objects_source}" "${_osmand_map_object_load_zoom_anchor}" _osmand_map_object_load_zoom_index)
-    if(_osmand_map_object_load_zoom_index EQUAL -1)
-        message(FATAL_ERROR "Could not locate the expected OBF map-object loading zoom arguments.")
-    endif()
-    string(REPLACE "${_osmand_map_object_load_zoom_anchor}" "${_osmand_map_object_load_zoom_replacement}"
-        _osmand_obf_map_objects_source "${_osmand_obf_map_objects_source}")
-
-    file(WRITE "${OSMAND_OBF_MAP_OBJECTS_PROVIDER_SOURCE}" "${_osmand_obf_map_objects_source}")
-else()
-    string(FIND "${_osmand_obf_map_objects_source}" "const auto detailedZoom = request.detailedZoom" _osmand_detail_zoom_declaration_index)
-    if(_osmand_detail_zoom_declaration_index EQUAL -1)
-        message(FATAL_ERROR "The OsmAnd OBF detailedZoom patch marker exists but its implementation is missing.")
-    endif()
-endif()
-
-# Do not silently accept a partially patched SDK source. Both the data-interface
-# query and the object loader must receive detailedZoom, while tileBBox31 keeps
-# the original request.zoom extent.
-string(FIND "${_osmand_obf_map_objects_source}" "&tileBBox31,\n        detailedZoom,\n        detailedZoom,\n        requiredDataTypes);" _osmand_data_interface_detail_zoom_check)
-string(FIND "${_osmand_obf_map_objects_source}" "owner->environment,\n            detailedZoom,\n            &tileBBox31," _osmand_object_loader_detail_zoom_check)
-if(_osmand_data_interface_detail_zoom_check EQUAL -1 OR _osmand_object_loader_detail_zoom_check EQUAL -1)
-    message(FATAL_ERROR "The OsmAnd OBF detailedZoom patch is incomplete; refusing to build with mixed zoom selection.")
-endif()
-
-# Emit one native diagnostic for each distinct base/detail zoom pair reaching
-# ObfMapObjectsProvider. This confirms that the CMake-time SDK patch is active
-# in the actual OBF data-selection path, not merely in the raster style path.
-set(_osmand_obf_detail_zoom_diagnostic_marker
-    "// LumaScope: log the zoom pair used for OBF map-object selection.")
-string(FIND "${_osmand_obf_map_objects_source}" "${_osmand_obf_detail_zoom_diagnostic_marker}" _osmand_obf_detail_zoom_diagnostic_index)
-if(_osmand_obf_detail_zoom_diagnostic_index EQUAL -1)
-    set(_osmand_obf_detail_zoom_diagnostic_anchor
-        "    const auto detailedZoom = request.detailedZoom != InvalidZoomLevel ? request.detailedZoom : request.zoom;")
-    set(_osmand_obf_detail_zoom_diagnostic_replacement
-        "    const auto detailedZoom = request.detailedZoom != InvalidZoomLevel ? request.detailedZoom : request.zoom;\n    ${_osmand_obf_detail_zoom_diagnostic_marker}\n    static std::atomic<int> lastLoggedZoomPair{-1};\n    const auto diagnosticZoomPair = static_cast<int>(request.zoom) * 64 + static_cast<int>(detailedZoom);\n    const auto previousLoggedZoomPair = lastLoggedZoomPair.exchange(diagnosticZoomPair);\n    if (previousLoggedZoomPair != diagnosticZoomPair)\n        std::fprintf(stderr, \"[Atlas][obf-detail-zoom] request_zoom=%d detailed_zoom=%d\\n\", static_cast<int>(request.zoom), static_cast<int>(detailedZoom));")
-    string(FIND "${_osmand_obf_map_objects_source}" "${_osmand_obf_detail_zoom_diagnostic_anchor}" _osmand_obf_detail_zoom_diagnostic_anchor_index)
-    if(_osmand_obf_detail_zoom_diagnostic_anchor_index EQUAL -1)
-        message(FATAL_ERROR "Could not locate the detailedZoom declaration for native OBF diagnostics.")
-    endif()
-    string(REPLACE "${_osmand_obf_detail_zoom_diagnostic_anchor}" "${_osmand_obf_detail_zoom_diagnostic_replacement}"
-        _osmand_obf_map_objects_source "${_osmand_obf_map_objects_source}")
-    string(PREPEND _osmand_obf_map_objects_source "#include <atomic>\n#include <cstdio>\n")
-    file(WRITE "${OSMAND_OBF_MAP_OBJECTS_PROVIDER_SOURCE}" "${_osmand_obf_map_objects_source}")
-endif()
-
-# Add a count diagnostic after the OBF objects have been loaded, zoom-filtered,
-# and assembled. This distinguishes correct zoom forwarding from additional
-# objects actually surviving the OBF readers and provider filtering.
-set(_osmand_obf_object_counts_marker
-    "// LumaScope: report the actual objects surviving OBF loading and filtering.")
-string(FIND "${_osmand_obf_map_objects_source}" "${_osmand_obf_object_counts_marker}" _osmand_obf_object_counts_index)
-if(_osmand_obf_object_counts_index EQUAL -1)
-    set(_osmand_obf_object_counts_anchor
-        "    // Create tile\n    const std::shared_ptr<IMapObjectsProvider::Data> newTile(new IMapObjectsProvider::Data(")
-    set(_osmand_obf_object_counts_replacement
-        "// LumaScope: report the actual objects surviving OBF loading and filtering.\n    static std::atomic<int> lastLoggedObjectZoomPair{-1};\n    const auto objectDiagnosticZoomPair = static_cast<int>(request.zoom) * 64 + static_cast<int>(request.detailedZoom != InvalidZoomLevel ? request.detailedZoom : request.zoom);\n    const auto previousObjectDiagnosticZoomPair = lastLoggedObjectZoomPair.exchange(objectDiagnosticZoomPair);\n    if (previousObjectDiagnosticZoomPair != objectDiagnosticZoomPair)\n    {\n        std::fprintf(stderr, \"[Atlas][obf-object-counts] request_zoom=%d detailed_zoom=%d tile=%d/%d loaded_binary=%d referenced_binary=%d loaded_roads=%d referenced_roads=%d final_objects=%d\\n\", static_cast<int>(request.zoom), static_cast<int>(request.detailedZoom != InvalidZoomLevel ? request.detailedZoom : request.zoom), request.tileId.x, request.tileId.y, static_cast<int>(loadedBinaryMapObjects.size()), static_cast<int>(referencedBinaryMapObjects.size()), static_cast<int>(loadedRoads.size()), static_cast<int>(referencedRoads.size()), static_cast<int>(allMapObjects.size()));\n    }\n\n    // Create tile\n    const std::shared_ptr<IMapObjectsProvider::Data> newTile(new IMapObjectsProvider::Data(")
-    string(FIND "${_osmand_obf_map_objects_source}" "${_osmand_obf_object_counts_anchor}" _osmand_obf_object_counts_anchor_index)
-    if(_osmand_obf_object_counts_anchor_index EQUAL -1)
-        message(STATUS "Skipping optional OBF object-count diagnostic: the selected OsmAndCore source has a different tile-creation layout.")
-    else()
-        string(REPLACE "${_osmand_obf_object_counts_anchor}" "${_osmand_obf_object_counts_replacement}"
-            _osmand_obf_map_objects_source "${_osmand_obf_map_objects_source}")
-        file(WRITE "${OSMAND_OBF_MAP_OBJECTS_PROVIDER_SOURCE}" "${_osmand_obf_map_objects_source}")
-    endif()
-endif()
-
-
-# LumaScope: expose the exact non-uploaded tile resources blocking renderer idle.
-# MapRenderer::getNotIdleReason() already calls dumpResourcesInfo() when this
-# predicate is the reason for an idle failure. Make that dump concise and visible
-# in the helper log instead of emitting the complete resource inventory at Debug.
 set(OSMAND_RESOURCE_MANAGER_SOURCE
     "${OSMAND_VENDOR_ROOT}/core/src/Map/MapRendererResourcesManager.cpp")
-if(NOT EXISTS "${OSMAND_RESOURCE_MANAGER_SOURCE}")
-    message(FATAL_ERROR "Missing OsmAnd resource manager source: ${OSMAND_RESOURCE_MANAGER_SOURCE}")
+
+foreach(_source IN ITEMS
+    "${OSMAND_ATLAS_RENDERER_OPENGL_SOURCE}"
+    "${OSMAND_OBF_MAP_OBJECTS_PROVIDER_SOURCE}"
+    "${OSMAND_RESOURCE_MANAGER_SOURCE}")
+    if(NOT EXISTS "${_source}")
+        message(FATAL_ERROR "Missing required OsmAnd SDK source: ${_source}")
+    endif()
+endforeach()
+
+file(READ "${OSMAND_ATLAS_RENDERER_OPENGL_SOURCE}" _osmand_atlas_source)
+string(FIND "${_osmand_atlas_source}"
+    "OSMAND_ATLAS_TRANSPARENT_BACKGROUND"
+    _osmand_transparency_support)
+if(_osmand_transparency_support EQUAL -1)
+    message(FATAL_ERROR "OsmAnd SDK is missing Atlas transparent-background support.")
 endif()
-file(READ "${OSMAND_RESOURCE_MANAGER_SOURCE}" _osmand_resource_manager_source)
-set(_osmand_resource_blocker_marker
-    "// LumaScope: report only resources blocking renderer idle.")
-string(FIND "${_osmand_resource_manager_source}" "${_osmand_resource_blocker_marker}" _osmand_resource_blocker_index)
-if(_osmand_resource_blocker_index EQUAL -1)
-    set(_osmand_resource_dump_anchor
-        "    QString dump;\n    dump += QLatin1String(\"Resources:\\n\");")
-    set(_osmand_resource_dump_replacement
-        "    ${_osmand_resource_blocker_marker}\n    int blockingResourceCount = 0;\n    QString dump;\n    dump += QLatin1String(\"Resources blocking renderer idle:\\n\");")
-    string(FIND "${_osmand_resource_manager_source}" "${_osmand_resource_dump_anchor}" _osmand_resource_dump_anchor_index)
-    if(_osmand_resource_dump_anchor_index EQUAL -1)
-        message(FATAL_ERROR "Could not locate OsmAnd resource dump initialization for idle-blocker diagnostics.")
-    endif()
-    string(REPLACE "${_osmand_resource_dump_anchor}" "${_osmand_resource_dump_replacement}"
-        _osmand_resource_manager_source "${_osmand_resource_manager_source}")
 
-    set(_osmand_resource_lambda_capture "[&dump, resourceStateMap]")
-    set(_osmand_resource_lambda_capture_replacement "[&dump, &blockingResourceCount, resourceStateMap]")
-    string(FIND "${_osmand_resource_manager_source}" "${_osmand_resource_lambda_capture}" _osmand_resource_lambda_capture_index)
-    if(_osmand_resource_lambda_capture_index EQUAL -1)
-        message(FATAL_ERROR "Could not locate OsmAnd resource dump callbacks for idle-blocker diagnostics.")
-    endif()
-    string(REPLACE "${_osmand_resource_lambda_capture}" "${_osmand_resource_lambda_capture_replacement}"
-        _osmand_resource_manager_source "${_osmand_resource_manager_source}")
+file(READ "${OSMAND_OBF_MAP_OBJECTS_PROVIDER_SOURCE}" _osmand_obf_source)
 
-    set(_osmand_resource_entry_anchor
-        "                dump += QString(QLatin1String(\"\\t %1x%2@%3 state '%4'\\n\")).\n                    arg(entry->tileId.x).\n                    arg(entry->tileId.y).\n                    arg(static_cast<int>(entry->zoom)).\n                    arg(resourceStateMap[entry->getState()]);")
-    set(_osmand_resource_entry_replacement
-        "                const auto resourceState = entry->getState();\n                if (resourceState != MapRendererResourceState::Uploaded\n                    && resourceState != MapRendererResourceState::Unavailable)\n                {\n                    ++blockingResourceCount;\n                    if (blockingResourceCount <= 64)\n                    {\n                        dump += QString(QLatin1String(\"\\t BLOCKER tile=%1x%2@%3 state '%4'\\n\")).\n                            arg(entry->tileId.x).\n                            arg(entry->tileId.y).\n                            arg(static_cast<int>(entry->zoom)).\n                            arg(resourceStateMap[resourceState]);\n                    }\n                }")
-    string(FIND "${_osmand_resource_manager_source}" "${_osmand_resource_entry_anchor}" _osmand_resource_entry_anchor_index)
-    if(_osmand_resource_entry_anchor_index EQUAL -1)
-        message(FATAL_ERROR "Could not locate OsmAnd tiled resource dump entries for idle-blocker diagnostics.")
+foreach(_required IN ITEMS
+    "const auto detailedZoom = request.detailedZoom"
+    "[Atlas][obf-detail-zoom]"
+    "[Atlas][obf-object-counts]")
+    string(FIND "${_osmand_obf_source}" "${_required}" _found)
+    if(_found EQUAL -1)
+        message(FATAL_ERROR "OsmAnd SDK is missing required OBF implementation: ${_required}")
     endif()
-    string(REPLACE "${_osmand_resource_entry_anchor}" "${_osmand_resource_entry_replacement}"
-        _osmand_resource_manager_source "${_osmand_resource_manager_source}")
+endforeach()
 
-    set(_osmand_resource_scan_anchor "    LogPrintf(LogSeverityLevel::Debug, qPrintable(dump));")
-    set(_osmand_resource_scan_replacement
-        "    // Also report keyed and other non-tiled resources; the original dump only enumerates tiled collections.\n    for (const auto& resourcesCollections : constOf(_storageByType))\n    {\n        for (const auto& resourcesCollection : constOf(resourcesCollections))\n        {\n            if (!resourcesCollection)\n                continue;\n            resourcesCollection->obtainResources(nullptr,\n                [&dump, &blockingResourceCount, resourceStateMap](const std::shared_ptr<MapRendererBaseResource>& entry, bool& cancel) -> bool\n                {\n                    if (std::dynamic_pointer_cast<MapRendererBaseTiledResource>(entry))\n                        return false;\n                    const auto resourceState = entry->getState();\n                    if (resourceState != MapRendererResourceState::Uploaded\n                        && resourceState != MapRendererResourceState::Unavailable)\n                    {\n                        ++blockingResourceCount;\n                        if (blockingResourceCount <= 64)\n                            dump += QString(QLatin1String(\"\\t BLOCKER non-tiled type=%1 resource=0x%2 state '%3'\\n\")).arg(static_cast<int>(entry->type)).arg(static_cast<qulonglong>(reinterpret_cast<quintptr>(entry.get())), 0, 16).arg(resourceStateMap[resourceState]);\n                    }\n                    return false;\n                });\n        }\n    }\n    LogPrintf(LogSeverityLevel::Debug, qPrintable(dump));")
-    string(FIND "${_osmand_resource_manager_source}" "${_osmand_resource_scan_anchor}" _osmand_resource_scan_anchor_index)
-    if(_osmand_resource_scan_anchor_index EQUAL -1)
-        message(FATAL_ERROR "Could not locate OsmAnd resource dump insertion point for non-tiled idle blockers.")
-    endif()
-    string(REPLACE "${_osmand_resource_scan_anchor}" "${_osmand_resource_scan_replacement}"
-        _osmand_resource_manager_source "${_osmand_resource_manager_source}")
+string(FIND "${_osmand_obf_source}"
+    "&tileBBox31,\n        detailedZoom,\n        detailedZoom,\n        requiredDataTypes);"
+    _osmand_data_interface_detail_zoom)
+string(FIND "${_osmand_obf_source}"
+    "owner->environment,\n            detailedZoom,\n            &tileBBox31,"
+    _osmand_object_loader_detail_zoom)
+if(_osmand_data_interface_detail_zoom EQUAL -1 OR _osmand_object_loader_detail_zoom EQUAL -1)
+    message(FATAL_ERROR "OsmAnd SDK does not forward detailedZoom through all OBF selection paths.")
+endif()
 
-    set(_osmand_resource_log_anchor "    LogPrintf(LogSeverityLevel::Debug, qPrintable(dump));")
-    set(_osmand_resource_log_replacement
-        "    if (blockingResourceCount > 0)\n        LogPrintf(LogSeverityLevel::Warning, \"LumaScope renderer-idle blockers: %d (showing at most 64)\\n%s\", blockingResourceCount, qPrintable(dump));\n    else\n        LogPrintf(LogSeverityLevel::Warning, \"LumaScope renderer-idle check found no blocking resource in the diagnostic snapshot\");")
-    string(FIND "${_osmand_resource_manager_source}" "${_osmand_resource_log_anchor}" _osmand_resource_log_anchor_index)
-    if(_osmand_resource_log_anchor_index EQUAL -1)
-        message(FATAL_ERROR "Could not locate OsmAnd resource dump logging for idle-blocker diagnostics.")
-    endif()
-    string(REPLACE "${_osmand_resource_log_anchor}" "${_osmand_resource_log_replacement}"
-        _osmand_resource_manager_source "${_osmand_resource_manager_source}")
-    file(WRITE "${OSMAND_RESOURCE_MANAGER_SOURCE}" "${_osmand_resource_manager_source}")
-else()
-    string(FIND "${_osmand_resource_manager_source}" "LumaScope renderer-idle blockers:" _osmand_resource_blocker_log_index)
-    if(_osmand_resource_blocker_log_index EQUAL -1)
-        message(FATAL_ERROR "OsmAnd idle-blocker diagnostic marker exists without its logging implementation.")
-    endif()
+file(READ "${OSMAND_RESOURCE_MANAGER_SOURCE}" _osmand_resource_source)
+string(FIND "${_osmand_resource_source}"
+    "LumaScope renderer-idle blockers:"
+    _osmand_resource_diagnostics)
+if(_osmand_resource_diagnostics EQUAL -1)
+    message(FATAL_ERROR "OsmAnd SDK is missing renderer-idle blocker diagnostics.")
 endif()
 
 # The SDK must provide AddressIndex attribute support; do not patch the
