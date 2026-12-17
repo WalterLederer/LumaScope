@@ -358,7 +358,7 @@ function readProbeTileFromEnvironment(): ProbeTile {
   return tile;
 }
 
-async function runObfSelectionProbe(addon: AtlasAddon): Promise<void> {
+async function executeObfSelectionProbe(addon: AtlasAddon): Promise<void> {
   const totalStartedAt = performance.now();
   const resourcesRoot = readResourcesRoot();
   if (!resourcesRoot || !fs.existsSync(resourcesRoot)) {
@@ -596,7 +596,7 @@ export function runObfSelectionProbe(): void {
 
     if (!atlasSelectionProbeEnabled) return;
     try {
-      const selectionPromise = runObfSelectionProbe(addon).catch(error => {
+      const selectionPromise = executeObfSelectionProbe(addon).catch(error => {
         console.error('[OsmAnd OBF selection probe] Sequence failed:', error);
       });
       registerAppShutdownTask('OsmAnd Atlas native runtime', async () => {
