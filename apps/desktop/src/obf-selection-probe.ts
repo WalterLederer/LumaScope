@@ -549,7 +549,7 @@ async function executeObfSelectionProbe(addon: AtlasAddon): Promise<void> {
     console.info('[OsmAnd OBF selection probe] nonempty_tile_bmp_saved', {
       tile: target,
       rank,
-      file: path.basename(candidate.path),
+      file: allObfsComparison ? '(' + obfPaths.length + 'obf)' : path.basename(candidate.path),
       phase,
       rendererZoom,
       emptyColorRgba: EMPTY_TILE_RGBA,
