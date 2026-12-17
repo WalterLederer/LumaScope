@@ -546,7 +546,7 @@ async function executeObfSelectionProbe(addon: AtlasAddon): Promise<void> {
     target: ProbeTile,
     candidate: ObfCandidate,
     rank: number,
-    phase: 'primary' | 'verification' | 'follow-up' | 'boundary'
+    phase: 'primary' | 'verification' | 'follow-up' | 'boundary' | 'zoom-test'
   ): Promise<{ frame: AtlasFrame; wallMs: number; pixelAnalysis: PixelAnalysis }> => {
     const bounds = tileBounds(target);
     const longitude = (bounds.west + bounds.east) / 2;
@@ -926,6 +926,112 @@ async function executeObfSelectionProbe(addon: AtlasAddon): Promise<void> {
     console.info('[OsmAnd OBF selection probe] regional_boundary_test', regionalAttempt);
   }
 
+  // Check the world-map to regional-map transition at the same geographic
+  // center. The XYZ coordinate is recalculated for each zoom, so every render
+  // covers the same place at a different scale. Zoom 11 reuses the already
+  // completed primary selection instead of submitting an identical XYZ again.
+  const zoomTestLevels = [5, 6, 7, 9, 11];
+  const baseBounds = tileBounds(tile);
+  const probeLongitude = (baseBounds.west + baseBounds.east) / 2;
+  const probeLatitude = (baseBounds.south + baseBounds.north) / 2;
+  const zoomTests: Array<Record<string, unknown>> = [];
+
+  const tileAtCoordinate = (longitude: number, latitude: number, zoom: number): ProbeTile => {
+    const tileCountAtZoom = 2 ** zoom;
+    const latitudeRadians = Math.max(
+      -85.05112878,
+      Math.min(85.05112878, latitude)
+    ) * Math.PI / 180;
+    const x = Math.floor((longitude + 180) / 360 * tileCountAtZoom);
+    const y = Math.floor(
+      (1 - Math.asinh(Math.tan(latitudeRadians)) / Math.PI) / 2 * tileCountAtZoom
+    );
+    return {
+      z: zoom,
+      x: Math.max(0, Math.min(tileCountAtZoom - 1, x)),
+      y: Math.max(0, Math.min(tileCountAtZoom - 1, y))
+    };
+  };
+
+  for (const zoom of zoomTestLevels) {
+    const zoomTile = tileAtCoordinate(probeLongitude, probeLatitude, zoom);
+    const zoomKey = tileKey(zoomTile);
+    if (zoomKey === tileKey(tile)) {
+      zoomTests.push({
+        zoom,
+        tile: zoomTile,
+        zoomPolicy: zoom <= WORLD_MAP_MAX_ZOOM ? 'basemap-only' : 'regional-only',
+        reusedPrimarySelection: true,
+        selectedObf: path.basename(selected.candidate.path),
+        hasMapContent: true,
+        verifiedBy: selected.verifiedBy
+      });
+      continue;
+    }
+
+    const ranked = rankObfCandidates(obfPaths, metadata, zoomTile);
+    const zoomAttempt: Record<string, unknown> = {
+      zoom,
+      tile: zoomTile,
+      zoomPolicy: zoom <= WORLD_MAP_MAX_ZOOM ? 'basemap-only' : 'regional-only',
+      rankedCandidates: ranked.map((candidate, index) => ({
+        rank: index + 1,
+        file: path.basename(candidate.path),
+        coverageArea: Number(candidate.coverageArea.toFixed(6)),
+        isBasemap: candidate.isBasemap
+      })),
+      hasMapContent: false,
+      selectedObf: null
+    };
+
+    try {
+      if (!ranked.length) {
+        zoomAttempt.skipped = 'no-metadata-candidate';
+      } else {
+        const tried: Array<Record<string, unknown>> = [];
+        for (let index = 0; index < ranked.length; index++) {
+          const candidate = ranked[index];
+          let switchMs = 0;
+          if (activeObfPath !== candidate.path) {
+            const switchStartedAt = performance.now();
+            if (!addon.setActiveObfMap(candidate.path)) {
+              throw new Error('Native renderer rejected zoom-test OBF change.');
+            }
+            switchMs = performance.now() - switchStartedAt;
+            activeObfPath = candidate.path;
+          }
+
+          const result = await renderTile(zoomTile, candidate, index + 1, 'zoom-test');
+          const isEmptyTile = result.pixelAnalysis.isEmptyTile;
+          tried.push({
+            rank: index + 1,
+            file: path.basename(candidate.path),
+            switchMs: Number(switchMs.toFixed(2)),
+            wallMs: Number(result.wallMs.toFixed(2)),
+            nativeRenderMs: Number(result.frame.nativeRenderMs.toFixed(2)),
+            queueWaitMs: Number(result.frame.nativeQueueWaitMs.toFixed(2)),
+            emptyTile: isEmptyTile
+          });
+          if (!isEmptyTile) {
+            zoomAttempt.hasMapContent = true;
+            zoomAttempt.selectedObf = path.basename(candidate.path);
+            zoomAttempt.verifiedBy = index === 0 ? 'metadata-winner' : 'fallback-candidate';
+            break;
+          }
+        }
+        zoomAttempt.tried = tried;
+        if (zoomAttempt.hasMapContent !== true) {
+          zoomAttempt.error = 'All ranked candidates rendered an empty tile.';
+        }
+      }
+    } catch (zoomError) {
+      zoomAttempt.error = zoomError instanceof Error ? zoomError.message : String(zoomError);
+    }
+
+    zoomTests.push(zoomAttempt);
+    console.info('[OsmAnd OBF selection probe] zoom_test', zoomAttempt);
+  }
+
   if (activeObfPath !== selectedPath && !addon.setActiveObfMap(selectedPath)) {
     throw new Error('Native renderer could not restore the selected OBF after boundary tests.');
   }
@@ -954,6 +1060,8 @@ async function executeObfSelectionProbe(addon: AtlasAddon): Promise<void> {
     boundaryTests,
     regionalBoundaryTestCount: regionalBoundaryTests.length,
     regionalBoundaryTests,
+    zoomTestCount: zoomTests.length,
+    zoomTests,
     metadataMs: Number(metadataElapsedMs.toFixed(2)),
     rankingMs: Number(rankingElapsedMs.toFixed(2)),
     initializationMs: Number(initializationMs.toFixed(2)),
