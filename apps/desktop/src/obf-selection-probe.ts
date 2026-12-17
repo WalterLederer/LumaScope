@@ -78,6 +78,7 @@ interface TileBounds {
 }
 
 const TILE_SIZE = 1024;
+const RENDERER_ZOOM_OFFSET = Math.log2(TILE_SIZE / 256);
 const DEFAULT_PROBE_TILE: ProbeTile = { z: 11, x: 1112, y: 710 };
 const WORLD_MAP_MAX_ZOOM = 6;
 const METADATA_TIMEOUT_MS = 180000;
@@ -251,6 +252,9 @@ function rankObfCandidates(
   tile: ProbeTile
 ): ObfCandidate[] {
   const targetBounds = tileBounds(tile);
+  // Atlas increases renderer zoom to compensate for the 1024px output while
+  // preserving the geographic extent of the requested XYZ tile.
+  const rendererZoom = tile.z + RENDERER_ZOOM_OFFSET;
   const metadataByPath = new Map<string, ObfMetadata>(
     metadata.map(item => [canonicalPathKey(item.filePath), item] as const)
   );
@@ -266,7 +270,7 @@ function rankObfCandidates(
     let bestArea = Number.POSITIVE_INFINITY;
     for (const section of item.sections) {
       for (const level of section.levels ?? []) {
-        if (tile.z < level.minZoom || tile.z > level.maxZoom) continue;
+        if (rendererZoom < level.minZoom || rendererZoom > level.maxZoom) continue;
         const bounds = parseBounds(level.bounds);
         if (!bounds || !intersects(bounds, targetBounds)) continue;
         bestArea = Math.min(bestArea, sphericalBoundsArea(bounds));
@@ -372,6 +376,8 @@ async function runObfSelectionProbe(addon: AtlasAddon): Promise<void> {
   console.info('[OsmAnd OBF selection probe] candidate_ranking', {
     tile,
     zoomPolicy: tile.z <= WORLD_MAP_MAX_ZOOM ? 'basemap-only' : 'regional-only',
+    xyzZoom: tile.z,
+    rendererZoom: tile.z + RENDERER_ZOOM_OFFSET,
     configuredCount: obfPaths.length,
     rankedCount: candidates.length,
     candidates: candidates.map((candidate, index) => ({
