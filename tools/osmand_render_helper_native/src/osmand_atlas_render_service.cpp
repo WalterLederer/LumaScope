@@ -788,6 +788,8 @@ bool OsmAndAtlasRenderService::setActiveObfMap(const QString& obfFile, QString& 
 {
     if (!isInitialized() || !_impl->onOwnerThread(errorMessage))
         return false;
+    if (!_impl->gl.makeCurrent(errorMessage))
+        return false;
     const QFileInfo requestedInfo(obfFile);
     const auto requestedPath = requestedInfo.canonicalFilePath().isEmpty()
         ? requestedInfo.absoluteFilePath()
@@ -833,8 +835,10 @@ bool OsmAndAtlasRenderService::setActiveObfMap(const QString& obfFile, QString& 
             return false;
         }
     }
-    _impl->obfSourceIds = { newSourceId };
-    _impl->activeObfPaths = { requestedPath };
+    _impl->obfSourceIds.clear();
+    _impl->obfSourceIds.append(newSourceId);
+    _impl->activeObfPaths.clear();
+    _impl->activeObfPaths.append(requestedPath);
 
     // Invalidate renderer-side tile resources without replacing the collection,
     // ObfMapObjectsProvider, or any of the renderer instances.
