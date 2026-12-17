@@ -83,6 +83,8 @@ const DEFAULT_PROBE_TILE: ProbeTile = { z: 11, x: 1112, y: 710 };
 const WORLD_MAP_MAX_ZOOM = 6;
 const METADATA_TIMEOUT_MS = 180000;
 const DISTINCT_FOLLOW_UP_TILES_FOR_SELECTED_CANDIDATE = 4;
+const MAX_BOUNDARY_TILES_TO_TEST = 4;
+const BOUNDARY_TILE_SEARCH_RADIUS = 16;
 
 const encodePathArgument = (value: string): string =>
   'utf8hex:' + Buffer.from(value, 'utf8').toString('hex');
@@ -456,11 +458,13 @@ async function executeObfSelectionProbe(addon: AtlasAddon): Promise<void> {
 
   let totalRenderRequestCount = 0;
   const slowRenderErrors: Array<Record<string, unknown>> = [];
+  const renderedCoordinateKeys = new Set<string>();
+  const tileKey = (target: ProbeTile): string => target.z + '/' + target.x + '/' + target.y;
   const renderTile = async (
     target: ProbeTile,
     candidate: ObfCandidate,
     rank: number,
-    phase: 'primary' | 'verification' | 'follow-up'
+    phase: 'primary' | 'verification' | 'follow-up' | 'boundary'
   ): Promise<{ frame: AtlasFrame; wallMs: number }> => {
     const bounds = tileBounds(target);
     const longitude = (bounds.west + bounds.east) / 2;
@@ -469,6 +473,7 @@ async function executeObfSelectionProbe(addon: AtlasAddon): Promise<void> {
     const frame = await addon.render(longitude, latitude, target.z, 0, probeWidth, probeHeight);
     const wallMs = performance.now() - startedAt;
     totalRenderRequestCount++;
+    renderedCoordinateKeys.add(tileKey(target));
     if (frame.width !== probeWidth || frame.height !== probeHeight
       || frame.pixels.length !== probeWidth * probeHeight * 4) {
       throw new Error('Invalid Atlas frame dimensions or RGBA buffer length.');
@@ -655,6 +660,90 @@ async function executeObfSelectionProbe(addon: AtlasAddon): Promise<void> {
     throw new Error('No configured OBF candidate produced map content in the probe area.');
   }
 
+  // Probe nearby tiles where metadata's first choice differs from the OBF
+  // empirically selected for the requested tile. Each tile is rendered with
+  // its metadata winner first; fallbacks are tried only if that tile is empty.
+  const boundaryTests: Array<Record<string, unknown>> = [];
+  const boundaryTileCandidates: Array<{ tile: ProbeTile; candidates: ObfCandidate[]; radius: number }> = [];
+  const seenBoundaryKeys = new Set<string>(renderedCoordinateKeys);
+  const selectedPath = selected.candidate.path;
+  const tileCount = 2 ** tile.z;
+  for (let radius = 1; radius <= BOUNDARY_TILE_SEARCH_RADIUS
+    && boundaryTileCandidates.length < MAX_BOUNDARY_TILES_TO_TEST; radius++) {
+    for (let dy = -radius; dy <= radius
+      && boundaryTileCandidates.length < MAX_BOUNDARY_TILES_TO_TEST; dy++) {
+      for (let dx = -radius; dx <= radius
+        && boundaryTileCandidates.length < MAX_BOUNDARY_TILES_TO_TEST; dx++) {
+        if (Math.max(Math.abs(dx), Math.abs(dy)) !== radius) continue;
+        const boundaryTile = { z: tile.z, x: tile.x + dx, y: tile.y + dy };
+        if (boundaryTile.x < 0 || boundaryTile.y < 0
+          || boundaryTile.x >= tileCount || boundaryTile.y >= tileCount) continue;
+        const key = tileKey(boundaryTile);
+        if (seenBoundaryKeys.has(key)) continue;
+        const ranked = rankObfCandidates(obfPaths, metadata, boundaryTile);
+        if (ranked.length < 2 || ranked[0].path === selectedPath) continue;
+        seenBoundaryKeys.add(key);
+        boundaryTileCandidates.push({ tile: boundaryTile, candidates: ranked, radius });
+      }
+    }
+  }
+
+  let activeObfPath = selectedPath;
+  for (const boundary of boundaryTileCandidates) {
+    const tried: Array<Record<string, unknown>> = [];
+    const boundaryAttempt: Record<string, unknown> = {
+      tile: boundary.tile,
+      radius: boundary.radius,
+      rankedCandidates: boundary.candidates.map((candidate, index) => ({
+        rank: index + 1,
+        file: path.basename(candidate.path),
+        coverageArea: Number(candidate.coverageArea.toFixed(6))
+      })),
+      hasMapContent: false,
+      selectedObf: null
+    };
+    try {
+      for (let index = 0; index < boundary.candidates.length; index++) {
+        const candidate = boundary.candidates[index];
+        let switchMs = 0;
+        if (activeObfPath !== candidate.path) {
+          const switchStartedAt = performance.now();
+          if (!addon.setActiveObfMap(candidate.path)) {
+            throw new Error('Native renderer rejected boundary-test OBF change.');
+          }
+          switchMs = performance.now() - switchStartedAt;
+          activeObfPath = candidate.path;
+        }
+        const result = await renderTile(boundary.tile, candidate, index + 1, 'boundary');
+        const monochrome = isMonochrome(result.frame.pixels);
+        tried.push({
+          rank: index + 1,
+          file: path.basename(candidate.path),
+          switchMs: Number(switchMs.toFixed(2)),
+          wallMs: Number(result.wallMs.toFixed(2)),
+          nativeRenderMs: Number(result.frame.nativeRenderMs.toFixed(2)),
+          queueWaitMs: Number(result.frame.nativeQueueWaitMs.toFixed(2)),
+          monochrome
+        });
+        if (!monochrome) {
+          boundaryAttempt.hasMapContent = true;
+          boundaryAttempt.selectedObf = path.basename(candidate.path);
+          boundaryAttempt.verifiedBy = index === 0 ? 'metadata-winner' : 'fallback-candidate';
+          break;
+        }
+      }
+    } catch (boundaryError) {
+      boundaryAttempt.error = boundaryError instanceof Error
+        ? boundaryError.message : String(boundaryError);
+    }
+    boundaryAttempt.tried = tried;
+    boundaryTests.push(boundaryAttempt);
+    console.info('[OsmAnd OBF selection probe] boundary_test', boundaryAttempt);
+  }
+  if (activeObfPath !== selectedPath && !addon.setActiveObfMap(selectedPath)) {
+    throw new Error('Native renderer could not restore the selected OBF after boundary tests.');
+  }
+
   const outputDirectory = path.join(app.getPath('userData'), 'logs', 'obf-selection-probe');
   fs.mkdirSync(outputDirectory, { recursive: true });
   const outputPath = path.join(
@@ -674,6 +763,8 @@ async function executeObfSelectionProbe(addon: AtlasAddon): Promise<void> {
     renderRequests: totalRenderRequestCount,
     slowRenderErrorCount: slowRenderErrors.length,
     slowRenderErrors,
+    boundaryTestCount: boundaryTests.length,
+    boundaryTests,
     metadataMs: Number(metadataElapsedMs.toFixed(2)),
     rankingMs: Number(rankingElapsedMs.toFixed(2)),
     initializationMs: Number(initializationMs.toFixed(2)),
