@@ -81,6 +81,8 @@ const TILE_SIZE = 1024;
 const RENDERER_ZOOM_OFFSET = Math.log2(TILE_SIZE / 256);
 const DEFAULT_PROBE_TILE: ProbeTile = { z: 11, x: 1112, y: 710 };
 const WORLD_MAP_MAX_ZOOM = 6;
+const SPARSE_TILE_BMP_THRESHOLD_PERCENT = 90;
+const MAX_SPARSE_TILE_BMPS = 32;
 const METADATA_TIMEOUT_MS = 180000;
 const DISTINCT_FOLLOW_UP_TILES_FOR_SELECTED_CANDIDATE = 4;
 const MAX_BOUNDARY_TILES_TO_TEST = 4;
@@ -510,34 +512,51 @@ async function executeObfSelectionProbe(addon: AtlasAddon): Promise<void> {
   let selected: { candidate: ObfCandidate; frame: AtlasFrame; tile: ProbeTile; verifiedBy: string } | null = null;
 
   let totalRenderRequestCount = 0;
-  let uniformTileSamplePath: string | null = null;
+  const sparseTileBmpPaths: string[] = [];
   const slowRenderErrors: Array<Record<string, unknown>> = [];
-  const saveUniformTileSample = (
+  const saveSparseTileSample = (
     target: ProbeTile,
     candidate: ObfCandidate,
     rank: number,
     frame: AtlasFrame,
     phase: string,
-    color: RgbaColor | null
+    emptyColorPixelCount: number
   ): void => {
-    if (!color || uniformTileSamplePath) return;
+    const totalPixelCount = frame.width * frame.height;
+    const emptyPercentage = emptyColorPixelCount * 100 / totalPixelCount;
+    if (emptyPercentage < SPARSE_TILE_BMP_THRESHOLD_PERCENT) return;
+    if (sparseTileBmpPaths.length >= MAX_SPARSE_TILE_BMPS) {
+      console.warn('[OsmAnd OBF selection probe] sparse_tile_bmp_limit_reached', {
+        maximum: MAX_SPARSE_TILE_BMPS,
+        tile: target,
+        rank,
+        phase,
+        emptyPercentage: Number(emptyPercentage.toFixed(2))
+      });
+      return;
+    }
 
     const outputDirectory = path.join(app.getPath('userData'), 'logs', 'obf-selection-probe');
     fs.mkdirSync(outputDirectory, { recursive: true });
-    uniformTileSamplePath = path.join(
+    const safeCandidateName = path.basename(candidate.path).replace(/[^a-zA-Z0-9._-]/g, '_');
+    const outputPath = path.join(
       outputDirectory,
-      'uniform-z' + target.z + '-x' + target.x + '-y' + target.y
-        + '-rank' + rank + '-' + phase + '.bmp'
+      'sparse-' + phase + '-z' + target.z + '-x' + target.x + '-y' + target.y
+        + '-rank' + rank + '-' + safeCandidateName + '.bmp'
     );
-    writeBmp(uniformTileSamplePath, frame.pixels, frame.width, frame.height);
-    console.info('[OsmAnd OBF selection probe] uniform_tile_sample_saved', {
+    writeBmp(outputPath, frame.pixels, frame.width, frame.height);
+    sparseTileBmpPaths.push(outputPath);
+    console.info('[OsmAnd OBF selection probe] sparse_tile_bmp_saved', {
       tile: target,
       rank,
       file: path.basename(candidate.path),
       phase,
-      rgba: color,
+      emptyColorRgba: EMPTY_TILE_RGBA,
+      emptyColorPixelCount,
+      totalPixelCount,
+      emptyPercentage: Number(emptyPercentage.toFixed(2)),
       alphaDiagnostics: frame.alphaDiagnostics,
-      outputPath: uniformTileSamplePath
+      outputPath
     });
   };
   const renderedCoordinateKeys = new Set<string>();
@@ -564,6 +583,7 @@ async function executeObfSelectionProbe(addon: AtlasAddon): Promise<void> {
     }
 
     const pixelAnalysis = analyzeRgbaPixels(frame.pixels);
+    const emptyPercentage = pixelAnalysis.emptyColorPixelCount * 100 / (probeWidth * probeHeight);
     console.info('[OsmAnd OBF selection probe] empty_color_pixels', {
       tile: target,
       rank,
@@ -572,10 +592,13 @@ async function executeObfSelectionProbe(addon: AtlasAddon): Promise<void> {
       rgba: EMPTY_TILE_RGBA,
       pixelCount: pixelAnalysis.emptyColorPixelCount,
       totalPixelCount: probeWidth * probeHeight,
-      percentage: Number((pixelAnalysis.emptyColorPixelCount * 100 / (probeWidth * probeHeight)).toFixed(2)),
+      percentage: Number(emptyPercentage.toFixed(2)),
       isEmptyTile: pixelAnalysis.isEmptyTile,
       isMonochrome: pixelAnalysis.isMonochrome
     });
+    saveSparseTileSample(
+      target, candidate, rank, frame, phase, pixelAnalysis.emptyColorPixelCount
+    );
 
     // The very first render establishes the cold-start baseline. Every later
     // render above one second is retained as an investigation error, but does
@@ -643,7 +666,6 @@ async function executeObfSelectionProbe(addon: AtlasAddon): Promise<void> {
       // Only an exact empty-background result triggers neighboring-tile verification.
       const primaryResult = await renderTile(tile, candidate, index + 1, 'primary');
       const primaryFrame = primaryResult.frame;
-      saveUniformTileSample(tile, candidate, index + 1, primaryFrame, 'primary', primaryResult.pixelAnalysis.uniformColor);
       primaryRenderMs = primaryResult.wallMs;
       primaryNativeRenderMs = primaryFrame.nativeRenderMs;
       primaryQueueWaitMs = primaryFrame.nativeQueueWaitMs;
@@ -672,7 +694,6 @@ async function executeObfSelectionProbe(addon: AtlasAddon): Promise<void> {
             verificationTile, candidate, index + 1, 'verification'
           );
           const frame = verificationResult.frame;
-          saveUniformTileSample(verificationTile, candidate, index + 1, frame, 'verification', verificationResult.pixelAnalysis.uniformColor);
           verificationRenderMs += verificationResult.wallMs;
           verificationNativeRenderMs += frame.nativeRenderMs;
           verificationRenderCount++;
@@ -821,7 +842,6 @@ async function executeObfSelectionProbe(addon: AtlasAddon): Promise<void> {
           activeObfPath = candidate.path;
         }
         const result = await renderTile(boundary.tile, candidate, index + 1, 'boundary');
-        saveUniformTileSample(boundary.tile, candidate, index + 1, result.frame, 'boundary', result.pixelAnalysis.uniformColor);
         const isEmptyTile = result.pixelAnalysis.isEmptyTile;
         tried.push({
           rank: index + 1,
@@ -899,7 +919,6 @@ async function executeObfSelectionProbe(addon: AtlasAddon): Promise<void> {
           activeObfPath = candidate.path;
         }
         const result = await renderTile(regionTile, candidate, index + 1, 'boundary');
-        saveUniformTileSample(regionTile, candidate, index + 1, result.frame, 'regional-boundary', result.pixelAnalysis.uniformColor);
         const isEmptyTile = result.pixelAnalysis.isEmptyTile;
         tried.push({
           rank: index + 1,
@@ -1166,7 +1185,10 @@ async function executeObfSelectionProbe(addon: AtlasAddon): Promise<void> {
     candidateSwitchCount: Math.max(0, attempts.length - 1),
     candidatesProbed: attempts.length,
     renderRequests: totalRenderRequestCount,
-    uniformTileSamplePath,
+    sparseTileBmpCount: sparseTileBmpPaths.length,
+    sparseTileBmpPaths,
+    sparseTileBmpThresholdPercent: SPARSE_TILE_BMP_THRESHOLD_PERCENT,
+    maxSparseTileBmps: MAX_SPARSE_TILE_BMPS,
     slowRenderErrorCount: slowRenderErrors.length,
     slowRenderErrors,
     boundaryTestCount: boundaryTests.length,
