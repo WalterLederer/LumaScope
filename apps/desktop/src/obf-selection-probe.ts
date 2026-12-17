@@ -91,14 +91,14 @@ const BOUNDARY_TILE_SEARCH_RADIUS = 16;
 // independently for every point, so each state gets its own OBF candidate list.
 const AUSTRIAN_STATE_TEST_TILES: Array<{ region: string; tile: ProbeTile }> = [
   { region: 'Vienna', tile: { z: 11, x: 1117, y: 710 } },
-  { region: 'Lower Austria', tile: { z: 11, x: 1113, y: 710 } },
-  { region: 'Burgenland', tile: { z: 11, x: 1120, y: 713 } },
-  { region: 'Styria', tile: { z: 11, x: 1111, y: 715 } },
+  { region: 'Lower Austria', tile: { z: 11, x: 1112, y: 710 } },
+  { region: 'Burgenland', tile: { z: 11, x: 1118, y: 713 } },
+  { region: 'Styria', tile: { z: 11, x: 1111, y: 719 } },
   { region: 'Upper Austria', tile: { z: 11, x: 1105, y: 709 } },
-  { region: 'Salzburg', tile: { z: 11, x: 1098, y: 711 } },
-  { region: 'Tyrol', tile: { z: 11, x: 1089, y: 712 } },
-  { region: 'Vorarlberg', tile: { z: 11, x: 1080, y: 711 } },
-  { region: 'Carinthia', tile: { z: 11, x: 1106, y: 718 } }
+  { region: 'Salzburg', tile: { z: 11, x: 1098, y: 713 } },
+  { region: 'Tyrol', tile: { z: 11, x: 1088, y: 718 } },
+  { region: 'Vorarlberg', tile: { z: 11, x: 1079, y: 716 } },
+  { region: 'Carinthia', tile: { z: 11, x: 1105, y: 723 } }
 ];
 
 // Additional samples close to state borders, useful for detecting incomplete
