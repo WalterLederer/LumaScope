@@ -105,9 +105,8 @@ if (process.env.LUMASCOPE_OSMAND_QT_PROBE === '1' || process.argv.includes('--os
       } catch {
         // Keep the same configured fallback OBF map used by OsmAndAtlasManager.
       }
-      // Reproduce the original Vienna-only probe dimensions and zoom, but use
-      // distinct coordinates for every render so no identical-request fast path
-      // can turn the benchmark into repeated cache hits.
+      // Keep the existing Vienna test grid and dimensions; the probe now loads
+      // the same enabled Offline Files OBF set as the Atlas manager.
       const probeWidth = 1024;
       const probeHeight = 1024;
       const probeOverscanPixels = 192;
