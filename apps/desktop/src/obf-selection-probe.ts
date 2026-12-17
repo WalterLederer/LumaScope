@@ -523,6 +523,7 @@ async function executeObfSelectionProbe(addon: AtlasAddon): Promise<void> {
     emptyColorPixelCount: number,
     isEmptyTile: boolean
   ): void => {
+    const rendererZoom = target.z + RENDERER_ZOOM_OFFSET;
     const totalPixelCount = frame.width * frame.height;
     const emptyPercentage = emptyColorPixelCount * 100 / totalPixelCount;
     if (emptyPercentage < SPARSE_TILE_BMP_THRESHOLD_PERCENT) return;
@@ -544,7 +545,7 @@ async function executeObfSelectionProbe(addon: AtlasAddon): Promise<void> {
     const outputPath = path.join(
       outputDirectory,
       'sparse-' + tileStatus + '-' + phase + '-z' + target.z + '-x' + target.x + '-y' + target.y
-        + '-rank' + rank + '-' + safeCandidateName + '.bmp'
+        + '-rz' + rendererZoom + '-rank' + rank + '-' + safeCandidateName + '.bmp'
     );
     writeBmp(outputPath, frame.pixels, frame.width, frame.height);
     sparseTileBmpPaths.push(outputPath);
@@ -553,6 +554,7 @@ async function executeObfSelectionProbe(addon: AtlasAddon): Promise<void> {
       rank,
       file: path.basename(candidate.path),
       phase,
+      rendererZoom,
       emptyColorRgba: EMPTY_TILE_RGBA,
       emptyColorPixelCount,
       totalPixelCount,
@@ -586,9 +588,11 @@ async function executeObfSelectionProbe(addon: AtlasAddon): Promise<void> {
     }
 
     const pixelAnalysis = analyzeRgbaPixels(frame.pixels);
+    const rendererZoom = target.z + RENDERER_ZOOM_OFFSET;
     const emptyPercentage = pixelAnalysis.emptyColorPixelCount * 100 / (probeWidth * probeHeight);
     console.info('[OsmAnd OBF selection probe] empty_color_pixels', {
       tile: target,
+      rendererZoom,
       rank,
       file: path.basename(candidate.path),
       phase,
