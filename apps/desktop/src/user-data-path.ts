@@ -1,4 +1,4 @@
-import { app } from 'electron';
+import { app, crashReporter } from 'electron';
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -22,4 +22,22 @@ const lumaScopeUserData = join(roamingAppData, 'LumaScope');
 mkdirSync(lumaScopeUserData, { recursive: true });
 app.setPath('userData', lumaScopeUserData);
 
+// Capture local Electron crash dumps before the rest of the desktop application
+// and native Atlas modules are loaded. No crash data is uploaded.
+const crashDumpDirectory = join(lumaScopeUserData, 'logs', 'crash-dumps');
+mkdirSync(crashDumpDirectory, { recursive: true });
+app.setPath('crashDumps', crashDumpDirectory);
+crashReporter.start({
+  productName: 'LumaScope',
+  uploadToServer: false,
+  globalExtra: {
+    appVersion: app.getVersion(),
+    platform: process.platform
+  }
+});
+
 console.info(`[Startup] Electron userData path: ${app.getPath('userData')}`);
+console.info('[CrashReporter] Initialized:', {
+  crashDumpDirectory: app.getPath('crashDumps'),
+  uploadToServer: false
+});
