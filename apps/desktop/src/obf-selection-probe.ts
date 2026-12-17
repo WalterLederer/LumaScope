@@ -668,23 +668,29 @@ async function executeObfSelectionProbe(addon: AtlasAddon): Promise<void> {
   const seenBoundaryKeys = new Set<string>(renderedCoordinateKeys);
   const selectedPath = selected.candidate.path;
   const tileCount = 2 ** tile.z;
+  const boundaryDirections = [
+    { dx: -1, dy: 0 }, { dx: 1, dy: 0 },
+    { dx: 0, dy: -1 }, { dx: 0, dy: 1 },
+    { dx: -1, dy: -1 }, { dx: 1, dy: -1 },
+    { dx: -1, dy: 1 }, { dx: 1, dy: 1 }
+  ];
   for (let radius = 1; radius <= BOUNDARY_TILE_SEARCH_RADIUS
     && boundaryTileCandidates.length < MAX_BOUNDARY_TILES_TO_TEST; radius++) {
-    for (let dy = -radius; dy <= radius
-      && boundaryTileCandidates.length < MAX_BOUNDARY_TILES_TO_TEST; dy++) {
-      for (let dx = -radius; dx <= radius
-        && boundaryTileCandidates.length < MAX_BOUNDARY_TILES_TO_TEST; dx++) {
-        if (Math.max(Math.abs(dx), Math.abs(dy)) !== radius) continue;
-        const boundaryTile = { z: tile.z, x: tile.x + dx, y: tile.y + dy };
-        if (boundaryTile.x < 0 || boundaryTile.y < 0
-          || boundaryTile.x >= tileCount || boundaryTile.y >= tileCount) continue;
-        const key = tileKey(boundaryTile);
-        if (seenBoundaryKeys.has(key)) continue;
-        const ranked = rankObfCandidates(obfPaths, metadata, boundaryTile);
-        if (ranked.length < 2 || ranked[0].path === selectedPath) continue;
-        seenBoundaryKeys.add(key);
-        boundaryTileCandidates.push({ tile: boundaryTile, candidates: ranked, radius });
-      }
+    for (const direction of boundaryDirections) {
+      if (boundaryTileCandidates.length >= MAX_BOUNDARY_TILES_TO_TEST) break;
+      const boundaryTile = {
+        z: tile.z,
+        x: tile.x + direction.dx * radius,
+        y: tile.y + direction.dy * radius
+      };
+      if (boundaryTile.x < 0 || boundaryTile.y < 0
+        || boundaryTile.x >= tileCount || boundaryTile.y >= tileCount) continue;
+      const key = tileKey(boundaryTile);
+      if (seenBoundaryKeys.has(key)) continue;
+      const ranked = rankObfCandidates(obfPaths, metadata, boundaryTile);
+      if (ranked.length < 2 || ranked[0].path === selectedPath) continue;
+      seenBoundaryKeys.add(key);
+      boundaryTileCandidates.push({ tile: boundaryTile, candidates: ranked, radius });
     }
   }
 
