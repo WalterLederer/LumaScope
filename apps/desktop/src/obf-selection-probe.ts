@@ -454,16 +454,44 @@ async function executeObfSelectionProbe(addon: AtlasAddon): Promise<void> {
   const attempts: Array<Record<string, unknown>> = [];
   let selected: { candidate: ObfCandidate; frame: AtlasFrame; tile: ProbeTile; verifiedBy: string } | null = null;
 
-  const renderTile = async (target: ProbeTile): Promise<AtlasFrame> => {
+  let totalRenderRequestCount = 0;
+  const slowRenderErrors: Array<Record<string, unknown>> = [];
+  const renderTile = async (
+    target: ProbeTile,
+    candidate: ObfCandidate,
+    rank: number,
+    phase: 'primary' | 'verification' | 'follow-up'
+  ): Promise<{ frame: AtlasFrame; wallMs: number }> => {
     const bounds = tileBounds(target);
     const longitude = (bounds.west + bounds.east) / 2;
     const latitude = (bounds.south + bounds.north) / 2;
+    const startedAt = performance.now();
     const frame = await addon.render(longitude, latitude, target.z, 0, probeWidth, probeHeight);
+    const wallMs = performance.now() - startedAt;
+    totalRenderRequestCount++;
     if (frame.width !== probeWidth || frame.height !== probeHeight
       || frame.pixels.length !== probeWidth * probeHeight * 4) {
       throw new Error('Invalid Atlas frame dimensions or RGBA buffer length.');
     }
-    return frame;
+
+    // The very first render establishes the cold-start baseline. Every later
+    // render above one second is retained as an investigation error, but does
+    // not abort the probe: subsequent distinct tiles remain important samples.
+    if (totalRenderRequestCount > 1 && wallMs > 1000) {
+      const diagnostic = {
+        rank,
+        file: path.basename(candidate.path),
+        phase,
+        tile: target,
+        wallMs: Number(wallMs.toFixed(2)),
+        nativeRenderMs: Number(frame.nativeRenderMs.toFixed(2)),
+        queueWaitMs: Number(frame.nativeQueueWaitMs.toFixed(2)),
+        requestNumber: totalRenderRequestCount
+      };
+      slowRenderErrors.push(diagnostic);
+      console.error('[OsmAnd OBF selection probe] slow_render_error', diagnostic);
+    }
+    return { frame, wallMs };
   };
 
   for (let index = 0; index < candidates.length; index++) {
@@ -510,9 +538,9 @@ async function executeObfSelectionProbe(addon: AtlasAddon): Promise<void> {
 
       // Selection is deliberately short: one primary tile per candidate.
       // Only a monochrome result triggers neighboring-tile verification.
-      const primaryStartedAt = performance.now();
-      const primaryFrame = await renderTile(tile);
-      primaryRenderMs = performance.now() - primaryStartedAt;
+      const primaryResult = await renderTile(tile, candidate, index + 1, 'primary');
+      const primaryFrame = primaryResult.frame;
+      primaryRenderMs = primaryResult.wallMs;
       primaryNativeRenderMs = primaryFrame.nativeRenderMs;
       primaryQueueWaitMs = primaryFrame.nativeQueueWaitMs;
       primaryMonochrome = isMonochrome(primaryFrame.pixels);
@@ -536,9 +564,11 @@ async function executeObfSelectionProbe(addon: AtlasAddon): Promise<void> {
           if (x < 0 || y < 0 || x >= count || y >= count) continue;
           const verificationTile = { z: tile.z, x, y };
           renderedTileKeys.add(verificationTile.z + '/' + verificationTile.x + '/' + verificationTile.y);
-          const verificationStartedAt = performance.now();
-          const frame = await renderTile(verificationTile);
-          verificationRenderMs += performance.now() - verificationStartedAt;
+          const verificationResult = await renderTile(
+            verificationTile, candidate, index + 1, 'verification'
+          );
+          const frame = verificationResult.frame;
+          verificationRenderMs += verificationResult.wallMs;
           verificationNativeRenderMs += frame.nativeRenderMs;
           verificationRenderCount++;
           if (!isMonochrome(frame.pixels)) {
@@ -560,9 +590,11 @@ async function executeObfSelectionProbe(addon: AtlasAddon): Promise<void> {
           DISTINCT_FOLLOW_UP_TILES_FOR_SELECTED_CANDIDATE
         );
         for (const benchmarkTile of benchmarkTiles) {
-          const renderStartedAt = performance.now();
-          const frame = await renderTile(benchmarkTile);
-          const wallMs = performance.now() - renderStartedAt;
+          const benchmarkResult = await renderTile(
+            benchmarkTile, candidate, index + 1, 'follow-up'
+          );
+          const frame = benchmarkResult.frame;
+          const wallMs = benchmarkResult.wallMs;
           steadyStateSamples.push({
             tile: benchmarkTile,
             wallMs: Number(wallMs.toFixed(2)),
@@ -639,10 +671,9 @@ async function executeObfSelectionProbe(addon: AtlasAddon): Promise<void> {
     candidatesTried: attempts.length,
     candidateSwitchCount: Math.max(0, attempts.length - 1),
     candidatesProbed: attempts.length,
-    renderRequests: attempts.reduce((sum, attempt) => sum
-        + (Array.isArray(attempt.renderSamples) ? attempt.renderSamples.length : 0)
-        + (Array.isArray(attempt.steadyStateSamples) ? attempt.steadyStateSamples.length : 0)
-        + (typeof attempt.verificationRenderCount === 'number' ? attempt.verificationRenderCount : 0), 0),
+    renderRequests: totalRenderRequestCount,
+    slowRenderErrorCount: slowRenderErrors.length,
+    slowRenderErrors,
     metadataMs: Number(metadataElapsedMs.toFixed(2)),
     rankingMs: Number(rankingElapsedMs.toFixed(2)),
     initializationMs: Number(initializationMs.toFixed(2)),
