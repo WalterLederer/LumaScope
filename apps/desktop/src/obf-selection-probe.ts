@@ -687,7 +687,7 @@ async function executeObfSelectionProbe(addon: AtlasAddon): Promise<void> {
 
       // Measure follow-up throughput only for the selected candidate, using
       // distinct neighboring XYZ tiles. Never re-submit a tile already rendered
-      // during selection or monochrome verification: the renderer may short-circuit it.
+      // during selection or empty-tile verification: the renderer may short-circuit it.
       if (selectedFrame) {
         const benchmarkTiles = getDistinctBenchmarkTiles(
           selectedTile,
@@ -830,7 +830,7 @@ async function executeObfSelectionProbe(addon: AtlasAddon): Promise<void> {
           wallMs: Number(result.wallMs.toFixed(2)),
           nativeRenderMs: Number(result.frame.nativeRenderMs.toFixed(2)),
           queueWaitMs: Number(result.frame.nativeQueueWaitMs.toFixed(2)),
-          monochrome
+          emptyTile: isEmptyTile
         });
         if (!isEmptyTile) {
           boundaryAttempt.hasMapContent = true;
@@ -908,7 +908,7 @@ async function executeObfSelectionProbe(addon: AtlasAddon): Promise<void> {
           wallMs: Number(result.wallMs.toFixed(2)),
           nativeRenderMs: Number(result.frame.nativeRenderMs.toFixed(2)),
           queueWaitMs: Number(result.frame.nativeQueueWaitMs.toFixed(2)),
-          monochrome
+          emptyTile: isEmptyTile
         });
         if (!isEmptyTile) {
           regionalAttempt.hasMapContent = true;
