@@ -32,6 +32,7 @@ public:
         int height,
         QString& errorMessage);
     bool resize(int width, int height, QString& errorMessage);
+    bool setActiveObfMap(const QString& obfFile, QString& errorMessage);
     bool setRenderMode(OsmAndAtlasRenderMode mode, QString& errorMessage);
     bool render(
         double longitude,
