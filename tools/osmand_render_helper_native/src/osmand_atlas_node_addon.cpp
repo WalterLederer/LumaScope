@@ -857,6 +857,40 @@ napi_value setAtlasRenderMode(napi_env env, napi_callback_info info)
     return result;
 }
 
+
+napi_value setActiveObfMapAtlas(napi_env env, napi_callback_info info)
+{
+    size_t argc = 1;
+    napi_value argv[1]{};
+    if (g_getCbInfo(env, info, &argc, argv, nullptr, nullptr) != napi_ok || argc != 1) {
+        g_throwTypeError(env, nullptr, "setActiveObfMap expects one OBF file path.");
+        return nullptr;
+    }
+    if (!g_atlasWorker || g_atlasShutdownPending) {
+        g_throwError(env, nullptr, g_atlasShutdownPending
+            ? "Atlas runtime is shutting down."
+            : "Atlas runtime is not initialized.");
+        return nullptr;
+    }
+    if (g_pendingAtlasRenders != 0) {
+        g_throwError(env, nullptr, "Wait for all Atlas render promises before changing the active OBF map.");
+        return nullptr;
+    }
+    QString obfFile;
+    if (!readUtf16(env, argv[0], obfFile) || obfFile.trimmed().isEmpty()) {
+        g_throwTypeError(env, nullptr, "setActiveObfMap expects a non-empty file path.");
+        return nullptr;
+    }
+    QString error;
+    if (!g_atlasWorker->setActiveObfMap(obfFile, error)) {
+        g_throwError(env, nullptr, error.isEmpty() ? "Active OBF map change failed." : error.toUtf8().constData());
+        return nullptr;
+    }
+    napi_value result = nullptr;
+    g_getBoolean(env, true, &result);
+    return result;
+}
+
 napi_value resizeAtlas(napi_env env, napi_callback_info info)
 {
     size_t argc = 2; napi_value argv[2]{};
@@ -987,6 +1021,7 @@ napi_value initializeModule(napi_env env, napi_value exports)
         { "initialize", nullptr, initializeAtlas, nullptr, nullptr, nullptr, napi_default, nullptr },
         { "render", nullptr, renderAtlas, nullptr, nullptr, nullptr, napi_default, nullptr },
         { "resize", nullptr, resizeAtlas, nullptr, nullptr, nullptr, napi_default, nullptr },
+        { "setActiveObfMap", nullptr, setActiveObfMapAtlas, nullptr, nullptr, nullptr, napi_default, nullptr },
         { "setRenderMode", nullptr, setAtlasRenderMode, nullptr, nullptr, nullptr, napi_default, nullptr },
         { "shutdown", nullptr, shutdownAtlas, nullptr, nullptr, nullptr, napi_default, nullptr },
         { "getQtRuntimeInfo", nullptr, getQtRuntimeInfo, nullptr, nullptr, nullptr, napi_default, nullptr },
@@ -996,7 +1031,7 @@ napi_value initializeModule(napi_env env, napi_value exports)
         { "startQtPersistentRuntimeProbe", nullptr, startQtPersistentRuntimeProbe, nullptr, nullptr, nullptr, napi_default, nullptr },
         { "shutdownQtPersistentRuntimeProbe", nullptr, shutdownQtPersistentRuntimeProbe, nullptr, nullptr, nullptr, napi_default, nullptr }
     };
-    if (g_defineProperties(env, exports, 12, properties) != napi_ok)
+    if (g_defineProperties(env, exports, 13, properties) != napi_ok)
         return nullptr;
     return exports;
 }
