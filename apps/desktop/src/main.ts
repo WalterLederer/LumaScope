@@ -8,6 +8,7 @@ import ElectronEvents from './app/events/electron.events';
 import SquirrelEvents from './app/events/squirrel.events';
 import UpdateEvents from './app/events/update.events';
 import { registerAppShutdownTask } from './app/shutdown-tasks';
+import { readAppSettings } from './settings/app-settings';
 
 // Provided by webpack's Node.js target for loading native modules at runtime.
 declare const __non_webpack_require__: NodeRequire;
@@ -74,10 +75,27 @@ if (process.env.LUMASCOPE_OSMAND_QT_PROBE === '1' || process.argv.includes('--os
     if (atlasRenderProbeEnabled) {
       const resourcesRoot = 'D:\\Maps\\Maps.Austria\\OsmAnd\\resources\\OsmAnd-resources-master';
       const styleFile = path.join(resourcesRoot, 'rendering_styles', 'default.render.xml');
-      const obfDirectory = 'D:\\Maps\\Maps.Austria\\OsmAnd\\net.osmand.plus\\files';
-      const obfFiles = [
-        path.join(obfDirectory, 'Austria_wien_europe.obf')
+      const fallbackObfFiles = [
+        path.join('D:\\Maps\\Maps.Austria\\OsmAnd\\net.osmand.plus\\files', 'Austria_wien_europe.obf')
       ];
+      const offlineSettings = readAppSettings().offline;
+      const configuredOfflinePaths = offlineSettings && typeof offlineSettings === 'object'
+        && Array.isArray((offlineSettings as { paths?: unknown }).paths)
+        ? (offlineSettings as { paths: unknown[] }).paths : [];
+      const configuredObfFiles = configuredOfflinePaths.flatMap(entry =>
+        entry && typeof entry === 'object'
+          && typeof (entry as { path?: unknown }).path === 'string'
+          && typeof (entry as { enabled?: unknown }).enabled === 'boolean'
+          && (entry as { type?: unknown }).type === 'obf'
+          && (entry as { enabled: boolean }).enabled
+          ? [(entry as { path: string }).path]
+          : []
+      );
+      // Match OsmAndAtlasManager.refreshSelectedObf(): use all enabled OBF
+      // entries from the persisted Offline Files settings, falling back only
+      // when settings cannot provide a configured list.
+      const obfFiles = (configuredObfFiles.length ? configuredObfFiles : fallbackObfFiles)
+        .filter((filePath, index, all) => all.indexOf(filePath) === index && fs.existsSync(filePath));
       // Reproduce the original Vienna-only probe dimensions and zoom, but use
       // distinct coordinates for every render so no identical-request fast path
       // can turn the benchmark into repeated cache hits.
@@ -118,7 +136,7 @@ if (process.env.LUMASCOPE_OSMAND_QT_PROBE === '1' || process.argv.includes('--os
         if (!addon.initialize(resourcesRoot, styleFile, obfFiles, framebufferWidth, framebufferHeight)) {
           throw new Error('Atlas native initialization returned false');
         }
-        console.info('[OsmAnd Atlas Node-API probe] Initialized with Vienna OBF only.');
+        console.info('[OsmAnd Atlas Node-API probe] Initialized with app-enabled OBF files:', { obfCount: obfFiles.length, obfFiles });
 
         const atlasRenderPromise = (async () => {
           const renderCount = renderLocations.length;
