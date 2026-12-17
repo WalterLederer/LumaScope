@@ -153,6 +153,49 @@ if (process.env.LUMASCOPE_OSMAND_QT_PROBE === '1' || process.argv.includes('--os
             fs.writeFileSync(filePath, Buffer.concat([header, bgra]));
           };
 
+          // Render one concrete XYZ tile through the same Node-API path used by
+          // OsmAndNativeRuntime. Convert the XYZ tile center to the geographic
+          // target expected by the existing addon.render(longitude, latitude, zoom).
+          const xyzTile = { z: 11, x: 1117, y: 710 };
+          const worldTileCount = 2 ** xyzTile.z;
+          const xyzLongitude = (xyzTile.x + 0.5) / worldTileCount * 360 - 180;
+          const mercatorY = Math.PI * (1 - 2 * (xyzTile.y + 0.5) / worldTileCount);
+          const xyzLatitude = Math.atan(Math.sinh(mercatorY)) * 180 / Math.PI;
+          console.info('[OsmAnd Atlas Node-API probe] XYZ tile request:', {
+            ...xyzTile,
+            longitude: xyzLongitude,
+            latitude: xyzLatitude,
+            detailZoom: 0,
+            framebufferWidth,
+            framebufferHeight,
+            outputWidth: probeWidth,
+            outputHeight: probeHeight
+          });
+          const xyzFrame = await addon.render(
+            xyzLongitude, xyzLatitude, xyzTile.z, 0, probeWidth, probeHeight);
+          if (
+            xyzFrame.width !== probeWidth ||
+            xyzFrame.height !== probeHeight ||
+            xyzFrame.pixels.length !== probeWidth * probeHeight * 4
+          ) {
+            throw new Error('Invalid XYZ tile frame dimensions or buffer length.');
+          }
+          const xyzTilePath = path.join(
+            comparisonDirectory,
+            `xyz-z${xyzTile.z}-x${xyzTile.x}-y${xyzTile.y}.bmp`
+          );
+          writeBmp(xyzTilePath, xyzFrame.pixels);
+          console.info('[OsmAnd Atlas Node-API probe] XYZ tile result:', {
+            ...xyzTile,
+            longitude: xyzLongitude,
+            latitude: xyzLatitude,
+            sha256: createHash('sha256').update(xyzFrame.pixels).digest('hex'),
+            nativeQueueWaitMs: Number(xyzFrame.nativeQueueWaitMs.toFixed(2)),
+            nativeRenderMs: Number(xyzFrame.nativeRenderMs.toFixed(2)),
+            nodeBufferCopyMs: Number(xyzFrame.nodeBufferCopyMs.toFixed(2)),
+            output: xyzTilePath
+          });
+
           for (let index = 0; index < renderCount; index++) {
             const location = renderLocations[index];
             try {
