@@ -561,7 +561,7 @@ export function runObfSelectionProbe(): void {
     });
 
     const addon = nativeRequire(addonPath) as AtlasAddon;
-      const atlasSelectionProbeEnabled = process.argv.includes('--osmand-atlas-render-probe');
+    const atlasSelectionProbeEnabled = process.argv.includes('--osmand-atlas-render-probe');
     if (atlasSelectionProbeEnabled && typeof addon.setActiveObfMap !== 'function') {
       throw new Error('The native Atlas addon is outdated; rebuild it to expose setActiveObfMap.');
     }
