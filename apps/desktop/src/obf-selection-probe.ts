@@ -602,8 +602,11 @@ async function executeObfSelectionProbe(addon: AtlasAddon): Promise<void> {
     verifiedBy: selected.verifiedBy,
     candidatesTried: attempts.length,
     candidateSwitchCount: Math.max(0, attempts.length - 1),
-    candidatesBenchmarked: attempts.length,
-    renderRequests: attempts.reduce((sum, attempt) => sum + (Array.isArray(attempt.renderSamples) ? attempt.renderSamples.length : 0), 0),
+    candidatesProbed: attempts.length,
+    renderRequests: attempts.reduce((sum, attempt) => sum
+        + (Array.isArray(attempt.renderSamples) ? attempt.renderSamples.length : 0)
+        + (Array.isArray(attempt.steadyStateSamples) ? attempt.steadyStateSamples.length : 0)
+        + (typeof attempt.verificationRenderCount === 'number' ? attempt.verificationRenderCount : 0), 0),
     metadataMs: Number(metadataElapsedMs.toFixed(2)),
     rankingMs: Number(rankingElapsedMs.toFixed(2)),
     initializationMs: Number(initializationMs.toFixed(2)),
