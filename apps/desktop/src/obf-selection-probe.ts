@@ -506,7 +506,7 @@ async function executeObfSelectionProbe(addon: AtlasAddon): Promise<void> {
     rankedCount: candidates.length,
     candidates: candidates.map((candidate, index) => ({
       rank: index + 1,
-      file: allObfsComparison ? '(' + initializationObfFiles.length + 'obf)' : path.basename(candidate.path),
+      file: allObfsComparison ? '(' + obfPaths.length + 'obf)' : path.basename(candidate.path),
       sizeMiB: Number((candidate.sizeBytes / 1048576).toFixed(1)),
       coverageArea: Number(candidate.coverageArea.toFixed(6)),
       isBasemap: candidate.isBasemap
