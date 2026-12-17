@@ -81,7 +81,6 @@ const TILE_SIZE = 1024;
 const RENDERER_ZOOM_OFFSET = Math.log2(TILE_SIZE / 256);
 const DEFAULT_PROBE_TILE: ProbeTile = { z: 11, x: 1112, y: 710 };
 const WORLD_MAP_MAX_ZOOM = 6;
-const MAX_NONEMPTY_TILE_BMPS = 32;
 const METADATA_TIMEOUT_MS = 180000;
 const DISTINCT_FOLLOW_UP_TILES_FOR_SELECTED_CANDIDATE = 4;
 const MAX_BOUNDARY_TILES_TO_TEST = 4;
@@ -526,23 +525,12 @@ async function executeObfSelectionProbe(addon: AtlasAddon): Promise<void> {
     const rendererZoom = target.z + RENDERER_ZOOM_OFFSET;
     const totalPixelCount = frame.width * frame.height;
     const emptyPercentage = emptyColorPixelCount * 100 / totalPixelCount;
-    if (nonemptyTileBmpPaths.length >= MAX_NONEMPTY_TILE_BMPS) {
-      console.warn('[OsmAnd OBF selection probe] nonempty_tile_bmp_limit_reached', {
-        maximum: MAX_NONEMPTY_TILE_BMPS,
-        tile: target,
-        rank,
-        phase,
-        emptyPercentage: Number(emptyPercentage.toFixed(2))
-      });
-      return;
-    }
-
     const outputDirectory = path.join(app.getPath('userData'), 'logs', 'obf-selection-probe');
     fs.mkdirSync(outputDirectory, { recursive: true });
     const safeCandidateName = path.basename(candidate.path).replace(/[^a-zA-Z0-9._-]/g, '_');
     const outputPath = path.join(
       outputDirectory,
-      'nonempty-' + phase + '-z' + target.z + '-x' + target.x + '-y' + target.y
+      phase + '-z' + target.z + '-x' + target.x + '-y' + target.y
         + '-rz' + rendererZoom + '-rank' + rank + '-' + safeCandidateName + '.bmp'
     );
     writeBmp(outputPath, frame.pixels, frame.width, frame.height);
@@ -1192,7 +1180,6 @@ async function executeObfSelectionProbe(addon: AtlasAddon): Promise<void> {
     renderRequests: totalRenderRequestCount,
     nonemptyTileBmpCount: nonemptyTileBmpPaths.length,
     nonemptyTileBmpPaths,
-    maxNonemptyTileBmps: MAX_NONEMPTY_TILE_BMPS,
     slowRenderErrorCount: slowRenderErrors.length,
     slowRenderErrors,
     boundaryTestCount: boundaryTests.length,
