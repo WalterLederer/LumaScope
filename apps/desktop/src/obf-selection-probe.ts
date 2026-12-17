@@ -78,7 +78,25 @@ interface TileBounds {
 }
 
 const TILE_SIZE = 1024;
+// Match OsmAndNativeRuntime: render with horizontal label context and a
+// latitude-dependent vertical margin, then return the centred 1024px XYZ tile.
+const LABEL_OVERSCAN_PIXELS = 192;
+const FRAMEBUFFER_WIDTH = TILE_SIZE + LABEL_OVERSCAN_PIXELS * 2;
+const MAX_FRAMEBUFFER_HEIGHT = TILE_SIZE + LABEL_OVERSCAN_PIXELS * 2;
 const RENDERER_ZOOM_OFFSET = Math.log2(TILE_SIZE / 256);
+
+function getSafeVerticalOverscan(latitude: number, zoom: number): number {
+  const clampedLatitude = Math.max(-85.05112878, Math.min(85.05112878, latitude));
+  const sinLatitude = Math.sin(clampedLatitude * Math.PI / 180);
+  const centerY = 0.5 - Math.log((1 + sinLatitude) / (1 - sinLatitude)) / (4 * Math.PI);
+  const zoomCompensation = Math.log2(TILE_SIZE / 256);
+  const worldPixelSize = 256 * Math.pow(2, zoom + zoomCompensation);
+  const halfOutputHeight = TILE_SIZE / 2;
+  const safeTop = Math.max(0, centerY * worldPixelSize - halfOutputHeight);
+  const safeBottom = Math.max(0, (1 - centerY) * worldPixelSize - halfOutputHeight);
+  const safeVerticalOverscan = Math.floor(Math.min(safeTop, safeBottom));
+  return Math.max(0, Math.min(LABEL_OVERSCAN_PIXELS, safeVerticalOverscan));
+}
 const DEFAULT_PROBE_TILE: ProbeTile = { z: 11, x: 1112, y: 710 };
 const WORLD_MAP_MAX_ZOOM = 6;
 const METADATA_TIMEOUT_MS = 180000;
@@ -510,7 +528,9 @@ async function executeObfSelectionProbe(addon: AtlasAddon): Promise<void> {
   const probeHeight = TILE_SIZE;
   const initializedAt = performance.now();
   const initializationObfFiles = allObfsComparison ? obfPaths : [candidates[0].path];
-  if (!addon.initialize(resourcesRoot, styleFile, initializationObfFiles, probeWidth, probeHeight)) {
+  if (!addon.initialize(
+    resourcesRoot, styleFile, initializationObfFiles, FRAMEBUFFER_WIDTH, MAX_FRAMEBUFFER_HEIGHT
+  )) {
     throw new Error('Atlas native initialization returned false.');
   }
   const initializationMs = performance.now() - initializedAt;
@@ -518,6 +538,9 @@ async function executeObfSelectionProbe(addon: AtlasAddon): Promise<void> {
     firstCandidate: allObfsComparison ? undefined : path.basename(candidates[0].path),
     activeObfCount: initializationObfFiles.length,
     activeObfFiles: allObfsComparison ? initializationObfFiles.map(file => path.basename(file)) : undefined,
+    tileSize: TILE_SIZE,
+    labelOverscanPixels: LABEL_OVERSCAN_PIXELS,
+    initialFramebufferSize: FRAMEBUFFER_WIDTH + 'x' + MAX_FRAMEBUFFER_HEIGHT,
     initializationMs: Number(initializationMs.toFixed(2)),
     collectionCount: 1,
     providerCount: 1
@@ -589,6 +612,12 @@ async function executeObfSelectionProbe(addon: AtlasAddon): Promise<void> {
     renderedCoordinateKeys.add(tileKey(target));
     const startedAt = performance.now();
     const rendererZoom = target.z + RENDERER_ZOOM_OFFSET;
+    const verticalOverscan = getSafeVerticalOverscan(latitude, target.z);
+    const framebufferHeight = TILE_SIZE + verticalOverscan * 2;
+    if (!addon.resize(FRAMEBUFFER_WIDTH, framebufferHeight)) {
+      throw new Error('Atlas renderer could not resize framebuffer to '
+        + FRAMEBUFFER_WIDTH + 'x' + framebufferHeight + '.');
+    }
     const frame = await addon.render(longitude, latitude, rendererZoom, 0, probeWidth, probeHeight);
     const wallMs = performance.now() - startedAt;
     totalRenderRequestCount++;
@@ -605,6 +634,9 @@ async function executeObfSelectionProbe(addon: AtlasAddon): Promise<void> {
       rank,
       file: allObfsComparison ? '(' + candidates.length + 'obf)' : path.basename(candidate.path),
       phase,
+      framebufferSize: FRAMEBUFFER_WIDTH + 'x' + framebufferHeight,
+      returnedTileSize: frame.width + 'x' + frame.height,
+      verticalOverscan,
       rgba: EMPTY_TILE_RGBA,
       pixelCount: pixelAnalysis.emptyColorPixelCount,
       totalPixelCount: probeWidth * probeHeight,
