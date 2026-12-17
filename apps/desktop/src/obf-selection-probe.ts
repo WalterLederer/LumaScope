@@ -142,7 +142,7 @@ function readStyleFile(resourcesRoot: string): string {
 async function inspectObfMetadata(obfPaths: string[], resourcesRoot: string): Promise<ObfMetadata[]> {
   const helperPath = process.env.LUMASCOPE_OSMAND_ATLAS_HELPER
     ? path.resolve(process.env.LUMASCOPE_OSMAND_ATLAS_HELPER)
-    : path.resolve(process.cwd(), 'tools/osmand_render_helper_native/dist-msvc/osmand_atlas_render_helper.exe');
+    : path.resolve(process.cwd(), 'tools/osmand_render_helper_native/dist/osmand_atlas_render_helper.exe');
   if (!fs.existsSync(helperPath)) {
     throw new Error('OsmAnd Atlas helper for OBF metadata was not found: ' + helperPath);
   }
