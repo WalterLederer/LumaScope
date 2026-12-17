@@ -588,7 +588,6 @@ async function executeObfSelectionProbe(addon: AtlasAddon): Promise<void> {
     }
 
     const pixelAnalysis = analyzeRgbaPixels(frame.pixels);
-    const rendererZoom = target.z + RENDERER_ZOOM_OFFSET;
     const emptyPercentage = pixelAnalysis.emptyColorPixelCount * 100 / (probeWidth * probeHeight);
     console.info('[OsmAnd OBF selection probe] empty_color_pixels', {
       tile: target,
