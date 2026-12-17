@@ -604,7 +604,7 @@ async function executeObfSelectionProbe(addon: AtlasAddon): Promise<void> {
     let primaryRenderMs = 0;
     let primaryNativeRenderMs = 0;
     let primaryQueueWaitMs = 0;
-    let primaryMonochrome = true;
+    let primaryEmptyTile = true;
     let verifiedBy = 'none';
     let selectedFrame: AtlasFrame | null = null;
     let selectedTile = tile;
@@ -619,7 +619,7 @@ async function executeObfSelectionProbe(addon: AtlasAddon): Promise<void> {
       nativeRenderMs: number;
       queueWaitMs: number;
       nodeBufferCopyMs: number;
-      monochrome: boolean;
+      emptyTile: boolean;
     }> = [];
     const steadyStateSamples: Array<{
       tile: ProbeTile;
@@ -627,7 +627,7 @@ async function executeObfSelectionProbe(addon: AtlasAddon): Promise<void> {
       nativeRenderMs: number;
       queueWaitMs: number;
       nodeBufferCopyMs: number;
-      monochrome: boolean;
+      emptyTile: boolean;
     }> = [];
 
     try {
@@ -640,23 +640,23 @@ async function executeObfSelectionProbe(addon: AtlasAddon): Promise<void> {
       }
 
       // Selection is deliberately short: one primary tile per candidate.
-      // Only a monochrome result triggers neighboring-tile verification.
+      // Only an exact empty-background result triggers neighboring-tile verification.
       const primaryResult = await renderTile(tile, candidate, index + 1, 'primary');
       const primaryFrame = primaryResult.frame;
       saveUniformTileSample(tile, candidate, index + 1, primaryFrame, 'primary', primaryResult.pixelAnalysis.uniformColor);
       primaryRenderMs = primaryResult.wallMs;
       primaryNativeRenderMs = primaryFrame.nativeRenderMs;
       primaryQueueWaitMs = primaryFrame.nativeQueueWaitMs;
-      primaryMonochrome = primaryResult.pixelAnalysis.isEmptyTile;
+      primaryEmptyTile = primaryResult.pixelAnalysis.isEmptyTile;
       renderSamples.push({
         wallMs: Number(primaryRenderMs.toFixed(2)),
         nativeRenderMs: Number(primaryNativeRenderMs.toFixed(2)),
         queueWaitMs: Number(primaryQueueWaitMs.toFixed(2)),
         nodeBufferCopyMs: Number(primaryFrame.nodeBufferCopyMs.toFixed(2)),
-        monochrome: primaryMonochrome
+        emptyTile: primaryEmptyTile
       });
 
-      if (!primaryMonochrome) {
+      if (!primaryEmptyTile) {
         selectedFrame = primaryFrame;
         verifiedBy = 'primary-tile';
       } else {
@@ -706,7 +706,7 @@ async function executeObfSelectionProbe(addon: AtlasAddon): Promise<void> {
             nativeRenderMs: Number(frame.nativeRenderMs.toFixed(2)),
             queueWaitMs: Number(frame.nativeQueueWaitMs.toFixed(2)),
             nodeBufferCopyMs: Number(frame.nodeBufferCopyMs.toFixed(2)),
-            monochrome: benchmarkResult.pixelAnalysis.isEmptyTile
+            emptyTile: benchmarkResult.pixelAnalysis.isEmptyTile
           });
         }
       }
@@ -735,7 +735,7 @@ async function executeObfSelectionProbe(addon: AtlasAddon): Promise<void> {
       verificationRenderMs: Number(verificationRenderMs.toFixed(2)),
       verificationNativeRenderMs: Number(verificationNativeRenderMs.toFixed(2)),
       verificationRenderCount,
-      primaryMonochrome,
+      primaryEmptyTile,
       verifiedBy,
       elapsedMs: Number((performance.now() - attemptStartedAt).toFixed(2)),
       hasMapContent: selectedFrame !== null,
@@ -822,7 +822,7 @@ async function executeObfSelectionProbe(addon: AtlasAddon): Promise<void> {
         }
         const result = await renderTile(boundary.tile, candidate, index + 1, 'boundary');
         saveUniformTileSample(boundary.tile, candidate, index + 1, result.frame, 'boundary', result.pixelAnalysis.uniformColor);
-        const monochrome = result.pixelAnalysis.isEmptyTile;
+        const isEmptyTile = result.pixelAnalysis.isEmptyTile;
         tried.push({
           rank: index + 1,
           file: path.basename(candidate.path),
@@ -832,7 +832,7 @@ async function executeObfSelectionProbe(addon: AtlasAddon): Promise<void> {
           queueWaitMs: Number(result.frame.nativeQueueWaitMs.toFixed(2)),
           monochrome
         });
-        if (!monochrome) {
+        if (!isEmptyTile) {
           boundaryAttempt.hasMapContent = true;
           boundaryAttempt.selectedObf = path.basename(candidate.path);
           boundaryAttempt.verifiedBy = index === 0 ? 'metadata-winner' : 'fallback-candidate';
@@ -900,7 +900,7 @@ async function executeObfSelectionProbe(addon: AtlasAddon): Promise<void> {
         }
         const result = await renderTile(regionTile, candidate, index + 1, 'boundary');
         saveUniformTileSample(regionTile, candidate, index + 1, result.frame, 'regional-boundary', result.pixelAnalysis.uniformColor);
-        const monochrome = result.pixelAnalysis.isEmptyTile;
+        const isEmptyTile = result.pixelAnalysis.isEmptyTile;
         tried.push({
           rank: index + 1,
           file: path.basename(candidate.path),
@@ -910,7 +910,7 @@ async function executeObfSelectionProbe(addon: AtlasAddon): Promise<void> {
           queueWaitMs: Number(result.frame.nativeQueueWaitMs.toFixed(2)),
           monochrome
         });
-        if (!monochrome) {
+        if (!isEmptyTile) {
           regionalAttempt.hasMapContent = true;
           regionalAttempt.selectedObf = path.basename(candidate.path);
           regionalAttempt.verifiedBy = index === 0 ? 'metadata-winner' : 'fallback-candidate';
