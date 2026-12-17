@@ -426,8 +426,7 @@ function writeBmp(filePath: string, rgba: Buffer, width: number, height: number)
 }
 
 function readProbeTileFromEnvironment(): ProbeTile {
-  const readInteger = (name: string, fallback: number): number => {
-    const value = Number(process.env[name]);
+  const readInteger = (name: string, fallback: number): number => {    const value = Number(process.env[name]);
     return Number.isInteger(value) ? value : fallback;
   };
   const tile = {
@@ -756,8 +755,7 @@ async function executeObfSelectionProbe(addon: AtlasAddon): Promise<void> {
   if (!selected) {
     console.error('[OsmAnd OBF selection probe] no_candidate_produced_map_content', {
       tile, attempts
-    });
-    throw new Error('No configured OBF candidate produced map content in the probe area.');
+    });    throw new Error('No configured OBF candidate produced map content in the probe area.');
   }
 
   // Probe nearby tiles where metadata's first choice differs from the OBF
@@ -1043,6 +1041,106 @@ async function executeObfSelectionProbe(addon: AtlasAddon): Promise<void> {
 
     zoomTests.push(zoomAttempt);
     console.info('[OsmAnd OBF selection probe] zoom_test', zoomAttempt);
+  }
+
+  // Repeat the zoom-policy check at geographically separated Austrian samples.
+  // These are approximate regional corridors, not surveyed state-border coordinates.
+  // The same renderer/provider is reused; already-rendered XYZ tiles are skipped.
+  const regionalZoomSamples: Array<{ region: string; tile: ProbeTile }> = [
+    { region: 'Vienna / Lower Austria east', tile: { z: 11, x: 1118, y: 710 } },
+    { region: 'Upper Austria / Salzburg', tile: { z: 11, x: 1099, y: 713 } },
+    { region: 'Tyrol / Vorarlberg', tile: { z: 11, x: 1082, y: 719 } },
+    { region: 'Carinthia / Styria', tile: { z: 11, x: 1106, y: 719 } }
+  ];
+  const regionalZoomTestLevels = [5, 6, 7, 9];
+  const regionalZoomTests: Array<Record<string, unknown>> = [];
+
+  for (const regionSample of regionalZoomSamples) {
+    const regionBounds = tileBounds(regionSample.tile);
+    const regionLongitude = (regionBounds.west + regionBounds.east) / 2;
+    const regionLatitude = (regionBounds.south + regionBounds.north) / 2;
+
+    for (const zoom of regionalZoomTestLevels) {
+      const zoomTile = tileAtCoordinate(regionLongitude, regionLatitude, zoom);
+      const zoomKey = tileKey(zoomTile);
+      if (renderedCoordinateKeys.has(zoomKey)) {
+        const skipped = {
+          region: regionSample.region,
+          sourceTile: regionSample.tile,
+          zoom,
+          tile: zoomTile,
+          skipped: 'tile-already-rendered'
+        };
+        regionalZoomTests.push(skipped);
+        console.info('[OsmAnd OBF selection probe] regional_zoom_test', skipped);
+        continue;
+      }
+
+      const ranked = rankObfCandidates(obfPaths, metadata, zoomTile);
+      const regionalZoomAttempt: Record<string, unknown> = {
+        region: regionSample.region,
+        sourceTile: regionSample.tile,
+        zoom,
+        tile: zoomTile,
+        zoomPolicy: zoom <= WORLD_MAP_MAX_ZOOM ? 'basemap-only' : 'regional-only',
+        rankedCandidates: ranked.map((candidate, index) => ({
+          rank: index + 1,
+          file: path.basename(candidate.path),
+          coverageArea: Number(candidate.coverageArea.toFixed(6)),
+          isBasemap: candidate.isBasemap
+        })),
+        hasMapContent: false,
+        selectedObf: null
+      };
+
+      try {
+        if (!ranked.length) {
+          regionalZoomAttempt.skipped = 'no-metadata-candidate';
+        } else {
+          const tried: Array<Record<string, unknown>> = [];
+          for (let index = 0; index < ranked.length; index++) {
+            const candidate = ranked[index];
+            let switchMs = 0;
+            if (activeObfPath !== candidate.path) {
+              const switchStartedAt = performance.now();
+              if (!addon.setActiveObfMap(candidate.path)) {
+                throw new Error('Native renderer rejected regional zoom-test OBF change.');
+              }
+              switchMs = performance.now() - switchStartedAt;
+              activeObfPath = candidate.path;
+            }
+
+            const result = await renderTile(zoomTile, candidate, index + 1, 'zoom-test');
+            const isEmptyTile = result.pixelAnalysis.isEmptyTile;
+            tried.push({
+              rank: index + 1,
+              file: path.basename(candidate.path),
+              switchMs: Number(switchMs.toFixed(2)),
+              wallMs: Number(result.wallMs.toFixed(2)),
+              nativeRenderMs: Number(result.frame.nativeRenderMs.toFixed(2)),
+              queueWaitMs: Number(result.frame.nativeQueueWaitMs.toFixed(2)),
+              emptyTile: isEmptyTile
+            });
+            if (!isEmptyTile) {
+              regionalZoomAttempt.hasMapContent = true;
+              regionalZoomAttempt.selectedObf = path.basename(candidate.path);
+              regionalZoomAttempt.verifiedBy = index === 0 ? 'metadata-winner' : 'fallback-candidate';
+              break;
+            }
+          }
+          regionalZoomAttempt.tried = tried;
+          if (regionalZoomAttempt.hasMapContent !== true) {
+            regionalZoomAttempt.error = 'All ranked candidates rendered an empty tile.';
+          }
+        }
+      } catch (regionalZoomError) {
+        regionalZoomAttempt.error = regionalZoomError instanceof Error
+          ? regionalZoomError.message : String(regionalZoomError);
+      }
+
+      regionalZoomTests.push(regionalZoomAttempt);
+      console.info('[OsmAnd OBF selection probe] regional_zoom_test', regionalZoomAttempt);
+    }
   }
 
   if (activeObfPath !== selectedPath && !addon.setActiveObfMap(selectedPath)) {
