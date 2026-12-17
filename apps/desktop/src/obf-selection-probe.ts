@@ -957,14 +957,15 @@ async function executeObfSelectionProbe(addon: AtlasAddon): Promise<void> {
     const zoomTile = tileAtCoordinate(probeLongitude, probeLatitude, zoom);
     const zoomKey = tileKey(zoomTile);
     if (zoomKey === tileKey(tile)) {
+      const primaryTileAttempt = attempts.find(attempt => attempt.primaryEmptyTile === false);
       const reused = {
         zoom,
         tile: zoomTile,
         zoomPolicy: zoom <= WORLD_MAP_MAX_ZOOM ? 'basemap-only' : 'regional-only',
         reusedPrimarySelection: true,
-        selectedObf: path.basename(selected.candidate.path),
-        hasMapContent: true,
-        verifiedBy: selected.verifiedBy
+        selectedObf: typeof primaryTileAttempt?.file === 'string' ? primaryTileAttempt.file : null,
+        hasMapContent: !!primaryTileAttempt,
+        verifiedBy: primaryTileAttempt ? 'primary-tile' : 'no-primary-map-content'
       };
       zoomTests.push(reused);
       console.info('[OsmAnd OBF selection probe] zoom_test', reused);
@@ -1045,7 +1046,7 @@ async function executeObfSelectionProbe(addon: AtlasAddon): Promise<void> {
   }
 
   if (activeObfPath !== selectedPath && !addon.setActiveObfMap(selectedPath)) {
-    throw new Error('Native renderer could not restore the selected OBF after boundary tests.');
+    throw new Error('Native renderer could not restore the selected OBF after probe tests.');
   }
 
   const outputDirectory = path.join(app.getPath('userData'), 'logs', 'obf-selection-probe');
