@@ -364,6 +364,19 @@ function isMonochrome(pixels: Uint8Array): boolean {
 
 type RgbaColor = [number, number, number, number];
 
+const EMPTY_TILE_RGBA: RgbaColor = [235, 231, 228, 255];
+
+function countExactColorPixels(pixels: Uint8Array, color: RgbaColor): number {
+  let count = 0;
+  for (let offset = 0; offset + 3 < pixels.length; offset += 4) {
+    if (pixels[offset] === color[0] && pixels[offset + 1] === color[1]
+      && pixels[offset + 2] === color[2] && pixels[offset + 3] === color[3]) {
+      count++;
+    }
+  }
+  return count;
+}
+
 function getUniformRgbaColor(pixels: Uint8Array): RgbaColor | null {
   if (pixels.length < 4 || pixels.length % 4 !== 0) return null;
   const color: RgbaColor = [pixels[0], pixels[1], pixels[2], pixels[3]];
@@ -539,6 +552,18 @@ async function executeObfSelectionProbe(addon: AtlasAddon): Promise<void> {
       || frame.pixels.length !== probeWidth * probeHeight * 4) {
       throw new Error('Invalid Atlas frame dimensions or RGBA buffer length.');
     }
+
+    const emptyColorPixelCount = countExactColorPixels(frame.pixels, EMPTY_TILE_RGBA);
+    console.info('[OsmAnd OBF selection probe] empty_color_pixels', {
+      tile: target,
+      rank,
+      file: path.basename(candidate.path),
+      phase,
+      rgba: EMPTY_TILE_RGBA,
+      pixelCount: emptyColorPixelCount,
+      totalPixelCount: probeWidth * probeHeight,
+      percentage: Number((emptyColorPixelCount * 100 / (probeWidth * probeHeight)).toFixed(2))
+    });
 
     // The very first render establishes the cold-start baseline. Every later
     // render above one second is retained as an investigation error, but does
