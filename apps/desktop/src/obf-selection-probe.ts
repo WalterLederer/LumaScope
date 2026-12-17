@@ -957,7 +957,7 @@ async function executeObfSelectionProbe(addon: AtlasAddon): Promise<void> {
     const zoomTile = tileAtCoordinate(probeLongitude, probeLatitude, zoom);
     const zoomKey = tileKey(zoomTile);
     if (zoomKey === tileKey(tile)) {
-      zoomTests.push({
+      const reused = {
         zoom,
         tile: zoomTile,
         zoomPolicy: zoom <= WORLD_MAP_MAX_ZOOM ? 'basemap-only' : 'regional-only',
@@ -965,7 +965,19 @@ async function executeObfSelectionProbe(addon: AtlasAddon): Promise<void> {
         selectedObf: path.basename(selected.candidate.path),
         hasMapContent: true,
         verifiedBy: selected.verifiedBy
-      });
+      };
+      zoomTests.push(reused);
+      console.info('[OsmAnd OBF selection probe] zoom_test', reused);
+      continue;
+    }
+    if (renderedCoordinateKeys.has(zoomKey)) {
+      const skipped = {
+        zoom,
+        tile: zoomTile,
+        skipped: 'tile-already-rendered'
+      };
+      zoomTests.push(skipped);
+      console.info('[OsmAnd OBF selection probe] zoom_test', skipped);
       continue;
     }
 
