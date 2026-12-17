@@ -482,7 +482,7 @@ async function executeObfSelectionProbe(addon: AtlasAddon): Promise<void> {
     metadataMs: Number(metadataElapsedMs.toFixed(2)),
     rankingMs: Number(rankingElapsedMs.toFixed(2))
   });
-  if (!candidates.length && !allObfsComparison) {
+  if (!candidates.length) {
     throw new Error('No OBF candidate has map-section coverage for the requested tile and zoom policy.');
   }
   const loggingCandidate: ObfCandidate = candidates[0] ?? {
