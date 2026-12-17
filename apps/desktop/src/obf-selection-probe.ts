@@ -81,7 +81,7 @@ const TILE_SIZE = 1024;
 const RENDERER_ZOOM_OFFSET = Math.log2(TILE_SIZE / 256);
 const DEFAULT_PROBE_TILE: ProbeTile = { z: 11, x: 1112, y: 710 };
 const WORLD_MAP_MAX_ZOOM = 6;
-const SPARSE_TILE_BMP_THRESHOLD_PERCENT = 90;
+const SPARSE_TILE_BMP_THRESHOLD_PERCENT = 50;
 const MAX_SPARSE_TILE_BMPS = 32;
 const METADATA_TIMEOUT_MS = 180000;
 const DISTINCT_FOLLOW_UP_TILES_FOR_SELECTED_CANDIDATE = 4;
@@ -540,7 +540,7 @@ async function executeObfSelectionProbe(addon: AtlasAddon): Promise<void> {
     const outputDirectory = path.join(app.getPath('userData'), 'logs', 'obf-selection-probe');
     fs.mkdirSync(outputDirectory, { recursive: true });
     const safeCandidateName = path.basename(candidate.path).replace(/[^a-zA-Z0-9._-]/g, '_');
-    const tileStatus = isEmptyTile ? 'rejected' : 'accepted';
+    const tileStatus = isEmptyTile ? 'empty' : 'nonempty';
     const outputPath = path.join(
       outputDirectory,
       'sparse-' + tileStatus + '-' + phase + '-z' + target.z + '-x' + target.x + '-y' + target.y
@@ -576,7 +576,8 @@ async function executeObfSelectionProbe(addon: AtlasAddon): Promise<void> {
     // request is never submitted a second time during this probe run.
     renderedCoordinateKeys.add(tileKey(target));
     const startedAt = performance.now();
-    const frame = await addon.render(longitude, latitude, target.z, 0, probeWidth, probeHeight);
+    const rendererZoom = target.z + RENDERER_ZOOM_OFFSET;
+    const frame = await addon.render(longitude, latitude, rendererZoom, 0, probeWidth, probeHeight);
     const wallMs = performance.now() - startedAt;
     totalRenderRequestCount++;
     if (frame.width !== probeWidth || frame.height !== probeHeight
