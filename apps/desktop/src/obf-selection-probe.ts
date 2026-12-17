@@ -1,366 +1,600 @@
 import { app } from 'electron';
+import { spawn } from 'node:child_process';
 import * as path from 'node:path';
 import * as fs from 'node:fs';
 import { createHash } from 'node:crypto';
+import { tmpdir } from 'node:os';
 import { registerAppShutdownTask } from './app/shutdown-tasks';
 import { readAppSettings } from './settings/app-settings';
 
-// Provided by webpack's Node.js target for loading native modules at runtime.
 declare const __non_webpack_require__: NodeRequire;
 
-export function runObfSelectionProbe(): void {
-  // Opt-in native Qt/Electron compatibility and Atlas rendering probes.
-  if (process.env.LUMASCOPE_OSMAND_QT_PROBE === '1' || process.argv.includes('--osmand-atlas-render-probe')) {
-    try {
-      const nativeRequire = __non_webpack_require__;
-      const addonPath = path.resolve(process.cwd(), 'tools/osmand_render_helper_native/dist-msvc/lumascope_osmand_atlas.node');
-      const addonExists = fs.existsSync(addonPath);
-      const addonSha256 = addonExists
-        ? createHash('sha256').update(fs.readFileSync(addonPath)).digest('hex')
-        : null;
-      console.info('[OsmAnd Atlas addon] Runtime paths:', {
-        cwd: process.cwd(),
-        appPath: app.getAppPath(),
-        addonPath,
-        addonExists,
-        addonSha256
-      });
-      const addon = nativeRequire(addonPath) as {
-        getQtRuntimeInfo: () => Record<string, unknown>;
-        probeQtGuiApplication: () => Record<string, unknown>;
-        probeQtOpenGlWorkerContext: () => Record<string, unknown>;
-        startQtPersistentRuntimeProbe: () => Record<string, unknown>;
-        shutdownQtPersistentRuntimeProbe: () => Record<string, unknown>;
-        initialize: (resourcesRoot: string, styleFile: string, obfFiles: string[], width: number, height: number) => boolean;
-        resize: (width: number, height: number) => boolean;
-        setRenderMode: (mode: 'normal' | 'no-labels' | 'labels-only') => boolean;
-        render: (longitude: number, latitude: number, zoom: number, detailZoom?: number, outputWidth?: number, outputHeight?: number) => Promise<{
-          pixels: Buffer;
-          width: number;
-          height: number;
-          stride: number;
-          alphaDiagnostics: string;
-          nativeQueueWaitMs: number;
-          nativeRenderMs: number;
-          nodeBufferCopyMs: number;
-        }>;
-        shutdown: () => Promise<boolean>;
-        getAtlasShutdownStatus: () => string;
+interface AtlasFrame {
+  pixels: Buffer;
+  width: number;
+  height: number;
+  stride: number;
+  alphaDiagnostics: string;
+  nativeQueueWaitMs: number;
+  nativeRenderMs: number;
+  nodeBufferCopyMs: number;
+}
+
+interface AtlasAddon {
+  getQtRuntimeInfo: () => Record<string, unknown>;
+  probeQtGuiApplication: () => Record<string, unknown>;
+  probeQtOpenGlWorkerContext: () => Record<string, unknown>;
+  startQtPersistentRuntimeProbe: () => Record<string, unknown>;
+  shutdownQtPersistentRuntimeProbe: () => Record<string, unknown>;
+  initialize: (resourcesRoot: string, styleFile: string, obfFiles: string[], width: number, height: number) => boolean;
+  setActiveObfMap: (obfFile: string) => boolean;
+  resize: (width: number, height: number) => boolean;
+  setRenderMode: (mode: 'normal' | 'no-labels' | 'labels-only') => boolean;
+  render: (
+    longitude: number, latitude: number, zoom: number,
+    detailZoom?: number, outputWidth?: number, outputHeight?: number
+  ) => Promise<AtlasFrame>;
+  shutdown: () => Promise<boolean>;
+  getAtlasShutdownStatus: () => string;
+}
+
+interface ObfMetadataLevel {
+  minZoom: number;
+  maxZoom: number;
+  bounds: string | null;
+}
+
+interface ObfMetadataSection {
+  levels?: ObfMetadataLevel[];
+}
+
+interface ObfMetadata {
+  filePath: string;
+  metadataAvailable: boolean;
+  isBasemap?: boolean;
+  sections?: ObfMetadataSection[];
+  error?: string;
+}
+
+interface ObfCandidate {
+  path: string;
+  sizeBytes: number;
+  isBasemap: boolean;
+  coverageArea: number;
+  metadata: ObfMetadata;
+}
+
+interface ProbeTile {
+  z: number;
+  x: number;
+  y: number;
+}
+
+interface TileBounds {
+  west: number;
+  south: number;
+  east: number;
+  north: number;
+}
+
+const TILE_SIZE = 1024;
+const DEFAULT_PROBE_TILE: ProbeTile = { z: 11, x: 1112, y: 710 };
+const WORLD_MAP_MAX_ZOOM = 6;
+const METADATA_TIMEOUT_MS = 180000;
+
+const encodePathArgument = (value: string): string =>
+  'utf8hex:' + Buffer.from(value, 'utf8').toString('hex');
+
+const canonicalPathKey = (value: string): string =>
+  path.resolve(value).replace(/\\/g, '/').toLocaleLowerCase('en-US');
+
+function readConfiguredObfFiles(): string[] {
+  const settings = readAppSettings() as Record<string, unknown>;
+  const offline = settings.offline && typeof settings.offline === 'object'
+    ? settings.offline as { paths?: unknown }
+    : {};
+  const entries = Array.isArray(offline.paths) ? offline.paths : [];
+  const paths = entries.flatMap(entry => {
+    if (!entry || typeof entry !== 'object') return [];
+    const item = entry as { type?: unknown; enabled?: unknown; path?: unknown };
+    if (item.type !== 'obf' || item.enabled !== true || typeof item.path !== 'string') return [];
+    const resolved = path.resolve(item.path);
+    return fs.existsSync(resolved) && fs.statSync(resolved).isFile() ? [resolved] : [];
+  });
+  return [...new Set(paths)];
+}
+
+function readResourcesRoot(): string {
+  const settings = readAppSettings() as Record<string, unknown>;
+  const osmand = settings.osmand && typeof settings.osmand === 'object'
+    ? settings.osmand as { resourcesPath?: unknown }
+    : {};
+  if (typeof osmand.resourcesPath === 'string' && osmand.resourcesPath.trim()) {
+    return path.resolve(osmand.resourcesPath.trim());
+  }
+  const offline = settings.offline && typeof settings.offline === 'object'
+    ? settings.offline as { paths?: unknown }
+    : {};
+  const entries = Array.isArray(offline.paths) ? offline.paths : [];
+  const resourceEntry = entries.find(entry =>
+    !!entry && typeof entry === 'object'
+    && (entry as { type?: unknown }).type === 'osmand-resources'
+    && typeof (entry as { path?: unknown }).path === 'string'
+  ) as { path: string } | undefined;
+  return resourceEntry ? path.resolve(resourceEntry.path) : '';
+}
+
+function readStyleFile(resourcesRoot: string): string {
+  const settings = readAppSettings() as Record<string, unknown>;
+  const osmand = settings.osmand && typeof settings.osmand === 'object'
+    ? settings.osmand as { renderingStyle?: unknown }
+    : {};
+  const configured = typeof osmand.renderingStyle === 'string'
+    && /^[a-zA-Z0-9_(). -]+\.render\.xml$/.test(osmand.renderingStyle)
+    ? osmand.renderingStyle
+    : 'default.render.xml';
+  const configuredPath = path.join(resourcesRoot, 'rendering_styles', configured);
+  return fs.existsSync(configuredPath)
+    ? configuredPath
+    : path.join(resourcesRoot, 'rendering_styles', 'default.render.xml');
+}
+
+async function inspectObfMetadata(obfPaths: string[], resourcesRoot: string): Promise<ObfMetadata[]> {
+  const helperPath = process.env.LUMASCOPE_OSMAND_ATLAS_HELPER
+    ? path.resolve(process.env.LUMASCOPE_OSMAND_ATLAS_HELPER)
+    : path.resolve(process.cwd(), 'tools/osmand_render_helper_native/dist-msvc/osmand_atlas_render_helper.exe');
+  if (!fs.existsSync(helperPath)) {
+    throw new Error('OsmAnd Atlas helper for OBF metadata was not found: ' + helperPath);
+  }
+
+  const temporaryDirectory = fs.mkdtempSync(path.join(tmpdir(), 'lumascope-obf-selection-'));
+  const configurationPath = path.join(temporaryDirectory, 'obf-paths.json');
+  fs.writeFileSync(configurationPath, JSON.stringify(obfPaths), 'utf8');
+
+  try {
+    const startedAt = performance.now();
+    const stdout = await new Promise<string>((resolve, reject) => {
+      const child = spawn(helperPath, [
+        '--obf-metadata',
+        encodePathArgument(configurationPath),
+        encodePathArgument(resourcesRoot)
+      ], { stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true });
+
+      let output = '';
+      let errors = '';
+      let settled = false;
+      const finish = (error?: Error): void => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timeout);
+        if (error) reject(error);
+        else resolve(output);
       };
-      // Require a separate explicit opt-in so a previously configured Qt probe cannot
-      // start a second native Atlas runtime during ordinary application launches.
-      const atlasRenderProbeEnabled = process.argv.includes('--osmand-atlas-render-probe');
-      console.info('[OsmAnd Qt probe] Electron main process:', addon.getQtRuntimeInfo());
-      if (process.env.LUMASCOPE_OSMAND_QT_GUI_PROBE === '1') {
-        console.info('[OsmAnd Qt GUI probe] Result:', addon.probeQtGuiApplication());
-      }
-      if (process.env.LUMASCOPE_OSMAND_QT_GL_WORKER_PROBE === '1') {
-        console.info('[OsmAnd Qt GL worker probe] Result:', addon.probeQtOpenGlWorkerContext());
-      }
-      // The persistent-runtime diagnostic deliberately retains a QGuiApplication.
-      // The real Atlas probe creates its own application, so the two are exclusive.
-      if (!atlasRenderProbeEnabled && process.env.LUMASCOPE_OSMAND_QT_PERSISTENT_PROBE === '1') {
-        const probeResult = addon.startQtPersistentRuntimeProbe();
-        console.info('[OsmAnd Qt persistent runtime probe] Started:', probeResult);
-        if (probeResult.applicationRetained === true || probeResult.surfaceRetained === true) {
-          app.once('before-quit', () => {
-            console.info('[OsmAnd Qt persistent runtime probe] Shutdown:', addon.shutdownQtPersistentRuntimeProbe());
-          });
+      const timeout = setTimeout(() => {
+        child.kill();
+        finish(new Error('OBF metadata inspection timed out after ' + METADATA_TIMEOUT_MS + ' ms.'));
+      }, METADATA_TIMEOUT_MS);
+
+      child.stdout.on('data', chunk => { output += String(chunk); });
+      child.stderr.on('data', chunk => {
+        errors += String(chunk);
+        if (errors.length > 16000) errors = errors.slice(-16000);
+      });
+      child.once('error', error => finish(error));
+      child.once('close', (code, signal) => {
+        if (code !== 0) {
+          finish(new Error('OBF metadata helper failed (code ' + String(code)
+            + ', signal ' + String(signal) + '): ' + errors.trim()));
+        } else {
+          finish();
         }
+      });
+    });
+
+    const metadataLine = stdout.split(/\r?\n/).find(line => line.startsWith('OBF_METADATA '));
+    if (!metadataLine) {
+      throw new Error('OBF metadata helper did not return an OBF_METADATA result.');
+    }
+    const result = JSON.parse(metadataLine.slice('OBF_METADATA '.length)) as ObfMetadata[];
+    console.info('[OsmAnd OBF selection probe] metadata_complete', {
+      candidateCount: obfPaths.length,
+      metadataCount: result.length,
+      elapsedMs: Number((performance.now() - startedAt).toFixed(2))
+    });
+    return result;
+  } finally {
+    fs.rmSync(temporaryDirectory, { recursive: true, force: true });
+  }
+}
+
+function tileBounds(tile: ProbeTile): TileBounds {
+  const count = 2 ** tile.z;
+  const longitude = (x: number): number => x / count * 360 - 180;
+  const latitude = (y: number): number => {
+    const mercator = Math.PI * (1 - 2 * y / count);
+    return Math.atan(Math.sinh(mercator)) * 180 / Math.PI;
+  };
+  return {
+    west: longitude(tile.x),
+    east: longitude(tile.x + 1),
+    north: latitude(tile.y),
+    south: latitude(tile.y + 1)
+  };
+}
+
+function parseBounds(value: string | null): TileBounds | null {
+  if (typeof value !== 'string') return null;
+  const match = value.match(/(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*[–-]\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)/);
+  if (!match) return null;
+  const [west, south, east, north] = match.slice(1).map(Number);
+  if (![west, south, east, north].every(Number.isFinite) || east <= west || north <= south) return null;
+  return { west, south, east, north };
+}
+
+function sphericalBoundsArea(bounds: TileBounds): number {
+  const north = bounds.north * Math.PI / 180;
+  const south = bounds.south * Math.PI / 180;
+  return Math.abs((bounds.east - bounds.west) * (Math.sin(north) - Math.sin(south)));
+}
+
+function intersects(a: TileBounds, b: TileBounds): boolean {
+  return a.west <= b.east && a.east >= b.west && a.south <= b.north && a.north >= b.south;
+}
+
+function rankObfCandidates(
+  obfPaths: string[],
+  metadata: ObfMetadata[],
+  tile: ProbeTile
+): ObfCandidate[] {
+  const targetBounds = tileBounds(tile);
+  const metadataByPath = new Map(metadata.map(item => [canonicalPathKey(item.filePath), item]));
+  const useBasemap = tile.z <= WORLD_MAP_MAX_ZOOM;
+  const candidates: ObfCandidate[] = [];
+
+  for (const obfPath of obfPaths) {
+    const item = metadataByPath.get(canonicalPathKey(obfPath));
+    if (!item?.metadataAvailable || !Array.isArray(item.sections)) continue;
+    const isBasemap = item.isBasemap === true;
+    if (isBasemap !== useBasemap) continue;
+
+    let bestArea = Number.POSITIVE_INFINITY;
+    for (const section of item.sections) {
+      for (const level of section.levels ?? []) {
+        if (tile.z < level.minZoom || tile.z > level.maxZoom) continue;
+        const bounds = parseBounds(level.bounds);
+        if (!bounds || !intersects(bounds, targetBounds)) continue;
+        bestArea = Math.min(bestArea, sphericalBoundsArea(bounds));
       }
-      if (atlasRenderProbeEnabled) {
-        const resourcesRoot = 'D:\\Maps\\Maps.Austria\\OsmAnd\\resources\\OsmAnd-resources-master';
-        const styleFile = path.join(resourcesRoot, 'rendering_styles', 'default.render.xml');
-        // This diagnostic intentionally isolates the Lower Austria map.
-        // Ignore the Offline Files enabled flags and every other selected OBF:
-        // only Austria_lower-austria_europe.obf is passed to the native renderer.
-        const configuredOfflinePaths = (() => {
-          try {
-            const offlineSettings = readAppSettings().offline;
-            return offlineSettings && typeof offlineSettings === 'object'
-              && Array.isArray((offlineSettings as { paths?: unknown }).paths)
-              ? (offlineSettings as { paths: unknown[] }).paths : [];
-          } catch {
-            return [];
-          }
-        })();
-        const lowerAustriaEntry = configuredOfflinePaths.find(entry =>
-          entry && typeof entry === 'object'
-          && typeof (entry as { path?: unknown }).path === 'string'
-          && (entry as { type?: unknown }).type === 'obf'
-          && path.basename((entry as { path: string }).path).toLowerCase() === 'austria_lower-austria_europe.obf'
-        ) as { path: string } | undefined;
-        const obfFiles = lowerAustriaEntry && fs.existsSync(lowerAustriaEntry.path)
-          ? [lowerAustriaEntry.path]
-          : [];
-        if (obfFiles.length !== 1) {
-          throw new Error(
-            'Lower Austria probe requires exactly one existing OBF file: Austria_lower-austria_europe.obf. ' +
-            'Check Offline Files paths; other enabled OBF maps are deliberately ignored.'
-          );
-        }
-        // Cover Lower Austria while retaining the same render dimensions,
-        // zoom level and 12-point comparison grid for repeatable OBF tests.
-        const probeWidth = 1024;
-        const probeHeight = 1024;
-        const probeOverscanPixels = 192;
-        const framebufferWidth = probeWidth + probeOverscanPixels * 2;
-        const framebufferHeight = probeHeight + probeOverscanPixels * 2;
-        const probeZoom = 12;
-        const renderLocations = [
-          { name: 'NOE-01', longitude: 15.1, latitude: 48.0 },
-          { name: 'NOE-02', longitude: 15.4, latitude: 48.0 },
-          { name: 'NOE-03', longitude: 15.7, latitude: 48.0 },
-          { name: 'NOE-04', longitude: 16.0, latitude: 48.0 },
-          { name: 'NOE-05', longitude: 15.1, latitude: 48.2 },
-          { name: 'NOE-06', longitude: 15.4, latitude: 48.2 },
-          { name: 'NOE-07', longitude: 15.7, latitude: 48.2 },
-          { name: 'NOE-08', longitude: 16.0, latitude: 48.2 },
-          { name: 'NOE-09', longitude: 15.1, latitude: 48.4 },
-          { name: 'NOE-10', longitude: 15.4, latitude: 48.4 },
-          { name: 'NOE-11', longitude: 15.7, latitude: 48.4 },
-          { name: 'NOE-12', longitude: 16.0, latitude: 48.4 }
-        ];
-        try {
-          console.info('[OsmAnd Atlas Node-API probe] Initializing:', {
-            resourcesRoot,
-            styleFile,
-            obfCount: obfFiles.length,
-            obfFiles,
-            width: probeWidth,
-            height: probeHeight,
-            overscanPixels: probeOverscanPixels,
-            framebufferWidth,
-            framebufferHeight,
-            zoom: probeZoom,
-            renderLocations
-          });
-          if (!addon.initialize(resourcesRoot, styleFile, obfFiles, framebufferWidth, framebufferHeight)) {
-            throw new Error('Atlas native initialization returned false');
-          }
-          console.info('[OsmAnd Atlas Node-API probe] Initialized with isolated Lower Austria OBF:', { obfCount: obfFiles.length, obfFiles });
+    }
+    if (!Number.isFinite(bestArea)) continue;
 
-          const atlasRenderPromise = (async () => {
-            const renderCount = renderLocations.length;
-            const comparisons: Array<Record<string, string | number | boolean | null>> = [];
-            const comparisonDirectory = path.join(app.getPath('userData'), 'logs', 'atlas-overscan-comparison');
-            fs.mkdirSync(comparisonDirectory, { recursive: true });
+    candidates.push({
+      path: obfPath,
+      sizeBytes: fs.statSync(obfPath).size,
+      isBasemap,
+      coverageArea: bestArea,
+      metadata: item
+    });
+  }
 
-            const writeBmp = (filePath: string, rgba: Buffer): void => {
-              const imageBytes = probeWidth * probeHeight * 4;
-              const header = Buffer.alloc(54);
-              header.write('BM', 0, 2, 'ascii');
-              header.writeUInt32LE(54 + imageBytes, 2);
-              header.writeUInt32LE(54, 10);
-              header.writeUInt32LE(40, 14);
-              header.writeInt32LE(probeWidth, 18);
-              header.writeInt32LE(probeHeight, 22);
-              header.writeUInt16LE(1, 26);
-              header.writeUInt16LE(32, 28);
-              header.writeUInt32LE(0, 30);
-              header.writeUInt32LE(imageBytes, 34);
-              const bgra = Buffer.alloc(imageBytes);
-              for (let y = 0; y < probeHeight; y++) {
-                for (let x = 0; x < probeWidth; x++) {
-                  const source = (y * probeWidth + x) * 4;
-                  const target = ((probeHeight - 1 - y) * probeWidth + x) * 4;
-                  bgra[target] = rgba[source + 2];
-                  bgra[target + 1] = rgba[source + 1];
-                  bgra[target + 2] = rgba[source];
-                  bgra[target + 3] = 255;
-                }
-              }
-              fs.writeFileSync(filePath, Buffer.concat([header, bgra]));
-            };
+  return candidates.sort((a, b) =>
+    a.coverageArea - b.coverageArea
+    || a.sizeBytes - b.sizeBytes
+    || a.path.localeCompare(b.path, undefined, { numeric: true, sensitivity: 'base' })
+  );
+}
 
-            // Render one concrete XYZ tile through the same Node-API path used by
-            // OsmAndNativeRuntime. Convert the XYZ tile center to the geographic
-            // target expected by the existing addon.render(longitude, latitude, zoom).
-            const xyzTile = { z: 11, x: 1112, y: 710 };
-            const worldTileCount = 2 ** xyzTile.z;
-            const xyzLongitude = (xyzTile.x + 0.5) / worldTileCount * 360 - 180;
-            const mercatorY = Math.PI * (1 - 2 * (xyzTile.y + 0.5) / worldTileCount);
-            const xyzLatitude = Math.atan(Math.sinh(mercatorY)) * 180 / Math.PI;
-            console.info('[OsmAnd Atlas Node-API probe] XYZ tile request:', {
-              ...xyzTile,
-              longitude: xyzLongitude,
-              latitude: xyzLatitude,
-              detailZoom: 0,
-              framebufferWidth,
-              framebufferHeight,
-              outputWidth: probeWidth,
-              outputHeight: probeHeight
-            });
-            const xyzFrame = await addon.render(
-              xyzLongitude, xyzLatitude, xyzTile.z, 0, probeWidth, probeHeight);
-            if (
-              xyzFrame.width !== probeWidth ||
-              xyzFrame.height !== probeHeight ||
-              xyzFrame.pixels.length !== probeWidth * probeHeight * 4
-            ) {
-              throw new Error('Invalid XYZ tile frame dimensions or buffer length.');
-            }
-            const xyzTilePath = path.join(
-              comparisonDirectory,
-              `xyz-z${xyzTile.z}-x${xyzTile.x}-y${xyzTile.y}.bmp`
-            );
-            writeBmp(xyzTilePath, xyzFrame.pixels);
-            console.info('[OsmAnd Atlas Node-API probe] XYZ tile result:', {
-              ...xyzTile,
-              longitude: xyzLongitude,
-              latitude: xyzLatitude,
-              sha256: createHash('sha256').update(xyzFrame.pixels).digest('hex'),
-              nativeQueueWaitMs: Number(xyzFrame.nativeQueueWaitMs.toFixed(2)),
-              nativeRenderMs: Number(xyzFrame.nativeRenderMs.toFixed(2)),
-              nodeBufferCopyMs: Number(xyzFrame.nodeBufferCopyMs.toFixed(2)),
-              output: xyzTilePath
-            });
+function isMonochrome(pixels: Uint8Array): boolean {
+  if (pixels.length < 4 || pixels.length % 4 !== 0) return true;
+  const red = pixels[0];
+  const green = pixels[1];
+  const blue = pixels[2];
+  const alpha = pixels[3];
+  for (let offset = 4; offset < pixels.length; offset += 4) {
+    if (pixels[offset] !== red || pixels[offset + 1] !== green
+      || pixels[offset + 2] !== blue || pixels[offset + 3] !== alpha) return false;
+  }
+  return true;
+}
 
-            for (let index = 0; index < renderCount; index++) {
-              const location = renderLocations[index];
-              try {
-                if (!addon.resize(probeWidth, probeHeight)) {
-                  throw new Error('Could not resize Atlas framebuffer to the no-overscan output size.');
-                }
-                const baseline = await addon.render(location.longitude, location.latitude, probeZoom, 1);
-                if (
-                  baseline.width !== probeWidth ||
-                  baseline.height !== probeHeight ||
-                  baseline.pixels.length !== probeWidth * probeHeight * 4
-                ) {
-                  throw new Error('Invalid no-overscan frame dimensions or buffer length.');
-                }
+function writeBmp(filePath: string, rgba: Buffer, width: number, height: number): void {
+  const imageBytes = width * height * 4;
+  if (rgba.length !== imageBytes) throw new Error('Cannot save a BMP with an invalid RGBA buffer.');
+  const header = Buffer.alloc(54);
+  header.write('BM', 0, 2, 'ascii');
+  header.writeUInt32LE(54 + imageBytes, 2);
+  header.writeUInt32LE(54, 10);
+  header.writeUInt32LE(40, 14);
+  header.writeInt32LE(width, 18);
+  header.writeInt32LE(height, 22);
+  header.writeUInt16LE(1, 26);
+  header.writeUInt16LE(32, 28);
+  header.writeUInt32LE(0, 30);
+  header.writeUInt32LE(imageBytes, 34);
+  const bgra = Buffer.alloc(imageBytes);
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      const source = (y * width + x) * 4;
+      const target = ((height - 1 - y) * width + x) * 4;
+      bgra[target] = rgba[source + 2];
+      bgra[target + 1] = rgba[source + 1];
+      bgra[target + 2] = rgba[source];
+      bgra[target + 3] = 255;
+    }
+  }
+  fs.writeFileSync(filePath, Buffer.concat([header, bgra]));
+}
 
-                if (!addon.resize(framebufferWidth, framebufferHeight)) {
-                  throw new Error('Could not resize Atlas framebuffer to the overscan dimensions.');
-                }
-                const overscan = await addon.render(
-                  location.longitude, location.latitude, probeZoom, 1, probeWidth, probeHeight);
-                if (
-                  overscan.width !== probeWidth ||
-                  overscan.height !== probeHeight ||
-                  overscan.pixels.length !== probeWidth * probeHeight * 4
-                ) {
-                  throw new Error('Invalid overscan-cropped frame dimensions or buffer length.');
-                }
+function readProbeTileFromEnvironment(): ProbeTile {
+  const readInteger = (name: string, fallback: number): number => {
+    const value = Number(process.env[name]);
+    return Number.isInteger(value) ? value : fallback;
+  };
+  const tile = {
+    z: readInteger('LUMASCOPE_OBF_PROBE_Z', DEFAULT_PROBE_TILE.z),
+    x: readInteger('LUMASCOPE_OBF_PROBE_X', DEFAULT_PROBE_TILE.x),
+    y: readInteger('LUMASCOPE_OBF_PROBE_Y', DEFAULT_PROBE_TILE.y)
+  };
+  const count = 2 ** tile.z;
+  if (!Number.isInteger(tile.z) || tile.z < 2 || tile.z > 19
+    || tile.x < 0 || tile.y < 0 || tile.x >= count || tile.y >= count) {
+    throw new Error('Invalid OBF probe XYZ tile: ' + JSON.stringify(tile));
+  }
+  return tile;
+}
 
-                let changedPixelsOver8 = 0;
-                let changedPixelsOver32 = 0;
-                let totalAbsoluteDifference = 0;
-                let edgeAbsoluteDifference = 0;
-                let edgeChannelCount = 0;
-                let centerAbsoluteDifference = 0;
-                let centerChannelCount = 0;
-                const differenceImage = Buffer.alloc(probeWidth * probeHeight * 4);
-                for (let y = 0; y < probeHeight; y++) {
-                  for (let x = 0; x < probeWidth; x++) {
-                    const offset = (y * probeWidth + x) * 4;
-                    const dr = Math.abs(baseline.pixels[offset] - overscan.pixels[offset]);
-                    const dg = Math.abs(baseline.pixels[offset + 1] - overscan.pixels[offset + 1]);
-                    const db = Math.abs(baseline.pixels[offset + 2] - overscan.pixels[offset + 2]);
-                    const maximumDifference = Math.max(dr, dg, db);
-                    totalAbsoluteDifference += dr + dg + db;
-                    if (maximumDifference > 8) changedPixelsOver8++;
-                    if (maximumDifference > 32) changedPixelsOver32++;
-                    const edgeBand = x < 192 || x >= probeWidth - 192 || y < 192 || y >= probeHeight - 192;
-                    if (edgeBand) {
-                      edgeAbsoluteDifference += dr + dg + db;
-                      edgeChannelCount += 3;
-                    } else {
-                      centerAbsoluteDifference += dr + dg + db;
-                      centerChannelCount += 3;
-                    }
-                    differenceImage[offset] = Math.min(255, dr * 4);
-                    differenceImage[offset + 1] = Math.min(255, dg * 4);
-                    differenceImage[offset + 2] = Math.min(255, db * 4);
-                    differenceImage[offset + 3] = 255;
-                  }
-                }
+async function runObfSelectionProbe(addon: AtlasAddon): Promise<void> {
+  const totalStartedAt = performance.now();
+  const resourcesRoot = readResourcesRoot();
+  if (!resourcesRoot || !fs.existsSync(resourcesRoot)) {
+    throw new Error('Select a valid OsmAnd resources folder before running the OBF selection probe.');
+  }
+  const styleFile = readStyleFile(resourcesRoot);
+  if (!fs.existsSync(styleFile)) throw new Error('OsmAnd rendering style not found: ' + styleFile);
 
-                const comparison = {
-                  index: index + 1,
-                  location: location.name,
-                  longitude: location.longitude,
-                  latitude: location.latitude,
-                  noOverscanSha256: createHash('sha256').update(baseline.pixels).digest('hex'),
-                  overscanSha256: createHash('sha256').update(overscan.pixels).digest('hex'),
-                  changedPixelsOver8,
-                  changedPixelsOver32,
-                  meanAbsoluteRgbDifference: Number((totalAbsoluteDifference / (probeWidth * probeHeight * 3)).toFixed(3)),
-                  edgeBandMeanAbsoluteRgbDifference: Number((edgeAbsoluteDifference / edgeChannelCount).toFixed(3)),
-                  centerMeanAbsoluteRgbDifference: Number((centerAbsoluteDifference / centerChannelCount).toFixed(3)),
-                  noOverscanNativeMs: Number(baseline.nativeRenderMs.toFixed(2)),
-                  overscanNativeMs: Number(overscan.nativeRenderMs.toFixed(2)),
-                  ok: true
-                };
-                comparisons.push(comparison);
-                console.info('[OsmAnd Atlas Node-API probe] Overscan image comparison:', comparison);
+  const obfPaths = readConfiguredObfFiles();
+  if (!obfPaths.length) throw new Error('No enabled, existing OBF files are configured in Offline Files.');
 
-                // Keep two representative pairs and their amplified difference maps for visual inspection.
-                if (index === 4 || index === 8) {
-                  const stem = location.name.toLowerCase();
-                  writeBmp(path.join(comparisonDirectory, stem + '-no-overscan.bmp'), baseline.pixels);
-                  writeBmp(path.join(comparisonDirectory, stem + '-overscan.bmp'), overscan.pixels);
-                  writeBmp(path.join(comparisonDirectory, stem + '-difference-x4.bmp'), differenceImage);
-                }
-              } catch (error) {
-                const failure = {
-                  index: index + 1,
-                  location: location.name,
-                  longitude: location.longitude,
-                  latitude: location.latitude,
-                  ok: false,
-                  error: error instanceof Error ? error.message : String(error)
-                };
-                comparisons.push(failure);
-                console.error('[OsmAnd Atlas Node-API probe] Overscan comparison failed:', failure);
-              }
-            }
+  const tile = readProbeTileFromEnvironment();
+  const metadataStartedAt = performance.now();
+  const metadata = await inspectObfMetadata(obfPaths, resourcesRoot);
+  const metadataElapsedMs = performance.now() - metadataStartedAt;
+  const rankingStartedAt = performance.now();
+  const candidates = rankObfCandidates(obfPaths, metadata, tile);
+  const rankingElapsedMs = performance.now() - rankingStartedAt;
 
-            console.info('[OsmAnd Atlas Node-API probe] Overscan comparison summary:', {
-              renderPairCount: renderCount,
-              successCount: comparisons.filter(result => result.ok === true).length,
-              failureCount: comparisons.filter(result => result.ok === false).length,
-              comparisonDirectory,
-              comparisons
-            });
-          })().catch(error => {
-            console.error('[OsmAnd Atlas Node-API probe] Sequence failed:', error);
-          });
+  console.info('[OsmAnd OBF selection probe] candidate_ranking', {
+    tile,
+    zoomPolicy: tile.z <= WORLD_MAP_MAX_ZOOM ? 'basemap-only' : 'regional-only',
+    configuredCount: obfPaths.length,
+    rankedCount: candidates.length,
+    candidates: candidates.map((candidate, index) => ({
+      rank: index + 1,
+      file: path.basename(candidate.path),
+      sizeMiB: Number((candidate.sizeBytes / 1048576).toFixed(1)),
+      coverageArea: Number(candidate.coverageArea.toFixed(6)),
+      isBasemap: candidate.isBasemap
+    })),
+    metadataMs: Number(metadataElapsedMs.toFixed(2)),
+    rankingMs: Number(rankingElapsedMs.toFixed(2))
+  });
+  if (!candidates.length) {
+    throw new Error('No OBF candidate has map-section coverage for the requested tile and zoom policy.');
+  }
 
-          // Keep the native runtime alive until all sequential probe renders have settled.
-          registerAppShutdownTask('OsmAnd Atlas native runtime', async () => {
-            await atlasRenderPromise;
-            console.info('[OsmAnd Atlas Node-API probe] Calling addon.shutdown().');
-            const shutdownPromise = addon.shutdown();
-            console.info('[OsmAnd Atlas Node-API probe] addon.shutdown() returned:', {
-              promise: !!shutdownPromise && typeof shutdownPromise.then === 'function',
-              nativeStage: addon.getAtlasShutdownStatus()
-            });
-            const statusTimer = setInterval(() => {
-              console.info('[OsmAnd Atlas Node-API probe] Native shutdown stage:', addon.getAtlasShutdownStatus());
-            }, 1000);
-            try {
-              const result = await shutdownPromise;
-              console.info('[OsmAnd Atlas Node-API probe] Shutdown:', result);
-            } finally {
-              clearInterval(statusTimer);
-            }
-          });
+  const probeWidth = TILE_SIZE;
+  const probeHeight = TILE_SIZE;
+  const initializedAt = performance.now();
+  if (!addon.initialize(resourcesRoot, styleFile, [candidates[0].path], probeWidth, probeHeight)) {
+    throw new Error('Atlas native initialization returned false.');
+  }
+  const initializationMs = performance.now() - initializedAt;
+  console.info('[OsmAnd OBF selection probe] renderer_initialized', {
+    firstCandidate: path.basename(candidates[0].path),
+    initializationMs: Number(initializationMs.toFixed(2)),
+    collectionCount: 1,
+    providerCount: 1
+  });
 
-        } catch (error) {
-          console.error('[OsmAnd Atlas Node-API probe] Initialization failed:', error);
-          try {
-            console.info('[OsmAnd Atlas Node-API probe] Shutdown after initialization failure:', addon.shutdown());
-          } catch (shutdownError) {
-            console.error('[OsmAnd Atlas Node-API probe] Cleanup failed:', shutdownError);
+  const count = 2 ** tile.z;
+  const neighborOffsets = [
+    { dx: -1, dy: 0, name: 'west' },
+    { dx: 1, dy: 0, name: 'east' },
+    { dx: 0, dy: -1, name: 'north' },
+    { dx: 0, dy: 1, name: 'south' }
+  ];
+  const attempts: Array<Record<string, unknown>> = [];
+  let selected: { candidate: ObfCandidate; frame: AtlasFrame; tile: ProbeTile; verifiedBy: string } | null = null;
+
+  const renderTile = async (target: ProbeTile): Promise<AtlasFrame> => {
+    const bounds = tileBounds(target);
+    const longitude = (bounds.west + bounds.east) / 2;
+    const latitude = (bounds.south + bounds.north) / 2;
+    const frame = await addon.render(longitude, latitude, target.z, 0, probeWidth, probeHeight);
+    if (frame.width !== probeWidth || frame.height !== probeHeight
+      || frame.pixels.length !== probeWidth * probeHeight * 4) {
+      throw new Error('Invalid Atlas frame dimensions or RGBA buffer length.');
+    }
+    return frame;
+  };
+
+  for (let index = 0; index < candidates.length; index++) {
+    const candidate = candidates[index];
+    const attemptStartedAt = performance.now();
+    let switchMs = 0;
+    let primaryRenderMs = 0;
+    let verificationRenderMs = 0;
+    let primaryMonochrome = true;
+    let verifiedBy = 'none';
+    let selectedFrame: AtlasFrame | null = null;
+    let selectedTile = tile;
+    let error: string | null = null;
+
+    try {
+      if (index > 0) {
+        const switchStartedAt = performance.now();
+        addon.setActiveObfMap(candidate.path);
+        switchMs = performance.now() - switchStartedAt;
+      }
+
+      const primaryStartedAt = performance.now();
+      const primaryFrame = await renderTile(tile);
+      primaryRenderMs = performance.now() - primaryStartedAt;
+      primaryMonochrome = isMonochrome(primaryFrame.pixels);
+      if (!primaryMonochrome) {
+        selectedFrame = primaryFrame;
+        verifiedBy = 'primary-tile';
+      } else {
+        // A single XYZ tile may be empty by chance. Only in that case inspect
+        // four adjacent visible-area tiles; stop at the first tile with content.
+        for (const offset of neighborOffsets) {
+          const x = tile.x + offset.dx;
+          const y = tile.y + offset.dy;
+          if (x < 0 || y < 0 || x >= count || y >= count) continue;
+          const verificationTile = { z: tile.z, x, y };
+          const verificationStartedAt = performance.now();
+          const frame = await renderTile(verificationTile);
+          verificationRenderMs += performance.now() - verificationStartedAt;
+          if (!isMonochrome(frame.pixels)) {
+            selectedFrame = frame;
+            selectedTile = verificationTile;
+            verifiedBy = offset.name;
+            break;
           }
         }
       }
-    } catch (error) {
-      console.error('[OsmAnd Qt probe] Failed to load or query native addon:', error);
+    } catch (probeError) {
+      error = probeError instanceof Error ? probeError.message : String(probeError);
+    }
+
+    const attempt = {
+      rank: index + 1,
+      file: path.basename(candidate.path),
+      switchMs: Number(switchMs.toFixed(2)),
+      primaryRenderMs: Number(primaryRenderMs.toFixed(2)),
+      verificationRenderMs: Number(verificationRenderMs.toFixed(2)),
+      primaryMonochrome,
+      verifiedBy,
+      elapsedMs: Number((performance.now() - attemptStartedAt).toFixed(2)),
+      accepted: selectedFrame !== null,
+      error
+    };
+    attempts.push(attempt);
+    console.info('[OsmAnd OBF selection probe] candidate_result', attempt);
+
+    if (selectedFrame) {
+      selected = { candidate, frame: selectedFrame, tile: selectedTile, verifiedBy };
+      break;
     }
   }
 
+  if (!selected) {
+    console.error('[OsmAnd OBF selection probe] no_candidate_produced_map_content', {
+      tile, attempts
+    });
+    throw new Error('Every ranked OBF candidate produced an empty or monochrome probe area.');
+  }
 
+  const outputDirectory = path.join(app.getPath('userData'), 'logs', 'obf-selection-probe');
+  fs.mkdirSync(outputDirectory, { recursive: true });
+  const outputPath = path.join(
+    outputDirectory,
+    'selected-z' + selected.tile.z + '-x' + selected.tile.x + '-y' + selected.tile.y + '.bmp'
+  );
+  writeBmp(outputPath, selected.frame.pixels, probeWidth, probeHeight);
+
+  console.info('[OsmAnd OBF selection probe] summary', {
+    requestedTile: tile,
+    selectedTile: selected.tile,
+    selectedObf: selected.candidate.path,
+    verifiedBy: selected.verifiedBy,
+    candidatesTried: attempts.length,
+    candidateSwitchCount: Math.max(0, attempts.length - 1),
+    metadataMs: Number(metadataElapsedMs.toFixed(2)),
+    rankingMs: Number(rankingElapsedMs.toFixed(2)),
+    initializationMs: Number(initializationMs.toFixed(2)),
+    renderAndSwitchMs: Number((performance.now() - initializedAt - initializationMs).toFixed(2)),
+    totalMs: Number((performance.now() - totalStartedAt).toFixed(2)),
+    attempts,
+    outputPath,
+    nativeRuntime: addon.getAtlasShutdownStatus()
+  });
+}
+
+export function runObfSelectionProbe(): void {
+  if (process.env.LUMASCOPE_OSMAND_QT_PROBE !== '1'
+    && !process.argv.includes('--osmand-atlas-render-probe')) return;
+
+  try {
+    const nativeRequire = __non_webpack_require__;
+    const addonPath = path.resolve(
+      process.cwd(),
+      'tools/osmand_render_helper_native/dist-msvc/lumascope_osmand_atlas.node'
+    );
+    const addonExists = fs.existsSync(addonPath);
+    const addonSha256 = addonExists
+      ? createHash('sha256').update(fs.readFileSync(addonPath)).digest('hex')
+      : null;
+    console.info('[OsmAnd Atlas addon] Runtime paths:', {
+      cwd: process.cwd(),
+      appPath: app.getAppPath(),
+      addonPath,
+      addonExists,
+      addonSha256
+    });
+
+    const addon = nativeRequire(addonPath) as AtlasAddon;
+    const atlasSelectionProbeEnabled = process.argv.includes('--osmand-atlas-render-probe');
+    console.info('[OsmAnd Qt probe] Electron main process:', addon.getQtRuntimeInfo());
+
+    if (process.env.LUMASCOPE_OSMAND_QT_GUI_PROBE === '1') {
+      console.info('[OsmAnd Qt GUI probe] Result:', addon.probeQtGuiApplication());
+    }
+    if (process.env.LUMASCOPE_OSMAND_QT_GL_WORKER_PROBE === '1') {
+      console.info('[OsmAnd Qt GL worker probe] Result:', addon.probeQtOpenGlWorkerContext());
+    }
+    if (!atlasSelectionProbeEnabled && process.env.LUMASCOPE_OSMAND_QT_PERSISTENT_PROBE === '1') {
+      const probeResult = addon.startQtPersistentRuntimeProbe();
+      console.info('[OsmAnd Qt persistent runtime probe] Started:', probeResult);
+      if (probeResult.applicationRetained === true || probeResult.surfaceRetained === true) {
+        app.once('before-quit', () => {
+          console.info('[OsmAnd Qt persistent runtime probe] Shutdown:', addon.shutdownQtPersistentRuntimeProbe());
+        });
+      }
+    }
+
+    if (!atlasSelectionProbeEnabled) return;
+    try {
+      const selectionPromise = runObfSelectionProbe(addon).catch(error => {
+        console.error('[OsmAnd OBF selection probe] Sequence failed:', error);
+      });
+      registerAppShutdownTask('OsmAnd Atlas native runtime', async () => {
+        await selectionPromise;
+        console.info('[OsmAnd OBF selection probe] Calling addon.shutdown().');
+        const shutdownPromise = addon.shutdown();
+        console.info('[OsmAnd OBF selection probe] addon.shutdown() returned:', {
+          promise: !!shutdownPromise && typeof shutdownPromise.then === 'function',
+          nativeStage: addon.getAtlasShutdownStatus()
+        });
+        const statusTimer = setInterval(() => {
+          console.info('[OsmAnd OBF selection probe] Native shutdown stage:', addon.getAtlasShutdownStatus());
+        }, 1000);
+        try {
+          const result = await shutdownPromise;
+          console.info('[OsmAnd OBF selection probe] Shutdown:', result);
+        } finally {
+          clearInterval(statusTimer);
+        }
+      });
+    } catch (error) {
+      console.error('[OsmAnd OBF selection probe] Initialization failed:', error);
+      try {
+        console.info('[OsmAnd OBF selection probe] Shutdown after initialization failure:', addon.shutdown());
+      } catch (shutdownError) {
+        console.error('[OsmAnd OBF selection probe] Cleanup failed:', shutdownError);
+      }
+    }
+  } catch (error) {
+    console.error('[OsmAnd Qt probe] Failed to load or query native addon:', error);
+  }
 }
