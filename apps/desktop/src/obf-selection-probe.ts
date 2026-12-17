@@ -1295,9 +1295,22 @@ async function executeObfSelectionProbe(addon: AtlasAddon): Promise<void> {
 }
 
 export function runObfSelectionProbe(): void {
-  if (process.env.LUMASCOPE_OSMAND_QT_PROBE !== '1'
-    && !process.argv.includes('--osmand-atlas-render-probe')
-    && !process.argv.includes('--osmand-atlas-render-probe-all-obfs')) return;
+  const hasSwitch = (name: string): boolean =>
+    process.argv.some(argument => argument === name || argument.startsWith(name + '='))
+    || app.commandLine.hasSwitch(name.replace(/^--/, ''));
+
+  const qtProbeEnabled = process.env.LUMASCOPE_OSMAND_QT_PROBE === '1';
+  const atlasProbeEnabled = hasSwitch('--osmand-atlas-render-probe');
+  const allObfsProbeEnabled = hasSwitch('--osmand-atlas-render-probe-all-obfs');
+  console.info('[OsmAnd OBF selection probe] entry', {
+    argv: process.argv,
+    qtProbeEnabled,
+    atlasProbeEnabled,
+    allObfsProbeEnabled,
+    cwd: process.cwd()
+  });
+
+  if (!qtProbeEnabled && !atlasProbeEnabled && !allObfsProbeEnabled) return;
 
   try {
     const nativeRequire = __non_webpack_require__;
