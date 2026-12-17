@@ -82,7 +82,7 @@ const RENDERER_ZOOM_OFFSET = Math.log2(TILE_SIZE / 256);
 const DEFAULT_PROBE_TILE: ProbeTile = { z: 11, x: 1112, y: 710 };
 const WORLD_MAP_MAX_ZOOM = 6;
 const METADATA_TIMEOUT_MS = 180000;
-const RENDER_REPETITIONS_PER_CANDIDATE = 5;
+const RENDER_SAMPLES_FOR_SELECTED_CANDIDATE = 5;
 
 const encodePathArgument = (value: string): string =>
   'utf8hex:' + Buffer.from(value, 'utf8').toString('hex');
@@ -387,7 +387,7 @@ async function executeObfSelectionProbe(addon: AtlasAddon): Promise<void> {
     xyzZoom: tile.z,
     rendererZoom: tile.z + RENDERER_ZOOM_OFFSET,
     configuredCount: obfPaths.length,
-    renderRepetitionsPerCandidate: RENDER_REPETITIONS_PER_CANDIDATE,
+    renderSamplesForSelectedCandidate: RENDER_SAMPLES_FOR_SELECTED_CANDIDATE,
     rankedCount: candidates.length,
     candidates: candidates.map((candidate, index) => ({
       rank: index + 1,
@@ -524,7 +524,7 @@ async function executeObfSelectionProbe(addon: AtlasAddon): Promise<void> {
       // candidate that actually produces map content. They are not selection
       // work and must never be spent on candidates already ruled out.
       if (selectedFrame) {
-        for (let repetition = 1; repetition < RENDER_REPETITIONS_PER_CANDIDATE; repetition++) {
+        for (let repetition = 1; repetition < RENDER_SAMPLES_FOR_SELECTED_CANDIDATE; repetition++) {
           const renderStartedAt = performance.now();
           const frame = await renderTile(selectedTile);
           const wallMs = performance.now() - renderStartedAt;
