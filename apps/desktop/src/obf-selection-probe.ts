@@ -489,8 +489,8 @@ async function executeObfSelectionProbe(addon: AtlasAddon): Promise<void> {
   let totalRenderRequestCount = 0;
   let emptyTileReferenceColor: RgbaColor | null = null;
   const slowRenderErrors: Array<Record<string, unknown>> = [];
-  const recordEmptyTileReference = (target: ProbeTile, candidate: ObfCandidate, pixels: Uint8Array, phase: string): void => {
-    const color = getUniformRgbaColor(pixels);
+  const recordEmptyTileReference = (target: ProbeTile, candidate: ObfCandidate, frame: AtlasFrame, phase: string): void => {
+    const color = getUniformRgbaColor(frame.pixels);
     if (!color) return;
     if (!emptyTileReferenceColor) {
       emptyTileReferenceColor = color;
@@ -499,7 +499,7 @@ async function executeObfSelectionProbe(addon: AtlasAddon): Promise<void> {
         file: path.basename(candidate.path),
         phase,
         rgba: color,
-        alphaDiagnostics: undefined
+        alphaDiagnostics: frame.alphaDiagnostics
       });
       return;
     }
@@ -508,6 +508,7 @@ async function executeObfSelectionProbe(addon: AtlasAddon): Promise<void> {
       file: path.basename(candidate.path),
       phase,
       rgba: color,
+      alphaDiagnostics: frame.alphaDiagnostics,
       matchesReference: color.every((channel, index) => channel === emptyTileReferenceColor![index])
     });
   };
@@ -600,7 +601,7 @@ async function executeObfSelectionProbe(addon: AtlasAddon): Promise<void> {
       // Only a monochrome result triggers neighboring-tile verification.
       const primaryResult = await renderTile(tile, candidate, index + 1, 'primary');
       const primaryFrame = primaryResult.frame;
-      recordEmptyTileReference(tile, candidate, primaryFrame.pixels, 'primary');
+      recordEmptyTileReference(tile, candidate, primaryFrame, 'primary');
       primaryRenderMs = primaryResult.wallMs;
       primaryNativeRenderMs = primaryFrame.nativeRenderMs;
       primaryQueueWaitMs = primaryFrame.nativeQueueWaitMs;
@@ -629,7 +630,7 @@ async function executeObfSelectionProbe(addon: AtlasAddon): Promise<void> {
             verificationTile, candidate, index + 1, 'verification'
           );
           const frame = verificationResult.frame;
-          recordEmptyTileReference(verificationTile, candidate, frame.pixels, 'verification');
+          recordEmptyTileReference(verificationTile, candidate, frame, 'verification');
           verificationRenderMs += verificationResult.wallMs;
           verificationNativeRenderMs += frame.nativeRenderMs;
           verificationRenderCount++;
@@ -778,7 +779,7 @@ async function executeObfSelectionProbe(addon: AtlasAddon): Promise<void> {
           activeObfPath = candidate.path;
         }
         const result = await renderTile(boundary.tile, candidate, index + 1, 'boundary');
-        recordEmptyTileReference(boundary.tile, candidate, result.frame.pixels, 'boundary');
+        recordEmptyTileReference(boundary.tile, candidate, result.frame, 'boundary');
         const monochrome = isMonochrome(result.frame.pixels);
         tried.push({
           rank: index + 1,
@@ -856,7 +857,7 @@ async function executeObfSelectionProbe(addon: AtlasAddon): Promise<void> {
           activeObfPath = candidate.path;
         }
         const result = await renderTile(regionTile, candidate, index + 1, 'boundary');
-        recordEmptyTileReference(regionTile, candidate, result.frame.pixels, 'regional-boundary');
+        recordEmptyTileReference(regionTile, candidate, result.frame, 'regional-boundary');
         const monochrome = isMonochrome(result.frame.pixels);
         tried.push({
           rank: index + 1,
