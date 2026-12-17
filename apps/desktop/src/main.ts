@@ -75,35 +75,33 @@ if (process.env.LUMASCOPE_OSMAND_QT_PROBE === '1' || process.argv.includes('--os
     if (atlasRenderProbeEnabled) {
       const resourcesRoot = 'D:\\Maps\\Maps.Austria\\OsmAnd\\resources\\OsmAnd-resources-master';
       const styleFile = path.join(resourcesRoot, 'rendering_styles', 'default.render.xml');
-      const fallbackObfFiles = [
-        path.join(app.getAppPath(), 'tools', 'Austria_wien_europe.obf'),
-        path.join(app.getAppPath(), '..', '..', 'tools', 'Austria_wien_europe.obf'),
-        path.join(process.cwd(), 'tools', 'Austria_wien_europe.obf')
-      ].find(filePath => fs.existsSync(filePath));
-      let obfFiles = fallbackObfFiles ? [fallbackObfFiles] : [];
-      try {
-        const offlineSettings = readAppSettings().offline;
-        const configuredOfflinePaths = offlineSettings && typeof offlineSettings === 'object'
-          && Array.isArray((offlineSettings as { paths?: unknown }).paths)
-          ? (offlineSettings as { paths: unknown[] }).paths : [];
-        const configuredObfFiles = configuredOfflinePaths.flatMap(entry =>
-          entry && typeof entry === 'object'
-            && typeof (entry as { path?: unknown }).path === 'string'
-            && typeof (entry as { enabled?: unknown }).enabled === 'boolean'
-            && (entry as { type?: unknown }).type === 'obf'
-            ? [{ path: (entry as { path: string }).path, enabled: (entry as { enabled: boolean }).enabled }]
-            : []
+      // This diagnostic intentionally isolates the Lower Austria map.
+      // Ignore the Offline Files enabled flags and every other selected OBF:
+      // only Austria_lower-austria_europe.obf is passed to the native renderer.
+      const configuredOfflinePaths = (() => {
+        try {
+          const offlineSettings = readAppSettings().offline;
+          return offlineSettings && typeof offlineSettings === 'object'
+            && Array.isArray((offlineSettings as { paths?: unknown }).paths)
+            ? (offlineSettings as { paths: unknown[] }).paths : [];
+        } catch {
+          return [];
+        }
+      })();
+      const lowerAustriaEntry = configuredOfflinePaths.find(entry =>
+        entry && typeof entry === 'object'
+        && typeof (entry as { path?: unknown }).path === 'string'
+        && (entry as { type?: unknown }).type === 'obf'
+        && path.basename((entry as { path: string }).path).toLowerCase() === 'austria_lower-austria_europe.obf'
+      ) as { path: string } | undefined;
+      const obfFiles = lowerAustriaEntry && fs.existsSync(lowerAustriaEntry.path)
+        ? [lowerAustriaEntry.path]
+        : [];
+      if (obfFiles.length !== 1) {
+        throw new Error(
+          'Lower Austria probe requires exactly one existing OBF file: Austria_lower-austria_europe.obf. ' +
+          'Check Offline Files paths; other enabled OBF maps are deliberately ignored.'
         );
-        // Match OsmAndAtlasManager.refreshSelectedObf(): once settings are
-        // readable, the enabled Offline Files OBF list is authoritative,
-        // including an intentionally empty selection.
-        obfFiles = configuredObfFiles
-          .filter(entry => entry.enabled)
-          .map(entry => entry.path)
-          .filter((filePath, index, all) =>
-            fs.existsSync(filePath) && all.indexOf(filePath) === index);
-      } catch {
-        // Keep the same configured fallback OBF map used by OsmAndAtlasManager.
       }
       // Cover Lower Austria while retaining the same render dimensions,
       // zoom level and 12-point comparison grid for repeatable OBF tests.
@@ -144,7 +142,7 @@ if (process.env.LUMASCOPE_OSMAND_QT_PROBE === '1' || process.argv.includes('--os
         if (!addon.initialize(resourcesRoot, styleFile, obfFiles, framebufferWidth, framebufferHeight)) {
           throw new Error('Atlas native initialization returned false');
         }
-        console.info('[OsmAnd Atlas Node-API probe] Initialized with app-enabled OBF files:', { obfCount: obfFiles.length, obfFiles });
+        console.info('[OsmAnd Atlas Node-API probe] Initialized with isolated Lower Austria OBF:', { obfCount: obfFiles.length, obfFiles });
 
         const atlasRenderPromise = (async () => {
           const renderCount = renderLocations.length;
