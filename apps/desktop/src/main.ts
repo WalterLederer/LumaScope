@@ -76,26 +76,35 @@ if (process.env.LUMASCOPE_OSMAND_QT_PROBE === '1' || process.argv.includes('--os
       const resourcesRoot = 'D:\\Maps\\Maps.Austria\\OsmAnd\\resources\\OsmAnd-resources-master';
       const styleFile = path.join(resourcesRoot, 'rendering_styles', 'default.render.xml');
       const fallbackObfFiles = [
-        path.join('D:\\Maps\\Maps.Austria\\OsmAnd\\net.osmand.plus\\files', 'Austria_wien_europe.obf')
-      ];
-      const offlineSettings = readAppSettings().offline;
-      const configuredOfflinePaths = offlineSettings && typeof offlineSettings === 'object'
-        && Array.isArray((offlineSettings as { paths?: unknown }).paths)
-        ? (offlineSettings as { paths: unknown[] }).paths : [];
-      const configuredObfFiles = configuredOfflinePaths.flatMap(entry =>
-        entry && typeof entry === 'object'
-          && typeof (entry as { path?: unknown }).path === 'string'
-          && typeof (entry as { enabled?: unknown }).enabled === 'boolean'
-          && (entry as { type?: unknown }).type === 'obf'
-          && (entry as { enabled: boolean }).enabled
-          ? [(entry as { path: string }).path]
-          : []
-      );
-      // Match OsmAndAtlasManager.refreshSelectedObf(): use all enabled OBF
-      // entries from the persisted Offline Files settings, falling back only
-      // when settings cannot provide a configured list.
-      const obfFiles = (configuredObfFiles.length ? configuredObfFiles : fallbackObfFiles)
-        .filter((filePath, index, all) => all.indexOf(filePath) === index && fs.existsSync(filePath));
+        path.join(app.getAppPath(), 'tools', 'Austria_wien_europe.obf'),
+        path.join(app.getAppPath(), '..', '..', 'tools', 'Austria_wien_europe.obf'),
+        path.join(process.cwd(), 'tools', 'Austria_wien_europe.obf')
+      ].find(filePath => fs.existsSync(filePath));
+      let obfFiles = fallbackObfFiles ? [fallbackObfFiles] : [];
+      try {
+        const offlineSettings = readAppSettings().offline;
+        const configuredOfflinePaths = offlineSettings && typeof offlineSettings === 'object'
+          && Array.isArray((offlineSettings as { paths?: unknown }).paths)
+          ? (offlineSettings as { paths: unknown[] }).paths : [];
+        const configuredObfFiles = configuredOfflinePaths.flatMap(entry =>
+          entry && typeof entry === 'object'
+            && typeof (entry as { path?: unknown }).path === 'string'
+            && typeof (entry as { enabled?: unknown }).enabled === 'boolean'
+            && (entry as { type?: unknown }).type === 'obf'
+            ? [{ path: (entry as { path: string }).path, enabled: (entry as { enabled: boolean }).enabled }]
+            : []
+        );
+        // Match OsmAndAtlasManager.refreshSelectedObf(): once settings are
+        // readable, the enabled Offline Files OBF list is authoritative,
+        // including an intentionally empty selection.
+        obfFiles = configuredObfFiles
+          .filter(entry => entry.enabled)
+          .map(entry => entry.path)
+          .filter((filePath, index, all) =>
+            fs.existsSync(filePath) && all.indexOf(filePath) === index);
+      } catch {
+        // Keep the same configured fallback OBF map used by OsmAndAtlasManager.
+      }
       // Reproduce the original Vienna-only probe dimensions and zoom, but use
       // distinct coordinates for every render so no identical-request fast path
       // can turn the benchmark into repeated cache hits.
