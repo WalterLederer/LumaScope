@@ -163,6 +163,7 @@ async function inspectObfMetadata(obfPaths: string[], resourcesRoot: string): Pr
       let output = '';
       let errors = '';
       let settled = false;
+      let timeout: ReturnType<typeof setTimeout>;
       const finish = (error?: Error): void => {
         if (settled) return;
         settled = true;
@@ -170,7 +171,7 @@ async function inspectObfMetadata(obfPaths: string[], resourcesRoot: string): Pr
         if (error) reject(error);
         else resolve(output);
       };
-      const timeout = setTimeout(() => {
+      timeout = setTimeout(() => {
         child.kill();
         finish(new Error('OBF metadata inspection timed out after ' + METADATA_TIMEOUT_MS + ' ms.'));
       }, METADATA_TIMEOUT_MS);
@@ -226,7 +227,10 @@ function parseBounds(value: string | null): TileBounds | null {
   if (typeof value !== 'string') return null;
   const match = value.match(/(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*[–-]\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)/);
   if (!match) return null;
-  const [west, south, east, north] = match.slice(1).map(Number);
+  const west = Number(match[1]);
+  const south = Number(match[2]);
+  const east = Number(match[3]);
+  const north = Number(match[4]);
   if (![west, south, east, north].every(Number.isFinite) || east <= west || north <= south) return null;
   return { west, south, east, north };
 }
@@ -247,7 +251,9 @@ function rankObfCandidates(
   tile: ProbeTile
 ): ObfCandidate[] {
   const targetBounds = tileBounds(tile);
-  const metadataByPath = new Map(metadata.map(item => [canonicalPathKey(item.filePath), item]));
+  const metadataByPath = new Map<string, ObfMetadata>(
+    metadata.map(item => [canonicalPathKey(item.filePath), item] as const)
+  );
   const useBasemap = tile.z <= WORLD_MAP_MAX_ZOOM;
   const candidates: ObfCandidate[] = [];
 
@@ -433,7 +439,9 @@ async function runObfSelectionProbe(addon: AtlasAddon): Promise<void> {
     try {
       if (index > 0) {
         const switchStartedAt = performance.now();
-        addon.setActiveObfMap(candidate.path);
+        if (!addon.setActiveObfMap(candidate.path)) {
+          throw new Error('Native renderer rejected the active OBF map change.');
+        }
         switchMs = performance.now() - switchStartedAt;
       }
 
