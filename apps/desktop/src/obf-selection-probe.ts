@@ -495,7 +495,7 @@ async function executeObfSelectionProbe(addon: AtlasAddon): Promise<void> {
   const probeWidth = TILE_SIZE;
   const probeHeight = TILE_SIZE;
   const initializedAt = performance.now();
-  const initializationObfFiles = allObfsComparison ? obfPaths : [candidates[0].path];
+  const initializationObfFiles = allObfsComparison ? candidates.map(candidate => candidate.path) : [candidates[0].path];
   if (!addon.initialize(resourcesRoot, styleFile, initializationObfFiles, probeWidth, probeHeight)) {
     throw new Error('Atlas native initialization returned false.');
   }
@@ -503,7 +503,7 @@ async function executeObfSelectionProbe(addon: AtlasAddon): Promise<void> {
   console.info('[OsmAnd OBF selection probe] renderer_initialized', {
     firstCandidate: allObfsComparison ? undefined : path.basename(candidates[0].path),
     activeObfCount: initializationObfFiles.length,
-    activeObfFiles: allObfsComparison ? obfPaths.map(file => path.basename(file)) : undefined,
+    activeObfFiles: allObfsComparison ? initializationObfFiles.map(file => path.basename(file)) : undefined,
     initializationMs: Number(initializationMs.toFixed(2)),
     collectionCount: 1,
     providerCount: 1
@@ -537,7 +537,7 @@ async function executeObfSelectionProbe(addon: AtlasAddon): Promise<void> {
     const emptyPercentage = emptyColorPixelCount * 100 / totalPixelCount;
     const outputDirectory = path.join(app.getPath('userData'), 'logs', 'obf-selection-probe');
     fs.mkdirSync(outputDirectory, { recursive: true });
-    const safeCandidateName = allObfsComparison ? '(' + obfPaths.length + 'obf)'
+    const safeCandidateName = allObfsComparison ? '(' + candidates.length + 'obf)'
       : path.basename(candidate.path).replace(/[^a-zA-Z0-9._-]/g, '_');
     const outputPath = path.join(
       outputDirectory,
@@ -549,7 +549,7 @@ async function executeObfSelectionProbe(addon: AtlasAddon): Promise<void> {
     console.info('[OsmAnd OBF selection probe] nonempty_tile_bmp_saved', {
       tile: target,
       rank,
-      file: allObfsComparison ? '(' + obfPaths.length + 'obf)' : path.basename(candidate.path),
+      file: allObfsComparison ? '(' + candidates.length + 'obf)' : path.basename(candidate.path),
       phase,
       rendererZoom,
       emptyColorRgba: EMPTY_TILE_RGBA,
@@ -590,7 +590,7 @@ async function executeObfSelectionProbe(addon: AtlasAddon): Promise<void> {
       tile: target,
       rendererZoom,
       rank,
-      file: allObfsComparison ? '(' + obfPaths.length + 'obf)' : path.basename(candidate.path),
+      file: allObfsComparison ? '(' + candidates.length + 'obf)' : path.basename(candidate.path),
       phase,
       rgba: EMPTY_TILE_RGBA,
       pixelCount: pixelAnalysis.emptyColorPixelCount,
@@ -610,7 +610,7 @@ async function executeObfSelectionProbe(addon: AtlasAddon): Promise<void> {
     if (totalRenderRequestCount > 1 && wallMs > 1000) {
       const diagnostic = {
         rank,
-        file: allObfsComparison ? '(' + obfPaths.length + 'obf)' : path.basename(candidate.path),
+        file: allObfsComparison ? '(' + candidates.length + 'obf)' : path.basename(candidate.path),
         phase,
         tile: target,
         wallMs: Number(wallMs.toFixed(2)),
@@ -657,7 +657,7 @@ async function executeObfSelectionProbe(addon: AtlasAddon): Promise<void> {
     for (const sample of samples) {
       const result = await renderTile(sample.tile, loggingCandidate, 1, sample.phase);
       const entry = {
-        tile: sample.tile, phase: sample.phase, activeObfCount: obfPaths.length,
+        tile: sample.tile, phase: sample.phase, activeObfCount: candidates.length,
         wallMs: Number(result.wallMs.toFixed(2)),
         nativeRenderMs: Number(result.frame.nativeRenderMs.toFixed(2)),
         queueWaitMs: Number(result.frame.nativeQueueWaitMs.toFixed(2)),
@@ -669,8 +669,8 @@ async function executeObfSelectionProbe(addon: AtlasAddon): Promise<void> {
       console.info('[OsmAnd OBF selection probe] all_obfs_comparison_tile', entry);
     }
     console.info('[OsmAnd OBF selection probe] all_obfs_comparison_summary', {
-      requestedTile: tile, activeObfCount: obfPaths.length,
-      activeObfFiles: obfPaths.map(file => path.basename(file)),
+      requestedTile: tile, activeObfCount: candidates.length,
+      activeObfFiles: candidates.map(candidate => path.basename(candidate.path)),
       renderRequests: totalRenderRequestCount, comparisonTileCount: results.length,
       nonemptyTileBmpCount: nonemptyTileBmpPaths.length, nonemptyTileBmpPaths,
       slowRenderErrorCount: slowRenderErrors.length, slowRenderErrors,
@@ -1271,7 +1271,8 @@ async function executeObfSelectionProbe(addon: AtlasAddon): Promise<void> {
 
 export function runObfSelectionProbe(): void {
   if (process.env.LUMASCOPE_OSMAND_QT_PROBE !== '1'
-    && !process.argv.includes('--osmand-atlas-render-probe')) return;
+    && !process.argv.includes('--osmand-atlas-render-probe')
+    && !process.argv.includes('--osmand-atlas-render-probe-all-obfs')) return;
 
   try {
     const nativeRequire = __non_webpack_require__;
