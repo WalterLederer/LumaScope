@@ -120,6 +120,7 @@ function readResourcesRoot(): string {
   const resourceEntry = entries.find(entry =>
     !!entry && typeof entry === 'object'
     && (entry as { type?: unknown }).type === 'osmand-resources'
+    && (entry as { enabled?: unknown }).enabled === true
     && typeof (entry as { path?: unknown }).path === 'string'
   ) as { path: string } | undefined;
   return resourceEntry ? path.resolve(resourceEntry.path) : '';
@@ -141,11 +142,15 @@ function readStyleFile(resourcesRoot: string): string {
 }
 
 async function inspectObfMetadata(obfPaths: string[], resourcesRoot: string): Promise<ObfMetadata[]> {
-  const helperPath = process.env.LUMASCOPE_OSMAND_ATLAS_HELPER
-    ? path.resolve(process.env.LUMASCOPE_OSMAND_ATLAS_HELPER)
-    : path.resolve(process.cwd(), 'tools/osmand_render_helper_native/dist/osmand_atlas_render_helper.exe');
-  if (!fs.existsSync(helperPath)) {
-    throw new Error('OsmAnd Atlas helper for OBF metadata was not found: ' + helperPath);
+  const helperCandidates = process.env.LUMASCOPE_OSMAND_ATLAS_HELPER
+    ? [path.resolve(process.env.LUMASCOPE_OSMAND_ATLAS_HELPER)]
+    : [
+      path.resolve(process.cwd(), 'tools/osmand_render_helper_native/dist/osmand_atlas_render_helper.exe'),
+      path.join(process.resourcesPath, 'osmand', 'helpers', 'osmand_atlas_render_helper.exe')
+    ];
+  const helperPath = helperCandidates.find(candidate => fs.existsSync(candidate));
+  if (!helperPath) {
+    throw new Error('OsmAnd Atlas helper for OBF metadata was not found. Checked: ' + helperCandidates.join('; '));
   }
 
   const temporaryDirectory = fs.mkdtempSync(path.join(tmpdir(), 'lumascope-obf-selection-'));
