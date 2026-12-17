@@ -82,7 +82,7 @@ const RENDERER_ZOOM_OFFSET = Math.log2(TILE_SIZE / 256);
 const DEFAULT_PROBE_TILE: ProbeTile = { z: 11, x: 1112, y: 710 };
 const WORLD_MAP_MAX_ZOOM = 6;
 const METADATA_TIMEOUT_MS = 180000;
-const RENDER_SAMPLES_FOR_SELECTED_CANDIDATE = 5;
+const DISTINCT_FOLLOW_UP_TILES_FOR_SELECTED_CANDIDATE = 4;
 
 const encodePathArgument = (value: string): string =>
   'utf8hex:' + Buffer.from(value, 'utf8').toString('hex');
@@ -302,6 +302,33 @@ function rankObfCandidates(
   );
 }
 
+function getDistinctBenchmarkTiles(
+  center: ProbeTile,
+  excludedKeys: Set<string>,
+  maximum: number
+): ProbeTile[] {
+  const count = 2 ** center.z;
+  const result: ProbeTile[] = [];
+  const keyOf = (tile: ProbeTile): string => tile.z + '/' + tile.x + '/' + tile.y;
+
+  // Walk outward in square rings. Every benchmark request gets a new XYZ
+  // coordinate; tiles already rendered during selection/verification are skipped.
+  for (let radius = 1; radius <= 8 && result.length < maximum; radius++) {
+    for (let dy = -radius; dy <= radius && result.length < maximum; dy++) {
+      for (let dx = -radius; dx <= radius && result.length < maximum; dx++) {
+        if (Math.max(Math.abs(dx), Math.abs(dy)) !== radius) continue;
+        const candidate = { z: center.z, x: center.x + dx, y: center.y + dy };
+        if (candidate.x < 0 || candidate.y < 0 || candidate.x >= count || candidate.y >= count) continue;
+        const key = keyOf(candidate);
+        if (excludedKeys.has(key)) continue;
+        excludedKeys.add(key);
+        result.push(candidate);
+      }
+    }
+  }
+  return result;
+}
+
 function isMonochrome(pixels: Uint8Array): boolean {
   if (pixels.length < 4 || pixels.length % 4 !== 0) return true;
   const red = pixels[0];
@@ -387,7 +414,7 @@ async function executeObfSelectionProbe(addon: AtlasAddon): Promise<void> {
     xyzZoom: tile.z,
     rendererZoom: tile.z + RENDERER_ZOOM_OFFSET,
     configuredCount: obfPaths.length,
-    renderSamplesForSelectedCandidate: RENDER_SAMPLES_FOR_SELECTED_CANDIDATE,
+    distinctFollowUpTilesForSelectedCandidate: DISTINCT_FOLLOW_UP_TILES_FOR_SELECTED_CANDIDATE,
     rankedCount: candidates.length,
     candidates: candidates.map((candidate, index) => ({
       rank: index + 1,
@@ -455,6 +482,7 @@ async function executeObfSelectionProbe(addon: AtlasAddon): Promise<void> {
     let verificationRenderMs = 0;
     let verificationNativeRenderMs = 0;
     let verificationRenderCount = 0;
+    const renderedTileKeys = new Set<string>([tile.z + '/' + tile.x + '/' + tile.y]);
     const renderSamples: Array<{
       wallMs: number;
       nativeRenderMs: number;
@@ -463,6 +491,7 @@ async function executeObfSelectionProbe(addon: AtlasAddon): Promise<void> {
       monochrome: boolean;
     }> = [];
     const steadyStateSamples: Array<{
+      tile: ProbeTile;
       wallMs: number;
       nativeRenderMs: number;
       queueWaitMs: number;
@@ -506,6 +535,7 @@ async function executeObfSelectionProbe(addon: AtlasAddon): Promise<void> {
           const y = tile.y + offset.dy;
           if (x < 0 || y < 0 || x >= count || y >= count) continue;
           const verificationTile = { z: tile.z, x, y };
+          renderedTileKeys.add(verificationTile.z + '/' + verificationTile.x + '/' + verificationTile.y);
           const verificationStartedAt = performance.now();
           const frame = await renderTile(verificationTile);
           verificationRenderMs += performance.now() - verificationStartedAt;
@@ -520,15 +550,21 @@ async function executeObfSelectionProbe(addon: AtlasAddon): Promise<void> {
         }
       }
 
-      // Repeated requests measure steady-state throughput only for the first
-      // candidate that actually produces map content. They are not selection
-      // work and must never be spent on candidates already ruled out.
+      // Measure follow-up throughput only for the selected candidate, using
+      // distinct neighboring XYZ tiles. Never re-submit a tile already rendered
+      // during selection or monochrome verification: the renderer may short-circuit it.
       if (selectedFrame) {
-        for (let repetition = 1; repetition < RENDER_SAMPLES_FOR_SELECTED_CANDIDATE; repetition++) {
+        const benchmarkTiles = getDistinctBenchmarkTiles(
+          selectedTile,
+          renderedTileKeys,
+          DISTINCT_FOLLOW_UP_TILES_FOR_SELECTED_CANDIDATE
+        );
+        for (const benchmarkTile of benchmarkTiles) {
           const renderStartedAt = performance.now();
-          const frame = await renderTile(selectedTile);
+          const frame = await renderTile(benchmarkTile);
           const wallMs = performance.now() - renderStartedAt;
           steadyStateSamples.push({
+            tile: benchmarkTile,
             wallMs: Number(wallMs.toFixed(2)),
             nativeRenderMs: Number(frame.nativeRenderMs.toFixed(2)),
             queueWaitMs: Number(frame.nativeQueueWaitMs.toFixed(2)),
