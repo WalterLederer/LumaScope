@@ -488,7 +488,7 @@ async function executeObfSelectionProbe(addon: AtlasAddon): Promise<void> {
     rankedCount: candidates.length,
     candidates: candidates.map((candidate, index) => ({
       rank: index + 1,
-      file: path.basename(candidate.path),
+      file: allObfsComparison ? '(' + initializationObfFiles.length + 'obf)' : path.basename(candidate.path),
       sizeMiB: Number((candidate.sizeBytes / 1048576).toFixed(1)),
       coverageArea: Number(candidate.coverageArea.toFixed(6)),
       isBasemap: candidate.isBasemap
@@ -509,7 +509,7 @@ async function executeObfSelectionProbe(addon: AtlasAddon): Promise<void> {
   const probeWidth = TILE_SIZE;
   const probeHeight = TILE_SIZE;
   const initializedAt = performance.now();
-  const initializationObfFiles = [candidates[0].path];
+  const initializationObfFiles = allObfsComparison ? obfPaths : [candidates[0].path];
   if (!addon.initialize(resourcesRoot, styleFile, initializationObfFiles, probeWidth, probeHeight)) {
     throw new Error('Atlas native initialization returned false.');
   }
@@ -551,7 +551,7 @@ async function executeObfSelectionProbe(addon: AtlasAddon): Promise<void> {
     const emptyPercentage = emptyColorPixelCount * 100 / totalPixelCount;
     const outputDirectory = path.join(app.getPath('userData'), 'logs', 'obf-selection-probe');
     fs.mkdirSync(outputDirectory, { recursive: true });
-    const safeCandidateName = path.basename(candidate.path).replace(/[^a-zA-Z0-9._-]/g, '_');
+    const safeCandidateName = allObfsComparison ? '(' + initializationObfFiles.length + 'obf)' : path.basename(candidate.path).replace(/[^a-zA-Z0-9._-]/g, '_');
     const outputPath = path.join(
       outputDirectory,
       phase + '-z' + target.z + '-x' + target.x + '-y' + target.y
@@ -671,48 +671,21 @@ async function executeObfSelectionProbe(addon: AtlasAddon): Promise<void> {
     const regionByTile = new Map<string, string>();
     for (const sample of AUSTRIAN_STATE_TEST_TILES) regionByTile.set(tileKey(sample.tile), sample.region);
     for (const sample of AUSTRIAN_BOUNDARY_REGION_TILES) regionByTile.set(tileKey(sample.tile), sample.region);
-    let activeCandidatePath = initializationObfFiles[0];
     for (const sample of samples) {
-      const tileCandidates = rankObfCandidates(obfPaths, metadata, sample.tile);
-      if (!tileCandidates.length) {
-        const entry = { tile: sample.tile, region: regionByTile.get(tileKey(sample.tile)),
-          phase: sample.phase, candidateCount: 0, emptyTile: true, reason: 'no-metadata-candidates' };
-        results.push(entry);
-        console.info('[OsmAnd OBF selection probe] all_obfs_comparison_tile', entry);
-        continue;
-      }
-
-      let selectedResult: Awaited<ReturnType<typeof renderTile>> | null = null;
-      let selectedCandidate: ObfCandidate | null = null;
-      let selectedRank = 0;
-      for (let index = 0; index < tileCandidates.length; index++) {
-        const candidate = tileCandidates[index];
-        if (canonicalPathKey(activeCandidatePath) !== canonicalPathKey(candidate.path)) {
-          if (!addon.setActiveObfMap(candidate.path)) {
-            throw new Error('Could not switch active OBF to ' + candidate.path);
-          }
-          activeCandidatePath = candidate.path;
-        }
-        const result = await renderTile(sample.tile, candidate, index + 1, sample.phase);
-        if (!result.pixelAnalysis.isEmptyTile) {
-          selectedResult = result;
-          selectedCandidate = candidate;
-          selectedRank = index + 1;
-          break;
-        }
-      }
-
+      // All configured OBF files remain registered in the same collection.
+      // Do not rank, switch, or test candidates individually in this mode:
+      // OsmAnd Core must render each tile against the complete active OBF set.
+      const result = await renderTile(sample.tile, loggingCandidate, 1, sample.phase);
       const entry = {
         tile: sample.tile, region: regionByTile.get(tileKey(sample.tile)),
-        phase: sample.phase, candidateCount: tileCandidates.length,
-        selectedObf: selectedCandidate ? path.basename(selectedCandidate.path) : null,
-        selectedRank, wallMs: selectedResult ? Number(selectedResult.wallMs.toFixed(2)) : null,
-        nativeRenderMs: selectedResult ? Number(selectedResult.frame.nativeRenderMs.toFixed(2)) : null,
-        queueWaitMs: selectedResult ? Number(selectedResult.frame.nativeQueueWaitMs.toFixed(2)) : null,
-        emptyTile: !selectedResult,
-        emptyColorPercentage: selectedResult
-          ? Number((selectedResult.pixelAnalysis.emptyColorPixelCount * 100
-            / (probeWidth * probeHeight)).toFixed(2)) : 100
+        phase: sample.phase, activeObfCount: initializationObfFiles.length,
+        activeObfFiles: initializationObfFiles.map(file => path.basename(file)),
+        wallMs: Number(result.wallMs.toFixed(2)),
+        nativeRenderMs: Number(result.frame.nativeRenderMs.toFixed(2)),
+        queueWaitMs: Number(result.frame.nativeQueueWaitMs.toFixed(2)),
+        emptyTile: result.pixelAnalysis.isEmptyTile,
+        emptyColorPercentage: Number((result.pixelAnalysis.emptyColorPixelCount * 100
+          / (probeWidth * probeHeight)).toFixed(2))
       };
       results.push(entry);
       console.info('[OsmAnd OBF selection probe] all_obfs_comparison_tile', entry);
@@ -721,7 +694,8 @@ async function executeObfSelectionProbe(addon: AtlasAddon): Promise<void> {
       requestedTile: tile, configuredObfCount: obfPaths.length,
       stateTestPointCount: AUSTRIAN_STATE_TEST_TILES.length,
       boundaryTestPointCount: AUSTRIAN_BOUNDARY_REGION_TILES.length,
-      initialObf: path.basename(initializationObfFiles[0]),
+      activeObfCount: initializationObfFiles.length,
+      activeObfFiles: initializationObfFiles.map(file => path.basename(file)),
       renderRequests: totalRenderRequestCount, comparisonTileCount: results.length,
       nonemptyTileBmpCount: nonemptyTileBmpPaths.length, nonemptyTileBmpPaths,
       slowRenderErrorCount: slowRenderErrors.length, slowRenderErrors,
