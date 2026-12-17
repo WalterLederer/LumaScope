@@ -362,6 +362,18 @@ function isMonochrome(pixels: Uint8Array): boolean {
   return true;
 }
 
+type RgbaColor = [number, number, number, number];
+
+function getUniformRgbaColor(pixels: Uint8Array): RgbaColor | null {
+  if (pixels.length < 4 || pixels.length % 4 !== 0) return null;
+  const color: RgbaColor = [pixels[0], pixels[1], pixels[2], pixels[3]];
+  for (let offset = 4; offset < pixels.length; offset += 4) {
+    if (pixels[offset] !== color[0] || pixels[offset + 1] !== color[1]
+      || pixels[offset + 2] !== color[2] || pixels[offset + 3] !== color[3]) return null;
+  }
+  return color;
+}
+
 function writeBmp(filePath: string, rgba: Buffer, width: number, height: number): void {
   const imageBytes = width * height * 4;
   if (rgba.length !== imageBytes) throw new Error('Cannot save a BMP with an invalid RGBA buffer.');
@@ -475,7 +487,30 @@ async function executeObfSelectionProbe(addon: AtlasAddon): Promise<void> {
   let selected: { candidate: ObfCandidate; frame: AtlasFrame; tile: ProbeTile; verifiedBy: string } | null = null;
 
   let totalRenderRequestCount = 0;
+  let emptyTileReferenceColor: RgbaColor | null = null;
   const slowRenderErrors: Array<Record<string, unknown>> = [];
+  const recordEmptyTileReference = (target: ProbeTile, candidate: ObfCandidate, pixels: Uint8Array, phase: string): void => {
+    const color = getUniformRgbaColor(pixels);
+    if (!color) return;
+    if (!emptyTileReferenceColor) {
+      emptyTileReferenceColor = color;
+      console.info('[OsmAnd OBF selection probe] empty_tile_color_calibrated', {
+        tile: target,
+        file: path.basename(candidate.path),
+        phase,
+        rgba: color,
+        alphaDiagnostics: undefined
+      });
+      return;
+    }
+    console.info('[OsmAnd OBF selection probe] empty_tile_color_observed', {
+      tile: target,
+      file: path.basename(candidate.path),
+      phase,
+      rgba: color,
+      matchesReference: color.every((channel, index) => channel === emptyTileReferenceColor![index])
+    });
+  };
   const renderedCoordinateKeys = new Set<string>();
   const tileKey = (target: ProbeTile): string => target.z + '/' + target.x + '/' + target.y;
   const renderTile = async (
@@ -565,6 +600,7 @@ async function executeObfSelectionProbe(addon: AtlasAddon): Promise<void> {
       // Only a monochrome result triggers neighboring-tile verification.
       const primaryResult = await renderTile(tile, candidate, index + 1, 'primary');
       const primaryFrame = primaryResult.frame;
+      recordEmptyTileReference(tile, candidate, primaryFrame.pixels, 'primary');
       primaryRenderMs = primaryResult.wallMs;
       primaryNativeRenderMs = primaryFrame.nativeRenderMs;
       primaryQueueWaitMs = primaryFrame.nativeQueueWaitMs;
@@ -593,6 +629,7 @@ async function executeObfSelectionProbe(addon: AtlasAddon): Promise<void> {
             verificationTile, candidate, index + 1, 'verification'
           );
           const frame = verificationResult.frame;
+          recordEmptyTileReference(verificationTile, candidate, frame.pixels, 'verification');
           verificationRenderMs += verificationResult.wallMs;
           verificationNativeRenderMs += frame.nativeRenderMs;
           verificationRenderCount++;
@@ -741,6 +778,7 @@ async function executeObfSelectionProbe(addon: AtlasAddon): Promise<void> {
           activeObfPath = candidate.path;
         }
         const result = await renderTile(boundary.tile, candidate, index + 1, 'boundary');
+        recordEmptyTileReference(boundary.tile, candidate, result.frame.pixels, 'boundary');
         const monochrome = isMonochrome(result.frame.pixels);
         tried.push({
           rank: index + 1,
@@ -818,6 +856,7 @@ async function executeObfSelectionProbe(addon: AtlasAddon): Promise<void> {
           activeObfPath = candidate.path;
         }
         const result = await renderTile(regionTile, candidate, index + 1, 'boundary');
+        recordEmptyTileReference(regionTile, candidate, result.frame.pixels, 'regional-boundary');
         const monochrome = isMonochrome(result.frame.pixels);
         tried.push({
           rank: index + 1,
@@ -865,6 +904,7 @@ async function executeObfSelectionProbe(addon: AtlasAddon): Promise<void> {
     candidateSwitchCount: Math.max(0, attempts.length - 1),
     candidatesProbed: attempts.length,
     renderRequests: totalRenderRequestCount,
+    emptyTileReferenceColor,
     slowRenderErrorCount: slowRenderErrors.length,
     slowRenderErrors,
     boundaryTestCount: boundaryTests.length,
