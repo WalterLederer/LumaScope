@@ -784,68 +784,81 @@ bool OsmAndAtlasRenderService::resize(int width, int height, QString& errorMessa
 }
 
 
-bool OsmAndAtlasRenderService::setActiveObfMap(const QString& obfFile, QString& errorMessage)
+bool OsmAndAtlasRenderService::setActiveObfMaps(const QStringList& obfFiles, QString& errorMessage)
 {
     if (!isInitialized() || !_impl->onOwnerThread(errorMessage))
         return false;
+    if (obfFiles.isEmpty()) {
+        errorMessage = QStringLiteral("At least one active OBF file is required.");
+        return false;
+    }
     if (!_impl->gl.makeCurrent(errorMessage))
         return false;
-    const QFileInfo requestedInfo(obfFile);
-    const auto requestedPath = requestedInfo.canonicalFilePath().isEmpty()
-        ? requestedInfo.absoluteFilePath()
-        : requestedInfo.canonicalFilePath();
-    if (requestedPath.isEmpty() || !QFileInfo::exists(requestedPath)) {
-        errorMessage = QStringLiteral("Selected OBF file does not exist: %1").arg(obfFile);
-        return false;
-    }
-    if (_impl->activeObfPaths.size() == 1) {
-        const QFileInfo currentInfo(_impl->activeObfPaths.first());
-        const auto currentPath = currentInfo.canonicalFilePath().isEmpty()
-            ? currentInfo.absoluteFilePath() : currentInfo.canonicalFilePath();
-        if (currentPath.compare(requestedPath, Qt::CaseInsensitive) == 0)
-            return true;
-    }
-    if (_impl->obfSourceIds.size() != 1) {
-        errorMessage = QStringLiteral("In-place OBF switching requires exactly one active source.");
-        return false;
-    }
 
-    // Add and validate the replacement before removing the current source.
-    // The collection and its ObfMapObjectsProvider stay alive throughout every
-    // candidate switch; only the collection's source registration changes.
-    const auto newSourceId = _impl->obfs->addFile(requestedPath);
-    bool replacementFound = false;
-    for (const auto& file : _impl->obfs->getObfFiles()) {
-        if (!file)
-            continue;
-        const QFileInfo fileInfo(file->filePath);
-        const auto filePath = fileInfo.canonicalFilePath().isEmpty()
-            ? fileInfo.absoluteFilePath() : fileInfo.canonicalFilePath();
-        if (filePath.compare(requestedPath, Qt::CaseInsensitive) == 0) {
-            replacementFound = true;
-            break;
+    QStringList requestedPaths;
+    for (const auto& obfFile : obfFiles) {
+        const QFileInfo info(obfFile);
+        const auto requestedPath = info.canonicalFilePath().isEmpty()
+            ? info.absoluteFilePath() : info.canonicalFilePath();
+        if (requestedPath.isEmpty() || !QFileInfo::exists(requestedPath)) {
+            errorMessage = QStringLiteral("Selected OBF file does not exist: %1").arg(obfFile);
+            return false;
         }
+        bool duplicate = false;
+        for (const auto& existing : requestedPaths) {
+            if (existing.compare(requestedPath, Qt::CaseInsensitive) == 0) {
+                duplicate = true;
+                break;
+            }
+        }
+        if (!duplicate)
+            requestedPaths.append(requestedPath);
     }
-    if (!replacementFound) {
-        _impl->obfs->remove(newSourceId);
-        errorMessage = QStringLiteral("OsmAnd Core could not register OBF file: %1").arg(requestedPath);
+    if (requestedPaths.isEmpty()) {
+        errorMessage = QStringLiteral("Active OBF selection is empty.");
         return false;
+    }
+    if (_impl->activeObfPaths == requestedPaths)
+        return true;
+
+    // Register the complete replacement set before removing the old sources.
+    // The collection, provider and renderer instances remain alive.
+    QList<OsmAnd::ObfsCollection::SourceOriginId> replacementIds;
+    for (const auto& requestedPath : requestedPaths) {
+        const auto sourceId = _impl->obfs->addFile(requestedPath);
+        bool replacementFound = false;
+        for (const auto& file : _impl->obfs->getObfFiles()) {
+            if (!file)
+                continue;
+            const QFileInfo fileInfo(file->filePath);
+            const auto filePath = fileInfo.canonicalFilePath().isEmpty()
+                ? fileInfo.absoluteFilePath() : fileInfo.canonicalFilePath();
+            if (filePath.compare(requestedPath, Qt::CaseInsensitive) == 0) {
+                replacementFound = true;
+                break;
+            }
+        }
+        if (!replacementFound) {
+            for (const auto id : replacementIds)
+                _impl->obfs->remove(id);
+            _impl->obfs->remove(sourceId);
+            errorMessage = QStringLiteral("OsmAnd Core could not register OBF file: %1").arg(requestedPath);
+            return false;
+        }
+        replacementIds.append(sourceId);
     }
 
     for (const auto sourceId : _impl->obfSourceIds) {
         if (!_impl->obfs->remove(sourceId)) {
-            _impl->obfs->remove(newSourceId);
-            errorMessage = QStringLiteral("Could not remove the previous OBF source registration.");
+            for (const auto replacementId : replacementIds)
+                _impl->obfs->remove(replacementId);
+            errorMessage = QStringLiteral("Could not remove the previous OBF source registrations.");
             return false;
         }
     }
-    _impl->obfSourceIds.clear();
-    _impl->obfSourceIds.append(newSourceId);
-    _impl->activeObfPaths.clear();
-    _impl->activeObfPaths.append(requestedPath);
+    _impl->obfSourceIds = replacementIds;
+    _impl->activeObfPaths = requestedPaths;
 
-    // Invalidate renderer-side tile resources without replacing the collection,
-    // ObfMapObjectsProvider, or any of the renderer instances.
     for (auto* state : { &_impl->normal, &_impl->noLabels, &_impl->labels }) {
         if (!state->renderer)
             continue;
