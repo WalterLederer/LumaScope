@@ -28,6 +28,7 @@ interface AtlasAddon {
   shutdownQtPersistentRuntimeProbe: () => Record<string, unknown>;
   initialize: (resourcesRoot: string, styleFile: string, obfFiles: string[], width: number, height: number) => boolean;
   setActiveObfMaps: (obfFiles: string[]) => boolean;
+  setActiveObfMap: (obfFile: string) => boolean;
   resize: (width: number, height: number) => boolean;
   setRenderMode: (mode: 'normal' | 'no-labels' | 'labels-only') => boolean;
   render: (
