@@ -584,7 +584,7 @@ async function executeObfSelectionProbe(addon: AtlasAddon): Promise<void> {
         + '-rz' + rendererZoom + '-rank' + rank + '-' + safeCandidateName + '.bmp'
     );
     writeBmp(outputPath, frame.pixels, frame.width, frame.height);
-    nonemptyTileBmpPaths.push(outputPath);
+    tileBmpPaths.push(outputPath);
     console.info('[OsmAnd OBF selection probe] tile_bmp_saved', {
       tile: target,
       rank,
@@ -648,7 +648,7 @@ async function executeObfSelectionProbe(addon: AtlasAddon): Promise<void> {
       isEmptyTile: pixelAnalysis.isEmptyTile,
       isMonochrome: pixelAnalysis.isMonochrome
     });
-    saveNonemptyTileSample(
+    saveTileSample(
       target, candidate, rank, frame, phase,
       pixelAnalysis.emptyColorPixelCount, pixelAnalysis.isEmptyTile
     );
@@ -756,7 +756,7 @@ async function executeObfSelectionProbe(addon: AtlasAddon): Promise<void> {
       lastTileActiveObfCount: activeObfFiles.length,
       lastTileActiveObfFiles: activeObfFiles.map(file => path.basename(file)),
       renderRequests: totalRenderRequestCount, comparisonTileCount: results.length,
-      tileBmpCount: nonemptyTileBmpPaths.length, nonemptyTileBmpPaths,
+      tileBmpCount: tileBmpPaths.length, tileBmpPaths,
       slowRenderErrorCount: slowRenderErrors.length, slowRenderErrors,
       initializationMs: Number(initializationMs.toFixed(2)),
       renderAndSwitchMs: Number((performance.now() - initializedAt - initializationMs).toFixed(2)),
@@ -1330,8 +1330,8 @@ async function executeObfSelectionProbe(addon: AtlasAddon): Promise<void> {
     candidateSwitchCount: Math.max(0, attempts.length - 1),
     candidatesProbed: attempts.length,
     renderRequests: totalRenderRequestCount,
-    nonemptyTileBmpCount: nonemptyTileBmpPaths.length,
-    nonemptyTileBmpPaths,
+    tileBmpCount: tileBmpPaths.length,
+    tileBmpPaths,
     slowRenderErrorCount: slowRenderErrors.length,
     slowRenderErrors,
     boundaryTestCount: boundaryTests.length,
