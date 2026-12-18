@@ -1220,6 +1220,32 @@ bool OsmAndAtlasRenderService::render(
         peakActiveRequests, activeRequestsAtEnd, callbacksDuringRender,
         renderIdle ? 1 : 0, frameInvalidated ? 1 : 0, reasonUtf8.constData());
     std::fflush(stderr);
+    if (qEnvironmentVariableIsSet("LUMASCOPE_OSMAND_ATLAS_TIMING_LOG"))
+    {
+        appendAtlasResourceLog(atlasResourceLogPath(), resourceContext,
+            QStringLiteral("render-loop mode=%1 totalMs=%2 frames=%3 prepared=%4 "
+                "updateMs=%5 updateMaxMs=%6 prepareMs=%7 prepareMaxMs=%8 "
+                "renderMs=%9 renderMaxMs=%10 eventsMs=%11 eventsMaxMs=%12 "
+                "sleepMs=%13 sleepMaxMs=%14 activeReqPeak=%15 activeReqEnd=%16 "
+                "callbacks=%17 idle=%18 invalidated=%19")
+                .arg(labelsOnly ? QStringLiteral("labels-only") :
+                    (_impl->activeMode == OsmAndAtlasRenderMode::NoLabels
+                        ? QStringLiteral("no-labels") : QStringLiteral("normal")))
+                .arg(static_cast<double>(elapsed.nsecsElapsed()) / 1000000.0, 0, 'f', 3)
+                .arg(frameCount).arg(preparedFrameCount)
+                .arg(static_cast<double>(updateTotalNs) / 1000000.0, 0, 'f', 3)
+                .arg(static_cast<double>(updateMaxNs) / 1000000.0, 0, 'f', 3)
+                .arg(static_cast<double>(prepareTotalNs) / 1000000.0, 0, 'f', 3)
+                .arg(static_cast<double>(prepareMaxNs) / 1000000.0, 0, 'f', 3)
+                .arg(static_cast<double>(renderTotalNs) / 1000000.0, 0, 'f', 3)
+                .arg(static_cast<double>(renderMaxNs) / 1000000.0, 0, 'f', 3)
+                .arg(static_cast<double>(eventTotalNs) / 1000000.0, 0, 'f', 3)
+                .arg(static_cast<double>(eventMaxNs) / 1000000.0, 0, 'f', 3)
+                .arg(static_cast<double>(sleepTotalNs) / 1000000.0, 0, 'f', 3)
+                .arg(static_cast<double>(sleepMaxNs) / 1000000.0, 0, 'f', 3)
+                .arg(peakActiveRequests).arg(activeRequestsAtEnd)
+                .arg(callbacksDuringRender).arg(renderIdle ? 1 : 0).arg(frameInvalidated ? 1 : 0));
+    }
     if (!renderIdle || frameInvalidated)
     {
         errorMessage = QStringLiteral(
@@ -1298,6 +1324,14 @@ bool OsmAndAtlasRenderService::render(
         readbackMs, flipMs, cropMs, outputCopyMs,
         static_cast<long long>(rgba.size()));
     std::fflush(stderr);
+    if (qEnvironmentVariableIsSet("LUMASCOPE_OSMAND_ATLAS_TIMING_LOG"))
+    {
+        appendAtlasResourceLog(atlasResourceLogPath(), resourceContext,
+            QStringLiteral("render-postprocess readbackMs=%1 flipMs=%2 cropMs=%3 outputCopyMs=%4 outputBytes=%5")
+                .arg(readbackMs, 0, 'f', 3).arg(flipMs, 0, 'f', 3)
+                .arg(cropMs, 0, 'f', 3).arg(outputCopyMs, 0, 'f', 3)
+                .arg(rgba.size()));
+    }
     if (!rgba.isEmpty() && !state.firstRenderCompleted)
     {
         const auto modeName = labelsOnly ? "labels-only" :
