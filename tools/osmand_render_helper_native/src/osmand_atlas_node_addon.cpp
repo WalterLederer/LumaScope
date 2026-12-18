@@ -907,6 +907,33 @@ napi_value setActiveObfMapsAtlas(napi_env env, napi_callback_info info)
     return result;
 }
 
+napi_value setActiveObfMapAtlas(napi_env env, napi_callback_info info)
+{
+    size_t argc = 1;
+    napi_value argv[1]{};
+    if (g_getCbInfo(env, info, &argc, argv, nullptr, nullptr) != napi_ok || argc != 1) {
+        g_throwTypeError(env, nullptr, "setActiveObfMap expects one OBF file path.");
+        return nullptr;
+    }
+    QString obfFile;
+    if (!readUtf16(env, argv[0], obfFile) || obfFile.trimmed().isEmpty()) {
+        g_throwTypeError(env, nullptr, "setActiveObfMap expects a non-empty file path.");
+        return nullptr;
+    }
+    if (!g_atlasWorker || g_atlasShutdownPending || g_pendingAtlasRenders != 0) {
+        g_throwError(env, nullptr, "Atlas runtime is unavailable or has pending renders.");
+        return nullptr;
+    }
+    QString error;
+    if (!g_atlasWorker->setActiveObfMap(obfFile, error)) {
+        g_throwError(env, nullptr, error.isEmpty() ? "Active OBF map change failed." : error.toUtf8().constData());
+        return nullptr;
+    }
+    napi_value result = nullptr;
+    g_getBoolean(env, true, &result);
+    return result;
+}
+
 napi_value resizeAtlas(napi_env env, napi_callback_info info)
 {
     size_t argc = 2; napi_value argv[2]{};
@@ -1038,6 +1065,7 @@ napi_value initializeModule(napi_env env, napi_value exports)
         { "render", nullptr, renderAtlas, nullptr, nullptr, nullptr, napi_default, nullptr },
         { "resize", nullptr, resizeAtlas, nullptr, nullptr, nullptr, napi_default, nullptr },
         { "setActiveObfMaps", nullptr, setActiveObfMapsAtlas, nullptr, nullptr, nullptr, napi_default, nullptr },
+        { "setActiveObfMap", nullptr, setActiveObfMapAtlas, nullptr, nullptr, nullptr, napi_default, nullptr },
         { "setRenderMode", nullptr, setAtlasRenderMode, nullptr, nullptr, nullptr, napi_default, nullptr },
         { "shutdown", nullptr, shutdownAtlas, nullptr, nullptr, nullptr, napi_default, nullptr },
         { "getQtRuntimeInfo", nullptr, getQtRuntimeInfo, nullptr, nullptr, nullptr, napi_default, nullptr },
