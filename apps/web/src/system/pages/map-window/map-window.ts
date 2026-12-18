@@ -5690,7 +5690,7 @@ export class MapWindow implements OnInit, OnDestroy {
     source: 'osmand' | 'osmand-atlas'
   ): Promise<boolean> {
     const desktop = this.desktop;
-    if (!desktop || this.offlineRenderer !== renderer || this.mapSource() !== source) return;
+    if (!desktop || this.offlineRenderer !== renderer || this.mapSource() !== source) return false;
     const viewport = renderer.map.getBounds();
     const west = viewport.getWest();
     const east = viewport.getEast();
