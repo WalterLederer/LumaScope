@@ -721,11 +721,15 @@ async function executeObfSelectionProbe(addon: AtlasAddon): Promise<void> {
       }
 
       const nextActiveObfFiles = tileCandidates.map(candidate => candidate.path);
-      if (nextActiveObfFiles.length !== activeObfFiles.length
-        || nextActiveObfFiles.some((file, index) => canonicalPathKey(file) !== canonicalPathKey(activeObfFiles[index]))) {
+      const activeSetChanged = nextActiveObfFiles.length !== activeObfFiles.length
+        || nextActiveObfFiles.some((file, index) => canonicalPathKey(file) !== canonicalPathKey(activeObfFiles[index]));
+      let setSwitchMs = 0;
+      if (activeSetChanged) {
+        const switchStartedAt = performance.now();
         if (!addon.setActiveObfMaps(nextActiveObfFiles)) {
           throw new Error('Native renderer rejected the per-tile active OBF candidate set.');
         }
+        setSwitchMs = performance.now() - switchStartedAt;
         activeObfFiles = nextActiveObfFiles;
       }
 
@@ -737,6 +741,9 @@ async function executeObfSelectionProbe(addon: AtlasAddon): Promise<void> {
         candidateFiles: tileCandidates.map(candidate => path.basename(candidate.path)),
         activeObfCount: activeObfFiles.length,
         activeObfFiles: activeObfFiles.map(file => path.basename(file)),
+        activeSetChanged,
+        setSwitchMs: Number(setSwitchMs.toFixed(2)),
+        renderRole: activeSetChanged ? 'first-after-set-change' : 'same-set',
         wallMs: Number(result.wallMs.toFixed(2)),
         nativeRenderMs: Number(result.frame.nativeRenderMs.toFixed(2)),
         queueWaitMs: Number(result.frame.nativeQueueWaitMs.toFixed(2)),
@@ -746,6 +753,64 @@ async function executeObfSelectionProbe(addon: AtlasAddon): Promise<void> {
       };
       results.push(entry);
       console.info('[OsmAnd OBF selection probe] all_candidates_comparison_tile', entry);
+
+      // Measure steady rendering with this exact OBF set after the first
+      // render following a set change. Use distinct nearby XYZ tiles whose
+      // independently ranked candidate list is identical; never switch maps
+      // for these warm-up/steady-state measurements.
+      if (activeSetChanged || results.length === 1) {
+        let warmupCount = 0;
+        for (let radius = 1; radius <= 4 && warmupCount < 2; radius++) {
+          for (const direction of [
+            { dx: -1, dy: 0 }, { dx: 1, dy: 0 }, { dx: 0, dy: -1 }, { dx: 0, dy: 1 },
+            { dx: -1, dy: -1 }, { dx: 1, dy: -1 }, { dx: -1, dy: 1 }, { dx: 1, dy: 1 }
+          ]) {
+            if (warmupCount >= 2) break;
+            const warmupTile = {
+              z: sample.tile.z,
+              x: sample.tile.x + direction.dx * radius,
+              y: sample.tile.y + direction.dy * radius
+            };
+            const n = 2 ** warmupTile.z;
+            const key = tileKey(warmupTile);
+            if (warmupTile.x < 0 || warmupTile.y < 0 || warmupTile.x >= n || warmupTile.y >= n
+              || seen.has(key)) continue;
+            const warmupCandidates = rankObfCandidates(obfPaths, metadata, warmupTile);
+            const sameCandidateSet = warmupCandidates.length === tileCandidates.length
+              && warmupCandidates.every((candidate, index) =>
+                canonicalPathKey(candidate.path) === canonicalPathKey(tileCandidates[index].path));
+            if (!sameCandidateSet) continue;
+
+            seen.add(key);
+            const warmupResult = await renderTile(warmupTile, warmupCandidates[0], 1, 'follow-up');
+            const warmupEntry = {
+              tile: warmupTile,
+              phase: 'same-set-follow-up',
+              parentTile: sample.tile,
+              candidateCount: warmupCandidates.length,
+              candidateFiles: warmupCandidates.map(candidate => path.basename(candidate.path)),
+              activeObfCount: activeObfFiles.length,
+              activeObfFiles: activeObfFiles.map(file => path.basename(file)),
+              activeSetChanged: false,
+              renderRole: 'same-set-follow-up',
+              wallMs: Number(warmupResult.wallMs.toFixed(2)),
+              nativeRenderMs: Number(warmupResult.frame.nativeRenderMs.toFixed(2)),
+              queueWaitMs: Number(warmupResult.frame.nativeQueueWaitMs.toFixed(2)),
+              emptyTile: warmupResult.pixelAnalysis.isEmptyTile,
+              emptyColorPercentage: Number((warmupResult.pixelAnalysis.emptyColorPixelCount * 100
+                / (probeWidth * probeHeight)).toFixed(2))
+            };
+            results.push(warmupEntry);
+            console.info('[OsmAnd OBF selection probe] all_candidates_comparison_tile', warmupEntry);
+            warmupCount++;
+          }
+        }
+        console.info('[OsmAnd OBF selection probe] same_set_follow_up_summary', {
+          parentTile: sample.tile,
+          activeObfFiles: activeObfFiles.map(file => path.basename(file)),
+          followUpRenderCount: warmupCount
+        });
+      }
     }
     console.info('[OsmAnd OBF selection probe] all_candidates_comparison_summary', {
       requestedTile: tile, configuredObfCount: obfPaths.length,
