@@ -33,6 +33,13 @@
 #include <QThreadPool>
 #include <QXmlStreamReader>
 
+#ifdef Q_OS_WIN
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>
+#endif
+
 #include <OsmAndCore/ObfsCollection.h>
 #include <OsmAndCore/Utilities.h>
 #include <OsmAndCore/Map/AtlasMapRendererConfiguration.h>
@@ -48,6 +55,19 @@
 
 namespace
 {
+bool atlasTimingLogEnabled()
+{
+#ifdef Q_OS_WIN
+    // Node.js updates the Win32 process environment. Qt may be built with a
+    // different C runtime, whose getenv() view is not kept in sync with it.
+    wchar_t value[2] = {};
+    return GetEnvironmentVariableW(L"LUMASCOPE_OSMAND_ATLAS_TIMING_LOG", value, 2) > 0
+        && value[0] == L'1';
+#else
+    return qEnvironmentVariableIsSet("LUMASCOPE_OSMAND_ATLAS_TIMING_LOG");
+#endif
+}
+
 constexpr int kTileSize = 256;
 constexpr int kReadLimit = 0;
 
@@ -1220,7 +1240,7 @@ bool OsmAndAtlasRenderService::render(
         peakActiveRequests, activeRequestsAtEnd, callbacksDuringRender,
         renderIdle ? 1 : 0, frameInvalidated ? 1 : 0, reasonUtf8.constData());
     std::fflush(stderr);
-    if (qEnvironmentVariableIsSet("LUMASCOPE_OSMAND_ATLAS_TIMING_LOG"))
+    if (atlasTimingLogEnabled())
     {
         appendAtlasResourceLog(atlasResourceLogPath(), resourceContext,
             QStringLiteral("render-loop mode=%1 totalMs=%2 frames=%3 prepared=%4 "
@@ -1324,7 +1344,7 @@ bool OsmAndAtlasRenderService::render(
         readbackMs, flipMs, cropMs, outputCopyMs,
         static_cast<long long>(rgba.size()));
     std::fflush(stderr);
-    if (qEnvironmentVariableIsSet("LUMASCOPE_OSMAND_ATLAS_TIMING_LOG"))
+    if (atlasTimingLogEnabled())
     {
         appendAtlasResourceLog(atlasResourceLogPath(), resourceContext,
             QStringLiteral("render-postprocess readbackMs=%1 flipMs=%2 cropMs=%3 outputCopyMs=%4 outputBytes=%5")
