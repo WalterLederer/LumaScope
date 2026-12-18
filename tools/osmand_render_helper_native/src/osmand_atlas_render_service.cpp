@@ -257,6 +257,20 @@ void appendAtlasProviderTrace(
     const bool success = false,
     const bool dataAvailable = false)
 {
+    // Keep only diagnostically useful provider events. The async queue/callback
+    // stream can contain thousands of entries and otherwise hide slow obtains
+    // from later tiles in the same probe.
+    constexpr qint64 slowProviderObtainThresholdMs = 100;
+    if (event == QStringLiteral("obtain-finish"))
+    {
+        if (elapsedMs < slowProviderObtainThresholdMs)
+            return;
+    }
+    else if (event != QStringLiteral("obtain-exception"))
+    {
+        return;
+    }
+
     const auto pool = QThreadPool::globalInstance();
     const auto threadId = reinterpret_cast<quintptr>(QThread::currentThreadId());
     auto message = QStringLiteral("%1 pending=%2 running=%3 poolActive=%4 poolMax=%5 thread=0x%6")
