@@ -560,9 +560,9 @@ async function executeObfSelectionProbe(addon: AtlasAddon): Promise<void> {
   let selected: { candidate: ObfCandidate; frame: AtlasFrame; tile: ProbeTile; verifiedBy: string } | null = null;
 
   let totalRenderRequestCount = 0;
-  const nonemptyTileBmpPaths: string[] = [];
+  const tileBmpPaths: string[] = [];
   const slowRenderErrors: Array<Record<string, unknown>> = [];
-  const saveNonemptyTileSample = (
+  const saveTileSample = (
     target: ProbeTile,
     candidate: ObfCandidate,
     rank: number,
@@ -571,13 +571,13 @@ async function executeObfSelectionProbe(addon: AtlasAddon): Promise<void> {
     emptyColorPixelCount: number,
     isEmptyTile: boolean
   ): void => {
-    if (isEmptyTile) return;
     const rendererZoom = target.z + RENDERER_ZOOM_OFFSET;
     const totalPixelCount = frame.width * frame.height;
     const emptyPercentage = emptyColorPixelCount * 100 / totalPixelCount;
     const outputDirectory = path.join(app.getPath('userData'), 'logs', 'obf-selection-probe');
     fs.mkdirSync(outputDirectory, { recursive: true });
-    const safeCandidateName = allCandidatesComparison ? '(' + activeObfFiles.length + '-candidates)' : path.basename(candidate.path).replace(/[^a-zA-Z0-9._-]/g, '_');
+    const safeCandidateName = (allCandidatesComparison ? '(' + activeObfFiles.length + '-candidates)' : path.basename(candidate.path).replace(/[^a-zA-Z0-9._-]/g, '_'))
+      + '-' + (isEmptyTile ? 'rejected' : 'accepted');
     const outputPath = path.join(
       outputDirectory,
       phase + '-z' + target.z + '-x' + target.x + '-y' + target.y
@@ -585,11 +585,12 @@ async function executeObfSelectionProbe(addon: AtlasAddon): Promise<void> {
     );
     writeBmp(outputPath, frame.pixels, frame.width, frame.height);
     nonemptyTileBmpPaths.push(outputPath);
-    console.info('[OsmAnd OBF selection probe] nonempty_tile_bmp_saved', {
+    console.info('[OsmAnd OBF selection probe] tile_bmp_saved', {
       tile: target,
       rank,
       file: path.basename(candidate.path),
       phase,
+      disposition: isEmptyTile ? 'rejected' : 'accepted',
       rendererZoom,
       emptyColorRgba: EMPTY_TILE_RGBA,
       emptyColorPixelCount,
@@ -755,7 +756,7 @@ async function executeObfSelectionProbe(addon: AtlasAddon): Promise<void> {
       lastTileActiveObfCount: activeObfFiles.length,
       lastTileActiveObfFiles: activeObfFiles.map(file => path.basename(file)),
       renderRequests: totalRenderRequestCount, comparisonTileCount: results.length,
-      nonemptyTileBmpCount: nonemptyTileBmpPaths.length, nonemptyTileBmpPaths,
+      tileBmpCount: nonemptyTileBmpPaths.length, nonemptyTileBmpPaths,
       slowRenderErrorCount: slowRenderErrors.length, slowRenderErrors,
       initializationMs: Number(initializationMs.toFixed(2)),
       renderAndSwitchMs: Number((performance.now() - initializedAt - initializationMs).toFixed(2)),
