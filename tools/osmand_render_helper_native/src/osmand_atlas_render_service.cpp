@@ -330,7 +330,7 @@ public:
             counters.running.fetch_sub(1, std::memory_order_acq_rel);
             QString metricText;
             if (pOutMetric && *pOutMetric)
-                metricText = (*pOutMetric)->toString(true).replace(QLatin1Char('\\n'), QStringLiteral("; "));
+                metricText = (*pOutMetric)->toString(true).replace(QLatin1Char('\n'), QStringLiteral("; "));
             appendAtlasProviderTrace(QStringLiteral("map-layer"), QStringLiteral("obtain-finish"),
                 tile, counters, timer.elapsed(), success, success && static_cast<bool>(outData), metricText);
             return success;
