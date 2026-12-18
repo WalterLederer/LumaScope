@@ -858,12 +858,12 @@ napi_value setAtlasRenderMode(napi_env env, napi_callback_info info)
 }
 
 
-napi_value setActiveObfMapAtlas(napi_env env, napi_callback_info info)
+napi_value setActiveObfMapsAtlas(napi_env env, napi_callback_info info)
 {
     size_t argc = 1;
     napi_value argv[1]{};
     if (g_getCbInfo(env, info, &argc, argv, nullptr, nullptr) != napi_ok || argc != 1) {
-        g_throwTypeError(env, nullptr, "setActiveObfMap expects one OBF file path.");
+        g_throwTypeError(env, nullptr, "setActiveObfMaps expects an array of OBF file paths.");
         return nullptr;
     }
     if (!g_atlasWorker || g_atlasShutdownPending) {
@@ -873,17 +873,33 @@ napi_value setActiveObfMapAtlas(napi_env env, napi_callback_info info)
         return nullptr;
     }
     if (g_pendingAtlasRenders != 0) {
-        g_throwError(env, nullptr, "Wait for all Atlas render promises before changing the active OBF map.");
+        g_throwError(env, nullptr, "Wait for all Atlas render promises before changing active OBF maps.");
         return nullptr;
     }
-    QString obfFile;
-    if (!readUtf16(env, argv[0], obfFile) || obfFile.trimmed().isEmpty()) {
-        g_throwTypeError(env, nullptr, "setActiveObfMap expects a non-empty file path.");
+    bool isArray = false;
+    if (napi_is_array(env, argv[0], &isArray) != napi_ok || !isArray) {
+        g_throwTypeError(env, nullptr, "setActiveObfMaps expects an array.");
         return nullptr;
+    }
+    std::uint32_t length = 0;
+    if (napi_get_array_length(env, argv[0], &length) != napi_ok || length == 0 || length > 64) {
+        g_throwTypeError(env, nullptr, "setActiveObfMaps expects between 1 and 64 OBF paths.");
+        return nullptr;
+    }
+    QStringList obfFiles;
+    for (std::uint32_t index = 0; index < length; ++index) {
+        napi_value item = nullptr;
+        QString obfFile;
+        if (napi_get_element(env, argv[0], index, &item) != napi_ok
+            || !readUtf16(env, item, obfFile) || obfFile.trimmed().isEmpty()) {
+            g_throwTypeError(env, nullptr, "setActiveObfMaps received an invalid OBF file path.");
+            return nullptr;
+        }
+        obfFiles.append(obfFile);
     }
     QString error;
-    if (!g_atlasWorker->setActiveObfMap(obfFile, error)) {
-        g_throwError(env, nullptr, error.isEmpty() ? "Active OBF map change failed." : error.toUtf8().constData());
+    if (!g_atlasWorker->setActiveObfMaps(obfFiles, error)) {
+        g_throwError(env, nullptr, error.isEmpty() ? "Active OBF maps change failed." : error.toUtf8().constData());
         return nullptr;
     }
     napi_value result = nullptr;
@@ -1021,7 +1037,7 @@ napi_value initializeModule(napi_env env, napi_value exports)
         { "initialize", nullptr, initializeAtlas, nullptr, nullptr, nullptr, napi_default, nullptr },
         { "render", nullptr, renderAtlas, nullptr, nullptr, nullptr, napi_default, nullptr },
         { "resize", nullptr, resizeAtlas, nullptr, nullptr, nullptr, napi_default, nullptr },
-        { "setActiveObfMap", nullptr, setActiveObfMapAtlas, nullptr, nullptr, nullptr, napi_default, nullptr },
+        { "setActiveObfMaps", nullptr, setActiveObfMapsAtlas, nullptr, nullptr, nullptr, napi_default, nullptr },
         { "setRenderMode", nullptr, setAtlasRenderMode, nullptr, nullptr, nullptr, napi_default, nullptr },
         { "shutdown", nullptr, shutdownAtlas, nullptr, nullptr, nullptr, napi_default, nullptr },
         { "getQtRuntimeInfo", nullptr, getQtRuntimeInfo, nullptr, nullptr, nullptr, napi_default, nullptr },
