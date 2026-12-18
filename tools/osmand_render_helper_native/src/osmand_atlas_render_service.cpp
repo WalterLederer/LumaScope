@@ -818,47 +818,78 @@ bool OsmAndAtlasRenderService::setActiveObfMaps(const QStringList& obfFiles, QSt
         errorMessage = QStringLiteral("Active OBF selection is empty.");
         return false;
     }
-    if (_impl->activeObfPaths == requestedPaths)
-        return true;
 
-    // Register the complete replacement set before removing the old sources.
-    // The collection, provider and renderer instances remain alive.
+    auto samePath = [](const QString& a, const QString& b) {
+        return a.compare(b, Qt::CaseInsensitive) == 0;
+    };
+    bool membershipChanged = requestedPaths.size() != _impl->activeObfPaths.size();
+    if (!membershipChanged) {
+        for (const auto& currentPath : _impl->activeObfPaths) {
+            bool found = false;
+            for (const auto& requestedPath : requestedPaths) {
+                if (samePath(currentPath, requestedPath)) { found = true; break; }
+            }
+            if (!found) { membershipChanged = true; break; }
+        }
+    }
+    if (!membershipChanged) {
+        _impl->activeObfPaths = requestedPaths;
+        return true;
+    }
+
+    // Reuse registrations for OBFs shared by adjacent tile candidate sets.
+    // Only newly needed files are added and only obsolete files are removed.
     QList<OsmAnd::ObfsCollection::SourceOriginId> replacementIds;
+    QList<OsmAnd::ObfsCollection::SourceOriginId> addedIds;
     for (const auto& requestedPath : requestedPaths) {
+        bool reused = false;
+        for (int index = 0; index < _impl->activeObfPaths.size(); ++index) {
+            if (samePath(_impl->activeObfPaths.at(index), requestedPath)) {
+                replacementIds.append(_impl->obfSourceIds.at(index));
+                reused = true;
+                break;
+            }
+        }
+        if (reused)
+            continue;
+
         const auto sourceId = _impl->obfs->addFile(requestedPath);
-        bool replacementFound = false;
+        bool registered = false;
         for (const auto& file : _impl->obfs->getObfFiles()) {
             if (!file)
                 continue;
             const QFileInfo fileInfo(file->filePath);
             const auto filePath = fileInfo.canonicalFilePath().isEmpty()
                 ? fileInfo.absoluteFilePath() : fileInfo.canonicalFilePath();
-            if (filePath.compare(requestedPath, Qt::CaseInsensitive) == 0) {
-                replacementFound = true;
-                break;
-            }
+            if (samePath(filePath, requestedPath)) { registered = true; break; }
         }
-        if (!replacementFound) {
-            for (const auto id : replacementIds)
+        if (!registered) {
+            for (const auto id : addedIds)
                 _impl->obfs->remove(id);
             _impl->obfs->remove(sourceId);
             errorMessage = QStringLiteral("OsmAnd Core could not register OBF file: %1").arg(requestedPath);
             return false;
         }
         replacementIds.append(sourceId);
+        addedIds.append(sourceId);
     }
 
-    for (const auto sourceId : _impl->obfSourceIds) {
-        if (!_impl->obfs->remove(sourceId)) {
-            for (const auto replacementId : replacementIds)
-                _impl->obfs->remove(replacementId);
-            errorMessage = QStringLiteral("Could not remove the previous OBF source registrations.");
+    for (int index = 0; index < _impl->activeObfPaths.size(); ++index) {
+        const auto& currentPath = _impl->activeObfPaths.at(index);
+        bool retained = false;
+        for (const auto& requestedPath : requestedPaths) {
+            if (samePath(currentPath, requestedPath)) { retained = true; break; }
+        }
+        if (!retained && !_impl->obfs->remove(_impl->obfSourceIds.at(index))) {
+            for (const auto id : addedIds)
+                _impl->obfs->remove(id);
+            errorMessage = QStringLiteral("Could not remove an obsolete OBF source registration.");
             return false;
         }
     }
+
     _impl->obfSourceIds = replacementIds;
     _impl->activeObfPaths = requestedPaths;
-
     for (auto* state : { &_impl->normal, &_impl->noLabels, &_impl->labels }) {
         if (!state->renderer)
             continue;
