@@ -1170,7 +1170,26 @@ bool OsmAndAtlasRenderService::render(
         const auto frameActiveRequests = renderer->getActiveResourceRequestsCount();
         if (frameCount <= 3 || frameCount % 10 == 0 || (frameIdle && !frameInvalidated))
         {
-            const auto frameReasonText = renderer->getNotIdleReason();
+            // getNotIdleReason() also dumps every outstanding Core resource at
+            // Debug severity. Calling it for every sample is expensive and
+            // distorts render timings, so capture one resource snapshot only.
+            static std::atomic<bool> resourceSnapshotCaptured{false};
+            const bool captureResourceSnapshot = captureTimingLog && frameCount >= 10 &&
+                !frameIdle && !resourceSnapshotCaptured.exchange(true, std::memory_order_acq_rel);
+            QString frameReasonText;
+            if (captureResourceSnapshot)
+            {
+                coreLogCapture.setThreshold(OsmAnd::LogSeverityLevel::Debug);
+                coreLogCapture.beginDebugCapture();
+                appendAtlasResourceLog(atlasResourceLogPath(), resourceContext,
+                    QStringLiteral("resource-snapshot: capturing the first outstanding Core resource states."));
+                frameReasonText = renderer->getNotIdleReason();
+                coreLogCapture.setThreshold(OsmAnd::LogSeverityLevel::Error);
+            }
+            else if (frameIdle && !frameInvalidated)
+                frameReasonText = QStringLiteral("idle");
+            else
+                frameReasonText = QStringLiteral("not-sampled");
             const auto frameReason = frameReasonText.toUtf8();
             if (captureTimingLog)
             {
