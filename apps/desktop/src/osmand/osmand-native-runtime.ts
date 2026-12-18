@@ -19,6 +19,7 @@ export interface OsmAndNativeFrame {
 
 interface OsmAndAtlasAddon {
   initialize(resourcesRoot: string, styleFile: string, obfFiles: string[], width: number, height: number): boolean;
+  setActiveObfMaps(obfFiles: string[]): boolean;
   setRenderMode(mode: OsmAndNativeRenderMode): boolean;
   resize(width: number, height: number): boolean;
   render(
@@ -38,6 +39,7 @@ const MAX_FRAMEBUFFER_HEIGHT = TILE_SIZE + LABEL_OVERSCAN_PIXELS * 2;
 class OsmAndNativeRuntime {
   private addon: OsmAndAtlasAddon | null = null;
   private configurationKey = '';
+  private activeObfFilesKey = '';
   private activeMode: OsmAndNativeRenderMode | null = null;
   private queue: Promise<void> = Promise.resolve();
   private renderGeneration = 0;
@@ -130,6 +132,7 @@ class OsmAndNativeRuntime {
       if (this.addon) await this.addon.shutdown();
       this.addon = null;
       this.configurationKey = '';
+      this.activeObfFilesKey = '';
       this.activeMode = null;
     });
     this.queue = operation.then(() => undefined, () => undefined);
@@ -148,13 +151,24 @@ class OsmAndNativeRuntime {
       if (!existsSync(file)) throw new Error('OsmAnd OBF map not found: ' + file);
     }
 
-    const key = JSON.stringify({ resourcesRoot, styleFile, obfFiles });
-    if (this.addon && this.configurationKey === key) return;
+    const key = JSON.stringify({ resourcesRoot, styleFile });
+    const obfFilesKey = JSON.stringify(obfFiles);
+    if (this.addon && this.configurationKey === key) {
+      if (this.activeObfFilesKey !== obfFilesKey) {
+        if (!this.addon.setActiveObfMaps(obfFiles)) {
+          throw new Error('OsmAnd native renderer rejected the updated active OBF map selection.');
+        }
+        this.activeObfFilesKey = obfFilesKey;
+        console.info('[OsmAnd native renderer] active OBF maps updated', { obfCount: obfFiles.length });
+      }
+      return;
+    }
 
     if (this.addon) {
       await this.addon.shutdown();
       this.addon = null;
       this.configurationKey = '';
+      this.activeObfFilesKey = '';
       this.activeMode = null;
     }
 
@@ -178,6 +192,7 @@ class OsmAndNativeRuntime {
       throw new Error('OsmAnd MSVC Node-API renderer initialization failed.');
     }
     this.configurationKey = key;
+    this.activeObfFilesKey = obfFilesKey;
     this.activeMode = 'normal';
     this.framebufferWidth = FRAMEBUFFER_WIDTH;
     this.framebufferHeight = MAX_FRAMEBUFFER_HEIGHT;
