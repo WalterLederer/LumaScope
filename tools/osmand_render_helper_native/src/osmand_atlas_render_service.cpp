@@ -833,7 +833,17 @@ bool OsmAndAtlasRenderService::setActiveObfMaps(const QStringList& obfFiles, QSt
         }
     }
     if (!membershipChanged) {
+        QList<OsmAnd::ObfsCollection::SourceOriginId> reorderedIds;
+        for (const auto& requestedPath : requestedPaths) {
+            for (int index = 0; index < _impl->activeObfPaths.size(); ++index) {
+                if (samePath(_impl->activeObfPaths.at(index), requestedPath)) {
+                    reorderedIds.append(_impl->obfSourceIds.at(index));
+                    break;
+                }
+            }
+        }
         _impl->activeObfPaths = requestedPaths;
+        _impl->obfSourceIds = reorderedIds;
         return true;
     }
 
