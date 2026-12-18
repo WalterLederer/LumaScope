@@ -876,13 +876,8 @@ napi_value setActiveObfMapsAtlas(napi_env env, napi_callback_info info)
         g_throwError(env, nullptr, "Wait for all Atlas render promises before changing active OBF maps.");
         return nullptr;
     }
-    bool isArray = false;
-    if (napi_is_array(env, argv[0], &isArray) != napi_ok || !isArray) {
-        g_throwTypeError(env, nullptr, "setActiveObfMaps expects an array.");
-        return nullptr;
-    }
     std::uint32_t length = 0;
-    if (napi_get_array_length(env, argv[0], &length) != napi_ok || length == 0 || length > 64) {
+    if (g_getArrayLength(env, argv[0], &length) != napi_ok || length == 0 || length > 64) {
         g_throwTypeError(env, nullptr, "setActiveObfMaps expects between 1 and 64 OBF paths.");
         return nullptr;
     }
@@ -890,7 +885,7 @@ napi_value setActiveObfMapsAtlas(napi_env env, napi_callback_info info)
     for (std::uint32_t index = 0; index < length; ++index) {
         napi_value item = nullptr;
         QString obfFile;
-        if (napi_get_element(env, argv[0], index, &item) != napi_ok
+        if (g_getElement(env, argv[0], index, &item) != napi_ok
             || !readUtf16(env, item, obfFile) || obfFile.trimmed().isEmpty()) {
             g_throwTypeError(env, nullptr, "setActiveObfMaps received an invalid OBF file path.");
             return nullptr;
