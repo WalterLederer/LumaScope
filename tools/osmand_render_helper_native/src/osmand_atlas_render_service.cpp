@@ -364,7 +364,7 @@ public:
                 appendAtlasProviderTrace(QStringLiteral("map-layer"), QStringLiteral("async-callback"),
                     tile, counters, -1, success, success && static_cast<bool>(data));
                 callback(provider, success, data, metric);
-            }, collectMetric);
+            }, collectMetric || atlasTimingLogEnabled());
     }
 };
 
