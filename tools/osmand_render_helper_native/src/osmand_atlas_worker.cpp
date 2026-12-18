@@ -149,6 +149,11 @@ bool OsmAndAtlasWorker::setActiveObfMaps(const QStringList& obfFiles, QString& e
     }
 }
 
+bool OsmAndAtlasWorker::setActiveObfMap(const QString& obfFile, QString& errorMessage)
+{
+    return setActiveObfMaps(QStringList{ obfFile }, errorMessage);
+}
+
 bool OsmAndAtlasWorker::setRenderMode(OsmAndAtlasRenderMode mode, QString& errorMessage)
 {
     try {
