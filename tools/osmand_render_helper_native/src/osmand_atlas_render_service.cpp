@@ -1170,13 +1170,15 @@ bool OsmAndAtlasRenderService::render(
         const auto frameActiveRequests = renderer->getActiveResourceRequestsCount();
         if (frameCount <= 3 || frameCount % 10 == 0 || (frameIdle && !frameInvalidated))
         {
-            // getNotIdleReason() also dumps every outstanding Core resource at
-            // Debug severity. Calling it for every sample is expensive and
-            // distorts render timings, so capture one resource snapshot only.
+            // Query the actual renderer reason at every sampled frame. The Core
+            // resource dump is emitted at Debug severity, so keep the logger at
+            // Error for this lightweight state query and enable Debug only for
+            // the one full resource snapshot.
             static std::atomic<bool> resourceSnapshotCaptured{false};
             const bool captureResourceSnapshot = captureTimingLog && frameCount >= 10 &&
                 !frameIdle && !resourceSnapshotCaptured.exchange(true, std::memory_order_acq_rel);
-            QString frameReasonText;
+            coreLogCapture.setThreshold(OsmAnd::LogSeverityLevel::Error);
+            QString frameReasonText = renderer->getNotIdleReason();
             if (captureResourceSnapshot)
             {
                 coreLogCapture.setThreshold(OsmAnd::LogSeverityLevel::Debug);
@@ -1186,21 +1188,22 @@ bool OsmAndAtlasRenderService::render(
                 frameReasonText = renderer->getNotIdleReason();
                 coreLogCapture.setThreshold(OsmAnd::LogSeverityLevel::Error);
             }
-            else if (frameIdle && !frameInvalidated)
-                frameReasonText = QStringLiteral("idle");
-            else
-                frameReasonText = QStringLiteral("not-sampled");
             const auto frameReason = frameReasonText.toUtf8();
             if (captureTimingLog)
             {
                 timingStateSamples.append(
-                    QStringLiteral("render-state frame=%1 elapsedMs=%2 idle=%3 invalidated=%4 activeRequests=%5 prepared=%6 reason=%7")
+                    QStringLiteral("render-state frame=%1 elapsedMs=%2 idle=%3 invalidated=%4 activeRequests=%5 prepared=%6 mapLayerPending=%7 mapLayerRunning=%8 symbolsPending=%9 symbolsRunning=%10 poolActive=%11 reason=%12")
                         .arg(frameCount)
                         .arg(elapsed.elapsed())
                         .arg(frameIdle ? 1 : 0)
                         .arg(frameInvalidated ? 1 : 0)
                         .arg(frameActiveRequests)
                         .arg(lastFramePrepared ? 1 : 0)
+                        .arg(atlasMapLayerTraceCounters().pending.load(std::memory_order_acquire))
+                        .arg(atlasMapLayerTraceCounters().running.load(std::memory_order_acquire))
+                        .arg(atlasSymbolsTraceCounters().pending.load(std::memory_order_acquire))
+                        .arg(atlasSymbolsTraceCounters().running.load(std::memory_order_acquire))
+                        .arg(QThreadPool::globalInstance()->activeThreadCount())
                         .arg(frameReasonText));
             }
             std::fprintf(stderr,
