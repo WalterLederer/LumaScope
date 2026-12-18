@@ -1114,6 +1114,8 @@ bool OsmAndAtlasRenderService::render(
         .arg(latitude, 0, 'f', 7);
     ScopedAtlasResourceLogCapture coreLogCapture(OsmAnd::LogSeverityLevel::Error, resourceContext);
 
+    const bool captureTimingLog = atlasTimingLogEnabled();
+    QStringList timingStateSamples;
     QElapsedTimer elapsed;
     elapsed.start();
     unsigned int frameCount = 0;
@@ -1168,7 +1170,20 @@ bool OsmAndAtlasRenderService::render(
         const auto frameActiveRequests = renderer->getActiveResourceRequestsCount();
         if (frameCount <= 3 || frameCount % 10 == 0 || (frameIdle && !frameInvalidated))
         {
-            const auto frameReason = renderer->getNotIdleReason().toUtf8();
+            const auto frameReasonText = renderer->getNotIdleReason();
+            const auto frameReason = frameReasonText.toUtf8();
+            if (captureTimingLog)
+            {
+                timingStateSamples.append(
+                    QStringLiteral("render-state frame=%1 elapsedMs=%2 idle=%3 invalidated=%4 activeRequests=%5 prepared=%6 reason=%7")
+                        .arg(frameCount)
+                        .arg(elapsed.elapsed())
+                        .arg(frameIdle ? 1 : 0)
+                        .arg(frameInvalidated ? 1 : 0)
+                        .arg(frameActiveRequests)
+                        .arg(lastFramePrepared ? 1 : 0)
+                        .arg(frameReasonText));
+            }
             std::fprintf(stderr,
                 "[Atlas state] frame=%u elapsedMs=%lld idle=%d invalidated=%d "
                 "activeRequests=%u prepared=%d reason=%s\\n",
@@ -1186,6 +1201,11 @@ bool OsmAndAtlasRenderService::render(
         phaseNs = phaseTimer.nsecsElapsed();
         sleepTotalNs += phaseNs;
         sleepMaxNs = std::max(sleepMaxNs, phaseNs);
+    }
+    if (captureTimingLog)
+    {
+        for (const auto& sample : timingStateSamples)
+            appendAtlasResourceLog(atlasResourceLogPath(), resourceContext, sample);
     }
     const auto activeRequestsAtEnd = renderer->getActiveResourceRequestsCount();
     const bool renderIdle = renderer->isIdle();
@@ -1240,7 +1260,7 @@ bool OsmAndAtlasRenderService::render(
         peakActiveRequests, activeRequestsAtEnd, callbacksDuringRender,
         renderIdle ? 1 : 0, frameInvalidated ? 1 : 0, reasonUtf8.constData());
     std::fflush(stderr);
-    if (atlasTimingLogEnabled())
+    if (captureTimingLog)
     {
         appendAtlasResourceLog(atlasResourceLogPath(), resourceContext,
             QStringLiteral("render-loop mode=%1 totalMs=%2 frames=%3 prepared=%4 "
@@ -1344,7 +1364,7 @@ bool OsmAndAtlasRenderService::render(
         readbackMs, flipMs, cropMs, outputCopyMs,
         static_cast<long long>(rgba.size()));
     std::fflush(stderr);
-    if (atlasTimingLogEnabled())
+    if (captureTimingLog)
     {
         appendAtlasResourceLog(atlasResourceLogPath(), resourceContext,
             QStringLiteral("render-postprocess readbackMs=%1 flipMs=%2 cropMs=%3 outputCopyMs=%4 outputBytes=%5")
