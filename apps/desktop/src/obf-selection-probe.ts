@@ -527,6 +527,8 @@ async function executeObfSelectionProbe(addon: AtlasAddon): Promise<void> {
 
   const probeWidth = TILE_SIZE;
   const probeHeight = TILE_SIZE;
+  // Enable detailed native phase timings only for this diagnostic probe.
+  process.env.LUMASCOPE_OSMAND_ATLAS_TIMING_LOG = '1';
   const initializedAt = performance.now();
   let activeObfFiles = allCandidatesComparison
     ? candidates.map(candidate => candidate.path)
