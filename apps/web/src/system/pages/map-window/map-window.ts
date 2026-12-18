@@ -848,6 +848,7 @@ export class MapWindow implements OnInit, OnDestroy {
   // The initial map-source restore can run before the asynchronous offline-map catalogue is loaded.
   protected readonly offlineMapsLoaded = signal(false);
   protected readonly viewportObfMapIds = signal<string[]>([]);
+  private readonly activeViewportObfPathKeys = new Map<'osmand' | 'osmand-atlas', string>();
   protected readonly viewportObfMaps = computed(() => {
     const ids = new Set(this.viewportObfMapIds());
     return this.offlineMaps().filter(map => map.type === 'obf' && ids.has(map.id));
@@ -5485,6 +5486,7 @@ export class MapWindow implements OnInit, OnDestroy {
         }
         if (previousSource === 'osmand' && nextSource !== 'osmand') {
           await this.desktop?.OsmAnd.shutdown();
+          this.activeViewportObfPathKeys.delete('osmand');
         }
         const nextUsesRetainedOfflineRenderer = this.isMapsforgeSource(nextSource) || this.isOsmAndAtlasSource(nextSource) || this.isGarminImgSource(nextSource);
         if (!nextUsesRetainedOfflineRenderer && this.mapsforgeWorkerOpened) {
@@ -5759,15 +5761,18 @@ export class MapWindow implements OnInit, OnDestroy {
       if (!selected.length && enabledMaps.length) selected = enabledMaps;
     }
     const selectedIds = selected.map(map => map.id);
-    const previousIds = this.viewportObfMapIds();
-    const selectionChanged = previousIds.length !== selectedIds.length
-      || previousIds.some((id, index) => id !== selectedIds[index]);
-    if (!selectionChanged) return false;
-    this.viewportObfMapIds.set(selectedIds);
     const paths = selected.map(map => map.filePath);
+    const pathsKey = JSON.stringify(paths);
+    const previousPathsKey = this.activeViewportObfPathKeys.get(source);
+    if (previousPathsKey === pathsKey) {
+      this.viewportObfMapIds.set(selectedIds);
+      return false;
+    }
     try {
       if (this.isOsmAndAtlasSource(source)) await desktop.OsmAndAtlas.setActiveObfMaps(paths);
       else await desktop.OsmAnd.setActiveObfMaps(paths);
+      this.activeViewportObfPathKeys.set(source, pathsKey);
+      this.viewportObfMapIds.set(selectedIds);
       return true;
     } catch (error) {
       console.warn('[OsmAnd] Could not update viewport OBF selection:', error);
