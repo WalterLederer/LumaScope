@@ -255,7 +255,8 @@ void appendAtlasProviderTrace(
     const AtlasProviderTraceCounters& counters,
     const qint64 elapsedMs = -1,
     const bool success = false,
-    const bool dataAvailable = false)
+    const bool dataAvailable = false,
+    const QString& metric = QString())
 {
     // Keep only diagnostically useful provider events. The async queue/callback
     // stream can contain thousands of entries and otherwise hide slow obtains
@@ -285,6 +286,8 @@ void appendAtlasProviderTrace(
             .arg(elapsedMs)
             .arg(success ? 1 : 0)
             .arg(dataAvailable ? 1 : 0);
+    if (!metric.isEmpty())
+        message += QStringLiteral(" metric={%1}").arg(metric);
     // MapLibre can issue thousands of provider callbacks during a stalled
     // viewport. Keep a bounded sample rather than duplicating every callback
     // into the resource snapshot file.
@@ -325,8 +328,11 @@ public:
         {
             const auto success = DetailZoomMapRasterLayerProvider::obtainData(request, outData, pOutMetric);
             counters.running.fetch_sub(1, std::memory_order_acq_rel);
+            QString metricText;
+            if (pOutMetric && *pOutMetric)
+                metricText = (*pOutMetric)->toString(true).replace(QLatin1Char('\\n'), QStringLiteral("; "));
             appendAtlasProviderTrace(QStringLiteral("map-layer"), QStringLiteral("obtain-finish"),
-                tile, counters, timer.elapsed(), success, success && static_cast<bool>(outData));
+                tile, counters, timer.elapsed(), success, success && static_cast<bool>(outData), metricText);
             return success;
         }
         catch (...)
