@@ -137,11 +137,11 @@ bool OsmAndAtlasWorker::resize(int width, int height, QString& errorMessage)
 }
 
 
-bool OsmAndAtlasWorker::setActiveObfMap(const QString& obfFile, QString& errorMessage)
+bool OsmAndAtlasWorker::setActiveObfMaps(const QStringList& obfFiles, QString& errorMessage)
 {
     try {
-        return invoke<bool>([this, obfFile, &errorMessage]() {
-            return _service->setActiveObfMap(obfFile, errorMessage);
+        return invoke<bool>([this, obfFiles, &errorMessage]() {
+            return _service->setActiveObfMaps(obfFiles, errorMessage);
         });
     } catch (const std::exception& exception) {
         errorMessage = QString::fromUtf8(exception.what());
