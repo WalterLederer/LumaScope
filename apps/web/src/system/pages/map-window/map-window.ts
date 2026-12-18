@@ -4713,10 +4713,13 @@ export class MapWindow implements OnInit, OnDestroy {
         const cancel = cancelObsolete
           ? this.desktop?.OsmAndAtlas.cancelPendingRendering() ?? Promise.resolve()
           : Promise.resolve();
-        void cancel.then(() => this.updateActiveObfMapsForViewport(renderer, this.mapSource() as 'osmand-atlas')).then(() => {
-          const sourceId = 'osmand-atlas';
-          const source = renderer.map.getSource(sourceId) as { setTiles?: (tiles: string[]) => unknown } | undefined;
-          if (source?.setTiles) source.setTiles([sourceId + '://{z}/{x}/{y}?refresh=' + Date.now()]);
+        void cancel.then(() => this.updateActiveObfMapsForViewport(renderer, 'osmand-atlas')).then(selectionChanged => {
+          // MapLibre already requests newly exposed/zoomed tiles after camera movement.
+          // Change the source identity only when the native OBF set actually changed,
+          // so an unchanged viewport selection does not force every visible tile again.
+          if (!selectionChanged || this.offlineRenderer !== renderer || !this.isOsmAndAtlasSource()) return;
+          const source = renderer.map.getSource('osmand-atlas') as { setTiles?: (tiles: string[]) => unknown } | undefined;
+          if (source?.setTiles) source.setTiles(['osmand-atlas://{z}/{x}/{y}?refresh=' + Date.now()]);
         }).catch((error: unknown) => console.warn('[OsmAnd Atlas] Could not refresh viewport OBF tiles:', error));
       }, 180);
     });
@@ -5268,6 +5271,9 @@ export class MapWindow implements OnInit, OnDestroy {
     // MBTiles selection is validated against enabled maps and geographic bounds during initialization.
     const nextSource = value;
     const previousSource = this.mapSource();
+    // A repeated selection must not deactivate the active tile protocol or invalidate
+    // pending requests when the basemap is already selected.
+    if (previousSource === nextSource) return;
     // Preserve the actual map viewport, not the current photo's GPS position.
     // A user may have navigated to a search result (e.g. Volkstheater) while
     // the selected photo is elsewhere (e.g. Stockerau).
@@ -5680,7 +5686,7 @@ export class MapWindow implements OnInit, OnDestroy {
   private async updateActiveObfMapsForViewport(
     renderer: OfflineMapRenderer,
     source: 'osmand' | 'osmand-atlas'
-  ): Promise<void> {
+  ): Promise<boolean> {
     const desktop = this.desktop;
     if (!desktop || this.offlineRenderer !== renderer || this.mapSource() !== source) return;
     const viewport = renderer.map.getBounds();
@@ -5726,7 +5732,7 @@ export class MapWindow implements OnInit, OnDestroy {
       // Offline Files may still be loading while the first map tiles are requested.
       // Do not replace the manager's configured active OBF set with an empty list.
       console.info('[OsmAnd] Viewport OBF selection deferred: no enabled OBF entries are loaded yet.');
-      return;
+      return false;
     }
     let selected: typeof enabledMaps;
     if (!this.optimizedObfSelectionEnabled()) {
@@ -5753,13 +5759,19 @@ export class MapWindow implements OnInit, OnDestroy {
       if (!selected.length && enabledMaps.length) selected = enabledMaps;
     }
     const selectedIds = selected.map(map => map.id);
+    const previousIds = this.viewportObfMapIds();
+    const selectionChanged = previousIds.length !== selectedIds.length
+      || previousIds.some((id, index) => id !== selectedIds[index]);
+    if (!selectionChanged) return false;
     this.viewportObfMapIds.set(selectedIds);
     const paths = selected.map(map => map.filePath);
     try {
       if (this.isOsmAndAtlasSource(source)) await desktop.OsmAndAtlas.setActiveObfMaps(paths);
       else await desktop.OsmAnd.setActiveObfMaps(paths);
+      return true;
     } catch (error) {
       console.warn('[OsmAnd] Could not update viewport OBF selection:', error);
+      return false;
     }
   }
 
