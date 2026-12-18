@@ -870,6 +870,11 @@ bool OsmAndAtlasRenderService::setActiveObfMaps(const QStringList& obfFiles, QSt
     return true;
 }
 
+bool OsmAndAtlasRenderService::setActiveObfMap(const QString& obfFile, QString& errorMessage)
+{
+    return setActiveObfMaps(QStringList{ obfFile }, errorMessage);
+}
+
 bool OsmAndAtlasRenderService::setRenderMode(OsmAndAtlasRenderMode mode, QString& errorMessage)
 {
     if (!isInitialized() || !_impl->onOwnerThread(errorMessage))
