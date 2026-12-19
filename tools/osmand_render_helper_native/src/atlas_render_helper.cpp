@@ -937,7 +937,7 @@ int main(int argc, char* argv[])
                     || longitude < -180.0 || longitude > 180.0
                     || latitude < -90.0 || latitude > 90.0
                     || zoom < 1.0 || zoom > 22.0
-                    || !std::isfinite(detailZoom) || detailZoom < -0.5 || detailZoom > 1.0)
+                    || !std::isfinite(detailZoom) || detailZoom < -1.0 || detailZoom > 1.0)
                 {
                     const auto requestId = requestNumber >= 0.0 && requestNumber <= std::numeric_limits<std::uint32_t>::max()
                         ? static_cast<std::uint32_t>(requestNumber) : 0;
