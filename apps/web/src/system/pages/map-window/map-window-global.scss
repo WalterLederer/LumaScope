@@ -2094,7 +2094,7 @@ app-map-window .location-reverse-geocoding .fix-location-position-table tr.fix-l
 .map-window .render-statistics-grid {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(230px, .7fr);
-  align-items: start;
+  align-items: stretch;
   gap: 12px;
   min-width: 0;
   width: 100%;
@@ -2115,6 +2115,8 @@ app-map-window .location-reverse-geocoding .fix-location-position-table tr.fix-l
   height: 22px;
 }
 .map-window .render-atlas-coverage {
+  min-height: 250px;
+  box-sizing: border-box;
   border: 1px solid var(--color-content-default-low, #666);
   border-radius: 6px;
   padding: 6px 8px;
