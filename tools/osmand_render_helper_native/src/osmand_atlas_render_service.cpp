@@ -1000,9 +1000,9 @@ bool OsmAndAtlasRenderService::render(
         errorMessage = QStringLiteral("Render timeout must be positive");
         return false;
     }
-    if (!std::isfinite(detailZoom) || detailZoom < -0.5 || detailZoom > 1.0)
+    if (!std::isfinite(detailZoom) || detailZoom < -1.0 || detailZoom > 1.0)
     {
-        errorMessage = QStringLiteral("Atlas detail zoom must be between -0.5 and 1.0");
+        errorMessage = QStringLiteral("Atlas detail zoom must be between -1.0 and 1.0");
         return false;
     }
     const int requestedOutputWidth = outputWidth > 0 ? outputWidth : _impl->width;
