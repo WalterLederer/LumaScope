@@ -975,22 +975,15 @@ export function registerOsmAndHillshadeTileProtocol(desktop: Desktop, getDatabas
 }
 
 export function createOsmAndAtlasMapStyle(): StyleSpecification {
+  // Install the Atlas raster source only after the initial viewport OBF
+  // selection has completed. Otherwise MapLibre starts rendering against the
+  // manager's fallback OBF selection during map initialization.
   return {
     version: 8,
     name: 'LumaScope OsmAnd Atlas',
-    sources: {
-      'osmand-atlas': {
-        type: 'raster',
-        tiles: ['osmand-atlas://{z}/{x}/{y}'],
-        tileSize: 1024,
-        minzoom: 1,
-        maxzoom: 20,
-        attribution: '© OpenStreetMap contributors'
-      }
-    },
+    sources: {},
     layers: [
-      { id: 'background', type: 'background', paint: { 'background-color': '#d9e1e5' } },
-      { id: 'osmand-atlas-raster', type: 'raster', source: 'osmand-atlas', paint: { 'raster-fade-duration': 0 } }
+      { id: 'background', type: 'background', paint: { 'background-color': '#d9e1e5' } }
     ]
   };
 }
@@ -4230,6 +4223,33 @@ export class OfflineMapRenderer {
     this.refreshTextLabels();
     this.map.triggerRepaint();
     console.info('[OfflineMap] Switched to online raster basemap without recreating MapLibre');
+    return true;
+  }
+
+  addOsmAndAtlasRasterLayer(): boolean {
+    if (!this.styleInitialized) return false;
+    if (!this.map.getSource('osmand-atlas')) {
+      this.map.addSource('osmand-atlas', {
+        type: 'raster',
+        tiles: ['osmand-atlas://{z}/{x}/{y}'],
+        tileSize: 1024,
+        minzoom: 1,
+        maxzoom: 20,
+        attribution: '© OpenStreetMap contributors'
+      });
+    }
+    if (!this.map.getLayer('osmand-atlas-raster')) {
+      const firstOverlayLayer = this.map.getStyle().layers.find(layer => layer.id !== 'background')?.id;
+      this.map.addLayer({
+        id: 'osmand-atlas-raster',
+        type: 'raster',
+        source: 'osmand-atlas',
+        paint: { 'raster-fade-duration': 0, 'raster-opacity': this.basemapOpacity }
+      }, firstOverlayLayer);
+    }
+    this.tileProtocol = 'osmand-atlas';
+    this.refreshTextLabels();
+    this.map.triggerRepaint();
     return true;
   }
 
