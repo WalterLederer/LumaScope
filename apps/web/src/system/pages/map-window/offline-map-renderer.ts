@@ -464,7 +464,7 @@ export function registerOsmAndAtlasTileProtocol(desktop: Desktop, getDisplayScal
     const requestStartedAt = performance.now();
     logAtlasTileLifecycle('request-start', zoom, column, row, diagnosticRequestId);
     let lifecycleFinished = false;
-    const finishLifecycle = (event: 'request-abort' | 'handoff'): void => {
+    const finishLifecycle = (event: 'request-abort' | 'request-error' | 'handoff'): void => {
       if (lifecycleFinished) return;
       lifecycleFinished = true;
       logAtlasTileLifecycle(event, zoom, column, row, diagnosticRequestId);
