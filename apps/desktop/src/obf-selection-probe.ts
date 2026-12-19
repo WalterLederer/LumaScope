@@ -682,7 +682,7 @@ async function executeFixedSet2048ComparisonProbe(addon: AtlasAddon): Promise<vo
           + ' at detailZoom ' + detailZoom + '.');
       }
 
-      const detailLabel = detailZoom === -1 ? 'minus-1' : detailZoom === -0.5 ? 'minus-0_5' : '0';
+      const detailLabel = '0';
       const outputPath = path.join(outputDirectory,
         'normal-2048-detail-' + detailLabel + '-z11-x' + region.xStart + '-y' + region.yStart + '.bmp');
       writeBmp(outputPath, frame.pixels, outputSize, outputSize);
