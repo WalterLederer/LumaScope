@@ -855,13 +855,24 @@ export class MapWindow implements OnInit, OnDestroy {
       const coverageTable = coverage?.querySelector<HTMLElement>('table.render-tile-statistics');
       const height = (element: HTMLElement | null | undefined): number | null => element
         ? Math.round(element.getBoundingClientRect().height * 100) / 100 : null;
+      const dimensions = (element: HTMLElement | null | undefined) => element ? {
+        offsetHeight: element.offsetHeight,
+        clientHeight: element.clientHeight,
+        scrollHeight: element.scrollHeight,
+        offsetWidth: element.offsetWidth,
+        clientWidth: element.clientWidth,
+        scrollWidth: element.scrollWidth
+      } : null;
       console.info('[Statistics][height]', {
         trigger,
         time: Math.round(performance.now()),
         content: height(content),
         left: height(existing),
         leftBox: height(existingBox),
+        leftBoxDimensions: dimensions(existingBox),
+        leftBoxOverflowX: existingBox ? getComputedStyle(existingBox).overflowX : null,
         mapTilesTable: height(mapTilesTable),
+        mapTilesTableWidth: mapTilesTable ? Math.round(mapTilesTable.getBoundingClientRect().width * 100) / 100 : null,
         hillshadeTable: height(hillshadeTable),
         right: height(coverage),
         coverageTable: height(coverageTable),
