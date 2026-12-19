@@ -741,6 +741,17 @@ export default class App {
       App.mapWindow?.setTitle(mapWindowTitle);
     });
     App.mapWindow.setTitle(mapWindowTitle);
+    App.mapWindow.webContents.on('console-message', ({ level, message, lineNumber, sourceId }) => {
+      const label = level === 'error' ? 'ERROR'
+        : level === 'warning' ? 'WARN'
+        : level === 'debug' ? 'DEBUG'
+        : 'INFO';
+      const log = level === 'error' ? console.error
+        : level === 'warning' ? console.warn
+        : level === 'debug' ? console.debug
+        : console.log;
+      log(`[Location Renderer ${label}] ${message} ( ${sourceId}:${lineNumber} )`);
+    });
     App.mapWindow.webContents.on('did-start-loading', () => {
       App.logStartup('Location renderer navigation started');
     });
