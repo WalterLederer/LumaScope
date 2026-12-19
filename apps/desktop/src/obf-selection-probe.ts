@@ -476,6 +476,136 @@ function readProbeTileFromEnvironment(): ProbeTile {
   return tile;
 }
 
+const FIXED_SET_COMPARISON_TILES: ProbeTile[] = [
+  { z: 11, x: 1117, y: 709 },
+  { z: 11, x: 1117, y: 710 },
+  { z: 11, x: 1118, y: 709 },
+  { z: 11, x: 1118, y: 710 },
+  { z: 11, x: 1116, y: 709 },
+  { z: 11, x: 1116, y: 710 },
+  { z: 11, x: 1119, y: 709 },
+  { z: 11, x: 1119, y: 710 }
+];
+
+function readFixedSetComparisonObfFiles(): string[] {
+  const raw = process.env.LUMASCOPE_OBF_PROBE_FIXED_FILES;
+  if (!raw) throw new Error('Set LUMASCOPE_OBF_PROBE_FIXED_FILES to a JSON array containing the exact OBF paths.');
+  let values: unknown;
+  try { values = JSON.parse(raw); }
+  catch { throw new Error('LUMASCOPE_OBF_PROBE_FIXED_FILES must be a valid JSON array.'); }
+  if (!Array.isArray(values) || values.length !== 4
+    || values.some(value => typeof value !== 'string' || !value.trim())) {
+    throw new Error('The fixed-set comparison requires exactly four non-empty OBF paths.');
+  }
+  const resolved = values.map(value => path.resolve(value as string));
+  const missing = resolved.filter(file => !fs.existsSync(file) || !fs.statSync(file).isFile());
+  if (missing.length) {
+    throw new Error('Fixed-set comparison aborted; OBF files missing: ' + missing.join('; '));
+  }
+  if (new Set(resolved.map(canonicalPathKey)).size !== resolved.length) {
+    throw new Error('Fixed-set comparison aborted; duplicate OBF paths were supplied.');
+  }
+  return resolved;
+}
+
+async function executeFixedSetComparisonProbe(addon: AtlasAddon): Promise<void> {
+  const startedAt = performance.now();
+  const resourcesRoot = readResourcesRoot();
+  if (!resourcesRoot || !fs.existsSync(resourcesRoot)) {
+    throw new Error('Select a valid OsmAnd resources folder before running the fixed-set comparison.');
+  }
+  const styleFile = readStyleFile(resourcesRoot);
+  if (!fs.existsSync(styleFile)) throw new Error('OsmAnd rendering style not found: ' + styleFile);
+  const obfFiles = readFixedSetComparisonObfFiles();
+
+  console.info('[OsmAnd Atlas fixed-set comparison] configuration', {
+    mode: 'normal',
+    labels: true,
+    xyzZoom: 11,
+    nativeZoomCompensation: RENDERER_ZOOM_OFFSET,
+    detailZoom: 0,
+    outputSize: TILE_SIZE + 'x' + TILE_SIZE,
+    framebufferWidth: FRAMEBUFFER_WIDTH,
+    labelOverscanPixels: LABEL_OVERSCAN_PIXELS,
+    styleFile,
+    resourcesRoot,
+    obfFiles,
+    tiles: FIXED_SET_COMPARISON_TILES
+  });
+
+  const initializationStartedAt = performance.now();
+  if (!addon.initialize(resourcesRoot, styleFile, obfFiles, FRAMEBUFFER_WIDTH, MAX_FRAMEBUFFER_HEIGHT)) {
+    throw new Error('Atlas native initialization returned false for the fixed OBF set.');
+  }
+  if (!addon.setRenderMode('normal')) {
+    throw new Error('Could not activate normal OsmAnd render mode for fixed-set comparison.');
+  }
+  const initializationMs = performance.now() - initializationStartedAt;
+  console.info('[OsmAnd Atlas fixed-set comparison] renderer_initialized', {
+    obfCount: obfFiles.length,
+    initializationMs: Number(initializationMs.toFixed(2)),
+    renderMode: 'normal'
+  });
+
+  const results: Array<Record<string, unknown>> = [];
+  const outputDirectory = path.join(app.getPath('userData'), 'logs', 'obf-selection-probe', 'fixed-set-comparison');
+  fs.mkdirSync(outputDirectory, { recursive: true });
+
+  for (const tile of FIXED_SET_COMPARISON_TILES) {
+    const bounds = tileBounds(tile);
+    const longitude = (bounds.west + bounds.east) / 2;
+    const latitude = (bounds.south + bounds.north) / 2;
+    const verticalOverscan = getSafeVerticalOverscan(latitude, tile.z);
+    const framebufferHeight = TILE_SIZE + verticalOverscan * 2;
+    if (!addon.resize(FRAMEBUFFER_WIDTH, framebufferHeight)) {
+      throw new Error('Could not resize fixed-set comparison framebuffer to '
+        + FRAMEBUFFER_WIDTH + 'x' + framebufferHeight + '.');
+    }
+
+    const renderStartedAt = performance.now();
+    const frame = await addon.render(
+      longitude, latitude, tile.z, 0, TILE_SIZE, TILE_SIZE
+    );
+    const wallMs = performance.now() - renderStartedAt;
+    if (frame.width !== TILE_SIZE || frame.height !== TILE_SIZE
+      || frame.pixels.length !== TILE_SIZE * TILE_SIZE * 4) {
+      throw new Error('Invalid RGBA frame returned for fixed-set comparison tile '
+        + tile.z + '/' + tile.x + '/' + tile.y + '.');
+    }
+
+    const outputPath = path.join(outputDirectory,
+      'normal-z' + tile.z + '-x' + tile.x + '-y' + tile.y + '.bmp');
+    writeBmp(outputPath, frame.pixels, TILE_SIZE, TILE_SIZE);
+    const result = {
+      tile,
+      mode: 'normal',
+      detailZoom: 0,
+      nativeZoom: tile.z + RENDERER_ZOOM_OFFSET,
+      framebufferSize: FRAMEBUFFER_WIDTH + 'x' + framebufferHeight,
+      verticalOverscan,
+      outputSize: frame.width + 'x' + frame.height,
+      wallMs: Number(wallMs.toFixed(2)),
+      nativeRenderMs: Number(frame.nativeRenderMs.toFixed(2)),
+      nativeQueueWaitMs: Number(frame.nativeQueueWaitMs.toFixed(2)),
+      nodeBufferCopyMs: Number(frame.nodeBufferCopyMs.toFixed(2)),
+      alphaDiagnostics: frame.alphaDiagnostics,
+      outputPath
+    };
+    results.push(result);
+    console.info('[OsmAnd Atlas fixed-set comparison] tile_result', result);
+  }
+
+  console.info('[OsmAnd Atlas fixed-set comparison] summary', {
+    tileCount: results.length,
+    obfFiles: obfFiles.map(file => path.basename(file)),
+    initializationMs: Number(initializationMs.toFixed(2)),
+    totalMs: Number((performance.now() - startedAt).toFixed(2)),
+    results,
+    outputDirectory,
+    nativeRuntime: addon.getAtlasShutdownStatus()
+  });
+}
+
 async function executeObfSelectionProbe(addon: AtlasAddon): Promise<void> {
   const totalStartedAt = performance.now();
   const resourcesRoot = readResourcesRoot();
@@ -1426,15 +1556,17 @@ export function runObfSelectionProbe(): void {
   const qtProbeEnabled = process.env.LUMASCOPE_OSMAND_QT_PROBE === '1';
   const atlasProbeEnabled = hasSwitch('--osmand-atlas-render-probe');
   const allObfsProbeEnabled = hasSwitch('--osmand-atlas-render-probe-all-obfs');
+  const fixedSetComparisonEnabled = hasSwitch('--osmand-atlas-render-probe-fixed-set');
   console.info('[OsmAnd OBF selection probe] entry', {
     argv: process.argv,
     qtProbeEnabled,
     atlasProbeEnabled,
     allObfsProbeEnabled,
+    fixedSetComparisonEnabled,
     cwd: process.cwd()
   });
 
-  if (!qtProbeEnabled && !atlasProbeEnabled && !allObfsProbeEnabled) return;
+  if (!qtProbeEnabled && !atlasProbeEnabled && !allObfsProbeEnabled && !fixedSetComparisonEnabled) return;
 
   // Set this before loading the native addon so Qt sees the diagnostic flag
   // from the very beginning of the addon lifetime.
@@ -1463,7 +1595,8 @@ export function runObfSelectionProbe(): void {
 
     const addon = nativeRequire(addonPath) as AtlasAddon;
     const atlasSelectionProbeEnabled = process.argv.includes('--osmand-atlas-render-probe')
-      || process.argv.includes('--osmand-atlas-render-probe-all-obfs');
+      || process.argv.includes('--osmand-atlas-render-probe-all-obfs')
+      || process.argv.includes('--osmand-atlas-render-probe-fixed-set');
     if (atlasSelectionProbeEnabled && typeof addon.setActiveObfMap !== 'function') {
       throw new Error('The native Atlas addon is outdated; rebuild it to expose setActiveObfMap.');
     }
@@ -1487,7 +1620,9 @@ export function runObfSelectionProbe(): void {
 
     if (!atlasSelectionProbeEnabled) return;
     try {
-      const selectionPromise = executeObfSelectionProbe(addon).catch(error => {
+      const selectionPromise = (fixedSetComparisonEnabled
+        ? executeFixedSetComparisonProbe(addon)
+        : executeObfSelectionProbe(addon)).catch(error => {
         console.error('[OsmAnd OBF selection probe] Sequence failed:', error);
       });
       registerAppShutdownTask('OsmAnd Atlas native runtime', async () => {
