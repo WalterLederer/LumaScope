@@ -847,6 +847,7 @@ export class MapWindow implements OnInit, OnDestroy {
   protected readonly offlineMaps = signal<import('internal-api').OfflineMapStatus[]>([]);
   // The initial map-source restore can run before the asynchronous offline-map catalogue is loaded.
   protected readonly offlineMapsLoaded = signal(false);
+  private offlineMapsLoadPromise: Promise<void> = Promise.resolve();
   protected readonly viewportObfMapIds = signal<string[]>([]);
   private readonly activeViewportObfPathKeys = new Map<'osmand' | 'osmand-atlas', string>();
   protected readonly viewportObfMaps = computed(() => {
@@ -3035,7 +3036,7 @@ export class MapWindow implements OnInit, OnDestroy {
       ) : [];
       this.downloadSources.set(valid);
     }).catch(error => console.error('Could not load download source settings:', error));
-    void this.desktop?.OfflineMap.getMaps().then(async maps => {
+    this.offlineMapsLoadPromise = this.desktop ? this.desktop.OfflineMap.getMaps().then(async maps => {
       const mapsWithMetadata = this.mapSource() === 'osmand' || this.isOsmAndAtlasSource()
         ? await this.enrichObfMetadata(maps) : maps;
       this.offlineMaps.set(mapsWithMetadata);
@@ -3054,7 +3055,7 @@ export class MapWindow implements OnInit, OnDestroy {
       // An offline source without any compatible loaded MBTiles cannot be used.
       // Restore the online source instead of leaving the selector on an empty map.
       if (!maps.some(map => map.enabled && (map.type === 'mbtiles' || !map.type)) && this.mapSource() === 'offline') this.changeMapSource('online');
-    }).catch(error => console.error('Could not read offline map list:', error));
+    }).catch(error => console.error('Could not read offline map list:', error)) : Promise.resolve();
     const bearingParameter = this.route.snapshot.queryParamMap.get('bearing');
     const initialBearing = bearingParameter === null ? NaN : Number(bearingParameter);
     this.bearing.set(Number.isFinite(initialBearing) && initialBearing >= 0 && initialBearing < 360 ? initialBearing : null);
@@ -4340,6 +4341,19 @@ export class MapWindow implements OnInit, OnDestroy {
     // OsmAnd style restoration is irrelevant to Mapsforge, MBTiles and
     // online maps. Do not make those renderers wait for OsmAnd resource scans.
     if (sourceBeforeRenderer === 'osmand' || this.isOsmAndAtlasSource(sourceBeforeRenderer)) {
+      if (this.desktop) {
+        stageStartedAt = performance.now();
+        console.info('[OsmAnd Atlas][timing] waiting for offline map catalogue', { source: sourceBeforeRenderer });
+        await this.offlineMapsLoadPromise;
+        console.info('[OsmAnd Atlas][timing] offline map catalogue completed', {
+          source: sourceBeforeRenderer, loaded: this.offlineMapsLoaded(), mapCount: this.offlineMaps().length
+        });
+        if (!this.offlineMapsLoaded()) {
+          this.renderInitStatus.set('');
+          this.mapDisplayNotice.set('The offline map catalogue could not be loaded. Check Offline and retry.');
+          return;
+        }
+      }
       stageStartedAt = performance.now();
       console.info('[OsmAnd Atlas][timing] waiting for style restoration', { source: sourceBeforeRenderer });
       await this.osmAndStyleRestore;
