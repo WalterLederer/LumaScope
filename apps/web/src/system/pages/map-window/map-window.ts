@@ -1169,17 +1169,6 @@ export class MapWindow implements OnInit, OnDestroy {
       ? this.displayDensityFactors()[source]
       : this.legacyDisplayDensityFactor;
   });
-  private readonly atlasDetailZooms = signal<Record<'osmand-atlas', number>>({
-    'osmand-atlas': Math.round(this.readNumber('detailZoom.osmand-atlas', this.readNumber('detailZoom.osmand-atlas-large', 0, -0.5, 1), -0.5, 1) * 2) / 2
-  });
-  protected readonly atlasDetailZoom = computed(() => {
-    const source = this.mapSource();
-    return source === 'osmand-atlas'
-      ? this.atlasDetailZooms()['osmand-atlas']
-      : 0;
-  });
-  protected readonly atlasDetailZoomPercent = computed(() =>
-    Math.round((1 + this.atlasDetailZoom()) * 100));
   protected readonly overlayOpacity = signal(this.readNumber('overlayOpacity', 100, 0, 100));
   protected readonly mapVisible = signal(this.readSetting('mapVisible', 'true') === 'true');
   protected readonly hillshadeVisible = signal(this.readSetting('hillshadeVisible', 'false') === 'true');
@@ -4620,7 +4609,7 @@ export class MapWindow implements OnInit, OnDestroy {
       return;
     }
 
-    registerOsmAndAtlasTileProtocol(this.desktop, () => this.displayDensityFactor(), () => this.atlasDetailZoom(), () => this.offlineRenderer?.map.getCenter().toArray() ?? null, () => this.renderTileCacheEnabled());
+    registerOsmAndAtlasTileProtocol(this.desktop, () => this.displayDensityFactor(), () => this.offlineRenderer?.map.getCenter().toArray() ?? null, () => this.renderTileCacheEnabled());
     registerOsmAndLabelsTileProtocol(this.desktop, () => this.displayDensityFactor());
     const renderer = new OfflineMapRenderer(
       this.mapElement().nativeElement,
@@ -5438,7 +5427,7 @@ export class MapWindow implements OnInit, OnDestroy {
                 !runtime.styleAvailable ? 'rendering style' : ''
               ].filter(Boolean);
               if (missing.length) throw new Error('OsmAnd Atlas is not ready. Missing ' + missing.join('; ') + '.');
-              registerOsmAndAtlasTileProtocol(desktop, () => this.displayDensityFactor(), () => this.atlasDetailZoom(), () => this.offlineRenderer?.map.getCenter().toArray() ?? null, () => this.renderTileCacheEnabled());
+              registerOsmAndAtlasTileProtocol(desktop, () => this.displayDensityFactor(), () => this.offlineRenderer?.map.getCenter().toArray() ?? null, () => this.renderTileCacheEnabled());
                             registerOsmAndLabelsTileProtocol(desktop, () => this.displayDensityFactor());
               await this.updateActiveObfMapsForViewport(renderer, nextSource as 'osmand-atlas');
             }
@@ -6435,12 +6424,7 @@ export class MapWindow implements OnInit, OnDestroy {
   protected readonly rerenderVisibleTiles = async (): Promise<void> => {
     const renderer = this.offlineRenderer;
     const source = this.mapSource();
-    const detailZoom = this.atlasDetailZoom();
     if (!this.desktop || !renderer || (!this.isOsmAndAtlasSource(source) && source !== 'osmand') || this.rerenderVisibleTilesBusy()) return;
-    console.info('[AtlasDetailZoom][rerender-start]', {
-      source, detailZoom, percent: Math.round((1 + detailZoom) * 100),
-      rendererId: renderer.diagnosticInstanceId
-    });
     this.currentTileRequestResults.clear();
     this.lastRenderTileCounts.set({ rendered: 0, cached: 0, failed: 0 });
     this.mapDisplayReadyDuringForcedRerender = false;
@@ -6449,20 +6433,12 @@ export class MapWindow implements OnInit, OnDestroy {
     try {
       const count = await renderer.rerenderVisibleTiles(
         (z, x, y, forceRender) => runOfflineRenderTask(() => this.desktop!.OsmAnd.renderTile(z, x, y, forceRender), 'OsmAnd', `Rerender z${z}/${x}/${y}`),
-        (z, x, y, displayScale, forceRender, requestedDetailZoom) => {
-          console.info('[AtlasDetailZoom][rerender-tile]', {
-            source, z, x, y, displayScale, forceRender,
-            detailZoom: requestedDetailZoom,
-            capturedDetailZoom: detailZoom
-          });
-          return runOfflineRenderTask(
-            () => this.desktop!.OsmAndAtlas.renderTile(z, x, y, displayScale, forceRender, requestedDetailZoom),
-            'OsmAnd Atlas', `Rerender z${z}/${x}/${y}`
-          );
-        },
+        (z, x, y, displayScale, forceRender) => runOfflineRenderTask(
+          () => this.desktop!.OsmAndAtlas.renderTile(z, x, y, displayScale, forceRender, 0),
+          'OsmAnd Atlas', `Rerender z${z}/${x}/${y}`
+        ),
         this.displayDensityFactor(),
         (completed, total) => this.rerenderVisibleTilesProgress.set({ completed, total }),
-        this.atlasDetailZoom()
       );
       this.rerenderVisibleTilesStatus.set('');
       // The Hillshade overlay has its own MapLibre raster source and is not
@@ -7274,30 +7250,6 @@ export class MapWindow implements OnInit, OnDestroy {
     const windowsScale = Math.round(Math.max(1, Math.min(3, window.devicePixelRatio || 1)) * 100) / 100;
     this.changeDisplayDensity(windowsScale);
   };
-  protected readonly previewAtlasDetailZoom = (value: string | number): void => {
-    const detailZoom = Number(value);
-    const source = this.mapSource();
-    if (!Number.isFinite(detailZoom) || (source !== 'osmand-atlas')) return;
-    const next = Math.round(Math.max(-0.5, Math.min(1, detailZoom)) * 2) / 2;
-    this.atlasDetailZooms.update(() => ({ 'osmand-atlas': next }));
-  };
-  protected readonly changeAtlasDetailZoom = (value: string | number): void => {
-    const detailZoom = Number(value);
-    const source = this.mapSource();
-    if (!Number.isFinite(detailZoom) || (source !== 'osmand-atlas')) return;
-    const next = Math.round(Math.max(-0.5, Math.min(1, detailZoom)) * 2) / 2;
-    this.atlasDetailZooms.update(() => ({ 'osmand-atlas': next }));
-    console.info('[AtlasDetailZoom][slider-change]', {
-      source, inputValue: value, normalizedDetailZoom: next,
-      percent: Math.round((1 + next) * 100)
-    });
-    this.saveSetting('detailZoom.osmand-atlas', next);
-    // Refresh visible vector tiles in place. Reinitializing the map would
-    // discard the already initialized OsmAnd helper and add another expensive
-    // renderer startup to a simple detail-level change.
-    if (this.offlineRenderer) void this.rerenderVisibleTiles();
-  };
-  protected readonly resetAtlasDetailZoom = (): void => this.changeAtlasDetailZoom(0);
   protected readonly changeZoom = (value: string | number): void => {
     const zoom = Number(value); if (!Number.isFinite(zoom)) return;
     const next = Math.max(this.mapSource() === 'osmand' || this.isOsmAndAtlasSource() ? 2 : 1, this.validZoom(zoom));
