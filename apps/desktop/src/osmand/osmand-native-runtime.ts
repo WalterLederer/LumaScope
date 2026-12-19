@@ -80,14 +80,13 @@ class OsmAndNativeRuntime {
       const modeChangeMs = performance.now() - modeStartedAt;
       const verticalOverscan = this.getSafeVerticalOverscan(latitude, zoom);
       const targetFramebufferHeight = TILE_SIZE + verticalOverscan * 2;
-      if (this.framebufferWidth !== FRAMEBUFFER_WIDTH
-        || this.framebufferHeight !== targetFramebufferHeight) {
-        if (!addon.resize(FRAMEBUFFER_WIDTH, targetFramebufferHeight)) {
-          throw new Error(`Could not resize OsmAnd framebuffer to ${FRAMEBUFFER_WIDTH}x${targetFramebufferHeight}.`);
-        }
-        this.framebufferWidth = FRAMEBUFFER_WIDTH;
-        this.framebufferHeight = targetFramebufferHeight;
+      // Match the Node-API probe: recreate and configure the framebuffer
+      // before every tile, even when its dimensions have not changed.
+      if (!addon.resize(FRAMEBUFFER_WIDTH, targetFramebufferHeight)) {
+        throw new Error(`Could not resize OsmAnd framebuffer to ${FRAMEBUFFER_WIDTH}x${targetFramebufferHeight}.`);
       }
+      this.framebufferWidth = FRAMEBUFFER_WIDTH;
+      this.framebufferHeight = targetFramebufferHeight;
       const addonStartedAt = performance.now();
       // The framebuffer includes the full horizontal label margin and only
       // the vertically safe margin. Passing output dimensions keeps native
