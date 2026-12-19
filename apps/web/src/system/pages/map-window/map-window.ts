@@ -772,6 +772,7 @@ export class MapWindow implements OnInit, OnDestroy {
       });
       this.scheduleRenderDisplayFallback();
     }
+    this.scheduleRenderStatisticsHeightDiagnostic('tile:' + detail.protocol + ':' + detail.status);
     if (!expectedProtocol || detail.protocol !== expectedProtocol || !this.renderInitStatus()) return;
     if (detail.status === 'loading') this.renderInitStatus.set('Loading first tile …');
     else if (detail.status === 'loaded' || detail.status === 'warning' || detail.status === 'error' || detail.status === 'cache-loading') this.renderInitStatus.set('');
@@ -814,6 +815,7 @@ export class MapWindow implements OnInit, OnDestroy {
       this.renderDisplayPending.set(true);
       this.scheduleRenderDisplayFallback();
     }
+    this.scheduleRenderStatisticsHeightDiagnostic('hillshade:' + detail.status);
   };
   private clearRenderDisplayFallback(): void {
     if (this.renderDisplayFallbackTimer !== null) {
@@ -840,6 +842,34 @@ export class MapWindow implements OnInit, OnDestroy {
       }
     }, 1000);
   }
+  private scheduleRenderStatisticsHeightDiagnostic(trigger: string): void {
+    requestAnimationFrame(() => {
+      const section = document.querySelector<HTMLElement>('.map-window .render-statistics-section');
+      if (!section?.open) return;
+      const content = section.querySelector<HTMLElement>('.render-statistics-content');
+      const existing = section.querySelector<HTMLElement>('.render-statistics-existing');
+      const existingBox = existing?.querySelector<HTMLElement>('.render-tile-statistics-box');
+      const mapTilesTable = existing?.querySelector<HTMLElement>('table.render-tile-statistics:not(.hillshade-render-statistics)');
+      const hillshadeTable = existing?.querySelector<HTMLElement>('table.hillshade-render-statistics');
+      const coverage = section.querySelector<HTMLElement>('.render-atlas-coverage');
+      const coverageTable = coverage?.querySelector<HTMLElement>('table.render-tile-statistics');
+      const height = (element: HTMLElement | null | undefined): number | null => element
+        ? Math.round(element.getBoundingClientRect().height * 100) / 100 : null;
+      console.info('[Statistics][height]', {
+        trigger,
+        time: Math.round(performance.now()),
+        content: height(content),
+        left: height(existing),
+        leftBox: height(existingBox),
+        mapTilesTable: height(mapTilesTable),
+        hillshadeTable: height(hillshadeTable),
+        right: height(coverage),
+        coverageTable: height(coverageTable),
+        section: height(section)
+      });
+    });
+  }
+
   private readonly onMapLibreAtlasCoverage = (event: Event): void => {
     const detail = (event as CustomEvent<{
       sourceId?: string;
@@ -872,6 +902,7 @@ export class MapWindow implements OnInit, OnDestroy {
       fallback: detail.fallback ?? 0,
       errorSummary: detail.errorSummary ?? ''
     });
+    this.scheduleRenderStatisticsHeightDiagnostic('coverage:' + detail.phase);
   };
 
   private readonly onMapDisplayReady = (): void => {
