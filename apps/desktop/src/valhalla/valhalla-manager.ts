@@ -61,7 +61,7 @@ class ProcessLineReader {
   private readonly waiters: LineWaiter[] = [];
   private failure: Error | null = null;
 
-  constructor(stream: NodeJS.ReadableStream, child: ChildProcessWithoutNullStreams) {
+  constructor(stream: NodeJS.ReadableStream, child: ChildProcessWithoutNullStreams, getStderr: () => string) {
     stream.on('data', (chunk: Buffer | string) => {
       if (this.failure) return;
       const data = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
@@ -70,7 +70,9 @@ class ProcessLineReader {
     });
     child.once('error', error => this.fail(error));
     child.once('close', (code, signal) => {
-      this.fail(new Error('Valhalla helper exited (code ' + String(code) + ', signal ' + String(signal) + ').'));
+      const stderr = getStderr().trim();
+      const detail = stderr ? ' stderr: ' + stderr : '';
+      this.fail(new Error('Valhalla helper exited (code ' + String(code) + ', signal ' + String(signal) + ').' + detail));
     });
   }
 
@@ -445,11 +447,11 @@ export class ValhallaManager {
       env: environment
     });
     this.child = child;
-    this.reader = new ProcessLineReader(child.stdout, child);
     this.stderr = '';
     child.stderr.on('data', chunk => {
       this.stderr = (this.stderr + String(chunk)).slice(-8000);
     });
+    this.reader = new ProcessLineReader(child.stdout, child, () => this.stderr);
 
     await new Promise<void>((resolve, reject) => {
       child.once('spawn', resolve);
