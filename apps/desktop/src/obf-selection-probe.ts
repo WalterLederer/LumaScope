@@ -628,6 +628,7 @@ async function executeFixedSet2048ComparisonProbe(addon: AtlasAddon): Promise<vo
   const framebufferHeight = outputSize + labelOverscanPixels * 2;
   const xyzZoom = 11;
   const nativeZoom = xyzZoom + Math.log2(outputSize / 256);
+  const detailZoomLevels = [-1, -0.5, 0] as const;
   const regions = FIXED_SET_2048_COMPARISON_REGIONS;
 
   console.info('[OsmAnd Atlas fixed-set 2048 comparison] configuration', {
@@ -635,7 +636,7 @@ async function executeFixedSet2048ComparisonProbe(addon: AtlasAddon): Promise<vo
     labels: true,
     xyzZoom,
     nativeZoom,
-    detailZoom: 0,
+    detailZoomLevels,
     outputSize: outputSize + 'x' + outputSize,
     framebufferSize: framebufferWidth + 'x' + framebufferHeight,
     labelOverscanPixels,
@@ -668,42 +669,49 @@ async function executeFixedSet2048ComparisonProbe(addon: AtlasAddon): Promise<vo
         + framebufferWidth + 'x' + framebufferHeight + '.');
     }
 
-    const renderStartedAt = performance.now();
-    const frame = await addon.render(longitude, latitude, xyzZoom, 0, outputSize, outputSize);
-    const wallMs = performance.now() - renderStartedAt;
-    if (frame.width !== outputSize || frame.height !== outputSize
-      || frame.pixels.length !== outputSize * outputSize * 4) {
-      throw new Error('Invalid RGBA frame returned for fixed-set 2048 comparison region '
-        + region.xStart + '-' + region.xEnd + '/' + region.yStart + '-' + region.yEnd + '.');
-    }
+    for (const detailZoom of detailZoomLevels) {
+      const renderStartedAt = performance.now();
+      const frame = await addon.render(longitude, latitude, xyzZoom, detailZoom, outputSize, outputSize);
+      const wallMs = performance.now() - renderStartedAt;
+      if (frame.width !== outputSize || frame.height !== outputSize
+        || frame.pixels.length !== outputSize * outputSize * 4) {
+        throw new Error('Invalid RGBA frame returned for fixed-set 2048 comparison region '
+          + region.xStart + '-' + region.xEnd + '/' + region.yStart + '-' + region.yEnd
+          + ' at detailZoom ' + detailZoom + '.');
+      }
 
-    const outputPath = path.join(outputDirectory,
-      'normal-2048-z11-x' + region.xStart + '-y' + region.yStart + '.bmp');
-    writeBmp(outputPath, frame.pixels, outputSize, outputSize);
-    const result = {
-      region,
-      mode: 'normal',
-      detailZoom: 0,
-      xyzZoom,
-      nativeZoom,
-      framebufferSize: framebufferWidth + 'x' + framebufferHeight,
-      labelOverscanPixels,
-      outputSize: frame.width + 'x' + frame.height,
-      centerLongitude: Number(longitude.toFixed(8)),
-      centerLatitude: Number(latitude.toFixed(8)),
-      wallMs: Number(wallMs.toFixed(2)),
-      nativeRenderMs: Number(frame.nativeRenderMs.toFixed(2)),
-      nativeQueueWaitMs: Number(frame.nativeQueueWaitMs.toFixed(2)),
-      nodeBufferCopyMs: Number(frame.nodeBufferCopyMs.toFixed(2)),
-      alphaDiagnostics: frame.alphaDiagnostics,
-      outputPath
-    };
-    results.push(result);
-    console.info('[OsmAnd Atlas fixed-set 2048 comparison] tile_result', result);
+      const detailLabel = detailZoom === -1 ? 'minus-1' : detailZoom === -0.5 ? 'minus-0_5' : '0';
+      const outputPath = path.join(outputDirectory,
+        'normal-2048-detail-' + detailLabel + '-z11-x' + region.xStart + '-y' + region.yStart + '.bmp');
+      writeBmp(outputPath, frame.pixels, outputSize, outputSize);
+      const result = {
+        region,
+        mode: 'normal',
+        detailZoom,
+        dataZoomOffset: Math.round(detailZoom * 2),
+        xyzZoom,
+        nativeZoom,
+        framebufferSize: framebufferWidth + 'x' + framebufferHeight,
+        labelOverscanPixels,
+        outputSize: frame.width + 'x' + frame.height,
+        centerLongitude: Number(longitude.toFixed(8)),
+        centerLatitude: Number(latitude.toFixed(8)),
+        wallMs: Number(wallMs.toFixed(2)),
+        nativeRenderMs: Number(frame.nativeRenderMs.toFixed(2)),
+        nativeQueueWaitMs: Number(frame.nativeQueueWaitMs.toFixed(2)),
+        nodeBufferCopyMs: Number(frame.nodeBufferCopyMs.toFixed(2)),
+        alphaDiagnostics: frame.alphaDiagnostics,
+        outputPath
+      };
+      results.push(result);
+      console.info('[OsmAnd Atlas fixed-set 2048 comparison] tile_result', result);
+    }
   }
 
   console.info('[OsmAnd Atlas fixed-set 2048 comparison] summary', {
-    tileCount: results.length,
+    regionCount: regions.length,
+    renderCount: results.length,
+    detailZoomLevels,
     obfFiles: obfFiles.map(file => path.basename(file)),
     initializationMs: Number(initializationMs.toFixed(2)),
     totalMs: Number((performance.now() - startedAt).toFixed(2)),
@@ -712,7 +720,6 @@ async function executeFixedSet2048ComparisonProbe(addon: AtlasAddon): Promise<vo
     nativeRuntime: addon.getAtlasShutdownStatus()
   });
 }
-
 async function executeObfSelectionProbe(addon: AtlasAddon): Promise<void> {
   const totalStartedAt = performance.now();
   const resourcesRoot = readResourcesRoot();
