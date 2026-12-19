@@ -9406,7 +9406,8 @@ export class MapWindow implements OnInit, OnDestroy {
         if (request.points.length > 50) {
           throw new Error('openrouteservice supports at most 50 active waypoints per request.');
         }
-        const response = await fetch('https://api.openrouteservice.org/v2/directions/' + request.profile + '/geojson', {
+        const requestUrl = 'https://api.heigit.org/openrouteservice/v2/directions/' + request.profile + '/geojson';
+        const response = await fetch(requestUrl, {
           method: 'POST',
           headers: { 'Authorization': apiKey, 'Content-Type': 'application/json', 'Accept': 'application/geo+json, application/json' },
           body: JSON.stringify({
@@ -9416,7 +9417,7 @@ export class MapWindow implements OnInit, OnDestroy {
         });
         if (!response.ok) {
           const detail = await response.text();
-          throw new Error('openrouteservice returned HTTP ' + response.status + ': ' + detail.slice(0, 500));
+          throw new Error('openrouteservice request to ' + requestUrl + ' returned HTTP ' + response.status + ': ' + detail.slice(0, 500));
         }
         const payload = await response.json() as { features?: Array<{ geometry?: { type?: string; coordinates?: number[][] } }> };
         const coordinates = payload.features?.[0]?.geometry?.coordinates;
@@ -9584,7 +9585,14 @@ export class MapWindow implements OnInit, OnDestroy {
       this.fitGpxTrack(destination);
       this.routeStatus.set('Route calculated successfully. New track added to Track list: ' + fileName + ' (' + returnedWaypointCount + ' waypoints returned by routing server). Route points were kept.');
     } catch (error) {
-      this.routeStatus.set(error instanceof Error ? error.message : String(error));
+      const message = error instanceof Error ? error.message : String(error);
+      console.error('[Routing] Route calculation failed', {
+        provider,
+        profile: requestProfile,
+        message,
+        stack: error instanceof Error ? error.stack : undefined
+      });
+      this.routeStatus.set(message);
     } finally {
       if (generation === this.routeRequestGeneration) this.routeBusy.set(false);
     }
