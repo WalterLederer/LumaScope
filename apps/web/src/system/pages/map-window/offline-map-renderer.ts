@@ -1759,6 +1759,9 @@ export class OfflineMapRenderer {
       || typeof originalAbortTile !== 'function'
       || typeof originalLoadTile !== 'function') return;
 
+    this.atlasCoverageAbortedTileIds.clear();
+    this.atlasCoverageIdealTileIds = [];
+    this.atlasCoverageGeneration = 0;
     const renderer = this;
     manager._updateRetainedTiles = function(idealTileIDs: Array<{ key: string }>, zoom: number): unknown {
       const retained = originalUpdateRetainedTiles.call(this, idealTileIDs, zoom);
