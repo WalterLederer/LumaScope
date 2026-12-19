@@ -439,6 +439,7 @@ export class MapWindow implements OnInit, OnDestroy {
   protected readonly opacitySectionOpen = signal(this.readSetting('opacitySectionOpen', 'true') === 'true');
   protected readonly renderSectionOpen = signal(this.readSetting('renderSectionOpen', 'false') === 'true');
   private readonly activeRenderTiles = new Set<string>();
+  private firstRenderStatusFrameDiagnosticDone = false;
   private readonly seenRenderTiles = new Set<string>();
   private renderDisplayFallbackTimer: ReturnType<typeof setTimeout> | null = null;
   private mapDisplayReadyDuringForcedRerender = false;
@@ -659,6 +660,7 @@ export class MapWindow implements OnInit, OnDestroy {
   }
 
   private readonly onOsmAndTileStatus = (event: Event): void => {
+    const statusHandlerStartedAt = performance.now();
     const detail = (event as CustomEvent<{ protocol?: string; status?: string; error?: string; zoom?: number; column?: number; row?: number; totalDurationMs?: number; queueWaitMs?: number }>).detail;
     const expectedProtocol = this.isOsmAndAtlasSource() ? 'osmand-atlas' : this.mapSource() === 'osmand' ? 'osmand' : this.isMapsforgeSource() ? (this.mapSource() === 'mapsforge-large' ? 'mapsforge-large' : 'mapsforge') : this.isGarminImgSource() ? (this.mapSource() === 'garmin-img-large' ? 'garmin-img-large' : 'garmin-img') : null;
     if (detail?.status === 'diagnostic' && detail.protocol === 'osmand-atlas' && detail.error) {
@@ -715,6 +717,35 @@ export class MapWindow implements OnInit, OnDestroy {
       this.activeRenderTiles.delete(key);
     }
     this.renderActiveCount.set(this.activeRenderTiles.size);
+    if (!this.firstRenderStatusFrameDiagnosticDone && detail.status === 'loading') {
+      this.firstRenderStatusFrameDiagnosticDone = true;
+      const handlerDurationMs = performance.now() - statusHandlerStartedAt;
+      const mapElement = this.mapElement()?.nativeElement;
+      const beforeRect = mapElement?.getBoundingClientRect();
+      console.info('[Atlas busy-freeze probe] first loading status handled', {
+        protocol: detail.protocol,
+        handlerDurationMs: Math.round(handlerDurationMs * 100) / 100,
+        activeTiles: this.activeRenderTiles.size,
+        renderTabActive: this.activeSettingsTab() === 'render',
+        mapWidth: beforeRect?.width,
+        mapHeight: beforeRect?.height,
+        time: Math.round(performance.now())
+      });
+      requestAnimationFrame(() => {
+        const firstFrameAt = performance.now();
+        const firstRect = mapElement?.getBoundingClientRect();
+        requestAnimationFrame(() => {
+          const secondRect = mapElement?.getBoundingClientRect();
+          console.info('[Atlas busy-freeze probe] frames after first loading status', {
+            firstFrameDelayMs: Math.round((firstFrameAt - statusHandlerStartedAt) * 100) / 100,
+            secondFrameDelayMs: Math.round((performance.now() - statusHandlerStartedAt) * 100) / 100,
+            mapHeightAfterFirstFrame: firstRect?.height,
+            mapHeightAfterSecondFrame: secondRect?.height,
+            heightDelta: beforeRect && secondRect ? Math.round((secondRect.height - beforeRect.height) * 100) / 100 : null
+          });
+        });
+      });
+    }
     if (this.activeRenderTiles.size === 0 && ['loaded', 'error', 'cancelled', 'warning'].includes(detail.status ?? '')) {
       this.renderDisplayPending.set(true);
       console.info('[MapDisplay][status] waiting for MapLibre display', {
