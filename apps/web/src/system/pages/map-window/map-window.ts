@@ -457,6 +457,7 @@ export class MapWindow implements OnInit, OnDestroy {
     renderable: number;
     missing: number;
     fallback: number;
+    errorSummary: string;
   } | null>(null);
   protected readonly lastRenderTileCounts = signal({ rendered: 0, cached: 0, failed: 0 });
   private readonly totalRenderDurationSamples = signal<number[]>([]);
@@ -853,6 +854,7 @@ export class MapWindow implements OnInit, OnDestroy {
       renderable?: number;
       missing?: number;
       fallback?: number;
+      errorSummary?: string;
     }>).detail;
     if (detail?.sourceId !== 'osmand-atlas'
       || (detail.phase !== 'updating' && detail.phase !== 'idle')) return;
@@ -867,7 +869,8 @@ export class MapWindow implements OnInit, OnDestroy {
       aborted: detail.aborted ?? 0,
       renderable: detail.renderable ?? 0,
       missing: detail.missing ?? 0,
-      fallback: detail.fallback ?? 0
+      fallback: detail.fallback ?? 0,
+      errorSummary: detail.errorSummary ?? ''
     });
   };
 
