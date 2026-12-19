@@ -1152,6 +1152,7 @@ bool OsmAndAtlasRenderService::render(
     qint64 eventMaxNs = 0;
     qint64 sleepMaxNs = 0;
     unsigned int peakActiveRequests = 0;
+    unsigned int callbacksAtIdleFrame = 0;
     const auto callbacksBefore = _impl->frameUpdateRequests.load(std::memory_order_relaxed);
     QElapsedTimer phaseTimer;
     while (elapsed.elapsed() < timeoutMs)
@@ -1236,7 +1237,11 @@ bool OsmAndAtlasRenderService::render(
             std::fflush(stderr);
         }
         if (frameIdle && !frameInvalidated)
+        {
+            callbacksAtIdleFrame =
+                _impl->frameUpdateRequests.load(std::memory_order_relaxed) - callbacksBefore;
             break;
+        }
 
         phaseTimer.start();
         QThread::msleep(16);
@@ -1277,14 +1282,15 @@ bool OsmAndAtlasRenderService::render(
     else
         notIdleReason = renderer->getNotIdleReason();
     const auto reasonUtf8 = notIdleReason.toUtf8();
-    const auto callbacksDuringRender =
+    const auto callbacksAfterLoop =
         _impl->frameUpdateRequests.load(std::memory_order_relaxed) - callbacksBefore;
+    const auto callbacksDuringRender = callbacksAfterLoop;
     std::fprintf(stderr,
         "[Atlas timing] render.loop mode=%s totalMs=%.3f frames=%u prepared=%u "
         "updateMs=%.3f/updateMaxMs=%.3f prepareMs=%.3f/prepareMaxMs=%.3f "
         "renderMs=%.3f/renderMaxMs=%.3f eventsMs=%.3f/eventsMaxMs=%.3f "
         "sleepMs=%.3f/sleepMaxMs=%.3f activeReqPeak=%u activeReqEnd=%u "
-        "callbacks=%u idle=%d invalidated=%d reason=%s\n",
+        "callbacks=%u callbacksAtIdle=%u callbacksAfterLoop=%u idle=%d invalidated=%d reason=%s\n",
         labelsOnly ? "labels-only" :
             (_impl->activeMode == OsmAndAtlasRenderMode::NoLabels ? "no-labels" : "normal"),
         static_cast<double>(elapsed.nsecsElapsed()) / 1000000.0,
@@ -1300,6 +1306,7 @@ bool OsmAndAtlasRenderService::render(
         static_cast<double>(sleepTotalNs) / 1000000.0,
         static_cast<double>(sleepMaxNs) / 1000000.0,
         peakActiveRequests, activeRequestsAtEnd, callbacksDuringRender,
+        callbacksAtIdleFrame, callbacksAfterLoop,
         renderIdle ? 1 : 0, frameInvalidated ? 1 : 0, reasonUtf8.constData());
     std::fflush(stderr);
     if (captureTimingLog)
@@ -1309,7 +1316,7 @@ bool OsmAndAtlasRenderService::render(
                 "updateMs=%5 updateMaxMs=%6 prepareMs=%7 prepareMaxMs=%8 "
                 "renderMs=%9 renderMaxMs=%10 eventsMs=%11 eventsMaxMs=%12 "
                 "sleepMs=%13 sleepMaxMs=%14 activeReqPeak=%15 activeReqEnd=%16 "
-                "callbacks=%17 idle=%18 invalidated=%19")
+                "callbacks=%17 callbacksAtIdle=%18 callbacksAfterLoop=%19 idle=%20 invalidated=%21")
                 .arg(labelsOnly ? QStringLiteral("labels-only") :
                     (_impl->activeMode == OsmAndAtlasRenderMode::NoLabels
                         ? QStringLiteral("no-labels") : QStringLiteral("normal")))
@@ -1326,7 +1333,8 @@ bool OsmAndAtlasRenderService::render(
                 .arg(static_cast<double>(sleepTotalNs) / 1000000.0, 0, 'f', 3)
                 .arg(static_cast<double>(sleepMaxNs) / 1000000.0, 0, 'f', 3)
                 .arg(peakActiveRequests).arg(activeRequestsAtEnd)
-                .arg(callbacksDuringRender).arg(renderIdle ? 1 : 0).arg(frameInvalidated ? 1 : 0));
+                .arg(callbacksDuringRender).arg(callbacksAtIdleFrame).arg(callbacksAfterLoop)
+                .arg(renderIdle ? 1 : 0).arg(frameInvalidated ? 1 : 0));
     }
     if (!renderIdle || frameInvalidated)
     {
@@ -1335,7 +1343,7 @@ bool OsmAndAtlasRenderService::render(
             "(elapsedMs=%2, activeRequestsEnd=%3, activeRequestsPeak=%4, "
             "mapLayerPending=%5, mapLayerRunning=%6, symbolsPending=%7, symbolsRunning=%8, "
             "reason=%9, frames=%10, preparedFrames=%11, lastFramePrepared=%12, "
-            "frameUpdateCallbacks=%13, idle=%14, invalidated=%15)")
+            "frameUpdateCallbacks=%13, callbacksAtIdle=%14, callbacksAfterLoop=%15, idle=%16, invalidated=%17)")
             .arg(timeoutMs)
             .arg(elapsed.elapsed())
             .arg(activeRequestsAtEnd)
@@ -1349,6 +1357,8 @@ bool OsmAndAtlasRenderService::render(
             .arg(preparedFrameCount)
             .arg(lastFramePrepared ? QStringLiteral("true") : QStringLiteral("false"))
             .arg(callbacksDuringRender)
+            .arg(callbacksAtIdleFrame)
+            .arg(callbacksAfterLoop)
             .arg(renderIdle ? QStringLiteral("true") : QStringLiteral("false"))
             .arg(frameInvalidated ? QStringLiteral("true") : QStringLiteral("false"));
         return false;
