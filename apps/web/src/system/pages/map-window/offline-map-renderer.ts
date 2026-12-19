@@ -68,15 +68,15 @@ function getAtlasTileLifecycle(zoom: number, column: number, row: number): Atlas
 }
 
 function logAtlasTileLifecycle(
-  event: 'request-start' | 'request-abort' | 'handoff' | 'source-loading' | 'source-data' | 'source-content',
+  event: 'request-start' | 'request-abort' | 'request-error' | 'handoff' | 'source-loading' | 'source-data' | 'source-content',
   zoom: number, column: number, row: number, requestId?: number
 ): void {
   const state = getAtlasTileLifecycle(zoom, column, row);
   if (event === 'request-start') {
     state.requests++;
     state.active++;
-  } else if (event === 'request-abort') {
-    state.aborts++;
+  } else if (event === 'request-abort' || event === 'request-error') {
+    if (event === 'request-abort') state.aborts++;
     state.active = Math.max(0, state.active - 1);
   } else if (event === 'handoff') {
     state.handoffs++;
@@ -621,6 +621,7 @@ export function registerOsmAndAtlasTileProtocol(desktop: Desktop, getDisplayScal
         error: message
       });
       emitOsmAndTileStatus({ ...tileCoordinates, status: cancelled ? 'cancelled' : 'error', error: message });
+      finishLifecycle(cancelled ? 'request-abort' : 'request-error');
       throw error;
     }
   });
@@ -4450,7 +4451,11 @@ export class OfflineMapRenderer {
   }
 
   refreshVisibleTiles(): void {
-    if (this.tileProtocol !== 'osmand' && this.tileProtocol !== 'osmand-atlas'
+    if (this.tileProtocol === 'osmand-atlas') {
+      this.refreshMissingAtlasTiles();
+      return;
+    }
+    if (this.tileProtocol !== 'osmand'
       && this.tileProtocol !== 'garmin-img' && this.tileProtocol !== 'garmin-img-large') {
       throw new Error('Visible tile refresh is not available for this renderer.');
     }
@@ -4468,6 +4473,62 @@ export class OfflineMapRenderer {
       zoom: this.map.getZoom(),
       refresh
     });
+  }
+
+  private refreshMissingAtlasTiles(): void {
+    const manager = this.atlasCoverageManager;
+    if (!manager || typeof manager._reloadTile !== 'function') {
+      throw new Error('MapLibre Atlas tile manager is not ready for selective refresh.');
+    }
+    const idealTileIds = this.atlasCoverageIdealTileIds;
+    if (idealTileIds.length === 0) {
+      throw new Error('MapLibre has not published the current ideal Atlas tiles yet.');
+    }
+
+    let retried = 0;
+    let active = 0;
+    let absent = 0;
+    const retries: Promise<unknown>[] = [];
+    for (const tileID of idealTileIds) {
+      const tile = typeof manager.getTileByID === 'function'
+        ? manager.getTileByID(tileID.key)
+        : manager._inViewTiles?.getTileById(tileID.key);
+      if (!tile) {
+        absent++;
+        continue;
+      }
+      if (tile.hasData?.()) continue;
+
+      const canonical = tile.tileID?.canonical;
+      const lifecycleKey = canonical
+        ? `${canonical.z}/${canonical.x}/${canonical.y}`
+        : null;
+      const activeRequests = lifecycleKey
+        ? atlasTileLifecycle.get(lifecycleKey)?.active ?? 0
+        : 0;
+      if (activeRequests > 0) {
+        active++;
+        continue;
+      }
+
+      retries.push(Promise.resolve(manager._reloadTile(tileID.key, 'loading')));
+      retried++;
+    }
+
+    if (absent > 0 && manager.projectedCamera && manager.worldCoordinateHelper
+      && typeof manager.update === 'function') {
+      // Reconcile missing in-view entries without changing the source URL.
+      manager.update(manager.projectedCamera, manager.worldCoordinateHelper, manager.terrain);
+    }
+    this.map.triggerRepaint();
+    console.info('[OsmAnd Atlas] Selective missing-tile refresh', {
+      zoom: this.map.getZoom(),
+      ideal: idealTileIds.length,
+      retried,
+      stillActive: active,
+      absent
+    });
+    void Promise.all(retries).then(() => this.map.triggerRepaint());
   }
 
   async rerenderVisibleOsmAndLabels(
