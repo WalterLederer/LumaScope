@@ -2103,6 +2103,17 @@ app-map-window .location-reverse-geocoding .fix-location-position-table tr.fix-l
 .map-window .render-atlas-coverage {
   min-width: 0;
 }
+.map-window .render-statistics-section .render-tile-statistics :is(th, td) {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.map-window .render-atlas-coverage-meta {
+  white-space: nowrap;
+  line-height: 16px;
+}
+.map-window .render-atlas-coverage .render-tile-statistics tr {
+  height: 22px;
+}
 .map-window .render-atlas-coverage {
   border: 1px solid var(--color-content-default-low, #666);
   border-radius: 6px;
