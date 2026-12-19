@@ -1431,6 +1431,7 @@ export class OfflineMapRenderer {
   private atlasCoverageManager: any = null;
   private atlasCoverageIdealTileIds: Array<{ key: string }> = [];
   private readonly atlasCoverageAbortedTileIds = new Set<string>();
+  private readonly atlasCoverageErrors = new Map<string, string>();
   private atlasCoverageGeneration = 0;
   private readonly tileStatusLayer: HTMLDivElement;
   private readonly tileStatuses = new Map<string, OsmAndTileStatusEventDetail>();
@@ -1755,11 +1756,15 @@ export class OfflineMapRenderer {
     const originalUpdateRetainedTiles = manager._updateRetainedTiles;
     const originalAbortTile = manager._abortTile;
     const originalLoadTile = manager._loadTile;
+    const source = manager._source;
+    const originalSourceLoadTile = source?.loadTile;
     if (typeof originalUpdateRetainedTiles !== 'function'
       || typeof originalAbortTile !== 'function'
-      || typeof originalLoadTile !== 'function') return;
+      || typeof originalLoadTile !== 'function'
+      || typeof originalSourceLoadTile !== 'function') return;
 
     this.atlasCoverageAbortedTileIds.clear();
+    this.atlasCoverageErrors.clear();
     this.atlasCoverageIdealTileIds = [];
     this.atlasCoverageGeneration = 0;
     const renderer = this;
@@ -1774,11 +1779,40 @@ export class OfflineMapRenderer {
       if (typeof key === 'string') renderer.atlasCoverageAbortedTileIds.add(key);
       return originalAbortTile.call(this, tile);
     };
+    source.loadTile = function(tile: any): unknown {
+      const key = tile?.tileID?.key;
+      if (typeof key === 'string') renderer.atlasCoverageErrors.delete(key);
+      let result: unknown;
+      try {
+        result = originalSourceLoadTile.call(this, tile);
+      } catch (error) {
+        if (typeof key === 'string') {
+          const canonical = tile?.tileID?.canonical;
+          const coordinates = canonical
+            ? `z${canonical.z}/x${canonical.x}/y${canonical.y}`
+            : key;
+          renderer.atlasCoverageErrors.set(key, `${coordinates}: ${error instanceof Error ? error.message : String(error)}`);
+        }
+        throw error;
+      }
+      return Promise.resolve(result).catch(error => {
+        if (typeof key === 'string') {
+          const canonical = tile?.tileID?.canonical;
+          const coordinates = canonical
+            ? `z${canonical.z}/x${canonical.x}/y${canonical.y}`
+            : key;
+          const status = typeof error?.status === 'number' ? ` (HTTP ${error.status})` : '';
+          renderer.atlasCoverageErrors.set(key, `${coordinates}: ${error instanceof Error ? error.message : String(error)}${status}`);
+        }
+        throw error;
+      });
+    };
     manager._loadTile = function(tile: any, ...args: any[]): unknown {
       const result = originalLoadTile.call(this, tile, ...args);
       Promise.resolve(result).then(() => {
         if (tile?.hasData?.() && typeof tile?.tileID?.key === 'string') {
           renderer.atlasCoverageAbortedTileIds.delete(tile.tileID.key);
+          renderer.atlasCoverageErrors.delete(tile.tileID.key);
         }
       }, () => undefined);
       return result;
@@ -1828,7 +1862,12 @@ export class OfflineMapRenderer {
       aborted,
       renderable: renderableIds.length,
       missing,
-      fallback: renderableIds.filter(id => !idealKeys.has(id)).length
+      fallback: renderableIds.filter(id => !idealKeys.has(id)).length,
+      errorSummary: idealIds
+        .map(tileID => this.atlasCoverageErrors.get(tileID.key))
+        .filter((message): message is string => !!message)
+        .slice(0, 3)
+        .join(' | ')
     };
     window.dispatchEvent(new CustomEvent('lumascope-maplibre-atlas-coverage', { detail }));
   }
