@@ -660,7 +660,7 @@ export class MapWindow implements OnInit, OnDestroy {
     this.renderTotalCount.set(0);
   }
 
-  private isOsmAndAtlasSource(source: string = this.mapSource()): source is 'osmand-atlas' {
+  public isOsmAndAtlasSource(source: string = this.mapSource()): source is 'osmand-atlas' {
     return source === 'osmand-atlas';
   }
 
