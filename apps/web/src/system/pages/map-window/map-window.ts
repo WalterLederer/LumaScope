@@ -4778,31 +4778,18 @@ export class MapWindow implements OnInit, OnDestroy {
     this.applyMapColor();
     this.applyMapOpacity();
     this.applyHillshadeSettings(renderer);
-    // Invalidate queued requests from the previous viewport during movement.
-    // Once the camera settles, give MapLibre a fresh source identity so it
-    // requests every tile for the final viewport again.
+    // Once the camera settles, update the active OBF selection and,
+    // if it changed, refresh the Atlas source for the final viewport.
     let viewportRefreshTimer: number | null = null;
-    let previousViewportZoom = renderer.map.getZoom();
-    let viewportZoomChanged = false;
     renderer.map.on('movestart', () => {
       if (viewportRefreshTimer !== null) window.clearTimeout(viewportRefreshTimer);
       this.resetLastRenderCountsForViewport();
     });
     renderer.map.on('moveend', () => {
-      const settledZoom = renderer.map.getZoom();
-      if (Math.abs(settledZoom - previousViewportZoom) > 0.001) {
-        previousViewportZoom = settledZoom;
-        viewportZoomChanged = true;
-      }
       if (viewportRefreshTimer !== null) window.clearTimeout(viewportRefreshTimer);
       viewportRefreshTimer = window.setTimeout(() => {
         viewportRefreshTimer = null;
-        const cancelObsolete = viewportZoomChanged;
-        viewportZoomChanged = false;
-        const cancel = cancelObsolete
-          ? this.desktop?.OsmAndAtlas.cancelPendingRendering() ?? Promise.resolve()
-          : Promise.resolve();
-        void cancel.then(() => this.updateActiveObfMapsForViewport(renderer, 'osmand-atlas')).then(selectionChanged => {
+        void this.updateActiveObfMapsForViewport(renderer, 'osmand-atlas').then(selectionChanged => {
           // MapLibre already requests newly exposed/zoomed tiles after camera movement.
           // Change the source identity only when the native OBF set actually changed,
           // so an unchanged viewport selection does not force every visible tile again.
