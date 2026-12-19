@@ -1428,6 +1428,10 @@ export class OfflineMapRenderer {
   private walkingFigureElement: HTMLDivElement | null = null;
   private walkingFigureCoordinates: [number, number] | null = null;
   private tileProtocol: OsmAndTileProtocol | null;
+  private atlasCoverageManager: any = null;
+  private atlasCoverageIdealTileIds: Array<{ key: string }> = [];
+  private readonly atlasCoverageAbortedTileIds = new Set<string>();
+  private atlasCoverageGeneration = 0;
   private readonly tileStatusLayer: HTMLDivElement;
   private readonly tileStatuses = new Map<string, OsmAndTileStatusEventDetail>();
   private tileVisualsEnabled = true;
@@ -1745,6 +1749,87 @@ export class OfflineMapRenderer {
     }
   };
 
+  private installAtlasCoverageDiagnostics(): void {
+    const manager = (this.map as any).style?.tileManagers?.['osmand-atlas'];
+    if (!manager || manager === this.atlasCoverageManager) return;
+    const originalUpdateRetainedTiles = manager._updateRetainedTiles;
+    const originalAbortTile = manager._abortTile;
+    const originalLoadTile = manager._loadTile;
+    if (typeof originalUpdateRetainedTiles !== 'function'
+      || typeof originalAbortTile !== 'function'
+      || typeof originalLoadTile !== 'function') return;
+
+    const renderer = this;
+    manager._updateRetainedTiles = function(idealTileIDs: Array<{ key: string }>, zoom: number): unknown {
+      const retained = originalUpdateRetainedTiles.call(this, idealTileIDs, zoom);
+      renderer.atlasCoverageGeneration++;
+      renderer.atlasCoverageIdealTileIds = idealTileIDs.map(tileID => ({ key: tileID.key }));
+      return retained;
+    };
+    manager._abortTile = function(tile: any): unknown {
+      const key = tile?.tileID?.key;
+      if (typeof key === 'string') renderer.atlasCoverageAbortedTileIds.add(key);
+      return originalAbortTile.call(this, tile);
+    };
+    manager._loadTile = function(tile: any, ...args: any[]): unknown {
+      const result = originalLoadTile.call(this, tile, ...args);
+      Promise.resolve(result).then(() => {
+        if (tile?.hasData?.() && typeof tile?.tileID?.key === 'string') {
+          renderer.atlasCoverageAbortedTileIds.delete(tile.tileID.key);
+        }
+      }, () => undefined);
+      return result;
+    };
+    this.atlasCoverageManager = manager;
+  }
+
+  private publishAtlasTileCoverage(phase: 'updating' | 'idle'): void {
+    if (this.tileProtocol !== 'osmand-atlas') return;
+    const manager = this.atlasCoverageManager;
+    if (!manager) return;
+    const idealIds = this.atlasCoverageIdealTileIds;
+    const idealKeys = new Set(idealIds.map(tileID => tileID.key));
+    const inViewTiles = manager._inViewTiles;
+    if (!inViewTiles || typeof inViewTiles.getTileById !== 'function') return;
+
+    let loaded = 0;
+    let loading = 0;
+    let errored = 0;
+    let missing = 0;
+    let aborted = 0;
+    for (const tileID of idealIds) {
+      const tile = inViewTiles.getTileById(tileID.key);
+      if (tile?.hasData?.()) {
+        loaded++;
+        this.atlasCoverageAbortedTileIds.delete(tileID.key);
+        continue;
+      }
+      missing++;
+      if (tile?.state === 'loading') loading++;
+      if (tile?.state === 'errored') errored++;
+      if (tile?.aborted || this.atlasCoverageAbortedTileIds.has(tileID.key)) aborted++;
+    }
+
+    const renderableIds: string[] = typeof manager.getRenderableIds === 'function'
+      ? manager.getRenderableIds()
+      : [];
+    const detail = {
+      sourceId: 'osmand-atlas',
+      phase,
+      generation: this.atlasCoverageGeneration,
+      zoom: Number(this.map.getZoom().toFixed(3)),
+      ideal: idealIds.length,
+      loaded,
+      loading,
+      errored,
+      aborted,
+      renderable: renderableIds.length,
+      missing,
+      fallback: renderableIds.filter(id => !idealKeys.has(id)).length
+    };
+    window.dispatchEvent(new CustomEvent('lumascope-maplibre-atlas-coverage', { detail }));
+  }
+
   constructor(container: HTMLElement, center: [number, number], zoom: number, private readonly onError?: (message: string) => void, private readonly styleName: OfflineMapStyle = 'lumascope', private readonly mapId = '', private readonly minZoom = 0, private readonly maxZoom = 14, private readonly bounds?: [number, number, number, number], private schema: 'shortbread' | 'openmaptiles' = 'shortbread', private readonly vectorLayers: string[] = [], styleOverride?: StyleSpecification) {
     const options: MapOptions = {
       container, style: withOsmAndHillshadeOverlay(styleOverride ?? createOfflineMapStyle(styleName, mapId, minZoom, maxZoom, bounds, schema, vectorLayers)),
@@ -1891,7 +1976,21 @@ export class OfflineMapRenderer {
         styleLoaded: this.map.isStyleLoaded(),
         zoom: Math.round(this.map.getZoom() * 100) / 100
       });
+      this.publishAtlasTileCoverage('idle');
     });
+    this.map.on('movestart', () => {
+      if (this.tileProtocol !== 'osmand-atlas') return;
+      this.atlasCoverageAbortedTileIds.clear();
+      this.publishAtlasTileCoverage('updating');
+    });
+    this.map.on('zoomstart', () => {
+      if (this.tileProtocol !== 'osmand-atlas') return;
+      this.atlasCoverageAbortedTileIds.clear();
+      this.publishAtlasTileCoverage('updating');
+    });
+    for (const eventName of ['moveend', 'zoomend', 'resize'] as const) {
+      this.map.on(eventName, () => this.publishAtlasTileCoverage('updating'));
+    }
     this.map.on('webglcontextlost', event => {
       console.error('[OfflineMap][display-trace] WebGL context lost', {
         renderEvents: displayRenderEventCount
@@ -4238,6 +4337,7 @@ export class OfflineMapRenderer {
         attribution: '© OpenStreetMap contributors'
       });
     }
+    this.installAtlasCoverageDiagnostics();
     if (!this.map.getLayer('osmand-atlas-raster')) {
       const firstOverlayLayer = this.map.getStyle().layers.find(layer => layer.id !== 'background')?.id;
       this.map.addLayer({
