@@ -1369,10 +1369,10 @@
                       <tr><th scope="row">Loaded</th><td>{{ formatNumber(coverage.loaded) }}</td></tr>
                       <tr><th scope="row">Loading</th><td>{{ formatNumber(coverage.loading) }}</td></tr>
                       <tr><th scope="row">Errored</th><td>{{ formatNumber(coverage.errored) }}</td></tr>
-                      <tr><th scope="row">Aborted</th><td>{{ formatNumber(coverage.aborted) }}</td></tr>
+                      <tr><th scope="row" title="Tiles MapLibre aborted that are still part of the current ideal viewport.">Aborted</th><td>{{ formatNumber(coverage.aborted) }}</td></tr>
                       <tr><th scope="row">Renderable</th><td>{{ formatNumber(coverage.renderable) }}</td></tr>
-                      <tr><th scope="row">Missing</th><td>{{ formatNumber(coverage.missing) }}</td></tr>
-                      <tr><th scope="row">Fallback</th><td>{{ formatNumber(coverage.fallback) }}</td></tr>
+                      <tr><th scope="row" title="Ideal tiles without loaded data; this includes tiles still loading or already errored.">Missing</th><td>{{ formatNumber(coverage.missing) }}</td></tr>
+                      <tr><th scope="row" title="Renderable substitute tiles outside the current ideal tile set, usually parent or child zoom fallbacks.">Fallback</th><td>{{ formatNumber(coverage.fallback) }}</td></tr>
                     </tbody>
                   </table>
                 } @else {
