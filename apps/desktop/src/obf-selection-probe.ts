@@ -628,8 +628,10 @@ async function executeFixedSet2048ComparisonProbe(addon: AtlasAddon): Promise<vo
   const framebufferHeight = outputSize + labelOverscanPixels * 2;
   const xyzZoom = 11;
   const nativeZoom = xyzZoom + Math.log2(outputSize / 256);
-  const detailZoomLevels = [-1, -0.5, 0] as const;
-  const regions = FIXED_SET_2048_COMPARISON_REGIONS;
+  const detailZoomLevels = [0] as const;
+  // Reverse the previous run's region order to check whether the first render
+  // is consistently slower independent of geographic complexity.
+  const regions = [...FIXED_SET_2048_COMPARISON_REGIONS].reverse();
 
   console.info('[OsmAnd Atlas fixed-set 2048 comparison] configuration', {
     mode: 'normal',
