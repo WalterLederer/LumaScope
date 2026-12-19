@@ -100,7 +100,6 @@ function logAtlasTileLifecycle(
   });
 }
 let osmAndAtlasDisplayScaleProvider: (() => number) | null = null;
-let osmAndAtlasDetailZoomProvider: (() => number) | null = null;
 let osmAndAtlasMapCenterProvider: (() => readonly [number, number] | null) | null = null;
 let osmAndAtlasTileCacheEnabledProvider: (() => boolean) | null = null;
 let osmAndHillshadeDatabasesProvider: (() => OsmAndHillshadeDatabase[]) | null = null;
@@ -417,12 +416,11 @@ function getAtlasTileRenderPriority(zoom: number, x: number, y: number): number 
 
 /** Transparent OBF symbol tiles, independent of the active base-map source. */
 
-export function registerOsmAndAtlasTileProtocol(desktop: Desktop, getDisplayScale: () => number, getDetailZoom: () => number = () => 0, getMapCenter: () => readonly [number, number] | null = () => null, getTileCacheEnabled: () => boolean = () => true): void {
+export function registerOsmAndAtlasTileProtocol(desktop: Desktop, getDisplayScale: () => number, getMapCenter: () => readonly [number, number] | null = () => null, getTileCacheEnabled: () => boolean = () => true): void {
   // The protocol is global, but the map window component can be recreated.
   // Always refresh the provider before the one-time protocol registration so
   // requests never keep reading a destroyed component's stale density value.
   osmAndAtlasDisplayScaleProvider = getDisplayScale;
-  osmAndAtlasDetailZoomProvider = getDetailZoom;
   osmAndAtlasMapCenterProvider = getMapCenter;
   osmAndAtlasTileCacheEnabledProvider = getTileCacheEnabled;
   osmAndAtlasProtocolActive = true;
@@ -488,10 +486,6 @@ export function registerOsmAndAtlasTileProtocol(desktop: Desktop, getDisplayScal
     }
     try {
       const displayScale = osmAndAtlasDisplayScaleProvider?.() ?? window.devicePixelRatio ?? 1;
-      const detailZoom = osmAndAtlasDetailZoomProvider?.() ?? 0;
-      console.info('[AtlasDetailZoom][protocol-1024]', {
-        zoom, column, row, detailZoom, percent: Math.round((1 + detailZoom) * 100)
-      });
       // The Atlas source uses native 1024px tiles.
       // The 1024px image covers the geographic extent of 16 standard 256px cells.
       let tile: Awaited<ReturnType<Desktop['OsmAndAtlas']['renderTile']>>;
@@ -518,7 +512,7 @@ export function registerOsmAndAtlasTileProtocol(desktop: Desktop, getDisplayScal
               requestId: diagnosticRequestId, traceId
             });
           }
-          const result = await desktop.OsmAndAtlas.renderTile(zoom, column, row, displayScale, false, detailZoom, traceId, osmAndAtlasTileCacheEnabledProvider?.() ?? true);
+          const result = await desktop.OsmAndAtlas.renderTile(zoom, column, row, displayScale, false, 0, traceId, osmAndAtlasTileCacheEnabledProvider?.() ?? true);
           ipcMs = performance.now() - nativeStartedAt;
           mainTotalMs = result.mainTotalMs;
           if (traceRequest) {
