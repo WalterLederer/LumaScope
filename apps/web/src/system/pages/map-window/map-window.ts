@@ -4675,7 +4675,11 @@ export class MapWindow implements OnInit, OnDestroy {
     console.info('[OsmAnd Atlas][timing] active OBF maps updated', {
       generation, durationMs: Math.round(performance.now() - obfUpdateStartedAt)
     });
-    try { renderer.refreshVisibleTiles(); } catch (error) { console.warn('[OsmAnd Atlas] Initial visible-tile refresh failed:', error); }
+    if (!renderer.addOsmAndAtlasRasterLayer()) {
+      this.recordMapError('OsmAnd Atlas initialization', 'The Atlas raster source could not be added after OBF selection.');
+      console.error('[OsmAnd Atlas] Could not add raster source after initial OBF selection.');
+      return;
+    }
     this.applyMapColor();
     this.applyMapOpacity();
     this.applyHillshadeSettings(renderer);
