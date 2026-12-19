@@ -844,7 +844,7 @@ export class MapWindow implements OnInit, OnDestroy {
   }
   private scheduleRenderStatisticsHeightDiagnostic(trigger: string): void {
     requestAnimationFrame(() => {
-      const section = document.querySelector<HTMLDetailsElement>('.map-window .render-statistics-section');
+      const section = document.querySelector<HTMLDetailsElement>('.map-window .render-tile-statistics-section');
       if (!section?.open) return;
       const content = section.querySelector<HTMLElement>('.render-statistics-content');
       const existing = section.querySelector<HTMLElement>('.render-statistics-existing');
