@@ -445,6 +445,19 @@ export class MapWindow implements OnInit, OnDestroy {
   private mapDisplayReadyDuringForcedRerender = false;
   private readonly currentTileRequestResults = new Map<string, 'pending' | 'cached'>();
   protected readonly totalRenderTileCounts = signal({ rendered: 0, cached: 0, failed: 0 });
+  protected readonly mapLibreAtlasCoverage = signal<{
+    phase: 'updating' | 'idle';
+    generation: number;
+    zoom: number;
+    ideal: number;
+    loaded: number;
+    loading: number;
+    errored: number;
+    aborted: number;
+    renderable: number;
+    missing: number;
+    fallback: number;
+  } | null>(null);
   protected readonly lastRenderTileCounts = signal({ rendered: 0, cached: 0, failed: 0 });
   private readonly totalRenderDurationSamples = signal<number[]>([]);
   private readonly lastRenderDurationSamples = signal<number[]>([]);
@@ -826,6 +839,38 @@ export class MapWindow implements OnInit, OnDestroy {
       }
     }, 1000);
   }
+  private readonly onMapLibreAtlasCoverage = (event: Event): void => {
+    const detail = (event as CustomEvent<{
+      sourceId?: string;
+      phase?: 'updating' | 'idle';
+      generation?: number;
+      zoom?: number;
+      ideal?: number;
+      loaded?: number;
+      loading?: number;
+      errored?: number;
+      aborted?: number;
+      renderable?: number;
+      missing?: number;
+      fallback?: number;
+    }>).detail;
+    if (detail?.sourceId !== 'osmand-atlas'
+      || (detail.phase !== 'updating' && detail.phase !== 'idle')) return;
+    this.mapLibreAtlasCoverage.set({
+      phase: detail.phase,
+      generation: detail.generation ?? 0,
+      zoom: detail.zoom ?? 0,
+      ideal: detail.ideal ?? 0,
+      loaded: detail.loaded ?? 0,
+      loading: detail.loading ?? 0,
+      errored: detail.errored ?? 0,
+      aborted: detail.aborted ?? 0,
+      renderable: detail.renderable ?? 0,
+      missing: detail.missing ?? 0,
+      fallback: detail.fallback ?? 0
+    });
+  };
+
   private readonly onMapDisplayReady = (): void => {
     console.info('[MapDisplay][status] MapLibre idle/display-ready received', {
       renderActive: this.renderActiveCount(),
@@ -2968,6 +3013,7 @@ export class MapWindow implements OnInit, OnDestroy {
       }).catch(error => console.warn('[Location] Could not restore window UI state:', error))
       : Promise.resolve();
     window.addEventListener('lumascope-osmand-tile-status', this.onOsmAndTileStatus);
+    window.addEventListener('lumascope-maplibre-atlas-coverage', this.onMapLibreAtlasCoverage);
     window.addEventListener('lumascope-mapsforge-tile-error', this.onMapsforgeTileError);
     window.addEventListener('lumascope-map-display-ready', this.onMapDisplayReady);
     window.addEventListener('lumascope-hillshade-tile-status', this.onHillshadeTileStatus);
@@ -3231,6 +3277,7 @@ export class MapWindow implements OnInit, OnDestroy {
     this.favoriteLocationsUnsubscribe = null;
     this.stopTimeSliderAnimation();
     window.removeEventListener('lumascope-osmand-tile-status', this.onOsmAndTileStatus);
+    window.removeEventListener('lumascope-maplibre-atlas-coverage', this.onMapLibreAtlasCoverage);
     window.removeEventListener('lumascope-mapsforge-tile-error', this.onMapsforgeTileError);
     window.removeEventListener('lumascope-map-display-ready', this.onMapDisplayReady);
     window.removeEventListener('lumascope-hillshade-tile-status', this.onHillshadeTileStatus);
