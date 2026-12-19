@@ -1143,20 +1143,6 @@
                   aria-label="Map display density" />
                 <span class="range-value percentage-value">{{ displayDensityFactor() }}×</span>
               </div>
-              @if (mapSource() === 'osmand-atlas') {
-                <div class="range-setting slider-setting-box lumascope-surface-box atlas-density-setting">
-                  <div class="atlas-density-heading">
-                    <label for="map-detail-zoom">Detail zoom</label>
-                    <button type="button" class="map-toolbar-button" (click)="resetAtlasDetailZoom()" [disabled]="atlasDetailZoom() === 0" title="Reset detail zoom">Reset</button>
-                  </div>
-                  <ui-slider id="map-detail-zoom" class="opacity-slider" [min]="-0.5" [max]="1" [step]="0.5"
-                    [value]="atlasDetailZoom()" [color]="themeService.sliderColor()" title="Changes vector-map detail without changing map scale or symbol size"
-                    (valueChange)="previewAtlasDetailZoom($event)"
-                    (valueCommit)="changeAtlasDetailZoom($event)"
-                    aria-label="OsmAnd Atlas detail zoom" />
-                  <span class="range-value percentage-value">{{ atlasDetailZoomPercent() }}%</span>
-                </div>
-              }
               <div class="range-setting slider-setting-box lumascope-surface-box">
                 <label for="photo-preview-size">Image marker preview size</label>
                 <ui-slider id="photo-preview-size" class="opacity-slider" [min]="60" [max]="240" [step]="10"
