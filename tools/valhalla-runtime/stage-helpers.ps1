@@ -96,13 +96,11 @@ else {
     Write-Host "Valhalla helper is up to date; no rebuild was needed." -ForegroundColor DarkGray
 }
 
-# Use the exact vcpkg installation and triplet recorded by CMake. The
-# installed tree may live outside the current build directory (for example,
-# when a build directory was moved or reused), so deriving it from $buildRoot
-# can silently select a different dependency set.
+# Read the vcpkg installation and triplet from this build's CMake cache.
+# VCPKG_INSTALLED_DIR may point outside $buildRoot when a build tree is reused.
 $cacheLines = Get-Content -LiteralPath $cmakeCache
-$installedDirEntry = $cacheLines |
-    Where-Object { $_ -match '^VCPKG_INSTALLED_DIR:[^=]*=(.*)
+$installedDirEntry = $cacheLines | Where-Object { $_ -match '^VCPKG_INSTALLED_DIR:[^=]*=(.*)
+
 # Stage DLLs from the existing Release configuration. This matches the
 # Valhalla libraries already built in the user's shared build directory.
 $runtimeDirectories = @(
@@ -147,10 +145,9 @@ Write-Host "  Build:       $buildRoot"
 Write-Host "  Helper:      $((Get-Item (Join-Path $destinationPath 'valhalla_route_helper.exe')).Length) bytes"
 Write-Host "  Destination: $destinationPath"
 Write-Host "  DLL files:   $($copiedDlls.Count)"
- } |
-    Select-Object -First 1
-$tripletEntry = $cacheLines |
-    Where-Object { $_ -match '^VCPKG_TARGET_TRIPLET:[^=]*=(.*)
+ } | Select-Object -First 1
+$tripletEntry = $cacheLines | Where-Object { $_ -match '^VCPKG_TARGET_TRIPLET:[^=]*=(.*)
+
 # Stage DLLs from the existing Release configuration. This matches the
 # Valhalla libraries already built in the user's shared build directory.
 $runtimeDirectories = @(
@@ -195,9 +192,7 @@ Write-Host "  Build:       $buildRoot"
 Write-Host "  Helper:      $((Get-Item (Join-Path $destinationPath 'valhalla_route_helper.exe')).Length) bytes"
 Write-Host "  Destination: $destinationPath"
 Write-Host "  DLL files:   $($copiedDlls.Count)"
- } |
-    Select-Object -First 1
-
+ } | Select-Object -First 1
 $hasInstalledDir = $null -ne $installedDirEntry
 $hasTriplet = $null -ne $tripletEntry
 if ($hasInstalledDir -xor $hasTriplet) {
@@ -205,105 +200,11 @@ if ($hasInstalledDir -xor $hasTriplet) {
 }
 
 if ($hasInstalledDir -and $hasTriplet) {
-    [void]($installedDirEntry -match '^VCPKG_INSTALLED_DIR:[^=]*=(.*)
-# Stage DLLs from the existing Release configuration. This matches the
-# Valhalla libraries already built in the user's shared build directory.
-$runtimeDirectories = @(
-    (Join-Path $buildRoot 'Release'),
-    $vcpkgRuntime
-) | Where-Object { $_ -and (Test-Path -LiteralPath $_ -PathType Container) } | Select-Object -Unique
-
-if ($runtimeDirectories.Count -lt 2) {
-    throw "Valhalla runtime DLL directories were not found under '$buildRoot'. Expected the Release and vcpkg runtime directories."
-}
-
-$destinationPath = [IO.Path]::GetFullPath($Destination)
-New-Item -ItemType Directory -Path $destinationPath -Force | Out-Null
-
-# Start with a clean staging directory so DLLs from an older Valhalla build
-# cannot remain beside the newly staged helper.
-Get-ChildItem -LiteralPath $destinationPath -Force | Remove-Item -Recurse -Force
-Copy-Item -LiteralPath $helper -Destination (Join-Path $destinationPath 'valhalla_route_helper.exe') -Force
-
-$copiedDlls = [System.Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
-foreach ($directory in $runtimeDirectories) {
-    foreach ($dll in Get-ChildItem -LiteralPath $directory -Filter '*.dll' -File) {
-        $target = Join-Path $destinationPath $dll.Name
-        if ($copiedDlls.Add($dll.Name)) {
-            Copy-Item -LiteralPath $dll.FullName -Destination $target -Force
-        }
-        else {
-            # A DLL already present beside the Release helper is the
-            # selected runtime copy. The vcpkg directory is a fallback for
-            # missing DLL names, not a second source from which to overwrite
-            # or warn about expected duplicate names.
-        }
-    }
-}
-
-if (-not (Test-Path -LiteralPath (Join-Path $destinationPath 'valhalla_route_helper.exe') -PathType Leaf)) {
-    throw 'Valhalla helper staging verification failed.'
-}
-
-Write-Host 'Valhalla helper runtime staged:'
-Write-Host "  Build:       $buildRoot"
-Write-Host "  Helper:      $((Get-Item (Join-Path $destinationPath 'valhalla_route_helper.exe')).Length) bytes"
-Write-Host "  Destination: $destinationPath"
-Write-Host "  DLL files:   $($copiedDlls.Count)"
-)
-    $vcpkgInstalledDir = $Matches[1].Trim()
-    [void]($tripletEntry -match '^VCPKG_TARGET_TRIPLET:[^=]*=(.*)
-# Stage DLLs from the existing Release configuration. This matches the
-# Valhalla libraries already built in the user's shared build directory.
-$runtimeDirectories = @(
-    (Join-Path $buildRoot 'Release'),
-    $vcpkgRuntime
-) | Where-Object { $_ -and (Test-Path -LiteralPath $_ -PathType Container) } | Select-Object -Unique
-
-if ($runtimeDirectories.Count -lt 2) {
-    throw "Valhalla runtime DLL directories were not found under '$buildRoot'. Expected the Release and vcpkg runtime directories."
-}
-
-$destinationPath = [IO.Path]::GetFullPath($Destination)
-New-Item -ItemType Directory -Path $destinationPath -Force | Out-Null
-
-# Start with a clean staging directory so DLLs from an older Valhalla build
-# cannot remain beside the newly staged helper.
-Get-ChildItem -LiteralPath $destinationPath -Force | Remove-Item -Recurse -Force
-Copy-Item -LiteralPath $helper -Destination (Join-Path $destinationPath 'valhalla_route_helper.exe') -Force
-
-$copiedDlls = [System.Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
-foreach ($directory in $runtimeDirectories) {
-    foreach ($dll in Get-ChildItem -LiteralPath $directory -Filter '*.dll' -File) {
-        $target = Join-Path $destinationPath $dll.Name
-        if ($copiedDlls.Add($dll.Name)) {
-            Copy-Item -LiteralPath $dll.FullName -Destination $target -Force
-        }
-        else {
-            # A DLL already present beside the Release helper is the
-            # selected runtime copy. The vcpkg directory is a fallback for
-            # missing DLL names, not a second source from which to overwrite
-            # or warn about expected duplicate names.
-        }
-    }
-}
-
-if (-not (Test-Path -LiteralPath (Join-Path $destinationPath 'valhalla_route_helper.exe') -PathType Leaf)) {
-    throw 'Valhalla helper staging verification failed.'
-}
-
-Write-Host 'Valhalla helper runtime staged:'
-Write-Host "  Build:       $buildRoot"
-Write-Host "  Helper:      $((Get-Item (Join-Path $destinationPath 'valhalla_route_helper.exe')).Length) bytes"
-Write-Host "  Destination: $destinationPath"
-Write-Host "  DLL files:   $($copiedDlls.Count)"
-)
-    $vcpkgTriplet = $Matches[1].Trim()
-
+    $vcpkgInstalledDir = ($installedDirEntry -split '=', 2)[1].Trim()
+    $vcpkgTriplet = ($tripletEntry -split '=', 2)[1].Trim()
     if ([string]::IsNullOrWhiteSpace($vcpkgInstalledDir) -or [string]::IsNullOrWhiteSpace($vcpkgTriplet)) {
         throw "CMake cache '$cmakeCache' has an empty vcpkg installation path or target triplet."
     }
-
     if (-not [IO.Path]::IsPathRooted($vcpkgInstalledDir)) {
         $vcpkgInstalledDir = Join-Path $buildRoot $vcpkgInstalledDir
     }
