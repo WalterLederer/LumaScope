@@ -794,7 +794,7 @@ napi_value renderAtlas(napi_env env, napi_callback_info info)
         || (argc == 6 && (g_getValueInt32(env, argv[4], &task->outputWidth) != napi_ok
             || g_getValueInt32(env, argv[5], &task->outputHeight) != napi_ok
             || task->outputWidth < 1 || task->outputHeight < 1))
-        || !std::isfinite(task->detailZoom) || task->detailZoom < -0.5 || task->detailZoom > 1.0
+        || !std::isfinite(task->detailZoom) || task->detailZoom < -1.0 || task->detailZoom > 1.0
         || !std::isfinite(task->longitude) || !std::isfinite(task->latitude) || !std::isfinite(task->zoom)
         || task->longitude < -180.0 || task->longitude > 180.0
         || task->latitude < -90.0 || task->latitude > 90.0 || task->zoom < 0.0 || task->zoom > 31.0) {
