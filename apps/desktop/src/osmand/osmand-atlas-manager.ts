@@ -693,13 +693,21 @@ export class OsmAndAtlasManager {
     if (this.obfSelectionSummaryTimer) clearTimeout(this.obfSelectionSummaryTimer);
     this.obfSelectionSummaryTimer = setTimeout(() => {
       this.obfSelectionSummaryTimer = null;
+      const summary = { ...this.obfSelectionDiagnostics };
+      this.obfSelectionDiagnostics.setActiveCalls = 0;
+      this.obfSelectionDiagnostics.changedSelections = 0;
+      this.obfSelectionDiagnostics.unchangedSelections = 0;
+      this.obfSelectionDiagnostics.emptySelectionRequests = 0;
+      this.obfSelectionDiagnostics.configuredSelectionChanges = 0;
+      this.obfSelectionDiagnostics.lastChangeAt = 0;
       console.info('[OsmAnd Atlas] obf_selection_summary', {
-        ...this.obfSelectionDiagnostics,
+        intervalMs: 1000,
+        ...summary,
         runtimeSelectionActive: this.runtimeObfSelection,
         activeObfCount: this.obfPaths.length,
         activeObfFiles: this.obfPaths.map(path => path.split(/[\\/]/).pop()),
-        msSinceLastChange: this.obfSelectionDiagnostics.lastChangeAt
-          ? Math.round(performance.now() - this.obfSelectionDiagnostics.lastChangeAt)
+        msSinceLastChange: summary.lastChangeAt
+          ? Math.round(performance.now() - summary.lastChangeAt)
           : null
       });
     }, 1000);
