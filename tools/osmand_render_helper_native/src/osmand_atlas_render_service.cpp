@@ -1153,6 +1153,7 @@ bool OsmAndAtlasRenderService::render(
     qint64 sleepMaxNs = 0;
     unsigned int peakActiveRequests = 0;
     unsigned int callbacksAtIdleFrame = 0;
+    QString snapshotDiagnosticsAtIdle;
     const auto callbacksBefore = _impl->frameUpdateRequests.load(std::memory_order_relaxed);
     QElapsedTimer phaseTimer;
     while (elapsed.elapsed() < timeoutMs)
@@ -1240,6 +1241,7 @@ bool OsmAndAtlasRenderService::render(
         {
             callbacksAtIdleFrame =
                 _impl->frameUpdateRequests.load(std::memory_order_relaxed) - callbacksBefore;
+            snapshotDiagnosticsAtIdle = renderer->getCollectionSnapshotDiagnostics();
             break;
         }
 
@@ -1338,12 +1340,14 @@ bool OsmAndAtlasRenderService::render(
     }
     if (!renderIdle || frameInvalidated)
     {
+        const auto snapshotDiagnosticsAtEnd = renderer->getCollectionSnapshotDiagnostics();
         errorMessage = QStringLiteral(
             "Atlas rendering did not settle within %1 ms "
             "(elapsedMs=%2, activeRequestsEnd=%3, activeRequestsPeak=%4, "
             "mapLayerPending=%5, mapLayerRunning=%6, symbolsPending=%7, symbolsRunning=%8, "
             "reason=%9, frames=%10, preparedFrames=%11, lastFramePrepared=%12, "
-            "frameUpdateCallbacks=%13, callbacksAtIdle=%14, callbacksAfterLoop=%15, idle=%16, invalidated=%17)")
+            "frameUpdateCallbacks=%13, callbacksAtIdle=%14, callbacksAfterLoop=%15, idle=%16, invalidated=%17, "
+            "snapshotAtIdle=[%18], snapshotAtEnd=[%19])")
             .arg(timeoutMs)
             .arg(elapsed.elapsed())
             .arg(activeRequestsAtEnd)
@@ -1360,7 +1364,9 @@ bool OsmAndAtlasRenderService::render(
             .arg(callbacksAtIdleFrame)
             .arg(callbacksAfterLoop)
             .arg(renderIdle ? QStringLiteral("true") : QStringLiteral("false"))
-            .arg(frameInvalidated ? QStringLiteral("true") : QStringLiteral("false"));
+            .arg(frameInvalidated ? QStringLiteral("true") : QStringLiteral("false"))
+            .arg(snapshotDiagnosticsAtIdle)
+            .arg(snapshotDiagnosticsAtEnd);
         return false;
     }
 
