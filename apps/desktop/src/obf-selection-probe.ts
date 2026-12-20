@@ -491,13 +491,15 @@ function readProbeTileFromEnvironment(): ProbeTile {
   return tile;
 }
 
+// Preserve the original benchmark order (1116, 1117, 1118, 1119)
+// while still submitting all requests concurrently to the serialized queue.
 const FIXED_SET_COMPARISON_TILES: ProbeTile[] = [
+  { z: 11, x: 1116, y: 709 },
+  { z: 11, x: 1116, y: 710 },
   { z: 11, x: 1117, y: 709 },
   { z: 11, x: 1117, y: 710 },
   { z: 11, x: 1118, y: 709 },
   { z: 11, x: 1118, y: 710 },
-  { z: 11, x: 1116, y: 709 },
-  { z: 11, x: 1116, y: 710 },
   { z: 11, x: 1119, y: 709 },
   { z: 11, x: 1119, y: 710 }
 ];
