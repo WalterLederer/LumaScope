@@ -18,6 +18,7 @@ interface AtlasFrame {
   nativeQueueWaitMs: number;
   nativeRenderMs: number;
   nodeBufferCopyMs: number;
+  runtimeQueueWaitMs?: number;
 }
 
 interface AtlasAddon {
@@ -37,6 +38,20 @@ interface AtlasAddon {
   ) => Promise<AtlasFrame>;
   shutdown: () => Promise<boolean>;
   getAtlasShutdownStatus: () => string;
+}
+
+class AtlasNativeQueue {
+  private queue: Promise<void> = Promise.resolve();
+
+  run<T>(operation: () => T | Promise<T>): Promise<{ result: T; queueWaitMs: number }> {
+    const queuedAt = performance.now();
+    const task = this.queue.then(async () => ({
+      result: await operation(),
+      queueWaitMs: performance.now() - queuedAt
+    }));
+    this.queue = task.then(() => undefined, () => undefined);
+    return task;
+  }
 }
 
 interface ObfMetadataLevel {
@@ -508,7 +523,7 @@ function readFixedSetComparisonObfFiles(): string[] {
   return resolved;
 }
 
-async function executeFixedSetComparisonProbe(addon: AtlasAddon): Promise<void> {
+async function executeFixedSetComparisonProbe(addon: AtlasAddon, nativeQueue: AtlasNativeQueue): Promise<void> {
   const startedAt = performance.now();
   const resourcesRoot = readResourcesRoot();
   if (!resourcesRoot || !fs.existsSync(resourcesRoot)) {
@@ -534,12 +549,14 @@ async function executeFixedSetComparisonProbe(addon: AtlasAddon): Promise<void> 
   });
 
   const initializationStartedAt = performance.now();
-  if (!addon.initialize(resourcesRoot, styleFile, obfFiles, FRAMEBUFFER_WIDTH, MAX_FRAMEBUFFER_HEIGHT)) {
-    throw new Error('Atlas native initialization returned false for the fixed OBF set.');
-  }
-  if (!addon.setRenderMode('normal')) {
-    throw new Error('Could not activate normal OsmAnd render mode for fixed-set comparison.');
-  }
+  await nativeQueue.run(() => {
+    if (!addon.initialize(resourcesRoot, styleFile, obfFiles, FRAMEBUFFER_WIDTH, MAX_FRAMEBUFFER_HEIGHT)) {
+      throw new Error('Atlas native initialization returned false for the fixed OBF set.');
+    }
+    if (!addon.setRenderMode('normal')) {
+      throw new Error('Could not activate normal OsmAnd render mode for fixed-set comparison.');
+    }
+  });
   const initializationMs = performance.now() - initializationStartedAt;
   console.info('[OsmAnd Atlas fixed-set comparison] renderer_initialized', {
     obfCount: obfFiles.length,
@@ -557,15 +574,16 @@ async function executeFixedSetComparisonProbe(addon: AtlasAddon): Promise<void> 
     const latitude = (bounds.south + bounds.north) / 2;
     const verticalOverscan = getSafeVerticalOverscan(latitude, tile.z);
     const framebufferHeight = TILE_SIZE + verticalOverscan * 2;
-    if (!addon.resize(FRAMEBUFFER_WIDTH, framebufferHeight)) {
-      throw new Error('Could not resize fixed-set comparison framebuffer to '
-        + FRAMEBUFFER_WIDTH + 'x' + framebufferHeight + '.');
-    }
-
     const renderStartedAt = performance.now();
-    const frame = await addon.render(
-      longitude, latitude, tile.z, 0, TILE_SIZE, TILE_SIZE
-    );
+    const queuedRender = await nativeQueue.run(async () => {
+      if (!addon.resize(FRAMEBUFFER_WIDTH, framebufferHeight)) {
+        throw new Error('Could not resize fixed-set comparison framebuffer to '
+          + FRAMEBUFFER_WIDTH + 'x' + framebufferHeight + '.');
+      }
+      return addon.render(longitude, latitude, tile.z, 0, TILE_SIZE, TILE_SIZE);
+    });
+    const frame = queuedRender.result;
+    frame.runtimeQueueWaitMs = queuedRender.queueWaitMs;
     const wallMs = performance.now() - renderStartedAt;
     if (frame.width !== TILE_SIZE || frame.height !== TILE_SIZE
       || frame.pixels.length !== TILE_SIZE * TILE_SIZE * 4) {
@@ -612,7 +630,7 @@ const FIXED_SET_2048_COMPARISON_REGIONS = [
   { xStart: 1118, xEnd: 1119, yStart: 709, yEnd: 710 }
 ];
 
-async function executeFixedSet2048ComparisonProbe(addon: AtlasAddon): Promise<void> {
+async function executeFixedSet2048ComparisonProbe(addon: AtlasAddon, nativeQueue: AtlasNativeQueue): Promise<void> {
   const startedAt = performance.now();
   const resourcesRoot = readResourcesRoot();
   if (!resourcesRoot || !fs.existsSync(resourcesRoot)) {
@@ -648,12 +666,14 @@ async function executeFixedSet2048ComparisonProbe(addon: AtlasAddon): Promise<vo
   });
 
   const initializationStartedAt = performance.now();
-  if (!addon.initialize(resourcesRoot, styleFile, obfFiles, framebufferWidth, framebufferHeight)) {
-    throw new Error('Atlas native initialization returned false for the fixed OBF set (2048 comparison).');
-  }
-  if (!addon.setRenderMode('normal')) {
-    throw new Error('Could not activate normal OsmAnd render mode for fixed-set 2048 comparison.');
-  }
+  await nativeQueue.run(() => {
+    if (!addon.initialize(resourcesRoot, styleFile, obfFiles, framebufferWidth, framebufferHeight)) {
+      throw new Error('Atlas native initialization returned false for the fixed OBF set (2048 comparison).');
+    }
+    if (!addon.setRenderMode('normal')) {
+      throw new Error('Could not activate normal OsmAnd render mode for fixed-set 2048 comparison.');
+    }
+  });
   const initializationMs = performance.now() - initializationStartedAt;
 
   const results: Array<Record<string, unknown>> = [];
@@ -666,14 +686,17 @@ async function executeFixedSet2048ComparisonProbe(addon: AtlasAddon): Promise<vo
     const longitude = (first.west + last.east) / 2;
     const latitude = (first.south + last.north) / 2;
 
-    if (!addon.resize(framebufferWidth, framebufferHeight)) {
-      throw new Error('Could not resize fixed-set 2048 comparison framebuffer to '
-        + framebufferWidth + 'x' + framebufferHeight + '.');
-    }
-
     for (const detailZoom of detailZoomLevels) {
       const renderStartedAt = performance.now();
-      const frame = await addon.render(longitude, latitude, xyzZoom, detailZoom, outputSize, outputSize);
+      const queuedRender = await nativeQueue.run(async () => {
+        if (!addon.resize(framebufferWidth, framebufferHeight)) {
+          throw new Error('Could not resize fixed-set 2048 comparison framebuffer to '
+            + framebufferWidth + 'x' + framebufferHeight + '.');
+        }
+        return addon.render(longitude, latitude, xyzZoom, detailZoom, outputSize, outputSize);
+      });
+      const frame = queuedRender.result;
+      frame.runtimeQueueWaitMs = queuedRender.queueWaitMs;
       const wallMs = performance.now() - renderStartedAt;
       if (frame.width !== outputSize || frame.height !== outputSize
         || frame.pixels.length !== outputSize * outputSize * 4) {
@@ -722,7 +745,7 @@ async function executeFixedSet2048ComparisonProbe(addon: AtlasAddon): Promise<vo
     nativeRuntime: addon.getAtlasShutdownStatus()
   });
 }
-async function executeObfSelectionProbe(addon: AtlasAddon): Promise<void> {
+async function executeObfSelectionProbe(addon: AtlasAddon, nativeQueue: AtlasNativeQueue): Promise<void> {
   const totalStartedAt = performance.now();
   const resourcesRoot = readResourcesRoot();
   if (!resourcesRoot || !fs.existsSync(resourcesRoot)) {
@@ -777,11 +800,13 @@ async function executeObfSelectionProbe(addon: AtlasAddon): Promise<void> {
   let activeObfFiles = allCandidatesComparison
     ? candidates.map(candidate => candidate.path)
     : [candidates[0].path];
-  if (!addon.initialize(
-    resourcesRoot, styleFile, activeObfFiles, FRAMEBUFFER_WIDTH, MAX_FRAMEBUFFER_HEIGHT
-  )) {
-    throw new Error('Atlas native initialization returned false.');
-  }
+  await nativeQueue.run(() => {
+    if (!addon.initialize(
+      resourcesRoot, styleFile, activeObfFiles, FRAMEBUFFER_WIDTH, MAX_FRAMEBUFFER_HEIGHT
+    )) {
+      throw new Error('Atlas native initialization returned false.');
+    }
+  });
   const initializationMs = performance.now() - initializedAt;
   console.info('[OsmAnd OBF selection probe] renderer_initialized', {
     firstCandidate: allCandidatesComparison ? undefined : path.basename(candidates[0].path),
@@ -864,11 +889,15 @@ async function executeObfSelectionProbe(addon: AtlasAddon): Promise<void> {
     const rendererZoom = target.z + RENDERER_ZOOM_OFFSET;
     const verticalOverscan = getSafeVerticalOverscan(latitude, target.z);
     const framebufferHeight = TILE_SIZE + verticalOverscan * 2;
-    if (!addon.resize(FRAMEBUFFER_WIDTH, framebufferHeight)) {
-      throw new Error('Atlas renderer could not resize framebuffer to '
-        + FRAMEBUFFER_WIDTH + 'x' + framebufferHeight + '.');
-    }
-    const frame = await addon.render(longitude, latitude, rendererZoom, 0, probeWidth, probeHeight);
+    const queuedRender = await nativeQueue.run(async () => {
+      if (!addon.resize(FRAMEBUFFER_WIDTH, framebufferHeight)) {
+        throw new Error('Atlas renderer could not resize framebuffer to '
+          + FRAMEBUFFER_WIDTH + 'x' + framebufferHeight + '.');
+      }
+      return addon.render(longitude, latitude, rendererZoom, 0, probeWidth, probeHeight);
+    });
+    const frame = queuedRender.result;
+    frame.runtimeQueueWaitMs = queuedRender.queueWaitMs;
     const wallMs = performance.now() - startedAt;
     totalRenderRequestCount++;
     if (frame.width !== probeWidth || frame.height !== probeHeight
@@ -972,9 +1001,11 @@ async function executeObfSelectionProbe(addon: AtlasAddon): Promise<void> {
       let setSwitchMs = 0;
       if (activeSetChanged) {
         const switchStartedAt = performance.now();
-        if (!addon.setActiveObfMaps(nextActiveObfFiles)) {
-          throw new Error('Native renderer rejected the per-tile active OBF candidate set.');
-        }
+        await nativeQueue.run(() => {
+          if (!addon.setActiveObfMaps(nextActiveObfFiles)) {
+            throw new Error('Native renderer rejected the per-tile active OBF candidate set.');
+          }
+        });
         setSwitchMs = performance.now() - switchStartedAt;
         activeObfFiles = nextActiveObfFiles;
       }
@@ -1112,9 +1143,11 @@ async function executeObfSelectionProbe(addon: AtlasAddon): Promise<void> {
     try {
       if (index > 0) {
         const switchStartedAt = performance.now();
-        if (!addon.setActiveObfMap(candidate.path)) {
-          throw new Error('Native renderer rejected the active OBF map change.');
-        }
+        await nativeQueue.run(() => {
+          if (!addon.setActiveObfMap(candidate.path)) {
+            throw new Error('Native renderer rejected the active OBF map change.');
+          }
+        });
         switchMs = performance.now() - switchStartedAt;
       }
 
@@ -1291,9 +1324,11 @@ async function executeObfSelectionProbe(addon: AtlasAddon): Promise<void> {
         let switchMs = 0;
         if (activeObfPath !== candidate.path) {
           const switchStartedAt = performance.now();
-          if (!addon.setActiveObfMap(candidate.path)) {
-            throw new Error('Native renderer rejected boundary-test OBF change.');
-          }
+          await nativeQueue.run(() => {
+            if (!addon.setActiveObfMap(candidate.path)) {
+              throw new Error('Native renderer rejected boundary-test OBF change.');
+            }
+          });
           switchMs = performance.now() - switchStartedAt;
           activeObfPath = candidate.path;
         }
@@ -1368,9 +1403,11 @@ async function executeObfSelectionProbe(addon: AtlasAddon): Promise<void> {
         let switchMs = 0;
         if (activeObfPath !== candidate.path) {
           const switchStartedAt = performance.now();
-          if (!addon.setActiveObfMap(candidate.path)) {
-            throw new Error('Native renderer rejected regional-boundary OBF change.');
-          }
+          await nativeQueue.run(() => {
+            if (!addon.setActiveObfMap(candidate.path)) {
+              throw new Error('Native renderer rejected regional-boundary OBF change.');
+            }
+          });
           switchMs = performance.now() - switchStartedAt;
           activeObfPath = candidate.path;
         }
@@ -1482,9 +1519,11 @@ async function executeObfSelectionProbe(addon: AtlasAddon): Promise<void> {
           let switchMs = 0;
           if (activeObfPath !== candidate.path) {
             const switchStartedAt = performance.now();
-            if (!addon.setActiveObfMap(candidate.path)) {
-              throw new Error('Native renderer rejected zoom-test OBF change.');
-            }
+            await nativeQueue.run(() => {
+              if (!addon.setActiveObfMap(candidate.path)) {
+                throw new Error('Native renderer rejected zoom-test OBF change.');
+              }
+            });
             switchMs = performance.now() - switchStartedAt;
             activeObfPath = candidate.path;
           }
@@ -1580,9 +1619,11 @@ async function executeObfSelectionProbe(addon: AtlasAddon): Promise<void> {
             let switchMs = 0;
             if (activeObfPath !== candidate.path) {
               const switchStartedAt = performance.now();
-              if (!addon.setActiveObfMap(candidate.path)) {
-                throw new Error('Native renderer rejected regional zoom-test OBF change.');
-              }
+              await nativeQueue.run(() => {
+                if (!addon.setActiveObfMap(candidate.path)) {
+                  throw new Error('Native renderer rejected regional zoom-test OBF change.');
+                }
+              });
               switchMs = performance.now() - switchStartedAt;
               activeObfPath = candidate.path;
             }
@@ -1620,8 +1661,12 @@ async function executeObfSelectionProbe(addon: AtlasAddon): Promise<void> {
     }
   }
 
-  if (activeObfPath !== selectedPath && !addon.setActiveObfMap(selectedPath)) {
-    throw new Error('Native renderer could not restore the selected OBF after probe tests.');
+  if (activeObfPath !== selectedPath) {
+    await nativeQueue.run(() => {
+      if (!addon.setActiveObfMap(selectedPath)) {
+        throw new Error('Native renderer could not restore the selected OBF after probe tests.');
+      }
+    });
   }
 
   const outputDirectory = path.join(app.getPath('userData'), 'logs', 'obf-selection-probe');
@@ -1736,17 +1781,18 @@ export function runObfSelectionProbe(): void {
 
     if (!atlasSelectionProbeEnabled) return;
     try {
+      const nativeQueue = new AtlasNativeQueue();
       const selectionPromise = (fixedSet2048ComparisonEnabled
-        ? executeFixedSet2048ComparisonProbe(addon)
+        ? executeFixedSet2048ComparisonProbe(addon, nativeQueue)
         : fixedSetComparisonEnabled
-          ? executeFixedSetComparisonProbe(addon)
-          : executeObfSelectionProbe(addon)).catch(error => {
+          ? executeFixedSetComparisonProbe(addon, nativeQueue)
+          : executeObfSelectionProbe(addon, nativeQueue)).catch(error => {
         console.error('[OsmAnd OBF selection probe] Sequence failed:', error);
       });
       registerAppShutdownTask('OsmAnd Atlas native runtime', async () => {
         await selectionPromise;
         console.info('[OsmAnd OBF selection probe] Calling addon.shutdown().');
-        const shutdownPromise = addon.shutdown();
+        const shutdownPromise = nativeQueue.run(() => addon.shutdown()).then(({ result }) => result);
         console.info('[OsmAnd OBF selection probe] addon.shutdown() returned:', {
           promise: !!shutdownPromise && typeof shutdownPromise.then === 'function',
           nativeStage: addon.getAtlasShutdownStatus()
