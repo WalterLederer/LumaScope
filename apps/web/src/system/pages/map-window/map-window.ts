@@ -445,6 +445,7 @@ export class MapWindow implements OnInit, OnDestroy {
   private mapDisplayReadyDuringForcedRerender = false;
   private readonly currentTileRequestResults = new Map<string, 'pending' | 'cached'>();
   protected readonly totalRenderTileCounts = signal({ rendered: 0, cached: 0, failed: 0 });
+  private atlasCoverageAutoRefreshGeneration = -1;
   protected readonly mapLibreAtlasCoverage = signal<{
     phase: 'updating' | 'idle';
     generation: number;
@@ -899,12 +900,15 @@ export class MapWindow implements OnInit, OnDestroy {
     }>).detail;
     if (detail?.sourceId !== 'osmand-atlas'
       || (detail.phase !== 'updating' && detail.phase !== 'idle')) return;
+    const generation = detail.generation ?? 0;
+    const ideal = detail.ideal ?? 0;
+    const loaded = detail.loaded ?? 0;
     this.mapLibreAtlasCoverage.set({
       phase: detail.phase,
-      generation: detail.generation ?? 0,
+      generation,
       zoom: detail.zoom ?? 0,
-      ideal: detail.ideal ?? 0,
-      loaded: detail.loaded ?? 0,
+      ideal,
+      loaded,
       loading: detail.loading ?? 0,
       errored: detail.errored ?? 0,
       aborted: detail.aborted ?? 0,
@@ -913,6 +917,25 @@ export class MapWindow implements OnInit, OnDestroy {
       fallback: detail.fallback ?? 0,
       errorSummary: detail.errorSummary ?? ''
     });
+
+    // MapLibre can become idle while one or more ideal Atlas tiles still have
+    // no data (for example after a native render timeout). Reuse the same
+    // selective missing-tile refresh as the Render tab's Refresh button.
+    // Limit this to one attempt per viewport generation to avoid an idle loop.
+    if (detail.phase === 'idle'
+      && ideal > loaded
+      && generation !== this.atlasCoverageAutoRefreshGeneration
+      && this.offlineRenderer
+      && this.isOsmAndAtlasSource()
+      && this.renderActiveCount() === 0
+      && !this.rerenderVisibleTilesBusy()) {
+      this.atlasCoverageAutoRefreshGeneration = generation;
+      console.warn('[OsmAnd Atlas] Idle viewport has missing ideal tiles; starting selective refresh.', {
+        generation, ideal, loaded, missing: detail.missing ?? ideal - loaded
+      });
+      this.refreshVisibleTiles();
+    }
+
     this.scheduleRenderStatisticsHeightDiagnostic('coverage:' + detail.phase);
   };
 
