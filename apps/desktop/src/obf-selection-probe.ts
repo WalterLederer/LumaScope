@@ -79,7 +79,14 @@ class AtlasProbeRequestScheduler {
         return error;
       };
 
-      const item = {
+      let item: {
+        priority: number;
+        sequence: number;
+        signal: AbortSignal;
+        start: () => void;
+        abort: () => void;
+      };
+      item = {
         priority: Number.isFinite(priority) ? priority : 0,
         sequence: ++this.sequence,
         signal,
