@@ -45,10 +45,10 @@ class AtlasNativeQueue {
 
   run<T>(operation: () => T | Promise<T>): Promise<{ result: T; queueWaitMs: number }> {
     const queuedAt = performance.now();
-    const task = this.queue.then(async () => ({
-      result: await operation(),
-      queueWaitMs: performance.now() - queuedAt
-    }));
+    const task = this.queue.then(async () => {
+      const queueWaitMs = performance.now() - queuedAt;
+      return { result: await operation(), queueWaitMs };
+    });
     this.queue = task.then(() => undefined, () => undefined);
     return task;
   }
@@ -605,6 +605,7 @@ async function executeFixedSetComparisonProbe(addon: AtlasAddon, nativeQueue: At
       wallMs: Number(wallMs.toFixed(2)),
       nativeRenderMs: Number(frame.nativeRenderMs.toFixed(2)),
       nativeQueueWaitMs: Number(frame.nativeQueueWaitMs.toFixed(2)),
+      runtimeQueueWaitMs: Number((frame.runtimeQueueWaitMs ?? 0).toFixed(2)),
       nodeBufferCopyMs: Number(frame.nodeBufferCopyMs.toFixed(2)),
       alphaDiagnostics: frame.alphaDiagnostics,
       outputPath
@@ -724,6 +725,7 @@ async function executeFixedSet2048ComparisonProbe(addon: AtlasAddon, nativeQueue
         wallMs: Number(wallMs.toFixed(2)),
         nativeRenderMs: Number(frame.nativeRenderMs.toFixed(2)),
         nativeQueueWaitMs: Number(frame.nativeQueueWaitMs.toFixed(2)),
+        runtimeQueueWaitMs: Number((frame.runtimeQueueWaitMs ?? 0).toFixed(2)),
         nodeBufferCopyMs: Number(frame.nodeBufferCopyMs.toFixed(2)),
         alphaDiagnostics: frame.alphaDiagnostics,
         outputPath
@@ -916,6 +918,7 @@ async function executeObfSelectionProbe(addon: AtlasAddon, nativeQueue: AtlasNat
       framebufferSize: FRAMEBUFFER_WIDTH + 'x' + framebufferHeight,
       returnedTileSize: frame.width + 'x' + frame.height,
       verticalOverscan,
+      runtimeQueueWaitMs: Number((frame.runtimeQueueWaitMs ?? 0).toFixed(2)),
       rgba: EMPTY_TILE_RGBA,
       pixelCount: pixelAnalysis.emptyColorPixelCount,
       totalPixelCount: probeWidth * probeHeight,
@@ -940,6 +943,7 @@ async function executeObfSelectionProbe(addon: AtlasAddon, nativeQueue: AtlasNat
         wallMs: Number(wallMs.toFixed(2)),
         nativeRenderMs: Number(frame.nativeRenderMs.toFixed(2)),
         queueWaitMs: Number(frame.nativeQueueWaitMs.toFixed(2)),
+        runtimeQueueWaitMs: Number((frame.runtimeQueueWaitMs ?? 0).toFixed(2)),
         requestNumber: totalRenderRequestCount
       };
       slowRenderErrors.push(diagnostic);
@@ -1024,6 +1028,7 @@ async function executeObfSelectionProbe(addon: AtlasAddon, nativeQueue: AtlasNat
         wallMs: Number(result.wallMs.toFixed(2)),
         nativeRenderMs: Number(result.frame.nativeRenderMs.toFixed(2)),
         queueWaitMs: Number(result.frame.nativeQueueWaitMs.toFixed(2)),
+        runtimeQueueWaitMs: Number((result.frame.runtimeQueueWaitMs ?? 0).toFixed(2)),
         emptyTile: result.pixelAnalysis.isEmptyTile,
         emptyColorPercentage: Number((result.pixelAnalysis.emptyColorPixelCount * 100
           / (probeWidth * probeHeight)).toFixed(2))
@@ -1810,7 +1815,8 @@ export function runObfSelectionProbe(): void {
     } catch (error) {
       console.error('[OsmAnd OBF selection probe] Initialization failed:', error);
       try {
-        console.info('[OsmAnd OBF selection probe] Shutdown after initialization failure:', addon.shutdown());
+        const shutdownPromise = nativeQueue.run(() => addon.shutdown()).then(({ result }) => result);
+        console.info('[OsmAnd OBF selection probe] Shutdown after initialization failure:', shutdownPromise);
       } catch (shutdownError) {
         console.error('[OsmAnd OBF selection probe] Cleanup failed:', shutdownError);
       }
