@@ -1785,8 +1785,8 @@ export function runObfSelectionProbe(): void {
     }
 
     if (!atlasSelectionProbeEnabled) return;
+    const nativeQueue = new AtlasNativeQueue();
     try {
-      const nativeQueue = new AtlasNativeQueue();
       const selectionPromise = (fixedSet2048ComparisonEnabled
         ? executeFixedSet2048ComparisonProbe(addon, nativeQueue)
         : fixedSetComparisonEnabled
@@ -1814,12 +1814,11 @@ export function runObfSelectionProbe(): void {
       });
     } catch (error) {
       console.error('[OsmAnd OBF selection probe] Initialization failed:', error);
-      try {
-        const shutdownPromise = nativeQueue.run(() => addon.shutdown()).then(({ result }) => result);
-        console.info('[OsmAnd OBF selection probe] Shutdown after initialization failure:', shutdownPromise);
-      } catch (shutdownError) {
+      void nativeQueue.run(() => addon.shutdown()).then(({ result }) => {
+        console.info('[OsmAnd OBF selection probe] Shutdown after initialization failure:', result);
+      }).catch(shutdownError => {
         console.error('[OsmAnd OBF selection probe] Cleanup failed:', shutdownError);
-      }
+      });
     }
   } catch (error) {
     console.error('[OsmAnd Qt probe] Failed to load or query native addon:', error);
