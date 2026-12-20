@@ -697,7 +697,7 @@ export class OsmAndAtlasManager {
         ...this.obfSelectionDiagnostics,
         runtimeSelectionActive: this.runtimeObfSelection,
         activeObfCount: this.obfPaths.length,
-        activeObfFiles: this.obfPaths.map(path => path.split(/[\\\\/]/).pop()),
+        activeObfFiles: this.obfPaths.map(path => path.split(/[\\/]/).pop()),
         msSinceLastChange: this.obfSelectionDiagnostics.lastChangeAt
           ? Math.round(performance.now() - this.obfSelectionDiagnostics.lastChangeAt)
           : null
