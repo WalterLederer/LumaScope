@@ -568,23 +568,32 @@ async function executeFixedSetComparisonProbe(addon: AtlasAddon, nativeQueue: At
   const outputDirectory = path.join(app.getPath('userData'), 'logs', 'obf-selection-probe', 'fixed-set-comparison');
   fs.mkdirSync(outputDirectory, { recursive: true });
 
-  for (const tile of FIXED_SET_COMPARISON_TILES) {
+  // Submit every fixed-set tile immediately, as the app does when several
+  // tile requests reach OsmAndNativeRuntime together. The queue keeps each
+  // resize + render pair atomic and executes the native calls sequentially.
+  const queuedTiles = FIXED_SET_COMPARISON_TILES.map(tile => {
     const bounds = tileBounds(tile);
     const longitude = (bounds.west + bounds.east) / 2;
     const latitude = (bounds.south + bounds.north) / 2;
     const verticalOverscan = getSafeVerticalOverscan(latitude, tile.z);
     const framebufferHeight = TILE_SIZE + verticalOverscan * 2;
-    const renderStartedAt = performance.now();
-    const queuedRender = await nativeQueue.run(async () => {
+    const startedAt = performance.now();
+    const renderPromise = nativeQueue.run(async () => {
       if (!addon.resize(FRAMEBUFFER_WIDTH, framebufferHeight)) {
         throw new Error('Could not resize fixed-set comparison framebuffer to '
           + FRAMEBUFFER_WIDTH + 'x' + framebufferHeight + '.');
       }
       return addon.render(longitude, latitude, tile.z, 0, TILE_SIZE, TILE_SIZE);
     });
+    return { tile, longitude, latitude, verticalOverscan, framebufferHeight, startedAt, renderPromise };
+  });
+
+  for (const queuedTile of queuedTiles) {
+    const { tile, verticalOverscan, framebufferHeight } = queuedTile;
+    const queuedRender = await queuedTile.renderPromise;
     const frame = queuedRender.result;
     frame.runtimeQueueWaitMs = queuedRender.queueWaitMs;
-    const wallMs = performance.now() - renderStartedAt;
+    const wallMs = performance.now() - queuedTile.startedAt;
     if (frame.width !== TILE_SIZE || frame.height !== TILE_SIZE
       || frame.pixels.length !== TILE_SIZE * TILE_SIZE * 4) {
       throw new Error('Invalid RGBA frame returned for fixed-set comparison tile '
