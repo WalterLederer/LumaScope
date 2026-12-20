@@ -678,7 +678,32 @@ export class OsmAndAtlasManager {
   private stylePath = this.resourcesPath ? join(this.resourcesPath, 'rendering_styles', this.styleFileName) : '';
   private obfPaths: string[] = this.getFallbackObfPaths();
   private runtimeObfSelection = false;
+  private readonly obfSelectionDiagnostics = {
+    setActiveCalls: 0,
+    changedSelections: 0,
+    unchangedSelections: 0,
+    emptySelectionRequests: 0,
+    configuredSelectionChanges: 0,
+    lastChangeAt: 0
+  };
+  private obfSelectionSummaryTimer: ReturnType<typeof setTimeout> | null = null;
   private obfRefresh: Promise<void> = Promise.resolve();
+
+  private scheduleObfSelectionSummary(): void {
+    if (this.obfSelectionSummaryTimer) clearTimeout(this.obfSelectionSummaryTimer);
+    this.obfSelectionSummaryTimer = setTimeout(() => {
+      this.obfSelectionSummaryTimer = null;
+      console.info('[OsmAnd Atlas] obf_selection_summary', {
+        ...this.obfSelectionDiagnostics,
+        runtimeSelectionActive: this.runtimeObfSelection,
+        activeObfCount: this.obfPaths.length,
+        activeObfFiles: this.obfPaths.map(path => path.split(/[\\\\/]/).pop()),
+        msSinceLastChange: this.obfSelectionDiagnostics.lastChangeAt
+          ? Math.round(performance.now() - this.obfSelectionDiagnostics.lastChangeAt)
+          : null
+      });
+    }, 1000);
+  }
   private styleChange: Promise<void> = Promise.resolve();
   private readonly environment: NodeJS.ProcessEnv = {
     ...process.env,
@@ -1039,8 +1064,11 @@ export class OsmAndAtlasManager {
       if (selectedPaths.length === this.obfPaths.length
         && selectedPaths.every((path, index) => path === this.obfPaths[index])) return;
       this.obfPaths = selectedPaths;
+      this.obfSelectionDiagnostics.configuredSelectionChanges++;
+      this.obfSelectionDiagnostics.lastChangeAt = performance.now();
       await this.replaceWorkers();
       console.info('[OsmAnd]', 'active_obf_count=' + selectedPaths.length);
+      this.scheduleObfSelectionSummary();
     });
     this.obfRefresh = update.catch(() => undefined);
     return update;
@@ -1205,7 +1233,10 @@ export class OsmAndAtlasManager {
       throw new Error('Active OBF selection must contain valid .obf file paths.');
     }
     const selectedPaths = [...new Set(paths.filter(path => existsSync(path)))];
+    this.obfSelectionDiagnostics.setActiveCalls++;
     if (!selectedPaths.length) {
+      this.obfSelectionDiagnostics.emptySelectionRequests++;
+      this.scheduleObfSelectionSummary();
       // A transient empty viewport result must not replace the configured
       // active OBF set (for example before Offline Files metadata has loaded).
       this.runtimeObfSelection = false;
@@ -1214,13 +1245,20 @@ export class OsmAndAtlasManager {
     }
     this.runtimeObfSelection = true;
     if (selectedPaths.length === this.obfPaths.length
-      && selectedPaths.every((path, index) => path === this.obfPaths[index])) return [...this.obfPaths];
+      && selectedPaths.every((path, index) => path === this.obfPaths[index])) {
+      this.obfSelectionDiagnostics.unchangedSelections++;
+      this.scheduleObfSelectionSummary();
+      return [...this.obfPaths];
+    }
+    this.obfSelectionDiagnostics.changedSelections++;
+    this.obfSelectionDiagnostics.lastChangeAt = performance.now();
     this.stopSearchWorker();
     this.pendingTiles.clear();
     osmandNativeRuntime.cancelPending();
     this.obfPaths = selectedPaths;
     await this.replaceWorkers();
     console.info('[OsmAnd Atlas] viewport_obf_selection', { count: selectedPaths.length, paths: selectedPaths });
+    this.scheduleObfSelectionSummary();
     return [...this.obfPaths];
   };
 
