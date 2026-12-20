@@ -54,6 +54,84 @@ class AtlasNativeQueue {
   }
 }
 
+
+class AtlasProbeRequestScheduler {
+  private active = 0;
+  private sequence = 0;
+  private readonly pending: Array<{
+    priority: number;
+    sequence: number;
+    signal: AbortSignal;
+    start: () => void;
+    abort: () => void;
+  }> = [];
+
+  constructor(private readonly concurrency: number) {}
+
+  get activeCount(): number { return this.active; }
+  get queuedCount(): number { return this.pending.length; }
+
+  run<T>(operation: () => Promise<T>, signal: AbortSignal, priority: number): Promise<T> {
+    return new Promise<T>((resolve, reject) => {
+      const abortError = (): Error => {
+        const error = new Error('Offline render task was cancelled.');
+        error.name = 'AbortError';
+        return error;
+      };
+
+      const item = {
+        priority: Number.isFinite(priority) ? priority : 0,
+        sequence: ++this.sequence,
+        signal,
+        start: (): void => {
+          signal.removeEventListener('abort', item.abort);
+          if (signal.aborted) {
+            reject(abortError());
+            return;
+          }
+          this.active++;
+          void Promise.resolve()
+            .then(operation)
+            .then(resolve, reject)
+            .finally(() => {
+              this.active = Math.max(0, this.active - 1);
+              this.pump();
+            });
+        },
+        abort: (): void => {
+          const index = this.pending.indexOf(item);
+          if (index < 0) return;
+          this.pending.splice(index, 1);
+          signal.removeEventListener('abort', item.abort);
+          reject(abortError());
+          this.pump();
+        }
+      };
+
+      if (signal.aborted) {
+        reject(abortError());
+        return;
+      }
+
+      if (this.active < this.concurrency) {
+        item.start();
+        return;
+      }
+
+      signal.addEventListener('abort', item.abort, { once: true });
+      this.pending.push(item);
+      this.pending.sort((a, b) => a.priority - b.priority || a.sequence - b.sequence);
+      if (signal.aborted) item.abort();
+    });
+  }
+
+  private pump(): void {
+    while (this.active < this.concurrency && this.pending.length) {
+      this.pending.shift()?.start();
+    }
+  }
+}
+
 interface ObfMetadataLevel {
   minZoom: number;
   maxZoom: number;
@@ -636,6 +714,200 @@ async function executeFixedSetComparisonProbe(addon: AtlasAddon, nativeQueue: At
   });
 }
 
+
+
+async function executeInteractionStressProbe(addon: AtlasAddon, nativeQueue: AtlasNativeQueue): Promise<void> {
+  const startedAt = performance.now();
+  const resourcesRoot = readResourcesRoot();
+  if (!resourcesRoot || !fs.existsSync(resourcesRoot)) {
+    throw new Error('Select a valid OsmAnd resources folder before running the interaction stress probe.');
+  }
+  const styleFile = readStyleFile(resourcesRoot);
+  if (!fs.existsSync(styleFile)) throw new Error('OsmAnd rendering style not found: ' + styleFile);
+  const obfFiles = readFixedSetComparisonObfFiles();
+
+  const initializationStartedAt = performance.now();
+  await nativeQueue.run(() => {
+    if (!addon.initialize(resourcesRoot, styleFile, obfFiles, FRAMEBUFFER_WIDTH, MAX_FRAMEBUFFER_HEIGHT)) {
+      throw new Error('Atlas native initialization returned false for the interaction stress probe.');
+    }
+    if (!addon.setRenderMode('normal')) {
+      throw new Error('Could not activate normal OsmAnd render mode for the interaction stress probe.');
+    }
+  });
+  const initializationMs = performance.now() - initializationStartedAt;
+
+  // Mirror runOfflineRenderTask(): two active slots, priority ordering for
+  // queued work, and AbortSignal cancellation only while a task is still queued.
+  // Once an IPC/native operation has started, aborting its MapLibre request does
+  // not interrupt the native render; its result is discarded after it returns.
+  const requestScheduler = new AtlasProbeRequestScheduler(2);
+  const currentRequests = new Map<string, {
+    id: number;
+    controller: AbortController;
+  }>();
+  const completedTiles = new Set<string>();
+  const allRequests: Promise<void>[] = [];
+  let requestId = 0;
+  let submittedCount = 0;
+  let abortedBeforeNativeCount = 0;
+  let discardedAfterNativeCount = 0;
+  let completedCount = 0;
+  let failedCount = 0;
+  let timeoutCount = 0;
+
+  const keyOf = (tile: ProbeTile): string => tile.z + '/' + tile.x + '/' + tile.y;
+  const tileCountForZoom = (zoom: number): number => 2 ** zoom;
+
+  const updateView = (view: {
+    name: string;
+    zoom: number;
+    centerX: number;
+    centerY: number;
+  }): void => {
+    const tileCount = tileCountForZoom(view.zoom);
+    const desired = new Map<string, { tile: ProbeTile; priority: number }>();
+
+    // Four columns by three rows approximate a 4K viewport with 1024px tiles.
+    for (let dy = -1; dy <= 1; dy++) {
+      for (let dx = -1; dx <= 2; dx++) {
+        const y = view.centerY + dy;
+        if (y < 0 || y >= tileCount) continue;
+        const x = ((view.centerX + dx) % tileCount + tileCount) % tileCount;
+        const tile = { z: view.zoom, x, y };
+        desired.set(keyOf(tile), { tile, priority: dx * dx + dy * dy });
+      }
+    }
+
+    // MapLibre aborts tile requests that leave the active viewport. Queued
+    // scheduler tasks are removed; already-started IPC/native calls continue.
+    for (const [key, request] of currentRequests) {
+      if (desired.has(key)) continue;
+      request.controller.abort();
+      currentRequests.delete(key);
+    }
+
+    const orderedTiles = [...desired.values()].sort((a, b) => a.priority - b.priority);
+    for (const item of orderedTiles) {
+      const key = keyOf(item.tile);
+      if (completedTiles.has(key) || currentRequests.has(key)) continue;
+
+      const id = ++requestId;
+      const controller = new AbortController();
+      const tile = item.tile;
+      const bounds = tileBounds(tile);
+      const longitude = (bounds.west + bounds.east) / 2;
+      const latitude = (bounds.south + bounds.north) / 2;
+      const verticalOverscan = getSafeVerticalOverscan(latitude, tile.z);
+      const framebufferHeight = TILE_SIZE + verticalOverscan * 2;
+      submittedCount++;
+
+      const requestPromise = requestScheduler.run(async () => {
+        const queuedRender = await nativeQueue.run(async () => {
+          if (!addon.resize(FRAMEBUFFER_WIDTH, framebufferHeight)) {
+            throw new Error('Could not resize interaction probe framebuffer to '
+              + FRAMEBUFFER_WIDTH + 'x' + framebufferHeight + '.');
+          }
+          return addon.render(longitude, latitude, tile.z, 0, TILE_SIZE, TILE_SIZE);
+        });
+        return { frame: queuedRender.result, runtimeQueueWaitMs: queuedRender.queueWaitMs };
+      }, controller.signal, item.priority).then(({ frame, runtimeQueueWaitMs }) => {
+        if (frame.width !== TILE_SIZE || frame.height !== TILE_SIZE
+          || frame.pixels.length !== TILE_SIZE * TILE_SIZE * 4) {
+          throw new Error('Invalid RGBA frame returned for interaction probe tile ' + key + '.');
+        }
+        if (controller.signal.aborted) {
+          discardedAfterNativeCount++;
+          console.info('[OsmAnd Atlas interaction probe] tile_discarded_after_native', {
+            id, tile, nativeRenderMs: Number(frame.nativeRenderMs.toFixed(2)),
+            runtimeQueueWaitMs: Number(runtimeQueueWaitMs.toFixed(2))
+          });
+          return;
+        }
+        completedTiles.add(key);
+        completedCount++;
+        console.info('[OsmAnd Atlas interaction probe] tile_completed', {
+          id, tile, nativeRenderMs: Number(frame.nativeRenderMs.toFixed(2)),
+          runtimeQueueWaitMs: Number(runtimeQueueWaitMs.toFixed(2))
+        });
+      }).catch(error => {
+        const message = error instanceof Error ? error.message : String(error);
+        if (controller.signal.aborted && error instanceof Error && error.name === 'AbortError') {
+          abortedBeforeNativeCount++;
+          return;
+        }
+        failedCount++;
+        if (/timed out|timeout|did not settle/i.test(message)) timeoutCount++;
+        console.error('[OsmAnd Atlas interaction probe] tile_failed', {
+          id, tile, aborted: controller.signal.aborted, error: message
+        });
+      }).finally(() => {
+        if (currentRequests.get(key)?.id === id) currentRequests.delete(key);
+      });
+
+      currentRequests.set(key, { id, controller });
+      allRequests.push(requestPromise);
+    }
+
+    console.info('[OsmAnd Atlas interaction probe] view_changed', {
+      view: view.name,
+      zoom: view.zoom,
+      center: [view.centerX, view.centerY],
+      visibleTiles: desired.size,
+      currentRequests: currentRequests.size,
+      schedulerActive: requestScheduler.activeCount,
+      schedulerQueued: requestScheduler.queuedCount,
+      submittedCount,
+      abortedBeforeNativeCount,
+      discardedAfterNativeCount
+    });
+  };
+
+  const views = [
+    { name: 'initial', zoom: 11, centerX: 1117, centerY: 710, delayMs: 65 },
+    { name: 'drag-1', zoom: 11, centerX: 1118, centerY: 710, delayMs: 65 },
+    { name: 'drag-2', zoom: 11, centerX: 1119, centerY: 710, delayMs: 65 },
+    { name: 'drag-3', zoom: 11, centerX: 1120, centerY: 711, delayMs: 65 },
+    { name: 'drag-4', zoom: 11, centerX: 1121, centerY: 711, delayMs: 65 },
+    { name: 'zoom-in', zoom: 12, centerX: 2242, centerY: 1422, delayMs: 90 },
+    { name: 'zoom-in-again', zoom: 13, centerX: 4484, centerY: 2844, delayMs: 90 },
+    { name: 'zoom-out', zoom: 11, centerX: 1121, centerY: 711, delayMs: 65 },
+    { name: 'drag-5', zoom: 11, centerX: 1122, centerY: 712, delayMs: 65 },
+    { name: 'drag-6', zoom: 11, centerX: 1123, centerY: 712, delayMs: 0 }
+  ];
+
+  console.info('[OsmAnd Atlas interaction probe] configuration', {
+    mode: 'normal',
+    obfFiles,
+    tileSize: TILE_SIZE,
+    simulatedViewport: '4x3 tiles',
+    schedulerConcurrency: 2,
+    viewChangeCount: views.length,
+    viewChangeIntervalMs: views.map(view => view.delayMs),
+    behavior: 'MapLibre queued aborts + non-interruptible active IPC/native renders'
+  });
+
+  for (const view of views) {
+    updateView(view);
+    if (view.delayMs > 0) {
+      await new Promise<void>(resolve => setTimeout(resolve, view.delayMs));
+    }
+  }
+
+  await Promise.allSettled(allRequests);
+  console.info('[OsmAnd Atlas interaction probe] summary', {
+    viewChangeCount: views.length,
+    submittedCount,
+    completedCount,
+    abortedBeforeNativeCount,
+    discardedAfterNativeCount,
+    failedCount,
+    timeoutCount,
+    initializationMs: Number(initializationMs.toFixed(2)),
+    totalMs: Number((performance.now() - startedAt).toFixed(2)),
+    nativeRuntime: addon.getAtlasShutdownStatus()
+  });
+}
 
 const FIXED_SET_2048_COMPARISON_REGIONS = [
   { xStart: 1116, xEnd: 1117, yStart: 709, yEnd: 710 },
@@ -1735,6 +2007,7 @@ export function runObfSelectionProbe(): void {
   const allObfsProbeEnabled = hasSwitch('--osmand-atlas-render-probe-all-obfs');
   const fixedSetComparisonEnabled = hasSwitch('--osmand-atlas-render-probe-fixed-set');
   const fixedSet2048ComparisonEnabled = hasSwitch('--osmand-atlas-render-probe-fixed-set-2048');
+  const interactionStressEnabled = hasSwitch('--osmand-atlas-render-probe-interaction');
   console.info('[OsmAnd OBF selection probe] entry', {
     argv: process.argv,
     qtProbeEnabled,
@@ -1742,10 +2015,11 @@ export function runObfSelectionProbe(): void {
     allObfsProbeEnabled,
     fixedSetComparisonEnabled,
     fixedSet2048ComparisonEnabled,
+    interactionStressEnabled,
     cwd: process.cwd()
   });
 
-  if (!qtProbeEnabled && !atlasProbeEnabled && !allObfsProbeEnabled && !fixedSetComparisonEnabled && !fixedSet2048ComparisonEnabled) return;
+  if (!qtProbeEnabled && !atlasProbeEnabled && !allObfsProbeEnabled && !fixedSetComparisonEnabled && !fixedSet2048ComparisonEnabled && !interactionStressEnabled) return;
 
   // Set this before loading the native addon so Qt sees the diagnostic flag
   // from the very beginning of the addon lifetime.
@@ -1773,7 +2047,7 @@ export function runObfSelectionProbe(): void {
     });
 
     const addon = nativeRequire(addonPath) as AtlasAddon;
-    const atlasSelectionProbeEnabled = atlasProbeEnabled || allObfsProbeEnabled || fixedSetComparisonEnabled || fixedSet2048ComparisonEnabled;
+    const atlasSelectionProbeEnabled = atlasProbeEnabled || allObfsProbeEnabled || fixedSetComparisonEnabled || fixedSet2048ComparisonEnabled || interactionStressEnabled;
     if (atlasSelectionProbeEnabled && typeof addon.setActiveObfMap !== 'function') {
       throw new Error('The native Atlas addon is outdated; rebuild it to expose setActiveObfMap.');
     }
@@ -1798,11 +2072,13 @@ export function runObfSelectionProbe(): void {
     if (!atlasSelectionProbeEnabled) return;
     const nativeQueue = new AtlasNativeQueue();
     try {
-      const selectionPromise = (fixedSet2048ComparisonEnabled
-        ? executeFixedSet2048ComparisonProbe(addon, nativeQueue)
-        : fixedSetComparisonEnabled
-          ? executeFixedSetComparisonProbe(addon, nativeQueue)
-          : executeObfSelectionProbe(addon, nativeQueue)).catch(error => {
+      const selectionPromise = (interactionStressEnabled
+        ? executeInteractionStressProbe(addon, nativeQueue)
+        : fixedSet2048ComparisonEnabled
+          ? executeFixedSet2048ComparisonProbe(addon, nativeQueue)
+          : fixedSetComparisonEnabled
+            ? executeFixedSetComparisonProbe(addon, nativeQueue)
+            : executeObfSelectionProbe(addon, nativeQueue)).catch(error => {
         console.error('[OsmAnd OBF selection probe] Sequence failed:', error);
       });
       registerAppShutdownTask('OsmAnd Atlas native runtime', async () => {
