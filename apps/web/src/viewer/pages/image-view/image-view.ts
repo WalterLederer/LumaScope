@@ -4453,6 +4453,10 @@ export class ImageView {
           }
           return;
         }
+        const targetIsImageView = target instanceof Element && !!target.closest('app-image-view');
+        if (targetIsImageView && (event.key === 'F8' || event.key === 'Delete')) {
+          event.preventDefault();
+        }
         if (!this.imageRenderer()?.hasFocus()) return;
         if (event.key === 'Escape' ||
             event.key === ' ' || event.key === 'Spacebar' || event.key === 'Space' ||
@@ -4485,11 +4489,14 @@ export class ImageView {
           }
         }
 
-        // Keyboard shortcuts belong to the image surface, not to the document.
-        // Dialogs, forms, HEX, View mode, and other controls keep their own keys.
-        if (!this.imageRenderer()?.hasFocus()) return;
+        // Application shortcuts are active while focus is anywhere inside the
+        // Image View. Dialog overlays live outside this host and keep native keys.
+        const targetIsImageView = target instanceof Element && !!target.closest('app-image-view');
+        if (!targetIsImageView) return;
+        const imageSurfaceFocused = this.imageRenderer()?.hasFocus() === true;
 
         if (event.key === 'Escape') {
+          if (!imageSurfaceFocused) return;
           event.preventDefault();
           if (this.activeImageSidebarTab() !== 'gallery') {
             this.setActiveImageSidebarTab('gallery');
@@ -4499,6 +4506,7 @@ export class ImageView {
 
         if (event.key === ' ' || event.key === 'Spacebar' || event.key === 'Space' ||
             event.key === 'ArrowRight' || event.key === 'PageDown') {
+          if (!imageSurfaceFocused) return;
           event.preventDefault();
           this.traceDebugSwitching(`key ${event.key}`);
           this.hasNext$
@@ -4508,6 +4516,7 @@ export class ImageView {
         }
 
         if (event.key === 'ArrowLeft' || event.key === 'PageUp') {
+          if (!imageSurfaceFocused) return;
           event.preventDefault();
           this.traceDebugSwitching(`key ${event.key}`);
           this.hasPrevious$
