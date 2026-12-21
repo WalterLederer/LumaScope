@@ -56,9 +56,23 @@ import { getCachedFileTypeIcon } from '../../../ui/utils/file-type-icon-cache';
   ],
   templateUrl: './image-grid.component.html',
   styleUrl: './image-grid.component.scss',
-  changeDetection: ChangeDetectionStrategy.OnPush
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  host: {
+    '(keydown)': 'onBrowseKeydown($event)'
+  }
 })
 export class ImageGridComponent {
+  protected readonly onBrowseKeydown = (event: KeyboardEvent): void => {
+    if (event.code !== 'F6' || event.repeat || event.ctrlKey || event.altKey || event.metaKey) return;
+    const treeHost = this.document.querySelector<HTMLElement>(
+      '.gallery-folder-tree .tree-branch.root-folder > ui-tree-node'
+    );
+    if (!treeHost) return;
+    event.preventDefault();
+    event.stopPropagation();
+    treeHost.focus({ preventScroll: true });
+  };
+
   /* Inputs */
   readonly images = input.required<FileInfo[] | null>();
 
