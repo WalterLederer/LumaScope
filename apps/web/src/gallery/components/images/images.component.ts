@@ -1363,6 +1363,18 @@ export class ImagesComponent {
   };
 
   protected onThumbnailListKeydown(event: KeyboardEvent): void {
+    if (event.code === 'F6' && !event.repeat && !event.ctrlKey && !event.altKey && !event.metaKey) {
+      const host = this.elementRef.nativeElement as HTMLElement;
+      const treeHost = host.ownerDocument.querySelector<HTMLElement>(
+        '.gallery-folder-tree .tree-branch.root-folder > ui-tree-node'
+      );
+      if (treeHost) {
+        event.preventDefault();
+        event.stopPropagation();
+        treeHost.focus({ preventScroll: true });
+      }
+      return;
+    }
     // The Gallery view remains mounted while another Image sidebar tab is active.
     // Only let its document-level navigation handler run when Browse is visible;
     // otherwise the ImageView keyup handler would navigate a second time.
