@@ -414,21 +414,17 @@ export class SettingsPanelComponent {
   ] as const;
 
   protected readonly keyShortcuts = [
-    { keys: 'Ctrl + Win + PrtScn', action: 'Copy the topmost visible window to the clipboard', global: true, id: 'top-window' as const },
-    { keys: 'Ctrl + Shift + Win + PrtScn', action: 'Select a screen rectangle and copy it to the clipboard', global: true, id: 'rectangle' as const },
-    { keys: 'Space / → / Page Down', action: 'Show the next image (when the location map is not under the pointer)', global: false, id: null },
-    { keys: '← / Page Up', action: 'Show the previous image (when the location map is not under the pointer)', global: false, id: null },
-    { keys: 'Esc', action: 'Switch to the Browse tab in the main window; dismiss an active dialog first', global: false, id: null },
-    { keys: '+ / =', action: 'Zoom in; in Browse, increase thumbnail size; over the location map, zoom the map in', global: false, id: null },
-    { keys: '- / _', action: 'Zoom out; in Browse, decrease thumbnail size; over the location map, zoom the map out', global: false, id: null },
-    { keys: 'V', action: 'Cycle image comparison modes', global: false, id: null },
-    { keys: 'L', action: 'Open the location window', global: false, id: null },
-    { keys: 'F8', action: 'Copy the current image to the clipboard', global: false, id: null },
-    { keys: 'S', action: 'Open the Screen Capture window', global: false, id: null },
-    { keys: 'M', action: 'Toggle the magnifier (loupe)', global: false, id: null },
-    { keys: 'H', action: 'Toggle the histogram', global: false, id: null },
-    { keys: 'Delete', action: 'Delete the selected Gallery file or current image', global: false, id: null },
-    { keys: 'F / F11', action: 'Toggle fullscreen mode', global: false, id: null }
+    { keys: 'Ctrl + Win + PrtScn', action: 'Start screen capture with the loupe; H cycles its RGB display modes', global: true, id: 'rectangle' as const },
+    { keys: 'F6', action: 'Switch focus between Favorites and Browse', global: false, id: null },
+    { keys: 'M', action: 'Open the Map window when Browse or Image View has focus', global: false, id: null },
+    { keys: 'F3 / Shift + F3', action: 'Find the next or previous result in Help when its search results or article have focus', global: false, id: null },
+    { keys: '← / → / Space', action: 'Show the previous or next image when the image itself has focus', global: false, id: null },
+    { keys: '+ / -', action: 'Zoom the image when the image itself has focus', global: false, id: null },
+    { keys: 'C / F8', action: 'Copy the current image when the image itself has focus', global: false, id: null },
+    { keys: 'Delete', action: 'Delete the current image when the image itself has focus', global: false, id: null },
+    { keys: 'F', action: 'Toggle fullscreen when the image itself has focus', global: false, id: null },
+    { keys: 'H', action: 'Toggle RGB details in the Image View loupe; cycle RGB display modes in the screen-capture loupe', global: false, id: null }
+
   ] as const;
 
   protected readonly helpSearchQuery = signal('');
