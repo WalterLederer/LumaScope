@@ -191,6 +191,10 @@ export class ImageRendererComponent implements OnInit, OnDestroy {
       return;
     }
 
+    // Clicking the image surface transfers keyboard ownership from sidebar
+    // controls (HEX/View) back to the image viewer.
+    this.focusViewer();
+
     const mode = this.comparisonMode();
     if (mode !== 'side-by-side' && mode !== 'stacked') {
       return;
