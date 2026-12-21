@@ -1,7 +1,7 @@
 import { CdkMenu, CdkMenuItem } from '@angular/cdk/menu';
 import { Dialog } from '@angular/cdk/dialog';
 import { AsyncPipe, DOCUMENT } from '@angular/common';
-import { afterNextRender, ChangeDetectionStrategy, Component, computed, effect, HostListener, inject, input, output, signal, viewChild } from '@angular/core';
+import { afterNextRender, ChangeDetectionStrategy, Component, computed, effect, inject, input, output, signal, viewChild } from '@angular/core';
 import { Router } from '@angular/router';
 import {
   ConfirmationDialogComponent,
@@ -128,56 +128,6 @@ export class GalleryPage {
     browseHost.focus({ preventScroll: true });
   };
 
-  @HostListener('document:keydown', ['$event'])
-  protected readonly onMainWindowShortcut = (event: KeyboardEvent): void => {
-    if (event.code === 'KeyL') {
-      console.info('[GalleryShortcutTrace] ' + JSON.stringify({
-        type: 'keydown',
-        repeat: event.repeat,
-        shift: event.shiftKey,
-        ctrl: event.ctrlKey,
-        alt: event.altKey,
-        meta: event.metaKey,
-        textInputTarget: this.keyboard.isTextInputTarget(event),
-        target: event.target instanceof Element ? event.target.tagName + (event.target.className ? '.' + String(event.target.className).trim().replace(/\\s+/g, '.') : '') : null,
-        imageViewMounted: !!this.document.querySelector('app-image-view'),
-        previewVisibilityActive: this.previewVisibilityActive(),
-        time: Math.round(this.document.defaultView?.performance.now() ?? 0)
-      }));
-    }
-    if (event.repeat || event.shiftKey || event.ctrlKey || event.altKey || event.metaKey) return;
-    if (event.code !== 'KeyL' && event.code !== 'KeyS') return;
-    if (this.keyboard.isTextInputTarget(event)) return;
-    // The main Gallery instance owns the L shortcut even while another
-    // Image View sidebar tab is active. The compact tree-only Gallery instance
-    // must not register the same shortcut.
-    if (event.code === 'KeyL' && !this.showImageGrid()) return;
-    // Capture shortcut S remains limited to the visible Gallery view.
-    if (event.code === 'KeyS' && !this.previewVisibilityActive()) return;
-    event.preventDefault();
-    if (event.code === 'KeyL') {
-      const api = this.desktopApi?.MapWindow;
-      if (!api) return;
-      this.galleryState.selectedLocation().pipe(take(1)).subscribe(folderPath => {
-        void api.open(null, null, undefined, null, folderPath);
-      });
-    } else {
-      void this.openCaptureWindow();
-    }
-  };
-
-  @HostListener('document:keyup', ['$event'])
-  protected readonly onCaptureShortcut = (event: KeyboardEvent): void => {
-    const key = event.key.toLowerCase();
-    if (event.repeat || event.ctrlKey || event.altKey || event.metaKey) return;
-    if (!(key === 'c' && event.shiftKey)) return;
-    if (this.keyboard.isTextInputTarget(event)) return;
-    // The Image View component remains mounted while its Gallery tab is hidden.
-    // Only defer to it while this Gallery instance is actually inactive.
-    if (!this.previewVisibilityActive()) return;
-    event.preventDefault();
-    void this.openCaptureWindow();
-  };
 
   /* State */
   readonly selectedLocation$ = this.galleryState.selectedLocation();
