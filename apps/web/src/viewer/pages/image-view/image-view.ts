@@ -4445,6 +4445,14 @@ export class ImageView {
     this.keyboard.keydown()
       .pipe(takeUntilDestroyed())
       .subscribe(event => {
+        const target = event.target;
+        const mapHasFocus = target instanceof HTMLElement && !!target.closest('.leaflet-container');
+        if (mapHasFocus && this.isPointerOverLocationMap) {
+          if (event.key.startsWith('Arrow') || ['+', '=', 'Add', '-', '_', 'Subtract'].includes(event.key)) {
+            event.preventDefault();
+          }
+          return;
+        }
         if (!this.imageRenderer()?.hasFocus()) return;
         if (event.key === 'Escape' ||
             event.key === ' ' || event.key === 'Spacebar' || event.key === 'Space' ||
@@ -4457,6 +4465,26 @@ export class ImageView {
     this.keyboard.keyup()
       .pipe(takeUntilDestroyed())
       .subscribe(event => {
+        const target = event.target;
+        const mapHasFocus = target instanceof HTMLElement && !!target.closest('.leaflet-container');
+        if (mapHasFocus && this.isPointerOverLocationMap) {
+          if (event.key.startsWith('Arrow')) {
+            event.preventDefault();
+            event.stopPropagation();
+            const horizontal = event.key === 'ArrowLeft' ? -80 : event.key === 'ArrowRight' ? 80 : 0;
+            const vertical = event.key === 'ArrowUp' ? -80 : event.key === 'ArrowDown' ? 80 : 0;
+            this.locationMapInstance?.panBy([horizontal, vertical], { animate: false });
+            return;
+          }
+          if (['+', '=', 'Add', '-', '_', 'Subtract'].includes(event.key)) {
+            event.preventDefault();
+            event.stopPropagation();
+            const zoomIn = event.key === '+' || event.key === '=' || event.key === 'Add';
+            this.adjustLocationMapZoom(zoomIn ? 1 : -1);
+            return;
+          }
+        }
+
         // Keyboard shortcuts belong to the image surface, not to the document.
         // Dialogs, forms, HEX, View mode, and other controls keep their own keys.
         if (!this.imageRenderer()?.hasFocus()) return;
