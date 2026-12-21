@@ -1,6 +1,6 @@
 import { DOCUMENT } from '@angular/common';
 import { SliderComponent } from '@light-matter/ui';
-import { ChangeDetectionStrategy, Component, ElementRef, HostListener, computed, effect, inject, input, signal, untracked } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { FileSystem } from '../../../ipc/file-system';
 import { ProcessManager } from '../../../ipc/process-manager';
 
@@ -187,6 +187,7 @@ const renderMarkdown = (markdown: string, imageSources: ReadonlyMap<string, stri
   selector: 'app-markdown-viewer',
   imports: [SliderComponent],
   templateUrl: './markdown-viewer.component.html',
+  host: { '(keydown)': 'onSearchNavigationKeydown($event)' },
   styleUrl: './markdown-viewer.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush
 })
@@ -358,15 +359,13 @@ export class MarkdownViewerComponent {
     }
   };
 
-  @HostListener('document:keydown', ['$event'])
-  protected onGlobalSearchKeydown(event: KeyboardEvent): void {
-    // F3 navigation must remain available after focus moves from the search field
-    // to a result row or into the Markdown article.
+  protected readonly onSearchNavigationKeydown = (event: KeyboardEvent): void => {
     if (event.key !== 'F3' || !this.flatSearchResults().length || this.searchBusy()) return;
     event.preventDefault();
     event.stopPropagation();
     this.navigateSearchResult(event.shiftKey ? -1 : 1);
-  }
+  };
+
 
   protected readonly onSearchPanelKeydown = (event: KeyboardEvent): void => {
     if (event.key !== 'F3' || !this.flatSearchResults().length || this.searchBusy()) return;
