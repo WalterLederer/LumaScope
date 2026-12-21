@@ -30,13 +30,3 @@ The Help panel checks whether the global screen-capture shortcut was successfull
 | Hold `Ctrl` and scroll the mouse wheel over the image in Image View | Zoom the displayed image in or out. |
 | `Ctrl + right-click` on a Browse thumbnail | Open the LumaScope hamburger (row-actions) popup. |
 | `Right-click` on a file/folder row with a full filesystem path | Open the native Windows Shell context menu in the supported file-path tables (Browse folder rows, GPX tracks and offline file/resource tables). |
-
-## Mouse gestures
-
-| Gesture | Function |
-| --- | --- |
-| Hold `Ctrl` and scroll the mouse wheel in the Browse **Details** list | Increase or decrease the thumbnail image size in the list. |
-| Hold `Ctrl` and scroll the mouse wheel over the image in Image View | Zoom the displayed image in or out. |
-| `Ctrl + right-click` on a Browse thumbnail | Open the LumaScope hamburger (row-actions) popup. |
-| `Right-click` on a file/folder row with a full filesystem path | Open the native Windows Shell context menu in the supported file-path tables (Browse folder rows, GPX tracks and offline file/resource tables). |
-
