@@ -3196,9 +3196,9 @@ export class ImageView {
     event.preventDefault();
     event.stopPropagation();
 
-    const modes = this.currentImageIsHdr()
-      ? ['hdr', 'sdr', 'side-by-side', 'stacked', 'dual-side-by-side', 'dual-stacked'] as const
-      : ['sdr'] as const;
+    const modes: readonly ('hdr' | 'sdr' | 'side-by-side' | 'stacked' | 'dual-side-by-side' | 'dual-stacked')[] = this.currentImageIsHdr()
+      ? ['hdr', 'sdr', 'side-by-side', 'stacked', 'dual-side-by-side', 'dual-stacked']
+      : ['sdr'];
     const currentIndex = modes.indexOf(this.comparisonMode());
     const nextIndex = (Math.max(0, currentIndex) + direction + modes.length) % modes.length;
     this.setComparisonMode(modes[nextIndex]);
