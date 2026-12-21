@@ -4445,20 +4445,38 @@ export class ImageView {
   };
 
   protected readonly onImageViewKeydown = (event: KeyboardEvent): void => {
-    if (!this.imageRenderer()?.hasFocus() || event.ctrlKey || event.altKey || event.metaKey) return;
+    if (event.ctrlKey || event.altKey || event.metaKey) return;
+    const target = event.target;
+    const textInputFocused = target instanceof HTMLElement
+      && !!target.closest('input, textarea, select, [contenteditable="true"]');
+    if (event.code === 'KeyM' && !event.shiftKey && !event.repeat
+      && this.activeImageSidebarTab() === 'image' && !textInputFocused) {
+      event.preventDefault();
+      return;
+    }
+    if (!this.imageRenderer()?.hasFocus()) return;
     const key = event.key;
     if (event.shiftKey && !['+', '=', 'Add'].includes(key)) return;
     if ([
       'ArrowLeft', 'ArrowRight', ' ', 'Spacebar', 'Space',
       '+', '=', 'Add', '-', '_', 'Subtract',
-      'c', 'C', 'F8', 'Delete', 'f', 'F', 'h', 'H', 'm', 'M'
+      'c', 'C', 'F8', 'Delete', 'f', 'F', 'h', 'H'
     ].includes(key)) {
       event.preventDefault();
     }
   };
 
   protected readonly onImageViewKeyup = (event: KeyboardEvent): void => {
-    if (!this.imageRenderer()?.hasFocus() || event.ctrlKey || event.altKey || event.metaKey) return;
+    if (event.ctrlKey || event.altKey || event.metaKey) return;
+    const target = event.target;
+    const textInputFocused = target instanceof HTMLElement
+      && !!target.closest('input, textarea, select, [contenteditable="true"]');
+    if (event.code === 'KeyM' && !event.shiftKey && this.activeImageSidebarTab() === 'image' && !textInputFocused) {
+      event.preventDefault();
+      void this.openLocationWindow();
+      return;
+    }
+    if (!this.imageRenderer()?.hasFocus()) return;
     if (event.shiftKey && !['+', '=', 'Add'].includes(event.key)) return;
 
     if (event.key === 'ArrowLeft') {
@@ -4501,10 +4519,6 @@ export class ImageView {
     if (event.key === 'h' || event.key === 'H') {
       if (this.loupeEnabled()) this.loupeRgbExpanded.set(!this.loupeRgbExpanded());
       return;
-    }
-    if (event.key === 'm' || event.key === 'M') {
-      event.preventDefault();
-      void this.openLocationWindow();
     }
   };
 }
