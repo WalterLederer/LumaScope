@@ -102,6 +102,7 @@ const defaultDetailTablePreferences: DetailTablePreferences = {
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
     'tabindex': '0',
+    '(keydown)': 'onThumbnailListKeydown($event)',
     '[style.--thumb-width.px]': 'dimensions().width',
     '[style.--thumb-height.px]': 'dimensions().height',
     '[style.--detail-thumb-width.px]': 'detailThumbnailWidth()',
@@ -1373,19 +1374,6 @@ export class ImagesComponent {
       if (target.matches('input, textarea, select, a, [contenteditable="true"], [role="menuitem"]')) return;
       if (target.matches('button') && !target.closest('[data-image-path]')) return;
     }
-    const host = this.elementRef.nativeElement as HTMLElement;
-    const document = host.ownerDocument;
-    const activeElement = document.activeElement;
-    // The document listener exists for Browse's global navigation, but it must
-    // not consume arrows while another pane (especially Favorites) owns focus.
-    // Check actual focus as well as the event target: document-level events can
-    // otherwise fall through when the event target is body/documentElement.
-    const browseHasFocus = activeElement === host || host.contains(activeElement);
-    const documentHasFocus = activeElement === document.body || activeElement === document.documentElement;
-    if (!browseHasFocus && !documentHasFocus) return;
-    if (target instanceof Node && !host.contains(target)
-      && target !== document.body && target !== document.documentElement) return;
-
     const isDetails = this.viewMode() === 'details' || this.viewMode() === 'details-no-thumbnails';
     const isThumbnailGrid = this.viewMode() === 'thumbnails' || this.viewMode() === 'tiles';
     // The grid owns its cursor through selectedBrowseRowPath. A stale detail
@@ -2094,33 +2082,7 @@ export class ImagesComponent {
 
 
 
-  private readonly onDocumentKeydown = (event: KeyboardEvent): void => {
-    // Browse navigation belongs to the focused Browse surface, not to the
-    // document. Ignore events originating elsewhere before entering Angular.
-    const host = this.elementRef.nativeElement as HTMLElement;
-    const target = event.target;
-    if (!(target instanceof Node) || !host.contains(target)) return;
-    this.ngZone.run(() => this.onThumbnailListKeydown(event));
-  };
-
-  private readonly onDocumentKeyup = (event: KeyboardEvent): void => {
-    const isArrowKey = event.key === 'ArrowLeft' || event.key === 'ArrowRight'
-      || event.key === 'ArrowUp' || event.key === 'ArrowDown';
-    if (!isArrowKey) return;
-    // Selection is committed on each keydown, not deferred to keyup.
-  };
-
   constructor() {
-    const document = (this.elementRef.nativeElement as HTMLElement).ownerDocument;
-    this.ngZone.runOutsideAngular(() => {
-      document.addEventListener('keydown', this.onDocumentKeydown);
-      document.addEventListener('keyup', this.onDocumentKeyup);
-    });
-    this.destroyRef.onDestroy(() => {
-      document.removeEventListener('keydown', this.onDocumentKeydown);
-      document.removeEventListener('keyup', this.onDocumentKeyup);
-    });
-
     // Correlate renderer long tasks with the gallery's Angular DOM update.
     // This measures one render per relevant input change, not per thumbnail.
     effect(() => {
