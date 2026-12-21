@@ -2822,4 +2822,10 @@
   pointer-events: none;
 }
 
-
+/* Tab hover uses the same shared light-yellow accent as tables and trees,
+   independent of the selected tab-bar appearance. */
+:host .image-controls-sidebar .image-sidebar-tabs button[role="tab"]:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--lumascope-table-hover-color, var(--tree-hover-color, #e0b52f)) var(--lumascope-table-hover-opacity, 22%), transparent) !important;
+  background-color: color-mix(in srgb, var(--lumascope-table-hover-color, var(--tree-hover-color, #e0b52f)) var(--lumascope-table-hover-opacity, 22%), transparent) !important;
+  background-image: none !important;
+}
