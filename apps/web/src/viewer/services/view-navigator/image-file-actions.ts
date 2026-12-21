@@ -3,7 +3,6 @@ import { Dialog } from '@angular/cdk/dialog';
 import { ConfirmationDialogComponent } from '@light-matter/ui';
 import { filter, firstValueFrom, map } from 'rxjs';
 import { ViewNavigator } from './view-navigator';
-import { thumbUrl } from '../../utils/image-url';
 
 @Injectable({ providedIn: 'root' })
 export class ImageFileActions {
@@ -15,8 +14,6 @@ export class ImageFileActions {
       ConfirmationDialogComponent.open(this.dialog, {
         title: 'Delete file?',
         description: `Do you want to permanently delete this file from disk?\n${path}`,
-        previewUrl: thumbUrl(path, 360, 240),
-        previewAlt: path.split(/[\\/]/).pop() || path,
         confirmLabel: 'Delete',
         defaultAction: 'cancel'
       }).pipe(filter(confirmed => confirmed === true), map(() => true)),
