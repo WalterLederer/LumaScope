@@ -20,6 +20,7 @@ export class TableColumnLockDirective implements AfterViewInit, OnDestroy {
     // and show the closed-lock state immediately.
     this.lockedColumns.add(key);
     table.classList.add('table-column-lock-active');
+    this.buttons.get(key)?.classList.add('is-resized');
     this.updateButton(key);
     table.dispatchEvent(new CustomEvent('table-column-lock-change', {
       bubbles: true,
