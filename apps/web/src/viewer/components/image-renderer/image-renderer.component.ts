@@ -177,14 +177,25 @@ export class ImageRendererComponent implements OnInit, OnDestroy {
   /* Events */
   private splitPointerActive = false;
 
+  protected readonly focusViewer = (): void => {
+    const surface = this.viewportRef()?.nativeElement;
+    if (!surface) return;
+
+    // Explicitly release focus from the HEX cursor viewport before assigning it
+    // to the image. HEX navigation focuses its own viewport on every cursor move.
+    const activeElement = surface.ownerDocument.activeElement;
+    if (activeElement instanceof HTMLElement && activeElement !== surface) {
+      activeElement.blur();
+    }
+    surface.focus({ preventScroll: true });
+  };
+
   protected readonly onSurfaceClick = (event: MouseEvent) => {
     if ((event.target as HTMLElement | null)?.closest('.comparison-split-handle')) {
       return;
     }
 
-    // Clicking the image transfers keyboard focus from sidebar controls to the
-    // viewer, so Left/Right browse images instead of changing View options.
-    this.viewportRef()?.nativeElement.focus({ preventScroll: true });
+    this.focusViewer();
 
     const mode = this.comparisonMode();
     if (mode !== 'side-by-side' && mode !== 'stacked') {
