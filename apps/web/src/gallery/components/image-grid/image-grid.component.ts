@@ -74,7 +74,7 @@ export class ImageGridComponent {
       treeHost.focus({ preventScroll: true });
       return;
     }
-    if (event.code !== 'KeyM') return;
+    if (event.code !== 'KeyM' || event.shiftKey) return;
     const target = event.target;
     if (target instanceof HTMLElement && target.closest('input, textarea, select, [contenteditable="true"]')) return;
     const folderPath = this.selectedLocation();
