@@ -63,10 +63,6 @@ const imagePreviewExtensions = new Set([
   'hdr', 'svg', 'tif', 'tiff', 'webp'
 ]);
 
-// A global key event can be observed by more than one mounted image-view instance.
-// Claim each navigation keyup once so one physical press advances only one image.
-const handledImageNavigationKeyEvents = new WeakSet<KeyboardEvent>();
-
 interface LeafletMap {
   setView(center: [number, number], zoom: number, options?: { animate?: boolean }): LeafletMap;
   fitBounds(bounds: [[number, number], [number, number]], options?: { padding?: [number, number]; maxZoom?: number; animate?: boolean }): LeafletMap;
@@ -322,7 +318,21 @@ export class ImageView {
 
   private readonly dialog = inject(Dialog);
 
-  private escapePressedWhileDialogOpen = false;
+  private readonly imageRenderer = viewChild(ImageRendererComponent);
+  private readonly focusImageSurfacePending = signal(false);
+  private readonly imageSurfaceFocusEffect = effect(() => {
+    if (!this.focusImageSurfacePending()) return;
+    const renderer = this.imageRenderer();
+    if (!renderer) return;
+    renderer.focusViewer();
+    this.focusImageSurfacePending.set(false);
+  });
+  private readonly viewModeGroup = viewChild<ElementRef<HTMLDivElement>>('viewModeGroup');
+  private readonly viewModeFocusEffect = effect(() => {
+    if (this.activeImageSubTab() !== 'view') return;
+    const group = this.viewModeGroup()?.nativeElement;
+    if (group) group.focus({ preventScroll: true });
+  });
 
   private readonly configuration = inject(Configuration);
 
@@ -1014,7 +1024,6 @@ export class ImageView {
     const row = Math.floor(bounded / 16);
     const start = this.hexStartRow();
     const viewport = this.hexScrollViewport()?.nativeElement;
-    viewport?.focus({ preventScroll: true });
     if (row < start || row >= start + this.hexRows().length) {
       const path = this.hexFilePath();
       void this.loadHexRange(Math.min(row, this.hexMaxStartRow())).then(() => {
@@ -1403,6 +1412,7 @@ export class ImageView {
 
   protected readonly onGalleryImageOpened = (): void => {
     // GalleryPage has already selected the requested file before emitting this event.
+    this.focusImageSurfacePending.set(true);
     this.setActiveImageSidebarTab('image');
   };
 
@@ -3169,6 +3179,21 @@ export class ImageView {
     if (this.hdrImageAdjustmentActive()) void this.renderHdrImageAdjustments(true);
   };
 
+  protected readonly onViewModeKeyDown = (event: KeyboardEvent): void => {
+    const direction = event.key === 'ArrowRight' || event.key === 'ArrowDown' ? 1
+      : event.key === 'ArrowLeft' || event.key === 'ArrowUp' ? -1 : 0;
+    if (!direction) return;
+    event.preventDefault();
+    event.stopPropagation();
+
+    const modes = this.isHdrImage
+      ? ['hdr', 'sdr', 'side-by-side', 'stacked', 'dual-side-by-side', 'dual-stacked'] as const
+      : ['sdr'] as const;
+    const currentIndex = modes.indexOf(this.comparisonMode());
+    const nextIndex = (Math.max(0, currentIndex) + direction + modes.length) % modes.length;
+    this.setComparisonMode(modes[nextIndex]);
+  };
+
   protected readonly cycleComparisonMode = () => {
     this.selectedImage$
       .pipe(take(1), filter(image => image !== null))
@@ -4405,102 +4430,12 @@ export class ImageView {
   };
 
   private readonly trackKeyboard = () => {
-    // Handle Escape in the capture phase so Electron/browser fullscreen
-    // handling never sees it while a modal dialog or copy status is active.
-    // Close the topmost CDK dialog directly; preventDefault alone can cause
-    // the CDK keyboard dispatcher to ignore the same event.
-    fromEvent<KeyboardEvent>(this.document, 'keydown', { capture: true })
-      .pipe(takeUntilDestroyed())
-      .subscribe(event => {
-        if (event.key !== 'Escape') return;
-        const dialogs = this.dialog.openDialogs;
-        const topmostDialog = dialogs.length ? dialogs[dialogs.length - 1] : null;
-        const hasDialog = !!topmostDialog
-          || !!this.document.querySelector('.cdk-overlay-pane [role="dialog"], [role="dialog"]');
-        const hasCopyStatus = !!this.copyPhotoStatus();
-        if (!hasDialog && !hasCopyStatus) return;
-
-        event.preventDefault();
-        this.escapePressedWhileDialogOpen = true;
-        if (topmostDialog) {
-          event.stopImmediatePropagation();
-          topmostDialog.close();
-          return;
-        }
-
-        if (!hasDialog && hasCopyStatus) {
-          event.stopImmediatePropagation();
-          this.copyPhotoStatus.set('');
-        }
-      });
-
-    // Capture Escape before the CDK dialog handles and closes the overlay.
-    // The matching keyup must not also trigger the image-view back action.
+    // Escape is handled only while the image surface owns focus. Dialogs and
+    // other focused controls therefore keep their native keyboard behavior.
     this.keyboard.keydown()
       .pipe(takeUntilDestroyed())
       .subscribe(event => {
-        // Handle confirmation navigation in the document capture phase, before
-        // the CDK overlay and any global image-navigation listeners process it.
-        if (this.dialog.openDialogs.length > 0 &&
-            (event.key === 'ArrowLeft' || event.key === 'ArrowRight')) {
-          const dialogHost = this.document.querySelector('ui-confirmation-dialog');
-          const buttons = dialogHost?.querySelectorAll(
-            'button:not(:disabled)'
-          ) as NodeListOf<HTMLButtonElement> | undefined;
-
-          if (buttons && buttons.length >= 2) {
-            event.preventDefault();
-            event.stopPropagation();
-
-            const activeElement = this.document.activeElement;
-            let activeIndex = -1;
-            buttons.forEach((button, index) => {
-              if (button === activeElement) activeIndex = index;
-            });
-
-            const direction = event.key === 'ArrowRight' ? 1 : -1;
-            const nextIndex = activeIndex < 0
-              ? (direction > 0 ? 0 : buttons.length - 1)
-              : (activeIndex + direction + buttons.length) % buttons.length;
-            buttons[nextIndex].focus();
-            return;
-          }
-        }
-
-        if (event.key === 'Escape') {
-          if (this.dialog.openDialogs.length > 0) {
-            // Prevent the browser/Electron fullscreen default action while
-            // allowing the event to continue to the CDK overlay, which closes
-            // the topmost dialog. The matching keyup must not trigger the
-            // main-window Browse shortcut after the dialog closes.
-            event.preventDefault();
-            this.escapePressedWhileDialogOpen = true;
-            return;
-          }
-
-          // Escape returns to Browse from every image-view sidebar tab,
-          // including when the HEX table currently has keyboard focus.
-          this.escapePressedWhileDialogOpen = false;
-          event.preventDefault();
-          event.stopPropagation();
-          if (this.activeImageSidebarTab() !== 'gallery') {
-            this.setActiveImageSidebarTab('gallery');
-          }
-          return;
-        }
-
-        const keydownTarget = event.target;
-        if (keydownTarget instanceof HTMLElement && (
-          keydownTarget.isContentEditable
-          || keydownTarget.matches('input:not([type="checkbox"]):not([type="button"]):not([type="submit"]), textarea, select, [contenteditable="true"]')
-          || !!keydownTarget.closest('.image-hex-table-scroll')
-        )) return;
-
-        if (this.isPointerOverLocationMap &&
-            (event.key === 'ArrowLeft' || event.key === 'ArrowRight' ||
-             event.key === 'ArrowUp' || event.key === 'ArrowDown' ||
-             event.key === '+' || event.key === '=' || event.key === 'Add' ||
-             event.key === '-' || event.key === '_' || event.key === 'Subtract')) {
+        if (event.key === 'Escape' && this.imageRenderer()?.hasFocus()) {
           event.preventDefault();
         }
       });
@@ -4508,75 +4443,18 @@ export class ImageView {
     this.keyboard.keyup()
       .pipe(takeUntilDestroyed())
       .subscribe(event => {
-        const target = event.target;
-        if (event.key === 'Escape' && this.escapePressedWhileDialogOpen) {
-          this.escapePressedWhileDialogOpen = false;
-          return;
-        }
+        // Keyboard shortcuts belong to the image surface, not to the document.
+        // Dialogs, forms, HEX, View mode, and other controls keep their own keys.
+        if (!this.imageRenderer()?.hasFocus()) return;
 
-        const isTextEntryTarget = target instanceof HTMLElement && (
-          target.isContentEditable
-          || target.matches('input:not([type="checkbox"]):not([type="button"]):not([type="submit"]), textarea, select, [contenteditable="true"]')
-          || !!target.closest('.image-hex-table-scroll')
-        );
-        if (isTextEntryTarget) return;
-
-        // Modal dialogs own keyboard interaction. In particular, left/right
-        // must remain available to move between confirmation actions instead
-        // of navigating to another image behind the dialog.
-        if (this.dialog.openDialogs.length > 0) {
-          return;
-        }
-
-        // Arrow keys pan the GPS map only while the pointer is over it.
-        // Disable Leaflet's built-in keyboard handler and pan explicitly so
-        // the same keys never trigger image navigation in this situation.
-        if (this.isPointerOverLocationMap &&
-            (event.key === 'ArrowLeft' || event.key === 'ArrowRight' ||
-             event.key === 'ArrowUp' || event.key === 'ArrowDown')) {
+        if (event.key === 'Escape') {
           event.preventDefault();
-          event.stopPropagation();
-          const horizontal = event.key === 'ArrowLeft' ? -80 : event.key === 'ArrowRight' ? 80 : 0;
-          const vertical = event.key === 'ArrowUp' ? -80 : event.key === 'ArrowDown' ? 80 : 0;
-          this.locationMapInstance?.panBy([horizontal, vertical], { animate: false });
+          if (this.activeImageSidebarTab() !== 'gallery') {
+            this.setActiveImageSidebarTab('gallery');
+          }
           return;
         }
 
-        // While the pointer is over the GPS map, +/- control map zoom instead
-        // of changing the displayed image size. Outside the map they retain
-        // their normal image zoom behavior.
-        if (this.isPointerOverLocationMap &&
-            (event.key === '+' || event.key === '=' || event.key === 'Add' ||
-             event.key === '-' || event.key === '_' || event.key === 'Subtract')) {
-          event.preventDefault();
-          event.stopPropagation();
-          const zoomIn = event.key === '+' || event.key === '=' || event.key === 'Add';
-          this.adjustLocationMapZoom(zoomIn ? 1 : -1);
-          return;
-        }
-
-        // Browse owns arrow-key navigation while its Gallery tab is visible.
-        // Do not let the ImageView keyup handler advance the image a second time.
-        if (this.activeImageSidebarTab() === 'gallery' && (
-          event.key === 'ArrowRight' || event.key === 'ArrowLeft' ||
-          event.key === 'ArrowUp' || event.key === 'ArrowDown' ||
-          event.key === 'PageDown' || event.key === 'PageUp' ||
-          event.key === ' ' || event.key === 'Spacebar' || event.key === 'Space'
-        )) return;
-
-        // A single document keyup may reach multiple mounted image-view instances.
-        // Handle it only once to prevent double navigation and a doubled position change.
-        const isImageNavigationKey =
-          event.key === ' ' || event.key === 'Spacebar' || event.key === 'Space' ||
-          event.key === 'ArrowRight' || event.key === 'ArrowLeft' ||
-          event.key === 'PageDown' || event.key === 'PageUp';
-        if (isImageNavigationKey) {
-          if (handledImageNavigationKeyEvents.has(event)) return;
-          handledImageNavigationKeyEvents.add(event);
-        }
-
-        // Image navigation keys work independently of focus, except while
-        // the user is editing text or interacting with a form control.
         if (event.key === ' ' || event.key === 'Spacebar' || event.key === 'Space' ||
             event.key === 'ArrowRight' || event.key === 'PageDown') {
           event.preventDefault();
@@ -4599,8 +4477,7 @@ export class ImageView {
         if ((event.shiftKey && event.key !== '+' && event.key !== '_') || event.ctrlKey || event.altKey || event.metaKey) {
           return;
         }
-        // Keep keyboard zoom shortcuts wired to the same actions as both sets of
-        // on-screen zoom buttons. '+' may arrive as '=' on some keyboard layouts.
+
         if (event.key === '+' || event.key === '=' || event.key === 'Add') {
           event.preventDefault();
           this.zoomIn();
@@ -4614,10 +4491,6 @@ export class ImageView {
 
         if (event.key === 'v' || event.key === 'V') {
           this.cycleComparisonMode();
-          return;
-        }
-
-        if (target instanceof HTMLSelectElement) {
           return;
         }
 
@@ -4635,8 +4508,6 @@ export class ImageView {
 
         if (event.key === 'm' || event.key === 'M') {
           event.preventDefault();
-          // Toggle the actual loupe state, not just the sidebar section state.
-          // These can diverge after restoring persisted sidebar preferences.
           const enabled = !this.loupeEnabled();
           const sections = { ...this.sidebarSections(), loupe: enabled };
           this.sidebarSections.set(sections);
@@ -4645,21 +4516,16 @@ export class ImageView {
           return;
         }
 
-            switch (event.key.toLowerCase()) {
+        switch (event.key.toLowerCase()) {
           case 'h':
             this.toggleHistogram();
             break;
-
-
-
           case 'delete':
             event.preventDefault();
             this.deletePhoto();
             break;
-
           case 'f':
-          case 'F':
-          case 'F11':
+          case 'f11':
             this.toggleFullScreen().then();
             break;
         }
