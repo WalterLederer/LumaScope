@@ -177,7 +177,7 @@ The offline result combines the OsmAnd address with Valhalla administrative area
 The online result maps Nominatim's address fields independently. The district field uses this fallback order: `city_district`, `district`, `borough`, `suburb`, `state_district`, then `county`. This allows city districts such as **Neubau** in Vienna to appear even when Nominatim does not return a `state_district` or `county` value. The online provider serializes requests and spaces them by at least one second to respect the public service's rate limit.
 
 The two rows are intentionally shown separately: differences between the offline map data and the current online OpenStreetMap data remain visible instead of one provider silently overwriting the other.
-- Open the detached Location window.
+- Open the detached Map window.
 - Use map navigation and zoom controls; arrow-key behaviour is map-aware when the pointer is over the map.
 - Use the map time slider and playback controls where the selected map/track view supports time-based display, including animation speed, walking animation, rotation and symbol-size settings.
 
