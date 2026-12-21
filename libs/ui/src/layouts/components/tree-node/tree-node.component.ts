@@ -26,6 +26,7 @@ let treeNodeLive = 0;
     '[class.last-used-shortcut]': 'node().lastUsedShortcut === true',
     'tabindex': '-1',
     '(click)': 'onClick($event)',
+    '(keydown)': 'onKeyDown($event)',
     '(mouseenter)': 'hovered.emit(node())',
     '(mouseleave)': 'hovered.emit(null)',
     '(contextmenu)': 'onContextMenu($event)'
@@ -147,6 +148,23 @@ export class TreeNodeComponent<T> implements OnInit, OnDestroy {
     if (target instanceof Element && target.closest('button, a, input, select, textarea, [role="button"], [role="menuitem"]')) return;
     (event.currentTarget as HTMLElement).focus({ preventScroll: true });
     this.pressed.emit(this.node());
+  };
+
+  protected readonly onKeyDown = (event: KeyboardEvent): void => {
+    if (event.target !== event.currentTarget) return;
+    if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
+    const current = event.currentTarget as HTMLElement;
+    const tree = current.closest('.tree-surface');
+    if (!tree) return;
+    const rows = Array.from(tree.querySelectorAll<HTMLElement>('ui-tree-node'))
+      .filter(row => row.getClientRects().length > 0);
+    const index = rows.indexOf(current);
+    const next = rows[index + (event.key === 'ArrowDown' ? 1 : -1)];
+    if (!next) return;
+    event.preventDefault();
+    event.stopPropagation();
+    next.focus({ preventScroll: true });
+    next.click();
   };
 
   protected readonly onToggle = (event: Event): void => {
