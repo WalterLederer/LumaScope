@@ -10,7 +10,6 @@ import { GalleryState } from '../gallery/services/gallery-state/gallery-state';
 import { FileSystem } from '../ipc/file-system';
 import { ThemeService } from '../system/services/theme/theme.service';
 import { CaptureHotkeyService } from '../capture/capture-hotkey.service';
-import { Keyboard } from '../system/services/keyboard/keyboard';
 import { ViewNavigator } from '../viewer/services/view-navigator/view-navigator';
 
 @Component({
@@ -36,8 +35,6 @@ export class App {
 
 
   private readonly themeService = inject(ThemeService);
-
-  private readonly keyboard = inject(Keyboard);
 
   // Register the desktop global-shortcut listeners as soon as the main renderer starts.
   // The capture panel itself may not be mounted until its detached window is opened.
@@ -168,15 +165,7 @@ export class App {
     }, 1000);
 
     this.setAppTitle();
-    this.keyboard.keydown().pipe(takeUntilDestroyed()).subscribe(event => {
-      if (event.repeat || event.shiftKey || event.ctrlKey || event.altKey || event.metaKey) return;
-      // The GalleryPage owns the L shortcut because it supplies the
-      // currently selected folder. Keep the app-level listener only for S;
-      // handling L here as well opened the Location window twice per keypress.
-      if (event.code !== 'KeyS') return;
-      event.preventDefault();
-      void window.desktop.CapturePreviewWindow.open();
-    });
+
   }
 
   setAppTitle = () => this.title.setTitle('LumaScope');
