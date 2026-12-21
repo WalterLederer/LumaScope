@@ -264,13 +264,6 @@ export class CapturePanelComponent {
     }
   };
 
-  @HostListener('document:keydown.escape')
-  protected readonly closeSourceMenuOnEscape = (): void => {
-    this.sourceMenuOpen.set(false);
-    const menu = this.hostElement.nativeElement.querySelector('.capture-source-menu') as HTMLElement & { hidePopover?: () => void };
-    if (menu?.matches(':popover-open')) menu.hidePopover?.();
-  };
-
   protected readonly selectSourceRow = (value: string): void => {
     const row = this.sourceRows().find(item => item.value === value);
     if (row?.minimized || row?.unavailable) return;
