@@ -599,12 +599,6 @@
 }
 
 
-/* Apply Browse file-row hover after zebra, progress and selection base styles.
-   Keep progress gradients intact and leave selected rows governed by selection. */
-:host(.view-details-mode):not(.selected-image):hover > td {
-  animation: lumascope-table-hover-fade 200ms ease-out forwards;
-}
-
 /* Final action-menu visibility rule: selection is owned by the row host class. */
 :host(.view-details-mode):not(.selected-image) > .detail-actions > .detail-row-menu-trigger {
   display: none !important;
