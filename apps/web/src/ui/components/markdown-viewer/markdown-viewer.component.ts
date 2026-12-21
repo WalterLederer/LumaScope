@@ -351,6 +351,7 @@ export class MarkdownViewerComponent {
   };
 
   protected readonly onSearchKeydown = (event: KeyboardEvent): void => {
+    if (event.key === 'F3' && (event.ctrlKey || event.altKey || event.metaKey)) return;
     if (event.key === 'Enter' || event.key === 'F3') {
       if (!this.flatSearchResults().length || this.searchBusy()) return;
       event.preventDefault();
@@ -360,7 +361,8 @@ export class MarkdownViewerComponent {
   };
 
   protected readonly onSearchNavigationKeydown = (event: KeyboardEvent): void => {
-    if (event.key !== 'F3' || !this.flatSearchResults().length || this.searchBusy()) return;
+    if (event.key !== 'F3' || event.ctrlKey || event.altKey || event.metaKey
+      || !this.flatSearchResults().length || this.searchBusy()) return;
     event.preventDefault();
     event.stopPropagation();
     this.navigateSearchResult(event.shiftKey ? -1 : 1);
@@ -368,7 +370,8 @@ export class MarkdownViewerComponent {
 
 
   protected readonly onSearchPanelKeydown = (event: KeyboardEvent): void => {
-    if (event.key !== 'F3' || !this.flatSearchResults().length || this.searchBusy()) return;
+    if (event.key !== 'F3' || event.ctrlKey || event.altKey || event.metaKey
+      || !this.flatSearchResults().length || this.searchBusy()) return;
     event.preventDefault();
     event.stopPropagation();
     this.navigateSearchResult(event.shiftKey ? -1 : 1);
