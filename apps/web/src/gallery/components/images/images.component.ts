@@ -191,14 +191,7 @@ export class ImagesComponent {
     const path = this.pendingKeyboardSelectionPath;
     this.pendingKeyboardSelectionPath = null;
     if (!path) return;
-    const startedAt = performance.now();
-    this.ngZone.run(() => {
-      this.selectedImagePathChanged.emit(path);
-      console.info('[Gallery.keyboardSelection] committed', JSON.stringify({
-        inAngularZone: NgZone.isInAngularZone(),
-        emitMs: Math.round((performance.now() - startedAt) * 10) / 10
-      }));
-    });
+    this.ngZone.run(() => this.selectedImagePathChanged.emit(path));
   }
 
   private focusGalleryHost(): void {
@@ -2093,20 +2086,10 @@ export class ImagesComponent {
 
 
   private readonly onDocumentKeydown = (event: KeyboardEvent): void => {
-    const isArrowKey = event.key === 'ArrowLeft' || event.key === 'ArrowRight'
-      || event.key === 'ArrowUp' || event.key === 'ArrowDown';
-    if (isArrowKey) {
-      const startedAt = performance.now();
-      this.onThumbnailListKeydown(event);
-      if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
-        console.info('[Gallery.keyboardSelection] keydown ' + JSON.stringify({
-          key: event.key,
-          inAngularZone: NgZone.isInAngularZone(),
-          handlerMs: Math.round((performance.now() - startedAt) * 10) / 10
-        }));
-      }
-      return;
-    }
+    // The document listener is registered outside Angular to avoid change
+    // detection for unrelated keys. Navigation keys must re-enter the zone:
+    // this also keeps async grid-navigation continuations in the zone, so
+    // every OS-generated repeat keydown refreshes the Browse selection.
     this.ngZone.run(() => this.onThumbnailListKeydown(event));
   };
 
