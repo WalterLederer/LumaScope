@@ -328,10 +328,13 @@ export class ImageView {
     this.focusImageSurfacePending.set(false);
   });
   private readonly viewModeGroup = viewChild<ElementRef<HTMLDivElement>>('viewModeGroup');
+  private readonly focusViewModePending = signal(false);
   private readonly viewModeFocusEffect = effect(() => {
-    if (this.activeImageSubTab() !== 'view') return;
+    if (!this.focusViewModePending()) return;
     const group = this.viewModeGroup()?.nativeElement;
-    if (group) group.focus({ preventScroll: true });
+    if (!group) return;
+    group.focus({ preventScroll: true });
+    this.focusViewModePending.set(false);
   });
 
   private readonly configuration = inject(Configuration);
@@ -1465,6 +1468,7 @@ export class ImageView {
   protected readonly setActiveImageSubTab = (tab: string): void => {
     if (!this.imageSubTabs.some(item => item.id === tab)) return;
     this.activeImageSubTab.set(tab);
+    if (tab === 'view') this.focusViewModePending.set(true);
     if (tab === 'hex') void this.loadHexRange(0);
     if (tab === 'cache') {
       this.refreshCurrentImageCache();
