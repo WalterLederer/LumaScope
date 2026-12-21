@@ -1374,8 +1374,17 @@ export class ImagesComponent {
       if (target.matches('button') && !target.closest('[data-image-path]')) return;
     }
     const host = this.elementRef.nativeElement as HTMLElement;
+    const document = host.ownerDocument;
+    const activeElement = document.activeElement;
+    // The document listener exists for Browse's global navigation, but it must
+    // not consume arrows while another pane (especially Favorites) owns focus.
+    // Check actual focus as well as the event target: document-level events can
+    // otherwise fall through when the event target is body/documentElement.
+    const browseHasFocus = activeElement === host || host.contains(activeElement);
+    const documentHasFocus = activeElement === document.body || activeElement === document.documentElement;
+    if (!browseHasFocus && !documentHasFocus) return;
     if (target instanceof Node && !host.contains(target)
-      && target !== host.ownerDocument.body && target !== host.ownerDocument.documentElement) return;
+      && target !== document.body && target !== document.documentElement) return;
 
     const isDetails = this.viewMode() === 'details' || this.viewMode() === 'details-no-thumbnails';
     const isThumbnailGrid = this.viewMode() === 'thumbnails' || this.viewMode() === 'tiles';
