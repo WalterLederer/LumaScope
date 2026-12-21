@@ -251,7 +251,7 @@
           } @else if (reverseGeocodingStatus().status === 'running') {
             <p class="reverse-geocoding-note">Running. The current request and queued provider requests are being processed. Remaining pending images are not automatically queued. Use Resolve locations to process pending entries.</p>
           } @else if (reverseGeocodingStatus().pending > 0) {
-            <p class="reverse-geocoding-note">Idle - {{ formatScanNumber(reverseGeocodingStatus().pending) }} images are unresolved but are not currently queued. They will not start automatically; use Resolve locations or Show address in the Location window to start lookups.</p>
+            <p class="reverse-geocoding-note">Idle - {{ formatScanNumber(reverseGeocodingStatus().pending) }} images are unresolved but are not currently queued. They will not start automatically; use Resolve locations or Show address in the Map window to start lookups.</p>
           } @else if (reverseGeocodingStatus().status === 'completed') {
             <p class="reverse-geocoding-note">Completed. All GPS images have either a resolved location or a recorded lookup error.</p>
           } @else {
