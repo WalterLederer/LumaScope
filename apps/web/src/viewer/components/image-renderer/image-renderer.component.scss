@@ -4,6 +4,11 @@
 
   .surface {
     position: absolute;
+
+    &:focus-visible {
+      outline: 2px solid var(--color-accent, #287fc1);
+      outline-offset: -2px;
+    }
     overflow: auto;
     scrollbar-width: auto;
     left: 0;
