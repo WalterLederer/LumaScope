@@ -1299,9 +1299,13 @@ export class ImagesComponent {
       const targetColumn = columns.find(column => column.dataset['tableColumnKey'] === columnKey);
       if (targetColumn) targetColumn.style.width = `${width}px`;
       this.detailColumnWidths.update(current => ({ ...current, [targetIndex]: storedWidth }));
-      table.dispatchEvent(new CustomEvent('table-column-resize-commit', {
-        detail: { columnKey }
-      }));
+      // A click on the resize handle without an actual width change must
+      // not expose the column-lock control.
+      if (Math.abs(width - startWidth) >= 1) {
+        table.dispatchEvent(new CustomEvent('table-column-resize-commit', {
+          detail: { columnKey }
+        }));
+      }
       console.info('[TableResizeTrace] browse-guide-commit ' + JSON.stringify({
         columnKey,
         eventType: upEvent.type,
