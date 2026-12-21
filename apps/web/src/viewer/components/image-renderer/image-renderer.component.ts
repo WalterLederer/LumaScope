@@ -178,12 +178,16 @@ export class ImageRendererComponent implements OnInit, OnDestroy {
   private splitPointerActive = false;
 
   protected readonly onSurfaceClick = (event: MouseEvent) => {
-    const mode = this.comparisonMode();
-    if (mode !== 'side-by-side' && mode !== 'stacked') {
+    if ((event.target as HTMLElement | null)?.closest('.comparison-split-handle')) {
       return;
     }
 
-    if ((event.target as HTMLElement | null)?.closest('.comparison-split-handle')) {
+    // Clicking the image transfers keyboard focus from sidebar controls to the
+    // viewer, so Left/Right browse images instead of changing View options.
+    this.viewportRef()?.nativeElement.focus({ preventScroll: true });
+
+    const mode = this.comparisonMode();
+    if (mode !== 'side-by-side' && mode !== 'stacked') {
       return;
     }
 
