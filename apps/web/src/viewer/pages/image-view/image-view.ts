@@ -391,6 +391,11 @@ export class ImageView {
   /* State */
   protected readonly selectedImage$ = this.viewNavigator.selectedImage();
   private readonly selectedImageSignal = toSignal(this.selectedImage$, { initialValue: null });
+  private readonly currentImageIsHdr = computed(() => {
+    const path = this.selectedImageSignal()?.path ?? '';
+    return path.toLowerCase().endsWith('.ohsp')
+      || imageDynamicRange(path, this.imageTags(), this.imageBitDepth()) === 'HDR';
+  });
   protected readonly selectedFileRecord = signal<PhotoDatabaseRecord | null>(null);
   private readonly selectedFileRecordEffect = effect(onCleanup => {
     const path = this.selectedImageSignal()?.path ?? '';
@@ -3191,7 +3196,7 @@ export class ImageView {
     event.preventDefault();
     event.stopPropagation();
 
-    const modes = this.isHdrImage
+    const modes = this.currentImageIsHdr()
       ? ['hdr', 'sdr', 'side-by-side', 'stacked', 'dual-side-by-side', 'dual-stacked'] as const
       : ['sdr'] as const;
     const currentIndex = modes.indexOf(this.comparisonMode());
