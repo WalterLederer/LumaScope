@@ -31,7 +31,7 @@ type MapColor = 'original' | 'light' | 'extra-light' | 'ultra-light' | 'dark' | 
   template: `
     <main class="map-window" [class.light-theme]="themeService.current() === 'light'">
       <header class="map-titlebar">
-        <div class="map-title"><span class="map-title-icon">⌖</span><strong>Image location</strong></div>
+        <div class="map-title"><span class="map-title-icon">⌖</span><strong>Map</strong></div>
         <div class="map-title-actions">
           <span class="map-coordinates">
             <span>{{ coordinateLabel() }}</span>
