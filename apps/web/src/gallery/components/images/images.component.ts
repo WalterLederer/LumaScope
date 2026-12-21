@@ -709,37 +709,29 @@ export class ImagesComponent {
     Math.max(1, Math.ceil(Math.max(200, this.detailViewportHeight()) / this.detailVirtualRowHeight()) + this.detailVirtualOverscan * 2)
   );
   readonly detailVirtualStart = computed(() => {
-    if (this.galleryState.dataSourceValue() === 'filesystem') return 0;
-    // The database source renders a bounded window with DOM overscan.
+    // Both sources virtualize the DOM. File mode keeps all file records in
+    // memory; database mode additionally offsets the visible slice by its
+    // bounded data window.
     const globalRequested = Math.max(0, this.detailFirstVisibleIndex() - this.detailVirtualOverscan);
     const localRequested = Math.max(0, globalRequested - this.windowStart());
     return Math.min(localRequested, Math.max(0, this.sortedDetailImages().length - this.detailVirtualCount()));
   });
   readonly visibleDetailImages = computed(() => {
     const images = this.sortedDetailImages();
-    // Filesystem mode intentionally renders every file; no DOM virtualization.
-    if (this.galleryState.dataSourceValue() === 'filesystem') return images;
     return images.slice(this.detailVirtualStart(), this.detailVirtualStart() + this.detailVirtualCount());
   });
   readonly detailImageIndexStart = computed(() =>
-    this.galleryState.dataSourceValue() === 'filesystem'
-      ? 0
-      : this.windowStart() + this.detailVirtualStart()
+    this.windowStart() + this.detailVirtualStart()
   );
   readonly thumbnailImageIndexStart = computed(() =>
-    this.galleryState.dataSourceValue() === 'filesystem'
-      ? 0
-      : this.windowStart() + this.thumbnailVirtualStart()
+    this.windowStart() + this.thumbnailVirtualStart()
   );
   readonly detailVirtualTopSpacer = computed(() =>
-    this.galleryState.dataSourceValue() === 'filesystem'
-      ? 0
-      : (this.windowStart() + this.detailVirtualStart()) * this.detailVirtualRowHeight()
+    (this.windowStart() + this.detailVirtualStart()) * this.detailVirtualRowHeight()
   );
   readonly detailVirtualBottomSpacer = computed(() => {
-    if (this.galleryState.dataSourceValue() === 'filesystem') return 0;
-    // The database window is bounded, so its scroll surface represents the
-    // complete result set and can request subsequent windows.
+    // File mode uses the complete in-memory list; database mode represents
+    // the complete result set around its bounded data window.
     const renderedTotal = Math.max(this.totalFileCount(), this.windowStart() + this.sortedDetailImages().length);
     return Math.max(0,
       renderedTotal - this.windowStart() - this.detailVirtualStart() - this.visibleDetailImages().length
@@ -747,7 +739,6 @@ export class ImagesComponent {
   });
   private readonly thumbnailVirtualOverscanRows = 2;
   readonly thumbnailVirtualGlobalStart = computed(() => {
-    if (this.galleryState.dataSourceValue() === 'filesystem') return 0;
     const columns = Math.max(1, this.thumbnailColumns());
     const rowHeight = Math.max(1, this.thumbnailRowHeight());
     const firstVisibleRow = Math.max(0, Math.floor(this.detailScrollTop() / rowHeight));
@@ -755,10 +746,9 @@ export class ImagesComponent {
     return Math.max(0, firstRenderedRow * columns - this.browseFolders().length);
   });
   readonly thumbnailVirtualStart = computed(() => {
-    if (this.galleryState.dataSourceValue() === 'filesystem') return 0;
     // Keep the requested global slice independent from the currently loaded
-    // DB page. If the viewport has moved beyond that page, render no stale
-    // tail item while the matching page is being fetched.
+    // DB page. In file mode windowStart is zero and the complete list is
+    // already available.
     return Math.min(
       Math.max(0, this.thumbnailVirtualGlobalStart() - this.windowStart()),
       this.images()?.length ?? 0
@@ -807,8 +797,6 @@ export class ImagesComponent {
 
   readonly visibleThumbnailImages = computed(() => {
     const images = this.images() ?? [];
-    // Filesystem mode intentionally renders every tile; no DOM virtualization.
-    if (this.galleryState.dataSourceValue() === 'filesystem') return images;
     const columns = Math.max(1, this.thumbnailColumns());
     const rowsInViewport = Math.ceil(Math.max(200, this.detailViewportHeight()) / Math.max(1, this.thumbnailRowHeight()));
     const count = (rowsInViewport + this.thumbnailVirtualOverscanRows * 2 + 1) * columns;
@@ -816,7 +804,6 @@ export class ImagesComponent {
     return images.slice(start, start + count);
   });
   readonly thumbnailVirtualNeedsTopSpacer = computed(() => {
-    if (this.galleryState.dataSourceValue() === 'filesystem') return false;
     const fileStart = this.thumbnailVirtualGlobalStart();
     if (fileStart <= 0) return false;
     const columns = Math.max(1, this.thumbnailColumns());
@@ -829,7 +816,6 @@ export class ImagesComponent {
     return globalStartRow > folderEndRow;
   });
   readonly thumbnailVirtualTopSpacer = computed(() => {
-    if (this.galleryState.dataSourceValue() === 'filesystem') return 0;
     const columns = Math.max(1, this.thumbnailColumns());
     const folderCount = this.browseFolders().length;
     const globalStart = folderCount + this.thumbnailVirtualGlobalStart();
@@ -841,7 +827,6 @@ export class ImagesComponent {
   // when the column count is six). Invisible leading cells preserve each
   // file's absolute row/column position in the flex grid.
   readonly thumbnailVirtualLeadingSpacers = computed(() => {
-    if (this.galleryState.dataSourceValue() === 'filesystem') return [];
     const columns = Math.max(1, this.thumbnailColumns());
     const fileStart = this.thumbnailVirtualGlobalStart();
     const folderCount = this.browseFolders().length;
@@ -852,7 +837,6 @@ export class ImagesComponent {
     return Array.from({ length: leadingCells }, (_, index) => index);
   });
   readonly thumbnailVirtualBottomSpacer = computed(() => {
-    if (this.galleryState.dataSourceValue() === 'filesystem') return 0;
     const columns = Math.max(1, this.thumbnailColumns());
     const folderCount = this.browseFolders().length;
     const totalRows = Math.ceil((folderCount + this.totalFileCount()) / columns);
