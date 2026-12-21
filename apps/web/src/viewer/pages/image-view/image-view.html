@@ -8,7 +8,7 @@
 <ng-template #imageSidebarTabBar let-closeSidebar="closeSidebar">
   <nav class="image-sidebar-tabs" role="tablist" aria-label="Image settings tabs">
     @for (tab of imageSidebarTabs; track tab.id) {
-      <button type="button" role="tab"
+      <button tabindex="-1" type="button" role="tab"
               [class.active]="activeImageSidebarTab() === tab.id"
               [class.tabs-right-start]="tab.id === 'general'"
               [attr.aria-selected]="activeImageSidebarTab() === tab.id"
@@ -192,7 +192,7 @@
   @if (!fullScreen && controlsSidebarVisible()) {
     <aside class="image-controls-sidebar" [class.sidebar-left]="sidebarOnLeft()" [class.location-tab-active]="activeImageSidebarTab() === 'location'" [class.help-tab-active]="activeImageSidebarTab() === 'help'" [class.hex-tab-active]="activeImageSidebarTab() === 'image' && activeImageSubTab() === 'hex'" [class.ocr-tab-active]="activeImageSidebarTab() === 'image' && activeImageSubTab() === 'ocr'" aria-label="Image controls" [style.width.px]="sidebarWidth()">
       <ng-container [ngTemplateOutlet]="imageSidebarTabBar" [ngTemplateOutletContext]="{ closeSidebar: toggleControlsSidebar }" />
-      @if (activeImageSidebarTab() === 'image') { <nav class="image-sidebar-tabs image-sidebar-subtabs" role="tablist" aria-label="Image detail tabs">@for (tab of imageSubTabs; track tab.id) { <button type="button" role="tab" [class.active]="activeImageSubTab() === tab.id" [attr.aria-selected]="activeImageSubTab() === tab.id" (click)="setActiveImageSubTab(tab.id)">{{tab.label}}</button> }</nav> }
+      @if (activeImageSidebarTab() === 'image') { <nav class="image-sidebar-tabs image-sidebar-subtabs" role="tablist" aria-label="Image detail tabs">@for (tab of imageSubTabs; track tab.id) { <button tabindex="-1" type="button" role="tab" [class.active]="activeImageSubTab() === tab.id" [attr.aria-selected]="activeImageSubTab() === tab.id" (click)="setActiveImageSubTab(tab.id)">{{tab.label}}</button> }</nav> }
       <div class="sidebar-resize-handle" role="separator" aria-orientation="vertical" aria-label="Resize sidebar" title="Drag to resize sidebar" (pointerdown)="startSidebarResize($event)"></div>
       @if (activeImageSidebarTab() === 'memory') {
         <app-renderer-memory-panel [enabled]="activeImageSidebarTab() === 'memory'" windowLabel="Main window">
