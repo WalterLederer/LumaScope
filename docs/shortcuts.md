@@ -2,7 +2,7 @@
 
 [Back to README](../README.md)
 
-The Help reference lists **15 shortcuts**. Global shortcuts are registered through Electron and remain available when LumaScope is not focused. Local shortcuts work while the application is active.
+The Help reference lists **17 shortcuts**. Global shortcuts are registered through Electron and remain available when LumaScope is not focused. Local shortcuts work while the application is active.
 
 | Key shortcut | Function | Global |
 | --- | --- | --- |
@@ -11,6 +11,7 @@ The Help reference lists **15 shortcuts**. Global shortcuts are registered throu
 | `Space / → / Page Down` | Show the next image, unless the pointer is over the location map. | No |
 | `← / Page Up` | Show the previous image, unless the pointer is over the location map. | No |
 | `Esc` | Switch to the Browse tab in the main window; dismiss an active dialog first. | No |
+| `F6` | Switch focus between the Favorites tree and the Browse list. | No |
 | `+ / =` | Zoom in; in Browse, increase thumbnail size; over the location map, zoom the map in. | No |
 | `- / _` | Zoom out; in Browse, decrease thumbnail size; over the location map, zoom the map out. | No |
 | `V` | Cycle image comparison modes. | No |
