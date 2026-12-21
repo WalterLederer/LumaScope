@@ -8,6 +8,9 @@
 
 <div #surface
      class="surface"
+     tabindex="0"
+     role="region"
+     aria-label="Image viewer. Use Left and Right arrow keys to browse images."
      [class.dual-side-by-side-surface]="comparisonMode() === 'dual-side-by-side'"
      [class.dual-stacked-surface]="comparisonMode() === 'dual-stacked'"
      [class.pannable-surface]="location.zoom !== 'fit' && comparisonMode() !== 'dual-side-by-side' && comparisonMode() !== 'dual-stacked'"
