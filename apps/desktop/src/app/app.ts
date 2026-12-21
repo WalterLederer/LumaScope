@@ -727,7 +727,7 @@ export default class App {
       resizable: true,
       frame: true,
       transparent: false,
-      title: App.windowTitle('LOCATION'),
+      title: App.windowTitle('MAP'),
       webPreferences: {
         contextIsolation: true,
         backgroundThrottling: false,
@@ -735,7 +735,7 @@ export default class App {
       }
     });
     App.mapWindow.setMenu(null);
-    const mapWindowTitle = App.windowTitle('LOCATION');
+    const mapWindowTitle = App.windowTitle('MAP');
     App.mapWindow.webContents.on('page-title-updated', event => {
       event.preventDefault();
       App.mapWindow?.setTitle(mapWindowTitle);
