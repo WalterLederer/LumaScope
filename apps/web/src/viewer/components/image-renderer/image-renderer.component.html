@@ -16,6 +16,7 @@
      [class.pannable-surface]="location.zoom !== 'fit' && comparisonMode() !== 'dual-side-by-side' && comparisonMode() !== 'dual-stacked'"
      [style.zoom]="location.pixelRatio"
      (click)="onSurfaceClick($event)"
+     (pointerdown)="focusViewer()"
      (mousedown)="onMouseDown($event)"
      (mousemove)="onSurfaceMouseMove($event)"
      (mouseleave)="onSurfaceMouseLeave()"
