@@ -81,6 +81,7 @@ export class ImageGridComponent {
     const api = this.desktopApi?.MapWindow;
     if (!folderPath || !api) return;
     event.preventDefault();
+    event.stopPropagation();
     void api.open(null, null, undefined, null, folderPath);
   };
 
