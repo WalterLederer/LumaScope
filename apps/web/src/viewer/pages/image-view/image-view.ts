@@ -1,6 +1,6 @@
 import { Dialog } from '@angular/cdk/dialog';
 import { AsyncPipe, DecimalPipe, DOCUMENT, NgTemplateOutlet } from '@angular/common';
-import { ChangeDetectionStrategy, Component, computed, DestroyRef, HostListener, effect, ElementRef, inject, signal, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, DestroyRef, effect, ElementRef, inject, signal, viewChild } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { ConfirmationDialogComponent, SliderComponent, ButtonTooltipDirective} from '@light-matter/ui';
@@ -16,7 +16,6 @@ import { formatNumber } from '../../../ui/utils/format-number';
 import { SettingsPanelComponent } from '../../../settings/components/settings-dialog/settings-dialog.component';
 import { Configuration } from '../../../system/services/configuration/configuration';
 import { ThemeService } from '../../../system/services/theme/theme.service';
-import { Keyboard } from '../../../system/services/keyboard/keyboard';
 import { CaptureHotkeyService } from '../../../capture/capture-hotkey.service';
 import { ExifInfoComponent } from '../../components/exif-info/exif-info.component';
 import { ImageRendererComponent } from '../../components/image-renderer/image-renderer.component';
@@ -159,7 +158,12 @@ const loadLeaflet = (document: Document): Promise<LeafletApi> => {
   ],
   templateUrl: './image-view.html',
   styleUrls: ['./image-view.scss', './image-view-controls.scss'],
-  host: { '[class.decoding]': 'isDecoding()', '[class.browse-layout]': "activeImageSidebarTab() === 'gallery'" },
+  host: {
+    '[class.decoding]': 'isDecoding()',
+    '[class.browse-layout]': "activeImageSidebarTab() === 'gallery'",
+    '(keydown)': 'onImageViewKeydown($event)',
+    '(keyup)': 'onImageViewKeyup($event)'
+  },
   changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class ImageView {
@@ -180,8 +184,6 @@ export class ImageView {
   protected readonly galleryDiagnosticLoadedCount = computed(() => this.galleryDiagnosticImages().length);
   protected readonly galleryDiagnosticTotalCount = this.galleryState.totalFileCount;
   protected readonly galleryDiagnosticWindowStart = this.galleryState.galleryWindowStart;
-
-  private readonly keyboard = inject(Keyboard);
 
   private readonly captureHotkeyService = inject(CaptureHotkeyService);
 
@@ -3072,7 +3074,6 @@ export class ImageView {
       this.desktop?.HdrSource.release().catch(() => undefined);
     });
 
-    this.trackKeyboard();
 
     // Global capture shortcuts must work even when the Capture tab is not mounted.
     // Open the tab first; the shared pending action is consumed by CapturePanelComponent.
@@ -4443,139 +4444,67 @@ export class ImageView {
     }
   };
 
-  private readonly trackKeyboard = () => {
-    // Escape is handled only while the image surface owns focus. Dialogs and
-    // other focused controls therefore keep their native keyboard behavior.
-    this.keyboard.keydown()
-      .pipe(takeUntilDestroyed())
-      .subscribe(event => {
-        const target = event.target;
-        const mapHasFocus = target instanceof HTMLElement && !!target.closest('.leaflet-container');
-        if (mapHasFocus && this.isPointerOverLocationMap) {
-          if (event.key.startsWith('Arrow') || ['+', '=', 'Add', '-', '_', 'Subtract'].includes(event.key)) {
-            event.preventDefault();
-          }
-          return;
-        }
-        if (!this.imageRenderer()?.hasFocus()) return;
-        if (event.key === 'Escape' ||
-            event.key === ' ' || event.key === 'Spacebar' || event.key === 'Space' ||
-            event.key === 'ArrowRight' || event.key === 'ArrowLeft' ||
-            event.key === 'PageDown' || event.key === 'PageUp') {
-          event.preventDefault();
-        }
-      });
-
-    this.keyboard.keyup()
-      .pipe(takeUntilDestroyed())
-      .subscribe(event => {
-        const target = event.target;
-        const mapHasFocus = target instanceof HTMLElement && !!target.closest('.leaflet-container');
-        if (mapHasFocus && this.isPointerOverLocationMap) {
-          if (event.key.startsWith('Arrow')) {
-            event.preventDefault();
-            event.stopPropagation();
-            const horizontal = event.key === 'ArrowLeft' ? -80 : event.key === 'ArrowRight' ? 80 : 0;
-            const vertical = event.key === 'ArrowUp' ? -80 : event.key === 'ArrowDown' ? 80 : 0;
-            this.locationMapInstance?.panBy([horizontal, vertical], { animate: false });
-            return;
-          }
-          if (['+', '=', 'Add', '-', '_', 'Subtract'].includes(event.key)) {
-            event.preventDefault();
-            event.stopPropagation();
-            const zoomIn = event.key === '+' || event.key === '=' || event.key === 'Add';
-            this.adjustLocationMapZoom(zoomIn ? 1 : -1);
-            return;
-          }
-        }
-
-        // Image actions are available only while the image surface itself owns focus.
-        // HEX, View, dialogs, and all other controls keep their own keyboard behavior.
-        const imageSurfaceFocused = this.imageRenderer()?.hasFocus() === true;
-        if (!imageSurfaceFocused) return;
-
-        if (event.key === 'Escape') {
-          event.preventDefault();
-          if (this.activeImageSidebarTab() !== 'gallery') {
-            this.setActiveImageSidebarTab('gallery');
-          }
-          return;
-        }
-
-        if (event.key === ' ' || event.key === 'Spacebar' || event.key === 'Space' ||
-            event.key === 'ArrowRight' || event.key === 'PageDown') {
-          event.preventDefault();
-          this.traceDebugSwitching(`key ${event.key}`);
-          this.hasNext$
-            .pipe(take(1), filter(flag => flag))
-            .subscribe(() => this.nextPhoto());
-          return;
-        }
-
-        if (event.key === 'ArrowLeft' || event.key === 'PageUp') {
-          event.preventDefault();
-          this.traceDebugSwitching(`key ${event.key}`);
-          this.hasPrevious$
-            .pipe(take(1), filter(flag => flag))
-            .subscribe(() => this.prevPhoto());
-          return;
-        }
-
-        if ((event.shiftKey && event.key !== '+' && event.key !== '_') || event.ctrlKey || event.altKey || event.metaKey) {
-          return;
-        }
-
-        if (event.key === '+' || event.key === '=' || event.key === 'Add') {
-          event.preventDefault();
-          this.zoomIn();
-          return;
-        }
-        if (event.key === '-' || event.key === '_' || event.key === 'Subtract') {
-          event.preventDefault();
-          this.zoomOut();
-          return;
-        }
-
-        if (event.key === 'v' || event.key === 'V') {
-          this.cycleComparisonMode();
-          return;
-        }
-
-        if (event.key === 'F8') {
-          event.preventDefault();
-          this.copyPhoto();
-          return;
-        }
-
-        if (event.key === 'i' || event.key === 'I') {
-          event.preventDefault();
-          this.loupeRgbExpanded.set(!this.loupeRgbExpanded());
-          return;
-        }
-
-        if (event.key === 'm' || event.key === 'M') {
-          event.preventDefault();
-          const enabled = !this.loupeEnabled();
-          const sections = { ...this.sidebarSections(), loupe: enabled };
-          this.sidebarSections.set(sections);
-          this.configuration.updateSystemConfig({ imageSidebarSections: sections });
-          void this.toggleLoupe(enabled);
-          return;
-        }
-
-        switch (event.key.toLowerCase()) {
-          case 'h':
-            this.toggleHistogram();
-            break;
-          case 'delete':
-            event.preventDefault();
-            this.deletePhoto();
-            break;
-          case 'f':
-          case 'f11':
-            this.toggleFullScreen().then();
-            break;
-        }
-      });
+  protected readonly onImageViewKeydown = (event: KeyboardEvent): void => {
+    if (!this.imageRenderer()?.hasFocus() || event.ctrlKey || event.altKey || event.metaKey) return;
+    const key = event.key;
+    if (event.shiftKey && !['+', '=', 'Add'].includes(key)) return;
+    if ([
+      'ArrowLeft', 'ArrowRight', ' ', 'Spacebar', 'Space',
+      '+', '=', 'Add', '-', '_', 'Subtract',
+      'c', 'C', 'F8', 'Delete', 'f', 'F', 'h', 'H', 'm', 'M'
+    ].includes(key)) {
+      event.preventDefault();
+    }
   };
+
+  protected readonly onImageViewKeyup = (event: KeyboardEvent): void => {
+    if (!this.imageRenderer()?.hasFocus() || event.ctrlKey || event.altKey || event.metaKey) return;
+    if (event.shiftKey && !['+', '=', 'Add'].includes(event.key)) return;
+
+    if (event.key === 'ArrowLeft') {
+      event.preventDefault();
+      this.traceDebugSwitching('key ArrowLeft');
+      this.hasPrevious$.pipe(take(1), filter(flag => flag)).subscribe(() => this.prevPhoto());
+      return;
+    }
+    if (event.key === 'ArrowRight' || event.key === ' ' || event.key === 'Spacebar' || event.key === 'Space') {
+      event.preventDefault();
+      this.traceDebugSwitching(`key ${event.key}`);
+      this.hasNext$.pipe(take(1), filter(flag => flag)).subscribe(() => this.nextPhoto());
+      return;
+    }
+    if (event.key === '+' || event.key === '=' || event.key === 'Add') {
+      event.preventDefault();
+      this.zoomIn();
+      return;
+    }
+    if (event.key === '-' || event.key === '_' || event.key === 'Subtract') {
+      event.preventDefault();
+      this.zoomOut();
+      return;
+    }
+    if (event.key === 'c' || event.key === 'C' || event.key === 'F8') {
+      event.preventDefault();
+      this.copyPhoto();
+      return;
+    }
+    if (event.key.toLowerCase() === 'delete') {
+      event.preventDefault();
+      this.deletePhoto();
+      return;
+    }
+    if (event.key === 'f' || event.key === 'F') {
+      event.preventDefault();
+      void this.toggleFullScreen();
+      return;
+    }
+    if (event.key === 'h' || event.key === 'H') {
+      if (this.loupeEnabled()) this.loupeRgbExpanded.set(!this.loupeRgbExpanded());
+      return;
+    }
+    if (event.key === 'm' || event.key === 'M') {
+      event.preventDefault();
+      void this.openLocationWindow();
+    }
+  };;
 }
