@@ -3,7 +3,7 @@ import { DOCUMENT } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, DestroyRef, effect, ElementRef, inject, input, output, signal, viewChild } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
-import { distinctUntilChanged, fromEvent, map } from 'rxjs';
+import { distinctUntilChanged, map } from 'rxjs';
 import {
   ActionButtonComponent,
   IconComponent,
@@ -12,7 +12,7 @@ import {
   TextComponent,
   TitleComponent,
   ToolbarComponent, ButtonTooltipDirective} from '@light-matter/ui';
-import { CacheDirectoryStats } from 'internal-api';
+import { CacheDirectoryStats, Desktop } from 'internal-api';
 import {
   allSortDirections,
   allSortTypes,
@@ -63,14 +63,25 @@ import { getCachedFileTypeIcon } from '../../../ui/utils/file-type-icon-cache';
 })
 export class ImageGridComponent {
   protected readonly onBrowseKeydown = (event: KeyboardEvent): void => {
-    if (event.code !== 'F6' || event.repeat || event.ctrlKey || event.altKey || event.metaKey) return;
-    const treeHost = this.document.querySelector<HTMLElement>(
-      '.gallery-folder-tree .tree-branch.root-folder > ui-tree-node'
-    );
-    if (!treeHost) return;
+    if (event.repeat || event.ctrlKey || event.altKey || event.metaKey) return;
+    if (event.code === 'F6') {
+      const treeHost = this.document.querySelector<HTMLElement>(
+        '.gallery-folder-tree .tree-branch.root-folder > ui-tree-node'
+      );
+      if (!treeHost) return;
+      event.preventDefault();
+      event.stopPropagation();
+      treeHost.focus({ preventScroll: true });
+      return;
+    }
+    if (event.code !== 'KeyM') return;
+    const target = event.target;
+    if (target instanceof HTMLElement && target.closest('input, textarea, select, [contenteditable="true"]')) return;
+    const folderPath = this.selectedLocation();
+    const api = this.desktopApi?.MapWindow;
+    if (!folderPath || !api) return;
     event.preventDefault();
-    event.stopPropagation();
-    treeHost.focus({ preventScroll: true });
+    void api.open(null, null, undefined, null, folderPath);
   };
 
   /* Inputs */
@@ -91,6 +102,8 @@ export class ImageGridComponent {
   readonly thumbSize = input<ThumbnailSize>(defaultThumbnailSize);
 
   private readonly document = inject(DOCUMENT);
+
+  private readonly desktopApi = (this.document.defaultView as unknown as { desktop?: Desktop } | null)?.desktop;
 
   private readonly readStoredViewMode = (): GalleryViewMode => {
     try {
@@ -1341,20 +1354,7 @@ export class ImageGridComponent {
       void this.refreshDirectoryCacheStats();
     });
 
-    fromEvent<KeyboardEvent>(this.document, 'keyup')
-      .pipe(takeUntilDestroyed())
-      .subscribe(event => {
-        if (event.ctrlKey || event.altKey || event.metaKey) return;
-        const target = event.target;
-        if (target instanceof HTMLElement && target.matches('input, textarea, select, [contenteditable="true"]')) return;
-        if (event.key === '+' || event.key === '=' || event.key === 'Add') {
-          event.preventDefault();
-          this.adjustThumbnailSize(1);
-        } else if (event.key === '-' || event.key === '_' || event.key === 'Subtract') {
-          event.preventDefault();
-          this.adjustThumbnailSize(-1);
-        }
-      });
+
 
     this.detailFontSizeSlider.valueChanges
       .pipe(
