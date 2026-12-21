@@ -213,7 +213,7 @@ export class ImageView {
   };
 
   private readonly openLocationWindowAfterCache = async (directory: string): Promise<void> => {
-    console.warn('[StartupTiming] Location window open flow started after database synchronization', {
+    console.warn('[StartupTiming] Map window open flow started after database synchronization', {
       timestamp: new Date().toISOString(),
       rendererElapsedMs: Math.round(performance.now()),
       directory,
@@ -231,20 +231,20 @@ export class ImageView {
       const completeness = await this.checkLocationPhotoDatabase(directory, recursive);
       if (completeness.missingCount > 0) {
         this.document.defaultView?.alert(
-          `The photo database is still incomplete: ${completeness.missingCount} of ${completeness.total} images are missing current records. The Location window was not opened.`
+          `The photo database is still incomplete: ${completeness.missingCount} of ${completeness.total} images are missing current records. The Map window was not opened.`
         );
         return;
       }
       await this.setDetachedMapWindowOpen(true);
     } catch (error) {
       this.document.defaultView?.alert(
-        `Could not synchronize the photo database for this location: ${error instanceof Error ? error.message : String(error)}. The Location window was not opened.`
+        `Could not synchronize the photo database for this location: ${error instanceof Error ? error.message : String(error)}. The Map window was not opened.`
       );
     }
   };
 
   protected readonly openLocationWindow = async (): Promise<void> => {
-    console.warn('[StartupTiming] Location window open requested in renderer', {
+    console.warn('[StartupTiming] Map window open requested in renderer', {
       timestamp: new Date().toISOString(),
       rendererElapsedMs: Math.round(performance.now()),
       alreadyOpen: this.detachedMapWindowOpen(),
@@ -265,7 +265,7 @@ export class ImageView {
         if (completeness.missingCount > 0) {
           ConfirmationDialogComponent.open(this.dialog, {
             title: 'Photo database incomplete',
-            description: `${completeness.missingCount} of ${completeness.total} images in the current folder are missing database records or have changed since the last scan. Synchronize the photo database now before opening the Location window?`,
+            description: `${completeness.missingCount} of ${completeness.total} images in the current folder are missing database records or have changed since the last scan. Synchronize the photo database now before opening the Map window?`,
             confirmLabel: 'Synchronize database',
             defaultAction: 'confirm'
           }).pipe(take(1)).subscribe(() => {
@@ -275,7 +275,7 @@ export class ImageView {
         }
       } catch (error) {
         this.document.defaultView?.alert(
-          `Could not verify the photo database for the current folder: ${error instanceof Error ? error.message : String(error)}. The Location window was not opened.`
+          `Could not verify the photo database for the current folder: ${error instanceof Error ? error.message : String(error)}. The Map window was not opened.`
         );
         return;
       }
@@ -288,7 +288,7 @@ export class ImageView {
     const api = this.desktopApi?.MapWindow;
     if (!api) return;
     if (open) {
-      console.warn('[StartupTiming] Location window open dispatched from renderer', {
+      console.warn('[StartupTiming] Map window open dispatched from renderer', {
         timestamp: new Date().toISOString(),
         rendererElapsedMs: Math.round(performance.now()),
         hasCoordinates: Boolean(coordinates),
@@ -2896,7 +2896,7 @@ export class ImageView {
     // The first transition to "open" only acknowledges a window that was
     // opened elsewhere (for example by the Gallery L shortcut). Do not send a
     // second open request at that point; subsequent selection changes should
-    // still keep the already-open Location window synchronized.
+    // still keep the already-open Map window synchronized.
     let detachedMapWindowWasOpen = false;
     effect(() => {
       const isOpen = this.detachedMapWindowOpen();
