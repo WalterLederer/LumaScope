@@ -235,10 +235,8 @@ export class ImageGridComponent {
     this.detailViewportHeight.set(viewport.clientHeight);
     this.detailHeaderHeight.set(header?.getBoundingClientRect().height ?? 0);
 
-    // Filesystem mode has the complete list and renders every row/tile.
-    // It does not need scroll-driven DOM virtualization or window paging.
-    if (this.dataSource() === 'filesystem') return;
-
+    // Both sources use the scroll position to virtualize the rendered DOM.
+    // Only database mode needs the additional bounded-window paging below.
     const images = this.images() ?? [];
     const windowStart = this.galleryState.galleryWindowStart();
     const viewMode = this.viewMode();
@@ -312,9 +310,8 @@ export class ImageGridComponent {
       const lastVisibleIndex = lastVisibleRowIndex - folderCount;
       this.detailFirstVisibleIndex.set(Math.max(0, firstVisibleIndex));
 
-      // Filesystem mode keeps the complete directory file list in memory.
-      // Only the table's visible DOM rows are virtualized; never replace the
-      // underlying file list with a moving 250-file window.
+      // File mode keeps the complete directory list in memory. It stops
+      // here after updating the DOM virtual range; only DB mode pages data.
       if (this.dataSource() === 'filesystem' || lastVisibleIndex < 0) return;
 
       const hasMoreAfterWindow = !this.galleryState.totalFileCountKnown()
