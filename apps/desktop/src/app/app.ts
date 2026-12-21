@@ -872,7 +872,7 @@ export default class App {
       width, height, minWidth: 420, minHeight: 320,
       parent: App.mainWindow, show: false, frame: false, transparent: true,
       backgroundColor: '#00000000', resizable: false, movable: true, hasShadow: true,
-      skipTaskbar: true, title: App.windowTitle('LOCATION OVERLAY'),
+      skipTaskbar: true, title: App.windowTitle('MAP OVERLAY'),
       webPreferences: { contextIsolation: true, backgroundThrottling: false, preload: join(__dirname, 'main.preload.js') }
     });
     App.mapOverlayWindow.setMenu(null);
