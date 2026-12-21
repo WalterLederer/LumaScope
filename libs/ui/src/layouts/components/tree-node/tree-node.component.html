@@ -11,6 +11,7 @@
               [cdkMenuTriggerData]="{ data: currentNode }"
               [attr.aria-label]="isRootNode() ? 'My PC actions' : 'Favourite actions for ' + currentNode.label"
               aria-haspopup="menu"
+              tabindex="-1"
               title="Actions"
               uiStopPropagation>☰</button>
     } @else if (inlineActions() && level() <= 1 && currentMenu === null) {
@@ -56,6 +57,7 @@
               [cdkMenuTriggerData]="{ data: currentNode }"
               [attr.aria-label]="isRootNode() ? 'My PC actions' : 'Favourite actions for ' + currentNode.label"
               aria-haspopup="menu"
+              tabindex="-1"
               title="Actions"
               uiStopPropagation>☰</button>
     } @else if (inlineActions() && level() <= 1 && currentMenu === null) {
