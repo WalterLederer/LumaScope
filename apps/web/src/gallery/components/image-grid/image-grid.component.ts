@@ -1240,7 +1240,7 @@ export class ImageGridComponent {
         }
         this.detailScrollTop.set(viewport.scrollTop);
         this.detailViewportHeight.set(viewport.clientHeight);
-        if (this.dataSource() !== 'filesystem') this.updateThumbnailGridGeometry(viewport);
+        this.updateThumbnailGridGeometry(viewport);
       };
       const win = viewport.ownerDocument.defaultView;
       let frame = 0;
