@@ -1418,6 +1418,7 @@ export class ImageView {
 
   protected readonly onImageSidebarTabClick = (tab: string): void => {
     if (tab === 'image') {
+      this.focusImageSurfacePending.set(true);
       const markedPath = this.gallerySelectedFilePath();
       const currentlyOpenedPath = this.selectedImageSignal()?.path ?? null;
       const normalizeFilePath = (path: string | null): string =>
@@ -3179,6 +3180,10 @@ export class ImageView {
     if (this.hdrImageAdjustmentActive()) void this.renderHdrImageAdjustments(true);
   };
 
+  protected readonly focusViewModeGroup = (): void => {
+    this.viewModeGroup()?.nativeElement.focus({ preventScroll: true });
+  };
+
   protected readonly onViewModeKeyDown = (event: KeyboardEvent): void => {
     const direction = event.key === 'ArrowRight' || event.key === 'ArrowDown' ? 1
       : event.key === 'ArrowLeft' || event.key === 'ArrowUp' ? -1 : 0;
@@ -4435,7 +4440,11 @@ export class ImageView {
     this.keyboard.keydown()
       .pipe(takeUntilDestroyed())
       .subscribe(event => {
-        if (event.key === 'Escape' && this.imageRenderer()?.hasFocus()) {
+        if (!this.imageRenderer()?.hasFocus()) return;
+        if (event.key === 'Escape' ||
+            event.key === ' ' || event.key === 'Spacebar' || event.key === 'Space' ||
+            event.key === 'ArrowRight' || event.key === 'ArrowLeft' ||
+            event.key === 'PageDown' || event.key === 'PageUp') {
           event.preventDefault();
         }
       });
