@@ -8,20 +8,6 @@
 }
 
 
-/* Popup/menu hover colors fade back to their neutral surface while the pointer remains. */
-@keyframes lumascope-menu-item-hover-fade {
-  from { background-color: var(--color-surface-default-medium, #444); }
-  to { background-color: transparent; }
-}
-@keyframes lumascope-menu-delete-hover-fade {
-  from { background-color: color-mix(in srgb, var(--color-status-danger, #ff6b6b) 14%, transparent); }
-  to { background-color: transparent; }
-}
-@keyframes lumascope-menu-trigger-hover-fade {
-  from { background-color: var(--color-surface-default-medium, #444); border-color: var(--color-content-default-medium, #999); }
-  to { background-color: var(--color-surface-default-low, #252525); border-color: var(--color-content-default-low, #666); }
-}
-
 /* One popup surface and one item treatment for map, thumbnail and CDK menus. */
 html body .gpx-row-action-menu,
 html body .detail-row-action-menu,
@@ -63,14 +49,6 @@ html body app-map-window .map-window .gpx-row-action-menu button:hover:not(:disa
 html body app-map-window .map-window .offline-row-action-menu button:hover:not(:disabled) {
   background: var(--color-surface-default-medium, #444);
 }
-html body .gpx-row-action-menu button:hover:not(:disabled),
-html body .detail-row-action-menu button:hover:not(:disabled),
-html body ui-popup-menu button:hover:not(:disabled),
-html body .gallery-location-menu-action:hover:not(:disabled),
-html body app-map-window .map-window .gpx-row-action-menu button:hover:not(:disabled),
-html body app-map-window .map-window .offline-row-action-menu button:hover:not(:disabled) {
-  animation: lumascope-menu-item-hover-fade 220ms ease-out forwards !important;
-}
 html body .gpx-row-action-menu button:disabled,
 html body .detail-row-action-menu button:disabled,
 html body ui-popup-menu button:disabled,
@@ -88,7 +66,7 @@ html body .gpx-row-action-menu-separator {
 }
 html body .gpx-row-action-menu .gpx-row-action-delete-all { color: var(--color-status-danger, #ff6b6b) !important; }
 html body .gpx-row-action-menu .gpx-row-action-delete-all:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--color-status-danger, #ff6b6b) 14%, transparent); animation: lumascope-menu-delete-hover-fade 220ms ease-out forwards;
+  background: color-mix(in srgb, var(--color-status-danger, #ff6b6b) 14%, transparent);
 }
 
 
@@ -127,10 +105,6 @@ html body button.lumascope-menu-trigger:not(:disabled):is(:hover, :focus-visible
   background: var(--color-surface-default-medium, #444) !important;
   border-color: var(--color-content-default-medium, #999);
 }
-html body button.lumascope-menu-trigger:not(:disabled):hover:not(:focus-visible):not([aria-expanded="true"]) {
-  animation: lumascope-menu-trigger-hover-fade 220ms ease-out forwards !important;
-}
-
 html body button.lumascope-menu-trigger:disabled {
   cursor: not-allowed !important;
   filter: grayscale(.55) brightness(.72) !important;
@@ -255,18 +229,6 @@ html body table:not([role="presentation"]) > tbody > tr:hover:not(.detail-virtua
   filter: none !important;
 }
 
-/* Hover is only a brief pointer acknowledgement, never a persistent selection.
-   Fade its tint away after 200 ms even while the pointer remains over the row.
-   Selected rows keep their independent, persistent selection treatment. */
-@keyframes lumascope-table-hover-fade {
-  from {
-    box-shadow: inset 0 0 0 999px color-mix(in srgb, var(--lumascope-table-hover-color) var(--lumascope-table-hover-opacity), transparent);
-  }
-  to { box-shadow: inset 0 0 0 999px transparent; }
-}
-html body table:not([role="presentation"]) > tbody > tr:hover:not(.detail-virtual-spacer):not(.view-details-mode):not(.selected):not([aria-selected="true"]):not(.selected-image):not(.selected-folder-row) > td {
-  animation: lumascope-table-hover-fade 200ms ease-out forwards !important;
-}
 /* Selection remains visible when focus leaves the table; focus adds a stronger edge. */
 html body table:not([role="presentation"]) > tbody > tr:is(.selected, [aria-selected="true"], .selected-image, .selected-folder-row):not(.detail-virtual-spacer) {
   outline: 1px solid color-mix(in srgb, var(--detail-selected-row-color, #d18b24) 48%, transparent) !important;
@@ -870,3 +832,12 @@ html body table tbody button.lumascope-menu-trigger:not(:disabled):is(:hover, :f
   -webkit-text-fill-color: #111 !important;
 }
 
+
+
+/* Persistent, shared hover tint for tabs and buttons; match native table rows. */
+html body :is(button, [role="tab"], [role="button"]):not(:disabled):not([aria-disabled="true"]):hover:not(.active):not(.selected):not([aria-selected="true"]):not([aria-pressed="true"]):not([aria-expanded="true"]) {
+  background: color-mix(in srgb, var(--lumascope-table-hover-color, var(--tree-hover-color, #e0b52f)) var(--lumascope-table-hover-opacity, 22%), transparent) !important;
+  background-color: color-mix(in srgb, var(--lumascope-table-hover-color, var(--tree-hover-color, #e0b52f)) var(--lumascope-table-hover-opacity, 22%), transparent) !important;
+  background-image: none !important;
+  animation: none !important;
+}
