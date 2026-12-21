@@ -4506,5 +4506,5 @@ export class ImageView {
       event.preventDefault();
       void this.openLocationWindow();
     }
-  };;
+  };
 }
