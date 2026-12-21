@@ -2095,10 +2095,11 @@ export class ImagesComponent {
 
 
   private readonly onDocumentKeydown = (event: KeyboardEvent): void => {
-    // The document listener is registered outside Angular to avoid change
-    // detection for unrelated keys. Navigation keys must re-enter the zone:
-    // this also keeps async grid-navigation continuations in the zone, so
-    // every OS-generated repeat keydown refreshes the Browse selection.
+    // Browse navigation belongs to the focused Browse surface, not to the
+    // document. Ignore events originating elsewhere before entering Angular.
+    const host = this.elementRef.nativeElement as HTMLElement;
+    const target = event.target;
+    if (!(target instanceof Node) || !host.contains(target)) return;
     this.ngZone.run(() => this.onThumbnailListKeydown(event));
   };
 
