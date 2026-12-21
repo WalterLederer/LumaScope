@@ -1,5 +1,4 @@
 import { Component, inject } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Title } from '@angular/platform-browser';
 import { RouterModule } from '@angular/router';
 import { OverlayComponent } from '@light-matter/ui';
