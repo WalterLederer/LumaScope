@@ -351,13 +351,10 @@ export class MarkdownViewerComponent {
   };
 
   protected readonly onSearchKeydown = (event: KeyboardEvent): void => {
-    if (event.key === 'F3' && (event.ctrlKey || event.altKey || event.metaKey)) return;
-    if (event.key === 'Enter' || event.key === 'F3') {
-      if (!this.flatSearchResults().length || this.searchBusy()) return;
-      event.preventDefault();
-      event.stopPropagation();
-      this.navigateSearchResult(event.shiftKey ? -1 : 1);
-    }
+    if (event.key !== 'Enter' || !this.flatSearchResults().length || this.searchBusy()) return;
+    event.preventDefault();
+    event.stopPropagation();
+    this.navigateSearchResult(event.shiftKey ? -1 : 1);
   };
 
   protected readonly onSearchNavigationKeydown = (event: KeyboardEvent): void => {
@@ -368,14 +365,6 @@ export class MarkdownViewerComponent {
     this.navigateSearchResult(event.shiftKey ? -1 : 1);
   };
 
-
-  protected readonly onSearchPanelKeydown = (event: KeyboardEvent): void => {
-    if (event.key !== 'F3' || event.ctrlKey || event.altKey || event.metaKey
-      || !this.flatSearchResults().length || this.searchBusy()) return;
-    event.preventDefault();
-    event.stopPropagation();
-    this.navigateSearchResult(event.shiftKey ? -1 : 1);
-  };
 
   protected readonly onSearchInput = (query: string): void => {
     this.searchQuery.set(query);
