@@ -121,6 +121,29 @@ export class GalleryPage {
 
   @HostListener('document:keydown', ['$event'])
   protected readonly onMainWindowShortcut = (event: KeyboardEvent): void => {
+    // F6 switches directly between the Favorites tree and the Browse list.
+    // These are the two primary navigation panes; cycling through every
+    // toolbar/header control with Tab is neither necessary nor practical.
+    if (event.code === 'F6' && !event.repeat && !event.ctrlKey && !event.altKey && !event.metaKey
+      && !this.keyboard.isTextInputTarget(event) && this.showFolderTree() && this.showImageGrid()) {
+      const active = this.document.activeElement;
+      const focusIsInTree = active instanceof Element && !!active.closest('.gallery-folder-tree');
+      if (focusIsInTree) {
+        const browseHost = this.document.querySelector<HTMLElement>('app-image-grid app-images');
+        if (browseHost) {
+          event.preventDefault();
+          browseHost.focus({ preventScroll: true });
+          return;
+        }
+      } else {
+        const treeHost = this.document.querySelector<HTMLElement>('.gallery-folder-tree .tree-branch.root-folder > ui-tree-node');
+        if (treeHost) {
+          event.preventDefault();
+          treeHost.focus({ preventScroll: true });
+          return;
+        }
+      }
+    }
     if (event.code === 'KeyL') {
       console.info('[GalleryShortcutTrace] ' + JSON.stringify({
         type: 'keydown',
